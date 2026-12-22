@@ -380,3 +380,22 @@ test('summarizes under the J2 counters with the unmeasurable ones listed', () =>
         'main.sqlStatementsToFirstPage',
     ]);
 });
+
+test('carries the long animation frames only when the diagnosis observed them', () => {
+    const longAnimationFrames: NonNullable<
+        JourneyRendererProbeState['longAnimationFrames']
+    > = { count: 0, frames: [], observed: false };
+    const base = measurement();
+    const plain = toOpenSourceIterationRecord(0, false, base);
+    assert.equal('longAnimationFrames' in plain.evidence, false);
+    const diagnosed = toOpenSourceIterationRecord(0, false, {
+        ...base,
+        renderer: { ...base.renderer, longAnimationFrames },
+    });
+    // Unsupported in that renderer: said as such, never read as no frame.
+    assert.deepEqual(
+        diagnosed.evidence['longAnimationFrames'],
+        longAnimationFrames
+    );
+    assert.deepEqual(diagnosed.counters, plain.counters);
+});

@@ -1,0 +1,807 @@
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index 16e74427..b6460fce 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -147,14 +147,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+         }
+         hooks.upgradeContentTitleFtsTokenizer(sqlite);
+         filter.registerContentLanguageFunctions(sqlite);
+-        // Every query the search sends to the titles is counted.
+-        let reads = 0;
+-        let ordered = 0;
+-        const logQuery = (query) => {
+-            if (query.includes('from "content"')) reads += 1;
+-            if (query.includes('order by')) ordered += 1;
+-        };
+-        const db = drizzle(sqlite, { schema, logger: { logQuery } });
++        const db = drizzle(sqlite, { schema });
+         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
+         db.insert(schema.categories).values([
+             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
+@@ -167,8 +160,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
+             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
+             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
+-            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
+-            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
+         ]).run();
+         const search = async (term) =>
+             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
+@@ -176,43 +167,27 @@ it('keeps the titles written as typed ahead of those found without their accents
+         filter.setFrenchContentOnlyFilter(true);
+         const on = await search('noel');
+         filter.setFrenchContentOnlyFilter(false);
+-        const counted = async (term) => {
+-            reads = ordered = 0;
+-            const titles = await search(term);
+-            return { titles, reads, ordered };
+-        };
+-        const precise = await counted('diary');
+-        const many = await counted('noel');
+-        const joined = await search('a&e stories');
+-        // A word of more titles than the index pass reads (2 500).
+-        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+-        const crowded = await counted('crowded');
+-        const nothing = await counted('crowded diary');
+-        // The index as an open that could not rebuild it leaves it: the plain table, empty.
+-        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
+-        const unbuilt = await search('diary');
+-        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
++        console.log(JSON.stringify({ off, on }));
+         sqlite.close();
+     `;
+-    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
+-        JSON.parse(
+-            execFileSync(
+-                createRequire(__filename)('electron'),
+-                ['--import', 'tsx', '--eval', script],
+-                {
+-                    cwd: process.cwd(),
+-                    encoding: 'utf8',
+-                    env: {
+-                        ...process.env,
+-                        ELECTRON_RUN_AS_NODE: '1',
+-                        TSX_TSCONFIG_PATH: resolve(
+-                            process.cwd(),
+-                            'tsconfig.base.json'
+-                        ),
+-                    },
+-                }
+-            )
+-        );
++    const { off, on } = JSON.parse(
++        execFileSync(
++            createRequire(__filename)('electron'),
++            ['--import', 'tsx', '--eval', script],
++            {
++                cwd: process.cwd(),
++                encoding: 'utf8',
++                env: {
++                    ...process.env,
++                    ELECTRON_RUN_AS_NODE: '1',
++                    TSX_TSCONFIG_PATH: resolve(
++                        process.cwd(),
++                        'tsconfig.base.json'
++                    ),
++                },
++            }
++        )
++    );
+     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
+     const accentedOnly = (titles: string[]) =>
+         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
+@@ -230,26 +205,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+     // Typed with its accent, its LIKE reaches both spellings, as before.
+     expect(off.accented).toHaveLength(50);
+     expect(new Set(off.accented).size).toBe(50);
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
+-    // instead of a read of every title and then the index — with the title
+-    // written as typed still first, though it is stored last.
+-    expect(precise).toEqual({
+-        titles: ['The Noel Diary', 'Mon Diàry'],
+-        reads: 1,
+-        ordered: 1,
+-    });
+-    // Even when the index gives more titles than one answer holds.
+-    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
+-    // A joined word (« a&e »): the index does not hold all the typed pass
+-    // finds, so that pass still runs.
+-    expect(joined).toEqual(['Best of A&E Stories']);
+-    // Too many titles to read them all: the typed pass, which stops at its
+-    // places. No title in the index: none is read.
+-    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
+-    expect(crowded.titles).toHaveLength(50);
+-    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
+-    // An index that is not whole is not trusted: every title is read.
+-    expect(unbuilt).toEqual(['The Noel Diary']);
+ });
+ 
+ // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
+diff --git a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+index 325abe8a..bbc90b4e 100644
+--- a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
+         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
+         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
+             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
+-        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
++        out.copiesPlans = plans('json_each(?)');
+         out.categoryPlans = plans('CROSS JOIN "categories"');
+         console.log(JSON.stringify(out));
+         sqlite.close();
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+index 76de1354..e6f20599 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+@@ -5,15 +5,12 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
+ 
+ function createSearchDb(query: Promise<unknown[]>) {
+     const limit = jest.fn(() => query);
+-    const orderBy = jest.fn(() => ({ limit }));
+-    const where = jest.fn(() => ({ limit, orderBy }));
++    const where = jest.fn(() => ({ limit }));
+     const innerJoin = jest.fn(() => ({ where }));
+     const from = jest.fn(() => ({ innerJoin }));
+     const select = jest.fn(() => ({ from }));
+-    // The index is whole, and gives two titles.
+-    const all = jest.fn(async () => [{ id: 1, whole: 1 }, { id: 2 }]);
+     return {
+-        db: { select, all } as unknown as AppDatabase,
++        db: { select } as unknown as AppDatabase,
+         select,
+     };
+ }
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index f0b8f253..5428408a 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -56,12 +56,6 @@ export { scoreSearchTextMatch } from './content-search.util';
+ 
+ /** The rows one account search reads before its ranking keeps 50. */
+ const SEARCH_CANDIDATE_LIMIT = 200;
+-/**
+- * The titles a search reads through the index alone (`selectThroughIndex`).
+- * On a 153 344-title account, 92 three-letter strings of 10 495 have more
+- * than 2 000 (22 Dec 2026): years, « the », « ing »…
+- */
+-const INDEX_SEARCH_LIMIT = 2_500;
+ 
+ /**
+  * Per-word title conditions, AND-ed by the caller. A word's condition is the
+@@ -92,12 +86,6 @@ const INDEX_SEARCH_LIMIT = 2_500;
+  * (« l'homme » → « l’homme »), and for a short first word typed without its
+  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
+  * with any of them sets `foldsAccents` too.
+- *
+- * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
+- * joined word's intact spelling (« a&e ») is the typed pass's alone.
+- * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
+- * together (« the lion » never reads every « the »); `otherConditions`: the
+- * rest of its conditions, once those titles are known.
+  */
+ function buildContentTitleSearchConditions(
+     searchTerm: string,
+@@ -112,9 +100,7 @@ function buildContentTitleSearchConditions(
+         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
+             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
+ 
+-    const plans = getSearchWordPlans(searchTerm);
+-    const indexedWords: string[] = [];
+-    const otherConditions = plans
++    const conditions = getSearchWordPlans(searchTerm)
+         .map((plan) => {
+             const tokenConditions = plan.tokenGroups
+                 .map((tokens) => {
+@@ -131,10 +117,6 @@ function buildContentTitleSearchConditions(
+                               : buildContentTitleFtsTokenMatchQuery(tokens);
+                     if (wordMatchQuery) {
+                         foldsAccents = true;
+-                        if (pass === 'folded' && plan.compound === null) {
+-                            indexedWords.push(wordMatchQuery);
+-                            return undefined;
+-                        }
+                         if (pass === 'folded') {
+                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
+                         }
+@@ -199,19 +181,7 @@ function buildContentTitleSearchConditions(
+                 : or(tokenArm, ...compoundConditions);
+         })
+         .filter((condition) => condition !== undefined);
+-    const wordsMatchQuery = indexedWords.join(' AND ');
+-    return {
+-        conditions: wordsMatchQuery
+-            ? [
+-                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
+-                  ...otherConditions,
+-              ]
+-            : otherConditions,
+-        otherConditions,
+-        wordsMatchQuery,
+-        foldsAccents,
+-        withinFolded: plans.every((plan) => plan.compound === null),
+-    };
++    return { conditions, foldsAccents };
+ }
+ 
+ export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
+@@ -755,64 +725,7 @@ export async function searchContent(
+     // then those found only without their accents, in the places left. One
+     // unordered query for both let SQLite fill all 50 places of « noel » with
+     // « Noël » and drop its 26 « Noel ».
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
+-    // of the account, the folded one only those the index gives. When the
+-    // index holds all the typed pass can find, those titles are the whole
+-    // answer: the ones written as typed first, then the others, each in the
+-    // order both passes read them (type, then row). A word of too many titles
+-    // (« the », 23 459) keeps both passes: the first finds its places at
+-    // once, where all of them would be read and sorted here.
+-    const selectThroughIndex = async () => {
+-        if (!typed.withinFolded) return null;
+-        const folded = buildContentTitleSearchConditions(
+-            searchTerm,
+-            'fts',
+-            'folded'
+-        );
+-        if (!folded.wordsMatchQuery) return null;
+-        try {
+-            // An index that could not be rebuilt at open (a full disk) is
+-            // empty, or holds « Noël » under its accent only. The table that
+-            // folds is created and filled in one transaction (connection.ts,
+-            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
+-            const [index] = (await db.all(
+-                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
+-            )) as { whole: number }[];
+-            if (!index?.whole) return null;
+-            const found = (await db.all(
+-                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
+-            )) as { id: number }[];
+-            if (found.length > INDEX_SEARCH_LIMIT) return null;
+-            if (found.length === 0) return [];
+-            const ids = JSON.stringify(found.map(({ id }) => id));
+-            return await db
+-                .select(selectContentFields())
+-                .from(schema.content)
+-                .innerJoin(
+-                    schema.categories,
+-                    eq(schema.content.categoryId, schema.categories.id)
+-                )
+-                .where(
+-                    and(
+-                        ...sourceConditions,
+-                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
+-                        ...folded.otherConditions,
+-                        ...filterConditions
+-                    )
+-                )
+-                .orderBy(
+-                    desc(sql<number>`(${and(...typed.conditions)})`),
+-                    asc(schema.content.type),
+-                    asc(schema.content.id)
+-                )
+-                .limit(SEARCH_CANDIDATE_LIMIT);
+-        } catch {
+-            return null;
+-        }
+-    };
+     const selectOwnNames = async () => {
+-        const indexed = await selectThroughIndex();
+-        if (indexed) return indexed;
+         let asTyped;
+         try {
+             asTyped = await selectCandidates(
+diff --git a/apps/electron-backend/src/app/services/database-damage-check.ts b/apps/electron-backend/src/app/services/database-damage-check.ts
+index e9181aa9..2034238e 100644
+--- a/apps/electron-backend/src/app/services/database-damage-check.ts
++++ b/apps/electron-backend/src/app/services/database-damage-check.ts
+@@ -8,19 +8,29 @@ import {
+     type DatabaseCheckOutcome,
+ } from '@iptvnator/shared/database';
+ import { DATABASE_CHECK_RUNNING } from '@iptvnator/shared/interfaces/ipc-commands';
+-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
++import type { DbCheckOperation } from '../workers/database-worker.types';
++import { DatabaseWorkerClient } from './database-worker-client';
+ import { nativeStrings, type NativeStrings } from './native-strings';
+ 
+ /**
+  * 4-24 c (idea 32, Hugo, 9 Dec 2026 at 20:32: « 32 oui » — « une base abîmée
+  * est rebâtie table par table »): the main process's side of the check.
+  *
+- * Each check runs in a database worker of its own
+- * (`database-worker-of-its-own.ts`): off the main process (the window stays
+- * alive through 3 s of `quick_check` on a 938 MB base, and the rows of a
+- * rebuild), and off the app's worker (its queue of reads never waits behind
+- * it).
++ * Each check runs in a database worker of its own, gone once it answers: off
++ * the main process (the window stays alive through 3 s of `quick_check` on a
++ * 938 MB base, and the rows of a rebuild), and off the app's worker (its
++ * queue of reads never waits behind it). Same bundle, already packaged: no
++ * new worker file.
+  */
++async function askAWorkerOfItsOwn<T>(operation: DbCheckOperation): Promise<T> {
++    const client = new DatabaseWorkerClient();
++    try {
++        return await client.request<T>(operation, null);
++    } finally {
++        await client.shutdown();
++    }
++}
++
+ let outcome: DatabaseCheckOutcome | null = null;
+ let running = false;
+ 
+diff --git a/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts b/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts
+index 26300642..df8e4cf1 100644
+--- a/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts
++++ b/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts
+@@ -4,8 +4,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ 
+ const mockSend = jest.fn();
+-/** The database worker of its own the choice is asked to, and its end. */
+-const mockOwn = { request: jest.fn(), shutdown: jest.fn() };
+ const mockWindow = {
+     isDestroyed: () => false,
+     webContents: { send: mockSend },
+@@ -16,10 +14,6 @@ jest.mock('../app', () => ({
+ }));
+ jest.mock('./database-worker-client', () => ({
+     databaseWorkerClient: { request: jest.fn() },
+-    DatabaseWorkerClient: class {
+-        request = (...asked: unknown[]) => mockOwn.request(...asked);
+-        shutdown = () => mockOwn.shutdown();
+-    },
+ }));
+ jest.mock('../util/validated-axios', () => ({
+     requestWithValidatedRedirects: jest.fn(),
+@@ -60,19 +54,22 @@ const ACCOUNT = {
+     copiesChanged: false,
+ };
+ 
+-/** The workers' answers: these accounts' candidates, and their rows while they are in the base. */
+-function answer(accounts: (typeof ACCOUNT)[], present = new Set(['pl-1'])) {
+-    mockOwn.request.mockResolvedValue(accounts);
+-    request.mockImplementation(
+-        async (operation: string, payload?: { playlistId?: string }) =>
+-            operation === 'DB_GET_PLAYLIST' &&
+-            present.has(payload?.playlistId ?? '')
++/** The worker's answers: these accounts' candidates, and their rows while they are in the base. */
++const worker =
++    (accounts: (typeof ACCOUNT)[], present = new Set(['pl-1'])) =>
++    async (operation: string, payload?: { playlistId?: string }) => {
++        if (operation === 'DB_FRENCH_AUDIO_CANDIDATES') return accounts;
++        if (operation === 'DB_GET_PLAYLIST')
++            return present.has(payload?.playlistId ?? '')
+                 ? { id: payload?.playlistId }
+-                : null
+-    );
+-}
++                : null;
++        return undefined;
++    };
+ 
+-const candidateCalls = () => mockOwn.request.mock.calls;
++const candidateCalls = () =>
++    request.mock.calls.filter(
++        ([operation]) => operation === 'DB_FRENCH_AUDIO_CANDIDATES'
++    );
+ 
+ describe('the French-sound listening of the app (C142 a)', () => {
+     const savedEnv = { ...process.env };
+@@ -80,14 +77,15 @@ describe('the French-sound listening of the app (C142 a)', () => {
+     beforeEach(() => {
+         jest.useFakeTimers();
+         request.mockReset();
+-        mockOwn.request.mockReset().mockResolvedValue([]);
+-        mockOwn.shutdown.mockReset().mockResolvedValue(undefined);
+         fetchSheet.mockReset();
+         mockSend.mockReset();
+         (App as { mainWindow: unknown }).mainWindow = mockWindow;
+         delete process.env['IPTVNATOR_E2E_DATA_DIR'];
+         delete process.env['AURORA_FRENCH_AUDIO_START_MS'];
+         setFrenchContentOnlySetting(true);
++        request.mockImplementation(async (operation: string) =>
++            operation === 'DB_FRENCH_AUDIO_CANDIDATES' ? [] : undefined
++        );
+     });
+ 
+     afterEach(() => {
+@@ -124,7 +122,7 @@ describe('the French-sound listening of the app (C142 a)', () => {
+         await jest.advanceTimersByTimeAsync(1);
+         expect(candidateCalls()).toHaveLength(1);
+         // No hour: a title is read once, again only renamed (3R-ECOUTE-NEUFS-RENOMMES).
+-        expect(candidateCalls()[0]).toEqual(['DB_FRENCH_AUDIO_CANDIDATES', {}]);
++        expect(candidateCalls()[0][1]).toEqual({});
+ 
+         await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
+         expect(candidateCalls()).toHaveLength(2);
+@@ -169,19 +167,21 @@ describe('the French-sound listening of the app (C142 a)', () => {
+     it('3R-ECOUTE-COMPTE-SUPPRIME: an account deleted on the PC is read no more, from its next sheet', async () => {
+         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+         const present = new Set(['pl-1']);
+-        answer(
+-            [
+-                {
+-                    ...ACCOUNT,
+-                    candidates: [12, 13, 14].map((xtreamId) => ({
+-                        type: 'movie',
+-                        xtreamId,
+-                        title: `NL - ${xtreamId}`,
+-                        step: 2,
+-                    })),
+-                },
+-            ],
+-            present
++        request.mockImplementation(
++            worker(
++                [
++                    {
++                        ...ACCOUNT,
++                        candidates: [12, 13, 14].map((xtreamId) => ({
++                            type: 'movie',
++                            xtreamId,
++                            title: `NL - ${xtreamId}`,
++                            step: 2,
++                        })),
++                    },
++                ],
++                present
++            )
+         );
+         fetchSheet.mockImplementation(async () => {
+             // Deleted while its first sheet is read: the delete handler
+@@ -207,56 +207,11 @@ describe('the French-sound listening of the app (C142 a)', () => {
+         startFrenchAudioListening();
+         await jest.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+         expect(request).not.toHaveBeenCalled();
+-        expect(mockOwn.request).not.toHaveBeenCalled();
+-    });
+-
+-    it('5-BASE-TRAVAUX-DE-FOND-A-PART: the choice reads the whole catalog in a worker of its own, never in the one the clicks wait for', async () => {
+-        process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        let choose: (accounts: unknown[]) => void = () => undefined;
+-        mockOwn.request.mockReturnValue(
+-            new Promise((resolve) => (choose = resolve))
+-        );
+-
+-        startFrenchAudioListening();
+-        await jest.advanceTimersByTimeAsync(5_000);
+-        // Still choosing: the app's worker was asked nothing.
+-        expect(candidateCalls()).toEqual([['DB_FRENCH_AUDIO_CANDIDATES', {}]]);
+-        expect(request).not.toHaveBeenCalled();
+-        expect(mockOwn.shutdown).not.toHaveBeenCalled();
+-
+-        // Chosen: that worker goes, and with the same French copies as before
+-        // the app's one has nothing to read again.
+-        choose([{ ...ACCOUNT, candidates: [] }]);
+-        await jest.advanceTimersByTimeAsync(0);
+-        expect(mockOwn.shutdown).toHaveBeenCalledTimes(1);
+-        expect(request).not.toHaveBeenCalled();
+-        expect(mockSend).not.toHaveBeenCalled();
+-    });
+-
+-    it('other French copies: the app’s worker reads them again, then the window is told', async () => {
+-        process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        const order: string[] = [];
+-        mockOwn.request.mockResolvedValue([
+-            { ...ACCOUNT, candidates: [], copiesChanged: false },
+-            { ...ACCOUNT, candidates: [], copiesChanged: true },
+-        ]);
+-        request.mockImplementation(async (operation: string) => {
+-            order.push(operation);
+-        });
+-        mockSend.mockImplementation((channel: string) => order.push(channel));
+-
+-        startFrenchAudioListening();
+-        await jest.advanceTimersByTimeAsync(1_000);
+-
+-        expect(order).toEqual([
+-            'DB_RELOAD_HEARD_FRENCH',
+-            HEARD_FRENCH_CHANGED_EVENT,
+-        ]);
+     });
+ 
+     it('reads a sheet outside the connectivity guard, writes the verdict through the worker, then tells the window', async () => {
+         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        answer([ACCOUNT]);
++        request.mockImplementation(worker([ACCOUNT]));
+         fetchSheet.mockResolvedValue({
+             status: 200,
+             data: { info: { audio: { index: 1, tags: { language: 'fre' } } } },
+@@ -299,7 +254,7 @@ describe('the French-sound listening of the app (C142 a)', () => {
+ 
+     it('a sheet without a country has its original language asked of TMDB (3R-PISTES-LANGUE-ORIGINE-TMDB)', async () => {
+         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        answer([ACCOUNT]);
++        request.mockImplementation(worker([ACCOUNT]));
+         fetchSheet.mockResolvedValue({
+             status: 200,
+             data: { info: { tmdb_id: '101' } },
+@@ -323,7 +278,7 @@ describe('the French-sound listening of the app (C142 a)', () => {
+ 
+     it('a sheet the server refuses counts as a failure, and a closed window is not told', async () => {
+         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+-        answer([ACCOUNT]);
++        request.mockImplementation(worker([ACCOUNT]));
+         fetchSheet.mockResolvedValue({ status: 404, data: 'Not found' });
+ 
+         startFrenchAudioListening();
+diff --git a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
+index 9be947a0..b332465d 100644
+--- a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
++++ b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
+@@ -7,7 +7,6 @@ import {
+     onCatalogImported,
+ } from './catalog-imported-signal';
+ import { databaseWorkerClient } from './database-worker-client';
+-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
+ import {
+     getFrenchContentOnlySetting,
+     onFrenchContentOnlySettingChange,
+@@ -69,23 +68,11 @@ export function startFrenchAudioListening(): void {
+     const delay = firstPassDelayMs();
+     if (listening || delay === null) return;
+     const current = new FrenchAudioListening({
+-        // The choice reads every title of the catalog and every verdict in one
+-        // go, a minute after the start, then every hour: in the app's worker,
+-        // a click that needs the base waited for its end.
+-        candidates: async () => {
+-            const accounts = await askAWorkerOfItsOwn<FrenchAudioAccount[]>(
++        candidates: () =>
++            databaseWorkerClient.request<FrenchAudioAccount[]>(
+                 'DB_FRENCH_AUDIO_CANDIDATES',
+                 {}
+-            );
+-            // The French copies it wrote: the app's worker leaves out other
+-            // titles, before the screens are told.
+-            if (accounts.some((account) => account.copiesChanged))
+-                await databaseWorkerClient.request<boolean>(
+-                    'DB_RELOAD_HEARD_FRENCH',
+-                    {}
+-                );
+-            return accounts;
+-        },
++            ),
+         writeHeard: (playlistId, entries) =>
+             databaseWorkerClient.request<boolean>('DB_WRITE_HEARD_FRENCH', {
+                 playlistId,
+diff --git a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts
+index e2f7df25..c1e1fbe1 100644
+--- a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts
++++ b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts
+@@ -2,8 +2,6 @@ import { HEARD_FRENCH_CHANGED_EVENT } from '@iptvnator/shared/interfaces';
+ 
+ const mockHandlers = new Map<string, () => unknown>();
+ const mockSend = jest.fn();
+-/** The database worker of its own the choice is asked to, and its end. */
+-const mockOwn = { request: jest.fn(), shutdown: jest.fn() };
+ let mockDownloads = false;
+ let mockFfmpeg: string | null = 'C:/synthetic/ffmpeg.exe';
+ jest.mock('electron', () => ({
+@@ -25,10 +23,6 @@ jest.mock('../app', () => ({
+ }));
+ jest.mock('./database-worker-client', () => ({
+     databaseWorkerClient: { request: jest.fn() },
+-    DatabaseWorkerClient: class {
+-        request = (...asked: unknown[]) => mockOwn.request(...asked);
+-        shutdown = () => mockOwn.shutdown();
+-    },
+ }));
+ jest.mock('./french-audio-listening.instance', () => ({
+     readSheet: jest.fn(),
+@@ -61,9 +55,11 @@ describe('the reading of the sound tracks, in the app', () => {
+         const { databaseWorkerClient } =
+             await import('./database-worker-client');
+         const request = databaseWorkerClient.request as jest.Mock;
+-        request.mockReset().mockResolvedValue(true);
+-        mockOwn.request.mockReset().mockResolvedValue([ACCOUNT]);
+-        mockOwn.shutdown.mockReset().mockResolvedValue(undefined);
++        request
++            .mockReset()
++            .mockImplementation(async (operation: string) =>
++                operation === 'DB_SOUND_TRACKS_TO_READ' ? [ACCOUNT] : true
++            );
+         const { readSheet } = await import('./french-audio-listening.instance');
+         (readSheet as jest.Mock)
+             .mockReset()
+@@ -94,13 +90,8 @@ describe('the reading of the sound tracks, in the app', () => {
+         const url =
+             'http://synthetic.example:8080/movie/synthetic-user/synthetic-pass/12.mkv';
+         expect(await pass()).toBe(url);
+-        // 5-BASE-TRAVAUX-DE-FOND-A-PART: every verdict is weighed in a worker
+-        // of its own, gone after; the one the clicks wait for writes only.
+-        expect(mockOwn.request.mock.calls).toEqual([
+-            ['DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] }],
+-        ]);
+-        expect(mockOwn.shutdown).toHaveBeenCalledTimes(1);
+         expect(request.mock.calls).toEqual([
++            ['DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] }],
+             [
+                 'DB_NOTE_SOUND_TRACKS',
+                 {
+@@ -126,7 +117,6 @@ describe('the reading of the sound tracks, in the app', () => {
+         const off = await start(false);
+         expect(await off.pass()).toBeNull();
+         expect(off.request).not.toHaveBeenCalled();
+-        expect(mockOwn.request).not.toHaveBeenCalled();
+ 
+         mockDownloads = true;
+         const busy = await start(true);
+diff --git a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
+index 6a616b30..89f3a3ed 100644
+--- a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
++++ b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
+@@ -5,7 +5,6 @@ import type { SoundTracksAccount } from '../database/operations/sound-tracks.ope
+ import { hasDownloadsUnderWay } from '../events/database/download-runtime';
+ import { resolveBundledFfmpeg } from './audio-relay/audio-relay-binary';
+ import { databaseWorkerClient } from './database-worker-client';
+-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
+ import { readSheet } from './french-audio-listening.instance';
+ import { getFrenchContentOnlySetting } from './french-content-only-setting';
+ import { readSoundTracks, remoteSoundTracksFile } from './sound-tracks-file';
+@@ -18,10 +17,8 @@ function soundTracksReading(): SoundTracksReading {
+     if (reading) return reading;
+     const ffmpeg = resolveBundledFfmpeg();
+     reading = new SoundTracksReading({
+-        // Asked while nothing plays, so while he looks for a film: every
+-        // verdict is weighed, out of the way of his clicks.
+         toRead: (limit, except) =>
+-            askAWorkerOfItsOwn<SoundTracksAccount[]>(
++            databaseWorkerClient.request<SoundTracksAccount[]>(
+                 'DB_SOUND_TRACKS_TO_READ',
+                 { limit, except }
+             ),
+diff --git a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
+index 340763b7..d57c1737 100644
+--- a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
++++ b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
+@@ -4,7 +4,6 @@ import { join } from 'node:path';
+ import type {
+     DbWorkerIncomingMessage,
+     DbWorkerMessage,
+-    DbWorkerRequestMessage,
+ } from './database-worker.types';
+ import { createParentPortHarness } from './worker-performance-cancellation.test-helpers';
+ 
+@@ -52,10 +51,6 @@ describe('database worker French-only content', () => {
+             './database.worker-connection',
+             '../database/operations/phone-catalog.operations',
+             '../database/operations/content.operations',
+-            '../database/operations/tmdb-card-titles.operations',
+-            '../database/operations/placeholder-playlists',
+-            '../database/operations/french-audio-candidates.operations',
+-            '../database/operations/sound-tracks.operations',
+         ]) {
+             jest.dontMock(mocked);
+         }
+@@ -184,69 +179,6 @@ describe('database worker French-only content', () => {
+         );
+     });
+ 
+-    // 5-BASE-TRAVAUX-DE-FOND-A-PART: a worker of its own goes once it
+-    // answered. The French names its searches would need are read for nothing,
+-    // and the deletion of an « Imported Playlist » source would be cut short.
+-    it('prepares no search and deletes no source for a question asked of a worker of its own', async () => {
+-        const names = jest.fn();
+-        const scanOnce = jest.fn();
+-        jest.doMock(
+-            '../database/operations/tmdb-card-titles.operations',
+-            () => ({
+-                ...jest.requireActual(
+-                    '../database/operations/tmdb-card-titles.operations'
+-                ),
+-                readFrenchNamesOnce: names,
+-            })
+-        );
+-        jest.doMock('../database/operations/placeholder-playlists', () => ({
+-            createPlaceholderPlaylistCleanup: () => ({ scanOnce }),
+-        }));
+-        jest.doMock(
+-            '../database/operations/french-audio-candidates.operations',
+-            () => ({
+-                ...jest.requireActual(
+-                    '../database/operations/french-audio-candidates.operations'
+-                ),
+-                getFrenchAudioCandidates: async () => ['listened next'],
+-            })
+-        );
+-        jest.doMock('../database/operations/sound-tracks.operations', () => ({
+-            ...jest.requireActual(
+-                '../database/operations/sound-tracks.operations'
+-            ),
+-            soundTracksToRead: () => ['read next'],
+-        }));
+-        const { handle, port } = await startWorker({ frenchContentOnly: true });
+-        const ask = async (
+-            operation: DbWorkerRequestMessage['operation'],
+-            payload: object
+-        ) => {
+-            await handle({
+-                type: 'request',
+-                requestId: operation,
+-                operation,
+-                payload,
+-            });
+-            return port.postMessage.mock.calls.at(-1)?.[0];
+-        };
+-
+-        expect(await ask('DB_FRENCH_AUDIO_CANDIDATES', {})).toMatchObject({
+-            success: true,
+-            result: ['listened next'],
+-        });
+-        expect(
+-            await ask('DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] })
+-        ).toMatchObject({ success: true, result: ['read next'] });
+-        expect(names).not.toHaveBeenCalled();
+-        expect(scanOnce).not.toHaveBeenCalled();
+-
+-        // The app's worker, at its first request, as before.
+-        await ask('DB_RELOAD_HEARD_FRENCH', {});
+-        expect(names).toHaveBeenCalledTimes(1);
+-        expect(scanOnce).toHaveBeenCalledTimes(1);
+-    });
+-
+     // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC's push asks the newest for the
+     // phone with the rule forced (`frenchRule`), whatever the PC's box; the
+     // PC's own Home asks without it, as before.
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index 2fc9e2f7..4d091308 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -120,19 +120,6 @@ export const DB_CHECK_OPERATIONS = [
+ 
+ export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
+ 
+-/**
+- * The long reads asked of a database worker of their own, gone once it
+- * answers (`database-worker-of-its-own.ts`): in the app's worker, the clicks
+- * waited for their end.
+- */
+-export const DB_LONG_READ_OPERATIONS = [
+-    'DB_FRENCH_AUDIO_CANDIDATES',
+-    'DB_SOUND_TRACKS_TO_READ',
+-] as const satisfies readonly DbMainProcessWorkerOperation[];
+-
+-export type DbOwnWorkerOperation =
+-    DbCheckOperation | (typeof DB_LONG_READ_OPERATIONS)[number];
+-
+ export type DbMainProcessWorkerOperation =
+     (typeof DB_MAIN_PROCESS_WORKER_OPERATIONS)[number];
+ 
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index 07632719..f92c5b2e 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -34,7 +34,6 @@ import type {
+     DbWorkerRequestMessage,
+ } from './database-worker.types';
+ import {
+-    DB_LONG_READ_OPERATIONS,
+     DB_OPERATION_NAMES,
+     DB_OPERATION_PHASES,
+ } from './database-worker.types';
+@@ -488,19 +487,11 @@ async function executeRequest(
+     performanceCapture: WorkerPerformanceCapture | null = null
+ ) {
+     const db = await getWorkerDatabase();
+-    // A worker of its own goes once it answered: neither a search nor a list
+-    // is asked of it, and a deletion it began would be cut short.
+-    if (
+-        !(DB_LONG_READ_OPERATIONS as readonly string[]).includes(
+-            message.operation
+-        )
+-    ) {
+-        // C144 a: the searches' French names, read once before any search needs them.
+-        readFrenchNamesOnce(db);
+-        // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
+-        // position save made, hidden before any list is read, then deleted.
+-        placeholderPlaylists.scanOnce(db, getWorkerSqlite);
+-    }
++    // C144 a: the searches' French names, read once before any search needs them.
++    readFrenchNamesOnce(db);
++    // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
++    // position save made, hidden before any list is read, then deleted.
++    placeholderPlaylists.scanOnce(db, getWorkerSqlite);
+ 
+     switch (message.operation) {
+         case 'DB_HAS_CATEGORIES': {

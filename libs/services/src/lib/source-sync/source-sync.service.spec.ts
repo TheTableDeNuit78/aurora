@@ -18,6 +18,8 @@ import { DataService } from '../data.service';
 import { PLAYLIST_DELETE_CLEANUP } from '../playlist-delete-cleanup.token';
 import { PlaylistStorageBackend } from '../playlist-storage-backend';
 import { RuntimeCapabilitiesService } from '../runtime-capabilities.service';
+import { indexedDbDocumentStore } from './indexeddb-document-store';
+import { memoryPlaylistStore } from './memory-playlist-store.test-helpers';
 import { requestSourceServer } from './source-api';
 import { sourceConnection, prepareSourceConnection } from './source-connection';
 import { SourceSyncService } from './source-sync.service';
@@ -30,6 +32,9 @@ import type {
 import { sourceProfileStorageKey } from './source-profile-storage';
 
 jest.mock('./source-api', () => ({ requestSourceServer: jest.fn() }));
+jest.mock('./indexeddb-document-store', () => ({
+    indexedDbDocumentStore: jest.fn(),
+}));
 jest.mock('./source-connection', () => ({
     ...jest.requireActual('./source-connection'),
     sourceConnection: jest.fn(),
@@ -110,32 +115,19 @@ describe('source synchronization lifecycle', () => {
                     };
                 return { status: 412, body: { code: 'source_conflict' } };
             });
-        const local = {
-            dbGetAppPlaylist: async (id: string) =>
-                structuredClone(rows.get(id) ?? null),
-            dbGetAppPlaylists: async () => [...rows.values()],
-            dbUpsertAppPlaylist: async (row: Playlist) => {
-                rows.set(row._id, structuredClone(row));
-                return { success: true };
-            },
-            dbDeletePlaylist: async (id: string) => {
-                rows.delete(id);
-                return { success: true };
-            },
-            dbDeleteAllPlaylists: async () => {
-                rows.clear();
-                return { success: true };
-            },
-            dbGetAppState: async () => receipt,
-            dbSetAppState: persistReceipt,
-        };
+        // A new store each time, as the real one: the service wraps its own.
+        (indexedDbDocumentStore as jest.Mock).mockImplementation(() =>
+            memoryPlaylistStore(rows, {
+                dbGetAppState: async () => receipt,
+                dbSetAppState: persistReceipt,
+            })
+        );
         TestBed.configureTestingModule({
             providers: [
                 SourceSyncService,
                 {
                     provide: PlaylistStorageBackend,
                     useValue: {
-                        localDocumentStore: () => local,
                         installServerStore: (value: SyncedPlaylistStore) => {
                             store = value;
                         },
@@ -201,34 +193,14 @@ describe('source synchronization lifecycle', () => {
     });
 
     it.each([
-        {
-            rejected: { ...instance, instanceId: 'synthetic-replacement' },
-            native: false,
-        },
-        { rejected: { ...instance, storage: 'none' }, native: false },
-        {
-            rejected: { ...instance, instanceId: 'synthetic-replacement' },
-            native: true,
-        },
-        { rejected: { ...instance, storage: 'none' }, native: true },
+        { rejected: { ...instance, instanceId: 'synthetic-replacement' } },
+        { rejected: { ...instance, storage: 'none' } },
     ])(
         'blocks cached favorite edits after refresh rejects discovery (%j)',
-        async ({ rejected, native }) => {
+        async ({ rejected }) => {
             const originalElectron = window.electron;
             try {
                 Reflect.deleteProperty(window, 'electron');
-                const bridge = jest.fn(async () => {
-                    throw new Error('SOURCE_SYNC.INSTANCE_CHANGED');
-                });
-                if (native)
-                    Object.defineProperty(window, 'electron', {
-                        configurable: true,
-                        writable: true,
-                        value: {
-                            sourceSyncRequest: bridge,
-                            sourceSyncConnection: () => sourceConnection(),
-                        },
-                    });
                 saveBrowserSourceConnection(
                     sourceConnection()!,
                     'synthetic-token'
@@ -282,7 +254,6 @@ describe('source synchronization lifecycle', () => {
                 ).rejects.toThrow();
                 expect(mutate).not.toHaveBeenCalled();
                 expect(await favorites.pending()).toHaveLength(0);
-                expect(bridge).not.toHaveBeenCalled();
                 await service.refresh();
                 expect(sourceVerificationRefusal()).toBeUndefined();
                 expect(() =>
@@ -365,10 +336,7 @@ describe('source synchronization lifecycle', () => {
         }
     );
 
-    it('runs non-SQL cleanup hooks when a source is remotely deleted from a native projection', async () => {
-        Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
-            supportsXtreamSqliteDataSource: true,
-        });
+    it('runs the cleanup hooks when a source is remotely deleted', async () => {
         rows.set(
             'removed',
             applySourceDefinition({ ...source, id: 'removed' })
@@ -379,24 +347,6 @@ describe('source synchronization lifecycle', () => {
         expect(cleanup).toHaveBeenCalledWith('removed');
     });
 
-    it('prunes native payload-free metadata even though it omits the source revision', async () => {
-        rows.set('removed', {
-            ...applySourceDefinition({ ...source, id: 'removed' }),
-            sourceSyncRevision: '"stored-in-payload"',
-        });
-        const initialization = service.initialize();
-        store.local.dbGetAppPlaylistMetas = async () =>
-            [...rows.values()].map((row) => {
-                const meta = { ...row };
-                delete meta.playlist;
-                delete meta.sourceSyncRevision;
-                return meta;
-            });
-        await initialization;
-        await service.refresh();
-        expect(rows.has('removed')).toBe(false);
-        expect(cleanup).toHaveBeenCalledWith('removed');
-    });
     it('releases incomplete-profile reads before cleanup can await settings initialization', async () => {
         receipt = null;
         rows.set(
@@ -429,6 +379,74 @@ describe('source synchronization lifecycle', () => {
             await refreshing;
         }
         expect(service.state()).toBe('connected');
+    });
+
+    /** Holds the next inventory list after its answer is computed (a poll in flight that listed before a change). */
+    function holdNextList(reply?: { status: number }) {
+        const answer = request.getMockImplementation();
+        if (!answer) throw new Error('the server double has no answer');
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        let listed!: () => void;
+        const answered = new Promise<void>((resolve) => {
+            listed = resolve;
+        });
+        let hold = true;
+        request.mockImplementation(async (command: SourceServerRequest) => {
+            if (command.operation !== 'list' || !hold) return answer(command);
+            hold = false;
+            const response = reply ?? (await answer(command));
+            listed();
+            await gate;
+            return response;
+        });
+        return { answered, release };
+    }
+    const lists = () =>
+        request.mock.calls.filter(
+            ([command]: [SourceServerRequest]) => command.operation === 'list'
+        ).length;
+    async function settle(done: () => boolean) {
+        for (let i = 0; i < 100 && !done(); i++)
+            await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    it('looks again after a refresh in flight when the window regains focus during it', async () => {
+        inventory = [source];
+        await service.initialize();
+        await service.refresh();
+        const poll = holdNextList();
+        const polling = service.refresh();
+        await poll.answered;
+        inventory = [{ ...source, username: 'synthetic-renamed-elsewhere' }];
+        revision = '"inventory-2"';
+        window.dispatchEvent(new Event('focus'));
+        poll.release();
+        await polling;
+        await settle(
+            () => rows.get('a')?.username === 'synthetic-renamed-elsewhere'
+        );
+        expect(rows.get('a')?.username).toBe('synthetic-renamed-elsewhere');
+        expect(service.state()).toBe('connected');
+    });
+
+    it('keeps the backoff and its Retry when the refresh in flight during a focus fails', async () => {
+        inventory = [source];
+        await service.initialize();
+        await service.refresh();
+        const poll = holdNextList({ status: 503 });
+        const polling = service.refresh();
+        await poll.answered;
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('online'));
+        poll.release();
+        await polling;
+        const after = lists();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(lists()).toBe(after);
+        expect(service.state()).toBe('offline');
     });
 
     it('retries failed cleanup after the local source row is gone, before projecting a reused ID', async () => {
@@ -540,6 +558,20 @@ describe('source synchronization lifecycle', () => {
         expect(service.state()).toBe('connected');
         await expect(store.dbGetAppPlaylists()).resolves.toEqual([]);
         expect(changed).toHaveBeenCalledTimes(1);
+    });
+    it('a server tired of wrong codes (429) locks without polling, then a right code connects (3R-TEL-CODE6)', async () => {
+        await service.initialize();
+        await service.refresh();
+        request
+            .mockResolvedValueOnce({ status: 200, body: instance })
+            .mockResolvedValueOnce({ status: 429 });
+        await service.refresh();
+        expect(service.state()).toBe('locked');
+        expect(service.errorKey()).toBe('SOURCE_SYNC.TOO_MANY_ATTEMPTS');
+
+        await service.refresh();
+        expect(service.state()).toBe('connected');
+        expect(service.errorKey()).toBeNull();
     });
     it.each(['network error', 'HTTP 503'])(
         'reports an outage instead of a previous access denial after %s',
@@ -812,8 +844,7 @@ describe('source synchronization lifecycle', () => {
         expect(changed).toHaveBeenCalledTimes(initial + 2);
     });
 
-    it('resolves browser discovery when an unrelated Electron global has no source bridge', async () => {
-        const oldElectron = window.electron;
+    it('resolves a pending browser discovery', async () => {
         const errors = jest
             .spyOn(console, 'error')
             .mockImplementation(() => undefined);
@@ -822,7 +853,6 @@ describe('source synchronization lifecycle', () => {
             instanceId: 'pending:https://nas.test/api',
         };
         try {
-            window.electron = {} as typeof window.electron;
             localStorage.setItem(
                 'iptvnator:source-server',
                 JSON.stringify(pending)
@@ -838,7 +868,6 @@ describe('source synchronization lifecycle', () => {
             ).toEqual({ ...pending, instanceId: 'nas' });
             expect(recovery.errorKey()).toBeNull();
         } finally {
-            window.electron = oldElectron;
             localStorage.removeItem('iptvnator:source-server');
             errors.mockRestore();
         }

@@ -3,11 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import {
-    PORTAL_EXTERNAL_PLAYBACK,
-    PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
-} from '@iptvnator/portal/shared/util';
+import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import {
     StalkerStore,
     StalkerEpisodeResolver,
@@ -261,18 +257,6 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                     },
                 },
                 {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: { activeSession: signal(null) },
-                },
-                {
-                    provide: PORTAL_PLAYER,
-                    useValue: {
-                        isEmbeddedPlayer: jest.fn().mockReturnValue(true),
-                        openResolvedPlayback: jest.fn(),
-                        openExternalPlayback: jest.fn(),
-                    },
-                },
-                {
                     provide: CrossPortalSimilarService,
                     useValue: {
                         isAvailable: false,
@@ -296,7 +280,6 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                     useValue: {
                         isEnabled: () => false,
                         getSeason: jest.fn(),
-                        getSeasonEpisodes: jest.fn(),
                     },
                 },
                 {
@@ -460,7 +443,9 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
         expect(resolvePlayback).not.toHaveBeenCalled();
     });
 
-    it('closes the player a forced launch opened after the viewer left the series', async () => {
+    it('plays a VOD-series episode in the app, never in MPV/VLC', async () => {
+        // 3R-LECTEURS-P18F-2-3: the forced MPV/VLC launch is gone (a start
+        // the viewer left behind: the playback-session-key spec).
         await startWithTwoLoadedEpisodes();
         const store = TestBed.inject(StalkerStore);
         jest.spyOn(store, 'resolveVodPlayback').mockResolvedValue({
@@ -473,36 +458,14 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                 seriesXtreamId: SERIES_A_ID,
             },
         } as never);
-        const player = TestBed.inject(PORTAL_PLAYER) as unknown as {
-            openExternalPlayback: jest.Mock;
-        };
-        const external = TestBed.inject(
-            PORTAL_EXTERNAL_PLAYBACK
-        ) as unknown as { closeSession?: jest.Mock };
-        external.closeSession = jest.fn().mockResolvedValue(undefined);
-        const opened = { id: 'mpv-9', status: 'launching' };
-        let finishLaunch: () => void = () => undefined;
-        player.openExternalPlayback.mockImplementationOnce(
-            () =>
-                new Promise((resolve) => {
-                    finishLaunch = () => resolve(opened);
-                })
-        );
         const [first] = fixture.componentInstance.mappedSeasons()['1'];
-        fixture.componentInstance.onEpisodeClicked(first, undefined, 'mpv');
-        await settle();
-        await new Promise((resolve) => setTimeout(resolve));
-        expect(player.openExternalPlayback).toHaveBeenCalledTimes(1);
-
-        // The viewer opens another series while the launch sits inside the
-        // player IPC: the player it opens must not stay beside that one.
-        selectedItem.set(createVodItem(SERIES_B_ID));
-        await settle();
-        finishLaunch();
+        fixture.componentInstance.onEpisodeClicked(first);
         await settle();
         await new Promise((resolve) => setTimeout(resolve));
 
-        expect(external.closeSession).toHaveBeenCalledWith(opened);
+        expect(fixture.componentInstance.inlinePlayback()?.streamUrl).toBe(
+            'http://stalker.example/episode.mpg'
+        );
     });
 
     it('keeps surviving clears and reports a partial season unwatch failure', async () => {
@@ -570,15 +533,22 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
 
         // The real mapper is the oracle for the tracking ids a hydrated
         // season will produce, so legacy rows can be seeded BEFORE the
-        // toggle hydrates that season.
+        // toggle hydrates that season. C441 A: mapped in a beforeEach, not at
+        // collection (Stryker ties to a test only the code run between its
+        // start and its end).
         const s2ProviderEpisode = () =>
             createProviderEpisode('provider-episode-s2', 1);
-        const s2Mapped = mapVodSeriesEpisodes(
-            [createSecondSeason([s2ProviderEpisode()])],
-            { parentSeriesId: SERIES_A_ID, fallbackPoster: '' }
-        )['2'][0] as StalkerMappedEpisode;
-        const S2_SCOPED_ID = Number(s2Mapped.id);
-        const S2_LEGACY_ID = Number(s2Mapped.legacyTrackingId);
+        let S2_SCOPED_ID: number;
+        let S2_LEGACY_ID: number;
+
+        beforeEach(() => {
+            const s2Mapped = mapVodSeriesEpisodes(
+                [createSecondSeason([s2ProviderEpisode()])],
+                { parentSeriesId: SERIES_A_ID, fallbackPoster: '' }
+            )['2'][0] as StalkerMappedEpisode;
+            S2_SCOPED_ID = Number(s2Mapped.id);
+            S2_LEGACY_ID = Number(s2Mapped.legacyTrackingId);
+        });
 
         function seriesToggleRequest(ids: number[], markWatched: boolean) {
             return {

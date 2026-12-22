@@ -103,10 +103,6 @@ export function isRendererConsoleTraceEnabled(): boolean {
     return readFlag('IPTVNATOR_TRACE_RENDERER_CONSOLE');
 }
 
-export function isExternalPlayerTraceEnabled(): boolean {
-    return isStartupTraceEnabled() || readFlag('IPTVNATOR_TRACE_PLAYER');
-}
-
 export function roundTraceDuration(durationMs: number): number {
     return Math.round(durationMs * 10) / 10;
 }

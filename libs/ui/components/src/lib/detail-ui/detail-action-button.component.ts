@@ -34,6 +34,9 @@ export type DetailActionButtonState = 'idle' | 'launching' | 'stop';
     templateUrl: './detail-action-button.component.html',
     styleUrl: './detail-action-button.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    // On a phone held upright, the sheet's row gives the primary its whole
+    // width and lays the others out as rounds: it reads which is which here.
+    host: { '[attr.data-variant]': 'variant()' },
 })
 export class DetailActionButtonComponent {
     readonly variant = input<'primary' | 'secondary'>('primary');
@@ -57,6 +60,10 @@ export class DetailActionButtonComponent {
      */
     readonly ariaLabel = input<string | null>(null);
     readonly pulsing = input(false);
+    /** Its answer is on its way (the launch says it by itself). */
+    readonly busy = input(false);
+    /** The id of the sentence saying why it is greyed. */
+    readonly describedBy = input<string | null>(null);
 
     readonly pressed = output<void>();
 }

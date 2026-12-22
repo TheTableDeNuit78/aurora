@@ -30,10 +30,13 @@ type StructuredClassifier = (
     disposition: 'terminal' | 'recoverable'
 ) => StructuredShakaDiagnostic | null;
 
-const metadata = createPlaybackSourceMetadata({
-    url: 'http://example.com/stream.mpd',
-    mimeType: 'application/dash+xml',
-    player: InlinePlaybackPlayer.Html5,
+let metadata: ReturnType<typeof createPlaybackSourceMetadata>;
+beforeEach(() => {
+    metadata = createPlaybackSourceMetadata({
+        url: 'http://example.com/stream.mpd',
+        mimeType: 'application/dash+xml',
+        player: InlinePlaybackPlayer.Html5,
+    });
 });
 
 const classify = classifyShakaPlaybackIssue as StructuredClassifier;

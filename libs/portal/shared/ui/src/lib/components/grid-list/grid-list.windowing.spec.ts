@@ -1,8 +1,17 @@
+import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { GridListComponent } from './grid-list.component';
 import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
+
+/** A page's own words for an empty list, as the catalog's showcase gives. */
+@Component({
+    template: '<ng-template #own><p class="own-empty">Rien</p></ng-template>',
+})
+class OwnEmptyHost {
+    readonly own = viewChild.required<TemplateRef<unknown>>('own');
+}
 
 /**
  * A tiny layout engine for jsdom: 4 columns, rows 300px apart, the grid 16px
@@ -126,38 +135,24 @@ describe('GridListComponent row windowing', () => {
         expect(host.classList).not.toContain('grid-list--windowed');
     });
 
-    it('keeps filtered-result recovery controls when the TV window becomes empty', async () => {
+    it("drops its spacers when the TV window becomes empty, the page's own words at the top", async () => {
         await create(movies(200));
         await scrollTo(GRID_OFFSET + 20 * PITCH);
-        const resume = jest.fn();
-        const clear = jest.fn();
-        fixture.componentInstance.continueLoading.subscribe(resume);
-        fixture.componentInstance.clearRefinement.subscribe(clear);
+        const own = TestBed.createComponent(OwnEmptyHost);
+        own.detectChanges();
+        fixture.componentRef.setInput(
+            'emptyTemplate',
+            own.componentInstance.own()
+        );
         fixture.componentRef.setInput('items', []);
-        fixture.componentRef.setInput('refinementActive', true);
-        fixture.componentRef.setInput('sourceHasMore', true);
-        fixture.componentRef.setInput('loadMorePaused', true);
         await render();
 
         expect(cards()).toHaveLength(0);
         expect(grid().style.paddingTop).toBe('0px');
         expect(grid().style.paddingBottom).toBe('0px');
-        expect(host.textContent).toContain(
-            'WORKSPACE.REFINE_HIDE_WATCHED_PARTIAL'
-        );
-        host.querySelector<HTMLButtonElement>(
-            '.grid-list__tail button'
-        )!.click();
-        host.querySelector<HTMLButtonElement>('.grid-filter-clear')!.click();
-        expect(resume).toHaveBeenCalledTimes(1);
-        expect(clear).toHaveBeenCalledTimes(1);
-
-        fixture.componentRef.setInput('sourceHasMore', false);
-        fixture.componentRef.setInput('loadMorePaused', false);
-        await render();
-        expect(host.textContent).toContain(
-            'WORKSPACE.REFINE_HIDE_WATCHED_EMPTY'
-        );
+        expect(
+            host.querySelector('.grid-empty-state--own .own-empty')
+        ).not.toBeNull();
         expect(host.querySelector('.grid-list__tail')).toBeNull();
     });
 

@@ -71,6 +71,56 @@ describe('database worker cancel capture', () => {
         );
     });
 
+    it('allows the renderer source under 1 ms after the post, and no more', () => {
+        // Real smoke s38 (30 Nov 2026): source 0.018 ms after the post.
+        const capture = createDatabaseWorkerCancelCapture();
+        capture.start(3);
+        assert.equal(
+            capture.acceptDispatch(
+                dispatch({
+                    postedEpochMs: 1_000.7822,
+                    sourceEpochMs: 1_000.8,
+                })
+            ),
+            true
+        );
+        assert.equal(
+            capture.acceptReceipt({
+                captureGeneration: 3,
+                message: receipt({ epochMs: 1_001 }),
+                receivedEpochMs: 1_001.5,
+                recordGeneration: 3,
+            }),
+            true
+        );
+        assert.equal(
+            capture.acceptTerminal({
+                captureGeneration: 3,
+                operationId: 'operation-1',
+                receivedEpochMs: 1_002,
+                recordGeneration: 3,
+                requestId: 'request-1',
+            }),
+            true
+        );
+        const snapshot = capture.stop();
+        assert.deepEqual(snapshot.invalidReasons, []);
+        assert.equal(snapshot.timeline[0]?.epochMs, 1_000.8);
+        assert.equal(snapshot.timeline[0]?.sourceEpochMs, 1_000.8);
+
+        const late = createDatabaseWorkerCancelCapture();
+        late.start(3);
+        assert.equal(
+            late.acceptDispatch(
+                dispatch({ postedEpochMs: 1_000, sourceEpochMs: 1_001 })
+            ),
+            false
+        );
+        assert.deepEqual(late.stop().invalidReasons, [
+            'cancel-dispatch-invalid',
+        ]);
+    });
+
     it('rejects extra fields, non-monotonic epochs, and cross-generation receipts', () => {
         for (const testCase of [
             {

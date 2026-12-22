@@ -34,7 +34,7 @@ const WHOLE_TIMELINE: TimelineSegmentView = {
 };
 
 /**
- * Turns host-supplied segments (chapters, programmes) into a gapless,
+ * Turns host-supplied segments (a catch-up's programmes) into a gapless,
  * non-overlapping cover of `[0, duration]`, in playback order. Segments are
  * clamped to the duration, empty and reversed ones dropped, overlaps cut at
  * the previous segment's end, and every uncovered stretch — before the

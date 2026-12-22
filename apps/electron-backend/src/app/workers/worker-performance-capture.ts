@@ -34,8 +34,6 @@ export type {
     WorkerPerformanceCaptureResult,
     WorkerPerformanceCaptureRuntime,
     WorkerPerformanceExecutionResult,
-    WorkerPerformanceInvalidReason,
-    WorkerPerformanceUnavailableReason,
 } from './worker-performance-capture.model';
 
 export function startWorkerPerformanceCapture(

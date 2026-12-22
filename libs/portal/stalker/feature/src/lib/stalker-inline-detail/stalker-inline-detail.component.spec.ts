@@ -55,24 +55,29 @@ class StubStalkerSeriesViewComponent {
     readonly backClicked = output<void>();
 }
 
-const VOD_ITEM = createStalkerVodItem(
-    {
-        id: '42',
-        cmd: '/media/42',
-        info: {
-            name: 'Movie',
-            movie_image: '',
-            description: '',
-            actors: '',
-            director: '',
-            releasedate: '',
-            genre: '',
-            rating_imdb: '',
-            rating_kinopoisk: '',
+// C441 A: built in a beforeEach, not at collection (Stryker ties to a test only
+// the code run between its start and its end).
+let VOD_ITEM: ReturnType<typeof createStalkerVodItem>;
+beforeEach(() => {
+    VOD_ITEM = createStalkerVodItem(
+        {
+            id: '42',
+            cmd: '/media/42',
+            info: {
+                name: 'Movie',
+                movie_image: '',
+                description: '',
+                actors: '',
+                director: '',
+                releasedate: '',
+                genre: '',
+                rating_imdb: '',
+                rating_kinopoisk: '',
+            },
         },
-    },
-    'stalker-1'
-);
+        'stalker-1'
+    );
+});
 
 describe('StalkerInlineDetailComponent provider presentation', () => {
     let fixture: ComponentFixture<StalkerInlineDetailComponent>;
@@ -163,6 +168,26 @@ describe('StalkerInlineDetailComponent provider presentation', () => {
             item: VOD_ITEM,
             watched: false,
         });
+    });
+
+    // 3R-LECTEURS-P18F-2-3: the movie plays in the app only — the sheet's
+    // MPV/VLC requests are neither fed a session nor relayed to the host.
+    it('relays no MPV/VLC request from the movie sheet', async () => {
+        fixture.componentRef.setInput('categoryId', 'vod');
+        fixture.componentRef.setInput('vodDetailsItem', VOD_ITEM);
+        await fixture.whenStable();
+
+        const child = fixture.debugElement.query(
+            By.directive(StubVodDetailsComponent)
+        ).componentInstance as StubVodDetailsComponent;
+        expect(child.externalPlayback()).toBeNull();
+        expect('externalPlayback' in fixture.componentInstance).toBe(false);
+        expect('externalPlayRequested' in fixture.componentInstance).toBe(
+            false
+        );
+        expect(
+            'inlineExternalFallbackRequested' in fixture.componentInstance
+        ).toBe(false);
     });
 
     it.each([

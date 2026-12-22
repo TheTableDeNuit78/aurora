@@ -94,7 +94,7 @@ describe('PlaylistStorageBackend', () => {
         const backend = create(false);
         const store = { dbGetAppPlaylists: jest.fn() } as never;
 
-        backend.useServerStore(store);
+        backend.installServerStore(store);
 
         expect(backend.kind()).toBe('server');
         expect(backend.documentStore()).toBe(store);

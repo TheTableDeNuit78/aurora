@@ -131,6 +131,7 @@ function transport(
             ipcCapture: {
                 invalidReasons: [],
                 quarantinedKeyCount: 0,
+                rendererClock: { leadMs: 1.3, uncertaintyMs: 0.2 },
                 timeline: [],
             },
             lateDatabaseRequestCount: 0,
@@ -262,8 +263,39 @@ describe('Xtream main capture API', () => {
         assert.equal(result.databaseWorkerCount, 1);
         assert.equal(result.playlistRefreshWorkerCount, 0);
         assert.equal(result.quarantinedIpcMarkerCount, 0);
+        assert.deepEqual(result.rendererClock, {
+            leadMs: 1.3,
+            uncertaintyMs: 0.2,
+        });
         assert.equal(result.workers.length, 1);
         assert.equal(result.requests.length, 1);
+    });
+
+    it('fails closed when the measured renderer clock is missing or not a measure', async () => {
+        for (const rendererClock of [
+            undefined,
+            null,
+            { leadMs: Number.NaN, uncertaintyMs: 0.2 },
+            { leadMs: 1.3, uncertaintyMs: -0.1 },
+            { leadMs: 1.3 },
+        ]) {
+            target[STATE_KEY] = {
+                stop: () =>
+                    transport({
+                        xtream: {
+                            ...transport().xtream,
+                            ipcCapture: {
+                                ...transport().xtream.ipcCapture,
+                                rendererClock,
+                            } as never,
+                        },
+                    }),
+            };
+            await assert.rejects(
+                stopXtreamMainCapture(electronApp()),
+                /xtream-main-capture-transport-invalid/
+            );
+        }
     });
 
     it('fails closed when the stop generation is missing or inconsistent', async () => {
@@ -292,6 +324,7 @@ describe('Xtream main capture API', () => {
                     ipcCapture: {
                         invalidReasons: [],
                         quarantinedKeyCount: 0,
+                        rendererClock: { leadMs: 0, uncertaintyMs: 0 },
                         timeline: [{ epochMs: 120, type: 'unknown-ipc-label' }],
                     } as never,
                 },

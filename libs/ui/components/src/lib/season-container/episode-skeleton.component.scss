@@ -238,3 +238,65 @@
         padding: 8px 8px 8px 4px;
     }
 }
+
+// A phone held upright (the shell's TOUCH_PHONE_MEDIA), after the narrow
+// pane's rules it overrides: `episode-item.phone.scss`'s row — no card, rows
+// 20 px apart; the 128 × 72 still, the title and « date · durée » beside it,
+// the round 40 px « ⋯ », then the plot's two lines (10 px + 2 × 13 × 1.45).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    :host(.episodes-list) {
+        gap: 20px;
+        overflow: visible;
+        border-radius: 0;
+        background: none;
+    }
+
+    .episode-skeleton:not(.episode-skeleton--card) {
+        grid-template-columns: 140px minmax(0, 1fr) 48px;
+        grid-template-areas:
+            'thumb main actions'
+            'desc desc desc';
+        column-gap: 0;
+        row-gap: 0;
+        padding: 0;
+        border-bottom: 0;
+
+        .episode-skeleton__thumb {
+            grid-area: thumb;
+            width: 128px;
+            height: 72px;
+            aspect-ratio: auto;
+            border-radius: 10px;
+        }
+
+        .episode-skeleton__number {
+            display: none;
+        }
+
+        .episode-skeleton__main {
+            grid-area: main;
+            min-height: 0;
+        }
+
+        .episode-skeleton__text {
+            gap: 12px;
+        }
+
+        .episode-skeleton__actions {
+            display: block;
+            grid-area: actions;
+            justify-self: end;
+            width: 40px;
+            height: 40px;
+            @include row-shimmer(50%);
+        }
+
+        &::after {
+            content: '';
+            grid-area: desc;
+            height: 37.7px;
+            margin-top: 10px;
+            @include row-shimmer(6px);
+        }
+    }
+}

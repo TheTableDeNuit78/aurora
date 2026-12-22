@@ -1,6 +1,6 @@
 /**
  * Main-process work that only has to exist once the renderer has started
- * loading: portal, EPG, download, player, probe and remote-control IPC, the
+ * loading: portal, EPG, download, player and probe IPC, the
  * database, and the recovery passes that follow the first load.
  *
  * Aurora has no automatic updates (Hugo, 16 Nov 2026 at 23:35: « Et sup les
@@ -21,25 +21,26 @@ import { registerM3uSourceProbe } from '../events/m3u-source-probe';
 import { registerSourceProbeCancellation } from '../events/source-probe-control';
 import App from '../app';
 import { initDatabase } from '../database/connection';
+import {
+    announceDatabaseSetAside,
+    explainDatabaseNotKept,
+    installTooRecentDatabaseQuestion,
+    isTooRecentDatabaseQuit,
+} from '../services/database-set-aside-notice';
+import {
+    announceDatabaseRebuilt,
+    installDatabaseCheckBeforeOpen,
+    scheduleWeeklyDatabaseCheck,
+} from '../services/database-damage-check';
 import DatabaseEvents from '../events/database.events';
 import {
     resetStaleDownloads,
     setMainWindow as setDownloadsMainWindow,
 } from '../events/database/downloads.events';
-import { setRecordingsMainWindow } from '../events/database/recording-broadcast';
-import { reconcileStaleRecordings } from '../events/database/recording-recovery';
 import ElectronEvents from '../events/electron.events';
-import EmbeddedMpvEvents, {
-    shutdownEmbeddedMpv,
-} from '../events/embedded-mpv.events';
 import EpgEvents from '../events/epg.events';
-import { registerMediaKeysEvents } from '../events/media-keys.events';
-import { disposePrivatePlayerIpcEndpoints } from '../events/mpv-ipc-endpoint';
-import { shutdownMpvSession } from '../events/mpv-session.service';
 import PlayerEvents from '../events/player.events';
-import { shutdownVlcSession } from '../events/vlc-session.service';
 import PlaylistEvents from '../events/playlist.events';
-import RemoteControlEvents from '../events/remote-control.events';
 import SettingsEvents from '../events/settings.events';
 import SharedEvents from '../events/shared.events';
 import StalkerEvents from '../events/stalker.events';
@@ -49,45 +50,55 @@ import {
     registerAudioRelayEvents,
     shutdownAudioRelay,
 } from '../events/audio-relay.events';
+import {
+    castService,
+    onCastStatus,
+    registerCastEvents,
+    shutdownCast,
+    stopCastBeforeQuit,
+} from '../events/cast.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
 import { traceStartupPhase } from '../services/debug-trace';
 import { databaseWorkerClient } from '../services/database-worker-client';
-import type { bootstrapWindowCloseGuard } from '../services/window-close-guard.service';
-import type { bootstrapCloseToTray } from '../services/close-to-tray.service';
-import { scheduleDeferredFixPath } from './login-shell-path';
-import { stopHostedServerForRestart } from '../services/hosted-server.service';
-import { registerSourceSyncEvents } from '../events/source-sync.events';
+import { settleHeldWrites } from '../services/held-writes';
 import {
-    scheduledRecordings,
-    startScheduledRecordings,
-} from '../services/scheduled-recordings/scheduled-recordings.instance';
+    connectHostedTv,
+    hostedTvStatusChanged,
+} from '../services/hosted-server.service';
+import {
+    registerFirebaseBackupEvents,
+    startFirebaseBackup,
+    stopFirebaseBackup,
+    withFirebaseBackupBeforeQuit,
+} from '../events/firebase-backup.events';
+import { registerFirebaseBackupListsEvents } from '../events/firebase-backup-lists.events';
+import { registerWaitedArrivalNotices } from '../services/waited-arrival-notices';
 import {
     startFrenchAudioListening,
     stopFrenchAudioListening,
 } from '../services/french-audio-listening.instance';
 import {
+    registerSoundTracksReading,
+    stopSoundTracksReading,
+} from '../services/sound-tracks-reading.instance';
+import {
     startSeriesBackdropFill,
     stopSeriesBackdropFill,
 } from '../services/series-backdrop-fill.instance';
 
-export { scheduleDeferredFixPath };
-
-export interface DeferredEventsContext {
-    readonly appVersion: string;
-    readonly windowCloseGuard: ReturnType<typeof bootstrapWindowCloseGuard>;
-    /** Aurora's close-to-tray (Windows); null where the close button quits. */
-    readonly closeToTray?: ReturnType<typeof bootstrapCloseToTray>;
-}
-
-/** Nothing to hand back since the updater left (Hugo #434). */
-export type DeferredEventsHandles = Record<string, never>;
-
-export function bootstrapDeferredEvents(
-    _context: DeferredEventsContext
-): DeferredEventsHandles {
+/**
+ * Needs nothing from main.ts and hands nothing back: its only reader of a
+ * context and only handle were IPTVnator's updater, gone (Hugo #434), and
+ * Aurora shows no app version (3R-CODE-MORT-VERSION-APP-F1).
+ */
+export function bootstrapDeferredEvents(): void {
+    // 4-24 b: before any handler can open the base — a base of a newer
+    // Aurora is asked about once, and every database call waits for it.
+    installTooRecentDatabaseQuestion();
+    // 4-24 c: a base marked damaged is checked, and rebuilt if it must,
+    // before the same open — an unmarked one costs a `stat`.
+    installDatabaseCheckBeforeOpen();
     ElectronEvents.bootstrapElectronEvents();
-    EmbeddedMpvEvents.bootstrapEmbeddedMpvEvents();
-    registerMediaKeysEvents();
     PlaylistEvents.bootstrapPlaylistEvents();
     SharedEvents.bootstrapSharedEvents();
     PlayerEvents.bootstrapPlayerEvents();
@@ -101,24 +112,30 @@ export function bootstrapDeferredEvents(
     XtreamEvents.bootstrapXtreamEvents();
     registerStreamProbeHandlers();
     registerAudioRelayEvents();
+    // The titles kept for their French sound, checked in their own files;
+    // the page says when (nothing plays).
+    registerSoundTracksReading();
+    // The TV (C228 d): nothing reaches it without a click — the PC's, or
+    // the phone's, which the PC's server hands to the same service (C249 b).
+    registerCastEvents();
+    onCastStatus(hostedTvStatusChanged);
+    connectHostedTv(castService);
     registerM3uSourceProbe();
     registerSourceProbeCancellation();
     registerConnectivityGuardHandlers();
-    registerSourceSyncEvents(async () => {
-        await stopHostedServerForRestart();
-        shutdownDeferredServices();
-    });
+    // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).
+    registerFirebaseBackupEvents();
+    // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the Home page's, for the backup.
+    registerFirebaseBackupListsEvents();
+    // 4-15-B: Windows says the titles he was waiting for, Aurora not in front.
+    registerWaitedArrivalNotices(() => App.mainWindow);
     DatabaseEvents.bootstrapDatabaseEvents();
     EpgEvents.bootstrapEpgEvents();
-    RemoteControlEvents.bootstrapRemoteControlEvents();
 
     // Keep the downloads broadcaster bound to the live window. macOS can
     // rebuild the window while the process runs, and a stale reference
     // silently swallows every DOWNLOADS_UPDATE_EVENT.
     App.onMainWindowCreated(setDownloadsMainWindow);
-    App.onMainWindowCreated(setRecordingsMainWindow);
-
-    return {};
 }
 
 /**
@@ -128,7 +145,20 @@ export function bootstrapDeferredEvents(
  * getDatabase() lazily and share the same initialization promise.
  */
 export async function finishStartupAfterFirstLoad(): Promise<void> {
-    await initDatabase();
+    try {
+        await initDatabase();
+    } catch (error) {
+        // 4-24: a base to replace that could not be kept — said, then quit.
+        if (await explainDatabaseNotKept(error)) return;
+        // 4-24 b: a base of a newer Aurora, and Quit chosen — it quits, the
+        // base as it was.
+        if (isTooRecentDatabaseQuit(error)) return;
+        throw error;
+    }
+    // 4-24: a base set aside at this open is said, with its folder.
+    announceDatabaseSetAside();
+    // 4-24 c: a base rebuilt at this open is said, with what it lost of his.
+    announceDatabaseRebuilt();
 
     traceStartupPhase('init-database:done');
 
@@ -136,43 +166,68 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
     traceStartupPhase('reset-stale-downloads:done');
 
-    await reconcileStaleRecordings();
+    // 4-24 c: once a week, well after the start, the base is read whole
+    // off the main process; a damage found is mended at the next start.
+    scheduleWeeklyDatabaseCheck();
 
-    traceStartupPhase('reconcile-stale-recordings:done');
-
-    // After the repair: a capture a previous run left open is closed first,
-    // then what still airs is captured again into a new file.
-    await startScheduledRecordings().catch((error) =>
-        console.error('[Recordings] Scheduled recordings not started:', error)
-    );
+    // No recording is repaired or resumed: the recordings left Aurora (C125,
+    // Hugo, 24 Nov 2026: « si on peut totalement la supprimer »). Their table
+    // and the files already on disk stay untouched.
 
     // The films and series in French that their tag hides (C142 a).
     startFrenchAudioListening();
 
     // Once per account: the series list backdrops an older import lacks (C158 a).
     startSeriesBackdropFill();
+
+    // 3R-FIREBASE: last, once the window and the base are up — the read-back
+    // first (2 a), then each change sent; nothing at all without a sign-in.
+    startFirebaseBackup();
 }
 
 /** Tears down sessions and the DB worker; safe when nothing was started. */
 export function shutdownDeferredServices(): void {
-    shutdownEmbeddedMpv();
-    shutdownMpvSession();
-    shutdownVlcSession();
     // A running ffmpeg would outlive Aurora on Windows.
     shutdownAudioRelay();
-    scheduledRecordings.shutdown();
+    // The TV's relays too; its last second was written before (will-quit).
+    shutdownCast();
     // Before the worker goes: no sheet answer lands on a closed database.
     stopFrenchAudioListening();
+    stopSoundTracksReading();
     // Nor a series list.
     stopSeriesBackdropFill();
-    disposePrivatePlayerIpcEndpoints();
+    // Nor the backup: its last send is over (beforeQuitDeferredServices), but
+    // a window reopened during it starts a new engine, which the quit then
+    // left listening and writing to the end. What waits stays on the disk.
+    stopFirebaseBackup();
     void databaseWorkerClient.shutdown();
+}
+
+/**
+ * Aurora is closing while a film plays (Hugo, 30 Nov 2026 at 20:04: « au
+ * moment où je quitte la série ou le film, ça doit bien enregistrer la
+ * dernière position »): what the quit waits for, else null — the TV's last
+ * second and the page's last write still on its way; then (3R-FIREBASE) the
+ * backup's last send, bounded to 5 s from the quit's start. Without a
+ * backup, the local wait comes back as it is.
+ */
+export function beforeQuitDeferredServices(): Promise<void> | null {
+    const waits = [stopCastBeforeQuit(), settleHeldWrites()].filter(
+        (wait): wait is Promise<void> => wait !== null
+    );
+    const local =
+        waits.length === 0
+            ? null
+            : waits.length === 1
+              ? waits[0]
+              : Promise.all(waits).then(() => undefined);
+    return withFirebaseBackupBeforeQuit(local);
 }
 
 /** The module shape main.ts receives from its dynamic import. */
 export type DeferredEventsModule = {
     readonly bootstrapDeferredEvents: typeof bootstrapDeferredEvents;
     readonly finishStartupAfterFirstLoad: typeof finishStartupAfterFirstLoad;
-    readonly scheduleDeferredFixPath: typeof scheduleDeferredFixPath;
     readonly shutdownDeferredServices: typeof shutdownDeferredServices;
+    readonly beforeQuitDeferredServices: typeof beforeQuitDeferredServices;
 };

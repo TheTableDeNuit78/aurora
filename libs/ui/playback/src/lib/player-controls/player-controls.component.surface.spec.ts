@@ -33,7 +33,6 @@ function createFakeController() {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
@@ -215,17 +214,7 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });
 
-        it('an outside pointerdown closes open menus', () => {
-            component.toggleMenu('settings');
-            expect(component.anyMenuOpen()).toBe(true);
-
-            document.body.dispatchEvent(
-                new MouseEvent('pointerdown', { bubbles: true })
-            );
-            expect(component.anyMenuOpen()).toBe(false);
-        });
-
-        it('keeps menus open for pointerdown inside the sibling controls root', () => {
+        it('keeps menus open for pointerdown inside the sibling controls root; an outside one closes them, and does nothing once none is open', () => {
             const controlsRoot = fixture.nativeElement as HTMLElement;
             const popoverChild = document.createElement('button');
             controlsRoot.appendChild(popoverChild);
@@ -241,10 +230,7 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
                 new MouseEvent('pointerdown', { bubbles: true })
             );
             expect(component.anyMenuOpen()).toBe(false);
-        });
 
-        it('an outside pointerdown with no open menus is a no-op', () => {
-            expect(component.anyMenuOpen()).toBe(false);
             document.body.dispatchEvent(
                 new MouseEvent('pointerdown', { bubbles: true })
             );
@@ -337,17 +323,46 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
     });
 
     describe('keyboard shortcuts', () => {
-        it.each(['loading', 'error'] as const)(
-            'does not consume or toggle playback while status is %s',
-            (status) => {
-                setState({ status });
+        it('holds Space and K without toggling playback while status is error', () => {
+            setState({ status: 'error' });
+            fixture.detectChanges();
+
+            // 3R-ESPACE-RELAIS: nothing to toggle, but the page under a
+            // mounted player never scrolls on its play/pause key.
+            expect(pressKey(' ')).toBe(true);
+            expect(pressKey('k')).toBe(true);
+            expect(fake.commands.togglePlay).not.toHaveBeenCalled();
+        });
+
+        // 3R-ESPACE-DEFILE-PAGE (Hugo, 7 Dec 2026: « espace fait descendre la
+        // page et ne met pas en pause le lecteur »): Space is the player's
+        // while the film loads or buffers too — it pauses, the page stays.
+        it.each([
+            ['loading', { status: 'loading' }],
+            ['buffering', { status: 'playing', stalled: true }],
+        ] as const)(
+            'Space and K pause a film that is %s, never scrolling the page',
+            (_name, partial) => {
+                setState(partial);
                 fixture.detectChanges();
 
-                expect(pressKey(' ')).toBe(false);
-                expect(pressKey('k')).toBe(false);
-                expect(fake.commands.togglePlay).not.toHaveBeenCalled();
+                expect(pressKey(' ')).toBe(true);
+                expect(pressKey('k')).toBe(true);
+                expect(fake.commands.togglePlay).toHaveBeenCalledTimes(2);
             }
         );
+
+        it('the play button answers while the film loads', () => {
+            setState({ status: 'loading' });
+            fixture.detectChanges();
+            const play = fixture.nativeElement.querySelector(
+                '[data-test-id="player-controls-play"]'
+            ) as HTMLButtonElement;
+
+            expect(play.disabled).toBe(false);
+            play.click();
+            expect(fake.commands.togglePlay).toHaveBeenCalledTimes(1);
+        });
 
         it('Escape closes an open menu', () => {
             component.toggleMenu('settings');

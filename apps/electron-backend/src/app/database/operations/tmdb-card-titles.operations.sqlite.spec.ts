@@ -3,14 +3,205 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const moduleUrl = (path: string) =>
+    pathToFileURL(resolve(process.cwd(), path)).href;
+
+/** The script's JSON, run in Electron's Node (its better-sqlite3 build). */
+function runInElectron(script: string) {
+    return JSON.parse(
+        execFileSync(
+            createRequire(__filename)('electron'),
+            ['--import', 'tsx', '--eval', script],
+            {
+                cwd: process.cwd(),
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1',
+                    TSX_TSCONFIG_PATH: resolve(
+                        process.cwd(),
+                        'tsconfig.base.json'
+                    ),
+                },
+            }
+        )
+    );
+}
+
+// 3B-TITRES-TMDB-INVISIBLE (Hugo, 3 Dec 2026 at 13:57: « Je te donne mon go
+// pour coder ta question 5 »): 2 of the 3 193 French names of his real base
+// begin with an invisible U+200E (« FR - Battle of Oslo (2025) », « Laws of
+// Man (2025) »). A card's name wears no direction mark, written now or before
+// (cleaned on reading, no migration), and the search finds it like any other.
+describe('a French name without its invisible direction marks', () => {
+    interface Run {
+        names: Array<[string, string]>;
+        again: Array<[string, string]>;
+        rows: Array<{
+            media_type: string;
+            lookup_key: string;
+            tmdb_id: number | null;
+            payload: string | null;
+            fetched_at: string;
+        }>;
+        posters: unknown[];
+        bataille: string[];
+        justiciers: string[];
+        search: string[];
+        namesakes: Array<[string, string]>;
+        plans: string[][];
+    }
+    let out: Run;
+
+    beforeAll(() => {
+        out = runInElectron(`
+        const { default: Database } = await import('better-sqlite3');
+        const { drizzle } = await import('drizzle-orm/better-sqlite3');
+        const schema = await import('@iptvnator/shared/database/schema');
+        const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
+        const filter = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/content-language-filter.ts'))});
+        const content = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content.operations.ts'))});
+        const titles = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts'))});
+        const sqlite = new Database(':memory:');
+        for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
+            try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+        }
+        filter.registerContentLanguageFunctions(sqlite);
+        const db = drizzle(sqlite, { schema });
+        db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
+        db.insert(schema.categories).values([
+            { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Action', type: 'movies' },
+        ]).run();
+        db.insert(schema.content).values([
+            { id: 11, categoryId: 1, xtreamId: 11, title: 'FR - Battle of Oslo (2025)', type: 'movie', added: '1700000011' },
+            { id: 12, categoryId: 1, xtreamId: 12, title: 'Laws of Man (2025)', type: 'movie', added: '1700000012' },
+        ]).run();
+        // Written before the change, as in Hugo's base: the marks stay on disk.
+        const before = sqlite.prepare('insert into tmdb_metadata (media_type, lookup_key, language, tmdb_id, payload, fetched_at) values (?, ?, ?, ?, ?, ?)');
+        before.run('movie', 'cardTitle:Laws of Man (2025)', 'fr-FR', 1300, "\\u200ELes Justiciers de l'Ombre", '2026-12-03T10:00:00.000Z');
+        before.run('movie', 'cardTitle:FR - Synthetic Marks Before (2023)', 'fr-FR', 98, '\\u200E\\u200F', '2026-12-03T10:00:00.000Z');
+        const verdicts = [
+            { title: 'FR - Battle of Oslo (2025)', type: 'movie', tmdbId: 1200, name: '\\u200ELa Bataille d’Oslo', poster: '/oslo.jpg' },
+            { title: 'FR - Synthetic Marks (2024)', type: 'movie', tmdbId: 99, name: '\\u200B\\u200E' },
+            { title: 'FR - Synthetic Joiners (2022)', type: 'movie', tmdbId: 97, name: 'Mi\\u200Cnuit\\u200D' },
+        ];
+        await titles.setTmdbCardTitles(db, 'fr-FR', verdicts);
+        const out = {};
+        out.names = (await titles.getTmdbCardTitles(db, 'fr-FR')).sort();
+        out.rows = sqlite.prepare('select media_type, lookup_key, tmdb_id, payload, fetched_at from tmdb_metadata order by lookup_key').all();
+        out.posters = await titles.getTmdbCardPosters(db, 'fr-FR', [{ title: 'FR - Battle of Oslo (2025)', type: 'movie' }]);
+        out.bataille = [...(await titles.providerTitlesNamedLike('la bataille')).keys()];
+        out.justiciers = [...(await titles.providerTitlesNamedLike('les justiciers')).keys()];
+        out.search = (await content.searchContent(db, 'synthetic-x', 'la bataille', ['movie'])).map((r) => r.title);
+        await titles.setTmdbCardTitles(db, 'fr-FR', verdicts);
+        out.again = (await titles.getTmdbCardTitles(db, 'fr-FR')).sort();
+        before.run('tv', 'cardTitle:Laws of Man (2025)', 'fr-FR', 1301, 'La Loi des hommes', '2026-12-03T10:00:00.000Z');
+        before.run('movie', 'cardTitle:Laws of Man (2025)', 'en-US', 1300, 'Laws of Man', '2026-12-03T10:00:00.000Z');
+        const asked = [];
+        const spy = new Proxy(db, {
+            get(target, key) {
+                if (key !== 'all') return Reflect.get(target, key);
+                return async (query) => { asked.push(db.dialect.sqlToQuery(query)); return target.all(query); };
+            },
+        });
+        out.namesakes = (await titles.getTmdbCardTitles(spy, 'fr-FR')).filter(([title]) => title === 'Laws of Man (2025)');
+        out.plans = asked.map((query) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.params).map((row) => row.detail));
+        console.log(JSON.stringify(out));
+        sqlite.close();
+    `);
+    });
+
+    it('1. writes TMDB’s name without its mark', () => {
+        expect(out.names).toContainEqual([
+            'FR - Battle of Oslo (2025)',
+            'La Bataille d’Oslo',
+        ]);
+        expect(
+            out.rows.find(
+                (row) =>
+                    row.lookup_key === 'cardTitle:FR - Battle of Oslo (2025)'
+            )?.payload
+        ).toBe('La Bataille d’Oslo');
+    });
+
+    it('2. reads a name written before without its mark, the base untouched', () => {
+        expect(out.names).toContainEqual([
+            'Laws of Man (2025)',
+            "Les Justiciers de l'Ombre",
+        ]);
+        expect(
+            out.rows.find(
+                (row) => row.lookup_key === 'cardTitle:Laws of Man (2025)'
+            )?.payload
+        ).toBe("\u200ELes Justiciers de l'Ombre");
+    });
+
+    it('3. a name made only of marks is no name, its match kept', () => {
+        const named = out.names.map(([title]) => title);
+        expect(named).not.toContain('FR - Synthetic Marks (2024)');
+        expect(named).not.toContain('FR - Synthetic Marks Before (2023)');
+        expect(
+            out.rows.find(
+                (row) =>
+                    row.lookup_key === 'cardTitle:FR - Synthetic Marks (2024)'
+            )
+        ).toMatchObject({ tmdb_id: 99, payload: null });
+        // Every name read, exactly: no mark, no empty name; the joiners kept.
+        expect(out.names).toEqual([
+            ['FR - Battle of Oslo (2025)', 'La Bataille d’Oslo'],
+            ['FR - Synthetic Joiners (2022)', 'Mi\u200Cnuit\u200D'],
+            ['Laws of Man (2025)', "Les Justiciers de l'Ombre"],
+        ]);
+    });
+
+    it('4. the search finds it by its French name', () => {
+        expect(out.bataille).toContain('FR - Battle of Oslo (2025)');
+        expect(out.justiciers).toContain('Laws of Man (2025)');
+        expect(out.search).toEqual(['FR - Battle of Oslo (2025)']);
+    });
+
+    // 5-LANCEMENT-F4: the first read of every start, which Home waits behind:
+    // never the whole table again (155,022 rows for 12,076 names on Hugo's).
+    it('5. reads every name on their own index, a film’s after a series’', () => {
+        expect(out.plans).toEqual([
+            [
+                'SEARCH tmdb_metadata USING COVERING INDEX tmdb_metadata_card_titles (language=?)',
+            ],
+        ]);
+        expect(out.namesakes).toEqual([
+            ['Laws of Man (2025)', 'La Loi des hommes'],
+            ['Laws of Man (2025)', "Les Justiciers de l'Ombre"],
+        ]);
+    });
+
+    it('keeps the poster, the match and the date; the same write twice reads the same', () => {
+        expect(out.posters).toEqual([
+            { path: '/oslo.jpg', askId: null, judged: true },
+        ]);
+        const oslo = out.rows.filter((row) =>
+            row.lookup_key.endsWith(':FR - Battle of Oslo (2025)')
+        );
+        // C320 b: a match whose verdict says nothing of its original title
+        // has its line all the same (none to search by), never asked for it.
+        expect(oslo.map((row) => [row.lookup_key, row.tmdb_id])).toEqual([
+            ['cardOriginal:FR - Battle of Oslo (2025)', 1200],
+            ['cardPoster:FR - Battle of Oslo (2025)', 1200],
+            ['cardTitle:FR - Battle of Oslo (2025)', 1200],
+        ]);
+        expect(oslo[0].payload).toBeNull();
+        expect(oslo[1].payload).toBe('/oslo.jpg');
+        expect(oslo[1].fetched_at).toBe(oslo[2].fetched_at);
+        expect(oslo[0].fetched_at).toBe(oslo[2].fetched_at);
+        expect(out.again).toEqual(out.names);
+    });
+});
+
 // C144 a (Hugo, 25 Nov 2026 at 16:01: « tout les trucs dans RÉCEMMENT AJOUTER
 // [FR] vont avec les titres francais » ; 16:22: « C144A »), on a real SQLite
 // database with the worker's functions: the shown titles TMDB has not named
 // yet, newest first; the verdicts written, read back, asked again once stale;
 // and both searches find a title by its French name.
 it('asks TMDB for the shown titles, keeps its French names, and searches by them', () => {
-    const moduleUrl = (path: string) =>
-        pathToFileURL(resolve(process.cwd(), path)).href;
     const script = `
         const { default: Database } = await import('better-sqlite3');
         const { drizzle } = await import('drizzle-orm/better-sqlite3');
@@ -82,24 +273,7 @@ it('asks TMDB for the shown titles, keeps its French names, and searches by them
         console.log(JSON.stringify(out));
         sqlite.close();
     `;
-    const out = JSON.parse(
-        execFileSync(
-            createRequire(__filename)('electron'),
-            ['--import', 'tsx', '--eval', script],
-            {
-                cwd: process.cwd(),
-                encoding: 'utf8',
-                env: {
-                    ...process.env,
-                    ELECTRON_RUN_AS_NODE: '1',
-                    TSX_TSCONFIG_PATH: resolve(
-                        process.cwd(),
-                        'tsconfig.base.json'
-                    ),
-                },
-            }
-        )
-    );
+    const out = runInElectron(script);
 
     // Shown titles only (not Hugo's hidden category), one per name and type,
     // the most recently added first.

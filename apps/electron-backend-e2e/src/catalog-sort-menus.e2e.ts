@@ -5,6 +5,7 @@ import {
     closeElectronApp,
     createMutableTextServer,
     defaultXtreamPassword,
+    defaultXtreamPortalName,
     defaultXtreamUsername,
     expect,
     importM3uPlaylistFromUrl,
@@ -16,8 +17,8 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { fetchXtreamLiveFixture } from './portal-mock-fixtures';
-import { openM3uPlaylists } from './support/open-active-account';
-import { applyTheme, expectTextContrast } from './theme-contrast';
+import { enterAccount, openM3uPlaylists } from './support/open-active-account';
+import { expectTextContrast } from './theme-contrast';
 
 // ---------------------------------------------------------------------------
 // The catalog header's sort list, whole at 1280px in en and fr: in the web
@@ -105,19 +106,104 @@ async function expectRadioGroup(
 }
 
 test.describe('Electron catalog sort menus', () => {
-    test('drives the watch status from the keyboard in a 600px-tall window, right after the sort list', async ({
+    test("shows aligned radio rows with a legible check in the live, category and source sort menus, drives the films' watch status from the keyboard, and keeps the lit watch list's look whichever stylesheet the page added last", async ({
         dataDir,
         request,
     }) => {
+        test.setTimeout(150_000);
         await resetMockServers(request, ['xtream']);
+        const liveFixture = await fetchXtreamLiveFixture(request, {
+            username: defaultXtreamUsername,
+            password: defaultXtreamPassword,
+        });
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
+        const servers: { close(): Promise<void> }[] = [];
 
         try {
             await addXtreamPortal(page);
             await waitForXtreamWorkspaceReady(page);
+            await openWorkspaceSection(page, 'Live TV');
+            await clickCategoryByNameExact(page, liveFixture.categoryName);
+            // A category keeps Direct's tiles, sorted by the toolbar's own
+            // list, until a channel plays (C63 A, Hugo, 18 Nov 2026 at
+            // 12:55); the channel list, with its sort menu, comes with it.
+            const tile = page
+                .locator('app-live-stream-layout mat-card.grid-card--tile')
+                .first();
+            await expect(tile).toBeVisible({ timeout: 20_000 });
+            await tile.click();
+            await expect(
+                page
+                    .locator('app-live-stream-layout .sidebar')
+                    .getByTestId('channel-item')
+                    .first()
+            ).toBeVisible({ timeout: 20_000 });
+
+            await page
+                .getByRole('button', { name: 'Sort channels', exact: true })
+                .click();
+            let menu = openMenuPanel(page);
+            await expect(menu).toBeVisible();
+            await settleAnimations(menu);
+            await expectRadioGroup(menu, 0, 'aurora live channels');
+            await expectCheckedRowLegible(menu);
+            await menu.getByRole('menuitemradio', { name: 'Name Z-A' }).click();
+            await expect(menu).toBeHidden();
+            await page
+                .getByRole('button', { name: 'Sort channels', exact: true })
+                .click();
+            menu = openMenuPanel(page);
+            await settleAnimations(menu);
+            await expectRadioGroup(menu, 2, 'aurora live channels');
+            await menu
+                .getByRole('menuitemradio', { name: 'Server order' })
+                .click();
+            await expect(menu).toBeHidden();
+
+            await page
+                .getByRole('button', {
+                    name: 'Sort categories',
+                    exact: true,
+                })
+                .click();
+            menu = openMenuPanel(page);
+            await expect(menu).toBeVisible();
+            await settleAnimations(menu);
+            await expectRadioGroup(menu, 0, 'aurora categories');
+            await expectCheckedRowLegible(menu);
+            await closeMenu(page, menu);
+
+            // The sources' sort lives on « Playlists M3U » (S2-6, C167 b:
+            // « Comptes » with an account is the mock-up's poster alone), so
+            // an M3U list comes to be sorted.
+            const m3u = await createMutableTextServer(
+                '#EXTM3U\n#EXTINF:-1,Sort Menu Channel\nhttps://streams.example.test/sort-menu.m3u8\n',
+                {
+                    contentType: 'audio/x-mpegurl',
+                    resourcePath: '/sort-menu.m3u',
+                }
+            );
+            servers.push(m3u);
+            await importM3uPlaylistFromUrl(page, m3u.resourceUrl);
+            await openSources(page);
+            await expect(page.getByTestId('account-poster')).toBeVisible();
+            await expect(
+                page.locator('app-workspace-sources .sort-trigger')
+            ).toHaveCount(0);
+            await openM3uPlaylists(page);
+            await page.locator('app-workspace-sources .sort-trigger').click();
+            menu = openMenuPanel(page);
+            await expect(menu).toBeVisible();
+            await settleAnimations(menu);
+            await expectRadioGroup(menu, 0, 'aurora sources');
+            await expectCheckedRowLegible(menu);
+            await closeMenu(page, menu);
+
+            // The films' two native lists, from the keyboard, in a 600px-tall
+            // window: the watch status comes right after the sort.
             await page.setViewportSize({ width: 1280, height: 600 });
-            await openWorkspaceSection(page, 'Movies');
+            await enterAccount(page, { title: defaultXtreamPortalName });
             await expect(
                 page.locator('app-category-content-view mat-card').first()
             ).toBeVisible({ timeout: 20_000 });
@@ -140,29 +226,8 @@ test.describe('Electron catalog sort menus', () => {
             await expect(watch).not.toHaveClass(/is-on/);
             // The sort is untouched.
             await expect(sort).toHaveValue('date-desc');
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test("keeps the lit watch list's look whichever stylesheet the page added last", async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-
-        try {
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
             await page.setViewportSize({ width: 1280, height: 800 });
-            await openWorkspaceSection(page, 'Movies');
-            await expect(
-                page.locator('app-category-content-view mat-card').first()
-            ).toBeVisible({ timeout: 20_000 });
-            const sort = page.getByTestId('catalog-sort-select');
-            const watch = page.getByTestId('catalog-watch-select');
             await watch.selectOption('unwatched');
             await expect(watch).toHaveClass(/is-on/);
 
@@ -197,7 +262,8 @@ test.describe('Electron catalog sort menus', () => {
             // and appends it again with the next one, so any sheet may come
             // last: each one, moved last in turn, leaves the lit list as it
             // was. (Material's button sheet came with « Refine », the page's
-            // only Material button; the native list owes it nothing.)
+            // only Material button; the native list owes it nothing.) The
+            // last of this test: it leaves the page's sheets moved.
             const moved = await watch.evaluate((element) => {
                 const read = () => {
                     const style = getComputedStyle(element);
@@ -236,114 +302,6 @@ test.describe('Electron catalog sort menus', () => {
             expect(moved.sheets).toBeGreaterThan(moved.own);
             expect(moved.drifts, 'a sheet moved last').toEqual([]);
             expect(await look(), 'every sheet moved last').toEqual(initial);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('shows aligned radio rows with a legible check in the live, category and source sort menus, in light and dark themes', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const liveFixture = await fetchXtreamLiveFixture(request, {
-            username: defaultXtreamUsername,
-            password: defaultXtreamPassword,
-        });
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        const servers: { close(): Promise<void> }[] = [];
-
-        try {
-            await addXtreamPortal(page);
-            await waitForXtreamWorkspaceReady(page);
-            await openWorkspaceSection(page, 'Live TV');
-            await clickCategoryByNameExact(page, liveFixture.categoryName);
-            // A category keeps Direct's tiles, sorted by the toolbar's own
-            // list, until a channel plays (C63 A, Hugo, 18 Nov 2026 at
-            // 12:55); the channel list, with its sort menu, comes with it.
-            const tile = page
-                .locator('app-live-stream-layout mat-card.grid-card--tile')
-                .first();
-            await expect(tile).toBeVisible({ timeout: 20_000 });
-            await tile.click();
-            await expect(
-                page
-                    .locator('app-live-stream-layout .sidebar')
-                    .getByTestId('channel-item')
-                    .first()
-            ).toBeVisible({ timeout: 20_000 });
-
-            for (const theme of ['light', 'dark'] as const) {
-                await applyTheme(page, theme);
-
-                await page
-                    .getByRole('button', { name: 'Sort channels', exact: true })
-                    .click();
-                let menu = openMenuPanel(page);
-                await expect(menu).toBeVisible();
-                await settleAnimations(menu);
-                await expectRadioGroup(menu, 0, `${theme} live channels`);
-                await expectCheckedRowLegible(menu);
-                await menu
-                    .getByRole('menuitemradio', { name: 'Name Z-A' })
-                    .click();
-                await expect(menu).toBeHidden();
-                await page
-                    .getByRole('button', { name: 'Sort channels', exact: true })
-                    .click();
-                menu = openMenuPanel(page);
-                await settleAnimations(menu);
-                await expectRadioGroup(menu, 2, `${theme} live channels`);
-                await menu
-                    .getByRole('menuitemradio', { name: 'Server order' })
-                    .click();
-                await expect(menu).toBeHidden();
-
-                await page
-                    .getByRole('button', {
-                        name: 'Sort categories',
-                        exact: true,
-                    })
-                    .click();
-                menu = openMenuPanel(page);
-                await expect(menu).toBeVisible();
-                await settleAnimations(menu);
-                await expectRadioGroup(menu, 0, `${theme} categories`);
-                await expectCheckedRowLegible(menu);
-                await closeMenu(page, menu);
-            }
-
-            // The sources' sort lives on « Playlists M3U » (S2-6, C167 b:
-            // « Comptes » with an account is the mock-up's poster alone), so
-            // an M3U list comes to be sorted.
-            const m3u = await createMutableTextServer(
-                '#EXTM3U\n#EXTINF:-1,Sort Menu Channel\nhttps://streams.example.test/sort-menu.m3u8\n',
-                {
-                    contentType: 'audio/x-mpegurl',
-                    resourcePath: '/sort-menu.m3u',
-                }
-            );
-            servers.push(m3u);
-            await importM3uPlaylistFromUrl(page, m3u.resourceUrl);
-            await openSources(page);
-            await expect(page.getByTestId('account-poster')).toBeVisible();
-            await expect(
-                page.locator('app-workspace-sources .sort-trigger')
-            ).toHaveCount(0);
-            await openM3uPlaylists(page);
-            for (const theme of ['light', 'dark'] as const) {
-                await applyTheme(page, theme);
-                await page
-                    .locator('app-workspace-sources .sort-trigger')
-                    .click();
-                const menu = openMenuPanel(page);
-                await expect(menu).toBeVisible();
-                await settleAnimations(menu);
-                await expectRadioGroup(menu, 0, `${theme} sources`);
-                await expectCheckedRowLegible(menu);
-                await closeMenu(page, menu);
-            }
         } finally {
             await closeElectronApp(app);
             for (const server of servers) {

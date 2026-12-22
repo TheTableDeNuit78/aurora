@@ -29,6 +29,7 @@ import { cleanTitleForSearch } from '@iptvnator/shared/interfaces';
 import { DialogShellComponent } from '../dialog-shell/dialog-shell.component';
 import { DialogFooterDirective } from '../dialog-shell/dialog-shell.directives';
 import { provideFormFieldDefaults } from '../form-field-defaults/form-field-defaults';
+import { ShownOnceDirective, askTmdbMakers } from './tmdb-match-makers';
 
 const DisplayNames = (
     Intl as unknown as {
@@ -53,6 +54,7 @@ type Mode = 'auto' | 'manual' | 'provider';
         TranslatePipe,
         DialogShellComponent,
         DialogFooterDirective,
+        ShownOnceDirective,
     ],
     templateUrl: './tmdb-match-dialog.component.html',
     styleUrl: './tmdb-match-dialog.component.scss',
@@ -76,6 +78,8 @@ export class TmdbMatchDialogComponent {
     readonly error = signal<'search' | 'save' | null>(null);
     readonly searched = signal(false);
     readonly failedPosters = signal<ReadonlySet<number>>(new Set());
+    /** C204 d: who made each title, once its row was shown (« a, b »). */
+    readonly makers = signal<ReadonlyMap<number, string>>(new Map());
     readonly modes: Mode[] = ['auto', 'manual', 'provider'];
     readonly modeLabels: Record<Mode, string> = {
         auto: 'TMDB_MATCH.MODE_AUTO',
@@ -218,6 +222,22 @@ export class TmdbMatchDialogComponent {
             title: this.title(row),
         });
         this.error.set(null);
+    }
+
+    /** A row came on screen: who made it, asked once per title. */
+    rowShown(row: TmdbSearchResult): void {
+        const id = row.id;
+        if (this.makers().has(id) || !this.runtime.isEnabled()) return;
+        const type = this.data.identity.mediaType === 'tv' ? 'tv' : 'movie';
+        askTmdbMakers(this.api, type, id, this.runtime.apiKey()).then(
+            (names) => {
+                if (!names.length) return;
+                this.makers.update((all) =>
+                    new Map(all).set(id, names.slice(0, 2).join(', '))
+                );
+            },
+            () => undefined
+        );
     }
 
     posterFailed(id: number): void {

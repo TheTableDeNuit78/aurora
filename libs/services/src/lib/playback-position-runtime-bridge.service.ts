@@ -29,9 +29,6 @@ type PlaybackPositionElectronBridge = Partial<{
         playlistId: string,
         items: PlaybackPositionData[]
     ) => Promise<{ success: boolean }>;
-    dbClearAllPlaybackPositions: (
-        playlistId: string
-    ) => Promise<{ success: boolean }>;
     dbClearPlaybackPosition: (
         playlistId: string,
         contentXtreamId: number,
@@ -209,14 +206,6 @@ export class PlaybackPositionRuntimeBridgeService {
         if (result?.success !== true) {
             throw new Error('Playback position replacement did not succeed');
         }
-    }
-
-    async clearAllPlaybackPositions(playlistId: string): Promise<void> {
-        if (!this.supportsStorage) {
-            return;
-        }
-
-        await this.bridge?.dbClearAllPlaybackPositions?.(playlistId);
     }
 
     async clearPlaybackPosition(

@@ -1,0 +1,235 @@
+// ─── Films and Series on a phone held upright (T-CATALOGUE-B) ───────────────
+// Its mock (`notes/maquettes-appareils/maquettes/films.html`): under the
+// showcase, « Films » in large with the count under it, the list's search on
+// the whole width, then the tools on one row of pills that slides sideways.
+// The grid's three columns are the grid's own (`grid-list-phone.scss`). Apart
+// from `category-showcase.scss`, which holds the PC under its budget, and
+// loaded after it: the same weight wins here. The query is the shell's
+// `TOUCH_PHONE_MEDIA` (`libs/workspace/shell/util/src/lib/touch-phone.ts`).
+
+@use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;
+@use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
+
+// One row of pills that slides sideways (`.pastilles`), 8px apart, with no
+// scroll bar: the tools', and the categories' above them. A mixin writes no
+// rule of its own: each row writes it inside the phone's query.
+@mixin pill-row {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
+    > * {
+        flex: none;
+    }
+}
+
+// Each pill 34px high and round (`.pastille`).
+@mixin pill {
+    box-sizing: border-box;
+    height: 34px;
+    padding-inline: 14px;
+    border-radius: 999px;
+    font-size: 14px;
+}
+
+// The app's violet, as the views' chosen segment (`catalog-toolbar.scss`).
+$violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+
+// On the PC the box draws nothing: its tools stay in the toolbar's row.
+.catalog-toolbar__tools {
+    display: contents;
+}
+
+// The sort and watch pills (T-FEUILLES-OUTILS) are the phone's: the PC keeps
+// its drop-down lists.
+.catalog-phone-menu {
+    display: none;
+}
+
+// The showcase's place while its code loads is the phone's: the PC keeps its
+// title under the bar until the showcase lands, as before.
+.catalog-showcase-placeholder {
+    display: none;
+}
+
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // 3R-TEL-FILMS-SAUT-IMPORT-F5: the showcase's box on a phone, before its
+    // code has loaded (the app opened on Films) — the bar's band above, as
+    // `lib-catalog-hero` keeps it, the cards and their row of bars from the
+    // same geometry, 26px under them as its section keeps. The title no
+    // longer waits under the bar: the showcase's place is above it.
+    @include shimmer.keyframes;
+
+    .catalog-showcase-lead:has(> .catalog-showcase-placeholder) {
+        padding-top: 0;
+    }
+
+    .catalog-showcase-placeholder {
+        display: block;
+        padding-top: var(--workspace-bar-band, 0px);
+        margin-bottom: 26px;
+    }
+
+    .catalog-showcase-placeholder__track {
+        @include geometry.track;
+        overflow: hidden;
+    }
+
+    .catalog-showcase-placeholder__card {
+        @include shimmer.block;
+        @include geometry.card;
+    }
+
+    .catalog-showcase-placeholder__points {
+        @include geometry.points;
+    }
+
+    // The mock's `.titre-page`: 30px, 750, -0.02em, 1.1, on the page's edge.
+    .catalog-page-title {
+        margin: 0;
+        padding: 8px 0 0;
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    // It scrolls with the page, as the mock's: held under the bar, the field
+    // and the pills took a third of the screen from the posters.
+    .catalog-showcase-header {
+        position: static;
+    }
+
+    // Nothing scrolls under it any more: the page's own background, not the
+    // PC's opaque band (Hugo, 8 Dec 2026 at 01:33, on his phone : « en
+    // arreire plan de la barrede recherche categoris tout ajout srevent il y
+    // a un fond noir »).
+    .category-content-header.catalog-toolbar {
+        gap: 12px;
+        padding: 0 0 16px;
+        background: transparent;
+
+        // The count under the title (`.sous-titre`: 13px, dim).
+        .category-meta {
+            order: -1;
+            flex: 1 0 100%;
+            margin: 0;
+        }
+
+        .category-subtitle {
+            font-size: 13px;
+        }
+    }
+
+    // The field on the whole width (`.champ`): 46px high, 14px corners.
+    .catalog-list-search {
+        flex: 1 0 100%;
+        max-width: none;
+
+        .catalog-list-search__icon {
+            left: 14px;
+            width: 18px;
+            height: 18px;
+            font-size: 18px;
+        }
+
+        input {
+            height: 46px;
+            padding: 0 14px 0 42px;
+            border-radius: 14px;
+            font-size: 15px;
+        }
+    }
+
+    // The tools on one row of pills.
+    .catalog-toolbar__tools {
+        @include pill-row;
+
+        .catalog-toolbar__button {
+            @include pill;
+        }
+
+        // The sort and the watch status as the mock's `.pastille.menu`
+        // (`films.html:34, 191-192`): an icon, the value, a dim ▾; each
+        // opens its sheet from the bottom (`catalog-phone-sheets.ts`)
+        // instead of the PC's drop-down list.
+        .catalog-toolbar__sort {
+            display: none;
+        }
+
+        .catalog-phone-menu {
+            display: inline-flex;
+
+            mat-icon {
+                width: 16px;
+                height: 16px;
+                font-size: 16px;
+            }
+
+            .catalog-phone-menu__chevron {
+                width: 14px;
+                height: 14px;
+                font-size: 14px;
+                color: var(
+                    --app-faint-color,
+                    var(--app-muted-color, var(--mat-sys-on-surface-variant))
+                );
+            }
+        }
+
+        .catalog-toolbar__views {
+            box-sizing: border-box;
+            height: 34px;
+            padding: 2px;
+
+            button {
+                height: 28px;
+            }
+        }
+    }
+
+    // The column's categories (T-CATEGORIES-PASTILLES), lent on a phone only:
+    // the same row, between the field and the tools — in the DOM's order, as
+    // theirs (only the count has an `order`) —, « Catégories (N) » and
+    // « Tout » first. Each pill an item of the list, drawn by its button.
+    .catalog-category-pills {
+        @include pill-row;
+
+        .catalog-category-pills__item {
+            display: flex;
+        }
+
+        .catalog-toolbar__button {
+            @include pill;
+        }
+    }
+
+    // The chosen one filled, as the mock's `.pastille.active`: the violet at
+    // 20 % (≈ #1e1b3a on the page), its edge at 55 %, its text bold.
+    .catalog-category-pills .catalog-category-pill.is-chosen {
+        border-color: color-mix(in srgb, $violet 55%, transparent);
+        background: color-mix(in srgb, $violet 20%, transparent);
+        color: var(--app-heading-color, var(--mat-sys-on-surface));
+        font-weight: 650;
+    }
+
+    // Useless on a phone (Hugo, 7 Dec 2026 at 21:36, #2188): an Xtream
+    // account refreshes in the PC app's database only
+    // (`PlaylistRefreshActionService.canRefresh`), and the grid's fixed
+    // columns leave the cover sizes nothing to change. « Catégories » of the
+    // tools too: the column, opened by the pills' « Catégories (N) », keeps
+    // the managing there (its ⚙, workspace-context-panel.component.html).
+    [data-test-id='catalog-refresh'],
+    [data-test-id='catalog-manage-categories'],
+    .catalog-toolbar__sizes {
+        display: none;
+    }
+}

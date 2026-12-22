@@ -59,3 +59,26 @@
         scroll-behavior: auto;
     }
 }
+
+// A phone held upright (the shell's `TOUCH_PHONE_MEDIA`; 3R-TEL-FICHE-FILM-F5):
+// the mocks' `.rang`, as the home page's rows on a phone — 12 px apart, run
+// to the screen's edges and scrolled under the finger, with no scrollbar and
+// 2 px under the cards; no arrows to tap.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .rail__arrows {
+        display: none;
+    }
+
+    .rail__scroller {
+        gap: 12px;
+        margin-inline: calc(-1 * var(--detail-gutter, 16px));
+        padding-inline: var(--detail-gutter, 16px);
+        padding-bottom: 2px;
+        scroll-padding-inline: var(--detail-gutter, 16px);
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+}

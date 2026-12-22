@@ -1,0 +1,144 @@
+<!-- mini.html:126-132: the picture's top, under the mouse. -->
+<div class="mini-desk__picture">
+    @if (live()) {
+        <span
+            class="mini-desk__live"
+            [class.mini-desk__live--aside]="gripSide() === 'left'"
+            data-testid="mini-live"
+        >
+            <i class="mini-desk__live-dot" aria-hidden="true"></i>
+            {{ 'WORKSPACE.DASHBOARD.TYPE_LIVE' | translate }}
+        </span>
+    }
+    <button
+        type="button"
+        class="mini-desk__grip"
+        [class.mini-desk__grip--left]="gripSide() === 'left'"
+        data-testid="mini-resize"
+        tabindex="-1"
+        [attr.aria-label]="'PORTALS.MINI_DESKTOP.RESIZE' | translate"
+    >
+        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+                d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            />
+        </svg>
+    </button>
+    <span class="mini-desk__shade" aria-hidden="true"></span>
+    <span class="mini-desk__what">
+        <b class="mini-desk__title" data-testid="mini-title">{{ title() }}</b>
+        @if (line(); as line) {
+            <span class="mini-desk__line" data-testid="mini-line">{{
+                line
+            }}</span>
+        }
+    </span>
+    @if (showProgress()) {
+        <span class="mini-desk__progress" aria-hidden="true">
+            <span
+                class="mini-desk__progress-fill"
+                [style.transform]="'scaleX(' + progress() + ')'"
+            ></span>
+        </span>
+    }
+</div>
+<!-- mini.html:133-138: pause, the time, « Agrandir », close. -->
+<div class="mini-desk__row">
+    <button
+        type="button"
+        class="mini-desk__round"
+        data-testid="mini-toggle"
+        [attr.aria-label]="
+            (paused()
+                ? 'EMBEDDED_MPV.PLAYER.PLAY'
+                : 'EMBEDDED_MPV.PLAYER.PAUSE'
+            ) | translate
+        "
+        (click)="toggle()"
+    >
+        <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
+            @if (paused()) {
+                <path fill="currentColor" d="M8 5v14l11-7z" />
+            } @else {
+                <path
+                    fill="currentColor"
+                    d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"
+                />
+            }
+        </svg>
+    </button>
+    <span class="mini-desk__time" data-testid="mini-time">{{
+        showProgress() ? timeText() : ''
+    }}</span>
+    <button
+        type="button"
+        class="mini-desk__round"
+        data-testid="mini-expand"
+        [attr.aria-label]="'EPG.GUIDE.EXPAND_PLAYER' | translate"
+        (click)="expand()"
+    >
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"
+            />
+        </svg>
+    </button>
+    <button
+        type="button"
+        class="mini-desk__round"
+        data-testid="mini-close"
+        [attr.aria-label]="'PORTALS.CLOSE_PLAYER' | translate"
+        (click)="close()"
+    >
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                d="M6 6l12 12M18 6L6 18"
+            />
+        </svg>
+    </button>
+</div>
+
+<!-- mini.html:95-96, 119-123: the four corners, made here and laid into
+     `.mini-parking` under the mini while it is held. -->
+<ng-template #guidesTemplate>
+    @for (guide of guides(); track guide.corner) {
+        <span
+            class="mini-desk-guide"
+            [class.mini-desk-guide--aimed]="guide.corner === aim()"
+            [attr.data-testid]="'mini-guide-' + guide.corner"
+            [style.left.px]="guide.rect.x"
+            [style.top.px]="guide.rect.y"
+            [style.width.px]="guide.rect.width"
+            [style.height.px]="guide.rect.height"
+        ></span>
+    }
+    @if (label(); as label) {
+        <span
+            class="mini-desk-guide__label"
+            data-testid="mini-drop-label"
+            [style.left.px]="label.left"
+            [style.right.px]="label.right"
+            [style.bottom]="'calc(100% - ' + label.bottom + 'px)'"
+        >
+            {{
+                'PORTALS.MINI_DESKTOP.DROP_HERE'
+                    | translate: { corner: (label.corner | translate) }
+            }}
+        </span>
+    }
+</ng-template>
+<ng-container #guidesAnchor />

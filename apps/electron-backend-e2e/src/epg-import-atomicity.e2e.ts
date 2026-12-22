@@ -120,7 +120,9 @@ for (const failure of ['xml', 'gzip', 'remove'] as const) {
                     ).toMatchObject({ success: true });
                 } else {
                     expect(held).toBeDefined();
-                    held?.end('<broken></tv>');
+                    // A tag left open no longer refuses a guide that goes to
+                    // its end (C583 A): a broken declaration still does.
+                    held?.end('<!broken ></tv>');
                 }
             }
             const result = await pending;

@@ -13,13 +13,11 @@ import {
     type CatalogShowcaseLoader,
 } from '@iptvnator/portal/shared/util/tokens';
 import {
+    TOUCH_PHONE_MEDIA,
     WORKSPACE_KEEP_SCROLL_ON_BACK,
     WorkspaceStartupPreferencesService,
 } from '@iptvnator/workspace/shell/util';
-import {
-    serverAccessGuard,
-    serverSignInGuard,
-} from './server-storage/server-access.guard';
+import { CODE_FIELD_URL } from './code-field-redirect';
 import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
 
 // The workspace activates only once the settings are known.
@@ -70,10 +68,12 @@ const globalSearchAddressRedirect: CanActivateFn = async (route) => {
     const store = inject(Store);
     const router = inject(Router);
     await firstValueFrom(
-        store.select(selectPlaylistsLoadingFlag).pipe(
-            filter(Boolean),
-            timeout({ first: 5000, with: () => of(true) })
-        )
+        store
+            .select(selectPlaylistsLoadingFlag)
+            .pipe(
+                filter(Boolean),
+                timeout({ first: 5000, with: () => of(true) })
+            )
     );
     const activeId = (await firstValueFrom(
         store.select(selectActivePlaylistId)
@@ -100,39 +100,21 @@ const globalSearchAddressRedirect: CanActivateFn = async (route) => {
 };
 
 /**
- * The focused recording detail depends on `RecordingsService`, whose list
- * never becomes authoritative without the recordings capability — the PWA
- * would render a permanently blank workspace instead of the not-found
- * redirect. Send it to the manager, which owns its own unavailable state.
- */
-export function resolveRecordingsCapabilityRoute(
-    runtime: Pick<RuntimeCapabilitiesService, 'supportsRecordings'>,
-    router: Pick<Router, 'parseUrl'>
-) {
-    return runtime.supportsRecordings
-        ? true
-        : router.parseUrl('/workspace/downloads');
-}
-
-const recordingsCapabilityGuard = () => {
-    return resolveRecordingsCapabilityRoute(
-        inject(RuntimeCapabilitiesService),
-        inject(Router)
-    );
-};
-
-/**
  * Films opens on the home page's showcase, as the old Aurora's did
  * (`CATALOG_SHOWCASE`): its code, loaded only when Films opens, from the
  * home page's chunk. Its titles come from the catalogue database, which only
- * the desktop app keeps: elsewhere the page keeps its featured title.
+ * the desktop app keeps, or on a phone held upright (`phone`) from the
+ * account's store (T-CATALOGUE-A, Hugo, 7 Dec 2026 at 19:53, #2170: « fait
+ * les autres ecrans de telephone »): elsewhere — a PC's browser — the page
+ * keeps its featured title.
  * Once loaded it is kept (`loaded`): the shell warms it after the first page
  * has rendered, so Films shows it from its first render (R1).
  */
 export function resolveCatalogShowcase(
-    runtime: Pick<RuntimeCapabilitiesService, 'supportsPortalActivityStorage'>
+    runtime: Pick<RuntimeCapabilitiesService, 'supportsPortalActivityStorage'>,
+    phone = false
 ): CatalogShowcaseLoader | null {
-    if (!runtime.supportsPortalActivityStorage) {
+    if (!runtime.supportsPortalActivityStorage && !phone) {
         return null;
     }
     let loaded: Type<unknown> | null = null;
@@ -151,12 +133,16 @@ export const routes: Routes = [
     },
     {
         path: 'workspace',
-        canActivate: [serverAccessGuard],
         providers: [
             {
                 provide: CATALOG_SHOWCASE,
+                // Asked once, as the workspace opens.
                 useFactory: () =>
-                    resolveCatalogShowcase(inject(RuntimeCapabilitiesService)),
+                    resolveCatalogShowcase(
+                        inject(RuntimeCapabilitiesService),
+                        typeof globalThis.matchMedia === 'function' &&
+                            globalThis.matchMedia(TOUCH_PHONE_MEDIA).matches
+                    ),
             },
         ],
         resolve: {
@@ -219,20 +205,30 @@ export const routes: Routes = [
                         (c) => c.GlobalCollectionRouteComponent
                     ),
             },
+            // 3R-NOUVEAUTES-ECRAN (C369 3 B, C371): the page the new titles'
+            // message « Voir » opens.
+            {
+                path: 'new-titles',
+                loadComponent: () =>
+                    import('@iptvnator/portal/xtream/feature').then(
+                        (c) => c.XtreamNewTitlesPageComponent
+                    ),
+            },
             // R3, C215 a: an old address only, no page behind it.
             {
                 path: 'search',
                 canActivate: [globalSearchAddressRedirect],
                 children: [],
             },
+            // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+            // supprimer »): no page shows a recording any more. Its old
+            // addresses lead to Downloads, before `downloads/:downloadId`
+            // would take « recording » for a download's id.
             {
                 path: 'downloads/recording/:recordingId',
-                canActivate: [recordingsCapabilityGuard],
-                loadComponent: () =>
-                    import('@iptvnator/portal/downloads/feature').then(
-                        (c) => c.RecordingDetailComponent
-                    ),
+                redirectTo: 'downloads',
             },
+            { path: 'downloads/recording', redirectTo: 'downloads' },
             {
                 path: 'downloads/:downloadId',
                 loadComponent: () =>
@@ -247,20 +243,11 @@ export const routes: Routes = [
                         (c) => c.DownloadsComponent
                     ),
             },
-            {
-                path: '',
-                loadChildren: () =>
-                    import('@iptvnator/portal/xtream/feature').then((m) =>
-                        m.createXtreamRoutes()
-                    ),
-            },
-            {
-                path: '',
-                loadChildren: () =>
-                    import('@iptvnator/portal/stalker/feature').then((m) =>
-                        m.createStalkerRoutes()
-                    ),
-            },
+            // Ahead of the two portals: the router tries the routes in their
+            // order, and loads the children of an empty path before it can
+            // tell they do not match. After them, the first opening of the
+            // Settings read Xtream's code, then Stalker's (676 kB), before its
+            // own (5-REGLAGES-SANS-DETOUR-F3, 22 Dec 2026).
             {
                 path: 'settings',
                 children: [
@@ -288,15 +275,30 @@ export const routes: Routes = [
                     },
                 ],
             },
+            // The two portals last: every address above is known without them.
+            {
+                path: '',
+                loadChildren: () =>
+                    import('@iptvnator/portal/xtream/feature').then((m) =>
+                        m.createXtreamRoutes()
+                    ),
+            },
+            {
+                path: '',
+                loadChildren: () =>
+                    import('@iptvnator/portal/stalker/feature').then((m) =>
+                        m.createStalkerRoutes()
+                    ),
+            },
         ],
     },
+    // C531 (Hugo, 16 Dec 2026: « Jeton d'accès requis » → « Remplacer par
+    // la case du code »): IPTVnator's sign-in page gives way to the code
+    // field of Settings → Server, the one the phone already types its code in.
     {
         path: 'server-sign-in',
-        canActivate: [serverSignInGuard],
-        loadComponent: () =>
-            import('./server-storage/server-sign-in.component').then(
-                (c) => c.ServerSignInComponent
-            ),
+        redirectTo: CODE_FIELD_URL,
+        pathMatch: 'full',
     },
     {
         path: 'settings',

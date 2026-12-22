@@ -241,6 +241,58 @@ test('does not settle on results for an intermediate term or while loading', asy
     assert.equal(state.settle.cardCount, 2);
 });
 
+// 5-RECHERCHE-FILTRES-F3: a search at each letter, the URL once the typing
+// pauses.
+test('settles once the URL takes the query, though its results were drawn before', async () => {
+    const fixture = createSearchFixture();
+    for (const key of QUERY) {
+        await typeKey(fixture, key);
+    }
+    addCards(fixture, 2);
+    const drawnAt = Date.now();
+    await wait(80);
+    assert.equal(fixture.state().final, false);
+
+    setQuery(fixture, QUERY);
+    await waitForFinal(fixture);
+    const state = assertSearchJourneyProbeState(fixture.state());
+    assert.equal(state.settle.query, QUERY);
+    // Settled is when the results were drawn, not when the URL followed.
+    assert.ok((state.settle.epochMs ?? Infinity) - drawnAt < 40);
+});
+
+test('settles when the last letter leaves the same results on screen', async () => {
+    const fixture = createSearchFixture();
+    for (const key of QUERY.slice(0, -1)) {
+        await typeKey(fixture, key);
+    }
+    addCards(fixture, 3);
+    await wait(0);
+    // « syste » found them all: the last letter moves nothing in the DOM.
+    fixture.input.dispatchEvent(
+        new fixture.window.KeyboardEvent('keydown', {
+            bubbles: true,
+            key: QUERY.slice(-1),
+        })
+    );
+    await wait(80);
+    assert.equal(fixture.state().final, false);
+
+    setQuery(fixture, QUERY);
+    const urlAt = Date.now();
+    await waitForFinal(fixture);
+    // A whole window after the URL took the query, never at once.
+    assert.ok(Date.now() - urlAt >= 28);
+    const state = assertSearchJourneyProbeState(fixture.state());
+    assert.equal(state.settle.status, 'quiet');
+    assert.equal(state.settle.cardCount, 3);
+    assert.equal(state.domMutationsByKeystroke[QUERY.length - 1], 0);
+    assert.equal(
+        state.settle.epochMs,
+        state.keystrokes[QUERY.length - 1].epochMs
+    );
+});
+
 test('a mutation inside the quiet window restarts it', async () => {
     const fixture = createSearchFixture({ quietMs: 60 });
     for (const key of QUERY) {

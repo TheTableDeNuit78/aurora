@@ -40,6 +40,7 @@ export interface RecentViewItem {
     selector: 'app-recent-view',
     templateUrl: './recent-view.component.html',
     styleUrls: ['./recent-view.component.scss'],
+    host: { class: 'channel-scroll-frame' },
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ChannelContextMenuComponent,
@@ -70,7 +71,6 @@ export class RecentViewComponent {
     readonly channelIconMap = input.required<Map<string, string>>();
     readonly progressTick = input.required<number>();
     readonly shouldShowEpg = input.required<boolean>();
-    readonly openOnDoubleClick = input(false);
     readonly activeChannelUrl = input<string | undefined>();
 
     readonly channelSelected = output<Channel>();
@@ -122,18 +122,8 @@ export class RecentViewComponent {
         });
     });
 
-    trackByFn(_: number, item: RecentViewItem): string {
-        return item.channel?.url;
-    }
-
     onChannelClick(channel: Channel): void {
         this.channelSelected.emit(channel);
-    }
-
-    onChannelActivate(channel: Channel): void {
-        if (this.openOnDoubleClick()) {
-            this.channelPlaybackRequested.emit(channel);
-        }
     }
 
     onRemoveRecent(channel: Channel, event: MouseEvent): void {

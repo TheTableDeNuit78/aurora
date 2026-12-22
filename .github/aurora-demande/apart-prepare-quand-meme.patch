@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -491,9 +491,7 @@ async function executeRequest(
+     // A worker of its own goes once it answered: neither a search nor a list
+     // is asked of it, and a deletion it began would be cut short.
+     if (
+-        !(DB_LONG_READ_OPERATIONS as readonly string[]).includes(
+-            message.operation
+-        )
++        DB_LONG_READ_OPERATIONS.length > 0
+     ) {
+         // C144 a: the searches' French names, read once before any search needs them.
+         readFrenchNamesOnce(db);

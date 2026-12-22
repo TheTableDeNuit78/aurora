@@ -1,9 +1,5 @@
 import { signal, type Signal } from '@angular/core';
-import type {
-    InlinePlaybackPlayer,
-    PlaybackRecommendationTarget,
-} from '@iptvnator/playback/util';
-import type { ExternalPlayerName } from '@iptvnator/shared/interfaces';
+import type { InlinePlaybackPlayer } from '@iptvnator/playback/util';
 
 export interface PlaybackBinding {
     readonly generation: number;
@@ -11,11 +7,6 @@ export interface PlaybackBinding {
 }
 
 export class PlaybackRecoverySession {
-    private readonly attemptedTargetsState = signal<
-        ReadonlySet<PlaybackRecommendationTarget>
-    >(new Set());
-    private readonly temporaryPlayerOverrideState =
-        signal<InlinePlaybackPlayer | null>(null);
     private readonly switchPendingState = signal(false);
     private readonly activeBindingState = signal<PlaybackBinding | null>(null);
     private readonly sessionKey = signal<string | null>(null);
@@ -23,11 +14,6 @@ export class PlaybackRecoverySession {
     private readonly resumePosition = signal<number | null>(null);
     private sourceRevision: symbol | null = null;
 
-    public readonly attemptedTargets: Signal<
-        ReadonlySet<PlaybackRecommendationTarget>
-    > = this.attemptedTargetsState.asReadonly();
-    public readonly temporaryPlayerOverride: Signal<InlinePlaybackPlayer | null> =
-        this.temporaryPlayerOverrideState.asReadonly();
     public readonly switchPending: Signal<boolean> =
         this.switchPendingState.asReadonly();
     public readonly activeBinding: Signal<PlaybackBinding | null> =
@@ -39,8 +25,6 @@ export class PlaybackRecoverySession {
         }
 
         this.sessionKey.set(key);
-        this.attemptedTargetsState.set(new Set());
-        this.temporaryPlayerOverrideState.set(null);
         this.switchPendingState.set(false);
         this.resumePosition.set(null);
         this.sourceRevision = null;
@@ -84,17 +68,8 @@ export class PlaybackRecoverySession {
             return false;
         }
 
-        this.recordAttempt(binding.target);
         this.switchPendingState.set(false);
         return true;
-    }
-
-    recordInlineAttempt(target: InlinePlaybackPlayer): void {
-        this.recordAttempt(target);
-    }
-
-    recordExternalAttempt(target: ExternalPlayerName): void {
-        this.recordAttempt(target);
     }
 
     recordTimeUpdate(
@@ -108,21 +83,6 @@ export class PlaybackRecoverySession {
         ) {
             this.resumePosition.set(event.currentTime);
         }
-    }
-
-    beginPlayerSwitch(target: InlinePlaybackPlayer, isLive: boolean): boolean {
-        if (this.switchPendingState()) {
-            return false;
-        }
-
-        this.recordInlineAttempt(target);
-        if (isLive) {
-            this.resumePosition.set(null);
-        }
-        this.temporaryPlayerOverrideState.set(target);
-        this.switchPendingState.set(true);
-        this.invalidatePlaybackBinding();
-        return true;
     }
 
     beginRetry(): boolean {
@@ -159,12 +119,6 @@ export class PlaybackRecoverySession {
             activeBinding.generation === binding.generation &&
             activeBinding.target === binding.target
         );
-    }
-
-    private recordAttempt(target: PlaybackRecommendationTarget): void {
-        const attempts = new Set(this.attemptedTargetsState());
-        attempts.add(target);
-        this.attemptedTargetsState.set(attempts);
     }
 
     private invalidatePlaybackBinding(): void {

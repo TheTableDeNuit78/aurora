@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SettingsStore } from '../settings-store.service';
 import { DEFAULT_TMDB_API_KEY, toTmdbLanguage } from './tmdb-config';
+import { TmdbPcRelayService } from './tmdb-pc-relay.service';
 
 /**
  * Shared TMDB runtime context: opt-in gate, effective API key and language
@@ -10,9 +11,13 @@ import { DEFAULT_TMDB_API_KEY, toTmdbLanguage } from './tmdb-config';
 @Injectable({ providedIn: 'root' })
 export class TmdbRuntimeService {
     private readonly settingsStore = inject(SettingsStore);
+    private readonly pcRelay = inject(TmdbPcRelayService);
 
     isEnabled(): boolean {
-        return Boolean(this.settingsStore.tmdb?.()?.enabled && this.apiKey());
+        if (this.apiKey()) return Boolean(this.settingsStore.tmdb?.()?.enabled);
+        // 3R-TEL-ACTEUR-TMDB-F5: no key of its own, the phone follows its PC
+        // (always false on the PC itself).
+        return this.pcRelay.available();
     }
 
     /** User-provided key from settings, else the embedded default */

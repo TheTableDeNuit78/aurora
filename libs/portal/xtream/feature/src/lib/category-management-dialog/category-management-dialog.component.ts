@@ -15,9 +15,11 @@ import {
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { TranslatePipe } from '@ngx-translate/core';
+import {
+    XTREAM_DATA_SOURCE,
+    type XtreamPcCategory,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     announceContentLanguageChange,
     DatabaseService,
@@ -41,21 +43,19 @@ import {
     DialogShellComponent,
 } from '@iptvnator/ui/components';
 
+import { ForeignLeftNote } from './category-foreign-left';
+import {
+    pcCategoryChange,
+    pcCategoryRows,
+    visibilityChange,
+    type CategoryWithSelection,
+} from './category-pc-list';
 import { groupByTag, type CategoryTagGroup } from './category-tag-groups';
 
 export interface CategoryManagementDialogData {
     playlistId: string;
     contentType: 'live' | 'vod' | 'series';
     itemCounts: Map<number, number>;
-}
-
-interface CategoryWithSelection extends XCategoryFromDb {
-    selected: boolean;
-    /**
-     * Of another language while "Show French content only" is on: checked
-     * only when Hugo shows it by hand (choice C40 B, 17 Nov 2026 at 11:12).
-     */
-    foreign: boolean;
 }
 
 @Component({
@@ -79,13 +79,20 @@ export class CategoryManagementDialogComponent implements OnInit {
     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     /**
-     * Hide/show is SQLite-backed and Electron-only; the PWA data source lists
-     * its raw categories.
+     * The PC's whole list, on a phone its server feeds
+     * (3R-TEL-CATEGORIES-GERER-F5): its save goes to the PC.
      */
-    readonly supportsVisibility = this.runtime.supportsXtreamSqliteDataSource;
+    private readonly pcList = signal<readonly XtreamPcCategory[] | null>(null);
+    /**
+     * Hide/show is the PC's SQLite: in Electron, or on a phone through its
+     * PC; a PWA fed by the provider alone lists its raw categories.
+     */
+    readonly supportsVisibility = computed(
+        () =>
+            this.runtime.supportsXtreamSqliteDataSource ||
+            this.pcList() !== null
+    );
     private readonly settingsStore = inject(SettingsStore);
-    private readonly snackBar = inject(MatSnackBar);
-    private readonly translate = inject(TranslateService);
     private readonly dialogRef = inject(
         MatDialogRef<CategoryManagementDialogComponent>
     );
@@ -150,6 +157,19 @@ export class CategoryManagementDialogComponent implements OnInit {
             : 'XTREAM.CATEGORY_MANAGEMENT.SELECT_ALL';
     });
 
+    /**
+     * 4-3-TOAST-SUR-ENREGISTRER-F1: what « All » left hidden, said in the
+     * dialog under it while it is true — a snack-bar sat on « Save » on a
+     * phone for seven seconds.
+     */
+    readonly foreignNote = new ForeignLeftNote(
+        () => this.filteredCategories(),
+        () => this.searchTerm()
+    );
+
+    /** A failed save, said above the footer until the next try. */
+    readonly saveFailureKey = signal<string | null>(null);
+
     async ngOnInit(): Promise<void> {
         await this.loadCategories();
     }
@@ -157,6 +177,22 @@ export class CategoryManagementDialogComponent implements OnInit {
     private async loadCategories(): Promise<void> {
         try {
             const type = this.getDbType();
+            // In Electron, not one wait more than before: its base is the PC.
+            const pcList = this.runtime.supportsXtreamSqliteDataSource
+                ? null
+                : await this.readPcList(type);
+            this.pcList.set(pcList);
+            if (pcList) {
+                this.categories.set(
+                    pcCategoryRows(
+                        pcList,
+                        this.data.playlistId,
+                        type,
+                        this.filtersLanguage()
+                    )
+                );
+                return;
+            }
             const allCategories = await this.waitForCategories(type);
             const frenchOnly = this.filtersLanguage();
             const shownByHand = frenchOnly
@@ -188,6 +224,19 @@ export class CategoryManagementDialogComponent implements OnInit {
         }
     }
 
+    /** On a phone its PC feeds, the PC's list; null anywhere else. */
+    private async readPcList(
+        type: 'live' | 'movies' | 'series'
+    ): Promise<readonly XtreamPcCategory[] | null> {
+        try {
+            const lists = await this.dataSource.pcCategoryLists?.();
+            return (await lists?.read(this.data.playlistId, type)) ?? null;
+        } catch (error) {
+            this.logger.error('Error reading the PC categories', error);
+            return null;
+        }
+    }
+
     private async waitForCategories(
         type: 'live' | 'movies' | 'series'
     ): Promise<XCategoryFromDb[]> {
@@ -212,8 +261,14 @@ export class CategoryManagementDialogComponent implements OnInit {
         }
     }
 
+    /** Another search: the note of « All » spoke of the list before it. */
+    search(term: string): void {
+        if (term !== this.searchTerm()) this.foreignNote.clear();
+        this.searchTerm.set(term);
+    }
+
     clearSearch(): void {
-        this.searchTerm.set('');
+        this.search('');
     }
 
     getItemCount(category: CategoryWithSelection): number {
@@ -238,6 +293,7 @@ export class CategoryManagementDialogComponent implements OnInit {
                 c.id === category.id ? { ...c, selected: !c.selected } : c
             )
         );
+        this.foreignNote.dropIfSpent();
     }
 
     /** How many of a group are checked. */
@@ -255,10 +311,13 @@ export class CategoryManagementDialogComponent implements OnInit {
 
     selectAll(): void {
         this.setSelection(this.keptFiltered(), true);
+        // 4-3: those of another language left unchecked, said in the dialog.
+        this.foreignNote.afterAll();
     }
 
     deselectAll(): void {
         this.setSelection(this.filteredCategories(), false);
+        this.foreignNote.clear();
     }
 
     private setSelection(
@@ -269,20 +328,21 @@ export class CategoryManagementDialogComponent implements OnInit {
         this.categories.update((cats) =>
             cats.map((c) => (ids.has(c.id) ? { ...c, selected } : c))
         );
+        this.foreignNote.dropIfSpent();
     }
 
     async save(): Promise<void> {
         this.isSaving.set(true);
+        this.saveFailureKey.set(null);
         try {
             const categories = this.categories();
             try {
                 await this.saveVisibility(categories);
             } catch (error) {
                 this.logger.error('Error saving category visibility', error);
-                this.showSaveFailure(
-                    this.translate.instant(
-                        'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
-                    )
+                // Said in the dialog: a snack-bar sat on « Save » on a phone.
+                this.saveFailureKey.set(
+                    'XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED'
                 );
                 return;
             }
@@ -295,7 +355,20 @@ export class CategoryManagementDialogComponent implements OnInit {
     private async saveVisibility(
         categories: CategoryWithSelection[]
     ): Promise<void> {
-        if (!this.supportsVisibility) {
+        if (!this.supportsVisibility()) {
+            return;
+        }
+        if (this.pcList()) {
+            // The PC writes it as this dialog does there, then puts its new
+            // catalog; false: away, refused, or only part written.
+            const lists = await this.dataSource.pcCategoryLists?.();
+            const written = await lists?.save(
+                this.data.playlistId,
+                this.getDbType(),
+                pcCategoryChange(categories, this.filtersLanguage())
+            );
+            if (written !== true)
+                throw new Error('The PC did not write the categories.');
             return;
         }
         let shownByHandChanged = false;
@@ -321,13 +394,9 @@ export class CategoryManagementDialogComponent implements OnInit {
     private async saveExplicitVisibility(
         categories: CategoryWithSelection[]
     ): Promise<void> {
-        // A foreign category left unchecked keeps its own visibility: the
-        // option alone keeps it off screen, and turning the option off
-        // brings it back as before.
-        const toHide = categories
-            .filter((c) => !c.selected && !(c.foreign && !c.hidden))
-            .map((c) => c.id);
-        const toShow = categories.filter((c) => c.selected).map((c) => c.id);
+        const { hide, show } = visibilityChange(categories);
+        const toHide = hide.map((c) => c.id);
+        const toShow = show.map((c) => c.id);
         if (toHide.length > 0) {
             if (
                 !(await this.dbService.updateCategoryVisibility(
@@ -353,7 +422,7 @@ export class CategoryManagementDialogComponent implements OnInit {
     /** "Show French content only", on unless Hugo turned it off. */
     private filtersLanguage(): boolean {
         return (
-            this.supportsVisibility &&
+            this.supportsVisibility() &&
             this.settingsStore.showFrenchContentOnly?.() !== false
         );
     }
@@ -403,12 +472,6 @@ export class CategoryManagementDialogComponent implements OnInit {
             after.size !== before.size ||
             [...after].some((id) => !before.has(id))
         );
-    }
-
-    private showSaveFailure(message: string): void {
-        this.snackBar.open(message, this.translate.instant('CLOSE'), {
-            duration: 3000,
-        });
     }
 
     cancel(): void {

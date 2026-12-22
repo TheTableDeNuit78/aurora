@@ -91,6 +91,32 @@ async function setupStartMetadataRequest(
     };
 }
 
+/**
+ * The modules these tests load, transformed once before them. Each test
+ * resets the registry and imports `download-requests` (with the catch-up
+ * journal and the resume requests for some) under its own mocks: the first
+ * one to run paid for transforming that whole graph against its own 5 s —
+ * 3.1 s alone on a cold transform cache, past 5 s beside the other suites of
+ * the night's run (3O-LOTS-OUTILS-JEST-C-9-SUITES-F2). Loading is not what
+ * these tests check, so it gets a wider budget here; then the registry and
+ * the mocks are left as no test had run. A real hang still fails.
+ */
+const LOAD_BUDGET_MS = 30_000;
+beforeAll(async () => {
+    jest.requireActual('./download-catchup-journal');
+    await setupStartMetadataRequest(undefined);
+    await import('./download-resume-requests');
+    for (const mocked of [
+        '../../database/connection',
+        '../url-safety',
+        './download-runtime',
+        './download-file-availability',
+    ]) {
+        jest.dontMock(mocked);
+    }
+    jest.resetModules();
+}, LOAD_BUDGET_MS);
+
 function createStartDownloadRow(overrides: Partial<Download> = {}): Download {
     return {
         catchup: null,
@@ -107,10 +133,12 @@ function createStartDownloadRow(overrides: Partial<Download> = {}): Download {
         metadataSnapshot: null,
         playlistId: 'playlist-1',
         posterUrl: null,
+        queuePosition: null,
         requestHeaders: null,
         resumeValidator: null,
         seasonNumber: 2,
         seriesXtreamId: 100,
+        subtitles: null,
         status: 'canceled',
         title: 'Episode 3',
         totalBytes: null,

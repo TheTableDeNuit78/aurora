@@ -4,6 +4,7 @@ import type { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import type { ExternalSubtitleFile } from './external-subtitle-cues.util';
 import { WebVideoExternalSubtitles } from './web-video-external-subtitles';
 import { WebVideoHlsControls } from './web-video-hls-controls';
+import { WebVideoNativeAudioTracks } from './web-video-native-audio-tracks';
 import { WebVideoNativeTextTracks } from './web-video-native-text-tracks';
 import { WebVideoShakaControls } from './web-video-shaka-controls';
 
@@ -29,6 +30,33 @@ export interface WebVideoSourceTracksConfig {
      * playback is running. Shared controls own the caption UI and omit it.
      */
     vendorCaptionControls?: boolean;
+    /** C291 b: the relayed film's subtitles follow the panel's delay. */
+    filmSubtitles?: WebVideoFilmSubtitleDelay;
+    /**
+     * C416 A: the film's sound tracks the PC read, for a browser whose
+     * element lists none (Chrome on a phone).
+     */
+    filmAudio?: WebVideoFilmAudio;
+    /**
+     * The film's second at the element's 0 (the audio relay's start): a
+     * loaded subtitle file follows it, re-read at each `loadstart` of the
+     * element (3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5).
+     */
+    timelineOffset?: () => number;
+}
+
+/** The film's sounds through the PC's relay (C416 A). */
+export interface WebVideoFilmAudio {
+    readonly tracks: () => PlayerTrack[];
+    readonly select: (id: number) => void;
+}
+
+/** What the subtitle delay needs of the relayed film's subtitles. */
+export interface WebVideoFilmSubtitleDelay {
+    /** Each value the panel's delay takes, 0 again at each new source. */
+    readonly setDelay?: (seconds: number) => void;
+    /** A track of the relayed film is the subtitle shown. */
+    readonly isShowing?: () => boolean;
 }
 
 /**
@@ -43,11 +71,14 @@ export class WebVideoSourceTracks {
     private readonly hlsControls: WebVideoHlsControls;
     private readonly shakaControls: WebVideoShakaControls;
     private readonly nativeTextTracks: WebVideoNativeTextTracks;
+    private readonly nativeAudioTracks: WebVideoNativeAudioTracks;
     private readonly externalSubtitles: WebVideoExternalSubtitles;
     private source: WebVideoControlsSource | null = null;
     private sourceGeneration = 0;
     private playbackStarted = false;
     private playingListener: (() => void) | null = null;
+    private loadStartListener: (() => void) | null = null;
+    private emptiedListener: (() => void) | null = null;
     private destroyed = false;
 
     constructor(config: WebVideoSourceTracksConfig) {
@@ -70,13 +101,37 @@ export class WebVideoSourceTracks {
             getVideo: () => this.config.video,
             deselectEngineSubtitles: () => this.applyEngineSubtitleTrack(-1),
             refresh,
+            timelineOffset: config.timelineOffset,
         });
+        if (config.timelineOffset) {
+            // Each new start of a relayed film goes through a load() of the
+            // element; `loadstart` comes after it, nothing active yet (no
+            // line drawn), and while a burst of jumps waits, the stream
+            // still shown keeps the start its lines were placed for.
+            const listener = () => this.externalSubtitles.syncTimeline();
+            this.loadStartListener = listener;
+            config.video.addEventListener('loadstart', listener);
+        }
+        if (typeof config.video.addEventListener === 'function') {
+            // Every reload of a played element (an engine bringing a cut
+            // channel back, a relay's restart) empties it first; a loaded
+            // file's line on screen must not outlive it
+            // (3R-SOUS-TITRES-COLLES-REPRISE-HLS-F5). A stand-in element
+            // without events has nothing to reload.
+            const listener = () => this.externalSubtitles.clearDrawnLines();
+            this.emptiedListener = listener;
+            config.video.addEventListener('emptied', listener);
+        }
         this.nativeTextTracks = new WebVideoNativeTextTracks({
             video: config.video,
             showCaptions: config.showCaptions,
             refresh,
             playbackStarted,
             excludeTrack: (track) => this.externalSubtitles.ownsTrack(track),
+        });
+        this.nativeAudioTracks = new WebVideoNativeAudioTracks({
+            video: config.video,
+            refresh,
         });
         if (config.vendorCaptionControls) {
             const listener = () => {
@@ -115,7 +170,10 @@ export class WebVideoSourceTracks {
         } else if (source.kind === 'shaka') {
             this.shakaControls.bind(source.session);
         } else {
+            // Native files, the audio relay and mpegts.js all play in the
+            // element itself: its own track lists are the source's tracks.
             this.nativeTextTracks.bind();
+            this.nativeAudioTracks.bind();
         }
     }
 
@@ -156,6 +214,20 @@ export class WebVideoSourceTracks {
             );
             this.playingListener = null;
         }
+        if (this.loadStartListener) {
+            this.config.video.removeEventListener(
+                'loadstart',
+                this.loadStartListener
+            );
+            this.loadStartListener = null;
+        }
+        if (this.emptiedListener) {
+            this.config.video.removeEventListener(
+                'emptied',
+                this.emptiedListener
+            );
+            this.emptiedListener = null;
+        }
         this.destroyed = true;
     }
 
@@ -166,7 +238,10 @@ export class WebVideoSourceTracks {
         if (this.source?.kind === 'shaka') {
             return this.shakaControls.getAudioTracks();
         }
-        return [];
+        if (!this.source) return [];
+        const own = this.nativeAudioTracks.getAudioTracks();
+        // C416 A: the element lists none — the PC's reading, if any.
+        return own.length > 0 ? own : (this.config.filmAudio?.tracks() ?? []);
     }
 
     setAudioTrack(id: number): void {
@@ -174,6 +249,10 @@ export class WebVideoSourceTracks {
             this.hlsControls.setAudioTrack(id);
         } else if (this.source?.kind === 'shaka') {
             this.shakaControls.setAudioTrack(id);
+        } else if (this.source) {
+            if (this.nativeAudioTracks.getAudioTracks().length > 0)
+                this.nativeAudioTracks.setAudioTrack(id);
+            else this.config.filmAudio?.select(id);
         }
     }
 
@@ -230,21 +309,38 @@ export class WebVideoSourceTracks {
         return this.externalSubtitles.addFromFile(file);
     }
 
-    getExternalSubtitleDelay(): number {
+    /**
+     * C291 b: the panel's one subtitle delay, for the subtitle shown, a
+     * loaded file's or the relayed film's. The files keep the value (one
+     * loaded later takes it; 0 again with them at each new source) and the
+     * film's lines follow each value it takes.
+     */
+    getSubtitleDelay(): number {
         return this.externalSubtitles.getDelay();
     }
 
-    setExternalSubtitleDelay(seconds: number): void {
+    setSubtitleDelay(seconds: number): void {
         this.externalSubtitles.setDelay(seconds);
+        this.passDelayToFilm();
     }
 
     /**
-     * Delay re-times owned external cues only, so the UI is offered exactly
-     * while an external track is the one rendering — with an engine track
-     * selected the row would be enabled yet visually inert.
+     * Delay re-times owned cues only — a loaded file's, or the relayed
+     * film's lines — so the UI is offered exactly while one of those is the
+     * track rendering: with a stream's own track selected the row would be
+     * enabled yet visually inert.
      */
     canAdjustSubtitleDelay(): boolean {
-        return this.externalSubtitles.hasSelectedTrack();
+        return (
+            this.externalSubtitles.hasSelectedTrack() ||
+            this.config.filmSubtitles?.isShowing?.() === true
+        );
+    }
+
+    private passDelayToFilm(): void {
+        this.config.filmSubtitles?.setDelay?.(
+            this.externalSubtitles.getDelay()
+        );
     }
 
     private getEngineSubtitleTracks(): PlayerTrack[] {
@@ -270,12 +366,15 @@ export class WebVideoSourceTracks {
     private clearActiveSource(): void {
         // External files correct one specific stream; drop them with it.
         this.externalSubtitles.clear();
+        // Their delay went back to 0: the film's lines with it.
+        this.passDelayToFilm();
         if (this.source?.kind === 'hls') {
             this.hlsControls.clear();
         } else if (this.source?.kind === 'shaka') {
             this.shakaControls.clear();
         } else if (this.source) {
             this.nativeTextTracks.clear();
+            this.nativeAudioTracks.clear();
         }
     }
 }

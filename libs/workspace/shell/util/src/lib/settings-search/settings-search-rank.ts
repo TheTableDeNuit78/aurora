@@ -1,4 +1,4 @@
-import { foldSearchText } from '@iptvnator/shared/interfaces';
+import { searchTextForms } from '@iptvnator/shared/interfaces';
 
 /**
  * Texts of one searchable item, by how strongly a hit counts: the visible
@@ -18,9 +18,20 @@ const LABEL_PHRASE_PREFIX_BONUS = 20;
 const LABEL_PHRASE_BONUS = 8;
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
+/**
+ * 3R-FILTRES-SANS-ACCENTS-F5: lower case without accents, an apostrophe or
+ * a hyphen read as a space (`searchTextForms`) — « episode » finds
+ * « l’épisode », and the word still starts after the apostrophe, which the
+ * score below reads. Not the filters' glued `foldSearchText`: « lépisode »
+ * would start no word.
+ */
+function foldForRank(text: string): string {
+    return searchTextForms(text).spaced;
+}
+
 /** Folded, whitespace-separated query tokens; empty for a blank query. */
 export function tokenizeSearchQuery(query: string): string[] {
-    return foldSearchText(query).split(/\s+/).filter(Boolean);
+    return foldForRank(query).split(/\s+/).filter(Boolean);
 }
 
 /**
@@ -28,7 +39,7 @@ export function tokenizeSearchQuery(query: string): string[] {
  * token must match somewhere (AND semantics), so adding a word narrows the
  * results. A hit at the start of a text beats a hit at a word start, which
  * beats a hit inside a word; the whole query as a label prefix wins
- * outright. Pure and locale-invariant (see `foldSearchText`).
+ * outright. Pure and locale-invariant (see `foldForRank`).
  */
 export function rankSearchMatch(
     tokens: readonly string[],
@@ -38,9 +49,9 @@ export function rankSearchMatch(
         return 0;
     }
 
-    const label = foldSearchText(fields.label);
-    const keywords = (fields.keywords ?? []).map(foldSearchText);
-    const context = (fields.context ?? []).map(foldSearchText);
+    const label = foldForRank(fields.label);
+    const keywords = (fields.keywords ?? []).map(foldForRank);
+    const context = (fields.context ?? []).map(foldForRank);
 
     let score = 0;
     for (const token of tokens) {

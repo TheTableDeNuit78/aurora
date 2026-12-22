@@ -33,6 +33,8 @@ export interface EpisodePanelHostInputs {
     /** Per season key, the season's poster for the panel's season strip. */
     seasonPosters?: Signal<Readonly<Record<string, string>> | null>;
     seriesTitle: Signal<string | null>;
+    /** The provider's own name for the series, when it is another. */
+    seriesProviderName?: Signal<string | null>;
     /** Playback title, the header fallback when the host names no series. */
     fallbackTitle: Signal<string>;
 }
@@ -53,10 +55,7 @@ export interface PortalInlinePlayerEpisodePanelHost extends FullscreenChannelPan
  *
  * `panelTemplate` is null — every affordance disappears — while no episode
  * plays inline (a movie never gets the panel), while the host supplied no
- * seasons, or when the user opted out of the fullscreen panel. Native-view
- * Embedded MPV and the external players are excluded upstream: the view
- * withholds the panel for the former, and the latter never mount the inline
- * player at all.
+ * seasons, or when the user opted out of the fullscreen panel.
  */
 export function createEpisodePanelHost(
     inputs: EpisodePanelHostInputs
@@ -75,6 +74,8 @@ export function createEpisodePanelHost(
             playbackPositions: inputs.playbackPositions(),
             seasonLoadStates: inputs.seasonLoadStates(),
             seasonPosters: inputs.seasonPosters?.() ?? null,
+            seriesTitle: inputs.seriesTitle(),
+            seriesProviderName: inputs.seriesProviderName?.() ?? null,
         })
     );
 

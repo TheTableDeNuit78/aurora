@@ -80,57 +80,6 @@ describe('GridListComponent', () => {
         fixture = TestBed.createComponent(GridListComponent);
     });
 
-    it('renders optional live programme metadata and keeps it hidden when EPG is off', () => {
-        fixture.componentRef.setInput('variant', 'logo');
-        fixture.componentRef.setInput('type', 'live');
-        fixture.componentRef.setInput('showEpg', true);
-        fixture.componentRef.setInput('items', [
-            {
-                id: '1',
-                name: 'News',
-                epgProgress: 40,
-                epgProgram: {
-                    start: '2026-11-02T19:00:00Z',
-                    stop: '2026-11-02T20:00:00Z',
-                    title: 'Evening bulletin',
-                    channel: '1',
-                    desc: null,
-                    category: null,
-                },
-            },
-        ]);
-        fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelector('.grid-epg-title')?.textContent
-        ).toContain('Evening bulletin');
-        expect(
-            fixture.nativeElement.querySelector('.grid-epg-progress-fill')
-                ?.style.width
-        ).toBe('40%');
-        expect(
-            fixture.nativeElement
-                .querySelector('mat-card')
-                .getAttribute('aria-label')
-        ).toBeNull();
-        fixture.componentRef.setInput('showEpg', false);
-        fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('.grid-epg')).toBeNull();
-    });
-
-    it('reserves the programme block after the channel title while loading', () => {
-        fixture.componentRef.setInput('variant', 'logo');
-        fixture.componentRef.setInput('showEpg', true);
-        fixture.componentRef.setInput('isLoading', true);
-        fixture.detectChanges();
-        const skeleton = fixture.nativeElement.querySelector(
-            '.grid-skeleton-card'
-        ) as HTMLElement;
-        expect(
-            skeleton.querySelector('.grid-skeleton-title')?.nextElementSibling
-                ?.className
-        ).toBe('grid-skeleton-epg');
-    });
-
     // The old `Skeleton`'s 18 cards (communs.md C9, `common.tsx:652`; S2-13).
     it('draws 18 ghost cards while loading, none once loaded', () => {
         fixture.componentRef.setInput('isLoading', true);
@@ -145,22 +94,28 @@ describe('GridListComponent', () => {
         expect(ghosts()).toBe(0);
     });
 
-    it('honours optional double-click playback while keyboard activation remains immediate', () => {
+    // C514 A (Hugo, 11 Dec 2026): IPTVnator's hidden "open on double-click"
+    // is gone — one click opens a card everywhere, a double-click adds
+    // nothing, and the keyboard still opens at once.
+    it('opens a card on one click, nothing more on a double-click, at once on Enter', () => {
         const activate = jest.fn();
         fixture.componentInstance.itemClicked.subscribe(activate);
-        fixture.componentRef.setInput('activateOnDoubleClick', true);
         fixture.componentRef.setInput('items', [{ id: '1', name: 'News' }]);
         fixture.detectChanges();
+        expect(
+            Object.keys(fixture.componentInstance).includes(
+                'activateOnDoubleClick'
+            )
+        ).toBe(false);
         const card = fixture.nativeElement.querySelector(
             'mat-card'
         ) as HTMLElement;
         card.dispatchEvent(new MouseEvent('click', { detail: 1 }));
-        expect(activate).not.toHaveBeenCalled();
-        card.click();
         expect(activate).toHaveBeenCalledTimes(1);
         card.dispatchEvent(new MouseEvent('dblclick'));
+        expect(activate).toHaveBeenCalledTimes(1);
         card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-        expect(activate).toHaveBeenCalledTimes(3);
+        expect(activate).toHaveBeenCalledTimes(2);
     });
 
     it.each([
@@ -684,60 +639,5 @@ describe('GridListComponent keyboard access', () => {
 
         expect(clicked).toHaveBeenCalledTimes(2);
         expect(space.defaultPrevented).toBe(true);
-    });
-    it('says what emptied it and its way back in the words of its page (C109 1)', () => {
-        fixture.componentRef.setInput('items', []);
-        fixture.componentRef.setInput('refinementActive', true);
-        const state = () =>
-            fixture.nativeElement.querySelector('.grid-empty-state');
-        fixture.detectChanges();
-        // Without words of its own: Stalker's, as before.
-        expect(state().querySelector('p').textContent.trim()).toBe(
-            'WORKSPACE.REFINE_HIDE_WATCHED_EMPTY'
-        );
-        expect(state().querySelector('button').textContent.trim()).toBe(
-            'WORKSPACE.REFINE_WATCH_RESET'
-        );
-
-        fixture.componentRef.setInput('refinementEmptyKey', 'ALL_SEEN');
-        fixture.componentRef.setInput('refinementClearKey', 'SHOW_THEM');
-        fixture.detectChanges();
-        expect(state().querySelector('p').textContent.trim()).toBe('ALL_SEEN');
-        expect(state().querySelector('button').textContent.trim()).toBe(
-            'SHOW_THEM'
-        );
-
-        // Under a showcase, its words start at the top: only a filter's.
-        expect(state().classList).toContain('grid-empty-state--refined');
-        fixture.componentRef.setInput('refinementActive', false);
-        fixture.detectChanges();
-        expect(state().classList).not.toContain('grid-empty-state--refined');
-    });
-    it('distinguishes paused partial results from exhausted filtered results and emits recovery actions', () => {
-        fixture.componentRef.setInput('items', []);
-        fixture.componentRef.setInput('refinementActive', true);
-        fixture.componentRef.setInput('sourceHasMore', true);
-        fixture.componentRef.setInput('loadMorePaused', true);
-        const resume = jest.fn();
-        const clear = jest.fn();
-        fixture.componentInstance.continueLoading.subscribe(resume);
-        fixture.componentInstance.clearRefinement.subscribe(clear);
-        fixture.detectChanges();
-        expect(fixture.nativeElement.textContent).toContain(
-            'WORKSPACE.REFINE_HIDE_WATCHED_PARTIAL'
-        );
-        fixture.nativeElement.querySelector('.grid-list__tail button').click();
-        fixture.nativeElement.querySelector('.grid-filter-clear').click();
-        expect(resume).toHaveBeenCalledTimes(1);
-        expect(clear).toHaveBeenCalledTimes(1);
-        fixture.componentRef.setInput('sourceHasMore', false);
-        fixture.componentRef.setInput('loadMorePaused', false);
-        fixture.detectChanges();
-        expect(fixture.nativeElement.textContent).toContain(
-            'WORKSPACE.REFINE_HIDE_WATCHED_EMPTY'
-        );
-        expect(
-            fixture.nativeElement.querySelector('.grid-list__tail')
-        ).toBeNull();
     });
 });

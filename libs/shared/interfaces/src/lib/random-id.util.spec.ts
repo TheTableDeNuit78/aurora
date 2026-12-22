@@ -7,6 +7,8 @@ describe('createRandomId', () => {
     const nativeRandomUUID = crypto.randomUUID;
 
     afterEach(() => {
+        // the getRandomValues spies of the last two cases must not reach the next case when jest shuffles the order
+        jest.restoreAllMocks();
         Object.defineProperty(crypto, 'randomUUID', {
             configurable: true,
             value: nativeRandomUUID,

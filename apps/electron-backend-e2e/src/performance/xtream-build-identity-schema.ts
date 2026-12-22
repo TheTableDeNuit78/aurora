@@ -97,13 +97,10 @@ function rendererIdentity(
         indexFiles.length !== 1 ||
         javascript.length === 0 ||
         files.length !== 1 + javascript.length + sourceMaps.length ||
-        javascript.length !== sourceMaps.length ||
-        javascript.some(
-            (file) =>
-                !sourceMaps.some(
-                    (sourceMap) => sourceMap.path === `${file.path}.map`
-                )
-        ) ||
+        // A re-export chunk with no source ships no map (see
+        // xtream-build-identity.ts): the capture checks each chunk's own
+        // sourceMappingURL; the persisted identity keeps every map paired.
+        sourceMaps.length === 0 ||
         sourceMaps.some(
             (sourceMap) =>
                 !javascript.some(

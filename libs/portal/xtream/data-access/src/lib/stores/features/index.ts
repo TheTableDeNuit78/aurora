@@ -1,11 +1,10 @@
 export * from './with-content.feature';
 export * from './with-epg.feature';
 export * from './with-hidden-titles.feature';
-export * from './with-muted-titles.feature';
 export * from './with-playback-positions.feature';
 export * from './with-player.feature';
 export * from './with-portal.feature';
 export * from './with-search.feature';
 export * from './with-selection.feature';
 export * from './with-tmdb-episode-metadata.feature';
-export * from './with-watched-titles.feature';
+export { withRetiredHideWatchedKeys } from './retired-hide-watched-keys';

@@ -19,7 +19,10 @@ import {
     PORTAL_SHEET_PREFETCH,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    EpgProgram,
+    setCardTitleTranslator,
+} from '@iptvnator/shared/interfaces';
 import { ContentCardComponent } from '../content-card/content-card.component';
 import {
     GridListComponent,
@@ -42,7 +45,7 @@ class StubGridListComponent {
     readonly type = input('');
     readonly auroraTiles = input(false);
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
-    readonly mutedIds = input<ReadonlySet<string> | null>(null);
+    readonly unavailable = input<ReadonlyMap<string, string> | null>(null);
     readonly tilePrograms = input<ReadonlyMap<string, GridTileProgram> | null>(
         null
     );
@@ -269,21 +272,40 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
         expect(text('.fav-family__none')).toEqual([
             'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS',
         ]);
+
+        // By the name its card shows too (3R-LISTE-CHERCHE-TITRE-MONTRE-F1),
+        // never a channel of the same name.
+        setCardTitleTranslator((name) =>
+            name === 'Alien' ? 'Le Huitième Passager' : null
+        );
+        try {
+            show([...items, channel('Alien')], { searchTerm: 'huitieme' });
+            expect(cards().map((card) => card.title())).toEqual(['Alien']);
+            expect(grid()).toBeUndefined();
+        } finally {
+            setCardTitleTranslator(null);
+        }
     });
 
-    it('plays a tile’s channel, takes the favourite away from its star, and never plays a muted one', () => {
+    it('plays a tile’s channel, takes the favourite away from its star, and never plays one gone from the catalogue', () => {
         const gone = channel('Gone', { catalogStatus: 'missing' });
-        show([channel('Arte'), gone]);
+        const unsure = channel('Unsure', { catalogStatus: 'unknown' });
+        show([channel('Arte'), gone, unsure]);
         const opened = jest.fn();
         const removed = jest.fn();
         fixture.componentInstance.channelOpened.subscribe(opened);
         fixture.componentInstance.removeItem.subscribe(removed);
         const tiles = grid();
-        expect([...(tiles?.mutedIds() ?? [])]).toEqual([gone.uid]);
+        // Each marked tile says why: gone, or nobody could tell.
+        expect([...(tiles?.unavailable() ?? [])]).toEqual([
+            [gone.uid, 'WORKSPACE.GLOBAL_FAVORITES.CATALOG_MISSING'],
+            [unsure.uid, 'WORKSPACE.GLOBAL_FAVORITES.CATALOG_UNKNOWN'],
+        ]);
 
-        const [arteTile, goneTile] = tiles?.items() ?? [];
+        const [arteTile, goneTile, unsureTile] = tiles?.items() ?? [];
         tiles?.itemClicked.emit(arteTile);
         tiles?.itemClicked.emit(goneTile);
+        tiles?.itemClicked.emit(unsureTile);
         tiles?.favoriteToggled.emit(goneTile);
 
         expect(opened.mock.calls).toEqual([[channel('Arte')]]);

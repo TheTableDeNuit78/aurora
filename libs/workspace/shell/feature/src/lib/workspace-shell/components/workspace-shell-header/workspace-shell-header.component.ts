@@ -14,8 +14,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
     WorkspaceBackTarget,
     WorkspaceHeaderAction,
+    WorkspacePhoneBarAction,
 } from '@iptvnator/portal/shared/util';
 import { WorkspaceHeaderSidebarToggle } from '../../services/helpers/workspace-shell-constants';
+import { touchPhone } from '../../services/helpers/touch-phone';
 import { LayoutSlideDirective } from '../../layout-slide.directive';
 
 @Component({
@@ -45,9 +47,7 @@ export class WorkspaceShellHeaderComponent {
     readonly searchQuery = input('');
     readonly canUseSearch = input(false);
     readonly searchPlaceholder = input('');
-    readonly searchScopeLabel = input('');
     readonly searchStatusLabel = input('');
-    readonly canClearCategoryScope = input(false);
     readonly headerShortcut = input<WorkspaceHeaderAction | null>(null);
     readonly headerSidebarToggle = input<WorkspaceHeaderSidebarToggle | null>(
         null
@@ -70,6 +70,26 @@ export class WorkspaceShellHeaderComponent {
      */
     readonly searchOwnedByPage = input(false);
     /**
+     * A phone's titled screen (T-ENTETE, 2nd step, #2170): Back, then the
+     * screen's name, and nothing else — the mock-ups draw neither the
+     * magnifier nor the drawer toggle there (the shell drops the latter).
+     */
+    readonly phoneTitle = input<string | null>(null);
+    /** That screen's own button at the bar's right (« Tout vider »). */
+    readonly phoneAction = input<WorkspacePhoneBarAction | null>(null);
+    /**
+     * Enter in the field opens a search page — the account's (an Xtream
+     * account's home, Films, Séries, Direct, a title). On a phone held
+     * upright the magnifier then opens it at once (3R-TEL-LOUPE-DROITE).
+     */
+    readonly searchOpensPage = input(false);
+    /**
+     * The search page on a phone held upright: it has no field of its own and
+     * takes its query from this one, so the field lies open across the bar
+     * there.
+     */
+    readonly phoneSearchScreen = input(false);
+    /**
      * Phone-width (≤640px) drawer toggle for the context panel. The button
      * itself is hidden by CSS above the phone breakpoint, so these inputs
      * only matter on small viewports: `showContextDrawerToggle` reflects
@@ -78,17 +98,27 @@ export class WorkspaceShellHeaderComponent {
      */
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
+
+    /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
+    private readonly phone = touchPhone();
+
     /**
-     * Variant-aware labels: the drawer holds categories on portal routes,
-     * type filters on sources/collection routes, and section navigation on
-     * the settings route — a fixed "Categories & filters" label would
-     * misdescribe two of the three.
+     * The bar's search: not on a titled screen (its mock-up draws none),
+     * nor where the page owns the query; Settings search needs no playlist.
      */
-    readonly contextDrawerToggleAriaKey = input(
-        'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOGGLE'
+    readonly showSearch = computed(
+        () =>
+            (!this.hasNoPlaylists() || this.isSettingsRoute()) &&
+            !this.searchOwnedByPage() &&
+            !this.phoneTitle()
     );
-    readonly contextDrawerTooltipKey = input(
-        'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOOLTIP'
+    /**
+     * The phone's mock-ups (`accueil.html:23-27`): the magnifier is a round
+     * of the bar, before ☆ and ⚙, and opens the search page — the field
+     * would only lead there.
+     */
+    readonly searchPageLoupe = computed(
+        () => this.showSearch() && this.phone() && this.searchOpensPage()
     );
 
     private readonly backPhoneSlot = computed(() => {
@@ -115,24 +145,17 @@ export class WorkspaceShellHeaderComponent {
     /** Everything else that moves the controls; recorded, not slid. */
     readonly controlsLayoutKey = computed(
         () =>
-            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.headerSidebarToggle() !== null}|${this.headerShortcut() !== null}`
+            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.headerShortcut() !== null}`
     );
 
     readonly backRequested = output<void>();
     readonly searchChanged = output<string>();
     readonly searchSubmitted = output<string>();
-    readonly commandPaletteRequested = output<void>();
+    /** The phone's magnifier: open the page Enter would open, no term. */
+    readonly searchPageRequested = output<void>();
     readonly headerShortcutRequested = output<void>();
     readonly headerSidebarToggleRequested = output<void>();
     readonly contextDrawerToggleRequested = output<void>();
-    readonly clearCategoryScopeRequested = output<void>();
-
-    onClearCategoryScope(event: MouseEvent): void {
-        event.preventDefault();
-        event.stopPropagation();
-        this.clearCategoryScopeRequested.emit();
-        this.searchInput()?.nativeElement.focus();
-    }
 
     focusSearchInput(options: { select?: boolean } = {}): void {
         const inputElement = this.searchInput()?.nativeElement;
@@ -182,8 +205,8 @@ export class WorkspaceShellHeaderComponent {
         this.backRequested.emit();
     }
 
-    onCommandPaletteRequested(): void {
-        this.commandPaletteRequested.emit();
+    onSearchPageRequested(): void {
+        this.searchPageRequested.emit();
     }
 
     onHeaderShortcutRequested(): void {

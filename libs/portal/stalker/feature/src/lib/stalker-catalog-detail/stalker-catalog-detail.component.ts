@@ -14,9 +14,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
     CatalogSheetService,
-    PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
     consumeStalkerReturnMarker,
     createInlinePlaybackPositionWriter,
     createLogger,
@@ -53,7 +51,7 @@ import { startStalkerVodDownload } from './stalker-vod-download';
 import { createStalkerVodWatchedToggle } from '../stalker-vod-watched-toggle';
 import {
     createStalkerVodDetailActions,
-    beginTrackedExternalLaunch,
+    beginTrackedDetailStart,
 } from '../stalker-vod-detail-actions';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import {
@@ -80,13 +78,11 @@ import {
 export class StalkerCatalogDetailComponent implements OnDestroy {
     private readonly catalog = inject(StalkerCatalogFacadeService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
-    private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly playbackPositionBridge = inject(
         PlaybackPositionRuntimeBridgeService
     );
     private readonly router = inject(Router);
     private readonly location = inject(Location);
-    readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translateService = inject(TranslateService);
     private readonly playlistService = inject(PlaylistsService);
@@ -266,10 +262,6 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
     }
 
     readonly vodDetailActions = createStalkerVodDetailActions({
-        resolvePlayback: (cmd, title, thumbnail, startTime) =>
-            this.catalog.resolveVodPlayback(cmd, title, thumbnail, startTime),
-        portalPlayer: this.portalPlayer,
-        externalPlayback: this.externalPlayback,
         playbackPositions: this.playbackPositions,
         playlistId: () => this.catalog.playlist()?.id,
         selectedVodId: () =>
@@ -278,8 +270,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
                 : null,
         selectedVodPosition: this.vodPosition.position,
         discardPendingPositionLoad: () => this.vodPosition.discardPendingLoad(),
-        beforeExternalLaunch: () => this.closeInlinePlayer(),
-        beginPendingStart: () => beginTrackedExternalLaunch(this),
+        beginPendingStart: () => beginTrackedDetailStart(this),
         afterProgressReset: (playlistId) =>
             void this.catalog.refreshPositions(playlistId),
         download: (item) =>
@@ -373,7 +364,6 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
                     thumbnail,
                     startTime
                 ),
-            portalPlayer: this.portalPlayer,
             resetPositionWriter: () => {
                 // The playback being replaced keeps where it was left.
                 this.positionWriter.flush();

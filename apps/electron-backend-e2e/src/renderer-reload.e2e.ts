@@ -24,7 +24,7 @@ import {
  * back into the route it was on.
  */
 test.describe('Renderer reload on an in-app route', () => {
-    test('@electron @window a main-process reload keeps the app on the Sources page', async ({
+    test('@electron @window a main-process reload keeps the app on the Sources page, a renderer-initiated one on its settings section', async ({
         dataDir,
     }) => {
         const app = await launchElectronApp(dataDir);
@@ -38,28 +38,19 @@ test.describe('Renderer reload on an in-app route', () => {
                 app.mainWindow,
                 /\/workspace\/sources$/
             );
-            // A fresh data dir has no sources: the page shows its empty state.
+            // A fresh data dir has no sources: the page shows the welcome
+            // form (3B-BIENVENUE-MAQUETTE).
             await expect(
                 app.mainWindow.getByRole('heading', {
-                    name: 'Add your first playlist',
+                    name: 'Add your subscription.',
                 })
             ).toBeVisible();
-            // The page is alive, not a leftover paint: navigation still works.
-            await app.mainWindow
-                .getByRole('link', { name: 'Dashboard', exact: true })
-                .click();
+            // The page is alive, not a leftover paint: navigation still works
+            // — by « Aurora », the bar's tabs being greyed without an account
+            // (3B-BIENVENUE-MAQUETTE).
+            await app.mainWindow.getByTestId('bar-brand').click();
             await expectPathname(app.mainWindow, /\/workspace\/dashboard$/);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('@electron @window a renderer-initiated reload keeps the app on its settings section', async ({
-        dataDir,
-    }) => {
-        const app = await launchElectronApp(dataDir);
-
-        try {
             await openSettings(app.mainWindow);
             await openSettingsSection(app.mainWindow, 'playback');
 

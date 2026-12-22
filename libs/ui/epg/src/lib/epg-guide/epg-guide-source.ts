@@ -1,17 +1,5 @@
 import { InjectionToken, Signal } from '@angular/core';
-import type {
-    EpgProgram,
-    ScheduleRecordingRequest,
-} from '@iptvnator/shared/interfaces';
-
-/**
- * What the host knows to record one of its rows later: the stream and its
- * labels. The guide adds the programme (its displayed times) and the folder.
- */
-export type EpgGuideRecordingTarget = Omit<
-    ScheduleRecordingRequest,
-    'program' | 'directory'
->;
+import type { EpgProgram } from '@iptvnator/shared/interfaces';
 
 /**
  * One row of the guide. `id` is the host's ROW id, unique within the current
@@ -146,12 +134,6 @@ export interface EpgGuideSource {
         displayed?: readonly EpgGuideChannel[],
         onConfirmed?: () => void
     ): void;
-    /** Explicitly replay a channel whose external playback cannot be verified. */
-    retryActive?(
-        channel: EpgGuideChannel,
-        displayed?: readonly EpgGuideChannel[],
-        onConfirmed?: () => void
-    ): boolean;
     /** Results identify catalogue entries independently of the selected scope. */
     readonly searchAcrossScopes?: boolean;
     /** Optional programme search; the toolbar hides its field when absent. */
@@ -161,11 +143,6 @@ export interface EpgGuideSource {
         report?: (update: EpgGuideSearchUpdate) => void
     ): Promise<EpgGuideSearchHit[]>;
     readonly catchUp?: EpgGuideCatchUp;
-    /**
-     * The row's stream, for « Programmer l'enregistrement » (the old Aurora's
-     * guide, `GuidePage.tsx:884-893`); absent or null: no such button.
-     */
-    recordingTarget?(channel: EpgGuideChannel): EpgGuideRecordingTarget | null;
 }
 
 export const EPG_GUIDE_SOURCE = new InjectionToken<EpgGuideSource>(

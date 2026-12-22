@@ -139,4 +139,40 @@ describe('VodSourceDiscoveryService without the parental lock', () => {
         expect(result.sources).toEqual([]);
         expect(dbFindTitleSources).toHaveBeenCalledTimes(1);
     });
+
+    // C614 A: the worker offers the copies « N'afficher que le français »
+    // hides beside the film open in the playlist — it has to know which one.
+    it('tells the worker which film is open in its playlist', async () => {
+        const dbFindTitleSources = jest.fn().mockResolvedValue([]);
+        (window as { electron?: unknown }).electron = { dbFindTitleSources };
+
+        await createService().discover({
+            title: 'Dune',
+            currentPlaylistId: 'playlist-0',
+            currentContentId: 501,
+        });
+        await createService().discover({
+            title: 'Dune',
+            currentPlaylistId: 'playlist-0',
+        });
+
+        expect(
+            dbFindTitleSources.mock.calls.map(([request]) => request)
+        ).toEqual([
+            {
+                title: 'Dune',
+                year: null,
+                excludePlaylistId: 'playlist-0',
+                keepContentId: null,
+                currentContentId: 501,
+            },
+            {
+                title: 'Dune',
+                year: null,
+                excludePlaylistId: 'playlist-0',
+                keepContentId: null,
+                currentContentId: null,
+            },
+        ]);
+    });
 });

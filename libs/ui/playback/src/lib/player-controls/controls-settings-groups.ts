@@ -31,9 +31,11 @@ export function getSettingsGroupAvailability(
         // External subtitle loading keeps the group reachable with an empty
         // track list — the "Load subtitle file…" action is how the first
         // track appears.
+        // The film's own subtitles, asked from it, too (C301 step 2).
         subtitles:
             (capabilities.subtitles && state.subtitleTracks.length > 0) ||
-            capabilities.externalSubtitles,
+            capabilities.externalSubtitles ||
+            Boolean(state.filmSubtitles),
         quality: capabilities.qualityLevels && state.qualityLevels.length > 1,
         speed: capabilities.playbackSpeed,
         aspect: capabilities.aspectRatio,

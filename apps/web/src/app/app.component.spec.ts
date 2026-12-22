@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
     Component,
     EventEmitter,
@@ -6,6 +8,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
+import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import { Router } from '@angular/router';
 import { Actions } from '@ngrx/effects';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -18,11 +21,6 @@ import {
     EpgRuntimeBridgeService,
     EpgService,
 } from '@iptvnator/epg/data-access';
-import {
-    WorkspaceModalCoverService,
-    WorkspaceShellContextDrawerService,
-    WORKSPACE_SHELL_ACTIONS,
-} from '@iptvnator/workspace/shell/util';
 import { MockProvider } from 'ng-mocks';
 import { EMPTY, of } from 'rxjs';
 import {
@@ -32,13 +30,11 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 import {
-    AURORA_THEME_ADOPTED_KEY,
     Language,
     Settings,
     StartupBehavior,
     STORE_KEY,
     StreamFormat,
-    Theme,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { PlaylistActions } from '@iptvnator/m3u-state';
@@ -59,7 +55,7 @@ jest.spyOn(global.console, 'error').mockImplementation(() => {
 
 class MockSettingsService {
     getValueFromLocalStorage = jest.fn().mockReturnValue(of(undefined));
-    changeTheme = jest.fn();
+    syncNativeTitleBar = jest.fn();
 }
 
 @Component({ selector: 'app-startup-status', template: '' })
@@ -69,26 +65,14 @@ class StartupStatusStub {
 }
 
 const DEFAULT_SETTINGS: Settings = {
-    player: VideoPlayer.VideoJs,
+    player: VideoPlayer.Html5Player,
     epgUrl: [],
     streamFormat: StreamFormat.AutoStreamFormat,
-    openStreamOnDoubleClick: false,
     language: Language.ENGLISH,
     showCaptions: false,
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
-    showExternalPlaybackBar: true,
-    theme: Theme.SystemTheme,
-    mpvPlayerPath: '',
-    mpvPlayerArguments: '',
-    mpvReuseInstance: false,
-    vlcPlayerPath: '',
-    vlcPlayerArguments: '',
-    vlcReuseInstance: false,
-    remoteControl: false,
-    remoteControlPort: 8765,
     downloadFolder: '',
-    recordingFolder: '',
 };
 
 describe('AppComponent', () => {
@@ -112,7 +96,9 @@ describe('AppComponent', () => {
                 freshUrls: [],
                 staleUrls: [],
             }),
+            onProgress: jest.fn(),
             supportsImport: true,
+            supportsProgress: true,
             supportsSourceFreshness: true,
         };
 
@@ -146,12 +132,6 @@ describe('AppComponent', () => {
                 MockProvider(Router, {
                     navigateByUrl: jest.fn(),
                 }),
-                {
-                    // Root-provided in production; stubbed because the spec's
-                    // Router mock has no `events` stream for the real service.
-                    provide: WorkspaceShellContextDrawerService,
-                    useValue: { isOpen: () => false },
-                },
                 MockProvider(LazySnackBar, {
                     open: jest.fn().mockResolvedValue(null),
                 }),
@@ -169,15 +149,6 @@ describe('AppComponent', () => {
                 MockProvider(AppDateLocaleService, {
                     use: jest.fn().mockResolvedValue(undefined),
                 }),
-                {
-                    provide: WORKSPACE_SHELL_ACTIONS,
-                    useValue: {
-                        openAddPlaylistDialog: jest.fn(),
-                        openGlobalRecent: jest.fn(),
-                        openAccountInfo: jest.fn(),
-                        openStalkerAccountInfo: jest.fn(),
-                    },
-                },
             ],
         })
             .overrideComponent(AppComponent, {
@@ -190,9 +161,6 @@ describe('AppComponent', () => {
     }));
 
     beforeEach(() => {
-        // A start after the Aurora preset shipped; its first start is tested
-        // on its own below.
-        localStorage.setItem(AURORA_THEME_ADOPTED_KEY, '1');
         fixture = TestBed.createComponent(AppComponent);
         epgService = TestBed.inject(EpgService);
         router = TestBed.inject(Router);
@@ -207,6 +175,20 @@ describe('AppComponent', () => {
 
     it('should create the component', () => {
         expect(component).toBeTruthy();
+    });
+
+    // Hugo, 19 Dec 2026 at 01:13: « la notif EPG import, faut pas la faire
+    // montrer ». A guide that fails at the launch must still be known when
+    // Réglages ▸ EPG is opened later: the app listens from its start.
+    it('draws no import panel, and listens to the guide from the start', () => {
+        fixture.detectChanges();
+
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'app-epg-progress-panel'
+            )
+        ).toBeNull();
+        expect(epgBridge.onProgress).toHaveBeenCalledTimes(1);
     });
 
     it.each([
@@ -226,6 +208,31 @@ describe('AppComponent', () => {
         }
     );
 
+    it("shows the TV's bar in the desktop app and on the phone joined to the PC, never on a page joined to nothing (C249 b)", async () => {
+        try {
+            Object.assign(runtimeCapabilities, { isElectron: true });
+            expect(component.showsTvBar).toBe(true);
+
+            Object.assign(runtimeCapabilities, { isElectron: false });
+            localStorage.removeItem('iptvnator:source-server');
+            await prepareSourceConnection();
+            expect(component.showsTvBar).toBe(false);
+
+            localStorage.setItem(
+                'iptvnator:source-server',
+                JSON.stringify({
+                    apiUrl: 'http://192.168.1.28:3000/api',
+                    instanceId: 'pc-1',
+                })
+            );
+            await prepareSourceConnection();
+            expect(component.showsTvBar).toBe(true);
+        } finally {
+            localStorage.removeItem('iptvnator:source-server');
+            await prepareSourceConnection();
+        }
+    });
+
     it('should init component', () => {
         const storeDispatchSpy = jest.spyOn(store, 'dispatch');
         jest.spyOn(translateService, 'setDefaultLang');
@@ -241,102 +248,22 @@ describe('AppComponent', () => {
         expect(component.initSettings).toHaveBeenCalledTimes(1);
     });
 
-    it('should navigate to the provided route', () => {
-        const route = '/add-playlists';
-        jest.spyOn(router, 'navigateByUrl');
-
-        component.navigateToRoute(route);
-
-        expect(router.navigateByUrl).toHaveBeenCalledWith(route);
-    });
-
-    it('should apply the Aurora theme when no settings are stored', () => {
-        jest.spyOn(settingsService, 'changeTheme');
-
+    // C50 A: Windows' own title bar is dark, as Aurora, the app's only theme
+    // (C99 A); told at once, whatever an older version saved.
+    it("tells the title bar Aurora's colour at the start, saved settings or not", () => {
         component.initSettings();
 
         expect(settingsService.getValueFromLocalStorage).toHaveBeenCalledWith(
             STORE_KEY.Settings
         );
-        expect(settingsService.changeTheme).toHaveBeenCalledWith(
-            Theme.AuroraTheme
+        expect(settingsService.syncNativeTitleBar).toHaveBeenCalledTimes(1);
+
+        settingsService.getValueFromLocalStorage.mockReturnValue(
+            of({ ...DEFAULT_SETTINGS, theme: 'LIGHT_THEME' })
         );
-    });
+        component.initSettings();
 
-    // Hugo's go of 17 Nov 2026: settings saved before the Aurora preset hold
-    // IPTVnator's former default, System, which nobody picked.
-    describe('the Aurora preset on the first start', () => {
-        let settingsStore: InstanceType<typeof SettingsStore>;
-        const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-        beforeEach(() => {
-            localStorage.removeItem(AURORA_THEME_ADOPTED_KEY);
-            settingsStore = TestBed.inject(SettingsStore);
-            jest.spyOn(settingsStore, 'loadSettings').mockResolvedValue(
-                undefined
-            );
-            jest.spyOn(settingsStore, 'updateSettings').mockResolvedValue(
-                undefined
-            );
-        });
-
-        afterEach(() => localStorage.removeItem(AURORA_THEME_ADOPTED_KEY));
-
-        it('switches a saved System to Aurora once and saves it', async () => {
-            settingsService.getValueFromLocalStorage.mockReturnValue(
-                of({ ...DEFAULT_SETTINGS, theme: Theme.SystemTheme })
-            );
-
-            component.initSettings();
-            await settle();
-
-            expect(settingsService.changeTheme).toHaveBeenCalledWith(
-                Theme.AuroraTheme
-            );
-            expect(settingsStore.updateSettings).toHaveBeenCalledWith({
-                theme: Theme.AuroraTheme,
-            });
-            expect(localStorage.getItem(AURORA_THEME_ADOPTED_KEY)).toBe('1');
-        });
-
-        it('keeps a System chosen after that first start', async () => {
-            localStorage.setItem(AURORA_THEME_ADOPTED_KEY, '1');
-            settingsService.getValueFromLocalStorage.mockReturnValue(
-                of({ ...DEFAULT_SETTINGS, theme: Theme.SystemTheme })
-            );
-
-            component.initSettings();
-            await settle();
-
-            expect(settingsService.changeTheme).toHaveBeenCalledWith(
-                Theme.SystemTheme
-            );
-            expect(settingsStore.updateSettings).not.toHaveBeenCalled();
-        });
-
-        it('never replaces a theme picked by hand', async () => {
-            settingsService.getValueFromLocalStorage.mockReturnValue(
-                of({ ...DEFAULT_SETTINGS, theme: Theme.DarkTheme })
-            );
-
-            component.initSettings();
-            await settle();
-
-            expect(settingsService.changeTheme).toHaveBeenCalledWith(
-                Theme.DarkTheme
-            );
-            expect(settingsStore.updateSettings).not.toHaveBeenCalled();
-            expect(localStorage.getItem(AURORA_THEME_ADOPTED_KEY)).toBe('1');
-        });
-
-        it('records a first start without settings, so a later System stays', () => {
-            component.initSettings();
-
-            expect(settingsService.changeTheme).toHaveBeenCalledWith(
-                Theme.AuroraTheme
-            );
-            expect(localStorage.getItem(AURORA_THEME_ADOPTED_KEY)).toBe('1');
-        });
+        expect(settingsService.syncNativeTitleBar).toHaveBeenCalledTimes(2);
     });
 
     const guideUrl = 'https://example.test/epg.xml';
@@ -353,7 +280,6 @@ describe('AppComponent', () => {
                 ...DEFAULT_SETTINGS,
                 epgUrl: saved,
                 language: Language.FRENCH,
-                theme: Theme.DarkTheme,
             };
             jest.spyOn(TestBed.inject(SettingsStore), 'epgUrl').mockReturnValue(
                 urls
@@ -365,21 +291,41 @@ describe('AppComponent', () => {
             settingsService.getValueFromLocalStorage.mockReturnValue(
                 of(settings)
             );
-            jest.spyOn(settingsService, 'changeTheme');
             const dateLocales = TestBed.inject(AppDateLocaleService);
 
             component.initSettings();
             await fixture.whenStable();
 
             expect(dateLocales.use).toHaveBeenCalledWith(Language.FRENCH);
-            expect(settingsService.changeTheme).toHaveBeenCalledWith(
-                Theme.DarkTheme
-            );
             expect(epgBridge.checkFreshness).toHaveBeenCalledWith(urls, 12);
             expect(epgService.fetchEpg).toHaveBeenCalledWith(urls);
             expect(snackBar.open).not.toHaveBeenCalled();
         }
     );
+
+    it('says nothing at launch when every guide is already fresh (C387 A)', async () => {
+        // Hugo, 7 Dec 2026 at 16:17: « quand je relance l'app quand j'ai mis
+        // une source epg j'ai toujours la notif au lancemeent :epg a jour
+        // aucune syncho necessaire » ; 16:32: « je veux pas la notif ».
+        const urls = [guideUrl];
+        jest.spyOn(TestBed.inject(SettingsStore), 'epgUrl').mockReturnValue(
+            urls
+        );
+        epgBridge.checkFreshness = jest.fn().mockResolvedValue({
+            freshUrls: urls,
+            staleUrls: [],
+        });
+        settingsService.getValueFromLocalStorage.mockReturnValue(
+            of({ ...DEFAULT_SETTINGS, epgUrl: urls })
+        );
+
+        component.initSettings();
+        await fixture.whenStable();
+
+        expect(epgBridge.checkFreshness).toHaveBeenCalledWith(urls, 12);
+        expect(epgService.fetchEpg).not.toHaveBeenCalled();
+        expect(snackBar.open).not.toHaveBeenCalled();
+    });
 
     it('opens in French when the saved language is no longer shipped', () => {
         const settings: Settings = {
@@ -469,44 +415,43 @@ describe('AppComponent', () => {
         expect(epgService.fetchEpg).not.toHaveBeenCalled();
     });
 
-    describe('Ctrl/Cmd+R, the history', () => {
-        function pressCtrlR(): void {
-            document.dispatchEvent(
-                new KeyboardEvent('keydown', {
+    // Hugo, 18 Dec 2026 at 23:19: « Moi, c'est les fonctions qui me servent
+    // pas.: […] CTRL R. » — the shortcut that opened the history left the app
+    // (3R-ENLEVER-CTRL-R-F4). The History tab stays; the app component
+    // listens to no key any more, so it takes none from the page.
+    describe('Ctrl/Cmd+R, gone with its shortcut', () => {
+        it.each([{ ctrlKey: true }, { metaKey: true }])(
+            'leaves the key press alone (%o)',
+            (modifier) => {
+                const event = new KeyboardEvent('keydown', {
                     key: 'r',
-                    ctrlKey: true,
                     cancelable: true,
-                })
-            );
-        }
+                    ...modifier,
+                });
 
-        function openGlobalRecent(): jest.Mock {
-            return (
-                TestBed.inject(WORKSPACE_SHELL_ACTIONS) as unknown as {
-                    openGlobalRecent: jest.Mock;
-                }
-            ).openGlobalRecent;
-        }
+                document.dispatchEvent(event);
 
-        it('opens the history', () => {
-            pressCtrlR();
+                expect(event.defaultPrevented).toBe(false);
+            }
+        );
+    });
+});
 
-            expect(openGlobalRecent()).toHaveBeenCalledTimes(1);
-        });
+// The PC app is built for Windows alone (C571 A, Hugo, 18 Dec 2026 at 13:48),
+// whose title bar and buttons are the system's (C50 A): the buttons IPTVnator
+// drew for Linux's frameless window left the app with their styles.
+describe('AppComponent — what the start does not carry', () => {
+    const html = readFileSync(
+        resolve(process.cwd(), 'apps/web/src/app/app.component.html'),
+        'utf8'
+    );
 
-        // Under the loading screen it opened the history, and the loading
-        // paused (29 Nov 2026, seen in the app). The listeners of the earlier
-        // tests' components stay on the document, so only this one's action
-        // is checked, not the event.
-        it('does nothing while the loading screen holds the page', () => {
-            const release = TestBed.inject(WorkspaceModalCoverService).hold();
-
-            pressCtrlR();
-            expect(openGlobalRecent()).not.toHaveBeenCalled();
-
-            release();
-            pressCtrlR();
-            expect(openGlobalRecent()).toHaveBeenCalledTimes(1);
-        });
+    it('draws no window buttons of its own, nor keeps room for them', () => {
+        const styles = readFileSync(
+            resolve(process.cwd(), 'apps/web/src/styles.scss'),
+            'utf8'
+        );
+        expect(html).not.toContain('app-window-controls');
+        expect(styles).not.toContain('frameless-platform');
     });
 });

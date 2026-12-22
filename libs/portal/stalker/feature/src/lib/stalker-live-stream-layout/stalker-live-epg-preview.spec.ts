@@ -27,8 +27,13 @@ function buildProgram(
     };
 }
 
-function flushQueue(ms = 600): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Advance the simulated clock: the queue throttles with setTimeout, and a
+ * real wait made the request count depend on machine load (the second
+ * sync could still find the first drain running and miss a channel).
+ */
+async function flushQueue(ms = 600): Promise<void> {
+    await jest.advanceTimersByTimeAsync(ms);
 }
 
 describe('mergeEpgProgramLists', () => {
@@ -69,6 +74,14 @@ describe('mergeEpgProgramLists', () => {
 });
 
 describe('StalkerEpgPreviewQueue', () => {
+    beforeEach(() => {
+        jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
     it('drops cached windows when the display offset changes', async () => {
         let offset = 0;
         const fetchPrograms = jest.fn(async (channelId: string) => [

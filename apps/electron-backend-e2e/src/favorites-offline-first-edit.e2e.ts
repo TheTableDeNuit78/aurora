@@ -5,7 +5,10 @@ import {
     openSettingsSection,
     openSources,
     sourceRowByTitle,
+    setSwitch,
     startInEnglish,
+    m3uChannels,
+    CHANNEL_STAR,
 } from './electron-test-fixtures';
 import { sourceNamed } from './support/open-active-account';
 
@@ -60,10 +63,12 @@ for (const enabled of [false, true])
             if (enabled) {
                 await openSettings(page);
                 await openSettingsSection(page, 'server');
-                await page
-                    .getByTestId('favorites-sync-enabled')
-                    .getByRole('checkbox')
-                    .check();
+                await setSwitch(
+                    page
+                        .getByTestId('favorites-sync-enabled')
+                        .getByRole('switch'),
+                    true
+                );
                 await expect(
                     page.getByTestId('favorites-sync-state')
                 ).toContainText('Favorites synchronized');
@@ -73,17 +78,14 @@ for (const enabled of [false, true])
                 await sourceRowByTitle(page, 'Synthetic first offline')
                     .getByText('Synthetic first offline', { exact: true })
                     .click();
-                await expect(page.getByTestId('channel-item')).toHaveCount(1);
+                await expect(m3uChannels(page)).toHaveCount(1);
             };
             await open();
             await page.route('**/*.js', (route) => route.abort());
             await page.route(`${server.apiUrl}/v1/favorites/**`, (route) =>
                 route.abort()
             );
-            await page
-                .getByTestId('channel-item')
-                .locator('.favorite-button')
-                .click();
+            await m3uChannels(page).locator(CHANNEL_STAR).click();
             await expect
                 .poll(() =>
                     page.evaluate(
@@ -153,7 +155,7 @@ for (const enabled of [false, true])
             await page.reload();
             await open();
             await expect(
-                page.getByTestId('channel-item').locator('.favorite-button')
+                m3uChannels(page).locator(CHANNEL_STAR)
             ).toHaveAttribute('aria-pressed', 'true');
             if (enabled)
                 await expect

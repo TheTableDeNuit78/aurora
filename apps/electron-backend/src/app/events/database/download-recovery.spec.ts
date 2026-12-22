@@ -216,9 +216,9 @@ describe('resetStaleDownloads', () => {
         expect(removePartialDownloadFile).toHaveBeenCalledWith(
             '/downloads/empty.mp4'
         );
-        expect(removePartialDownloadFile.mock.invocationCallOrder[0]).toBeLessThan(
-            set.mock.invocationCallOrder[0]
-        );
+        expect(
+            removePartialDownloadFile.mock.invocationCallOrder[0]
+        ).toBeLessThan(set.mock.invocationCallOrder[0]);
         expect(set).toHaveBeenCalledWith(
             expect.objectContaining({
                 errorMessage: 'Download interrupted by application restart',
@@ -390,6 +390,88 @@ describe('resetStaleDownloads', () => {
                 '/downloads/movie.mp4',
                 cleanupError
             );
+        } finally {
+            consoleError.mockRestore();
+        }
+    });
+
+    // 4-40: what the startup resume receives (download-startup-resume.ts).
+    it('hands over only the downloads the restart cut off: not a failed one, not a finished one', async () => {
+        jest.resetModules();
+
+        const rows = [
+            {
+                filePath: '/downloads/cut.mp4',
+                id: 1,
+                status: 'downloading',
+                totalBytes: null,
+            },
+            { filePath: null, id: 2, status: 'queued', totalBytes: null },
+            {
+                filePath: '/downloads/gone.mp4',
+                id: 3,
+                status: 'downloading',
+                totalBytes: 100,
+            },
+            {
+                filePath: '/downloads/done.mp4',
+                id: 4,
+                status: 'completed',
+                totalBytes: 100,
+            },
+        ];
+        const set = jest.fn(() => ({
+            where: jest.fn().mockResolvedValue(undefined),
+        }));
+        const db = {
+            select: jest.fn(() => ({
+                from: jest.fn(() => ({
+                    where: jest.fn().mockResolvedValue(rows),
+                })),
+            })),
+            update: jest.fn(() => ({ set })),
+        };
+
+        statSyncOverride = () => {
+            throw Object.assign(new Error('missing'), { code: 'ENOENT' });
+        };
+        jest.doMock('../../database/connection', () => ({
+            getDatabase: jest.fn().mockResolvedValue(db),
+        }));
+        jest.doMock('./download-file-path', () => ({
+            getPartialDownloadSize: jest.fn((path: string) =>
+                path === '/downloads/cut.mp4' ? 64 : 0
+            ),
+            removePartialDownloadFile: jest.fn(),
+        }));
+
+        let handed: number[];
+        try {
+            const { resetStaleDownloads } = await import('./download-recovery');
+            handed = await resetStaleDownloads();
+        } finally {
+            statSyncOverride = null;
+        }
+
+        expect(handed).toEqual([1, 2]);
+        // The one whose partial is gone still fails, as before.
+        expect(set).toHaveBeenCalledWith(
+            expect.objectContaining({ status: 'failed' })
+        );
+    });
+
+    it('hands over nothing when the pass itself fails', async () => {
+        jest.resetModules();
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        jest.doMock('../../database/connection', () => ({
+            getDatabase: jest.fn().mockRejectedValue(new Error('locked')),
+        }));
+
+        try {
+            const { resetStaleDownloads } = await import('./download-recovery');
+            expect(await resetStaleDownloads()).toEqual([]);
         } finally {
             consoleError.mockRestore();
         }

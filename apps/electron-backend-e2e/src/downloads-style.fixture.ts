@@ -1,9 +1,6 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type {
-    ElectronDownloadItem,
-    ElectronRecordingItem,
-} from '@iptvnator/shared/interfaces';
+import type { ElectronDownloadItem } from '@iptvnator/shared/interfaces';
 import type { LaunchedElectronApp } from './electron-test-fixtures';
 import { openDownloads } from './workspace-bar.helpers';
 
@@ -51,7 +48,10 @@ export const styleDownloads: ElectronDownloadItem[] = [
         ...base,
         id: 5 + episodeNumber,
         xtreamId: 5 + episodeNumber,
-        title: `The Glass Coast — Episode ${episodeNumber}`,
+        // The title the app gives a downloaded episode
+        // (xtream-series-download.adapter.ts: « <series> - S01E01 - <episode> »),
+        // from which « Sur le disque » names its series row.
+        title: `The Glass Coast - S01E0${episodeNumber} - Episode ${episodeNumber}`,
         contentType: 'episode',
         seriesXtreamId: 90,
         seasonNumber: 1,
@@ -59,41 +59,14 @@ export const styleDownloads: ElectronDownloadItem[] = [
         status: 'completed',
     })),
 ];
-export const styleRecordings: ElectronRecordingItem[] = [
-    {
-        id: 1,
-        channelName: 'Northern Science',
-        programTitle: 'The changing night sky',
-        filePath: '/fictional/downloads/sky.ts',
-        fileSizeBytes: 64 * 1024 * 1024,
-        status: 'recording',
-        startedAt: '2026-10-26T18:00:00Z',
-        fileAvailability: 'available',
-    },
-    {
-        id: 2,
-        channelName: 'Discovery Coast with a long translated channel name',
-        programTitle: 'Islands beyond the horizon',
-        filePath: '/fictional/downloads/islands.ts',
-        status: 'failed',
-        startedAt: '2026-10-25T18:00:00Z',
-        fileAvailability: 'missing',
-        errorMessage:
-            'The recording could not be completed. The destination is no longer available.',
-    },
-];
-/** `recordings`: the Recordings tab's own rows (T17), these by default. */
-export async function seedDownloadStyles(
-    app: LaunchedElectronApp,
-    recordings: ElectronRecordingItem[] = styleRecordings
-) {
+/** The downloads above, then Téléchargements (the recordings left: C125). */
+export async function seedDownloadStyles(app: LaunchedElectronApp) {
     await app.electronApp.evaluate(
-        ({ ipcMain }, { downloads, recordings }) => {
+        ({ ipcMain }, { downloads }) => {
             const handlers: Record<string, unknown> = {
                 DOWNLOADS_GET_LIST: downloads,
                 DOWNLOADS_GET_DEFAULT_FOLDER:
                     '/fictional/Library/Media/Downloaded programmes',
-                RECORDINGS_GET_LIST: recordings,
             };
             for (const [channel, value] of Object.entries(handlers)) {
                 ipcMain.removeHandler(channel);
@@ -112,7 +85,7 @@ export async function seedDownloadStyles(
                     )
             );
         },
-        { downloads: styleDownloads, recordings }
+        { downloads: styleDownloads }
     );
     await app.mainWindow.goto(
         pathToFileURL(resolve(__dirname, '../../../dist/apps/web/index.html'))

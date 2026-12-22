@@ -28,6 +28,11 @@ export const mockLstatSync = jest.fn();
 export const mockOpenPath = jest.fn();
 export const mockShowItemInFolder = jest.fn();
 export const mockEq = jest.fn();
+// 4-40: the startup pass and its automatic resume.
+export const mockRecoverStaleDownloads = jest.fn();
+export const mockResumeDownloadsCutByRestart = jest.fn();
+export const mockForgetStartupResume = jest.fn();
+export const mockIsOnline = jest.fn();
 let downloadsFilePathColumn: unknown;
 
 export const MANAGED_PATH_STATE = {
@@ -77,6 +82,10 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
     mockOpenPath.mockReset().mockResolvedValue('');
     mockShowItemInFolder.mockReset();
     mockEq.mockReset();
+    mockRecoverStaleDownloads.mockReset().mockResolvedValue([]);
+    mockResumeDownloadsCutByRestart.mockReset().mockResolvedValue([]);
+    mockForgetStartupResume.mockReset();
+    mockIsOnline.mockReset().mockReturnValue(true);
 
     jest.doMock('node:fs', () => ({
         ...jest.requireActual<typeof import('node:fs')>('node:fs'),
@@ -111,6 +120,7 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
                 mockRegisteredHandlers.set(channel, handler);
             }),
         },
+        net: { isOnline: mockIsOnline },
         shell: {
             openPath: mockOpenPath,
             showItemInFolder: mockShowItemInFolder,
@@ -149,7 +159,11 @@ export async function setupDownloadsEventsHarness(): Promise<void> {
         startDownloadRequest: jest.fn(),
     }));
     jest.doMock('./download-recovery', () => ({
-        resetStaleDownloads: jest.fn(),
+        resetStaleDownloads: mockRecoverStaleDownloads,
+    }));
+    jest.doMock('./download-startup-resume', () => ({
+        forgetStartupResume: mockForgetStartupResume,
+        resumeDownloadsCutByRestart: mockResumeDownloadsCutByRestart,
     }));
 
     await import('./downloads.events');

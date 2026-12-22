@@ -9,6 +9,7 @@ import {
     beginGuardedHostRequest,
     reportGuardedHostConnected,
     reportGuardedHostFailure,
+    resetAllGuardedHosts,
     resetHostConnectivityGuardForTests,
     setHostConnectivityGuardEnabled,
     reportGuardedHostSuccess,
@@ -217,5 +218,40 @@ describe('reportGuardedHostFailure', () => {
         expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).toThrow(
             HostConnectivityGuardError
         );
+    });
+
+    // 3R-PC-BANDEAU-HORS-LIGNE-F5: the PC's network back, the renderer asks
+    // the main process to forget what it recorded while it was down.
+    it('forgets every endpoint once the network is back', () => {
+        const other = 'http://other.example.com:8000/portal.php';
+        const failOn = (url: string) =>
+            reportGuardedHostFailure(
+                beginGuardedHostRequest(url),
+                Object.assign(new Error('getaddrinfo ENOTFOUND'), {
+                    code: 'ENOTFOUND',
+                    config: { url },
+                }),
+                { requestUrl: url }
+            );
+        failOn(URL_ON_ENDPOINT);
+        failOn(URL_ON_ENDPOINT);
+        failOn(other);
+        failOn(other);
+        expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).toThrow(
+            HostConnectivityGuardError
+        );
+        expect(() => beginGuardedHostRequest(other)).toThrow(
+            HostConnectivityGuardError
+        );
+
+        resetAllGuardedHosts();
+
+        expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).not.toThrow();
+        expect(() => beginGuardedHostRequest(other)).not.toThrow();
+    });
+
+    it('forgets nothing, and builds no guard, before any request', () => {
+        expect(() => resetAllGuardedHosts()).not.toThrow();
+        expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).not.toThrow();
     });
 });

@@ -1,0 +1,114 @@
+{
+ "source": "0a8a1f0d030b5e1028e786dc69b693fbf804feb4",
+ "lots": [
+  "f3",
+  "lot-apart.json"
+ ],
+ "base": "fe889986ffd3d43cb03714ad2d428abf4c16f6e3",
+ "copie": "f3",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/services/database-damage-check.spec.ts",
+   "apps/electron-backend/src/app/services/database-worker-client.spec.ts",
+   "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts",
+   "apps/electron-backend/src/app/services/french-audio-listening.service.spec.ts",
+   "apps/electron-backend/src/app/services/french-audio-listening.two-lanes.spec.ts",
+   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts",
+   "apps/electron-backend/src/app/services/sound-tracks-reading.service.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-packaged.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "apart-choix-chez-l-app",
+    "specs": [
+     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+    ],
+    "tombe": "the choice reads the whole catalog in a worker of its own",
+    "dit": ""
+   },
+   {
+    "id": "apart-copies-pas-relues",
+    "specs": [
+     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+    ],
+    "tombe": "reads them again, then the window is told",
+    "dit": ""
+   },
+   {
+    "id": "apart-copies-toujours-relues",
+    "specs": [
+     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+    ],
+    "tombe": "the choice reads the whole catalog in a worker of its own",
+    "dit": ""
+   },
+   {
+    "id": "apart-relire-apres-l-ecran",
+    "specs": [
+     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+    ],
+    "tombe": "reads them again, then the window is told",
+    "dit": ""
+   },
+   {
+    "id": "apart-jamais-ferme",
+    "specs": [
+     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
+    ],
+    "tombe": "the choice reads the whole catalog in a worker of its own",
+    "dit": ""
+   },
+   {
+    "id": "apart-pistes-chez-l-app",
+    "specs": [
+     "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts"
+    ],
+    "tombe": "reads what the base says is left",
+    "dit": ""
+   },
+   {
+    "id": "apart-pistes-jamais-ferme",
+    "specs": [
+     "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts"
+    ],
+    "tombe": "reads what the base says is left",
+    "dit": ""
+   },
+   {
+    "id": "apart-prepare-quand-meme",
+    "specs": [
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
+    ],
+    "tombe": "prepares no search and deletes no source",
+    "dit": ""
+   },
+   {
+    "id": "apart-app-ne-prepare-plus",
+    "specs": [
+     "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts"
+    ],
+    "tombe": "prepares no search and deletes no source",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts",
+   "apps/electron-backend/src/app/services/database-damage-check.ts",
+   "apps/electron-backend/src/app/services/database-worker-of-its-own.ts",
+   "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts",
+   "apps/electron-backend/src/app/services/french-audio-listening.instance.ts",
+   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts",
+   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker.types.ts",
+   "apps/electron-backend/src/app/workers/database.worker.ts"
+  ]
+ }
+}

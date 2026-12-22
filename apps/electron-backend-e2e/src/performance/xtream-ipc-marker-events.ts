@@ -9,6 +9,7 @@ import type {
     XtreamIpcRequestIdentity,
     XtreamIpcTimelineRecord,
     XtreamMainPhaseState,
+    XtreamRendererClockLead,
 } from './xtream-ipc-marker-events.model';
 import {
     createXtreamMainLifecycleValidator,
@@ -30,6 +31,15 @@ export function createXtreamIpcMarkerCapture(
     let timeline: XtreamIpcTimelineRecord[] = [];
     let invalidReasons: string[] = [];
     const preloadSourceReceiptSkewToleranceMs = 1;
+    // The renderer's measured lead over the main clock (start()): a marker
+    // may run that far ahead of its receipt, and no further. Declared here:
+    // this factory reaches the main process through its source text alone.
+    const NO_RENDERER_CLOCK_LEAD: XtreamRendererClockLead = Object.freeze({
+        leadMs: 0,
+        uncertaintyMs: 0,
+    });
+    let rendererClock: XtreamRendererClockLead = NO_RENDERER_CLOCK_LEAD;
+    let sourceAfterReceiptMaxMs: number | null = null;
     const calls = new Map<number, XtreamIpcCallState>();
     const activeByKey = new Map<string, XtreamIpcCallState>();
     const pendingRequests = new Map<string, XtreamIpcRequestIdentity[]>();
@@ -216,10 +226,17 @@ export function createXtreamIpcMarkerCapture(
                     'preload-marker-before-capture-start'
                 );
             }
+            const sourceAfterReceiptMs = marker.sourceEpochMs - receivedEpochMs;
             if (
-                marker.sourceEpochMs - receivedEpochMs >=
-                preloadSourceReceiptSkewToleranceMs
+                sourceAfterReceiptMs >=
+                preloadSourceReceiptSkewToleranceMs +
+                    Math.max(0, rendererClock.leadMs) +
+                    rendererClock.uncertaintyMs
             ) {
+                sourceAfterReceiptMaxMs = Math.max(
+                    sourceAfterReceiptMaxMs ?? sourceAfterReceiptMs,
+                    sourceAfterReceiptMs
+                );
                 return helpers.invalidate(
                     'preload-marker-source-after-receipt'
                 );
@@ -325,9 +342,15 @@ export function createXtreamIpcMarkerCapture(
                 );
             }
         },
-        start(webContentsId, startedEpochMs) {
+        start(webContentsId, startedEpochMs, clock = NO_RENDERER_CLOCK_LEAD) {
             const validStart = protocol.isEpoch(startedEpochMs);
             active = true;
+            const validClock =
+                Number.isFinite(clock.leadMs) &&
+                Number.isFinite(clock.uncertaintyMs) &&
+                clock.uncertaintyMs >= 0;
+            rendererClock = validClock ? clock : NO_RENDERER_CLOCK_LEAD;
+            sourceAfterReceiptMaxMs = null;
             captureStartedEpochMs = validStart
                 ? startedEpochMs
                 : Number.POSITIVE_INFINITY;
@@ -389,9 +412,20 @@ export function createXtreamIpcMarkerCapture(
             }
             active = false;
             expectedWebContentsId = null;
+            if (sourceAfterReceiptMaxMs !== null) {
+                // Says by how much, next to the measured clocks, so a
+                // refusal can be told from a clock the lead did not explain.
+                invalidReasons.push(
+                    `preload-marker-source-after-receipt-max:${sourceAfterReceiptMaxMs.toFixed(3)}ms;renderer-clock-lead:${rendererClock.leadMs.toFixed(3)}±${rendererClock.uncertaintyMs.toFixed(3)}ms`
+                );
+            }
             return Object.freeze({
                 invalidReasons: Object.freeze([...invalidReasons]),
                 quarantinedKeyCount: quarantinedKeys.size,
+                rendererClock: Object.freeze({
+                    leadMs: rendererClock.leadMs,
+                    uncertaintyMs: rendererClock.uncertaintyMs,
+                }),
                 timeline: Object.freeze([...timeline]),
             });
         },

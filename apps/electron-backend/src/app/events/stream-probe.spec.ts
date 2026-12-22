@@ -230,6 +230,140 @@ describe('stream probe', () => {
             expect(silent.destroyed).toBe(true);
         });
 
+        // 3R-PC-REPRENDRE-CONTENEUR-F5 (10 Dec 2026, 04:13): Hugo's provider
+        // answered every title « 200 », text/html, « FAILED TO CONNECT ».
+        describe('a short HTML page in the video’s place', () => {
+            it('is no media: « muet », read to its end, then released', async () => {
+                const { Readable } = await import('node:stream');
+                const asked: { headers?: Record<string, string> }[] = [];
+                const body = Readable.from([Buffer.from('FAILED TO CONNECT')]);
+                const probeHandler = registeredHandlers.get('STREAM_PROBE_URL');
+                axiosMock.mockImplementationOnce(
+                    (config: { headers?: Record<string, string> }) => {
+                        asked.push(config);
+                        return Promise.resolve({
+                            status: 200,
+                            headers: {
+                                'content-type': 'text/html; charset=UTF-8',
+                                'transfer-encoding': 'chunked',
+                            },
+                            data: body,
+                            config,
+                        });
+                    }
+                );
+                const result = (await probeHandler?.(
+                    {},
+                    {
+                        url: 'http://example.com/series/u/p/921625.mkv',
+                        method: 'GET',
+                        detectEmptyBody: true,
+                    }
+                )) as { status: number; emptyBody?: boolean };
+
+                expect(result).toEqual(
+                    expect.objectContaining({ status: 200, emptyBody: true })
+                );
+                expect(asked[0]?.headers?.['Range']).toBe('bytes=0-4095');
+                expect(body.destroyed).toBe(true);
+            });
+
+            it('counts every chunk, whatever the type’s case', async () => {
+                const { Readable } = await import('node:stream');
+                const result = await probeGet({
+                    status: 206,
+                    headers: { 'content-type': 'Text/HTML' },
+                    data: Readable.from([
+                        Buffer.alloc(2000, 60),
+                        Buffer.alloc(2095, 60),
+                    ]),
+                });
+                expect(result.emptyBody).toBe(true);
+            });
+
+            it('reads a page whose type comes after a space', async () => {
+                const { Readable } = await import('node:stream');
+                const result = await probeGet({
+                    status: 200,
+                    headers: { 'content-type': ' text/html' },
+                    data: Readable.from([Buffer.from('FAILED TO CONNECT')]),
+                });
+                expect(result.emptyBody).toBe(true);
+            });
+
+            it('says nothing of a page that came with no body to read', async () => {
+                const result = await probeGet({
+                    status: 200,
+                    headers: { 'content-type': 'text/html' },
+                });
+                expect(result.status).toBe(200);
+                expect('emptyBody' in result).toBe(false);
+            });
+
+            it('stays a stream once the 4096 bytes asked came, labelled HTML or not', async () => {
+                const { PassThrough } = await import('node:stream');
+                const mislabelled = new PassThrough();
+                const pending = probeGet({
+                    status: 206,
+                    headers: { 'content-type': 'text/html' },
+                    data: mislabelled,
+                });
+                mislabelled.write(Buffer.alloc(4000, 1));
+                mislabelled.write(Buffer.alloc(96, 1));
+                const result = await pending;
+                expect(result.emptyBody).toBe(false);
+                expect(mislabelled.destroyed).toBe(true);
+            });
+
+            it('leaves a short playlist or any other type at its first byte', async () => {
+                const { Readable } = await import('node:stream');
+                for (const type of [
+                    'text/plain',
+                    'application/vnd.apple.mpegurl',
+                    'video/x-matroska',
+                    // Only a type that IS text/html: one naming it after
+                    // its own stays what it says.
+                    'video/x-matroska; name="text/html"',
+                    undefined,
+                ]) {
+                    const result = await probeGet({
+                        status: 200,
+                        headers: type ? { 'content-type': type } : {},
+                        data: Readable.from([Buffer.from('#EXTM3U\n')]),
+                    });
+                    expect(result.emptyBody).toBe(false);
+                }
+            });
+
+            it('says nothing of a page that breaks before its end', async () => {
+                const { PassThrough } = await import('node:stream');
+                const broken = new PassThrough();
+                const pending = probeGet({
+                    status: 200,
+                    headers: { 'content-type': 'text/html' },
+                    data: broken,
+                });
+                broken.write(Buffer.from('FAILED'));
+                // Broken once the probe reads it, as a reset connection is.
+                while (broken.listenerCount('error') === 0)
+                    await new Promise((resolve) => setImmediate(resolve));
+                broken.destroy(new Error('reset'));
+                expect('emptyBody' in (await pending)).toBe(false);
+            });
+        });
+
+        it('reads the body of an answer that carries no headers', async () => {
+            const { Readable } = await import('node:stream');
+            const result = await probeGet({
+                status: 200,
+                headers: undefined,
+                data: Readable.from([]),
+            });
+            expect(result).toEqual(
+                expect.objectContaining({ status: 200, emptyBody: true })
+            );
+        });
+
         it('says nothing about a refusal or a HEAD', async () => {
             const { Readable } = await import('node:stream');
             const refused = await probeGet({
@@ -315,5 +449,113 @@ describe('stream probe', () => {
             status: 0,
             url: 'http://example.com/movie.mkv',
         });
+    });
+
+    // 3R-PC-REPRENDRE-CONTENEUR-F5 (Hugo, 10 Dec 2026 at 02:24): his
+    // provider refused every connection, and the player said « conteneur ».
+    it('says a server that never let a connection in is unreachable, a timeout or a cut never', async () => {
+        const probeHandler = registeredHandlers.get('STREAM_PROBE_URL');
+        const failWith = async (code: string) => {
+            const error = Object.assign(new Error(`connect ${code}`), {
+                code,
+            });
+            axiosMock.mockRejectedValueOnce(error);
+            axiosMock.isAxiosError.mockReturnValue(true);
+            return (await probeHandler?.(
+                {},
+                { url: 'http://example.com/series/u/p/921625.mkv' }
+            )) as Record<string, unknown>;
+        };
+
+        for (const code of [
+            'ECONNREFUSED',
+            'EHOSTUNREACH',
+            'ENETUNREACH',
+            'ENOTFOUND',
+            'EAI_AGAIN',
+        ]) {
+            expect(await failWith(code)).toEqual({
+                status: 0,
+                url: 'http://example.com/series/u/p/921625.mkv',
+                unreachable: true,
+            });
+        }
+        for (const code of [
+            'ECONNABORTED',
+            'ETIMEDOUT',
+            'ECONNRESET',
+            'ERR_CANCELED',
+        ]) {
+            expect(await failWith(code)).not.toHaveProperty('unreachable');
+        }
+    });
+
+    // The case of 3R-PC-REPRENDRE-CONTENEUR-F5, « coupe le Wi-Fi »: with no
+    // network, the provider's name never resolves — no connection either.
+    it('says a host that never resolved is unreachable, a guard refusal never', async () => {
+        jest.resetModules();
+        registeredHandlers.clear();
+        let fail: unknown = null;
+        jest.doMock('node:dns/promises', () => ({
+            lookup: jest.fn(async () => {
+                throw fail;
+            }),
+        }));
+        try {
+            const { registerStreamProbeHandlers } =
+                await import('./stream-probe');
+            registerStreamProbeHandlers();
+            const probeHandler = registeredHandlers.get('STREAM_PROBE_URL');
+            const url = 'http://provider.test/series/u/p/921625.mkv';
+            const probe = (code: string) => {
+                fail = Object.assign(new Error(`getaddrinfo ${code}`), {
+                    code,
+                });
+                return probeHandler?.({}, { url, method: 'GET' });
+            };
+            for (const code of ['ENOTFOUND', 'EAI_AGAIN']) {
+                expect(await probe(code)).toEqual({
+                    status: 0,
+                    url,
+                    error: 'URL host could not be resolved',
+                    unreachable: true,
+                });
+            }
+            expect(await probe('ESERVFAIL')).toEqual({
+                status: 0,
+                url,
+                error: 'URL host could not be resolved',
+            });
+            expect(axiosMock).not.toHaveBeenCalled();
+        } finally {
+            jest.dontMock('node:dns/promises');
+        }
+    });
+
+    it('answers 0 even when the request fails with no error at all', async () => {
+        const probeHandler = registeredHandlers.get('STREAM_PROBE_URL');
+        axiosMock.mockRejectedValueOnce(null);
+        axiosMock.isAxiosError.mockReturnValue(false);
+
+        expect(
+            await probeHandler?.({}, { url: 'http://example.com/movie.mkv' })
+        ).toEqual({ status: 0, url: 'http://example.com/movie.mkv' });
+    });
+
+    it('waits 10 s for an answer, whatever wait a caller sends', async () => {
+        const probeHandler = registeredHandlers.get('STREAM_PROBE_URL');
+        axiosMock.mockImplementation((config: { url?: string }) =>
+            Promise.resolve({ status: 200, headers: {}, config })
+        );
+        for (const extra of [{}, { method: 'GET', waitMs: 25_000 }]) {
+            axiosMock.mockClear();
+            await probeHandler?.(
+                {},
+                { url: 'http://example.com/live/1.ts', ...extra }
+            );
+            expect(axiosMock.mock.calls[0][0]).toMatchObject({
+                timeout: 10_000,
+            });
+        }
     });
 });

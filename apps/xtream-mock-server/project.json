@@ -29,6 +29,9 @@
                 }
             }
         },
+        "typecheck": {
+            "command": "tsc -p apps/xtream-mock-server/tsconfig.json --noEmit"
+        },
         "lint": {
             "inputs": [
                 "default",

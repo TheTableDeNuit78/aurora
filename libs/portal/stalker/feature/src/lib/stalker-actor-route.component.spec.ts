@@ -45,7 +45,7 @@ const settle = async () => {
 describe('StalkerActorRouteComponent', () => {
     let matchTitles: jest.Mock;
 
-    function create(): StalkerActorRouteComponent {
+    function create(details: object = person): StalkerActorRouteComponent {
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -63,7 +63,7 @@ describe('StalkerActorRouteComponent', () => {
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {
-                        getPersonDetails: jest.fn().mockResolvedValue(person),
+                        getPersonDetails: jest.fn().mockResolvedValue(details),
                     },
                 },
                 {
@@ -141,6 +141,41 @@ describe('StalkerActorRouteComponent', () => {
             sheet,
             { state: { playOnArrival: true } },
         ]);
+    });
+
+    // 3R-TENDANCES-TITRE-FR-EN-F5 (Hugo, 10 Dec 2026 at 15:00: « on a
+    // toujours un problème sur les noms anglais-français des films et
+    // séries »): an Xtream account naming the film in English still has it.
+    it('finds a credit under « Tous les portails » by its original title', async () => {
+        matchTitles.mockResolvedValue([
+            { ...match(), queryTitle: 'The Odyssey', xtreamId: 7 },
+        ]);
+        const page = create({
+            id: 287,
+            name: 'Test Actor',
+            combined_credits: {
+                cast: [
+                    {
+                        id: 1,
+                        media_type: 'movie',
+                        title: "L'Odyssée",
+                        original_title: 'The Odyssey',
+                        release_date: '2026-07-17',
+                    },
+                ],
+            },
+        });
+        await settle();
+
+        page.onScopeChanged('global');
+        await settle();
+
+        expect(matchTitles).toHaveBeenCalledWith(["L'Odyssée", 'The Odyssey']);
+        expect(page.items()[0].available).toBe(true);
+        page.openItem(page.items()[0]);
+        expect(
+            (TestBed.inject(Router).navigate as jest.Mock).mock.lastCall
+        ).toEqual([['/workspace/xtreams', 'pl-de', 'vod', 7, 7]]);
     });
 
     it('plays nothing the accounts lack, nor from « Ce portail »', async () => {

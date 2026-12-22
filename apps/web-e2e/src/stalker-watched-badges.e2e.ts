@@ -18,12 +18,50 @@ test.use({ serviceWorkers: 'block' });
 
 const BADGE = 'app-watched-badge .watched-badge';
 
-test('@web @pwa @stalker @playback a movie completed in the inline player keeps its card, with its watched badge, on return to the catalog', async ({
+test('@web @pwa @stalker @playback @persistence a watched movie keeps its card and shows its badge: marked by hand, unmarked, then completed in the inline player', async ({
     page,
 }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await configureMockProviderBackend(page);
     await interceptStalkerRequests(page);
+    await selectWebPlayer(page, 'HTML5 video player');
+    await page.goto('/');
+    await addStalkerPortal(page, {
+        name: 'Inline completion',
+        mac: '00:1A:79:AF:10:05',
+    });
+    const portalUrl = page.url();
+
+    await test.step('a manually watched movie shows its badge after detail return, and unmarked loses it', async () => {
+        const cards = page.locator('app-grid-list mat-card');
+        await expect(cards.first()).toBeVisible();
+        await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
+        const title = (await cards
+            .first()
+            .getAttribute('aria-label')) as string;
+        const card = page
+            .locator('app-grid-list')
+            .getByRole('button', { name: title, exact: true });
+        await expect(card.locator(BADGE)).toHaveCount(0);
+        const watched = page.getByTestId('vod-watched-toggle');
+        for (const mark of [true, false]) {
+            await card.click();
+            await expect(watched).toBeEnabled();
+            await expect(watched).toHaveAttribute(
+                'aria-pressed',
+                String(!mark)
+            );
+            await watched.click();
+            await expect(watched).toHaveAttribute('aria-pressed', String(mark));
+            await page
+                .locator('[data-test-id="workspace-header-back"]')
+                .click();
+            await expect(card).toHaveCount(1);
+            await expect(card.locator(BADGE)).toHaveCount(mark ? 1 : 0);
+        }
+    });
+
+    // From here the portal has one movie, which plays.
     const mediaUrl = `${MOCK_SERVER}/stream/tv-video.webm`;
     await page.route('**/stalker?**', async (route) => {
         const url = new URL(route.request().url());
@@ -53,104 +91,74 @@ test('@web @pwa @stalker @playback a movie completed in the inline player keeps 
             });
         return route.fallback();
     });
-    await selectWebPlayer(page, 'HTML5 video player');
-    await page.goto('/');
-    await addStalkerPortal(page, {
-        name: 'Inline completion',
-        mac: '00:1A:79:AF:10:05',
+    await test.step('a movie completed in the inline player keeps its card, with its watched badge, on return to the catalog', async () => {
+        await page.goto(portalUrl);
+        const cards = page.locator('app-grid-list mat-card');
+        await expect(cards).toHaveCount(1);
+        // Nothing left to hide it with.
+        await expect(page.locator('.refine-action')).toHaveCount(0);
+        // The web config reads `data-testid`: the app's ids are `data-test-id`.
+        await expect(
+            page.locator('[data-test-id="catalog-hide-watched"]')
+        ).toHaveCount(0);
+        // Stalker's header has no list (catalog-sorting): its title shows.
+        await expect(page.locator('.category-title').first()).toBeVisible();
+        await expect(cards.first().locator(BADGE)).toHaveCount(0);
+        await cards.first().click();
+        await page.getByRole('button', { name: 'Play', exact: true }).click();
+        const video = page.locator('app-portal-inline-player video').first();
+        await expect(video).toBeVisible();
+        await expect
+            .poll(() =>
+                video.evaluate(
+                    (element) => (element as HTMLVideoElement).duration
+                )
+            )
+            .toBeGreaterThan(1);
+        await video.evaluate((element) =>
+            (element as HTMLVideoElement).pause()
+        );
+        await page.clock.install();
+        await page.clock.fastForward(16_000);
+        await video.evaluate((element) => {
+            const media = element as HTMLVideoElement;
+            media.currentTime = Math.floor(media.duration);
+            media.dispatchEvent(new Event('timeupdate'));
+        });
+        await expect
+            .poll(() =>
+                page.evaluate(() => {
+                    const positions = JSON.parse(
+                        localStorage.getItem('xtream-playback-positions') ??
+                            '{}'
+                    ) as Record<
+                        string,
+                        {
+                            contentXtreamId: number;
+                            positionSeconds: number;
+                            durationSeconds: number;
+                        }[]
+                    >;
+                    return Object.values(positions)
+                        .flat()
+                        .some(
+                            (row) =>
+                                row.contentXtreamId === 42 &&
+                                row.positionSeconds >= row.durationSeconds * 0.9
+                        );
+                })
+            )
+            .toBe(true);
+        // Back steps back one level (S2-3b): the player closes on its film page,
+        // then the catalog.
+        const back = page.locator('[data-test-id="workspace-header-back"]');
+        await back.click();
+        await expect(video).toHaveCount(0);
+        await expect(
+            page.getByRole('heading', { name: 'Inline completion fixture' })
+        ).toBeVisible();
+        await back.click();
+        await expect(cards).toHaveCount(1);
+        await expect(cards.first().locator(BADGE)).toBeVisible();
     });
-    const cards = page.locator('app-grid-list mat-card');
-    await expect(cards).toHaveCount(1);
-    // Nothing left to hide it with.
-    await expect(page.locator('.refine-action')).toHaveCount(0);
-    // The web config reads `data-testid`: the app's ids are `data-test-id`.
-    await expect(
-        page.locator('[data-test-id="catalog-hide-watched"]')
-    ).toHaveCount(0);
-    // Stalker's header has no list (catalog-sorting): its title shows.
-    await expect(page.locator('.category-title').first()).toBeVisible();
-    await expect(cards.first().locator(BADGE)).toHaveCount(0);
-    await cards.first().click();
-    await page.getByRole('button', { name: 'Play', exact: true }).click();
-    const video = page.locator('app-portal-inline-player video').first();
-    await expect(video).toBeVisible();
-    await expect
-        .poll(() =>
-            video.evaluate((element) => (element as HTMLVideoElement).duration)
-        )
-        .toBeGreaterThan(1);
-    await video.evaluate((element) => (element as HTMLVideoElement).pause());
-    await page.clock.install();
-    await page.clock.fastForward(16_000);
-    await video.evaluate((element) => {
-        const media = element as HTMLVideoElement;
-        media.currentTime = Math.floor(media.duration);
-        media.dispatchEvent(new Event('timeupdate'));
-    });
-    await expect
-        .poll(() =>
-            page.evaluate(() => {
-                const positions = JSON.parse(
-                    localStorage.getItem('xtream-playback-positions') ?? '{}'
-                ) as Record<
-                    string,
-                    {
-                        contentXtreamId: number;
-                        positionSeconds: number;
-                        durationSeconds: number;
-                    }[]
-                >;
-                return Object.values(positions)
-                    .flat()
-                    .some(
-                        (row) =>
-                            row.contentXtreamId === 42 &&
-                            row.positionSeconds >= row.durationSeconds * 0.9
-                    );
-            })
-        )
-        .toBe(true);
-    // Back steps back one level (S2-3b): the player closes on its film page,
-    // then the catalog.
-    const back = page.locator('[data-test-id="workspace-header-back"]');
-    await back.click();
-    await expect(video).toHaveCount(0);
-    await expect(
-        page.getByRole('heading', { name: 'Inline completion fixture' })
-    ).toBeVisible();
-    await back.click();
-    await expect(cards).toHaveCount(1);
-    await expect(cards.first().locator(BADGE)).toBeVisible();
-});
-
-test('@web @pwa @stalker @persistence a manually watched movie shows its badge after detail return, and unmarked loses it', async ({
-    page,
-}) => {
-    test.setTimeout(120_000);
-    await configureMockProviderBackend(page);
-    await interceptStalkerRequests(page);
-    await page.goto('/');
-    await addStalkerPortal(page, {
-        name: 'Watched badge manual',
-        mac: '00:1A:79:AF:10:01',
-    });
-    const cards = page.locator('app-grid-list mat-card');
-    await expect(cards.first()).toBeVisible();
-    await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
-    const title = (await cards.first().getAttribute('aria-label')) as string;
-    const card = page
-        .locator('app-grid-list')
-        .getByRole('button', { name: title, exact: true });
-    await expect(card.locator(BADGE)).toHaveCount(0);
-    const watched = page.getByTestId('vod-watched-toggle');
-    for (const mark of [true, false]) {
-        await card.click();
-        await expect(watched).toBeEnabled();
-        await expect(watched).toHaveAttribute('aria-pressed', String(!mark));
-        await watched.click();
-        await expect(watched).toHaveAttribute('aria-pressed', String(mark));
-        await page.locator('[data-test-id="workspace-header-back"]').click();
-        await expect(card).toHaveCount(1);
-        await expect(card.locator(BADGE)).toHaveCount(mark ? 1 : 0);
-    }
 });

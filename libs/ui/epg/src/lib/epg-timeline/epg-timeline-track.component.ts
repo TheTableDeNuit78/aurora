@@ -11,6 +11,7 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe } from '@ngx-translate/core';
+import { guideNowBadgeCoversTick } from '../epg-guide/epg-guide-layout.util';
 import { areProgramsSame } from '../epg-program.utils';
 import {
     TimelineBlock,
@@ -97,12 +98,32 @@ export class EpgTimelineTrackComponent {
         return match?.key ?? null;
     });
 
+    /** The hours the now badge lies over, as in the Guide TV: their words step aside. */
+    readonly coveredTicks = computed<ReadonlySet<number>>(() => {
+        const nowPx = this.playheadLeftPx();
+        const scale = this.scale();
+        return new Set(
+            this.ticks()
+                .filter((tick) =>
+                    guideNowBadgeCoversTick(nowPx, tick.offsetMin * scale)
+                )
+                .map((tick) => tick.ms)
+        );
+    });
+
     isSelected(item: TimelineRenderBlock): boolean {
         return this.selectedKey() === item.block.key;
     }
 
     isPlaying(item: TimelineRenderBlock): boolean {
         return this.activeKey() === item.key;
+    }
+
+    /** The programme on the screen: the one played from the archive, or the live one. */
+    isWatched(item: TimelineRenderBlock): boolean {
+        return this.activeProgram()
+            ? this.isPlaying(item)
+            : item.block.when === 'now';
     }
 
     hasVerticalTitleScript(title: string): boolean {

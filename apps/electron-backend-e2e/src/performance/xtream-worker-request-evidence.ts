@@ -34,7 +34,8 @@ import { normalizeWorkerRequestPerformanceOutcome } from './worker-request-perfo
 
 export function validXtreamWorkerRequestAccounting(
     value: unknown,
-    scenarioId: XtreamScenarioId
+    scenarioId: XtreamScenarioId,
+    sourceReceiptToleranceMs?: number
 ): boolean {
     const accounting = snapshotXtreamWorkerRequestAccounting(value);
     if (
@@ -62,7 +63,9 @@ export function validXtreamWorkerRequestAccounting(
     const invalidReasons = accounting['invalidReasons'] as readonly unknown[];
     if (
         evidence.length !== accounting['totalCount'] ||
-        evidence.some((request) => !isCanonicalRequest(request)) ||
+        evidence.some(
+            (request) => !isCanonicalRequest(request, sourceReceiptToleranceMs)
+        ) ||
         !hasDistinctRequestIdentities(evidence) ||
         !hasMonotonicProducerChronology(evidence) ||
         !hasExpectedInventory(evidence, scenarioId) ||
@@ -97,7 +100,8 @@ export function validXtreamWorkerRequestAccounting(
 }
 
 function isCanonicalRequest(
-    value: unknown
+    value: unknown,
+    sourceReceiptToleranceMs: number | undefined
 ): value is WorkerRequestPerformanceMetrics {
     if (
         !isExactRecord(value, XTREAM_WORKER_REQUEST_KEYS) ||
@@ -108,7 +112,7 @@ function isCanonicalRequest(
         typeof value['success'] !== 'boolean' ||
         value['performanceCaptureUnavailableReason'] !== null ||
         !validNullableIdentifier(value['playlistId']) ||
-        !validXtreamWorkerRequestIdentity(value)
+        !validXtreamWorkerRequestIdentity(value, sourceReceiptToleranceMs)
     ) {
         return false;
     }
@@ -306,12 +310,7 @@ function expectedItemCounts(
     if (operation === 'DB_DELETE_XTREAM_CONTENT') {
         return [[100_100, 100_100]];
     }
-    if (operation === 'DB_DELETE_PLAYLIST') {
-        return [
-            [100_100, 100_101],
-            [0, 1],
-        ];
-    }
+    if (operation === 'DB_DELETE_PLAYLIST') return [[100_100, 100_101]];
     if (operation === 'DB_CLEAR_XTREAM_IMPORT_CACHE') return [[], [], []];
     return null;
 }
@@ -324,19 +323,16 @@ function hasExpectedDeleteIdentities(
     const deletes = evidence.filter(
         ({ operation }) => operation === 'DB_DELETE_PLAYLIST'
     );
-    const populated = deletes.find((request) =>
-        isDeepStrictEqual(requestItemCounts(request), [100_100, 100_101])
-    );
-    const emptyFollowUp = deletes.find((request) =>
-        isDeepStrictEqual(requestItemCounts(request), [0, 1])
-    );
+    // One worker invocation, the populated one, with its operation ID
+    // (IPTVnator #1593; the real smoke s30 of 30 Nov 2026).
+    const [populated] = deletes;
     return (
-        deletes.length === 2 &&
-        typeof populated?.operationId === 'string' &&
+        deletes.length === 1 &&
+        populated !== undefined &&
+        isDeepStrictEqual(requestItemCounts(populated), [100_100, 100_101]) &&
+        typeof populated.operationId === 'string' &&
         populated.operationId.length > 0 &&
-        populated.operationIdUnavailableReason === null &&
-        emptyFollowUp?.operationId === null &&
-        emptyFollowUp.operationIdUnavailableReason === null
+        populated.operationIdUnavailableReason === null
     );
 }
 

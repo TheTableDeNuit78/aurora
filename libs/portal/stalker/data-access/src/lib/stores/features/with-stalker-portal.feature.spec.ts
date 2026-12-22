@@ -15,7 +15,11 @@ jest.mock('@iptvnator/portal/shared/util', () => ({
     }),
 }));
 
-const TestPortalStore = signalStore(withStalkerPortal());
+const createTestPortalStore = () => signalStore(withStalkerPortal());
+let TestPortalStore: ReturnType<typeof createTestPortalStore>;
+beforeEach(() => {
+    TestPortalStore = createTestPortalStore();
+});
 
 const PLAYLIST = {
     _id: 'stalker-1',

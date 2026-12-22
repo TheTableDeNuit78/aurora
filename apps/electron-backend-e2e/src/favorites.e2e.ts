@@ -47,6 +47,7 @@ import {
 } from './portal-mock-fixtures';
 import { readVisibleSidebarCategoryNames } from './sidebar-categories.e2e-support';
 import {
+    closeInlinePlayer,
     routePlayableStreams,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
@@ -61,12 +62,42 @@ import {
     enterAccountFirstSection,
 } from './support/open-active-account';
 
+/**
+ * The sheet's « ⋯ » never offers « Open in Portal A ». With no row at all it
+ * is not drawn (C475 B: a button that does nothing is not shown, where
+ * IPTVnator greys it); with rows, it opens.
+ */
+async function expectMoreMenuWithoutOpenIn(
+    page: Page,
+    { hasRows }: { hasRows: boolean }
+): Promise<void> {
+    const more = page.locator('[data-testid="vod-more-menu"]');
+    if (!hasRows) {
+        await expect(more).toBeHidden();
+        return;
+    }
+    await expect(more).toBeEnabled();
+    await more.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expect(
+        page.getByRole('menuitem', { name: 'Open in Portal A', exact: true })
+    ).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+}
+
 test.describe('Electron Favorites', () => {
-    for (const origin of ['favorites', 'recent', 'dashboard'] as const) {
-        test(`@stalker @electron a sheet opened from ${origin} has no « Open in » and each source keeps its own categories`, async ({
+    // « recent » and « dashboard » start the same way — the same two portals,
+    // the same played film — so they share one launch and are checked in turn,
+    // every check kept (the chasse aux essais, Hugo #189 and #2446, 21-22 Dec
+    // 2026). « favorites » plays nothing first: its own launch.
+    for (const origins of [['favorites'], ['recent', 'dashboard']] as const) {
+        test(`@stalker @electron a sheet opened from ${origins.join(' then ')} has no « Open in » and each source keeps its own categories`, async ({
             dataDir,
             request,
         }) => {
+            test.setTimeout(origins.length * 60_000);
+            const played = origins[0] !== 'favorites';
             await resetMockServers(request, ['stalker']);
             const vod = await fetchStalkerCategoryFixture(request, 'vod');
             const [title] = pickDistinctTitles(vod.items, getStalkerTitle);
@@ -84,23 +115,20 @@ test.describe('Electron Favorites', () => {
                 const categoriesA = await readVisibleSidebarCategoryNames(page);
                 await clickGridListCardByTitle(page, title);
                 await addCurrentDetailToFavorites(page);
-                if (origin !== 'favorites') {
+                if (played) {
                     await startAndConfirmPlayback(page, () =>
                         page.locator('button.play-btn').first().click()
                     );
                 }
                 await goBackFromDetail(page);
-                if (origin !== 'favorites') {
-                    // Represent an already saved viewing position. The short
-                    // media fixture ends before the player's 15 s save interval.
-                    const playlistId = /\/stalker\/([^/]+)/.exec(
-                        portalPath
-                    )?.[1];
-                    const contentId = Number(
-                        vod.items.find(
-                            (item) => getStalkerTitle(item) === title
-                        )?.id
-                    );
+                // Represent an already saved viewing position. The short
+                // media fixture ends before the player's 15 s save interval.
+                const playlistId = /\/stalker\/([^/]+)/.exec(portalPath)?.[1];
+                const contentId = Number(
+                    vod.items.find((item) => getStalkerTitle(item) === title)
+                        ?.id
+                );
+                const saveViewingPosition = async () => {
                     expect(playlistId).toBeTruthy();
                     await page.evaluate(
                         async ({ playlistId, contentId }) => {
@@ -117,7 +145,8 @@ test.describe('Electron Favorites', () => {
                         },
                         { playlistId, contentId }
                     );
-                }
+                };
+                if (played) await saveViewingPosition();
 
                 await openSources(page);
                 await addStalkerPortal(page, {
@@ -128,80 +157,86 @@ test.describe('Electron Favorites', () => {
                 const categoriesB = await readVisibleSidebarCategoryNames(page);
                 expect(categoriesB).not.toEqual(categoriesA);
 
-                if (origin === 'dashboard') {
-                    await goToDashboard(page);
-                    await page
-                        .locator(
-                            '[data-test-id="dashboard-continue-watching-rail-card"]'
+                for (const origin of origins) {
+                    // The origin before played « Continue » once more: each
+                    // origin starts from the same saved position.
+                    if (origin !== origins[0]) await saveViewingPosition();
+                    if (origin === 'dashboard') {
+                        await goToDashboard(page);
+                        await page
+                            .locator(
+                                '[data-test-id="dashboard-continue-watching-rail-card"]'
+                            )
+                            .filter({ hasText: title })
+                            .first()
+                            .click();
+                    } else {
+                        if (origin === 'favorites')
+                            await openWorkspaceSection(
+                                page,
+                                'Global favorites'
+                            );
+                        else await openGlobalRecent(page);
+                        await switchUnifiedCollectionScope(
+                            page,
+                            'All playlists'
+                        );
+                        await contentCardByTitle(page, title).first().click();
+                    }
+                    await expect(
+                        page.locator('app-content-hero')
+                    ).toContainText(title);
+                    if (origin !== 'favorites') {
+                        await startAndConfirmPlayback(
+                            page,
+                            () =>
+                                page
+                                    .getByRole('button', { name: /^Continue/ })
+                                    .first()
+                                    .click(),
+                            0.5
+                        );
+                        await closeInlinePlayer(page);
+                    }
+                    // C152 c (Hugo, 27 Nov 2026 at 02:12: « il faudrait
+                    // supprimer cette option en soi comme elle faisait rien de
+                    // base avant »): « ⋯ » no longer offers « Open in Portal
+                    // A », which led to this same sheet in its account. Nor
+                    // the external players since P18c (Hugo, 3 Dec 2026 at
+                    // 14:18: « garde HTML5 seul »): from the favourites, where
+                    // nothing was played, the menu has no row left and its
+                    // « ⋯ » is not drawn (C475 B); a played film's menu keeps
+                    // rows.
+                    await expectMoreMenuWithoutOpenIn(page, {
+                        hasRows: origin !== 'favorites',
+                    });
+                    await expect(
+                        page.locator(
+                            '[data-testid="collection-view-in-portal"]'
                         )
-                        .filter({ hasText: title })
-                        .first()
-                        .click();
-                } else {
-                    if (origin === 'favorites')
-                        await openWorkspaceSection(page, 'Global favorites');
-                    else await openGlobalRecent(page);
-                    await switchUnifiedCollectionScope(page, 'All playlists');
-                    await contentCardByTitle(page, title).first().click();
-                }
-                await expect(page.locator('app-content-hero')).toContainText(
-                    title
-                );
-                if (origin !== 'favorites') {
-                    await startAndConfirmPlayback(
+                    ).toHaveCount(0);
+                    // The sheet stays where it was opened, in the collection.
+                    await expectPathname(
                         page,
-                        () =>
-                            page
-                                .getByRole('button', { name: /^Continue/ })
-                                .first()
-                                .click(),
-                        0.5
+                        origin === 'favorites'
+                            ? /\/workspace\/global-favorites$/
+                            : /\/workspace\/global-recent$/
                     );
-                    await page
-                        .getByRole('button', {
-                            name: 'Close player',
-                            exact: true,
-                        })
-                        .click();
-                }
-                // C152 c (Hugo, 27 Nov 2026 at 02:12: « il faudrait
-                // supprimer cette option en soi comme elle faisait rien de
-                // base avant »): « ⋯ » no longer offers « Open in Portal A »,
-                // which led to this same sheet in its account. Its own rows
-                // stay (the external player's under Electron).
-                await page.locator('[data-testid="vod-more-menu"]').click();
-                await expect(page.getByRole('menu')).toBeVisible();
-                await expect(
-                    page.getByRole('menuitem', {
-                        name: 'Open in Portal A',
-                        exact: true,
-                    })
-                ).toHaveCount(0);
-                await expect(
-                    page.locator('[data-testid="collection-view-in-portal"]')
-                ).toHaveCount(0);
-                await page.keyboard.press('Escape');
-                await expect(page.getByRole('menu')).toHaveCount(0);
-                // The sheet stays where it was opened, in the collection.
-                await expectPathname(
-                    page,
-                    origin === 'favorites'
-                        ? /\/workspace\/global-favorites$/
-                        : /\/workspace\/global-recent$/
-                );
-                await expect(page.locator('app-content-hero')).toContainText(
-                    title
-                );
-                for (const [name, expected] of [
-                    ['Portal B', categoriesB],
-                    ['Portal A', categoriesA],
-                ] as const) {
-                    // From the bar (S2-6, C167 b: « Comptes » is the poster).
-                    await enterAccount(page, { title: name });
-                    await waitForStalkerCatalog(page);
-                    await expect
-                        .poll(() => readVisibleSidebarCategoryNames(page))
-                        .toEqual(expected);
+                    await expect(
+                        page.locator('app-content-hero')
+                    ).toContainText(title);
+                    for (const [name, expected] of [
+                        ['Portal B', categoriesB],
+                        ['Portal A', categoriesA],
+                    ] as const) {
+                        // From the bar (S2-6, C167 b: « Comptes » is the
+                        // poster).
+                        await enterAccount(page, { title: name });
+                        await waitForStalkerCatalog(page);
+                        await expect
+                            .poll(() => readVisibleSidebarCategoryNames(page))
+                            .toEqual(expected);
+                    }
                 }
             } finally {
                 await closeElectronApp(app);
@@ -209,7 +244,7 @@ test.describe('Electron Favorites', () => {
         });
     }
 
-    test('@persistence @m3u @electron shows M3U favorites in playlist and all-playlists scope, and preserves them after restart', async ({
+    test('@persistence @m3u @electron shows M3U favorites in playlist and all-playlists scope, preserves them after restart, and keeps them cleared after navigating away and back', async ({
         dataDir,
     }) => {
         const playlistTitle = 'm3u-favorites-source.m3u';
@@ -267,57 +302,26 @@ test.describe('Electron Favorites', () => {
             await expect(
                 channelItemByTitle(app.mainWindow, 'M3U Favorite Two')
             ).toHaveCount(1);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('keeps playlist M3U favorites cleared after navigating away and back', async ({
-        dataDir,
-    }) => {
-        const playlistTitle = 'm3u-clear-favorites-source.m3u';
-        const playlistSourceTitle = 'm3u-clear-favorites-source';
-        const filePath = writeTemporaryM3uFile(dataDir, playlistTitle, [
-            {
-                groupTitle: 'News',
-                name: 'M3U Clear Favorite One',
-                url: 'https://streams.example.test/m3u-clear-favorite-one.m3u8',
-            },
-            {
-                groupTitle: 'News',
-                name: 'M3U Clear Favorite Two',
-                url: 'https://streams.example.test/m3u-clear-favorite-two.m3u8',
-            },
-        ]);
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            await importM3uPlaylistFromNativeDialog(app, filePath);
-            await waitForM3uCatalog(app.mainWindow);
-            await toggleFavoriteForChannel(
-                app.mainWindow,
-                'M3U Clear Favorite One'
-            );
-            await toggleFavoriteForChannel(
-                app.mainWindow,
-                'M3U Clear Favorite Two'
-            );
+            // Cleared from the playlist's favourites, they stay cleared after
+            // going away and back — the same list and favourites, so the same
+            // launch (it was « keeps playlist M3U favorites cleared after
+            // navigating away and back »; the chasse aux essais, Hugo #189).
             await openPlaylistFavorites(app.mainWindow);
-
             await expect(
-                channelItemByTitle(app.mainWindow, 'M3U Clear Favorite One')
+                channelItemByTitle(app.mainWindow, 'M3U Favorite One')
             ).toHaveCount(1);
             await expect(
-                channelItemByTitle(app.mainWindow, 'M3U Clear Favorite Two')
+                channelItemByTitle(app.mainWindow, 'M3U Favorite Two')
             ).toHaveCount(1);
 
             await clearCurrentUnifiedCollection(app.mainWindow);
 
             await expect(
-                channelItemByTitle(app.mainWindow, 'M3U Clear Favorite One')
+                channelItemByTitle(app.mainWindow, 'M3U Favorite One')
             ).toHaveCount(0);
             await expect(
-                channelItemByTitle(app.mainWindow, 'M3U Clear Favorite Two')
+                channelItemByTitle(app.mainWindow, 'M3U Favorite Two')
             ).toHaveCount(0);
 
             await openSources(app.mainWindow);
@@ -328,20 +332,21 @@ test.describe('Electron Favorites', () => {
             await openPlaylistFavorites(app.mainWindow);
 
             await expect(
-                channelItemByTitle(app.mainWindow, 'M3U Clear Favorite One')
+                channelItemByTitle(app.mainWindow, 'M3U Favorite One')
             ).toHaveCount(0);
             await expect(
-                channelItemByTitle(app.mainWindow, 'M3U Clear Favorite Two')
+                channelItemByTitle(app.mainWindow, 'M3U Favorite Two')
             ).toHaveCount(0);
         } finally {
             await closeElectronApp(app);
         }
     });
 
-    test('@persistence @xtream @electron shows Xtream live, movie, and series favorites in playlist and all-playlists scope, and preserves them after restart', async ({
+    test('@persistence @xtream @electron shows Xtream live, movie, and series favorites in playlist and all-playlists scope, preserves them after restart, and opens them inline while another account stays active', async ({
         dataDir,
         request,
     }) => {
+        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
         const liveFixture = await fetchXtreamLiveFixture(
             request,
@@ -359,14 +364,29 @@ test.describe('Electron Favorites', () => {
             liveFixture.items,
             getXtreamTitle
         );
+        // The account that stays active while the favorites of the other one
+        // open inline: the same portal, fixtures and favorites, so one launch
+        // (it was « opens Xtream favorite movies and series inline from
+        // favorites without switching the playlist or showing the sidebar »;
+        // the chasse aux essais, Hugo #189 and #2446).
+        const hostPortalTitle = 'Xtream Favorite Detail Host';
         const portalTitle = 'Xtream Favorites Source';
         const app = await launchElectronApp(dataDir);
 
         try {
             await addXtreamPortal(app.mainWindow, {
+                name: hostPortalTitle,
+            });
+            await waitForXtreamWorkspaceReady(app.mainWindow);
+
+            await addXtreamPortal(app.mainWindow, {
                 name: portalTitle,
             });
             await waitForXtreamWorkspaceReady(app.mainWindow);
+            const sourcePath = new URL(app.mainWindow.url()).pathname;
+            const sourceId = decodeURIComponent(
+                sourcePath.split('/xtreams/')[1].split('/')[0]
+            );
 
             await openWorkspaceSection(app.mainWindow, 'Live TV');
             await clickCategoryByNameExact(
@@ -438,16 +458,113 @@ test.describe('Electron Favorites', () => {
             await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
             await switchUnifiedCollectionContent(app.mainWindow, 'Series');
             await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
+
+            await enterAccountFirstSection(app.mainWindow, hostPortalTitle);
+            await waitForXtreamWorkspaceReady(app.mainWindow);
+
+            // The dashboard includes Source favorites while Host stays active.
+            // A handoff must load all rows before checking saved availability.
+            for (const title of [movieTitle, seriesTitle]) {
+                await goToDashboard(app.mainWindow);
+                await app.mainWindow
+                    .getByTestId('dashboard-favorite-vod-rail-card')
+                    .filter({ hasText: title })
+                    .first()
+                    .click();
+                await expectInlineCollectionDetail(app.mainWindow, {
+                    pathname: /\/workspace\/global-favorites$/,
+                    title,
+                    playlistTitle: hostPortalTitle,
+                });
+            }
+            await goToDashboard(app.mainWindow);
+            await openPlaylistFavorites(app.mainWindow);
+            await expectActiveAccount(app.mainWindow, hostPortalTitle);
+
+            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
+            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
+            await contentCardByTitle(app.mainWindow, movieTitle)
+                .first()
+                .click();
+            await expectInlineCollectionDetail(app.mainWindow, {
+                pathname: /\/workspace\/global-favorites$/,
+                title: movieTitle,
+                playlistTitle: hostPortalTitle,
+            });
+
+            await goBackFromDetail(app.mainWindow);
+            await expectPathname(
+                app.mainWindow,
+                /\/workspace\/global-favorites$/
+            );
+            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
+
+            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
+            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
+            await contentCardByTitle(app.mainWindow, seriesTitle)
+                .first()
+                .click();
+            await expectInlineCollectionDetail(app.mainWindow, {
+                pathname: /\/workspace\/global-favorites$/,
+                title: seriesTitle,
+                playlistTitle: hostPortalTitle,
+            });
+
+            await goBackFromDetail(app.mainWindow);
+            await expectPathname(
+                app.mainWindow,
+                /\/workspace\/global-favorites$/
+            );
+            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
+            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
+            // Missing favorites must remain visible even while Host is active.
+            await app.mainWindow.evaluate(async (playlistId) => {
+                for (const type of ['movie', 'series'] as const) {
+                    await window.electron.dbClearXtreamImportCache(
+                        playlistId,
+                        type
+                    );
+                    await window.electron.dbSetAppState(
+                        `xtream-import-status:${playlistId}:${type}`,
+                        'completed'
+                    );
+                }
+            }, sourceId);
+            for (const title of [movieTitle, seriesTitle]) {
+                await goToDashboard(app.mainWindow);
+                await app.mainWindow
+                    .getByTestId('dashboard-favorite-vod-rail-card')
+                    .filter({ hasText: title })
+                    .first()
+                    .click();
+                await expectPathname(
+                    app.mainWindow,
+                    /\/workspace\/global-favorites$/
+                );
+                await expectVisibleContentCardTitle(app.mainWindow, title);
+                await expect(
+                    app.mainWindow.locator('app-content-hero')
+                ).toHaveCount(0);
+                await expectActiveAccount(app.mainWindow, hostPortalTitle);
+                await expect(
+                    contentCardByTitle(app.mainWindow, title).first()
+                ).toContainText('Not in the current catalog');
+            }
         } finally {
             await closeElectronApp(app);
         }
     });
 
-    test('@critical @persistence @xtream @electron keeps durable favorites through partial refresh, repeated refresh, restart and catalog recovery', async ({
+    test('@critical @persistence @xtream @electron keeps durable favorites through partial refresh, repeated refresh, restart and catalog recovery, then through an empty catalog or an HTTP failure, and keeps explicit favorite removal after recovery', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(150_000);
+        // The same proxied portal and the same two favorites as the old
+        // « keeps every favorite through an empty catalog or an HTTP
+        // failure… », so its checks follow the recovery in one launch (the
+        // chasse aux essais, Hugo #189 and #2446): 150 s + 120 s before.
+        test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
         const credentials = { username: 'minimal', password: 'minimal' };
         const fixture = await fetchXtreamVodFixture(request, credentials);
@@ -574,42 +691,10 @@ test.describe('Electron Favorites', () => {
                     .getByRole('button', { name: /remove from favorites/i })
                     .first()
             ).toBeVisible();
-        } finally {
-            try {
-                if (app) await closeElectronApp(app);
-            } finally {
-                await proxy.close();
-            }
-        }
-    });
 
-    test('@persistence @xtream @electron distinguishes an empty catalog from HTTP failure and keeps explicit favorite removal after recovery', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(120_000);
-        await resetMockServers(request, ['xtream']);
-        const credentials = { username: 'minimal', password: 'minimal' };
-        const fixture = await fetchXtreamVodFixture(request, credentials);
-        const proxy = await createFavoritesCatalogProxy();
-        const portalTitle = 'Durable Empty Favorites';
-        let app: LaunchedElectronApp | undefined;
-        try {
-            app = await launchElectronApp(dataDir);
-            await addXtreamPortal(app.mainWindow, {
-                ...credentials,
-                name: portalTitle,
-                serverUrl: proxy.origin,
-            });
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-            const { playlistId, titles } = await saveTwoMovieFavorites(
-                app.mainWindow,
-                fixture
-            );
-            const original = savedFavoriteIdentity(
-                await readSavedFavorites(app.mainWindow, playlistId)
-            );
-
+            // Since R5 (C207 b, C216 a) « Refresh » updates the catalog in
+            // place: a list that is empty or cannot be read changes nothing,
+            // so every favorite stays linked to its title and playable.
             for (const kind of ['empty', 'failure'] as const) {
                 proxy.setMode({ kind });
                 await refreshFavoriteCatalog(
@@ -618,7 +703,7 @@ test.describe('Electron Favorites', () => {
                     playlistId,
                     portalTitle,
                     'sources',
-                    kind === 'empty' ? 'completed' : 'failed'
+                    'not-read'
                 );
                 const saved = await readSavedFavorites(
                     app.mainWindow,
@@ -628,20 +713,21 @@ test.describe('Electron Favorites', () => {
                 expect(
                     saved.every(
                         (row) =>
-                            row.id === null &&
-                            row.catalog_status ===
-                                (kind === 'empty' ? 'missing' : 'unknown')
+                            row.id !== null && row.catalog_status === 'present'
                     )
                 ).toBe(true);
                 await expectSavedMovieCards(app.mainWindow, titles);
                 for (const title of titles) {
-                    await expect(
-                        contentCardByTitle(app.mainWindow, title)
-                    ).toContainText(
-                        kind === 'empty'
-                            ? 'Not in the current catalog'
-                            : 'Catalog status unknown'
+                    const card = contentCardByTitle(app.mainWindow, title);
+                    await expect(card).not.toContainText(
+                        'Not in the current catalog'
                     );
+                    await expect(card).not.toContainText(
+                        'Catalog status unknown'
+                    );
+                    await expect(
+                        card.locator('.content-card__activation')
+                    ).not.toHaveAttribute('aria-disabled', 'true');
                 }
             }
 
@@ -698,158 +784,7 @@ test.describe('Electron Favorites', () => {
         }
     });
 
-    test('opens Xtream favorite movies and series inline from favorites without switching the playlist or showing the sidebar', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const vodFixture = await fetchXtreamVodFixture(
-            request,
-            xtreamCredentials
-        );
-        const seriesFixture = await fetchXtreamSeriesFixture(
-            request,
-            xtreamCredentials
-        );
-        const hostPortalTitle = 'Xtream Favorite Detail Host';
-        const sourcePortalTitle = 'Xtream Favorite Detail Source';
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            await addXtreamPortal(app.mainWindow, {
-                name: hostPortalTitle,
-            });
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-
-            await addXtreamPortal(app.mainWindow, {
-                name: sourcePortalTitle,
-            });
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-            const sourcePath = new URL(app.mainWindow.url()).pathname;
-            const sourceId = decodeURIComponent(
-                sourcePath.split('/xtreams/')[1].split('/')[0]
-            );
-
-            await app.mainWindow
-                .getByRole('link', { name: 'Movies', exact: true })
-                .click();
-            await clickCategoryByNameExact(
-                app.mainWindow,
-                vodFixture.categoryName
-            );
-            const movieTitle = await clickFirstGridListCard(app.mainWindow);
-            await addCurrentDetailToFavorites(app.mainWindow);
-            await goBackFromDetail(app.mainWindow);
-
-            await app.mainWindow
-                .getByRole('link', { name: 'Series', exact: true })
-                .click();
-            await clickCategoryByNameExact(
-                app.mainWindow,
-                seriesFixture.categoryName
-            );
-            const seriesTitle = await clickFirstGridListCard(app.mainWindow);
-            await addCurrentDetailToFavorites(app.mainWindow);
-            await goBackFromDetail(app.mainWindow);
-
-            await enterAccountFirstSection(app.mainWindow, hostPortalTitle);
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-
-            // The dashboard includes Source favorites while Host stays active.
-            // A handoff must load all rows before checking saved availability.
-            for (const title of [movieTitle, seriesTitle]) {
-                await goToDashboard(app.mainWindow);
-                await app.mainWindow
-                    .getByTestId('dashboard-favorite-vod-rail-card')
-                    .filter({ hasText: title })
-                    .first()
-                    .click();
-                await expectInlineCollectionDetail(app.mainWindow, {
-                    pathname: /\/workspace\/global-favorites$/,
-                    title,
-                    playlistTitle: hostPortalTitle,
-                });
-            }
-            await goToDashboard(app.mainWindow);
-            await openPlaylistFavorites(app.mainWindow);
-            await expectActiveAccount(app.mainWindow, hostPortalTitle);
-
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
-            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
-            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
-            await contentCardByTitle(app.mainWindow, movieTitle)
-                .first()
-                .click();
-            await expectInlineCollectionDetail(app.mainWindow, {
-                pathname: /\/workspace\/global-favorites$/,
-                title: movieTitle,
-                playlistTitle: hostPortalTitle,
-            });
-
-            await goBackFromDetail(app.mainWindow);
-            await expectPathname(
-                app.mainWindow,
-                /\/workspace\/global-favorites$/
-            );
-            await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
-
-            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
-            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
-            await contentCardByTitle(app.mainWindow, seriesTitle)
-                .first()
-                .click();
-            await expectInlineCollectionDetail(app.mainWindow, {
-                pathname: /\/workspace\/global-favorites$/,
-                title: seriesTitle,
-                playlistTitle: hostPortalTitle,
-            });
-
-            await goBackFromDetail(app.mainWindow);
-            await expectPathname(
-                app.mainWindow,
-                /\/workspace\/global-favorites$/
-            );
-            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
-            await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
-            // Missing favorites must remain visible even while Host is active.
-            await app.mainWindow.evaluate(async (playlistId) => {
-                for (const type of ['movie', 'series'] as const) {
-                    await window.electron.dbClearXtreamImportCache(
-                        playlistId,
-                        type
-                    );
-                    await window.electron.dbSetAppState(
-                        `xtream-import-status:${playlistId}:${type}`,
-                        'completed'
-                    );
-                }
-            }, sourceId);
-            for (const title of [movieTitle, seriesTitle]) {
-                await goToDashboard(app.mainWindow);
-                await app.mainWindow
-                    .getByTestId('dashboard-favorite-vod-rail-card')
-                    .filter({ hasText: title })
-                    .first()
-                    .click();
-                await expectPathname(
-                    app.mainWindow,
-                    /\/workspace\/global-favorites$/
-                );
-                await expectVisibleContentCardTitle(app.mainWindow, title);
-                await expect(
-                    app.mainWindow.locator('app-content-hero')
-                ).toHaveCount(0);
-                await expectActiveAccount(app.mainWindow, hostPortalTitle);
-                await expect(
-                    contentCardByTitle(app.mainWindow, title).first()
-                ).toContainText('Not in the current catalog');
-            }
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('@persistence @stalker @electron shows Stalker live, movie, and series favorites in playlist and all-playlists scope, and preserves them after restart', async ({
+    test('@persistence @stalker @electron shows Stalker live, movie, and series favorites in playlist and all-playlists scope, opens movies and series inline from favorites without showing the sidebar, and preserves them after restart', async ({
         dataDir,
         request,
     }) => {
@@ -932,74 +867,10 @@ test.describe('Electron Favorites', () => {
                 contentCardByTitle(app.mainWindow, seriesTitle)
             ).toHaveCount(1);
 
-            const restarted = await restartElectronApp(app, dataDir);
-            app.electronApp = restarted.electronApp;
-            app.mainWindow = restarted.mainWindow;
-
-            await enterAccount(app.mainWindow, { title: portalTitle });
-            await waitForStalkerCatalog(app.mainWindow);
-            await openPlaylistFavorites(app.mainWindow);
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
-            await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
-            await expect(
-                channelItemByTitle(app.mainWindow, liveTitle)
-            ).toHaveCount(1);
-            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
-            await expect(
-                contentCardByTitle(app.mainWindow, movieTitle)
-            ).toHaveCount(1);
-            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
-            await expect(
-                contentCardByTitle(app.mainWindow, seriesTitle)
-            ).toHaveCount(1);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('opens Stalker favorite movies and series inline from favorites without showing the sidebar', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['stalker']);
-        const vodFixture = await fetchStalkerCategoryFixture(request, 'vod');
-        const seriesFixture = await fetchStalkerCategoryFixture(
-            request,
-            'series'
-        );
-        const [movieTitle] = pickDistinctTitles(
-            vodFixture.items,
-            getStalkerTitle
-        );
-        const [seriesTitle] = pickDistinctTitles(
-            seriesFixture.items,
-            getStalkerTitle
-        );
-        const portalTitle = 'Stalker Favorite Detail Source';
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            await addStalkerPortal(app.mainWindow, {
-                name: portalTitle,
-            });
-            await waitForStalkerCatalog(app.mainWindow);
-
-            await app.mainWindow
-                .getByRole('link', { name: 'Movies', exact: true })
-                .click();
-            await clickCategoryById(app.mainWindow, vodFixture.categoryId);
-            await clickGridListCardByTitle(app.mainWindow, movieTitle);
-            await addCurrentDetailToFavorites(app.mainWindow);
-            await goBackFromDetail(app.mainWindow);
-
-            await app.mainWindow
-                .getByRole('link', { name: 'Series', exact: true })
-                .click();
-            await clickCategoryById(app.mainWindow, seriesFixture.categoryId);
-            await clickGridListCardByTitle(app.mainWindow, seriesTitle);
-            await addCurrentDetailToFavorites(app.mainWindow);
-            await goBackFromDetail(app.mainWindow);
-
+            // The same portal and favorites open inline, then play, from the
+            // favourites — one launch with the checks above (it was « opens
+            // Stalker favorite movies and series inline from favorites without
+            // showing the sidebar »; the chasse aux essais, Hugo #189).
             await openPlaylistFavorites(app.mainWindow);
             await expectActiveAccount(app.mainWindow, portalTitle);
 
@@ -1043,6 +914,27 @@ test.describe('Electron Favorites', () => {
             );
             await switchUnifiedCollectionContent(app.mainWindow, 'Series');
             await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
+
+            const restarted = await restartElectronApp(app, dataDir);
+            app.electronApp = restarted.electronApp;
+            app.mainWindow = restarted.mainWindow;
+
+            await enterAccount(app.mainWindow, { title: portalTitle });
+            await waitForStalkerCatalog(app.mainWindow);
+            await openPlaylistFavorites(app.mainWindow);
+            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
+            await expect(
+                channelItemByTitle(app.mainWindow, liveTitle)
+            ).toHaveCount(1);
+            await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
+            await expect(
+                contentCardByTitle(app.mainWindow, movieTitle)
+            ).toHaveCount(1);
+            await switchUnifiedCollectionContent(app.mainWindow, 'Series');
+            await expect(
+                contentCardByTitle(app.mainWindow, seriesTitle)
+            ).toHaveCount(1);
         } finally {
             await closeElectronApp(app);
         }
@@ -1166,27 +1058,12 @@ async function playCurrentDetail(page: Page): Promise<void> {
 }
 
 async function playFirstSeriesEpisode(page: Page): Promise<void> {
-    const seasonCard = page.locator('.season-card').first();
     const episodeCard = page
         .locator('.episode-card, .episode-list-item')
         .first();
 
-    await expect
-        .poll(
-            async () =>
-                (await seasonCard.count()) + (await episodeCard.count()),
-            { timeout: 20000 }
-        )
-        .toBeGreaterThan(0);
-
-    if ((await seasonCard.count()) > 0) {
-        await seasonCard.scrollIntoViewIfNeeded();
-        await expect(seasonCard).toBeVisible({ timeout: 20000 });
-        await seasonCard.click();
-    }
-
-    await episodeCard.scrollIntoViewIfNeeded();
     await expect(episodeCard).toBeVisible({ timeout: 20000 });
+    await episodeCard.scrollIntoViewIfNeeded();
     await episodeCard.click();
 }
 

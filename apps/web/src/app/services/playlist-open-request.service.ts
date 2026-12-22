@@ -15,7 +15,7 @@ type PlaylistOpenRequestBridge = {
 
 /**
  * Imports playlist files the operating system handed to the app: a command
- * line argument, a file association double-click, or macOS' `open-file`.
+ * line argument or a file association double-click.
  *
  * The main process queues those requests until this service announces itself,
  * so the listener has to be attached *before* the announcement — otherwise the

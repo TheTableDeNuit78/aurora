@@ -1,10 +1,16 @@
-import { episodeOwnName } from '@iptvnator/shared/m3u-utils';
 import type { PlayerPauseDetails } from '../player-controls/player-controls.model';
+import { inlineEpisodeOwnName } from './inline-player-heading';
 import type { SeriesEpisodeMetadata } from './series-playback-navigation';
 
 export interface InlinePauseSources {
     readonly isLive: boolean;
+    /** The series' name shown (a sheet's `h1`). */
     readonly seriesTitle: string | null | undefined;
+    /**
+     * The provider's own name, the one its episodes repeat, when the host
+     * shows another (3R-LECTEUR-TITRE-SERIE); absent, `seriesTitle` is both.
+     */
+    readonly seriesProviderName?: string | null;
     readonly metadata: SeriesEpisodeMetadata | null | undefined;
     /** The playing episode's summary, off the episode list (TMDB or provider). */
     readonly episodeOverview: string | null | undefined;
@@ -32,23 +38,27 @@ export function inlinePauseDetails(
         return { year: text(sources.year), overview };
     }
     const series = text(sources.seriesTitle);
+    const provider = text(sources.seriesProviderName);
     const name = text(
-        episodeOwnName(
-            metadata.title,
-            series,
-            metadata.seasonNumber,
-            metadata.episodeNumber
-        )
+        inlineEpisodeOwnName(metadata, series ?? '', provider ?? '')
     );
     return {
         season: metadata.seasonNumber,
         episode: metadata.episodeNumber,
         episodeTitle:
-            name && name.toLocaleLowerCase() !== series?.toLocaleLowerCase()
+            name && !repeats(name, series) && !repeats(name, provider)
                 ? name
                 : null,
         overview: text(sources.episodeOverview) ?? overview,
     };
+}
+
+/** A name that only says the series' again. */
+function repeats(name: string, series: string | null): boolean {
+    return (
+        series !== null &&
+        name.toLocaleLowerCase() === series.toLocaleLowerCase()
+    );
 }
 
 function text(value: string | null | undefined): string | null {

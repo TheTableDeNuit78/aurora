@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { closePlayingDetail } from './dashboard-e2e-flows';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -205,7 +206,7 @@ async function openActorSheet(
     await page.mouse.move(1, 1);
 }
 
-test('@electron @aurora draws the head of an actor sheet like the validated mock-up', async ({
+test('@electron @aurora draws the head of an actor sheet, then the IPTV row and the whole filmography, like the validated mock-up', async ({
     dataDir,
     request,
 }) => {
@@ -221,7 +222,11 @@ test('@electron @aurora draws the head of an actor sheet like the validated mock
     const page = app.mainWindow;
     try {
         await page.setViewportSize({ width: 1280, height: 800 });
-        await openActorSheet(page, ['Black Harbor', ...titles]);
+        await openActorSheet(
+            page,
+            ['Black Harbor', ...titles],
+            [SERIES_CREDIT]
+        );
         await page.screenshot({
             path: test.info().outputPath('actor-1280.png'),
         });
@@ -348,7 +353,7 @@ test('@electron @aurora draws the head of an actor sheet like the validated mock
         await expect(cameFrom.first()).toHaveText('Came from here');
         await expect(cameFrom.first()).toHaveCSS(
             'background-image',
-            'linear-gradient(120deg, rgb(106, 92, 255), rgb(157, 92, 255))'
+            'linear-gradient(120deg, rgb(106, 92, 255), rgb(145, 79, 241))'
         );
         await expect(cameFrom.first()).toHaveCSS('color', 'rgb(255, 255, 255)');
         for (const badge of await cameFrom.all()) {
@@ -365,9 +370,9 @@ test('@electron @aurora draws the head of an actor sheet like the validated mock
         });
 
         // « Devant la caméra depuis 2004 · 46 rôles · 2 réalisations »,
-        // counted on every credit (9 roles here, none directed), 13px grey.
+        // counted on every credit (10 roles here, none directed), 13px grey.
         const career = view.locator('.actor-view__career');
-        await expect(career).toHaveText('On screen since 2004 · 9 roles');
+        await expect(career).toHaveText('On screen since 2004 · 10 roles');
         await expect(career).toHaveCSS('font-size', '13px');
         await expect(career).toHaveCSS('color', 'rgb(148, 148, 164)');
 
@@ -419,33 +424,12 @@ test('@electron @aurora draws the head of an actor sheet like the validated mock
         await page.screenshot({
             path: test.info().outputPath('actor-1280-bio-open.png'),
         });
-    } finally {
-        await closeElectronApp(app);
-    }
-});
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await page.mouse.move(1, 1);
 
-test('@electron @aurora draws the IPTV row and the whole filmography like the validated mock-up', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(150_000);
-    await resetMockServers(request, ['xtream']);
-    const catalog = await fetchXtreamVodFixture(request, credentials);
-    const titles = catalog.items
-        .map(getXtreamTitle)
-        .filter((name) => name !== 'Black Harbor')
-        .slice(0, 3);
-    expect(titles.length).toBe(3);
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        await page.setViewportSize({ width: 1280, height: 800 });
-        await openActorSheet(
-            page,
-            ['Black Harbor', ...titles],
-            [SERIES_CREDIT]
-        );
-        const view = page.locator('app-actor-view');
+        // Then the rows of the same sheet (once their own test, « draws the
+        // IPTV row and the whole filmography like the validated mock-up »).
         const rows = view.locator('.actor-view__row');
         await expect(rows).toHaveCount(2, { timeout: 20_000 });
         const iptvRow = rows.nth(0);
@@ -504,7 +488,7 @@ test('@electron @aurora draws the IPTV row and the whole filmography like the va
         await expect(chosen).toHaveAttribute('aria-pressed', 'true');
         await expect(chosen).toHaveCSS(
             'background-image',
-            'linear-gradient(120deg, rgb(106, 92, 255), rgb(157, 92, 255))'
+            'linear-gradient(120deg, rgb(106, 92, 255), rgb(145, 79, 241))'
         );
         await expect(chosen).toHaveCSS('color', 'rgb(255, 255, 255)');
         await expect(chosen).toHaveCSS('font-weight', '600');
@@ -629,24 +613,30 @@ test('@electron @aurora draws the IPTV row and the whole filmography like the va
     }
 });
 
+// A2b: « ▶ Reprendre « X » » in the head (`.i1-actions .btn`) and « ▶ Lire »
+// under « Dans ton IPTV » (`.i1-dispo .btn`) open the title's sheet and play
+// it there — a film where it was left, a series its episode in progress.
 // A4: where the viewer is with each title the account has — the bar of a
 // title started, « vu » in green, « Nouveau » for two weeks unless played;
 // never a figure (Hugo, 20 Nov 2026 at 04:11: no « 62 % vu »).
-test('@electron @aurora shows where the viewer is: the bar, « vu », « Nouveau »', async ({
+test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire », then shows where the viewer is: the bar, « vu », « Nouveau »', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     await resetMockServers(request, ['xtream']);
     const catalog = await fetchXtreamVodFixture(request, credentials);
+    const shows = await fetchXtreamSeriesFixture(request, credentials);
     const harbor = catalog.items.find(
         (item) => getXtreamTitle(item) === 'Black Harbor'
     );
     const others = catalog.items
         .filter((item) => getXtreamTitle(item) !== 'Black Harbor')
         .slice(0, 3);
-    if (!harbor) throw new Error('Expected « Black Harbor » in the catalog');
-    expect(others.length).toBe(3);
+    const show = shows.items.find((item) => getXtreamTitle(item).length > 0);
+    if (!harbor || others.length !== 3 || !show) {
+        throw new Error('Expected three films, « Black Harbor » and a series');
+    }
     const [started, seen] = others;
     const owned = [harbor, ...others];
     // The mock catalog's additions are old: the renderer's clock is set two
@@ -658,168 +648,6 @@ test('@electron @aurora shows where the viewer is: the bar, « vu », « Nouveau
     if (!fresh) throw new Error('Expected an `added` date in the catalog');
     const DAY_MS = 24 * 60 * 60 * 1000;
     const fakeNow = addedAt(fresh) * 1000 + 2 * DAY_MS;
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        await page.setViewportSize({ width: 1280, height: 800 });
-        await openActorSheet(page, owned.map(getXtreamTitle));
-        const playlistId = new URL(page.url()).pathname.match(
-            /xtreams\/([^/]+)/
-        )?.[1];
-        if (!playlistId) throw new Error('Expected the account in the URL');
-        // 30 of 100 seconds: started; 97 of 100: seen (90 % and over).
-        await page.evaluate(
-            async ({ id, positions }) => {
-                if (!window.electron)
-                    throw new Error('Expected the playback-position bridge');
-                for (const position of positions) {
-                    await window.electron.dbSavePlaybackPosition(id, {
-                        contentType: 'vod',
-                        contentXtreamId: position.xtreamId,
-                        positionSeconds: position.at,
-                        durationSeconds: 100,
-                    });
-                }
-            },
-            {
-                id: playlistId,
-                positions: [
-                    { xtreamId: Number(started.stream_id), at: 30 },
-                    { xtreamId: Number(seen.stream_id), at: 97 },
-                ],
-            }
-        );
-        await page.clock.setFixedTime(fakeNow);
-        await reloadFromMainProcess(app);
-        await expectRendererReloadedOnRoute(
-            page,
-            new RegExp(`/actor/${PERSON_ID}\\?from=movie-\\d+$`)
-        );
-        expect(await page.evaluate(() => Date.now())).toBe(fakeNow);
-        const view = page.locator('app-actor-view');
-        await expect(view.locator('.actor-view__row')).toHaveCount(2, {
-            timeout: 30_000,
-        });
-        const row = view.locator('.actor-view__row').nth(1);
-        const card = (title: string) =>
-            row.locator('.actor-card').filter({
-                has: page.locator('.actor-card__title').getByText(title, {
-                    exact: true,
-                }),
-            });
-
-        // `.barre`: 4px at the poster's foot, 30 % filled, the gliding
-        // gradient; no figure anywhere.
-        const startedCard = card(getXtreamTitle(started));
-        const bar = startedCard.locator('.actor-card__bar');
-        await expect(bar).toBeVisible({ timeout: 20_000 });
-        const poster = await box(startedCard.locator('.actor-card__poster'));
-        const barBox = await box(bar);
-        expect(barBox.height).toBeCloseTo(4, 0);
-        expect(barBox.width).toBeCloseTo(132, 0);
-        expect(barBox.y + barBox.height).toBeCloseTo(
-            poster.y + poster.height,
-            0
-        );
-        const fill = await box(bar.locator('i'));
-        expect(fill.width).toBeCloseTo(132 * 0.3, 0);
-        await expect(bar.locator('i')).toHaveCSS(
-            'background-image',
-            'linear-gradient(90deg, rgb(106, 92, 255), rgb(157, 92, 255), rgb(255, 108, 171))'
-        );
-        await expect(bar.locator('i')).toHaveCSS('animation-duration', '6s');
-        await expect(bar).toHaveCSS(
-            'background-color',
-            'rgba(238, 238, 242, 0.16)'
-        );
-
-        // `.vu`: « 2019 · watched · Inès Garnier », the word in #38d18a.
-        const seenCard = card(getXtreamTitle(seen));
-        const watched = seenCard.locator('.actor-card__watched');
-        await expect(watched).toHaveText('watched');
-        await expect(watched).toHaveCSS('color', 'rgb(56, 209, 138)');
-        await expect(watched).toHaveCSS('font-style', 'normal');
-        await expect(seenCard.locator('.actor-card__sub')).toHaveText(
-            /^\s*\d{4}\s*·\s*watched\s*·\s*\S/
-        );
-        await expect(seenCard.locator('.actor-card__bar')).toHaveCount(0);
-        expect(await view.innerText()).not.toMatch(/\d\s*%/);
-
-        // « Nouveau »: what the provider added in the last two weeks and
-        // was not played — the Films grid's rule, on the renderer's clock.
-        const twoWeeksAgo = fakeNow - 14 * DAY_MS;
-        const played = new Set([started, seen]);
-        // A5: the film the page was opened from keeps « D'où tu viens »
-        // after the reload — before any other mark.
-        await expect(
-            card(getXtreamTitle(harbor)).locator('.actor-card__badge--origin')
-        ).toHaveCount(1);
-        let newCount = 0;
-        for (const item of owned) {
-            const isNew =
-                item !== harbor &&
-                !played.has(item) &&
-                addedAt(item) * 1000 > twoWeeksAgo;
-            expect(isNew || item !== fresh).toBe(true);
-            const badge = card(getXtreamTitle(item)).locator(
-                '.actor-card__badge--new'
-            );
-            await expect(badge).toHaveCount(isNew ? 1 : 0);
-            if (isNew) {
-                newCount++;
-                await expect(badge).toHaveText('New');
-                await expect(badge).toHaveCSS('color', 'rgb(245, 165, 36)');
-                await expect(badge).toHaveCSS('padding', '3px 9px');
-                await expect(badge).toHaveCSS('font-size', '12.5px');
-                await expect(badge).toHaveCSS(
-                    'background-color',
-                    'rgba(14, 14, 18, 0.82)'
-                );
-                const mark = await box(badge);
-                const under = await box(
-                    card(getXtreamTitle(item)).locator('.actor-card__poster')
-                );
-                expect(mark.x - under.x).toBeCloseTo(8, 0);
-                expect(mark.y - under.y).toBeCloseTo(8, 0);
-            }
-        }
-        test.info().annotations.push({
-            type: 'nouveau',
-            description: `${newCount} new of ${owned.length}`,
-        });
-        expect(newCount).toBeGreaterThan(0);
-
-        await row.scrollIntoViewIfNeeded();
-        await page.mouse.move(1, 1);
-        await page.screenshot({
-            path: test.info().outputPath('actor-progress-1280.png'),
-        });
-    } finally {
-        await closeElectronApp(app);
-    }
-});
-
-// A2b: « ▶ Reprendre « X » » in the head (`.i1-actions .btn`) and « ▶ Lire »
-// under « Dans ton IPTV » (`.i1-dispo .btn`) open the title's sheet and play
-// it there — a film where it was left, a series its episode in progress.
-test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire »', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(240_000);
-    await resetMockServers(request, ['xtream']);
-    const catalog = await fetchXtreamVodFixture(request, credentials);
-    const shows = await fetchXtreamSeriesFixture(request, credentials);
-    const harbor = catalog.items.find(
-        (item) => getXtreamTitle(item) === 'Black Harbor'
-    );
-    const [started, other] = catalog.items
-        .filter((item) => getXtreamTitle(item) !== 'Black Harbor')
-        .slice(0, 2);
-    const show = shows.items.find((item) => getXtreamTitle(item).length > 0);
-    if (!harbor || !started || !other || !show) {
-        throw new Error('Expected two films, « Black Harbor » and a series');
-    }
     const showCredit = {
         id: 97001,
         media_type: 'tv',
@@ -832,11 +660,7 @@ test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire 
     const page = app.mainWindow;
     try {
         await page.setViewportSize({ width: 1280, height: 800 });
-        await openActorSheet(
-            page,
-            [harbor, started, other].map(getXtreamTitle),
-            [showCredit]
-        );
+        await openActorSheet(page, owned.map(getXtreamTitle), [showCredit]);
         const playlistId = new URL(page.url()).pathname.match(
             /xtreams\/([^/]+)/
         )?.[1];
@@ -913,7 +737,7 @@ test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire 
                     exact: true,
                 }),
             });
-        await expect(iptvRow.locator('.actor-card__play')).toHaveCount(4);
+        await expect(iptvRow.locator('.actor-card__play')).toHaveCount(5);
         const harborCard = card('Black Harbor');
         const play = harborCard.locator('.actor-card__play');
         await expect(play).toHaveText('Play');
@@ -956,7 +780,13 @@ test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire 
             page.locator('app-portal-inline-player app-web-player-view')
         ).toHaveCount(1);
 
-        // Back: the sheet; « ▶ Lire » on the series plays its episode.
+        // Back: the sheet; « ▶ Lire » on the series plays its episode. The
+        // film's Back closes its player first (S2-3b), as a real return does:
+        // left while it plays, it would go on in the PC's mini (4b-1).
+        await closePlayingDetail(page);
+        await expect(
+            page.locator('app-portal-inline-player app-web-player-view')
+        ).toHaveCount(0);
         await page.goBack();
         await expect(page).toHaveURL(new RegExp(`/actor/${PERSON_ID}`));
         await startAndConfirmPlayback(
@@ -971,6 +801,147 @@ test('@electron @aurora plays from the actor sheet: « Reprendre » and « Lire 
         await expect(
             page.locator('app-portal-inline-player app-web-player-view')
         ).toHaveCount(1);
+
+        // Then where the viewer is, on the same sheet (once its own test,
+        // « shows where the viewer is: the bar, « vu », « Nouveau » »): the
+        // episode's player closed first, as the film's above.
+        await closePlayingDetail(page);
+        await expect(
+            page.locator('app-portal-inline-player app-web-player-view')
+        ).toHaveCount(0);
+        await page.goBack();
+        await expect(page).toHaveURL(new RegExp(`/actor/${PERSON_ID}`));
+        await page.mouse.move(1, 1);
+        // 30 of 100 seconds: started; 97 of 100: seen (90 % and over).
+        await page.evaluate(
+            async ({ id, positions }) => {
+                if (!window.electron)
+                    throw new Error('Expected the playback-position bridge');
+                for (const position of positions) {
+                    await window.electron.dbSavePlaybackPosition(id, {
+                        contentType: 'vod',
+                        contentXtreamId: position.xtreamId,
+                        positionSeconds: position.at,
+                        durationSeconds: 100,
+                    });
+                }
+            },
+            {
+                id: playlistId,
+                positions: [
+                    { xtreamId: Number(started.stream_id), at: 30 },
+                    { xtreamId: Number(seen.stream_id), at: 97 },
+                ],
+            }
+        );
+        await page.clock.setFixedTime(fakeNow);
+        await reloadFromMainProcess(app);
+        await expectRendererReloadedOnRoute(
+            page,
+            new RegExp(`/actor/${PERSON_ID}\\?from=movie-\\d+$`)
+        );
+        expect(await page.evaluate(() => Date.now())).toBe(fakeNow);
+        await expect(view.locator('.actor-view__row')).toHaveCount(2, {
+            timeout: 30_000,
+        });
+        const row = view.locator('.actor-view__row').nth(1);
+        const rowCard = (title: string) =>
+            row.locator('.actor-card').filter({
+                has: page.locator('.actor-card__title').getByText(title, {
+                    exact: true,
+                }),
+            });
+
+        // `.barre`: 4px at the poster's foot, 30 % filled, the gliding
+        // gradient; no figure anywhere.
+        const startedCard = rowCard(getXtreamTitle(started));
+        const bar = startedCard.locator('.actor-card__bar');
+        await expect(bar).toBeVisible({ timeout: 20_000 });
+        const startedPoster = await box(
+            startedCard.locator('.actor-card__poster')
+        );
+        const barBox = await box(bar);
+        expect(barBox.height).toBeCloseTo(4, 0);
+        expect(barBox.width).toBeCloseTo(132, 0);
+        expect(barBox.y + barBox.height).toBeCloseTo(
+            startedPoster.y + startedPoster.height,
+            0
+        );
+        const fill = await box(bar.locator('i'));
+        expect(fill.width).toBeCloseTo(132 * 0.3, 0);
+        await expect(bar.locator('i')).toHaveCSS(
+            'background-image',
+            'linear-gradient(90deg, rgb(106, 92, 255), rgb(157, 92, 255), rgb(255, 108, 171))'
+        );
+        await expect(bar.locator('i')).toHaveCSS('animation-duration', '6s');
+        await expect(bar).toHaveCSS(
+            'background-color',
+            'rgba(238, 238, 242, 0.16)'
+        );
+
+        // `.vu`: « 2019 · watched · Inès Garnier », the word in #38d18a.
+        const seenCard = rowCard(getXtreamTitle(seen));
+        const watched = seenCard.locator('.actor-card__watched');
+        await expect(watched).toHaveText('watched');
+        await expect(watched).toHaveCSS('color', 'rgb(56, 209, 138)');
+        await expect(watched).toHaveCSS('font-style', 'normal');
+        await expect(seenCard.locator('.actor-card__sub')).toHaveText(
+            /^\s*\d{4}\s*·\s*watched\s*·\s*\S/
+        );
+        await expect(seenCard.locator('.actor-card__bar')).toHaveCount(0);
+        expect(await view.innerText()).not.toMatch(/\d\s*%/);
+
+        // « Nouveau »: what the provider added in the last two weeks and
+        // was not played — the Films grid's rule, on the renderer's clock.
+        const twoWeeksAgo = fakeNow - 14 * DAY_MS;
+        const played = new Set([started, seen]);
+        // A5: the film the page was opened from keeps « D'où tu viens »
+        // after the reload — before any other mark.
+        await expect(
+            rowCard(getXtreamTitle(harbor)).locator(
+                '.actor-card__badge--origin'
+            )
+        ).toHaveCount(1);
+        let newCount = 0;
+        for (const item of owned) {
+            const isNew =
+                item !== harbor &&
+                !played.has(item) &&
+                addedAt(item) * 1000 > twoWeeksAgo;
+            expect(isNew || item !== fresh).toBe(true);
+            const badge = rowCard(getXtreamTitle(item)).locator(
+                '.actor-card__badge--new'
+            );
+            await expect(badge).toHaveCount(isNew ? 1 : 0);
+            if (isNew) {
+                newCount++;
+                await expect(badge).toHaveText('New');
+                await expect(badge).toHaveCSS('color', 'rgb(245, 165, 36)');
+                await expect(badge).toHaveCSS('padding', '3px 9px');
+                await expect(badge).toHaveCSS('font-size', '12.5px');
+                await expect(badge).toHaveCSS(
+                    'background-color',
+                    'rgba(14, 14, 18, 0.82)'
+                );
+                const mark = await box(badge);
+                const under = await box(
+                    rowCard(getXtreamTitle(item)).locator('.actor-card__poster')
+                );
+                expect(mark.x - under.x).toBeCloseTo(8, 0);
+                expect(mark.y - under.y).toBeCloseTo(8, 0);
+            }
+        }
+        test.info().annotations.push({
+            type: 'nouveau',
+            description: `${newCount} new of ${owned.length}`,
+        });
+        expect(newCount).toBeGreaterThan(0);
+
+        await row.scrollIntoViewIfNeeded();
+        await page.mouse.move(1, 1);
+        await page.screenshot({
+            path: test.info().outputPath('actor-progress-1280.png'),
+        });
     } finally {
         await closeElectronApp(app);
     }

@@ -19,6 +19,7 @@ import type {
     XtreamCancellationMetrics,
     XtreamRawIterationResult,
 } from './xtream-summary-contract';
+import { xtreamSourceReceiptToleranceMs } from './xtream-worker-request-identity';
 
 type WorkerRequest =
     XtreamRawIterationResult['databaseWorker']['requests']['evidence'][number];
@@ -56,7 +57,17 @@ export function assertXtreamCancellationEvidenceBinding(
     const timeline = cancellationTimeline(raw, request);
     const databasePreload = ipcPair(ipcSpans, 'dbCancelOperation');
     assertCancellationProducerIdentity(timeline, databasePreload[0], requests);
+    // The preload stamps its request on the renderer's clock, the main its
+    // cancel phase on its own: the renderer may run that far ahead (smoke s40,
+    // 30 Nov 2026: 0.93 ms ahead, its request stamped 0.73 ms after the main
+    // began the cancel it had sent).
+    const rendererAheadMs = xtreamSourceReceiptToleranceMs(
+        raw.validity.rendererClockLeadMs,
+        raw.validity.rendererClockUncertaintyMs
+    );
+    if (!Number.isFinite(rendererAheadMs)) invalid();
     assertCancellationTimeline(
+        rendererAheadMs,
         raw.cancellation,
         request,
         timeline,
@@ -79,6 +90,7 @@ interface Span {
 }
 
 function assertCancellationTimeline(
+    rendererAheadMs: number,
     value: XtreamCancellationMetrics,
     request: WorkerRequest,
     timeline: readonly DatabaseWorkerCancelTimelineRecord[],
@@ -111,7 +123,8 @@ function assertCancellationTimeline(
         click < request.requestReceivedEpochMs ||
         click > write.endEpochMs ||
         networkPreload[0].startEpochMs < click ||
-        networkPreload[0].endEpochMs > networkCancel.startEpochMs ||
+        networkPreload[0].endEpochMs - rendererAheadMs >
+            networkCancel.startEpochMs ||
         networkCancel.endEpochMs > networkPreload[1].startEpochMs ||
         networkPreload[1].startEpochMs > databasePreload[0].startEpochMs ||
         preloadStart !== databasePreload[0].startEpochMs ||

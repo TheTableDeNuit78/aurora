@@ -1,7 +1,7 @@
 import { firstValueFrom } from 'rxjs';
 import { DbStores, type Playlist } from '@iptvnator/shared/interfaces';
 import { NgxIndexedDBService } from 'ngx-indexed-db';
-import type { PlaylistDocumentStore } from '../playlist-storage-backend';
+import type { BrowserPlaylistStore } from '../playlist-storage-backend';
 import {
     mutateIndexedDbPlaylist,
     pruneIndexedDbPlaylist,
@@ -12,7 +12,7 @@ import { withIndexedDbCleanupOwnership } from './indexeddb-cleanup-ownership';
 export function indexedDbDocumentStore(
     db: NgxIndexedDBService,
     profile: string
-): PlaylistDocumentStore {
+): BrowserPlaylistStore {
     const upsert = async (playlist: Playlist) => {
         await firstValueFrom(db.update(DbStores.Playlists, playlist));
         return { success: true };

@@ -1,4 +1,3 @@
-@let isEmbeddedPlayer = usesEmbeddedPlayer();
 @let streamUrl = activeStreamUrl();
 
 @if (showLiveChannelSidebar()) {
@@ -13,145 +12,157 @@
         [defaultWidth]="400"
         storageKey="live-channels-sidebar-width"
     >
-        <div class="sidebar-header">
-            @if (livePanels.canOpenCategoriesPopover()) {
-                <!-- The categories rail is folded: the title becomes the way
+        <div class="sidebar-content">
+            <div class="sidebar-header">
+                @if (livePanels.canOpenCategoriesPopover()) {
+                    <!-- The categories rail is folded: the title becomes the way
                      back to it (a dropdown of the same list) so switching
                      categories stays one click away. -->
+                    <button
+                        #showCategoriesButton
+                        mat-icon-button
+                        type="button"
+                        class="sidebar-show-categories"
+                        data-test-id="live-show-categories"
+                        [attr.aria-label]="'LAYOUT.SHOW_CATEGORIES' | translate"
+                        [matTooltip]="'LAYOUT.SHOW_CATEGORIES' | translate"
+                        (click)="livePanels.showCategories()"
+                    >
+                        <mat-icon svgIcon="chevron_right" />
+                    </button>
+                    <button
+                        #categoryDropdown
+                        type="button"
+                        class="category-dropdown"
+                        data-test-id="live-category-dropdown"
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        [attr.aria-label]="'LAYOUT.CHOOSE_CATEGORY' | translate"
+                        (click)="
+                            livePanels.openCategoriesPopover(categoryDropdown)
+                        "
+                    >
+                        <span class="category-title">
+                            {{
+                                selectedCategoryInfo()?.name ??
+                                    ((selectedCategoryInfo()
+                                        ? 'HOME.PLAYLISTS.CHANNELS'
+                                        : 'PORTALS.ALL_ITEMS'
+                                    ) | translate)
+                            }}
+                        </span>
+                        @if (sidebarItemCount()) {
+                            <span class="category-count">{{
+                                sidebarItemCount()
+                            }}</span>
+                        }
+                        <mat-icon
+                            class="category-dropdown__caret"
+                            svgIcon="expand_more"
+                        />
+                    </button>
+                } @else {
+                    <div class="category-heading">
+                        <h2 class="category-title">
+                            {{
+                                selectedCategoryInfo()?.name ??
+                                    ((selectedCategoryInfo()
+                                        ? 'HOME.PLAYLISTS.CHANNELS'
+                                        : 'PORTALS.ALL_ITEMS'
+                                    ) | translate)
+                            }}
+                        </h2>
+                        @if (sidebarItemCount()) {
+                            <span class="category-count">{{
+                                sidebarItemCount()
+                            }}</span>
+                        }
+                    </div>
+                }
+                @if (channelNavigation.canReveal()) {
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [attr.aria-label]="
+                            'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                        "
+                        [matTooltip]="
+                            'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                        "
+                        (click)="channelNavigation.reveal()"
+                    >
+                        <mat-icon svgIcon="list_alt" />
+                    </button>
+                }
                 <button
-                    #showCategoriesButton
                     mat-icon-button
-                    type="button"
-                    class="sidebar-show-categories"
-                    data-test-id="live-show-categories"
-                    [attr.aria-label]="'LAYOUT.SHOW_CATEGORIES' | translate"
-                    [matTooltip]="'LAYOUT.SHOW_CATEGORIES' | translate"
-                    (click)="livePanels.showCategories()"
-                >
-                    <mat-icon svgIcon="chevron_right" />
-                </button>
-                <button
-                    #categoryDropdown
-                    type="button"
-                    class="category-dropdown"
-                    data-test-id="live-category-dropdown"
-                    aria-haspopup="dialog"
-                    aria-expanded="false"
-                    [attr.aria-label]="'LAYOUT.CHOOSE_CATEGORY' | translate"
-                    (click)="livePanels.openCategoriesPopover(categoryDropdown)"
-                >
-                    <span class="category-title">
-                        {{
-                            selectedCategoryInfo()?.name ??
-                                ((selectedCategoryInfo()
-                                    ? 'HOME.PLAYLISTS.CHANNELS'
-                                    : 'PORTALS.ALL_ITEMS'
-                                ) | translate)
-                        }}
-                    </span>
-                    @if (sidebarItemCount()) {
-                        <span class="category-count">{{
-                            sidebarItemCount()
-                        }}</span>
-                    }
-                    <mat-icon
-                        class="category-dropdown__caret"
-                        svgIcon="expand_more"
-                    />
-                </button>
-            } @else {
-                <div class="category-heading">
-                    <h2 class="category-title">
-                        {{
-                            selectedCategoryInfo()?.name ??
-                                ((selectedCategoryInfo()
-                                    ? 'HOME.PLAYLISTS.CHANNELS'
-                                    : 'PORTALS.ALL_ITEMS'
-                                ) | translate)
-                        }}
-                    </h2>
-                    @if (sidebarItemCount()) {
-                        <span class="category-count">{{
-                            sidebarItemCount()
-                        }}</span>
-                    }
-                </div>
-            }
-            @if (channelNavigation.canReveal()) {
-                <button
-                    mat-icon-button
-                    type="button"
-                    [attr.aria-label]="
-                        'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                    [matMenuTriggerFor]="channelSortMenu"
+                    #channelSortTrigger="matMenuTrigger"
+                    [matTooltip]="
+                        ('WORKSPACE.SORT_LABEL' | translate) +
+                        (liveChannelSortLabelKey() | translate)
                     "
-                    [matTooltip]="'CHANNELS.SHOW_PLAYING_CHANNEL' | translate"
-                    (click)="channelNavigation.reveal()"
+                    [matTooltipDisabled]="channelSortTrigger.menuOpen"
+                    [attr.aria-label]="'CHANNELS.SORT_CHANNELS' | translate"
                 >
-                    <mat-icon svgIcon="list_alt" />
-                </button>
-            }
-            <button
-                mat-icon-button
-                [matMenuTriggerFor]="channelSortMenu"
-                #channelSortTrigger="matMenuTrigger"
-                [matTooltip]="
-                    ('WORKSPACE.SORT_LABEL' | translate) +
-                    (liveChannelSortLabelKey() | translate)
-                "
-                [matTooltipDisabled]="channelSortTrigger.menuOpen"
-                [attr.aria-label]="'CHANNELS.SORT_CHANNELS' | translate"
-            >
-                <mat-icon svgIcon="sort_by_alpha" />
-            </button>
-            <button
-                mat-icon-button
-                type="button"
-                [attr.aria-label]="'LAYOUT.HIDE_PANELS' | translate"
-                [matTooltip]="'LAYOUT.HIDE_PANELS_TOOLTIP' | translate"
-                (click)="livePanels.collapsePanels()"
-            >
-                <mat-icon svgIcon="chevron_left" />
-            </button>
-            <mat-menu #channelSortMenu="matMenu">
-                <button
-                    mat-menu-item
-                    [appMenuItemRadio]="liveChannelSortMode() === 'server'"
-                    (click)="setLiveChannelSortMode('server')"
-                >
-                    <mat-icon appMenuItemRadioCheck svgIcon="check" />
-                    <span>{{ 'CHANNELS.SORT_SERVER_ORDER' | translate }}</span>
+                    <mat-icon svgIcon="sort_by_alpha" />
                 </button>
                 <button
-                    mat-menu-item
-                    [appMenuItemRadio]="liveChannelSortMode() === 'name-asc'"
-                    (click)="setLiveChannelSortMode('name-asc')"
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="'LAYOUT.HIDE_PANELS' | translate"
+                    [matTooltip]="'LAYOUT.HIDE_PANELS_TOOLTIP' | translate"
+                    (click)="livePanels.collapsePanels()"
                 >
-                    <mat-icon appMenuItemRadioCheck svgIcon="check" />
-                    <span>{{ 'WORKSPACE.SORT_NAME_ASC' | translate }}</span>
+                    <mat-icon svgIcon="chevron_left" />
                 </button>
-                <button
-                    mat-menu-item
-                    [appMenuItemRadio]="liveChannelSortMode() === 'name-desc'"
-                    (click)="setLiveChannelSortMode('name-desc')"
-                >
-                    <mat-icon appMenuItemRadioCheck svgIcon="check" />
-                    <span>{{ 'WORKSPACE.SORT_NAME_DESC' | translate }}</span>
-                </button>
-            </mat-menu>
-        </div>
-        <!-- The old « Rechercher dans cette liste… », at the head of the
+                <mat-menu #channelSortMenu="matMenu">
+                    <button
+                        mat-menu-item
+                        [appMenuItemRadio]="liveChannelSortMode() === 'server'"
+                        (click)="setLiveChannelSortMode('server')"
+                    >
+                        <mat-icon appMenuItemRadioCheck svgIcon="check" />
+                        <span>{{
+                            'CHANNELS.SORT_SERVER_ORDER' | translate
+                        }}</span>
+                    </button>
+                    <button
+                        mat-menu-item
+                        [appMenuItemRadio]="
+                            liveChannelSortMode() === 'name-asc'
+                        "
+                        (click)="setLiveChannelSortMode('name-asc')"
+                    >
+                        <mat-icon appMenuItemRadioCheck svgIcon="check" />
+                        <span>{{ 'WORKSPACE.SORT_NAME_ASC' | translate }}</span>
+                    </button>
+                    <button
+                        mat-menu-item
+                        [appMenuItemRadio]="
+                            liveChannelSortMode() === 'name-desc'
+                        "
+                        (click)="setLiveChannelSortMode('name-desc')"
+                    >
+                        <mat-icon appMenuItemRadioCheck svgIcon="check" />
+                        <span>{{
+                            'WORKSPACE.SORT_NAME_DESC' | translate
+                        }}</span>
+                    </button>
+                </mat-menu>
+            </div>
+            <!-- The old « Rechercher dans cette liste… », at the head of the
              category's channels (C70 A). -->
-        <app-live-list-search class="sidebar-list-search" />
-        <!-- C201 a: the ⚠ of a channel that answers without a picture, in
-             this column too, the moment it is marked. -->
-        <app-portal-channels-list
-            [revealRequest]="channelNavigation.revealRequest()"
-            [sortMode]="liveChannelSortMode()"
-            [searchTermInput]="workspaceSearchTerm()"
-            [mutedIds]="liveMuted.ids()"
-            (playClicked)="playLive($event)"
-            (playbackRequested)="playLive($event, true)"
-        />
+            <app-live-list-search class="sidebar-list-search" />
+            <app-portal-channels-list
+                [revealRequest]="channelNavigation.revealRequest()"
+                [sortMode]="liveChannelSortMode()"
+                [searchTermInput]="workspaceSearchTerm()"
+                [startingIds]="liveStartingIds()"
+                (playClicked)="onLiveTileClick($event)"
+                (playbackRequested)="onLiveTileClick($event)"
+            />
+        </div>
     </div>
 }
 <div
@@ -172,42 +183,59 @@
             <mat-icon svgIcon="chevron_right" />
         </button>
     }
-    @if (
-        streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available())
-    ) {
-        @if (isEmbeddedPlayer) {
-            <div
-                class="video-player"
-                [attr.data-player-shortcuts-suspended]="
-                    guide.isOpen() ? '' : null
-                "
-            >
-                <app-web-player-view
-                    #inlinePlayer
-                    [playbackSessionKey]="playbackSessionKey()"
-                    [streamUrl]="streamUrl"
-                    [title]="activePlayback()?.title ?? ''"
-                    [playback]="activePlayback()"
-                    [timelineSegments]="catchupTimelineSegments()"
-                    [recordingMetadata]="recordingMetadata()"
-                    [accountInUse]="accountInUse()"
-                    (playbackStarted)="onInlinePlaybackStarted($event)"
-                    (playbackFailed)="onInlinePlaybackFailed($event)"
-                    (playbackStalled)="onInlinePlaybackStalled()"
-                    (playbackReconnecting)="onInlinePlaybackReconnecting()"
-                    (externalFallbackRequested)="
-                        handleExternalFallbackRequest($event)
-                    "
-                    (recordingStopped)="onRecordingStopped($event)"
+    @if (streamUrl) {
+        @let playerStarting = showsStartRound();
+        <!-- 3R-TEL-LECTEUR-DIRECT-F5: on a phone, the whole screen (‹, the
+             channel's name), then the mini over the tiles (3R-TEL-MINI-DIRECT-F5);
+             nothing while the guide docks it. On the PC, the mini once Direct
+             is left (4b-1): the programme on air, as the guide's sheet. -->
+        <div
+            class="video-player"
+            [appLivePlayerPhone]="streamUrl"
+            [livePlayerTitle]="activePlayback()?.title ?? ''"
+            [livePlayerProgramme]="guideNowPlayingProgram()"
+            [livePlayerEpgOffset]="epgOffsetMinutes()"
+            [livePlayerArchive]="showReturnToLive()"
+            [livePlayerSegments]="catchupTimelineSegments()"
+            [livePlayerPhoneOff]="guide.isOpen()"
+            (livePlayerClosed)="stopInlinePlayback()"
+            [attr.data-player-shortcuts-suspended]="guide.isOpen() ? '' : null"
+            [attr.aria-busy]="playerStarting ? 'true' : null"
+        >
+            <app-web-player-view
+                #inlinePlayer
+                [playbackSessionKey]="playbackSessionKey()"
+                [streamUrl]="streamUrl"
+                [title]="activePlayback()?.title ?? ''"
+                [playback]="activePlayback()"
+                [timelineSegments]="catchupTimelineSegments()"
+                [accountInUse]="accountInUse()"
+                (playbackStarted)="onInlinePlaybackStarted($event)"
+                (playbackFailed)="onInlinePlaybackFailed($event)"
+                (playbackReconnecting)="onInlinePlaybackReconnecting()"
+            />
+            @if (playerStarting) {
+                <!-- 3R-ROND-LECTEUR: the row's spinner, in the middle of the
+                     player too (a narrow list hides the row's logo). -->
+                <mat-spinner
+                    class="live-player-starting"
+                    data-test-id="live-player-starting"
+                    aria-hidden="true"
+                    diameter="48"
                 />
-                @if (guide.isOpen()) {
-                    <ng-container *ngTemplateOutlet="guideNowPlaying" />
-                }
-            </div>
-        } @else if (guide.isOpen()) {
-            <div class="video-player guide-dock--external">
+            }
+            @if (guide.isOpen()) {
                 <ng-container *ngTemplateOutlet="guideNowPlaying" />
-            </div>
+            }
+            <app-live-player-phone-chrome>
+                <!-- The other versions, under the channel's name. -->
+                @if (phonePlayer()) {
+                    <ng-container *ngTemplateOutlet="liveVersions" />
+                }
+            </app-live-player-phone-chrome>
+        </div>
+        @if (!phonePlayer()) {
+            <ng-container *ngTemplateOutlet="liveVersions" />
         }
         @if (guide.isOpen()) {
             <app-epg-guide
@@ -216,126 +244,180 @@
                 (close)="guide.close()"
             />
         }
-        @if (supportsProviderEpg && !guide.isOpen()) {
+        @if (supportsProviderEpg && !guide.isOpen() && !phonePlayer()) {
             <div
-                class="epg"
-                [class.epg--inline]="isEmbeddedPlayer"
+                class="epg epg--inline"
                 [class.epg--list]="epgViewMode() === 'list'"
-                [class.epg-collapsed]="
-                    isEmbeddedPlayer && isLiveEpgPanelCollapsed()
-                "
+                [class.epg-collapsed]="isLiveEpgPanelCollapsed()"
             >
                 <ng-container *ngTemplateOutlet="epgPanelContent" />
             </div>
         }
-    } @else if (!showLiveChannelSidebar()) {
-        <!-- The way back to the folded categories rail, for the views with no
+    }
+    <!-- 3R-TEL-LECTEUR-DIRECT-F5: on a phone the tiles stay alive under the
+         whole-screen player, so its mini finds them where they were left. -->
+    @if (!streamUrl || phonePlayer()) {
+        @if (!showLiveChannelSidebar()) {
+            <!-- The way back to the folded categories rail, for the views with no
              channels header. Outside the loading switch so the same button
              (and its focus) survives the loading to ready swap. -->
-        @if (livePanels.isCategoriesRailFolded()) {
-            <button
-                #allItemsShowButton
-                mat-icon-button
-                type="button"
-                class="all-items-show-categories"
-                data-test-id="live-show-categories"
-                [attr.aria-label]="'LAYOUT.SHOW_CATEGORIES' | translate"
-                [matTooltip]="'LAYOUT.SHOW_CATEGORIES' | translate"
-                (click)="livePanels.showCategories()"
-            >
-                <mat-icon svgIcon="chevron_right" />
-            </button>
-        }
-        @if (isSelectedTypeContentLoading()) {
-            <div class="live-loading-content">
-                <app-portal-channels-list
-                    [sortMode]="liveChannelSortMode()"
-                    [searchTermInput]="workspaceSearchTerm()"
-                    [mutedIds]="liveMuted.ids()"
-                    (playClicked)="playLive($event)"
-                    (playbackRequested)="playLive($event, true)"
-                />
-            </div>
-        } @else {
-            <div
-                class="live-all-items-content category-content-layout"
-                [class.live-all-items-content--showcase]="liveShowcase.mode()"
-            >
-                <!-- The old Aurora's Direct header (T12 D2): « Direct », its
-                     channels, those with a guide, the favourites. The
-                     categories column starts under it (T12 D3). -->
-                <div
-                    #livePageLead
-                    class="category-content-header live-page-header"
-                    [class.category-content-header--rail-folded]="
-                        livePanels.isCategoriesRailFolded()
-                    "
-                    [class.live-page-header--restore]="
-                        isSidebarCollapsed() && !guide.isOpen()
-                    "
+            @if (livePanels.isCategoriesRailFolded()) {
+                <button
+                    #allItemsShowButton
+                    mat-icon-button
+                    type="button"
+                    class="all-items-show-categories"
+                    data-test-id="live-show-categories"
+                    [attr.aria-label]="'LAYOUT.SHOW_CATEGORIES' | translate"
+                    [matTooltip]="'LAYOUT.SHOW_CATEGORIES' | translate"
+                    (click)="livePanels.showCategories()"
                 >
-                    <app-live-page-header
-                        [channels]="liveRootChannels()"
-                        [playlistId]="livePlaylistId()"
+                    <mat-icon svgIcon="chevron_right" />
+                </button>
+            }
+            @if (isSelectedTypeContentLoading()) {
+                <div class="live-loading-content">
+                    <app-portal-channels-list
+                        [sortMode]="liveChannelSortMode()"
+                        [searchTermInput]="workspaceSearchTerm()"
+                        [startingIds]="liveStartingIds()"
+                        (playClicked)="onLiveTileClick($event)"
+                        (playbackRequested)="onLiveTileClick($event)"
                     />
                 </div>
-                <!-- The old toolbar, right of the column (T12 D4); the
-                     column folded, it stays whole over the tiles. -->
-                @if (liveShowcase.toolbar()) {
-                    <app-live-showcase-toolbar
-                        class="live-showcase-toolbar"
-                        [count]="liveRootItemCount()"
-                        [sortMode]="liveChannelSortMode()"
-                        (sortModeChange)="setLiveChannelSortMode($event)"
-                        [view]="liveView.view()"
-                        (viewChange)="liveView.set($event)"
-                        [mutedCount]="liveMuted.count()"
-                        [hideMuted]="liveMuted.hidden()"
-                        (hideMutedChange)="liveMuted.setHidden($event)"
-                    />
-                } @else {
-                    <!-- Under an account notice there is no toolbar: the
-                         field still heads the tiles (C70 A). -->
-                    <app-live-list-search class="live-root-list-search" />
-                }
-                <!-- `live-channel-tiles`: ArrowRight on the selected category
+            } @else {
+                <div
+                    class="live-all-items-content category-content-layout"
+                    [class.live-all-items-content--showcase]="
+                        liveShowcase.mode()
+                    "
+                >
+                    <ng-template #liveLead>
+                        <!-- The old Aurora's Direct header (T12 D2): « Direct »,
+                         its channels, those with a guide, the favourites. The
+                         categories column starts under it (T12 D3). -->
+                        <div
+                            #livePageLead
+                            class="category-content-header live-page-header"
+                            [class.category-content-header--rail-folded]="
+                                livePanels.isCategoriesRailFolded()
+                            "
+                            [class.live-page-header--restore]="
+                                isSidebarCollapsed() && !guide.isOpen()
+                            "
+                        >
+                            <app-live-page-header
+                                [channels]="liveRootChannels()"
+                                [favorites]="liveFavoriteCount()"
+                            />
+                        </div>
+                        <!-- The old toolbar, right of the column (T12 D4); the
+                         column folded, it stays whole over the tiles. -->
+                        @if (liveShowcase.toolbar()) {
+                            <app-live-showcase-toolbar
+                                class="live-showcase-toolbar"
+                                [count]="liveRootItemCount()"
+                                [sortMode]="liveChannelSortMode()"
+                                (sortModeChange)="
+                                    setLiveChannelSortMode($event)
+                                "
+                                [view]="liveView.view()"
+                                (viewChange)="liveView.set($event)"
+                            />
+                        } @else {
+                            <!-- Under an account notice there is no toolbar:
+                             the field still heads the tiles (C70 A). -->
+                            <app-live-list-search
+                                class="live-root-list-search"
+                            />
+                        }
+                    </ng-template>
+                    <!-- On a phone held upright the head scrolls with the
+                     channels, inside the grid (`direct.html`; Hugo, 8 Dec
+                     2026 at 01:33 : « quand je defile el gros bloc direct
+                     recherche categoris ect reste il prend plus de la
+                     moitier du tel ») ; the PC keeps it above them. -->
+                    @if (!phone()) {
+                        <ng-container *ngTemplateOutlet="liveLead" />
+                    }
+                    <!-- `live-channel-tiles`: ArrowRight on the selected category
                      lands on the first tile on screen (C63 A). -->
-                <app-grid-list
-                    id="live-channel-tiles"
-                    class="live-all-items-grid app-scrollbar"
-                    appInfiniteScroll
-                    [infiniteHasMore]="liveRootHasMore()"
-                    [infiniteItemCount]="liveRootItems().length"
-                    [infiniteResetKey]="liveRootResetKey()"
-                    (infiniteLoadMore)="onLiveRootLoadMore()"
-                    [isLoading]="isSelectedTypeContentLoading()"
-                    [items]="liveRootItems()"
-                    [searchTerm]="workspaceSearchTerm()"
-                    [variant]="'logo'"
-                    [type]="'live'"
-                    [auroraTiles]="true"
-                    [listRows]="liveView.view() === 'list'"
-                    [countryScope]="liveRootChannels()"
-                    [countryLanguage]="liveLanguage()"
-                    [categoryNames]="liveCategoryNames()"
-                    [favoriteIds]="liveRootFavorites.ids()"
-                    (favoriteToggled)="liveRootFavorites.toggle($event)"
-                    [mutedIds]="liveMuted.ids()"
-                    [tilePrograms]="liveTileEpg.programs()"
-                    (visibleItemsChange)="liveTileEpg.onVisible($event)"
-                    (itemClicked)="onLiveRootItemClick($event)"
-                />
-            </div>
+                    <app-grid-list
+                        id="live-channel-tiles"
+                        class="live-all-items-grid app-scrollbar"
+                        appInfiniteScroll
+                        [infiniteHasMore]="liveRootHasMore()"
+                        [infiniteItemCount]="liveRootItems().length"
+                        [infiniteResetKey]="liveRootResetKey()"
+                        (infiniteLoadMore)="onLiveRootLoadMore()"
+                        [isLoading]="isSelectedTypeContentLoading()"
+                        [items]="liveRootItems()"
+                        [searchTerm]="workspaceSearchTerm()"
+                        [variant]="'logo'"
+                        [type]="'live'"
+                        [auroraTiles]="true"
+                        [listRows]="liveView.view() === 'list'"
+                        [countryScope]="liveRootChannels()"
+                        [countryLanguage]="liveLanguage()"
+                        [categoryNames]="liveCategoryNames()"
+                        [favoriteIds]="liveRootFavorites.ids()"
+                        (favoriteToggled)="liveRootFavorites.toggle($event)"
+                        [startingIds]="liveStartingIds()"
+                        [tilePrograms]="liveTileEpg.programs()"
+                        (visibleItemsChange)="liveTileEpg.onVisible($event)"
+                        (itemClicked)="onLiveRootItemClick($event)"
+                    >
+                        @if (phone()) {
+                            <!-- One projected root that adds no element, as
+                             Films' (`category-content-view.component.html`):
+                             the head is the grid's own child. -->
+                            <ng-container ngProjectAs="[gridListLead]">
+                                <ng-container *ngTemplateOutlet="liveLead" />
+                            </ng-container>
+                        }
+                    </app-grid-list>
+                </div>
+            }
+        } @else if (isSidebarCollapsed()) {
+            <app-channel-list-hidden-state
+                (restore)="livePanels.toggleSidebar()"
+            />
+        } @else {
+            <app-portal-empty-state
+                icon="live_tv"
+                [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+            />
         }
-    } @else if (isSidebarCollapsed()) {
-        <app-channel-list-hidden-state (restore)="livePanels.toggleSidebar()" />
-    } @else {
-        <app-portal-empty-state
-            icon="live_tv"
-            [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
-        />
     }
 </div>
+
+<!-- C236 a: the channel's other versions, once the stream playing failed —
+     under the player on the PC, under the channel's name on a phone. -->
+<ng-template #liveVersions>
+    @if (!guide.isOpen() && liveVersionChoices().length > 0) {
+        <div
+            class="live-versions"
+            role="group"
+            data-test-id="live-versions"
+            [attr.aria-label]="'LAYOUT.LIVE_VERSIONS' | translate"
+        >
+            <span class="live-versions__label">{{
+                'LAYOUT.LIVE_VERSIONS' | translate
+            }}</span>
+            @for (choice of liveVersionChoices(); track choice.row.xtream_id) {
+                <button
+                    mat-stroked-button
+                    type="button"
+                    class="live-versions__choice"
+                    data-test-id="live-version-choice"
+                    (click)="playLiveVersion(choice.row)"
+                >
+                    {{ choice.label }}
+                </button>
+            }
+        </div>
+    }
+</ng-template>
 
 <ng-template #epgPanelContent>
     <div class="epg-content">
@@ -356,7 +438,7 @@
                 [isLivePlayback]="!showReturnToLive()"
                 [loading]="isLoadingEpg()"
                 [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="usesEmbeddedPlayer() && isLiveEpgPanelCollapsed()"
+                [collapsed]="isLiveEpgPanelCollapsed()"
                 [summary]="liveEpgPanelSummary()"
                 [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
                 (programActivated)="onProgramActivated($event)"
@@ -381,7 +463,7 @@
                 [isLivePlayback]="!showReturnToLive()"
                 [loading]="isLoadingEpg()"
                 [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="usesEmbeddedPlayer() && isLiveEpgPanelCollapsed()"
+                [collapsed]="isLiveEpgPanelCollapsed()"
                 [summary]="liveEpgPanelSummary()"
                 [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
                 (programActivated)="onProgramActivated($event)"
@@ -400,13 +482,13 @@
         [sortMode]="liveChannelSortMode()"
         [channelsOverride]="fullscreenPanelChannels()"
         [searchTermInput]="searchTerm()"
-        [mutedIds]="liveMuted.ids()"
+        [startingIds]="liveStartingIds()"
         [fullscreenPanelCopy]="true"
         (playClicked)="
-            playLive($event, undefined, fullscreenList.filteredChannels())
+            onLiveTileClick($event, fullscreenList.filteredChannels())
         "
         (playbackRequested)="
-            playLive($event, true, fullscreenList.filteredChannels())
+            onLiveTileClick($event, fullscreenList.filteredChannels())
         "
     />
 </ng-template>
@@ -419,8 +501,7 @@
         [schedule]="guideNowPlayingSchedule()"
         [loading]="isLoadingEpg()"
         [offsetMinutes]="epgOffsetMinutes()"
-        [collapsed]="guide.collapsed() || !usesEmbeddedPlayer()"
-        [collapsible]="usesEmbeddedPlayer()"
+        [collapsed]="guide.collapsed()"
         (keydown)="guide.handleKey($event)"
         (closeRequested)="guide.close()"
         (collapsedChange)="guide.setCollapsed($event)"

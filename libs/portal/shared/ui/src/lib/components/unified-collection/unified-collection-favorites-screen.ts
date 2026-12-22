@@ -244,6 +244,18 @@ export function createFavoritesScreenState(options: {
             choose('live');
         },
         gestures,
+        /**
+         * « Voir les films » under the phone's empty screen
+         * (`favoris-vide.html:55`): the films' card, when it leads somewhere
+         * (none for an M3U playlist, nor without an active account).
+         */
+        seeMovies: computed(
+            () =>
+                gestures().find(
+                    (gesture) =>
+                        gesture.key === 'movie' && gesture.path !== null
+                ) ?? null
+        ),
         sentence: computed(() =>
             buildFavoritesEmptySentence(options.catalogSizes(), language())
         ),

@@ -63,11 +63,18 @@ describe('Xtream main capture integration', () => {
             'const captureStartedEpochMs = nowEpochMs()'
         );
         const active = source.indexOf('state.active = true', captureStart);
+        // The renderer's clock lead (the preload stamps on the page's clock)
+        // is measured before the epoch, so its await cannot open a gap
+        // between the epoch and activation.
+        const clockLead = source.indexOf(
+            'const rendererClockLead = await measureRendererClockLead('
+        );
         assert.ok(captureStart >= 0);
+        assert.ok(clockLead >= 0 && clockLead < captureStart);
         assert.ok(active > captureStart);
         assert.match(
             source,
-            /xtreamIpcMarkerCapture\.start\(\s*options\.rendererWindowIdentity\.webContentsId,\s*captureStartedEpochMs\s*\)/
+            /xtreamIpcMarkerCapture\.start\(\s*options\.rendererWindowIdentity\.webContentsId,\s*captureStartedEpochMs,\s*rendererClockLead\s*\)/
         );
     });
 

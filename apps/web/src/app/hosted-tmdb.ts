@@ -1,0 +1,81 @@
+import {
+    DestroyRef,
+    effect,
+    type EnvironmentProviders,
+    inject,
+    Injector,
+    provideAppInitializer,
+} from '@angular/core';
+import { Store } from '@ngrx/store';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
+import {
+    setLocalTitleMatcher,
+    TmdbPcRelayService,
+    TmdbRuntimeService,
+} from '@iptvnator/services';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { firstValueFrom } from 'rxjs';
+
+/**
+ * 3R-TEL-ACTEUR-TMDB-F5 (Hugo, 8 Dec 2026 at 02:50 and 02:59: « au
+ * téléphone, la fiche acteur passe par le TMDB du PC, la clé reste au PC »).
+ * On the PC: its TMDB key, while its TMDB is on, goes to the main process
+ * (kept in memory, lent to its own server only), at startup and at each
+ * change; TMDB off or no key: `null`. On a phone: it follows its PC's TMDB,
+ * and finds TMDB titles in the catalogs it keeps (3R-TEL-ACCUEIL-TMDB-F5).
+ */
+export function provideHostedTmdb(): EnvironmentProviders {
+    return provideAppInitializer(() => {
+        if (typeof window === 'undefined') return;
+        if (!window.electron) {
+            inject(TmdbPcRelayService).start();
+            matchKeptCatalogs(inject(Injector), inject(DestroyRef));
+            return;
+        }
+        const runtime = inject(TmdbRuntimeService);
+        let sent: string | null | undefined;
+        effect(() => {
+            const key = runtime.isEnabled() ? runtime.apiKey() || null : null;
+            if (key === sent) return;
+            const send = window.electron?.hostedServerTmdbKey;
+            if (!send) return; // an older preload: nothing to lend
+            sent = key;
+            void send(key).catch(() => {
+                // Sent again at the next change.
+                sent = undefined;
+            });
+        });
+    });
+}
+
+/**
+ * 3R-TEL-ACCUEIL-TMDB-F5: the home's « Recommandations » and « Tendances de
+ * la semaine », the actor page's « Tous les comptes », as on the PC — the
+ * titles found in the catalogs this phone keeps from its PC, across its Xtream
+ * accounts. Only on a page its PC serves; the data source loads the matcher
+ * with its first call, never at startup.
+ */
+function matchKeptCatalogs(injector: Injector, destroyRef: DestroyRef): void {
+    const store = injector.get(Store);
+    setLocalTitleMatcher(
+        async (titles) => {
+            const accounts = (
+                await firstValueFrom(store.select(selectAllPlaylistsMeta))
+            )
+                .filter(
+                    (playlist) => !!playlist.serverUrl && !playlist.macAddress
+                )
+                .map((playlist) => ({
+                    id: playlist._id,
+                    name: playlist.title ?? '',
+                }));
+            if (accounts.length === 0) return [];
+            return injector
+                .get(PwaXtreamDataSource)
+                .matchKeptTitles(titles, accounts);
+        },
+        () => sourceConnection() !== null
+    );
+    destroyRef.onDestroy(() => setLocalTitleMatcher(null));
+}

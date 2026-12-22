@@ -1,3 +1,4 @@
+@use '../../../../../libs/ui/styles/empty-state' as empty;
 @use '../../../../../libs/ui/styles/focus-ring';
 
 // EPG page: the offset stepper and the sources list. Shared row and card
@@ -86,58 +87,55 @@ app-settings-epg-section {
     flex-direction: column;
 }
 
+// A source: its address, its state, what can be done with it. The three stand
+// under those of the row above, whatever its state says.
 .epg-source-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 12px 8px 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(124px, auto) auto;
+    align-items: start;
+    gap: 0 14px;
+    padding: 12px 14px 4px 20px;
 
     & + & {
         border-top: 1px solid var(--settings-item-border);
     }
 
-    .w-full {
+    .mat-mdc-form-field {
         width: 100%;
     }
 
-    app-epg-source-status {
-        flex-shrink: 0;
+    // The room of the line that says an address is wrong, kept beforehand:
+    // nothing under it moves when it comes or goes.
+    .mat-mdc-form-field-subscript-wrapper {
+        min-height: 26px;
     }
 }
 
-.epg-sources-empty {
+// As tall as the address's box: an error under it moves neither.
+.epg-source-row__state,
+.epg-source-row__actions {
     display: flex;
-    flex-direction: column;
     align-items: center;
+    height: 44px;
+}
+
+.epg-source-row__actions {
     gap: 4px;
-    padding: 34px 20px 24px;
-    color: var(--settings-muted);
-    text-align: center;
-    line-height: 1.55;
+}
+
+.epg-sources-empty {
+    @include empty.state;
 
     .epg-sources-empty__icon {
-        width: 28px;
-        height: 28px;
-        font-size: 28px;
-        margin-bottom: 8px;
-        color: var(--app-muted-color);
+        @include empty.icon;
     }
 
     .epg-sources-empty__title {
-        margin: 0;
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--app-heading-color);
+        @include empty.text;
     }
 
     .epg-sources-empty__hint {
-        margin: 0;
-        max-width: 42ch;
-        font-size: 12.5px;
-    }
-
-    button {
-        margin-top: 14px;
+        @include empty.detail;
     }
 }
 
@@ -147,7 +145,7 @@ app-settings-epg-section {
     align-items: center;
     gap: 4px 8px;
     margin: 0;
-    padding: 10px 16px 12px;
+    padding: 12px 20px 14px;
     border-top: 1px solid var(--settings-item-border);
     color: var(--settings-muted);
     font-size: 11.5px;
@@ -166,5 +164,15 @@ app-settings-epg-section {
 @container (max-width: 600px) {
     .settings-field-error {
         text-align: left;
+    }
+
+    // The address takes the line, its state and its buttons the next one.
+    .epg-source-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: 12px 14px 4px;
+
+        .mat-mdc-form-field {
+            grid-column: 1 / -1;
+        }
     }
 }

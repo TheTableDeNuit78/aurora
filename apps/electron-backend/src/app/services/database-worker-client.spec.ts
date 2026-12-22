@@ -32,6 +32,12 @@ jest.mock('../workers/worker-runtime-paths', () => ({
         resolveWorkerRuntimeBootstrap(...args),
 }));
 
+// 4-24 c: never a mark beside a real base from a test.
+const mockNoteDatabaseDamage = jest.fn();
+jest.mock('./database-damage-note', () => ({
+    noteDatabaseDamage: (...args: unknown[]) => mockNoteDatabaseDamage(...args),
+}));
+
 describe('DatabaseWorkerClient', () => {
     let DatabaseWorkerClient: typeof DatabaseWorkerClientType;
     let clients: DatabaseWorkerClientType[];
@@ -301,6 +307,59 @@ describe('DatabaseWorkerClient', () => {
             name: 'SqliteBusyError',
             message: 'database is locked',
         });
+    });
+
+    it('keeps SQLite’s code on a failed request and hands it to the damage note (4-24 c)', async () => {
+        mockNoteDatabaseDamage.mockClear();
+        const client = createClient();
+        const requestPromise = client.request('DB_DELETE_PLAYLIST', {
+            playlistId: 'xtream-1',
+        });
+        const worker = mockWorkerInstances[0];
+
+        worker.emit('message', { type: 'ready' });
+        await flushPromises();
+
+        const request = worker.postMessage.mock.calls[0][0];
+        worker.emit('message', {
+            type: 'response',
+            requestId: request.requestId,
+            success: false,
+            error: {
+                name: 'SqliteError',
+                message: 'database disk image is malformed',
+                code: 'SQLITE_CORRUPT',
+            },
+        });
+
+        await expect(requestPromise).rejects.toMatchObject({
+            name: 'SqliteError',
+            code: 'SQLITE_CORRUPT',
+        });
+        expect(mockNoteDatabaseDamage).toHaveBeenCalledTimes(1);
+        const [noted, source] = mockNoteDatabaseDamage.mock.calls[0];
+        expect(noted).toMatchObject({ code: 'SQLITE_CORRUPT' });
+        expect(source).toBe('database-worker');
+    });
+
+    it('a request that succeeds notes nothing (4-24 c)', async () => {
+        mockNoteDatabaseDamage.mockClear();
+        const client = createClient();
+        const requestPromise = client.request('DB_DELETE_PLAYLIST', {
+            playlistId: 'xtream-1',
+        });
+        const worker = mockWorkerInstances[0];
+        worker.emit('message', { type: 'ready' });
+        await flushPromises();
+        const request = worker.postMessage.mock.calls[0][0];
+        worker.emit('message', {
+            type: 'response',
+            requestId: request.requestId,
+            success: true,
+            result: null,
+        });
+        await expect(requestPromise).resolves.toBeNull();
+        expect(mockNoteDatabaseDamage).not.toHaveBeenCalled();
     });
 
     it('preserves AbortError responses from the worker', async () => {
@@ -595,32 +654,29 @@ describe('DatabaseWorkerClient', () => {
         });
 
         it('leaves no unhandled rejection when the prewarmed worker fails before any request, and the next request starts a fresh one', async () => {
-            const unhandled = jest.fn();
-            process.on('unhandledRejection', unhandled);
-            try {
-                const client = createClient();
-                client.prewarm();
-                mockWorkerInstances[0].emit('error', new Error('boom'));
-                await flushPromises();
-                await flushPromises();
-                expect(unhandled).not.toHaveBeenCalled();
+            const client = createClient();
+            client.prewarm();
+            mockWorkerInstances[0].emit('error', new Error('boom'));
+            await flushPromises();
+            await flushPromises();
+            // No guard of our own: jest's sandbox keeps a spec's
+            // process.on('unhandledRejection') deaf (its `process` is a copy).
+            // Jest itself fails this test on a native rejection left unhandled,
+            // which node reports during the turns awaited above.
 
-                const request = client.request('DB_SEARCH_CONTENT', {});
-                expect(mockWorkerInstances).toHaveLength(2);
-                const worker = mockWorkerInstances[1];
-                worker.emit('message', { type: 'ready' });
-                await flushPromises();
-                const message = worker.postMessage.mock.calls[0][0];
-                worker.emit('message', {
-                    type: 'response',
-                    requestId: message.requestId,
-                    success: true,
-                    result: [],
-                });
-                await expect(request).resolves.toEqual([]);
-            } finally {
-                process.off('unhandledRejection', unhandled);
-            }
+            const request = client.request('DB_SEARCH_CONTENT', {});
+            expect(mockWorkerInstances).toHaveLength(2);
+            const worker = mockWorkerInstances[1];
+            worker.emit('message', { type: 'ready' });
+            await flushPromises();
+            const message = worker.postMessage.mock.calls[0][0];
+            worker.emit('message', {
+                type: 'response',
+                requestId: message.requestId,
+                success: true,
+                result: [],
+            });
+            await expect(request).resolves.toEqual([]);
         });
 
         it('never throws on a worker path error, which the first request still reports', async () => {

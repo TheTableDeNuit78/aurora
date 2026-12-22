@@ -1,4 +1,5 @@
 import express, { Router } from 'express';
+import { HOSTED_MIRROR_HEADER } from '@iptvnator/shared/interfaces';
 import {
     parseHistoryScope,
     parseHistoryOperation,
@@ -60,7 +61,14 @@ export function createHistoryRouter(storage: ServerStorage): Router {
             );
         }
         try {
-            res.json(states.apply(address, operation));
+            // The PC's own mirror keeps its views' real time (T3).
+            res.json(
+                states.apply(
+                    address,
+                    operation,
+                    !!req.get(HOSTED_MIRROR_HEADER)
+                )
+            );
         } catch (error) {
             if (error instanceof StorageRequestError) throw error;
             throw new StorageRequestError(

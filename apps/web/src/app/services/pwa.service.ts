@@ -1,17 +1,11 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { catchError, firstValueFrom, Observable, throwError } from 'rxjs';
-import {
-    DataService,
-    isBackendUrl,
-    isGatewayOutage,
-    isServerAccessChallenge,
-    ServerStorageStatusService,
-} from '@iptvnator/services';
+import { DataService, isGatewayOutage } from '@iptvnator/services';
 import {
     CONNECTIVITY_GUARD_RESET,
     isHostConnectivityFastFailMessage,
@@ -21,7 +15,6 @@ import {
     STALKER_REQUEST,
     XTREAM_REQUEST,
 } from '@iptvnator/shared/interfaces';
-import { AppConfig } from '../../environments/environment';
 import type { PwaXtreamRequest } from './pwa-xtream-request';
 import {
     createPortalDebugErrorEvent,
@@ -45,6 +38,15 @@ import { ProviderTargetClient } from './provider-target-client';
  */
 const CONNECTIVITY_GUARD_RESET_TIMEOUT_MS = 5_000;
 
+/**
+ * 3R-TEL-BANDEAU-STALKER-PC-MUET-F4: the mark of a request the backend — on
+ * the phone, the PC — did not answer at all, read by its toast
+ * (`isPcNoAnswer`, request-failure-toast.ts, by this same name: an import
+ * would bring that module into the startup chunk). The error itself is kept:
+ * the Stalker discovery and the sources' health read its text.
+ */
+const PC_NO_ANSWER = Symbol.for('aurora.pcNoAnswer');
+
 interface ErrorStatus {
     readonly message?: string;
     readonly status?: number;
@@ -63,7 +65,6 @@ export class PwaService extends DataService {
     private readonly snackBar = inject(LazySnackBar);
     private readonly store = inject(Store);
     private readonly translateService = inject(TranslateService);
-    private readonly serverStatus = inject(ServerStorageStatusService);
     private readonly logger = createLogger('PwaService');
     private readonly providerTargets = new ProviderTargetClient((url) =>
         firstValueFrom(
@@ -85,9 +86,34 @@ export class PwaService extends DataService {
      */
     corsProxyUrl = this.backendUrl.replace(/\/+$/, '');
 
-    getAppVersion(): string {
-        return AppConfig.version;
-    }
+    /** A portal request's failure toasts, off the startup path. */
+    loadRequestFailureToasts = () => import('./request-failure-toast');
+    /**
+     * The helper once a Stalker failure loaded it — until then no toast of a
+     * passing failure of this service can be on screen, so an answer has
+     * nothing to close (3R-TEL-BANDEAU-STALKER-RESTE-APRES-RETOUR-F5).
+     */
+    private failureToasts: Awaited<
+        ReturnType<PwaService['loadRequestFailureToasts']>
+    > | null = null;
+
+    private readonly injector = inject(Injector);
+
+    /**
+     * 3R-TEL-PC-INJOIGNABLE-QUESTION-F4: what says « Ton PC ne répond pas »,
+     * fetched with the phone's service, while the PC still answers — once
+     * it has gone, it could no longer be (`pwa-pc-unreachable.ts`). Off the
+     * startup path; the desktop never creates this service.
+     */
+    readonly pcUnreachable: Promise<void> = import('./pwa-pc-unreachable')
+        .then(({ watchPcUnreachable }) =>
+            watchPcUnreachable(
+                this.injector,
+                this.snackBar,
+                this.translateService
+            )
+        )
+        .catch(() => undefined);
 
     override fetchPlaylistDefinition(
         url: string,
@@ -233,17 +259,9 @@ export class PwaService extends DataService {
                 error: (error: unknown) => {
                     // Redacted: the error can carry the playlist URL.
                     this.logger.error('Playlist refresh error:', error);
-                    void this.snackBar.open(
-                        this.appendProviderErrorCode(
-                            this.getPlaylistRefreshErrorMessage(error),
-                            error
-                        ),
-                        this.translateService.instant('CLOSE'),
-                        {
-                            duration: 5000,
-                        }
-                    );
-                    resolve();
+                    void this.openPlaylistFailureToast(error, () =>
+                        this.getPlaylistRefreshErrorMessage(error)
+                    ).finally(() => resolve());
                 },
                 complete: () => resolve(),
             });
@@ -283,17 +301,10 @@ export class PwaService extends DataService {
         this.getPlaylistFromUrl(payload.url, payload.userAgent)
             .pipe(
                 catchError((error) => {
-                    void this.snackBar.open(
-                        this.appendProviderErrorCode(
-                            this.getErrorMessageByStatusCode(
-                                this.extractHttpStatusCode(error)
-                            ),
-                            error
-                        ),
-                        this.translateService.instant('CLOSE'),
-                        {
-                            duration: 5000,
-                        }
+                    void this.openPlaylistFailureToast(error, () =>
+                        this.getErrorMessageByStatusCode(
+                            this.extractHttpStatusCode(error)
+                        )
                     );
                     return throwError(() => error);
                 })
@@ -338,16 +349,30 @@ export class PwaService extends DataService {
     }
 
     /**
-     * The web backend attaches the underlying Node network code (ETIMEDOUT,
-     * ENETUNREACH, ...) to proxy error bodies; without it the toast collapses
-     * every connection failure into the same generic fetch error (#1400).
+     * A list's failure toast. The web backend attaches the underlying Node
+     * network code (ETIMEDOUT, ENETUNREACH, ...) to proxy error bodies
+     * (#1400: without it every connection failure looked the same);
+     * 3R-TEL-BANDEAU-LISTE-CODE-F4 (C481 C) says it in plain words instead of
+     * the raw code, as the PC does (`playlistFailureSentence`, loaded with the
+     * first failure: the initial-bytes ratchet). Settles once the toast is
+     * asked for; a helper that did not load keeps `detailed`.
      */
-    private appendProviderErrorCode(message: string, error: unknown): string {
-        const body = (error as { error?: { code?: unknown } } | null)?.error;
-        const code = typeof body?.code === 'string' ? body.code : '';
-        return code && !message.includes(`(${code})`)
-            ? `${message} (${code})`
-            : message;
+    private async openPlaylistFailureToast(
+        error: unknown,
+        detailed: () => string
+    ): Promise<void> {
+        const helper = await this.loadRequestFailureToasts().catch(() => null);
+        void this.snackBar.open(
+            helper
+                ? helper.playlistFailureSentence(
+                      this.translateService,
+                      error,
+                      detailed
+                  )
+                : detailed(),
+            this.translateService.instant('CLOSE'),
+            { duration: 5000 }
+        );
     }
 
     private extractHttpStatusCode(error: unknown): number | null {
@@ -367,9 +392,13 @@ export class PwaService extends DataService {
         return match ? parseInt(match[1], 10) : null;
     }
 
-    async forwardXtreamRequest(payload: PwaXtreamRequest, signal?: AbortSignal) {
+    async forwardXtreamRequest(
+        payload: PwaXtreamRequest,
+        signal?: AbortSignal
+    ) {
         signal?.throwIfAborted();
-        const { forwardPwaXtreamRequest } = await import('./pwa-xtream-request');
+        const { forwardPwaXtreamRequest } =
+            await import('./pwa-xtream-request');
         return forwardPwaXtreamRequest(
             {
                 http: this.http,
@@ -514,6 +543,10 @@ export class PwaService extends DataService {
             logPortalDebugEvent(
                 createPortalDebugSuccessEvent(context, responseBody)
             );
+            // 3R-TEL-BANDEAU-STALKER-RESTE-APRES-RETOUR-F5: the network, the
+            // PC and the portal answered — a toast that said otherwise goes
+            // now, as for Xtream (`pwa-xtream-request.ts`) and on the PC.
+            this.failureToasts?.dismissPassingFailureToast(this.snackBar);
             return responseBody.payload;
         } catch (err: unknown) {
             const errorInfo = this.getErrorDetails(err);
@@ -521,7 +554,7 @@ export class PwaService extends DataService {
             this.logger.error('Stalker request error:', err);
 
             if (!payload.silent) {
-                void this.snackBar.open(
+                const detailed = () =>
                     this.translateService.instant(
                         'PORTALS.REQUEST_ERRORS.STALKER',
                         {
@@ -535,11 +568,27 @@ export class PwaService extends DataService {
                                 this.extractHttpStatusCode(err) ??
                                 '—',
                         }
-                    ),
-                    this.translateService.instant('CLOSE'),
-                    {
-                        duration: 5000,
-                    }
+                    );
+                // 3R-TEL-BANDEAU-STALKER-F4: a portal that let no connection
+                // in is said in plain words (request-failure-toast.ts, loaded
+                // with the first failure); the thrown error keeps the wording
+                // endpoint discovery and source health read.
+                await this.loadRequestFailureToasts().then(
+                    (toasts) => {
+                        this.failureToasts = toasts;
+                        toasts.openPortalFailureToast(
+                            this.snackBar,
+                            this.translateService,
+                            err,
+                            detailed
+                        );
+                    },
+                    () =>
+                        void this.snackBar.open(
+                            detailed(),
+                            this.translateService.instant('CLOSE'),
+                            { duration: 5000 }
+                        )
                 );
             }
             throw err;
@@ -594,21 +643,8 @@ export class PwaService extends DataService {
     }
 
     /**
-     * The stored server token, only while server mode runs for this
-     * backend and only for a request that goes to it: a token kept from
-     * another backend must not reach this one, nor any other host.
-     */
-    private serverAccessToken(url: string): string | null {
-        return isBackendUrl(url, this.backendUrl)
-            ? this.serverStatus.accessToken()
-            : null;
-    }
-
-    /**
-     * `fetch` to the backend with the server token, telling the server
-     * session what any backend call can show: a token changed on the
-     * server, or an outage (no answer, or a gateway's 502/503/504), after
-     * which the instance is checked before the token goes out again. A
+     * `fetch` to the backend. A PC that stops answering (no answer, or a
+     * gateway's 502/503/504) is checked again before its token goes out. A
      * timeout of this page's own is no outage: the backend may be slow.
      */
     private async backendFetch(
@@ -620,7 +656,6 @@ export class PwaService extends DataService {
             : undefined;
         if (proxy) await proxy.ensureSourceProxy(url);
         const authorization = proxy?.sourceProxyHeaders(url);
-        const token = this.serverAccessToken(url);
         let response: Response;
         try {
             response = await fetch(url, {
@@ -628,7 +663,6 @@ export class PwaService extends DataService {
                 redirect: 'error',
                 headers: {
                     ...(init.headers as Record<string, string> | undefined),
-                    ...bearer(token),
                     ...authorization,
                 },
             });
@@ -636,8 +670,9 @@ export class PwaService extends DataService {
             if (!(
                 error instanceof DOMException && error.name === 'AbortError'
             )) {
-                this.serverStatus.reportOffline();
                 proxy?.invalidateSourceVerification();
+                if (error instanceof Object)
+                    (error as Record<symbol, unknown>)[PC_NO_ANSWER] = true;
             }
             throw error;
         }
@@ -647,21 +682,8 @@ export class PwaService extends DataService {
                 response.headers?.get('content-type')
             )
         ) {
-            this.serverStatus.reportOffline();
             proxy?.invalidateSourceVerification();
-        } else if (
-            response.status === 401 &&
-            isServerAccessChallenge(
-                response.status,
-                response.headers.get('WWW-Authenticate')
-            )
-        ) {
-            this.serverStatus.reportAccessDenied(token);
         }
         return response;
     }
-}
-
-function bearer(token: string | null): Record<string, string> {
-    return token ? { Authorization: `Bearer ${token}` } : {};
 }

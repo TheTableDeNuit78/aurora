@@ -2,60 +2,30 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-interface UiActionModule {
-    XTREAM_UI_ACTION_ORDER?: readonly string[];
-    runXtreamBackgroundUiActions?: (
-        page: unknown,
-        options: {
-            readonly operationId: string;
-            readonly playlistId: string;
-            readonly searchTerm: string;
-        }
-    ) => Promise<unknown>;
-    summarizeXtreamUiActionSamples?: (
-        samples: readonly {
-            readonly category: 'action' | 'navigation' | 'search';
-            readonly endEpochMs: number;
-            readonly kind: string;
-            readonly latencyMs: number;
-            readonly startEpochMs: number;
-        }[]
-    ) => {
-        readonly action: {
-            readonly max: number | null;
-            readonly p95: number | null;
-        };
-        readonly navigation: {
-            readonly max: number | null;
-            readonly p95: number | null;
-        };
-        readonly search: {
-            readonly max: number | null;
-            readonly p95: number | null;
-        };
-    };
-}
+import {
+    runXtreamBackgroundUiActions,
+    summarizeXtreamUiActionSamples,
+    XTREAM_BACKGROUND_SEARCH_TERM,
+    XTREAM_UI_ACTION_ORDER,
+} from './xtream-ui-action-probe';
 
 const sourceUrl = new URL('./xtream-ui-action-probe.ts', import.meta.url);
-const modulePromise = import(sourceUrl.href)
-    .then((module) => module as unknown as UiActionModule)
-    .catch(() => null);
 
-test('exports the fixed background interaction sequence', async () => {
-    const module = await modulePromise;
-
-    assert.ok(module, 'Xtream UI action probe module must exist');
-    assert.equal(typeof module.runXtreamBackgroundUiActions, 'function');
-    assert.deepEqual(module.XTREAM_UI_ACTION_ORDER, [
-        'type-filter',
+// R5-e2e-banc-fond (30 Nov 2026): Aurora's gestures while the account
+// updates, in place of IPTVnator's (sources filters, list sort, header
+// search on the sources page), which left Aurora's pages.
+test('plays the fixed sequence of Aurora gestures', () => {
+    assert.deepEqual(XTREAM_UI_ACTION_ORDER, [
+        'movies',
+        'movies-category',
         'dashboard',
-        'sources',
-        'name-a-z',
         'global-search',
     ]);
+    // One title of the 100k catalog: six digits (performance.generator.ts).
+    assert.match(XTREAM_BACKGROUND_SEARCH_TERM, /^Performance Movie \d{6}$/u);
 });
 
-test('requires the full refresh lifecycle before and after every action', () => {
+test('requires the update under way before and after every gesture', () => {
     const source = readFileSync(sourceUrl, 'utf8');
 
     assert.match(source, /assertXtreamBackgroundRefreshActive/);
@@ -65,70 +35,104 @@ test('requires the full refresh lifecycle before and after every action', () => 
     assert.match(source, /activeAfter/);
 });
 
-test('uses the concrete UI controls and two-frame paint gates', () => {
+test("uses Aurora's own controls and two-frame paint gates, none of IPTVnator's", () => {
     const source = readFileSync(sourceUrl, 'utf8');
 
-    assert.match(source, /app-workspace-sources-filters-panel/);
-    assert.match(source, /Xtream/);
-    assert.match(source, /workspace\/dashboard/);
-    assert.match(source, /lib-workspace-dashboard-rails/);
-    assert.match(source, /workspace-loading-overlay/);
-    assert.match(source, /workspace\/sources/);
-    assert.match(source, /input\[type="search"\]/);
-    assert.match(source, /Name \(A-Z\)/);
-    assert.match(source, /requestAnimationFrame/);
+    for (const control of [
+        'data-test-id="bar-tab-movies"',
+        'data-test-id="bar-tab-home"',
+        'category-item--selected',
+        'category-item[data-category-id]',
+        'grid-skeleton-card',
+        'workspace/dashboard',
+        'lib-workspace-dashboard-rails',
+        'workspace-loading-overlay',
+        'aurora-loading-screen',
+        'app-workspace-shell-header .search-field input[type="search"]',
+        'app-search-results',
+        'requestAnimationFrame',
+    ]) {
+        assert.ok(source.includes(control), control);
+    }
+    for (const gone of [
+        'app-workspace-sources-filters-panel',
+        'workspace/sources',
+        'Name (A-Z)',
+        'sort-trigger',
+    ]) {
+        assert.equal(source.includes(gone), false, gone);
+    }
 });
 
-test('keeps the debounced search last and finishes only after its result paint', async () => {
-    const module = await modulePromise;
-    assert.ok(module?.runXtreamBackgroundUiActions);
-    const page = new SearchCompletionFakePage();
+test('waits for each painted screen, then two frames, in the fixed order', async () => {
+    const page = new GesturePage();
 
-    await module.runXtreamBackgroundUiActions(page, {
-        operationId: 'delete-operation-1',
-        playlistId: 'playlist-1',
-        searchTerm: 'Performance',
-    });
+    const result = await runXtreamBackgroundUiActions(page as never);
 
-    assert.equal(
-        page.searchGateObserved,
-        true,
-        'the current input-only gate lets the probe finish before the app-owned 350 ms q/filter update'
-    );
-    assert.equal(
-        page.searchRestored,
-        false,
-        'an unmeasured search reset must not consume the remaining delete window'
-    );
-    assert.deepEqual(page.searchPaintOrder, [
-        'app-owned-search-complete',
-        'two-rendered-frames',
+    assert.deepEqual(page.events, [
+        'click:bar-tab-movies',
+        'gate:movies',
+        'frames',
+        'click:category',
+        'gate:movies-category',
+        'frames',
+        'click:bar-tab-home',
+        'gate:dashboard',
+        'frames',
+        'type:Performance Movie 000042+Enter',
+        'gate:global-search:Performance Movie 000042',
+        'frames',
     ]);
+    assert.deepEqual(
+        result.samples.map(({ category, kind }) => [kind, category]),
+        [
+            ['movies', 'navigation'],
+            ['movies-category', 'action'],
+            ['dashboard', 'navigation'],
+            ['global-search', 'search'],
+        ]
+    );
+    assert.ok(result.samples.every(({ latencyMs }) => latencyMs > 0));
+    assert.equal(result.dashboardPaintVisibility, 'visible-without-overlay');
 });
 
-test('retains raw samples and summarizes navigation, search, and other actions separately', async () => {
-    const module = await modulePromise;
-    assert.ok(module?.summarizeXtreamUiActionSamples);
+test('names the gesture and what the page showed when a screen never paints', async () => {
+    const page = new GesturePage('dashboard');
+
+    await assert.rejects(
+        runXtreamBackgroundUiActions(page as never),
+        (error: unknown) =>
+            error instanceof Error &&
+            error.message.startsWith('xtream-ui-action-timeout:dashboard ') &&
+            error.message.includes('path=/workspace/dashboard') &&
+            error.message.includes('overlay=true')
+    );
+    assert.equal(page.events.includes('click:bar-tab-home'), true);
+    assert.equal(
+        page.events.some((event) => event.startsWith('type:')),
+        false
+    );
+});
+
+test('summarizes navigation, search and other actions separately', () => {
     const samples = [
-        sample('action', 'type-filter', 10),
-        sample('navigation', 'dashboard', 20),
-        sample('navigation', 'sources', 40),
-        sample('action', 'name-a-z', 50),
+        sample('navigation', 'movies', 20),
+        sample('action', 'movies-category', 50),
+        sample('navigation', 'dashboard', 40),
         sample('search', 'global-search', 30),
     ] as const;
 
-    const summary = module.summarizeXtreamUiActionSamples(samples);
+    const summary = summarizeXtreamUiActionSamples(samples);
 
     assert.equal(summary.action.max, 50);
     assert.equal(summary.navigation.max, 40);
     assert.equal(summary.search.max, 30);
-    assert.ok((summary.action.p95 ?? 0) >= 10);
     assert.ok((summary.navigation.p95 ?? 0) >= 20);
 });
 
 function sample(
     category: 'action' | 'navigation' | 'search',
-    kind: string,
+    kind: 'dashboard' | 'global-search' | 'movies' | 'movies-category',
     latencyMs: number
 ) {
     return {
@@ -140,62 +144,82 @@ function sample(
     };
 }
 
-class SearchCompletionFakePage {
-    private epochMs = 100;
-    private searchWaitVisited = false;
-    private searchResultsApplied = false;
-    readonly searchPaintOrder: string[] = [];
-    searchGateObserved = false;
-    searchRestored = false;
+/**
+ * A page that answers the probe's calls by their source: the clicks and the
+ * typing return their start, each gate resolves (or times out for the one
+ * named), and the two frames come after it.
+ */
+class GesturePage {
+    readonly events: string[] = [];
+    private epochMs = 1_000;
 
-    async evaluate<T>(callback: (...args: never[]) => unknown): Promise<T> {
+    constructor(private readonly neverPaints?: string) {}
+
+    async evaluate(
+        callback: (...args: never[]) => unknown,
+        argument?: unknown
+    ): Promise<unknown> {
         const source = callback.toString();
-        if (
-            this.searchWaitVisited &&
-            source.includes('requestAnimationFrame') &&
-            this.searchPaintOrder.length === 1
-        ) {
-            this.searchPaintOrder.push('two-rendered-frames');
+        this.epochMs += 5;
+        if (source.includes('requestAnimationFrame')) {
+            this.events.push('frames');
+            return this.epochMs;
         }
-        this.epochMs += 1;
-        return this.epochMs as T;
+        if (source.includes('category-item')) {
+            if (source.includes('path=')) {
+                return 'path=/workspace/dashboard cards=0 overlay=true';
+            }
+            this.events.push('click:category');
+            return {
+                before: 'Performance Movie 000001|Performance Movie 000021',
+                categoryId: '92102',
+                pathBefore: '/workspace/xtreams/p/vod',
+                startedAt: this.epochMs,
+            };
+        }
+        if (source.includes('dispatchEvent')) {
+            const value = (argument as { readonly value: string }).value;
+            // On the Accueil, typing alone only filters: Enter opens search.
+            const enter =
+                source.includes("'keydown'") || source.includes('"keydown"')
+                    ? source.includes('Enter')
+                    : false;
+            this.events.push(`type:${value}${enter ? '+Enter' : ''}`);
+            return this.epochMs;
+        }
+        if (source.includes('element.click()')) {
+            const selector = String(argument);
+            this.events.push(
+                `click:${/bar-tab-[a-z]+/u.exec(selector)?.[0] ?? selector}`
+            );
+            return this.epochMs;
+        }
+        // assertXtreamBackgroundRefreshActive: the update stays under way.
+        return undefined;
     }
 
     async waitForFunction(
         callback: (...args: never[]) => unknown,
         argument?: unknown
     ): Promise<void> {
-        const searchTerm = recordString(argument, 'searchTerm');
-        if (searchTerm === null) return;
-        this.searchWaitVisited = true;
         const source = callback.toString();
-        if (searchTerm.length === 0) {
-            this.searchRestored =
-                /searchParams\.has\((['"])q\1\)/u.test(source) &&
-                source.includes('sort-trigger');
-            if (this.searchRestored) this.searchResultsApplied = false;
-            return;
+        const kind = source.includes('app-search-results')
+            ? 'global-search'
+            : source.includes('category-item--selected')
+              ? 'movies-category'
+              : source.includes('lib-workspace-dashboard-rails')
+                ? 'dashboard'
+                : 'movies';
+        if (kind === this.neverPaints) {
+            const timeout = new Error('Timeout 30000ms exceeded.');
+            timeout.name = 'TimeoutError';
+            throw timeout;
         }
-        this.searchGateObserved =
-            /searchParams\.get\((['"])q\1\)/u.test(source) &&
-            source.includes('app-source-row') &&
-            source.includes('no-results-state');
-        if (this.searchGateObserved) {
-            this.searchResultsApplied = true;
-            this.searchPaintOrder.push('app-owned-search-complete');
-        }
+        this.events.push(
+            kind === 'global-search'
+                ? `gate:${kind}:${String(argument)}`
+                : `gate:${kind}`
+        );
+        this.epochMs += 20;
     }
-
-    getByRole(): { waitFor(): Promise<void> } {
-        if (this.searchResultsApplied) {
-            throw new Error('sort-control-hidden-by-filtered-no-results');
-        }
-        return { waitFor: async () => undefined };
-    }
-}
-
-function recordString(value: unknown, key: string): string | null {
-    if (!value || typeof value !== 'object') return null;
-    const candidate = (value as Record<string, unknown>)[key];
-    return typeof candidate === 'string' ? candidate : null;
 }

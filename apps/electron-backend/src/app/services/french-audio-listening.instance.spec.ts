@@ -4,6 +4,8 @@ import {
 } from '@iptvnator/shared/interfaces';
 
 const mockSend = jest.fn();
+/** The database worker of its own the choice is asked to, and its end. */
+const mockOwn = { request: jest.fn(), shutdown: jest.fn() };
 const mockWindow = {
     isDestroyed: () => false,
     webContents: { send: mockSend },
@@ -14,22 +16,33 @@ jest.mock('../app', () => ({
 }));
 jest.mock('./database-worker-client', () => ({
     databaseWorkerClient: { request: jest.fn() },
+    DatabaseWorkerClient: class {
+        request = (...asked: unknown[]) => mockOwn.request(...asked);
+        shutdown = () => mockOwn.shutdown();
+    },
 }));
 jest.mock('../util/validated-axios', () => ({
     requestWithValidatedRedirects: jest.fn(),
+}));
+jest.mock('./tmdb-original-language', () => ({
+    tmdbOriginalLanguage: jest.fn(),
 }));
 
 import App from '../app';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
 import { databaseWorkerClient } from './database-worker-client';
 import { setFrenchContentOnlySetting } from './french-content-only-setting';
-import { signalCatalogImported } from './catalog-imported-signal';
+import {
+    signalAccountsRemoved,
+    signalCatalogImported,
+} from './catalog-imported-signal';
 import {
     AFTER_IMPORT_MS,
     firstPassDelayMs,
     startFrenchAudioListening,
     stopFrenchAudioListening,
 } from './french-audio-listening.instance';
+import { tmdbOriginalLanguage } from './tmdb-original-language';
 
 const request = databaseWorkerClient.request as jest.Mock;
 const fetchSheet = requestWithValidatedRedirects as jest.Mock;
@@ -44,12 +57,22 @@ const ACCOUNT = {
     candidates: [
         { type: 'movie', xtreamId: 12, title: 'NL - Synthetic', step: 2 },
     ],
+    copiesChanged: false,
 };
 
-const candidateCalls = () =>
-    request.mock.calls.filter(
-        ([operation]) => operation === 'DB_FRENCH_AUDIO_CANDIDATES'
+/** The workers' answers: these accounts' candidates, and their rows while they are in the base. */
+function answer(accounts: (typeof ACCOUNT)[], present = new Set(['pl-1'])) {
+    mockOwn.request.mockResolvedValue(accounts);
+    request.mockImplementation(
+        async (operation: string, payload?: { playlistId?: string }) =>
+            operation === 'DB_GET_PLAYLIST' &&
+            present.has(payload?.playlistId ?? '')
+                ? { id: payload?.playlistId }
+                : null
     );
+}
+
+const candidateCalls = () => mockOwn.request.mock.calls;
 
 describe('the French-sound listening of the app (C142 a)', () => {
     const savedEnv = { ...process.env };
@@ -57,15 +80,14 @@ describe('the French-sound listening of the app (C142 a)', () => {
     beforeEach(() => {
         jest.useFakeTimers();
         request.mockReset();
+        mockOwn.request.mockReset().mockResolvedValue([]);
+        mockOwn.shutdown.mockReset().mockResolvedValue(undefined);
         fetchSheet.mockReset();
         mockSend.mockReset();
         (App as { mainWindow: unknown }).mainWindow = mockWindow;
         delete process.env['IPTVNATOR_E2E_DATA_DIR'];
         delete process.env['AURORA_FRENCH_AUDIO_START_MS'];
         setFrenchContentOnlySetting(true);
-        request.mockImplementation(async (operation: string) =>
-            operation === 'DB_FRENCH_AUDIO_CANDIDATES' ? [] : undefined
-        );
     });
 
     afterEach(() => {
@@ -101,7 +123,8 @@ describe('the French-sound listening of the app (C142 a)', () => {
 
         await jest.advanceTimersByTimeAsync(1);
         expect(candidateCalls()).toHaveLength(1);
-        expect(candidateCalls()[0][1]).toEqual({ now: expect.any(Number) });
+        // No hour: a title is read once, again only renamed (3R-ECOUTE-NEUFS-RENOMMES).
+        expect(candidateCalls()[0]).toEqual(['DB_FRENCH_AUDIO_CANDIDATES', {}]);
 
         await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
         expect(candidateCalls()).toHaveLength(2);
@@ -143,18 +166,97 @@ describe('the French-sound listening of the app (C142 a)', () => {
         expect(candidateCalls()).toHaveLength(2);
     });
 
+    it('3R-ECOUTE-COMPTE-SUPPRIME: an account deleted on the PC is read no more, from its next sheet', async () => {
+        process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+        const present = new Set(['pl-1']);
+        answer(
+            [
+                {
+                    ...ACCOUNT,
+                    candidates: [12, 13, 14].map((xtreamId) => ({
+                        type: 'movie',
+                        xtreamId,
+                        title: `NL - ${xtreamId}`,
+                        step: 2,
+                    })),
+                },
+            ],
+            present
+        );
+        fetchSheet.mockImplementation(async () => {
+            // Deleted while its first sheet is read: the delete handler
+            // signals it once the worker is done.
+            present.delete('pl-1');
+            signalAccountsRemoved();
+            return { status: 200, data: { info: {} } };
+        });
+
+        startFrenchAudioListening();
+        await jest.advanceTimersByTimeAsync(5_000);
+
+        expect(fetchSheet).toHaveBeenCalledTimes(1);
+        expect(
+            request.mock.calls.some(
+                ([operation]) => operation === 'DB_WRITE_HEARD_FRENCH'
+            )
+        ).toBe(false);
+    });
+
     it('starts nothing in an e2e run', async () => {
         process.env['IPTVNATOR_E2E_DATA_DIR'] = 'C:/e2e';
         startFrenchAudioListening();
         await jest.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
         expect(request).not.toHaveBeenCalled();
+        expect(mockOwn.request).not.toHaveBeenCalled();
+    });
+
+    it('5-BASE-TRAVAUX-DE-FOND-A-PART: the choice reads the whole catalog in a worker of its own, never in the one the clicks wait for', async () => {
+        process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+        let choose: (accounts: unknown[]) => void = () => undefined;
+        mockOwn.request.mockReturnValue(
+            new Promise((resolve) => (choose = resolve))
+        );
+
+        startFrenchAudioListening();
+        await jest.advanceTimersByTimeAsync(5_000);
+        // Still choosing: the app's worker was asked nothing.
+        expect(candidateCalls()).toEqual([['DB_FRENCH_AUDIO_CANDIDATES', {}]]);
+        expect(request).not.toHaveBeenCalled();
+        expect(mockOwn.shutdown).not.toHaveBeenCalled();
+
+        // Chosen: that worker goes, and with the same French copies as before
+        // the app's one has nothing to read again.
+        choose([{ ...ACCOUNT, candidates: [] }]);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(mockOwn.shutdown).toHaveBeenCalledTimes(1);
+        expect(request).not.toHaveBeenCalled();
+        expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('other French copies: the app’s worker reads them again, then the window is told', async () => {
+        process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+        const order: string[] = [];
+        mockOwn.request.mockResolvedValue([
+            { ...ACCOUNT, candidates: [], copiesChanged: false },
+            { ...ACCOUNT, candidates: [], copiesChanged: true },
+        ]);
+        request.mockImplementation(async (operation: string) => {
+            order.push(operation);
+        });
+        mockSend.mockImplementation((channel: string) => order.push(channel));
+
+        startFrenchAudioListening();
+        await jest.advanceTimersByTimeAsync(1_000);
+
+        expect(order).toEqual([
+            'DB_RELOAD_HEARD_FRENCH',
+            HEARD_FRENCH_CHANGED_EVENT,
+        ]);
     });
 
     it('reads a sheet outside the connectivity guard, writes the verdict through the worker, then tells the window', async () => {
         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
-        request.mockImplementation(async (operation: string) =>
-            operation === 'DB_FRENCH_AUDIO_CANDIDATES' ? [ACCOUNT] : undefined
-        );
+        answer([ACCOUNT]);
         fetchSheet.mockResolvedValue({
             status: 200,
             data: { info: { audio: { index: 1, tags: { language: 'fre' } } } },
@@ -177,30 +279,58 @@ describe('the French-sound listening of the app (C142 a)', () => {
         });
         expect(policy).toEqual({ allowPrivateNetworks: true });
 
+        // One row per title now (3R-ECOUTE-TOUT): the batch, never the
+        // account's whole app-state row.
         const writes = request.mock.calls.filter(
-            ([operation]) => operation === 'DB_SET_APP_STATE'
+            ([operation]) => operation === 'DB_WRITE_HEARD_FRENCH'
         );
         expect(writes).toHaveLength(1);
-        expect(writes[0][1].key).toBe('aurora:heard-french:pl-1');
-        expect(JSON.parse(writes[0][1].value)['movie:12']).toMatchObject({
-            f: true,
-            v: 'french',
-        });
+        expect(writes[0][1].playlistId).toBe('pl-1');
+        expect(writes[0][1].entries).toEqual([
+            ['movie:12', expect.objectContaining({ f: true, v: 'french' })],
+        ]);
+        expect(
+            request.mock.calls.some(
+                ([operation]) => operation === 'DB_SET_APP_STATE'
+            )
+        ).toBe(false);
         expect(mockSend).toHaveBeenCalledWith(HEARD_FRENCH_CHANGED_EVENT);
+    });
+
+    it('a sheet without a country has its original language asked of TMDB (3R-PISTES-LANGUE-ORIGINE-TMDB)', async () => {
+        process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
+        answer([ACCOUNT]);
+        fetchSheet.mockResolvedValue({
+            status: 200,
+            data: { info: { tmdb_id: '101' } },
+        });
+        (tmdbOriginalLanguage as jest.Mock).mockResolvedValue('fr');
+
+        startFrenchAudioListening();
+        await jest.advanceTimersByTimeAsync(1_000);
+
+        expect((tmdbOriginalLanguage as jest.Mock).mock.calls).toEqual([
+            ['movie', 101],
+        ]);
+        expect(
+            request.mock.calls.find(
+                ([operation]) => operation === 'DB_WRITE_HEARD_FRENCH'
+            )?.[1].entries
+        ).toEqual([
+            ['movie:12', expect.objectContaining({ f: false, likely: true })],
+        ]);
     });
 
     it('a sheet the server refuses counts as a failure, and a closed window is not told', async () => {
         process.env['AURORA_FRENCH_AUDIO_START_MS'] = '0';
-        request.mockImplementation(async (operation: string) =>
-            operation === 'DB_FRENCH_AUDIO_CANDIDATES' ? [ACCOUNT] : undefined
-        );
+        answer([ACCOUNT]);
         fetchSheet.mockResolvedValue({ status: 404, data: 'Not found' });
 
         startFrenchAudioListening();
         await jest.advanceTimersByTimeAsync(1_000);
         expect(
             request.mock.calls.some(
-                ([operation]) => operation === 'DB_SET_APP_STATE'
+                ([operation]) => operation === 'DB_WRITE_HEARD_FRENCH'
             )
         ).toBe(false);
 
@@ -217,7 +347,7 @@ describe('the French-sound listening of the app (C142 a)', () => {
         await jest.advanceTimersByTimeAsync(1_000);
         expect(
             request.mock.calls.some(
-                ([operation]) => operation === 'DB_SET_APP_STATE'
+                ([operation]) => operation === 'DB_WRITE_HEARD_FRENCH'
             )
         ).toBe(true);
         expect(mockSend).not.toHaveBeenCalled();

@@ -12,7 +12,6 @@ import {
     createEpgBridgeStub,
     MatSnackBarStub,
     MockSettingsStore,
-    stubSettingsSideEffects,
 } from './test-stubs/settings-test-harness.stub';
 
 /** Matches the snackbar config used by `SettingsSnackbarService.error`. */
@@ -49,7 +48,6 @@ describe('SettingsComponent storage failures', () => {
         snackBar = TestBed.inject(MatSnackBar) as unknown as MatSnackBarStub;
 
         component = fixture.componentInstance;
-        stubSettingsSideEffects(component);
         fixture.detectChanges();
     });
 
@@ -88,8 +86,15 @@ describe('SettingsComponent storage failures', () => {
         // retry path on screen.
         expect(component.settingsForm.dirty).toBe(true);
         expect(window.electron.updateSettings).not.toHaveBeenCalled();
-        expect(window.electron.setMpvPlayerPath).not.toHaveBeenCalled();
-        expect(window.electron.setVlcPlayerPath).not.toHaveBeenCalled();
+
+        // The store kept the values of that save: put back by hand, the form
+        // still has to be saved.
+        const captions = component.settingsForm.controls.showCaptions;
+        const saved = captions.value;
+        captions.setValue(!saved);
+        captions.setValue(saved);
+        expect(component.form.changedPaths()).toEqual([]);
+        expect(component.settingsForm.dirty).toBe(true);
     });
 
     it('marks the form pristine only after the settings write succeeded', async () => {
@@ -106,7 +111,9 @@ describe('SettingsComponent storage failures', () => {
     });
 
     it('warns and keeps edits available when the desktop runtime rejects settings', async () => {
-        const update = Promise.reject(new Error('Port 8765 is already in use'));
+        const update = Promise.reject(
+            new Error('The settings file is read-only')
+        );
         void update.catch(() => undefined);
         jest.spyOn(window.electron, 'updateSettings').mockReturnValue(update);
         component.settingsForm.markAsDirty();
@@ -135,7 +142,7 @@ describe('SettingsComponent storage failures', () => {
 
     it('keeps the user in settings when saved preferences cannot be applied to the desktop runtime', async () => {
         jest.spyOn(window.electron, 'updateSettings').mockRejectedValue(
-            new Error('Port 8765 is already in use')
+            new Error('The settings file is read-only')
         );
         component.settingsForm.markAsDirty();
         (TestBed.inject(MatDialog).open as jest.Mock).mockReturnValue({
@@ -180,7 +187,7 @@ describe('SettingsComponent storage failures', () => {
         const updateSettings = jest
             .spyOn(window.electron, 'updateSettings')
             .mockReturnValueOnce(pending);
-        component.settingsForm.patchValue({ remoteControlPort: 9988 });
+        component.settingsForm.patchValue({ startupWindowMode: 'maximized' });
         component.settingsForm.markAsDirty();
         (TestBed.inject(MatDialog).open as jest.Mock).mockReturnValue({
             afterClosed: () => of('save'),
@@ -190,13 +197,13 @@ describe('SettingsComponent storage failures', () => {
         await Promise.resolve();
         await Promise.resolve();
         expect(updateSettings).toHaveBeenCalled();
-        component.settingsForm.patchValue({ remoteControlPort: 9999 });
+        component.settingsForm.patchValue({ startupWindowMode: 'fullscreen' });
         component.settingsForm.markAsDirty();
         finishUpdate();
 
         await expect(leaving).resolves.toBe(false);
         expect(component.settingsForm.dirty).toBe(true);
-        expect(component.form.changedPaths()).toEqual(['remoteControlPort']);
+        expect(component.form.changedPaths()).toEqual(['startupWindowMode']);
     });
 
     it('retries failed source cleanup on an explicit EPG save and clears dirty state only on success', async () => {
@@ -205,11 +212,7 @@ describe('SettingsComponent storage failures', () => {
         jest.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation();
         component.form.setEpgUrls(['removed-source']);
         component.form.removeEpgSource(0);
-        component.settingsForm.patchValue({
-            remoteControl: true,
-            mpvPlayerPath: '/saved/mpv',
-            vlcPlayerPath: '/saved/vlc',
-        });
+        component.settingsForm.patchValue({ portalConnectivityGuard: false });
         settingsStore.updateSettings
             .mockRejectedValueOnce(new EpgSourceReconciliationError())
             .mockResolvedValue(undefined);
@@ -218,17 +221,9 @@ describe('SettingsComponent storage failures', () => {
         expect(component.form.epgUrl.dirty).toBe(true);
         expect(window.electron.updateSettings).toHaveBeenCalledWith(
             expect.objectContaining({
-                remoteControl: true,
-                mpvPlayerPath: '/saved/mpv',
-                vlcPlayerPath: '/saved/vlc',
+                portalConnectivityGuard: false,
                 epgUrl: [],
             })
-        );
-        expect(window.electron.setMpvPlayerPath).toHaveBeenCalledWith(
-            '/saved/mpv'
-        );
-        expect(window.electron.setVlcPlayerPath).toHaveBeenCalledWith(
-            '/saved/vlc'
         );
         expect(settingsStore.updateSettings).toHaveBeenLastCalledWith(
             expect.objectContaining({ epgUrl: [] }),

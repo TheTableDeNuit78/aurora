@@ -16,14 +16,22 @@ test('idempotently disposes failed-iteration timers, probe, trace stream, listen
         join(tmpdir(), 'iptvnator-renderer-capture-dispose-')
     );
     const session = new FakeCdpSession();
+    // and, getAttribute, filter and locator: the add dialog by the app's
+    // doors, « M3U URL » already ticked (openAddPlaylist), since the command
+    // palette left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
     const control = {
+        and: () => control,
         click: async () => undefined,
         fill: async () => undefined,
+        filter: () => control,
         first: () => control,
+        focus: async () => undefined,
+        getAttribute: async () => 'true',
         getByRole: () => control,
         isDisabled: async () => false,
         isVisible: async () => true,
         last: () => control,
+        locator: () => control,
         waitFor: async () => undefined,
     };
     const page = {
@@ -32,7 +40,10 @@ test('idempotently disposes failed-iteration timers, probe, trace stream, listen
             newCDPSession: async () => session,
         }),
         getByRole: () => control,
+        keyboard: { press: async () => undefined },
         locator: () => control,
+        // No loading screen over the page to leave (openAuroraOnceReady).
+        waitForFunction: async () => undefined,
     };
 
     try {
@@ -278,14 +289,22 @@ function createFakePage(
     session: FakeCdpSession,
     evaluate = browser.page.evaluate
 ) {
+    // and, getAttribute, filter and locator: the add dialog by the app's
+    // doors, « M3U URL » already ticked (openAddPlaylist), since the command
+    // palette left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
     const control = {
+        and: () => control,
         click: async () => undefined,
         fill: async () => undefined,
+        filter: () => control,
         first: () => control,
+        focus: async () => undefined,
+        getAttribute: async () => 'true',
         getByRole: () => control,
         isDisabled: async () => false,
         isVisible: async () => true,
         last: () => control,
+        locator: () => control,
         waitFor: async () => undefined,
     };
     return {
@@ -295,7 +314,10 @@ function createFakePage(
         }),
         evaluate,
         getByRole: () => control,
+        keyboard: { press: async () => undefined },
         locator: () => control,
+        // No loading screen over the page to leave (openAuroraOnceReady).
+        waitForFunction: async () => undefined,
     };
 }
 

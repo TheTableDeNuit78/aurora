@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
+--- a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
++++ b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
+@@ -21,7 +21,7 @@ function soundTracksReading(): SoundTracksReading {
+         // Asked while nothing plays, so while he looks for a film: every
+         // verdict is weighed, out of the way of his clicks.
+         toRead: (limit, except) =>
+-            askAWorkerOfItsOwn<SoundTracksAccount[]>(
++            databaseWorkerClient.request<SoundTracksAccount[]>(
+                 'DB_SOUND_TRACKS_TO_READ',
+                 { limit, except }
+             ),

@@ -79,6 +79,42 @@ describe('buildFullscreenEpisodePanelSeasons', () => {
         ).toHaveLength(1);
     });
 
+    it('names each episode as the series sheet does, under both names of the series', () => {
+        const named = (id: number, title?: string, flat = false) => ({
+            ...episode(id, 1, id),
+            title,
+            ...(flat ? { seasonUnknown: true } : {}),
+        });
+        const [season] = buildFullscreenEpisodePanelSeasons({
+            episodesBySeason: {
+                '1': [
+                    // The provider's name, then the one shown (TMDB's).
+                    named(1, 'FR - Money Heist - S01E01 - Le plan'),
+                    named(2, 'La casa de papel - S01E02'),
+                    named(3, '  Le braquage '),
+                    named(4),
+                    // Another season's code says what « E05 » does not.
+                    named(5, 'S01E05 - Extra', true),
+                ],
+            },
+            currentEpisodeId: 1,
+            seriesTitle: 'La casa de papel',
+            seriesProviderName: 'FR - Money Heist',
+        });
+
+        expect(season.episodes.map(({ name }) => name)).toEqual([
+            'Le plan',
+            '',
+            'Le braquage',
+            '',
+            'S01E05 - Extra',
+        ]);
+        // What the pick carries to the player stays the provider's title.
+        expect(season.episodes[0].title).toBe(
+            'FR - Money Heist - S01E01 - Le plan'
+        );
+    });
+
     it('marks no row when nothing plays, so the tab falls back to the first season', () => {
         const seasons = buildFullscreenEpisodePanelSeasons({
             episodesBySeason: { '1': [episode(11, 1, 1)] },

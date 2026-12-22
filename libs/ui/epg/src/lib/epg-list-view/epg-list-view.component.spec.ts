@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, NEVER, of } from 'rxjs';
 import { EpgListViewComponent } from './epg-list-view.component';
 import { EpgListRow } from './epg-list-view.utils';
 
@@ -55,9 +55,9 @@ describe('EpgListViewComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         get: (key: string) => of(key),
                     },
                 },
@@ -86,6 +86,40 @@ describe('EpgListViewComponent', () => {
         expect(component.emptyStateReason()).toBe('none');
     });
 
+    // 3R-BANDE-GUIDE-MOT-TIMELINE-EN-DUR-F4: an M3U channel without a guide
+    // wrote an English word, hard-coded, under its name.
+    it('names the guide in the app’s language when the host names no source', () => {
+        setInputs({ channelName: 'Infos 1' });
+        fixture.detectChanges();
+        const label = () =>
+            fixture.nativeElement.querySelector('.src').textContent.trim();
+        expect(label()).toBe('EPG.GUIDE.TITLE');
+
+        setInputs({ sourceLabel: 'Stalker' });
+        fixture.detectChanges();
+        expect(label()).toBe('Stalker');
+    });
+
+    // C531 A (A2): as in the ribbon, the ring goes to what is on the screen.
+    it('rings the live row, unless an archive plays', () => {
+        const live = programAt(-1, 120, 'Now');
+        const ringed = () =>
+            fixture.nativeElement.querySelector(
+                'app-epg-list-view-row.watched[data-when="now"]'
+            ) !== null;
+        setInputs({ programs: [live] });
+        fixture.detectChanges();
+        expect(ringed()).toBe(true);
+
+        setInputs({ activeProgram: programAt(-240, 60, 'Earlier') });
+        fixture.detectChanges();
+        expect(ringed()).toBe(false);
+
+        setInputs({ activeProgram: live });
+        fixture.detectChanges();
+        expect(ringed()).toBe(true);
+    });
+
     it('shows the loading state regardless of programmes', () => {
         setInputs({ programs: [programAt(0, 60)], loading: true });
         expect(component.renderState()).toBe('loading');
@@ -101,11 +135,6 @@ describe('EpgListViewComponent', () => {
         expect(component.renderState()).toBe('provider-no-epg');
     });
 
-    it('reports empty-day when programmes exist but not for the viewed day', () => {
-        setInputs({ programs: [programAt(3 * 1440, 60)] });
-        expect(component.renderState()).toBe('empty-day');
-    });
-
     it('honours a controlled non-today selectedDate', () => {
         const future = programAt(3 * 1440, 60);
         setInputs({
@@ -115,7 +144,7 @@ describe('EpgListViewComponent', () => {
         expect(component.renderState()).toBe('list');
     });
 
-    it('follows a programmatic selectedDate change from the host', () => {
+    it('reports empty-day for a day without programmes, and follows a programmatic selectedDate change from the host', () => {
         const future = programAt(3 * 1440, 60);
         setInputs({ programs: [future] });
         expect(component.renderState()).toBe('empty-day');
@@ -349,9 +378,9 @@ describe('EpgListViewComponent toolbar action slot', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         get: (key: string) => of(key),
                     },
                 },

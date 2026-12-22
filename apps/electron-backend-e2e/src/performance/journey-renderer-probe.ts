@@ -62,8 +62,8 @@ export const JOURNEY_PLAYBACK_START_SELECTOR =
 /** The HTML5 player's video element inside the web player view. */
 export const JOURNEY_PLAYBACK_VIDEO_SELECTOR = 'app-web-player-view video';
 /**
- * The bar tab of an account's section (Movies, Series, Live TV): J2 chooses
- * the Xtream portal in the bar's switcher, then clicks the tab of its first
+ * The bar tab of an account's section (Movies, Series, Live TV): J2 makes
+ * the Xtream portal active on « Comptes », then clicks the tab of its first
  * section. The dashboard no longer has a sources rail (Hugo, 17 Nov 2026 at
  * 21:13: « dans accueil ne jamais montre les sources recement »), and since
  * S2-6 (cfb651429, C167 b, 29 Nov 2026) Sources with an account is the
@@ -169,6 +169,12 @@ export interface JourneyRendererProbeOptions {
     /** Absent: no idle window. Needs `settle`, which it follows. */
     readonly idle?: JourneyRendererProbeIdleOptions;
     readonly journey: string;
+    /**
+     * Diagnosis only (`withJourneyDiagnosis`): also observe the
+     * `long-animation-frame` entries. Absent: no such observer, and the state
+     * has no `longAnimationFrames`.
+     */
+    readonly longAnimationFrames?: boolean;
     /** Absent: the journey ends when `cardSelector` becomes visible. */
     readonly media?: JourneyRendererProbeMediaOptions;
     /** Moments after the first card to stamp; absent: none. */
@@ -232,6 +238,58 @@ export interface JourneyRendererProbeLateShift {
     readonly value: number;
 }
 
+/**
+ * A script over 5 ms inside a long animation frame. The source is the
+ * script's entry point (the listener or callback), not the slow function it
+ * calls; a worker's script is never attributed.
+ */
+export interface JourneyRendererProbeFrameScript {
+    readonly durationMs: number;
+    /** Style and layout the script forced while it ran (thrashing). */
+    readonly forcedStyleAndLayoutMs: number;
+    /** `BUTTON.onclick`, `Window.requestAnimationFrame`, `Response.json.then`… */
+    readonly invoker: string;
+    /** `event-listener`, `user-callback`, `resolve-promise`, `module-script`… */
+    readonly invokerType: string;
+    /** Synchronous pauses (alert, synchronous XHR). */
+    readonly pauseMs: number;
+    readonly sinceFrameStartMs: number;
+    /** -1 when unknown. */
+    readonly sourceCharPosition: number;
+    readonly sourceFile: string;
+    readonly sourceFunctionName: string;
+}
+
+/** A `long-animation-frame` entry (over 50 ms) inside the journey's window. */
+export interface JourneyRendererProbeLongAnimationFrame {
+    /** Time it would block input: each task over 50 ms, minus 50 ms. */
+    readonly blockingDurationMs: number;
+    readonly durationMs: number;
+    /** The frame's first UI event since the journey's start; null without. */
+    readonly firstUIEventSinceStartMs: number | null;
+    /** rAF callbacks, observers, style and layout; 0 when it did not render. */
+    readonly renderMs: number;
+    readonly scriptCount: number;
+    /** Its scripts over 5 ms, longest first, at most 5. */
+    readonly scripts: readonly JourneyRendererProbeFrameScript[];
+    /** Entry start minus the journey start (navigation start for J1). */
+    readonly sinceStartMs: number;
+    readonly styleAndLayoutMs: number;
+    /** Before the rendering: tasks and their scripts. */
+    readonly workMs: number;
+}
+
+export interface JourneyRendererProbeLongAnimationFrames {
+    /** Every frame counted, like `counters.longTasks`; `frames` keeps 20. */
+    count: number;
+    readonly frames: JourneyRendererProbeLongAnimationFrame[];
+    /**
+     * False when the renderer does not support the entry type: nothing was
+     * observed, which never means "no long frame".
+     */
+    observed: boolean;
+}
+
 export interface JourneyRendererProbeState {
     readonly capabilities: {
         changeDetectionTicks:
@@ -275,6 +333,11 @@ export interface JourneyRendererProbeState {
     };
     readonly invalidReasons: string[];
     readonly journey: string;
+    /**
+     * Diagnosis only, with `options.longAnimationFrames`; absent otherwise.
+     * Never a counter: what made a frame long, script by script.
+     */
+    readonly longAnimationFrames?: JourneyRendererProbeLongAnimationFrames;
     readonly longTaskDurationsMs: number[];
     /** Media-terminated journeys only; null otherwise. */
     readonly media: {
@@ -414,6 +477,15 @@ export function journeyRendererProbeScript(
         },
         invalidReasons: [],
         journey: options.journey,
+        ...(options.longAnimationFrames === true
+            ? {
+                  longAnimationFrames: {
+                      count: 0,
+                      frames: [],
+                      observed: false,
+                  },
+              }
+            : {}),
         longTaskDurationsMs: [],
         media: mediaOptions === null ? null : { element: null, phases: {} },
         navigation: null,
@@ -535,6 +607,89 @@ export function journeyRendererProbeScript(
             state.longTaskDurationsMs.push(entry.duration);
         }
     };
+    type FrameScript = PerformanceEntry & {
+        forcedStyleAndLayoutDuration?: number;
+        invoker?: string;
+        invokerType?: string;
+        pauseDuration?: number;
+        sourceCharPosition?: number;
+        sourceFunctionName?: string;
+        sourceURL?: string;
+    };
+    type AnimationFrame = PerformanceEntry & {
+        blockingDuration?: number;
+        firstUIEventTimestamp?: number;
+        renderStart?: number;
+        scripts?: readonly FrameScript[];
+        styleAndLayoutStart?: number;
+    };
+    const tenth = (ms: number): number => Math.round(ms * 10) / 10;
+    // The file name finds a chunk of the build; the whole URL would carry
+    // the machine's paths into the evidence.
+    const fileOf = (url: string): string => url.slice(url.lastIndexOf('/') + 1);
+    // The frame timings as the LoAF article splits them: work before the
+    // rendering, the rendering, and its style and layout.
+    const describeFrame = (
+        entry: PerformanceEntry
+    ): JourneyRendererProbeLongAnimationFrame => {
+        const frame = entry as AnimationFrame;
+        const endMs = frame.startTime + frame.duration;
+        const renderStart = frame.renderStart ?? 0;
+        const styleAndLayoutStart = frame.styleAndLayoutStart ?? 0;
+        const firstUIEvent = frame.firstUIEventTimestamp ?? 0;
+        const journeyStartMs =
+            (state.start?.epochMs ?? performance.timeOrigin) -
+            performance.timeOrigin;
+        const scripts = [...(frame.scripts ?? [])];
+        return {
+            blockingDurationMs: tenth(frame.blockingDuration ?? 0),
+            durationMs: tenth(frame.duration),
+            firstUIEventSinceStartMs:
+                firstUIEvent > 0 ? tenth(firstUIEvent - journeyStartMs) : null,
+            renderMs: tenth(renderStart > 0 ? endMs - renderStart : 0),
+            scriptCount: scripts.length,
+            scripts: scripts
+                .sort((a, b) => b.duration - a.duration)
+                .slice(0, 5)
+                .map((script) => ({
+                    durationMs: tenth(script.duration),
+                    forcedStyleAndLayoutMs: tenth(
+                        script.forcedStyleAndLayoutDuration ?? 0
+                    ),
+                    invoker: script.invoker ?? '',
+                    invokerType: script.invokerType ?? '',
+                    pauseMs: tenth(script.pauseDuration ?? 0),
+                    sinceFrameStartMs: tenth(
+                        script.startTime - frame.startTime
+                    ),
+                    sourceCharPosition: script.sourceCharPosition ?? -1,
+                    sourceFile: fileOf(script.sourceURL ?? ''),
+                    sourceFunctionName: script.sourceFunctionName ?? '',
+                })),
+            sinceStartMs: tenth(frame.startTime - journeyStartMs),
+            styleAndLayoutMs: tenth(
+                styleAndLayoutStart > 0 ? endMs - styleAndLayoutStart : 0
+            ),
+            workMs: tenth(
+                renderStart > 0 ? renderStart - frame.startTime : frame.duration
+            ),
+        };
+    };
+    // The same window as the long tasks: a frame counts when it overlaps it.
+    const acceptLongAnimationFrames = (
+        entries: readonly PerformanceEntry[],
+        untilEpochMs: number
+    ): void => {
+        const frames = state.longAnimationFrames;
+        if (frames === undefined) return;
+        for (const entry of entries) {
+            if (!overlapsWindow(entry, untilEpochMs)) continue;
+            frames.count += 1;
+            if (frames.frames.length < 20) {
+                frames.frames.push(describeFrame(entry));
+            }
+        }
+    };
     // Entries delivered between the terminal batch and the post-paint
     // cutoff wait here so the cutoff applies to them as well.
     const pendingLayoutShifts: PerformanceEntry[] = [];
@@ -584,6 +739,28 @@ export function journeyRendererProbeScript(
     );
     state.capabilities.layoutShift = layoutShiftObserver !== null;
     state.capabilities.longTask = longTaskObserver !== null;
+    // Diagnosis only. Chromium only warns when asked for a type it does not
+    // support, so the type is checked first: `observed` stays false rather
+    // than reading as "no long frame".
+    const pendingLongAnimationFrames: PerformanceEntry[] = [];
+    const supportedEntryTypes = (
+        target['PerformanceObserver'] as
+            { supportedEntryTypes?: readonly string[] } | undefined
+    )?.supportedEntryTypes;
+    const longAnimationFrameObserver =
+        state.longAnimationFrames !== undefined &&
+        supportedEntryTypes?.includes('long-animation-frame') === true
+            ? observe(
+                  'long-animation-frame',
+                  acceptLongAnimationFrames,
+                  pendingLongAnimationFrames,
+                  null
+              )
+            : null;
+    if (state.longAnimationFrames !== undefined) {
+        state.longAnimationFrames.observed =
+            longAnimationFrameObserver !== null;
+    }
 
     const endSettle = (status: 'cap' | 'quiet', untilEpochMs: number) => {
         if (layoutShiftObserver) {
@@ -746,6 +923,16 @@ export function journeyRendererProbeScript(
                 countUntilEpochMs
             );
             longTaskObserver.disconnect();
+        }
+        if (longAnimationFrameObserver) {
+            acceptLongAnimationFrames(
+                [
+                    ...pendingLongAnimationFrames,
+                    ...longAnimationFrameObserver.takeRecords(),
+                ],
+                countUntilEpochMs
+            );
+            longAnimationFrameObserver.disconnect();
         }
         state.firstCardPaintEpochMs = untilEpochMs;
         state.final = true;
@@ -1108,6 +1295,38 @@ export function createPlaybackJourneyProbeOptions(): JourneyRendererProbeOptions
         },
         stateKey: JOURNEY_PLAYBACK_PROBE_STATE_KEY,
     };
+}
+
+/**
+ * Diagnosis only, off by default (3O-LOAF-SONDE-DIAGNOSTIC-OUI-F4, Hugo,
+ * 12 Dec 2026): with `AURORA_JOURNEY_LOAF=1` the probe of J1,
+ * `launch-large`, J2 and J3 also observes the long animation frames, and each
+ * record says which listener and which forced layout made a frame long
+ * (`evidence.longAnimationFrames`). The observer is renderer work of its own,
+ * so such a run is never a baseline; its frames are never a counter.
+ */
+export const JOURNEY_LONG_ANIMATION_FRAMES_ENV = 'AURORA_JOURNEY_LOAF';
+
+let longAnimationFramesWarned = false;
+
+export function withJourneyDiagnosis(
+    options: JourneyRendererProbeOptions,
+    env: Readonly<Record<string, string | undefined>> = process.env
+): JourneyRendererProbeOptions {
+    const raw = env[JOURNEY_LONG_ANIMATION_FRAMES_ENV];
+    if (raw === undefined || raw === '') return options;
+    if (raw !== '1') {
+        throw new Error(
+            `${JOURNEY_LONG_ANIMATION_FRAMES_ENV} must be 1 or unset, not ${raw}`
+        );
+    }
+    if (!longAnimationFramesWarned) {
+        longAnimationFramesWarned = true;
+        console.warn(
+            `${JOURNEY_LONG_ANIMATION_FRAMES_ENV}=1: long animation frames observed (diagnosis, never a baseline)`
+        );
+    }
+    return { ...options, longAnimationFrames: true };
 }
 
 /**

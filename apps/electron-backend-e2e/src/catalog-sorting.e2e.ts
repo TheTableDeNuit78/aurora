@@ -26,79 +26,20 @@ import {
     getXtreamDateValue,
     getXtreamTitle,
 } from './portal-mock-fixtures';
+import {
+    closeDesktopMini,
+    expectChannelPicture,
+    routePlayableStreams,
+} from './playable-stream-fixture';
 
 test.describe('Electron Catalog Sorting', () => {
-    test('sorts Xtream live channels by server order and name, with persistence after revisit', async ({
+    // One launch for the account's sorts: Films and Séries, then Direct, whose
+    // channel plays, last. Each keeps its own sort.
+    test('sorts Xtream VOD and series, then live channels, and keeps each chosen sort after a revisit', async ({
         dataDir,
         request,
     }) => {
-        await resetMockServers(request, ['xtream']);
-        const fixture = await fetchXtreamLiveFixture(
-            request,
-            xtreamCredentials
-        );
-        const expectedServerOrder = fixture.items
-            .map((item) => getXtreamTitle(item))
-            .filter((title, index, titles) => titles.indexOf(title) === index)
-            .slice(0, 5);
-        const expectedAscending = fixture.items
-            .map((item) => getXtreamTitle(item))
-            .filter((title, index, titles) => titles.indexOf(title) === index)
-            .sort(collator.compare)
-            .slice(0, 5);
-        const expectedDescending = fixture.items
-            .map((item) => getXtreamTitle(item))
-            .filter((title, index, titles) => titles.indexOf(title) === index)
-            .sort(collator.compare)
-            .reverse()
-            .slice(0, 5);
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            await addXtreamPortal(app.mainWindow);
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-            await openWorkspaceSection(app.mainWindow, 'Live TV');
-            await clickCategoryByNameExact(
-                app.mainWindow,
-                fixture.categoryName
-            );
-            await expectVisibleTileTitles(app.mainWindow, expectedServerOrder);
-            await playFirstLiveTile(app.mainWindow);
-
-            await expectVisibleChannelTitles(
-                app.mainWindow,
-                expectedServerOrder
-            );
-
-            await setLiveSortMode(app.mainWindow, 'Name A-Z');
-            await expectVisibleChannelTitles(app.mainWindow, expectedAscending);
-
-            await setLiveSortMode(app.mainWindow, 'Name Z-A');
-            await expectVisibleChannelTitles(
-                app.mainWindow,
-                expectedDescending
-            );
-
-            await setLiveSortMode(app.mainWindow, 'Name A-Z');
-            await openWorkspaceSection(app.mainWindow, 'Movies');
-            await openWorkspaceSection(app.mainWindow, 'Live TV');
-            await clickCategoryByNameExact(
-                app.mainWindow,
-                fixture.categoryName
-            );
-            // One sort for the tiles and the list (C64 A), kept.
-            await expectVisibleTileTitles(app.mainWindow, expectedAscending);
-            await playFirstLiveTile(app.mainWindow);
-            await expectVisibleChannelTitles(app.mainWindow, expectedAscending);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('sorts Xtream VOD and series content, and keeps the chosen sort after revisiting the section', async ({
-        dataDir,
-        request,
-    }) => {
+        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
         const vodFixture = await fetchXtreamVodFixture(
             request,
@@ -135,90 +76,138 @@ test.describe('Electron Catalog Sorting', () => {
             .map((item) => getXtreamTitle(item))
             .sort(collator.compare)
             .slice(0, visibleComparisonSize);
+        const liveFixture = await fetchXtreamLiveFixture(
+            request,
+            xtreamCredentials
+        );
+        const expectedServerOrder = liveFixture.items
+            .map((item) => getXtreamTitle(item))
+            .filter((title, index, titles) => titles.indexOf(title) === index)
+            .slice(0, 5);
+        const expectedAscending = liveFixture.items
+            .map((item) => getXtreamTitle(item))
+            .filter((title, index, titles) => titles.indexOf(title) === index)
+            .sort(collator.compare)
+            .slice(0, 5);
+        const expectedDescending = liveFixture.items
+            .map((item) => getXtreamTitle(item))
+            .filter((title, index, titles) => titles.indexOf(title) === index)
+            .sort(collator.compare)
+            .reverse()
+            .slice(0, 5);
         const app = await launchElectronApp(dataDir);
 
         try {
+            await routePlayableStreams(app.mainWindow);
             await addXtreamPortal(app.mainWindow);
             await waitForXtreamWorkspaceReady(app.mainWindow);
 
-            await openWorkspaceSection(app.mainWindow, 'Movies');
-            await clickCategoryByNameExact(
-                app.mainWindow,
-                vodFixture.categoryName
-            );
-            await expectVisibleGridTitles(app.mainWindow, expectedVodDateDesc);
+            await test.step('VOD and series content', async () => {
+                await openWorkspaceSection(app.mainWindow, 'Movies');
+                await clickCategoryByNameExact(
+                    app.mainWindow,
+                    vodFixture.categoryName
+                );
+                await expectVisibleGridTitles(
+                    app.mainWindow,
+                    expectedVodDateDesc
+                );
 
-            await setContentSortMode(
-                app.mainWindow,
-                'Date Added (Oldest First)'
-            );
-            await expectVisibleGridTitles(app.mainWindow, expectedVodDateAsc);
+                await setContentSortMode(
+                    app.mainWindow,
+                    'Date Added (Oldest First)'
+                );
+                await expectVisibleGridTitles(
+                    app.mainWindow,
+                    expectedVodDateAsc
+                );
 
-            await setContentSortMode(app.mainWindow, 'Name A-Z');
-            await expectVisibleGridTitles(app.mainWindow, expectedVodNameAsc);
+                await setContentSortMode(app.mainWindow, 'Name A-Z');
+                await expectVisibleGridTitles(
+                    app.mainWindow,
+                    expectedVodNameAsc
+                );
 
-            await setContentSortMode(app.mainWindow, 'Name Z-A');
-            await expectVisibleGridTitles(app.mainWindow, expectedVodNameDesc);
+                await setContentSortMode(app.mainWindow, 'Name Z-A');
+                await expectVisibleGridTitles(
+                    app.mainWindow,
+                    expectedVodNameDesc
+                );
 
-            await openWorkspaceSection(app.mainWindow, 'Series');
-            await clickCategoryByNameExact(
-                app.mainWindow,
-                seriesFixture.categoryName
-            );
-            await setContentSortMode(app.mainWindow, 'Name A-Z');
-            await expectVisibleGridTitles(
-                app.mainWindow,
-                expectedSeriesNameAsc
-            );
+                await openWorkspaceSection(app.mainWindow, 'Series');
+                await clickCategoryByNameExact(
+                    app.mainWindow,
+                    seriesFixture.categoryName
+                );
+                await setContentSortMode(app.mainWindow, 'Name A-Z');
+                await expectVisibleGridTitles(
+                    app.mainWindow,
+                    expectedSeriesNameAsc
+                );
 
-            await openWorkspaceSection(app.mainWindow, 'Live TV');
-            await openWorkspaceSection(app.mainWindow, 'Series');
-            await clickCategoryByNameExact(
-                app.mainWindow,
-                seriesFixture.categoryName
-            );
-            await expectVisibleGridTitles(
-                app.mainWindow,
-                expectedSeriesNameAsc
-            );
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
+                await openWorkspaceSection(app.mainWindow, 'Live TV');
+                await openWorkspaceSection(app.mainWindow, 'Series');
+                await clickCategoryByNameExact(
+                    app.mainWindow,
+                    seriesFixture.categoryName
+                );
+                await expectVisibleGridTitles(
+                    app.mainWindow,
+                    expectedSeriesNameAsc
+                );
+            });
 
-    test('offers Stalker movies no refinement once Affiner left, and no local catalog sorting', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['stalker']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
+            await test.step('live channels by server order and name', async () => {
+                await openWorkspaceSection(app.mainWindow, 'Live TV');
+                await clickCategoryByNameExact(
+                    app.mainWindow,
+                    liveFixture.categoryName
+                );
+                await expectVisibleTileTitles(
+                    app.mainWindow,
+                    expectedServerOrder
+                );
+                await playFirstLiveTile(app.mainWindow);
 
-        try {
-            await addStalkerPortal(page);
-            await waitForStalkerCatalog(page);
+                await expectVisibleChannelTitles(
+                    app.mainWindow,
+                    expectedServerOrder
+                );
 
-            // C170 a (Hugo, 28 Nov 2026 at 21:44): « Masquer les films vus »
-            // left with Affiner. Stalker sorts nothing locally and has no
-            // watch status: its header has no list, and nothing to refine.
-            await expect(page.locator('.category-title').first()).toBeVisible();
-            for (const gone of [
-                '.refine-action',
-                '[data-test-id="catalog-header-controls"]',
-                '[data-test-id="catalog-sort-select"]',
-                '[data-test-id="catalog-watch-select"]',
-                '[data-test-id="catalog-hide-watched"]',
-            ]) {
-                await expect(page.locator(gone)).toHaveCount(0);
-            }
-            await expect(
-                page.getByRole('button', { name: 'Sort channels' })
-            ).toHaveCount(0);
-            await expect(page.getByRole('menuitemcheckbox')).toHaveCount(0);
+                await setLiveSortMode(app.mainWindow, 'Name A-Z');
+                await expectVisibleChannelTitles(
+                    app.mainWindow,
+                    expectedAscending
+                );
 
-            await openWorkspaceSection(page, 'Series');
-            await expectPathname(page, /\/series$/);
-            await expect(page.locator('.refine-action')).toHaveCount(0);
+                await setLiveSortMode(app.mainWindow, 'Name Z-A');
+                await expectVisibleChannelTitles(
+                    app.mainWindow,
+                    expectedDescending
+                );
+
+                await setLiveSortMode(app.mainWindow, 'Name A-Z');
+                await expectChannelPicture(app.mainWindow);
+                await openWorkspaceSection(app.mainWindow, 'Movies');
+                // The channel goes on in the mini (4b-1): closed, Direct comes
+                // back with its tiles.
+                await closeDesktopMini(app.mainWindow);
+                await openWorkspaceSection(app.mainWindow, 'Live TV');
+                await clickCategoryByNameExact(
+                    app.mainWindow,
+                    liveFixture.categoryName
+                );
+                // One sort for the tiles and the list (C64 A), kept.
+                await expectVisibleTileTitles(
+                    app.mainWindow,
+                    expectedAscending
+                );
+                await playFirstLiveTile(app.mainWindow);
+                await expectVisibleChannelTitles(
+                    app.mainWindow,
+                    expectedAscending
+                );
+            });
         } finally {
             await closeElectronApp(app);
         }
@@ -293,10 +282,11 @@ test.describe('Electron Catalog Sorting', () => {
         }
     });
 
-    test('appends Stalker VOD and series portal pages on scroll and restores the spot after a detail round trip', async ({
+    test('Stalker movies and series offer no refinement and no local sorting, append portal pages on scroll and restore the spot after a detail round trip', async ({
         dataDir,
         request,
     }) => {
+        test.setTimeout(120_000);
         await resetMockServers(request, ['stalker']);
         const vodFixture = await fetchStalkerCategoryFixture(request, 'vod');
         const seriesFixture = await fetchStalkerCategoryFixture(
@@ -304,49 +294,64 @@ test.describe('Electron Catalog Sorting', () => {
             'series'
         );
         const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
 
         try {
-            await addStalkerPortal(app.mainWindow);
-            await waitForStalkerCatalog(app.mainWindow);
+            await addStalkerPortal(page);
+            await waitForStalkerCatalog(page);
 
-            await openWorkspaceSection(app.mainWindow, 'Movies');
-            await clickCategoryByVisibleName(
-                app.mainWindow,
-                vodFixture.categoryName
-            );
-            await expectCatalogGridReady(app.mainWindow);
-            await expectNoCatalogPaginator(app.mainWindow);
-            const vodSearchTitle = await firstVisibleGridTitle(app.mainWindow);
+            // C170 a (Hugo, 28 Nov 2026 at 21:44): « Masquer les films vus »
+            // left with Affiner. Stalker sorts nothing locally and has no
+            // watch status: its header has no list, and nothing to refine.
+            await expect(page.locator('.category-title').first()).toBeVisible();
+            for (const gone of [
+                '.refine-action',
+                '[data-test-id="catalog-header-controls"]',
+                '[data-test-id="catalog-sort-select"]',
+                '[data-test-id="catalog-watch-select"]',
+                '[data-test-id="catalog-hide-watched"]',
+            ]) {
+                await expect(page.locator(gone)).toHaveCount(0);
+            }
+            await expect(
+                page.getByRole('button', { name: 'Sort channels' })
+            ).toHaveCount(0);
+            await expect(page.getByRole('menuitemcheckbox')).toHaveCount(0);
 
-            await expectStalkerCatalogAppendsOnScroll(app.mainWindow, {
+            await openWorkspaceSection(page, 'Movies');
+            await clickCategoryByVisibleName(page, vodFixture.categoryName);
+            await expectCatalogGridReady(page);
+            await expectNoCatalogPaginator(page);
+            const vodSearchTitle = await firstVisibleGridTitle(page);
+
+            await expectStalkerCatalogAppendsOnScroll(page, {
                 categoryId: vodFixture.categoryId,
                 type: 'vod',
             });
-            await expectStalkerCatalogSearchResetsToFirstPage(app.mainWindow, {
+            await expectStalkerCatalogSearchResetsToFirstPage(page, {
                 categoryId: vodFixture.categoryId,
                 title: vodSearchTitle,
                 type: 'vod',
             });
-            await clearCatalogSearch(app.mainWindow);
+            await clearCatalogSearch(page);
             await expectDetailRoundTripRestoresScroll(
-                app.mainWindow,
+                page,
                 undefined,
                 vodFixture.totalItems
             );
 
-            await openWorkspaceSection(app.mainWindow, 'Series');
-            await clickCategoryByVisibleName(
-                app.mainWindow,
-                seriesFixture.categoryName
-            );
-            await expectCatalogGridReady(app.mainWindow);
-            await expectNoCatalogPaginator(app.mainWindow);
-            await expectStalkerCatalogAppendsOnScroll(app.mainWindow, {
+            await openWorkspaceSection(page, 'Series');
+            await expectPathname(page, /\/series$/);
+            await expect(page.locator('.refine-action')).toHaveCount(0);
+            await clickCategoryByVisibleName(page, seriesFixture.categoryName);
+            await expectCatalogGridReady(page);
+            await expectNoCatalogPaginator(page);
+            await expectStalkerCatalogAppendsOnScroll(page, {
                 categoryId: seriesFixture.categoryId,
                 type: 'series',
             });
             await expectDetailRoundTripRestoresScroll(
-                app.mainWindow,
+                page,
                 undefined,
                 seriesFixture.totalItems
             );
@@ -505,22 +510,34 @@ function catalogCardCount(page: Page): Promise<number> {
 }
 
 /**
+ * How tall the list is. Xtream's Films and Series keep in the page only the
+ * rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3): their cards do not
+ * count the titles loaded, their height does.
+ */
+function catalogListHeight(page: Page): Promise<number> {
+    return catalogGrid(page).evaluate(
+        (element: HTMLElement) => element.scrollHeight
+    );
+}
+
+/**
  * Scrolls the catalog grid to its bottom and expects the infinite-scroll
- * window to append more cards. Returns the grown card count.
+ * window to append more titles: the list grows by a row at least, more than
+ * the wheel at its foot. Returns its grown height.
  */
 async function expectCatalogGrowsOnScroll(page: Page): Promise<number> {
     const grid = catalogGrid(page);
 
     await expect(grid).toBeVisible({ timeout: 20000 });
-    const countBefore = await catalogCardCount(page);
+    const heightBefore = await catalogListHeight(page);
     await grid.evaluate((element: HTMLElement) => {
         element.scrollTo({ top: element.scrollHeight });
     });
     await expect
-        .poll(() => catalogCardCount(page), { timeout: 20000 })
-        .toBeGreaterThan(countBefore);
+        .poll(() => catalogListHeight(page), { timeout: 20000 })
+        .toBeGreaterThan(heightBefore + 100);
 
-    return catalogCardCount(page);
+    return catalogListHeight(page);
 }
 
 /** The category's item total, as the catalog header's subtitle states it. */
@@ -539,7 +556,7 @@ async function catalogTotalItems(page: Page): Promise<number> {
  * mock's 40 items) can already be complete after its first scroll: then every
  * item must be rendered and there is nothing left to append. `expectedTotal`,
  * the size the portal itself reports, keeps the app's own subtitle honest (it
- * drops to the loaded count when an append stalls). Returns the card count.
+ * drops to the loaded count when an append stalls). Returns the list's height.
  */
 async function scrollCatalogToEnd(
     page: Page,
@@ -560,7 +577,7 @@ async function scrollCatalogToEnd(
     await grid.evaluate((element: HTMLElement) => {
         element.scrollTo({ top: element.scrollHeight });
     });
-    return countBefore;
+    return catalogListHeight(page);
 }
 
 /**
@@ -573,7 +590,7 @@ async function expectDetailRoundTripRestoresScroll(
     detailPathname?: RegExp,
     expectedTotal?: number
 ): Promise<void> {
-    const grownCount = await scrollCatalogToEnd(page, expectedTotal);
+    const grownHeight = await scrollCatalogToEnd(page, expectedTotal);
     await expect.poll(() => getCatalogGridScrollTop(page)).toBeGreaterThan(100);
 
     // The last card is already in view at the bottom — clicking it does not
@@ -588,9 +605,11 @@ async function expectDetailRoundTripRestoresScroll(
 
     await expectCatalogGridReady(page);
     await expectCatalogPageQuery(page, null);
+    // As many titles as before: with a page of them less, the list would be
+    // a third shorter. Rows not drawn again yet count for a guess.
     await expect
-        .poll(() => catalogCardCount(page), { timeout: 20000 })
-        .toBeGreaterThanOrEqual(grownCount);
+        .poll(() => catalogListHeight(page), { timeout: 20000 })
+        .toBeGreaterThanOrEqual(grownHeight * 0.9);
     await expect
         .poll(() => getCatalogGridScrollTop(page), { timeout: 20000 })
         .toBeGreaterThan(100);

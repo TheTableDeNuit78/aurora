@@ -1,28 +1,23 @@
 import type { Playlist } from '@iptvnator/shared/interfaces';
-import type { PlaylistDocumentStore } from '../playlist-storage-backend';
+import type { BrowserPlaylistStore } from '../playlist-storage-backend';
+import { memoryPlaylistStore } from './memory-playlist-store.test-helpers';
 import { SourceCleanupQueue } from './source-cleanup-queue';
 
 describe('durable local source cleanup', () => {
     const prefix = 'profile-a:source-cleanup:';
     let rows: Map<string, Playlist>;
-    let local: PlaylistDocumentStore;
+    let local: BrowserPlaylistStore;
     let cleanup: jest.Mock;
     beforeEach(() => {
         localStorage.clear();
         rows = new Map(['a', 'b'].map((id) => [id, { _id: id } as Playlist]));
         cleanup = jest.fn().mockResolvedValue(undefined);
-        local = {
-            dbGetAppPlaylist: jest.fn(async (id) => rows.get(id) ?? null),
-            dbGetAppPlaylists: jest.fn(async () => [...rows.values()]),
+        local = memoryPlaylistStore(rows, {
             dbDeletePlaylist: jest.fn(async (id) => {
                 rows.delete(id);
                 return { success: true };
             }),
-            dbDeleteAllPlaylists: jest.fn(async () => {
-                rows.clear();
-                return { success: true };
-            }),
-        } as unknown as PlaylistDocumentStore;
+        });
     });
     afterEach(() => {
         jest.restoreAllMocks();
@@ -44,16 +39,6 @@ describe('durable local source cleanup', () => {
         await queue.retry();
         expect(rows.get('a')?.title).toBe('Reused ID');
     });
-
-    function enableConditionalDeletion() {
-        local.dbPruneAppPlaylist = jest.fn(async (id, revision, mark) => {
-            const row = rows.get(id);
-            if (!row || row.sourceSyncRevision !== revision) return false;
-            mark();
-            rows.delete(id);
-            return true;
-        });
-    }
 
     it('keeps a deletion fenced until the owner finishes, then skips a sibling retry', async () => {
         localStorage.setItem(`${prefix}a`, JSON.stringify(['"old"']));
@@ -115,7 +100,6 @@ describe('durable local source cleanup', () => {
             sourceSyncRevision: '"new"',
             favorites: ['private'],
         } as Playlist);
-        enableConditionalDeletion();
         const queue = new SourceCleanupQueue(local, [cleanup], prefix);
         expect(await queue.prune('a', '"old"')).toBe(false);
         expect(rows.get('a')?.favorites).toEqual(['private']);
@@ -124,7 +108,6 @@ describe('durable local source cleanup', () => {
     });
 
     it('blocks another context from reusing the ID until conditional cleanup completes', async () => {
-        enableConditionalDeletion();
         const queue = new SourceCleanupQueue(local, [cleanup], prefix);
         const sibling = new SourceCleanupQueue(local, [], prefix);
         cleanup.mockImplementation(async () => {
@@ -139,7 +122,6 @@ describe('durable local source cleanup', () => {
 
     it('recovers a conditional deletion after failed hooks without deleting a newer row', async () => {
         rows.set('a', { _id: 'a', sourceSyncRevision: '"old"' } as Playlist);
-        enableConditionalDeletion();
         cleanup.mockRejectedValueOnce(new Error('settings write failed'));
         const queue = new SourceCleanupQueue(local, [cleanup], prefix);
         await expect(queue.prune('a', '"old"')).rejects.toThrow(

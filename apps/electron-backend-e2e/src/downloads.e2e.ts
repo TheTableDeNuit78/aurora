@@ -174,29 +174,7 @@ async function waitForDatabaseReady(page: Page): Promise<void> {
 }
 
 test.describe('Electron Downloads', () => {
-    test('@downloads @electron shows the add-a-playlist empty state when no sources exist', async ({
-        dataDir,
-    }) => {
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            await waitForDatabaseReady(app.mainWindow);
-            await openDownloadsPage(app.mainWindow);
-
-            await expect(
-                app.mainWindow.locator('.downloads__header h1')
-            ).toHaveText('Downloads');
-            // First launch runs the IndexedDB→SQLite playlist migration before
-            // the playlists query resolves, so allow extra time here.
-            await expect(
-                app.mainWindow.getByText('Add a playlist to start downloading')
-            ).toBeVisible({ timeout: 20000 });
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('@downloads @electron completes a download end-to-end and manages it from the downloads page', async ({
+    test('@downloads @electron completes a download end-to-end and manages it from the downloads page, then deletes retained failed partials when removing one item or clearing finished downloads', async ({
         dataDir,
         request,
     }) => {
@@ -208,6 +186,7 @@ test.describe('Electron Downloads', () => {
                 resourcePath: '/media/e2e-movie.mp4',
             }
         );
+        const truncatedServer = await createTruncatedDownloadServer();
         const app = await launchElectronApp(dataDir);
 
         try {
@@ -431,13 +410,163 @@ test.describe('Electron Downloads', () => {
                     )
                 )
                 .toBe(0);
+
+            // Failed downloads keep their partials until they are removed
+            // (once its own test, « deletes retained failed partials when
+            // removing one item or clearing finished downloads »): the same
+            // account, its list empty again, from « En cours » and a folder of
+            // their own.
+            await openDownloadsActive(app.mainWindow);
+            const partialDir = join(dataDir, 'e2e-partial-cleanup');
+            mkdirSync(partialDir, { recursive: true });
+            await app.electronApp.evaluate(({ dialog }, folder) => {
+                dialog.showOpenDialog = async () =>
+                    ({
+                        canceled: false,
+                        filePaths: [folder],
+                    }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
+            }, partialDir);
+            await app.mainWindow
+                .getByRole('button', { name: 'Change Folder' })
+                .click();
+            await expect(
+                app.mainWindow.getByTestId('downloads-folder')
+            ).toContainText('e2e-partial-cleanup');
+
+            const removeId = await startDownload(app.mainWindow, {
+                playlistId,
+                xtreamId: 9501,
+                contentType: 'vod',
+                title: 'Remove Retained Partial',
+                url: truncatedServer.url,
+                downloadFolder: partialDir,
+            });
+            const clearId = await startDownload(app.mainWindow, {
+                playlistId,
+                xtreamId: 9502,
+                contentType: 'vod',
+                title: 'Clear Retained Partial',
+                url: truncatedServer.url,
+                downloadFolder: partialDir,
+            });
+
+            for (const id of [removeId, clearId]) {
+                await expect
+                    .poll(
+                        () =>
+                            app.mainWindow.evaluate(
+                                async (downloadId) =>
+                                    (
+                                        await window.electron?.downloadsGet?.(
+                                            downloadId
+                                        )
+                                    )?.status ?? null,
+                                id
+                            ),
+                        { timeout: 30000 }
+                    )
+                    .toBe('failed');
+            }
+
+            const failedRows = await app.mainWindow.evaluate(
+                async (ids) =>
+                    Promise.all(
+                        ids.map((id) => window.electron?.downloadsGet?.(id))
+                    ),
+                [removeId, clearId]
+            );
+            const partialPaths = failedRows.map((row) => {
+                expect(row?.filePath).toEqual(expect.any(String));
+                expect(row?.bytesDownloaded).toBe(
+                    truncatedServer.payload.length
+                );
+                expect(row?.totalBytes).toBe(truncatedServer.totalBytes);
+                return `${row?.filePath}.part`;
+            });
+            for (const partialPath of partialPaths) {
+                expect(existsSync(partialPath)).toBe(true);
+                expect(statSync(partialPath).size).toBe(
+                    truncatedServer.payload.length
+                );
+            }
+
+            const removeItem = app.mainWindow.getByTestId(
+                `download-queue-item-${removeId}`
+            );
+            await expect(removeItem).toBeVisible();
+            // T15: a failed row keeps its bin on the row, like the old
+            // Aurora's « Supprimer de la liste ».
+            await removeItem
+                .getByRole('button', {
+                    name: 'Remove Remove Retained Partial from manager',
+                })
+                .click();
+            await expect(
+                app.mainWindow.getByRole('heading', {
+                    name: 'Remove partial download?',
+                })
+            ).toBeVisible();
+            await app.mainWindow
+                .getByRole('button', {
+                    name: 'Remove from manager',
+                    exact: true,
+                })
+                .click();
+            await expect(removeItem).toHaveCount(0);
+            await expect
+                .poll(() =>
+                    app.mainWindow.evaluate(
+                        async (id) =>
+                            (await window.electron?.downloadsGet?.(id)) ?? null,
+                        removeId
+                    )
+                )
+                .toBeNull();
+            expect(existsSync(partialPaths[0])).toBe(false);
+            expect(existsSync(partialPaths[1])).toBe(true);
+
+            await app.mainWindow
+                .getByTestId('downloads-clear-finished')
+                .click();
+            // C214 a: « Effacer les échoués » only takes what failed.
+            await expect(
+                app.mainWindow.getByRole('heading', {
+                    name: 'Clear failed downloads?',
+                })
+            ).toBeVisible();
+            await app.mainWindow
+                .getByRole('dialog', {
+                    name: 'Clear failed downloads?',
+                })
+                .getByRole('button', {
+                    name: 'Clear failed',
+                    exact: true,
+                })
+                .click();
+            await expect(
+                app.mainWindow.getByTestId(`download-queue-item-${clearId}`)
+            ).toHaveCount(0);
+            await expect
+                .poll(() =>
+                    app.mainWindow.evaluate(
+                        async (id) =>
+                            (await window.electron?.downloadsGet?.(id)) ?? null,
+                        clearId
+                    )
+                )
+                .toBeNull();
+            expect(existsSync(partialPaths[1])).toBe(false);
+            await expect(
+                app.mainWindow.getByText('No downloads yet')
+            ).toBeVisible();
         } finally {
             await closeElectronApp(app);
             await fileServer.close();
+            await truncatedServer.close();
         }
     });
 
-    test('@downloads @electron keeps global and scoped libraries truthful while filters, search, grouping, and scrolling stay functional', async ({
+    test('@downloads @electron keeps global and scoped libraries truthful while filters, search, grouping, and scrolling stay functional, then pauses a download, retains the partial, and resumes it with an HTTP Range request', async ({
         dataDir,
         request,
     }) => {
@@ -449,6 +578,7 @@ test.describe('Electron Downloads', () => {
         // Keep one real transfer alive while route scope changes prove that
         // the shell badge remains global.
         const activeServer = await createThrottledRangeServer(5000);
+        const rangeServer = await createThrottledRangeServer();
         const app = await launchElectronApp(dataDir);
 
         try {
@@ -599,6 +729,10 @@ test.describe('Electron Downloads', () => {
                 `/workspace/xtreams/${sourceA}/downloads`
             );
             await expect(globalBadge).toHaveText('1');
+            // C225 a: an account's Downloads has no side column, as the bar's.
+            await expect(
+                app.mainWindow.locator('app-workspace-shell-context-sidebar')
+            ).toHaveCount(0);
             // « En cours »: the running film alone, no finished file.
             await chooseDownloadsTab(app.mainWindow, 'active');
             await expect(activeItem).toBeVisible();
@@ -884,14 +1018,108 @@ test.describe('Electron Downloads', () => {
             expect(scroll.outerScrollTop).toBe(0);
             expect(headerAfter?.y).toBe(headerBefore?.y);
             expect(filtersAfter?.y).toBe(filtersBefore?.y);
+
+            // A pause keeps the partial, the resume asks for the rest (once
+            // its own test, « pauses a download, retains the partial, and
+            // resumes it with an HTTP Range request »): « Alpha Active Movie »,
+            // paused, leaves the runtime free (one download at a time), and
+            // this file goes to a folder of its own.
+            await chooseDownloadsTab(app.mainWindow, 'active');
+            const pauseDir = join(dataDir, 'e2e-pause-downloads');
+            mkdirSync(pauseDir, { recursive: true });
+            await app.electronApp.evaluate(({ dialog }, folder) => {
+                dialog.showOpenDialog = async () =>
+                    ({
+                        canceled: false,
+                        filePaths: [folder],
+                    }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
+            }, pauseDir);
+            await app.mainWindow
+                .getByRole('button', { name: 'Change Folder' })
+                .click();
+            await expect(
+                app.mainWindow.getByTestId('downloads-folder')
+            ).toContainText('e2e-pause-downloads');
+
+            const startResult = await app.mainWindow.evaluate(
+                async ({ url, folder, sourceId }) =>
+                    window.electron?.downloadsStart?.({
+                        playlistId: sourceId,
+                        xtreamId: 7373,
+                        contentType: 'vod',
+                        title: 'E2E Pause Movie',
+                        url,
+                        downloadFolder: folder,
+                    }),
+                {
+                    url: rangeServer.url,
+                    folder: pauseDir,
+                    sourceId: sourceA,
+                }
+            );
+            expect(startResult?.error ?? null).toBeNull();
+            expect(startResult?.id).toEqual(expect.any(Number));
+
+            const item = app.mainWindow.getByTestId(
+                `download-queue-item-${startResult?.id}`
+            );
+            await expect(item).toBeVisible({ timeout: 20000 });
+            await expect(item.locator('.download-queue__status')).toContainText(
+                'Downloading',
+                { timeout: 20000 }
+            );
+
+            // Pause mid-transfer: the row flips to Paused and only a .part
+            // file exists on disk (final file absent, progress retained).
+            await item
+                .getByRole('button', { name: 'Pause E2E Pause Movie' })
+                .click();
+            await expect(item.locator('.download-queue__status')).toContainText(
+                'Paused',
+                { timeout: 20000 }
+            );
+            const pausedFiles = readdirSync(pauseDir);
+            expect(pausedFiles).toEqual(['E2E Pause Movie.mp4.part']);
+            const pausedBytes = statSync(
+                join(pauseDir, 'E2E Pause Movie.mp4.part')
+            ).size;
+            expect(pausedBytes).toBeGreaterThan(0);
+            expect(pausedBytes).toBeLessThan(rangeServer.payload.length);
+
+            // Resume: the runtime must continue via Range/If-Range instead of
+            // restarting, and the assembled file must match the payload.
+            await item
+                .getByRole('button', { name: 'Resume E2E Pause Movie' })
+                .click();
+            // Finished, it leaves « En cours » for « Sur le disque » (C205 b).
+            await expect(item).toHaveCount(0, { timeout: 30000 });
+            await chooseDownloadsTab(app.mainWindow, 'disk');
+            await expect(
+                app.mainWindow.getByTestId(
+                    `download-library-movie-${startResult?.id}`
+                )
+            ).toBeVisible();
+
+            const resumeRequest = rangeServer.requests.find(
+                (entry) => entry.range
+            );
+            expect(resumeRequest?.range).toMatch(/^bytes=\d+-$/);
+            expect(resumeRequest?.ifRange).toBe(RANGE_SERVER_ETAG);
+
+            expect(readdirSync(pauseDir)).toEqual(['E2E Pause Movie.mp4']);
+            const finalFile = readFileSync(
+                join(pauseDir, 'E2E Pause Movie.mp4')
+            );
+            expect(finalFile.equals(rangeServer.payload)).toBe(true);
         } finally {
             await closeElectronApp(app);
             await activeServer.close();
+            await rangeServer.close();
             await fileServer.close();
         }
     });
 
-    test('@downloads @stalker @electron shows only downloaded non-contiguous series episodes offline', async ({
+    test('@downloads @stalker @electron shows the add-a-playlist empty state before any source, then only downloaded non-contiguous series episodes offline', async ({
         dataDir,
         request,
     }) => {
@@ -913,6 +1141,21 @@ test.describe('Electron Downloads', () => {
         const app = await launchElectronApp(dataDir);
 
         try {
+            // The page before any source, on a cold profile (once its own
+            // test, « shows the add-a-playlist empty state when no sources
+            // exist »): this test starts from no source too.
+            await waitForDatabaseReady(app.mainWindow);
+            await openDownloadsPage(app.mainWindow);
+
+            await expect(
+                app.mainWindow.locator('.downloads__header h1')
+            ).toHaveText('Downloads');
+            // First launch runs the IndexedDB→SQLite playlist migration before
+            // the playlists query resolves, so allow extra time here.
+            await expect(
+                app.mainWindow.getByText('Add a playlist to start downloading')
+            ).toBeVisible({ timeout: 20000 });
+
             await addStalkerPortal(app.mainWindow, {
                 name: 'Stalker Download Source',
             });
@@ -1000,288 +1243,6 @@ test.describe('Electron Downloads', () => {
         } finally {
             await closeElectronApp(app);
             await fileServer.close();
-        }
-    });
-
-    test('@downloads @electron deletes retained failed partials when removing one item or clearing finished downloads', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const truncatedServer = await createTruncatedDownloadServer();
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            await addXtreamPortal(app.mainWindow, {
-                name: 'Partial Cleanup Portal',
-                username: 'user1',
-                password: 'pass1',
-            });
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-            await openDownloadsPage(app.mainWindow);
-
-            const downloadsDir = join(dataDir, 'e2e-partial-cleanup');
-            mkdirSync(downloadsDir, { recursive: true });
-            await app.electronApp.evaluate(({ dialog }, folder) => {
-                dialog.showOpenDialog = async () =>
-                    ({
-                        canceled: false,
-                        filePaths: [folder],
-                    }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
-            }, downloadsDir);
-            await app.mainWindow
-                .getByRole('button', { name: 'Change Folder' })
-                .click();
-            await expect(
-                app.mainWindow.getByTestId('downloads-folder')
-            ).toContainText('e2e-partial-cleanup');
-
-            const playlistId = await getPlaylistId(
-                app.mainWindow,
-                'Partial Cleanup Portal'
-            );
-            const removeId = await startDownload(app.mainWindow, {
-                playlistId,
-                xtreamId: 9501,
-                contentType: 'vod',
-                title: 'Remove Retained Partial',
-                url: truncatedServer.url,
-                downloadFolder: downloadsDir,
-            });
-            const clearId = await startDownload(app.mainWindow, {
-                playlistId,
-                xtreamId: 9502,
-                contentType: 'vod',
-                title: 'Clear Retained Partial',
-                url: truncatedServer.url,
-                downloadFolder: downloadsDir,
-            });
-
-            for (const id of [removeId, clearId]) {
-                await expect
-                    .poll(
-                        () =>
-                            app.mainWindow.evaluate(
-                                async (downloadId) =>
-                                    (
-                                        await window.electron?.downloadsGet?.(
-                                            downloadId
-                                        )
-                                    )?.status ?? null,
-                                id
-                            ),
-                        { timeout: 30000 }
-                    )
-                    .toBe('failed');
-            }
-
-            const failedRows = await app.mainWindow.evaluate(
-                async (ids) =>
-                    Promise.all(
-                        ids.map((id) => window.electron?.downloadsGet?.(id))
-                    ),
-                [removeId, clearId]
-            );
-            const partialPaths = failedRows.map((row) => {
-                expect(row?.filePath).toEqual(expect.any(String));
-                expect(row?.bytesDownloaded).toBe(
-                    truncatedServer.payload.length
-                );
-                expect(row?.totalBytes).toBe(truncatedServer.totalBytes);
-                return `${row?.filePath}.part`;
-            });
-            for (const partialPath of partialPaths) {
-                expect(existsSync(partialPath)).toBe(true);
-                expect(statSync(partialPath).size).toBe(
-                    truncatedServer.payload.length
-                );
-            }
-
-            const removeItem = app.mainWindow.getByTestId(
-                `download-queue-item-${removeId}`
-            );
-            await expect(removeItem).toBeVisible();
-            // T15: a failed row keeps its bin on the row, like the old
-            // Aurora's « Supprimer de la liste ».
-            await removeItem
-                .getByRole('button', {
-                    name: 'Remove Remove Retained Partial from manager',
-                })
-                .click();
-            await expect(
-                app.mainWindow.getByRole('heading', {
-                    name: 'Remove partial download?',
-                })
-            ).toBeVisible();
-            await app.mainWindow
-                .getByRole('button', {
-                    name: 'Remove from manager',
-                    exact: true,
-                })
-                .click();
-            await expect(removeItem).toHaveCount(0);
-            await expect
-                .poll(() =>
-                    app.mainWindow.evaluate(
-                        async (id) =>
-                            (await window.electron?.downloadsGet?.(id)) ?? null,
-                        removeId
-                    )
-                )
-                .toBeNull();
-            expect(existsSync(partialPaths[0])).toBe(false);
-            expect(existsSync(partialPaths[1])).toBe(true);
-
-            await app.mainWindow
-                .getByTestId('downloads-clear-finished')
-                .click();
-            // C214 a: « Effacer les échoués » only takes what failed.
-            await expect(
-                app.mainWindow.getByRole('heading', {
-                    name: 'Clear failed downloads?',
-                })
-            ).toBeVisible();
-            await app.mainWindow
-                .getByRole('dialog', {
-                    name: 'Clear failed downloads?',
-                })
-                .getByRole('button', {
-                    name: 'Clear failed',
-                    exact: true,
-                })
-                .click();
-            await expect(
-                app.mainWindow.getByTestId(`download-queue-item-${clearId}`)
-            ).toHaveCount(0);
-            await expect
-                .poll(() =>
-                    app.mainWindow.evaluate(
-                        async (id) =>
-                            (await window.electron?.downloadsGet?.(id)) ?? null,
-                        clearId
-                    )
-                )
-                .toBeNull();
-            expect(existsSync(partialPaths[1])).toBe(false);
-            await expect(
-                app.mainWindow.getByText('No downloads yet')
-            ).toBeVisible();
-        } finally {
-            await closeElectronApp(app);
-            await truncatedServer.close();
-        }
-    });
-
-    test('@downloads @electron pauses a download, retains the partial, and resumes it with an HTTP Range request', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const rangeServer = await createThrottledRangeServer();
-        const app = await launchElectronApp(dataDir);
-
-        try {
-            await addXtreamPortal(app.mainWindow, {
-                name: 'Pause Portal',
-                username: 'user1',
-                password: 'pass1',
-            });
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-            await openDownloadsPage(app.mainWindow);
-
-            const downloadsDir = join(dataDir, 'e2e-pause-downloads');
-            mkdirSync(downloadsDir, { recursive: true });
-            await app.electronApp.evaluate(({ dialog }, folder) => {
-                dialog.showOpenDialog = async () =>
-                    ({
-                        canceled: false,
-                        filePaths: [folder],
-                    }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
-            }, downloadsDir);
-            await app.mainWindow
-                .getByRole('button', { name: 'Change Folder' })
-                .click();
-            await expect(
-                app.mainWindow.getByTestId('downloads-folder')
-            ).toContainText('e2e-pause-downloads');
-
-            const playlistId = await getPlaylistId(
-                app.mainWindow,
-                'Pause Portal'
-            );
-            const startResult = await app.mainWindow.evaluate(
-                async ({ url, folder, sourceId }) =>
-                    window.electron?.downloadsStart?.({
-                        playlistId: sourceId,
-                        xtreamId: 7373,
-                        contentType: 'vod',
-                        title: 'E2E Pause Movie',
-                        url,
-                        downloadFolder: folder,
-                    }),
-                {
-                    url: rangeServer.url,
-                    folder: downloadsDir,
-                    sourceId: playlistId,
-                }
-            );
-            expect(startResult?.error ?? null).toBeNull();
-            expect(startResult?.id).toEqual(expect.any(Number));
-
-            const item = app.mainWindow.getByTestId(
-                `download-queue-item-${startResult?.id}`
-            );
-            await expect(item).toBeVisible({ timeout: 20000 });
-            await expect(item.locator('.download-queue__status')).toContainText(
-                'Downloading',
-                { timeout: 20000 }
-            );
-
-            // Pause mid-transfer: the row flips to Paused and only a .part
-            // file exists on disk (final file absent, progress retained).
-            await item
-                .getByRole('button', { name: 'Pause E2E Pause Movie' })
-                .click();
-            await expect(item.locator('.download-queue__status')).toContainText(
-                'Paused',
-                { timeout: 20000 }
-            );
-            const pausedFiles = readdirSync(downloadsDir);
-            expect(pausedFiles).toEqual(['E2E Pause Movie.mp4.part']);
-            const pausedBytes = statSync(
-                join(downloadsDir, 'E2E Pause Movie.mp4.part')
-            ).size;
-            expect(pausedBytes).toBeGreaterThan(0);
-            expect(pausedBytes).toBeLessThan(rangeServer.payload.length);
-
-            // Resume: the runtime must continue via Range/If-Range instead of
-            // restarting, and the assembled file must match the payload.
-            await item
-                .getByRole('button', { name: 'Resume E2E Pause Movie' })
-                .click();
-            // Finished, it leaves « En cours » for « Sur le disque » (C205 b).
-            await expect(item).toHaveCount(0, { timeout: 30000 });
-            await chooseDownloadsTab(app.mainWindow, 'disk');
-            await expect(
-                app.mainWindow.getByTestId(
-                    `download-library-movie-${startResult?.id}`
-                )
-            ).toBeVisible();
-
-            const resumeRequest = rangeServer.requests.find(
-                (entry) => entry.range
-            );
-            expect(resumeRequest?.range).toMatch(/^bytes=\d+-$/);
-            expect(resumeRequest?.ifRange).toBe(RANGE_SERVER_ETAG);
-
-            expect(readdirSync(downloadsDir)).toEqual(['E2E Pause Movie.mp4']);
-            const finalFile = readFileSync(
-                join(downloadsDir, 'E2E Pause Movie.mp4')
-            );
-            expect(finalFile.equals(rangeServer.payload)).toBe(true);
-        } finally {
-            await closeElectronApp(app);
-            await rangeServer.close();
         }
     });
 });

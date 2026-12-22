@@ -20,10 +20,9 @@ import type {
 // Idea 34 (CHOISIES.md:161-164): the old player's corner button
 // (`PlayerHost.tsx:3265-3272`, « Chaîne précédente (⌫) »), shown on live
 // playback once there is a channel to go back to — here with its name.
-function createFakeController(streamStats: boolean) {
+function createFakeController() {
     const capabilities: WritableSignal<PlayerControlsCapabilities> = signal({
         ...DEFAULT_PLAYER_CAPABILITIES,
-        streamStats,
     });
     const state: WritableSignal<PlayerControlsState> = signal({
         ...createEmptyControlsState(),
@@ -43,14 +42,12 @@ function createFakeController(streamStats: boolean) {
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
     } as jest.Mocked<PlayerControlsCommands>;
     const controller: PlayerController = {
         capabilities,
         state,
         commands,
-        streamStats: { sample: () => null },
     };
     return { controller, capabilities, state };
 }
@@ -69,9 +66,7 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
     const corner = (): HTMLElement | null =>
         fixture.nativeElement.querySelector('.player-controls__corner');
 
-    async function render(
-        options: { streamStats?: boolean; provided?: boolean } = {}
-    ): Promise<void> {
+    async function render(options: { provided?: boolean } = {}): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
             providers:
@@ -91,7 +86,7 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
 
         surface = document.createElement('div');
         document.body.appendChild(surface);
-        fake = createFakeController(options.streamStats ?? true);
+        fake = createFakeController();
         fixture = TestBed.createComponent(PlayerControlsComponent);
         fixture.componentRef.setInput('controller', fake.controller);
         fixture.componentRef.setInput('playerSurface', surface);
@@ -117,11 +112,12 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
         expect(button?.getAttribute('aria-label')).toBe(
             'Chaîne précédente : TF1 HD (⌫)'
         );
-        // Before the stream info, in the same corner.
+        // Alone in the corner: the title keeps clear of one button.
+        expect(corner()?.children).toHaveLength(1);
         expect(corner()?.firstElementChild).toBe(button);
         expect(
             corner()?.classList.contains('player-controls__corner--wide')
-        ).toBe(true);
+        ).toBe(false);
 
         button?.click();
         expect(goBack).toHaveBeenCalledTimes(1);
@@ -139,10 +135,7 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
         fixture.detectChanges();
 
         expect(recallButton()).toBeNull();
-        expect(query('player-controls-stream-info-button')).not.toBeNull();
-        expect(
-            corner()?.classList.contains('player-controls__corner--wide')
-        ).toBe(false);
+        expect(corner()).toBeNull();
     });
 
     it('shows nothing on a film or an episode', async () => {
@@ -157,19 +150,46 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
         await render({ provided: false });
 
         expect(recallButton()).toBeNull();
-        expect(query('player-controls-stream-info-button')).not.toBeNull();
+        expect(corner()).toBeNull();
     });
 
-    it('keeps its corner and scrim on an engine without stream info', async () => {
-        await render({ streamStats: false });
+    it('brings the corner and its scrim, and takes them with it', async () => {
+        await render();
 
         expect(recallButton()).not.toBeNull();
-        expect(query('player-controls-stream-info-button')).toBeNull();
         expect(query('player-controls-top-scrim')).not.toBeNull();
 
         previousName.set(null);
         fixture.detectChanges();
         expect(corner()).toBeNull();
         expect(query('player-controls-top-scrim')).toBeNull();
+    });
+
+    // 3R-ENLEVER-INFOS-DU-FLUX-F4: the info button was in every corner, so its
+    // scrim was always there. The phone's top row (‹, the title, the lock),
+    // drawn by the host, still needs one when the corner is empty.
+    it('leaves the phone a scrim for its top row, shown with the controls', async () => {
+        await render();
+        const phoneRow = (): HTMLElement | null =>
+            fixture.nativeElement.querySelector(
+                '.player-controls__top-scrim--phone-row'
+            );
+        const scrims = () =>
+            fixture.nativeElement.querySelectorAll(
+                '.player-controls__top-scrim'
+            );
+        const visible = 'player-controls__top-scrim--visible';
+        expect(phoneRow()).toBeNull();
+        expect(scrims()).toHaveLength(1);
+
+        previousName.set(null);
+        fixture.detectChanges();
+        // One scrim, never two: they would darken the picture twice.
+        expect(scrims()).toHaveLength(1);
+        expect(phoneRow()?.classList.contains(visible)).toBe(true);
+
+        fixture.componentInstance['visibility'].hide();
+        fixture.detectChanges();
+        expect(phoneRow()?.classList.contains(visible)).toBe(false);
     });
 });

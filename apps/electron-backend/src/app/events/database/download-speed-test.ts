@@ -1,9 +1,11 @@
+import { redactSensitiveData } from '@iptvnator/shared/logging';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Readable } from 'node:stream';
 import * as schema from '../../database/schema';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 import { resolveStoredDownloadHeaders } from './download-request-headers';
 import type { DownloadsDatabase } from './download-task';
+import { latestCatalogueFilm } from './speed-test-catalogue';
 
 /** At most 40 MB per test: enough for a steady rate on a fast line. */
 export const SPEED_TEST_MAX_BYTES = 40 * 1024 * 1024;
@@ -34,6 +36,8 @@ export interface SpeedTestLimits {
     maxMs?: number;
     sampleMs?: number;
     now?: () => number;
+    /** Cuts the read: what came so far is the measure. */
+    signal?: AbortSignal;
 }
 
 export async function measureDownloadSpeed(
@@ -44,10 +48,14 @@ export async function measureDownloadSpeed(
         maxMs = SPEED_TEST_MAX_MS,
         sampleMs = SPEED_TEST_SAMPLE_MS,
         now = Date.now,
+        signal,
     }: SpeedTestLimits = {}
 ): Promise<SpeedTestMeasure> {
     const controller = new AbortController();
     const deadline = setTimeout(() => controller.abort(), maxMs);
+    const cut = () => controller.abort();
+    if (signal?.aborted) cut();
+    signal?.addEventListener('abort', cut, { once: true });
     const started = now();
     const samples: number[] = [];
     let bytes = 0;
@@ -92,6 +100,7 @@ export async function measureDownloadSpeed(
         if (bytes === 0) throw error;
     } finally {
         clearTimeout(deadline);
+        signal?.removeEventListener('abort', cut);
         controller.abort();
         body?.destroy();
     }
@@ -138,35 +147,76 @@ export async function latestTestableDownload(
 }
 
 export type SpeedTestOutcome =
-    | ({ ok: true } & SpeedTestMeasure)
+    /** `url`: what was read, for « Compte plein » to know it for ours. */
+    | ({ ok: true; url: string } & SpeedTestMeasure)
     | { ok: false; reason: 'nothing-to-test' | 'failed' };
 
-let running: Promise<SpeedTestOutcome> | null = null;
+/** What a test reads once this source finished no download. */
+export interface SpeedTestScope {
+    /**
+     * « Santé des serveurs » (4-19): the newest film of the account's own
+     * catalogue, as the old Aurora read one of it. Left out, as the
+     * downloads' page asks: « nothing to test ».
+     */
+    readonly orCatalogue?: boolean;
+}
+
+interface RunningTest {
+    readonly key: string;
+    readonly outcome: Promise<SpeedTestOutcome>;
+    readonly controller: AbortController;
+}
+
+let running: RunningTest | null = null;
+
+/** `DOWNLOADS_SPEED_TEST_CANCEL`: he left the page, the place is freed. */
+export function cancelSpeedTest(): void {
+    running?.controller.abort();
+}
 
 /**
  * The `DOWNLOADS_SPEED_TEST` request: one test at a time — a second click
- * while one runs gets the same result instead of a second connection.
+ * while one runs gets the same result instead of a second connection; a test
+ * of another source waits for it, and never takes its result for its own.
  */
 export function speedTestRequest(
     getDb: () => Promise<DownloadsDatabase>,
     playlistId?: string,
-    measure: typeof measureDownloadSpeed = measureDownloadSpeed
+    measure: typeof measureDownloadSpeed = measureDownloadSpeed,
+    { orCatalogue = false }: SpeedTestScope = {}
 ): Promise<SpeedTestOutcome> {
-    running ??= (async (): Promise<SpeedTestOutcome> => {
+    const key = `${orCatalogue ? 'catalogue' : 'downloads'}\n${playlistId ?? ''}`;
+    if (running?.key === key) return running.outcome;
+    const before = running?.outcome;
+    const controller = new AbortController();
+    const outcome = (async (): Promise<SpeedTestOutcome> => {
+        await before;
         try {
-            const target = await latestTestableDownload(
-                await getDb(),
-                playlistId
-            );
+            const db = await getDb();
+            const target =
+                (await latestTestableDownload(db, playlistId)) ??
+                (orCatalogue && playlistId
+                    ? await latestCatalogueFilm(db, playlistId)
+                    : null);
             if (!target) return { ok: false, reason: 'nothing-to-test' };
-            const measured = await measure(target.url, target.headers);
-            return { ok: true, ...measured };
+            if (controller.signal.aborted) {
+                return { ok: false, reason: 'failed' };
+            }
+            const measured = await measure(target.url, target.headers, {
+                signal: controller.signal,
+            });
+            return { ok: true, url: target.url, ...measured };
         } catch (error) {
-            console.warn('[Downloads] Speed test failed:', error);
+            // The address holds the account: never logged raw.
+            console.warn(
+                '[Downloads] Speed test failed:',
+                redactSensitiveData(error)
+            );
             return { ok: false, reason: 'failed' };
         } finally {
-            running = null;
+            if (running?.key === key) running = null;
         }
     })();
-    return running;
+    running = { key, outcome, controller };
+    return outcome;
 }

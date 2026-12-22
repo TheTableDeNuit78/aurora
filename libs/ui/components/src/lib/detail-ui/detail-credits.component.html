@@ -1,18 +1,23 @@
 <!-- The old sheet's « Réalisation : <nom> », then « Avec : <a>, <b>, … »
      (fiche-film.md:372-373); IPTVnator's « and more » still leads to the
-     Cast & crew row. -->
+     Cast & crew row. The translated line is cut around its names, so its
+     words (« Réalisation : ») take their own grey on a phone, wherever a
+     language puts them (3R-TEL-FICHE-FILM-F5). -->
 @if (directors().length) {
-    <p class="credits__line" data-test-id="detail-credits-director">
-        {{
-            'PORTALS.DETAIL.CREDITS_DIRECTION'
-                | translate: { names: directorNames() }
-        }}
-    </p>
+    @let direction =
+        (
+            'PORTALS.DETAIL.CREDITS_DIRECTION' | translate: { names: NAMES }
+        ).split(NAMES);
+    <!-- prettier-ignore -->
+    <p class="credits__line" data-test-id="detail-credits-director"><span class="credits__label">{{ direction[0] }}</span>{{ directorNames() }}<span class="credits__label">{{ direction[1] }}</span></p>
 }
 @if (cast().length) {
-    <p class="credits__line" data-test-id="detail-credits-cast">
-        {{ 'PORTALS.DETAIL.CREDITS_CAST' | translate: { names: leadCast() } }}
-        @if (hasMore()) {
+    @let starring =
+        ('PORTALS.DETAIL.CREDITS_CAST' | translate: { names: NAMES }).split(
+            NAMES
+        );
+    <!-- prettier-ignore -->
+    <p class="credits__line" data-test-id="detail-credits-cast"><span class="credits__label">{{ starring[0] }}</span>{{ leadCast() }}<span class="credits__label">{{ starring[1] }}</span>&ngsp;@if (hasMore()) {
             <button
                 type="button"
                 class="credits__more"

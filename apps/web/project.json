@@ -6,7 +6,8 @@
     "sourceRoot": "apps/web/src",
     "cli": {
         "cache": {
-            "enabled": false
+            "enabled": true,
+            "environment": "all"
         }
     },
     "tags": ["scope:app", "domain:web", "type:app"],
@@ -22,7 +23,6 @@
                 },
                 "tsConfig": "apps/web/tsconfig.app.json",
                 "inlineStyleLanguage": "scss",
-                "serviceWorker": "ngsw-config.json",
                 "assets": [
                     "apps/web/src/favicon.ico",
                     "apps/web/src/assets",
@@ -35,19 +35,14 @@
                 ],
                 "styles": [
                     "apps/web/src/styles.scss",
-                    "apps/web/src/m3-theme.scss",
-                    "./node_modules/video.js/dist/video-js.css"
+                    "apps/web/src/m3-theme.scss"
                 ],
                 "allowedCommonJsDependencies": [
                     "qrcode",
                     "iptv-playlist-parser",
                     "mpegts.js",
-                    "videojs-contrib-quality-levels",
-                    "videojs-quality-selector-hls",
                     "global/window",
                     "global/document",
-                    "@videojs/xhr",
-                    "videojs-vtt.js",
                     "mux.js/lib/tools/parse-sidx",
                     "mux.js/lib/utils/clock",
                     "keycode",
@@ -122,7 +117,6 @@
                     ]
                 },
                 "development": {
-                    "serviceWorker": false,
                     "optimization": false,
                     "extractLicenses": false,
                     "sourceMap": true,
@@ -135,7 +129,6 @@
                 },
                 "electron-performance": {
                     "baseHref": "./",
-                    "serviceWorker": false,
                     "optimization": {
                         "scripts": true,
                         "styles": {
@@ -156,7 +149,6 @@
                 },
                 "electron-e2e": {
                     "baseHref": "./",
-                    "serviceWorker": false,
                     "optimization": false,
                     "extractLicenses": false,
                     "sourceMap": true,
@@ -169,12 +161,6 @@
                 }
             }
         },
-        "build-pwa": {
-            "executor": "nx:run-commands",
-            "options": {
-                "command": "pnpm nx run web:build:pwa"
-            }
-        },
         "build-hosted": {
             "executor": "nx:run-commands",
             "dependsOn": ["^build"],
@@ -182,6 +168,16 @@
             "outputs": ["{workspaceRoot}/dist/apps/hosted-pwa"],
             "options": {
                 "command": "pnpm nx run web:build:pwa --outputPath=dist/apps/hosted-pwa --excludeTaskDependencies --skip-nx-cache"
+            }
+        },
+        "hosted-from-build": {
+            "executor": "nx:run-commands",
+            "dependsOn": ["build"],
+            "cache": false,
+            "outputs": ["{workspaceRoot}/dist/apps/hosted-pwa"],
+            "options": {
+                "command": "node tools/packaging/hosted-pwa-from-web.mjs",
+                "cwd": "{workspaceRoot}"
             }
         },
         "build-e2e": {
@@ -202,7 +198,8 @@
             "executor": "@angular/build:dev-server",
             "defaultConfiguration": "development",
             "options": {
-                "proxyConfig": "apps/web/proxy.conf.json"
+                "proxyConfig": "apps/web/proxy.conf.json",
+                "prebundle": false
             },
             "configurations": {
                 "production": {
@@ -213,6 +210,12 @@
                 },
                 "development": {
                     "buildTarget": "web:build:development"
+                },
+                "e2e": {
+                    "buildTarget": "web:build:development",
+                    "hmr": false,
+                    "liveReload": false,
+                    "watch": false
                 }
             },
             "readyWhen": {
@@ -238,6 +241,11 @@
         },
         "test": {
             "executor": "nx:run-commands",
+            "inputs": [
+                "default",
+                "^default",
+                "{workspaceRoot}/docs/architecture/**/*"
+            ],
             "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
             "options": {
                 "command": [

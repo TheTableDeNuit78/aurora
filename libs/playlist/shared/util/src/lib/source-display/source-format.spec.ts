@@ -4,7 +4,6 @@ import {
     SourceFormatContext,
     sourceMetaParts,
     sourceStatusTag,
-    sourceTypeLabel,
 } from './source-format';
 
 const NOW = new Date(2026, 9, 12, 12, 0).getTime();
@@ -81,24 +80,35 @@ describe('sourceMetaParts', () => {
         updateDate: new Date(2026, 9, 8, 3, 0).getTime(),
     };
 
-    it('lists type, channels, added, updated and URL in that order', () => {
+    it('lists channels, URL and update in that order', () => {
         const parts = sourceMetaParts(m3u, context());
         expect(parts.map((part) => part.kind)).toEqual([
-            'type',
             'channels',
-            'added',
-            'updated',
             'url',
+            'updated',
         ]);
-        expect(parts[0].text).toBe('M3U');
-        expect(parts[1].text).toBe(
+        expect(parts[0].text).toBe(
             'HOME.PLAYLISTS.CHANNELS_COUNT {"count":"16,805"}'
         );
-        expect(parts[4].text).toBe('https://cdn.tv/…/list.m3u');
+        expect(parts[1].text).toBe('https://cdn.tv/…/list.m3u');
+        expect(parts[2].text).toBe(
+            'WORKSPACE.SOURCES.ROW.UPDATED {"date":"Oct 8, 03:00 AM"}'
+        );
+    });
+
+    it('dates a list never refreshed by its import', () => {
+        const parts = sourceMetaParts(
+            { ...m3u, updateDate: undefined },
+            context()
+        );
+        expect(parts[2]).toEqual({
+            kind: 'updated',
+            text: 'WORKSPACE.SOURCES.ROW.UPDATED {"date":"Sep 30, 12:00 AM"}',
+        });
     });
 
     it('counts a single channel in the singular', () => {
-        expect(sourceMetaParts({ ...m3u, count: 1 }, context())[1].text).toBe(
+        expect(sourceMetaParts({ ...m3u, count: 1 }, context())[0].text).toBe(
             'WORKSPACE.SOURCES.ROW.CHANNELS_ONE {"count":"1"}'
         );
     });
@@ -108,9 +118,7 @@ describe('sourceMetaParts', () => {
             { title: 'x', count: 0, importDate: '' },
             context()
         );
-        expect(parts).toEqual([
-            { kind: 'type', text: 'WORKSPACE.SOURCES.ROW.TYPE_M3U_FILE' },
-        ]);
+        expect(parts).toEqual([]);
     });
 
     it('shows no channel count for Xtream and Stalker', () => {
@@ -125,27 +133,7 @@ describe('sourceMetaParts', () => {
             },
             context()
         );
-        expect(parts.map((part) => part.kind)).toEqual(['type', 'url']);
-        expect(parts[0].text).toBe('Xtream');
-    });
-
-    it('keeps type, channels and updated in the compact row', () => {
-        expect(
-            sourceMetaParts(m3u, context(), true).map((part) => part.kind)
-        ).toEqual(['type', 'channels', 'updated']);
-    });
-});
-
-describe('sourceTypeLabel', () => {
-    it('names every provider', () => {
-        expect(sourceTypeLabel({ url: 'http://x' }, translate)).toBe('M3U');
-        expect(sourceTypeLabel({}, translate)).toBe(
-            'WORKSPACE.SOURCES.ROW.TYPE_M3U_FILE'
-        );
-        expect(sourceTypeLabel({ serverUrl: 'http://x' }, translate)).toBe(
-            'Xtream'
-        );
-        expect(sourceTypeLabel({ macAddress: 'm' }, translate)).toBe('Stalker');
+        expect(parts.map((part) => part.kind)).toEqual(['url']);
     });
 });
 
@@ -162,14 +150,7 @@ describe('sourceStatusTag', () => {
         });
     });
 
-    it('drops the duration in the compact row and under an hour', () => {
-        const status = {
-            reachability: 'bad',
-            failingSince: NOW - 3 * DAY,
-        } as const;
-        expect(sourceStatusTag(status, context(), true)?.label).toBe(
-            'WORKSPACE.SOURCES.ROW.UNREACHABLE'
-        );
+    it('drops the duration under an hour', () => {
         expect(
             sourceStatusTag(
                 { reachability: 'bad', failingSince: NOW - 1000 },
@@ -191,9 +172,6 @@ describe('sourceStatusTag', () => {
                 label: 'SOURCE_HEALTH.REASON.unknown',
             }
         );
-        expect(
-            sourceStatusTag({ reachability: 'unknown' }, context(), true)
-        ).toBeNull();
     });
 
     it('has no tag for a healthy, checking or local source', () => {

@@ -6,10 +6,7 @@ import {
     StreamResolverService,
     UnifiedRecentDataService,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    PORTAL_PLAYER,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import { UnifiedLiveTimeshift } from './unified-live-catchup';
 import { createUnifiedLivePlaybackSessionKey } from './unified-live-playback-session-key';
@@ -17,15 +14,10 @@ import { UnifiedLiveSelectionGeneration } from './unified-live-selection-generat
 
 export interface UnifiedLiveSelection {
     /**
-     * Activate a collection row. `startPlayback` forces the external player
-     * in double-click-to-play mode; `isAutoOpen` reports back to the host
-     * once the row is really on screen.
+     * Activate a collection row; it plays in the app's player. `isAutoOpen`
+     * reports back to the host once the row is really on screen.
      */
-    activate(
-        item: UnifiedCollectionItem,
-        isAutoOpen?: boolean,
-        startPlayback?: boolean
-    ): Promise<void>;
+    activate(item: UnifiedCollectionItem, isAutoOpen?: boolean): Promise<void>;
     /** Tear the selection down and release anything scoped to it. */
     close(): void;
     /** Stop notifying the host; for the host's destroy hook. */
@@ -41,8 +33,8 @@ export interface UnifiedLiveSelection {
  * next one resolves, because the player it renders owns DOM fullscreen and a
  * selection from the fullscreen channel panel must not unmount that element
  * (which would end fullscreen) for the resolution round-trip — and
- * everything derived from the item (`playbackSessionKey`, recording/archive
- * metadata) must keep describing the stream that player is still showing.
+ * everything derived from the item (`playbackSessionKey`, archive metadata)
+ * must keep describing the stream that player is still showing.
  * The catch-up override belongs to that detail too: clearing it early would
  * drop the mounted player back to the old channel's live URL for the gap.
  * All of it swaps together when the new detail is in; a failed replacement
@@ -60,10 +52,6 @@ export function createUnifiedLiveSelection(options: {
     generation: UnifiedLiveSelectionGeneration;
     supportsEpg: boolean;
     supportsProviderEpg: boolean;
-    shouldOpenExternalPlayback(
-        detail: ResolvedLiveCollectionDetail,
-        startPlayback: boolean
-    ): boolean;
     /** The row became the latest watched item; the host refreshes its list. */
     onItemPlayed(item: UnifiedCollectionItem): void;
     onAutoOpenHandled(): void;
@@ -71,7 +59,6 @@ export function createUnifiedLiveSelection(options: {
     const streamResolver = inject(StreamResolverService);
     const preferences = inject(EpgPreferencesService);
     const recentData = inject(UnifiedRecentDataService);
-    const portalPlayer = inject(PORTAL_PLAYER);
     const historyGate = inject(PlaybackHistoryGate);
 
     // The mounted stream keeps its guide while a replacement resolves or fails.
@@ -87,7 +74,6 @@ export function createUnifiedLiveSelection(options: {
      */
     let pendingActivation: {
         readonly uid: string;
-        startPlayback: boolean;
         isAutoOpen: boolean;
     } | null = null;
 
@@ -150,8 +136,7 @@ export function createUnifiedLiveSelection(options: {
 
     async function activate(
         item: UnifiedCollectionItem,
-        isAutoOpen = false,
-        startPlayback = false
+        isAutoOpen = false
     ): Promise<void> {
         if (isCatalogUnavailable(item)) return;
         const activeDetail = options.activeDetail();
@@ -164,12 +149,6 @@ export function createUnifiedLiveSelection(options: {
             options.activeItem()?.uid === item.uid &&
             activeDetail
         ) {
-            if (
-                startPlayback &&
-                options.shouldOpenExternalPlayback(activeDetail, true)
-            ) {
-                void portalPlayer.openResolvedPlayback(activeDetail.playback);
-            }
             if (isAutoOpen) {
                 options.onAutoOpenHandled();
             }
@@ -178,15 +157,14 @@ export function createUnifiedLiveSelection(options: {
 
         if (pendingActivation?.uid === item.uid && options.isSelecting()) {
             // The same row is still resolving: fold this activation's intent
-            // into that request so its detail launches (or reports the
-            // auto-open handled) when it lands, without a second round-trip.
-            pendingActivation.startPlayback ||= startPlayback;
+            // into that request so it reports the auto-open handled when it
+            // lands, without a second round-trip.
             pendingActivation.isAutoOpen ||= isAutoOpen;
             return;
         }
 
         const generation = options.generation.next();
-        const activation = { uid: item.uid, startPlayback, isAutoOpen };
+        const activation = { uid: item.uid, isAutoOpen };
         pendingActivation = activation;
         options.activeUid.set(item.uid);
         options.isSelecting.set(true);
@@ -217,31 +195,15 @@ export function createUnifiedLiveSelection(options: {
                 void hydrateSelectedPrograms(item, detail, owner);
             }
 
-            if (
-                options.shouldOpenExternalPlayback(
-                    detail,
-                    activation.startPlayback
-                )
-            ) {
-                void portalPlayer.openResolvedPlayback(detail.playback);
-            }
-
             // Selecting a channel is not watching it: the row moves to the
-            // top of Recently Viewed once its stream has really played. Played
-            // inline, the tab's playlist-scoped session key — the one its
-            // players confirm with — survives a switch to catch-up and does
-            // not match the same URL in another playlist. MPV/VLC can only
-            // confirm the launched URL, so an external row defers by URL.
-            const playsInline = !options.shouldOpenExternalPlayback(
-                detail,
-                true
-            );
+            // top of Recently Viewed once its stream has really played. The
+            // tab's playlist-scoped session key — the one its players confirm
+            // with — survives a switch to catch-up and does not match the
+            // same URL in another playlist.
             historyGate.defer(
                 {
                     sourceId: item.playlistId,
-                    sessionKey: playsInline
-                        ? createUnifiedLivePlaybackSessionKey(item)
-                        : null,
+                    sessionKey: createUnifiedLivePlaybackSessionKey(item),
                     streamUrls: [detail.playback.streamUrl],
                 },
                 () => void recordLivePlayback(item)

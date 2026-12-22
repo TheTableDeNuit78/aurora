@@ -8,7 +8,7 @@ import type {
 } from './shaka-module.types';
 
 /**
- * Jest-free Shaka test double shared by the shaka-engine and ArtPlayer specs.
+ * Jest-free Shaka test double shared by the shaka-engine specs.
  * Mirrors the {@link ShakaPlayerLike} surface, including the real Shaka
  * semantic that `destroy()` interrupts an in-flight `load()` with
  * `LOAD_INTERRUPTED` (7000).

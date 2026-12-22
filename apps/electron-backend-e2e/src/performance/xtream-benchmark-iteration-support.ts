@@ -24,7 +24,10 @@ import {
     type XtreamMainCaptureResult,
     type XtreamMainCaptureStatus,
 } from './m3u-refresh-main-capture';
-import { isXtreamMainCaptureSettled } from './xtream-main-settlement';
+import {
+    describeXtreamMainCaptureOutcomes,
+    isXtreamMainCaptureSettled,
+} from './xtream-main-settlement';
 import type { XtreamRendererCaptureMetrics } from './xtream-renderer-capture';
 import {
     assertCompleteXtreamRendererProbe,
@@ -131,19 +134,106 @@ export interface AssertXtreamSettlementAfterTerminalOptions {
     readonly readStatus: () => Promise<XtreamMainCaptureStatus>;
     readonly scenarioId: XtreamScenarioId;
     readonly terminal: Promise<unknown>;
+    /** The essays' clock; the real one otherwise. */
+    readonly clock?: XtreamFollowUpClock;
 }
+
+export interface XtreamFollowUpClock {
+    readonly nowMs: () => number;
+    readonly sleep: (ms: number) => Promise<void>;
+}
+
+/**
+ * R5 (C216 a, Hugo, 29 Nov 2026): once « Préparer » lets an account go,
+ * Aurora's poster counts its catalogue again (workspace-sources.component.ts,
+ * the effect on `countContent`). The figures already shown stay until it
+ * answers, so for the eye the update ends at « … is up to date. », and this
+ * read may still be in flight then (the real smoke s27 of 30 Nov 2026). It
+ * is waited for, bounded, and still counted once in the inventory; any other
+ * operation not settled at the terminal fails at the first reading, as ever.
+ */
+export const XTREAM_FOLLOW_UP_READS: Readonly<
+    Partial<Record<XtreamScenarioId, readonly string[]>>
+> = Object.freeze({
+    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: Object.freeze([
+        'DB_COUNT_CONTENT_BY_TYPE',
+    ]),
+    // Under Aurora's gestures the window is on the search, not the accounts
+    // page: no recount, but the category column's total, read again once
+    // the update brings the categories (the real smoke s46 of 30 Nov 2026).
+    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: Object.freeze([
+        'DB_GET_ALL_CATEGORIES',
+    ]),
+    // A cancelled import: once its cache is cleared, Aurora reads the
+    // account's detail answers again, about half a second after the
+    // cancellation shows (real smokes s32 and s34 of 30 Nov 2026).
+    [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: Object.freeze([
+        'DB_GET_XTREAM_DETAIL_ANSWERS',
+    ]),
+});
+export const XTREAM_FOLLOW_UP_READ_TIMEOUT_MS = 10_000;
+const XTREAM_FOLLOW_UP_READ_POLL_MS = 25;
+
+const REAL_CLOCK: XtreamFollowUpClock = Object.freeze({
+    nowMs: () => performance.now(),
+    sleep: (ms: number) =>
+        new Promise<void>((resolve) => setTimeout(resolve, ms)),
+});
 
 export async function assertXtreamSettlementAfterTerminal(
     options: AssertXtreamSettlementAfterTerminalOptions
 ): Promise<void> {
     await options.terminal;
-    const status = await options.readStatus();
-    if (status.captureGeneration !== options.captureGeneration) {
-        throw new Error('xtream-measured-capture-generation-changed');
+    const clock = options.clock ?? REAL_CLOCK;
+    const deadline = clock.nowMs() + XTREAM_FOLLOW_UP_READ_TIMEOUT_MS;
+    for (;;) {
+        const status = await options.readStatus();
+        if (status.captureGeneration !== options.captureGeneration) {
+            throw new Error('xtream-measured-capture-generation-changed');
+        }
+        if (isXtreamMainCaptureSettled(status, options.scenarioId)) return;
+        if (
+            !awaitsOnlyFollowUpReads(status, options.scenarioId) ||
+            clock.nowMs() >= deadline
+        ) {
+            // What the main process ran so far: a missing or late read is
+            // named (the real smoke s46 of 30 Nov 2026 needed it).
+            throw new Error(
+                `xtream-main-not-settled-after-terminal | seen ${describeXtreamMainCaptureOutcomes(status)}`
+            );
+        }
+        await clock.sleep(XTREAM_FOLLOW_UP_READ_POLL_MS);
     }
-    if (!isXtreamMainCaptureSettled(status, options.scenarioId)) {
-        throw new Error('xtream-main-not-settled-after-terminal');
+}
+
+/**
+ * Everything but the scenario's follow-up reads is settled, exactly as
+ * expected, and those reads are still to come or still running.
+ */
+function awaitsOnlyFollowUpReads(
+    status: XtreamMainCaptureStatus,
+    scenarioId: XtreamScenarioId
+): boolean {
+    const followUp = new Set(XTREAM_FOLLOW_UP_READS[scenarioId] ?? []);
+    if (followUp.size === 0) return false;
+    if (
+        !status.activeOperations.every(({ operation }) =>
+            followUp.has(operation)
+        )
+    ) {
+        return false;
     }
+    return isXtreamMainCaptureSettled(
+        {
+            ...status,
+            activeOperations: [],
+            operationOutcomes: status.operationOutcomes.filter(
+                ({ operation }) => !followUp.has(operation)
+            ),
+        },
+        scenarioId,
+        followUp
+    );
 }
 
 export interface FinalizeXtreamCaptureAfterRendererTerminalOptions<
@@ -200,6 +290,24 @@ export async function finalizeXtreamCaptureAfterRendererTerminal<
     });
 }
 
+/**
+ * Keys the harness never forwards but finds in the Electron main process:
+ * Windows adds its logon session keys to the launched process, and the app's
+ * profile bootstrap sets IPTVNATOR_DATA_DIR from its own profile
+ * (electron-profile-bootstrap.ts). Seen on Windows on 30 Nov 2026. They carry
+ * no credential, proxy, or Node option, so they stay accepted.
+ */
+export const XTREAM_ELECTRON_SELF_SET_ENVIRONMENT_KEYS = Object.freeze([
+    'HOMEDRIVE',
+    'HOMEPATH',
+    'IPTVNATOR_DATA_DIR',
+    'LOGONSERVER',
+    'PROMPT',
+    'SYSTEMDRIVE',
+    'USERDOMAIN',
+    'USERNAME',
+] as const);
+
 export async function assertXtreamBenchmarkEnvironmentIsolated(
     app: LaunchedElectronApp
 ): Promise<void> {
@@ -215,15 +323,23 @@ export async function assertXtreamBenchmarkEnvironmentIsolated(
             'IPTVNATOR_PERF_WORKER_PROFILING',
             'IPTVNATOR_TRACE_RENDERER_CONSOLE',
             'NODE_ENV',
+            ...XTREAM_ELECTRON_SELF_SET_ENVIRONMENT_KEYS,
         ].map((key) => key.toUpperCase())
     );
-    if (
-        !Array.isArray(keys) ||
-        keys.some(
-            (key) => typeof key !== 'string' || !allowed.has(key.toUpperCase())
-        )
-    ) {
+    if (!Array.isArray(keys)) {
         throw new Error('xtream-benchmark-environment-reached-electron');
+    }
+    const leaked = keys.filter(
+        (key) => typeof key !== 'string' || !allowed.has(key.toUpperCase())
+    );
+    if (leaked.length > 0) {
+        // Key names only, never their values: they say what to strip.
+        throw new Error(
+            `xtream-benchmark-environment-reached-electron: ${leaked
+                .map((key) => (typeof key === 'string' ? key : typeof key))
+                .sort()
+                .join(', ')}`
+        );
     }
 }
 

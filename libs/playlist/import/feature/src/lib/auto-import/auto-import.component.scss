@@ -1,102 +1,80 @@
 :host {
-    display: flex;
-    margin: 10px;
-    justify-content: center;
+    display: block;
 }
 
-.auto-import {
-    width: 100%;
+textarea {
+    min-height: 140px;
 }
 
-.auto-import__privacy {
-    margin: 0 0 12px;
-    font-size: 12px;
+.auto-import__privacy,
+.auto-import__empty,
+.auto-import__candidate-note {
+    margin: 0;
     color: var(--app-muted-color);
+    font-size: 12.5px;
     line-height: 1.45;
 }
 
-.auto-import__empty {
-    margin: 0 0 8px;
-    font-size: 13px;
-    color: var(--app-muted-color);
+.auto-import__privacy {
+    color: var(--app-faint-color, var(--app-muted-color));
 }
 
+// What was found: the frame of the app's other boxes (`channel-dialog`,
+// « Choisir le bon guide »), a grey name and its value on each line.
 .auto-import__candidate {
-    border: 1px solid var(--app-widget-header-border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    margin-bottom: 10px;
-    background: color-mix(in srgb, var(--app-shell-bg) 60%, transparent);
+    padding: 9px 12px;
+    border: 1px solid var(--app-separator);
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.5;
 }
 
+// On a phone the button goes under the name rather than out of the frame.
 .auto-import__candidate-head {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    // Narrow phone dialogs (~320–375px) cannot fit icon + title + badge +
-    // action on one line; wrapping the action below beats horizontal clipping.
     flex-wrap: wrap;
-    row-gap: 6px;
+    align-items: center;
+    gap: 6px 8px;
 }
 
-.auto-import__candidate-icon {
-    color: var(--app-selection-color);
-    flex-shrink: 0;
-}
-
+// Named: a Material dialog's body imposes its own grey on what inherits.
 .auto-import__candidate-title {
+    color: var(--app-on-surface);
+    font-size: 14px;
     font-weight: 600;
-    color: var(--app-heading-color);
 }
 
 .auto-import__confidence {
-    font-size: 11px;
-    border-radius: 999px;
-    padding: 2px 8px;
-    border: 1px solid var(--app-widget-header-border);
+    margin-inline-end: auto;
     color: var(--app-muted-color);
-    margin-right: auto;
-    white-space: nowrap;
-}
-
-.auto-import__confidence--high {
-    color: var(--app-selection-color);
-    border-color: color-mix(
-        in srgb,
-        var(--app-selection-color) 45%,
-        transparent
-    );
 }
 
 .auto-import__rows {
-    margin: 10px 0 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
+    margin: 6px 0 0;
 }
 
 .auto-import__row {
     display: flex;
-    gap: 10px;
-    min-width: 0;
-    font-size: 12.5px;
+    gap: 12px;
 
     dt {
-        flex: 0 0 130px;
+        flex: 0 0 110px;
         color: var(--app-muted-color);
     }
 
+    // An address has no space to break at.
     dd {
+        flex: 1;
+        min-width: 0;
         margin: 0;
-        color: var(--app-body-color);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        color: var(--app-on-surface);
+        overflow-wrap: anywhere;
     }
 }
 
 .auto-import__candidate-note {
-    margin: 8px 0 0;
-    font-size: 12.5px;
-    color: var(--app-muted-color);
+    margin-top: 6px;
 }

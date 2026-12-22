@@ -1,9 +1,11 @@
+@use '../fullscreen-episode-panel/episode-row' as row;
 @use '../player-controls/player-palette' as palette;
 
-// Opaque panel docked on the stage's right column — the stage draws nothing
-// since S2-7, so its own dark surface works for both app themes without
-// :host-context branching. Watch progress takes the
-// player's `--pc-progress`, so an episode's bar matches the dock's Up next card.
+// The panel docked on the stage's right column: the frame of the app's
+// dialogs (`--app-dialog-*`, which only Aurora declares), as the fullscreen
+// panel's, around the same rows (`_episode-row.scss`). C531 A, 19 Dec 2026.
+// Watch progress takes the player's `--pc-progress`, so an episode's bar
+// matches the dock's Up next card.
 :host {
     @include palette.progress-token;
     @include palette.focus-ring-token;
@@ -15,106 +17,79 @@
 .up-next {
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
     height: 100%;
     min-height: 0;
-    padding: 14px 6px 14px 14px;
-    border-radius: 12px;
-    background: rgba(16, 16, 18, 0.86);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #fff;
+    border: 1px solid var(--app-dialog-edge, var(--app-separator));
+    border-radius: var(--app-dialog-radius, 14px);
+    background: var(--app-dialog-bg, var(--app-widget-bg));
+    color: var(--app-heading-color, #eeeef2);
+    // The square rows and their scrollbar follow the rounded corners.
+    overflow: hidden;
 }
 
+// The title of the app's dialogs, on the line the rows hang from.
 .up-next__heading {
-    margin: 0 8px 10px 4px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.62);
-}
-
-.up-next__list {
-    // The rows' offsetTop is measured from the list (S2-8: the list opens on
-    // the playing row, the episodes before it above).
-    position: relative;
-    display: grid;
-    gap: 6px;
-    align-content: start;
-    overflow-y: auto;
-    min-height: 0;
-    padding-right: 8px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
-}
-
-.up-next__item {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    padding: 6px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--app-separator);
+    font-size: var(--app-dialog-title-size, 15px);
+    font-weight: var(--app-dialog-title-weight, 700);
+    letter-spacing: var(--app-dialog-title-tracking, normal);
+    line-height: var(--app-dialog-title-line-height, 1.5);
     color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 120ms ease;
+}
 
-    &:hover,
-    &:focus-visible {
-        background: rgba(255, 255, 255, 0.1);
-    }
+// S2-8: it opens on the playing row, the episodes before it above.
+.up-next__list {
+    @include row.list;
+}
+
+// ─── Row ─────────────────────────────────────────────────────────────────────
+
+// Two columns, not the panel's three: the rail is 320 to 440px wide and its
+// code says the season too (« S01E02 »), so it sits above the name.
+.up-next__item {
+    @include row.item(112px minmax(0, 1fr));
 }
 
 .up-next__item--playing {
-    background: rgba(255, 255, 255, 0.14);
-    cursor: default;
+    @include row.playing;
 }
 
 .up-next__thumb {
-    position: relative;
-    flex: none;
-    width: 104px;
-    aspect-ratio: 16 / 9;
-    border-radius: 6px;
-    overflow: hidden;
-    background: rgba(255, 255, 255, 0.08);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    @include row.thumb;
 }
 
-.up-next__thumb-image {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+.up-next__still {
+    @include row.still;
 }
 
-.up-next__thumb-fallback {
-    color: rgba(255, 255, 255, 0.38);
+.up-next__number {
+    @include row.number;
 }
 
-.up-next__playing-badge {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.45);
+.up-next__play {
+    @include row.play;
+}
 
-    mat-icon {
-        color: #fff;
-    }
+.up-next__item:hover .up-next__play,
+.up-next__item:focus-visible .up-next__play,
+.up-next__item--playing .up-next__play {
+    @include row.play-shown;
+}
+
+.up-next__play-glyph {
+    @include row.play-glyph;
+}
+
+.up-next__watched {
+    @include row.watched;
 }
 
 .up-next__progress {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 3px;
-    background: rgba(255, 255, 255, 0.28);
+    @include row.progress;
 }
 
 .up-next__progress-bar {
@@ -123,37 +98,34 @@
     background: var(--pc-progress);
 }
 
+// ─── Text ────────────────────────────────────────────────────────────────────
+
 .up-next__meta {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
+    @include row.meta;
 }
 
 .up-next__label {
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    column-gap: 8px;
     align-items: baseline;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: rgba(255, 255, 255, 0.72);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--app-series-episode-number, var(--app-muted-color));
+    font-variant-numeric: tabular-nums;
 }
 
 .up-next__now-playing {
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #7dd87d;
+    @include row.now-playing;
 }
 
 .up-next__title {
-    font-size: 0.9rem;
-    font-weight: 600;
-    line-height: 1.25;
-    color: #fff;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    @include row.title;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .up-next__item,
+    .up-next__play {
+        transition: none;
+    }
 }

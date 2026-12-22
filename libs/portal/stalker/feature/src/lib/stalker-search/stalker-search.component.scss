@@ -1,10 +1,10 @@
 @use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../shared/ui/src/lib/styles/content-grid' as grid;
+@use '../../../../../../ui/styles/kind-pills';
 @use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
 
-// C114: the old page's scrollbar (16px, a #75757f thumb; D566) on both the
-// results and an item's details, as every page has it, not the app-wide 6px
-// one.
+// C114: the old page's scrollbar (16px, a #75757f thumb; D566), as every page
+// has it, not the app-wide 6px one.
 :host {
     display: flex;
     flex-direction: column;
@@ -14,11 +14,29 @@
     @include scrollbar.page;
 }
 
-.details-view {
-    height: 100%;
-    width: 100%;
-    overflow-y: auto;
-    @include scrollbar.page;
+// Films or Séries, one round track, the chosen one filled: the kinds of
+// « Ajoute ton abonnement ».
+.search-kinds {
+    @include kind-pills.track(var(--app-widget-bg), var(--app-separator));
+}
+
+.search-kind {
+    justify-content: center;
+    font: inherit;
+    @include kind-pills.pill(var(--app-heading-color), 6px 16px, 13px);
+}
+
+// The shell's phone query (`TOUCH_PHONE_MEDIA`): the whole line under the
+// title, a finger high.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .search-kinds {
+        flex: 1 1 100%;
+    }
+
+    .search-kind {
+        flex: 1 1 0;
+        min-height: 44px;
+    }
 }
 
 .results-grid {

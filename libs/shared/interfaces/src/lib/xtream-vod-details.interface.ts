@@ -101,8 +101,25 @@ export function getXtreamVodInfo(
     return info;
 }
 
-export function hasXtreamVodInfo(
-    details: Pick<XtreamVodDetails, 'info'> | null | undefined
-): details is XtreamVodDetails & { info: XtreamVodInfo } {
-    return getXtreamVodInfo(details) !== null;
+/**
+ * C204 d: a film's name as its list wrote it — its card's, the key its TMDB
+ * choice is kept under (`TmdbMatchIdentity.title`) —, not the detail's
+ * `info.name` (« The Odyssey » beside the list's « FR - The Odyssey (2026) »,
+ * read in Hugo's provider): `movie_data.name`, then the row's own `name` or
+ * `title`, as `vodInfoForEnrichment` reads them. Untrimmed: the cards' names
+ * are keyed by the provider's exact text. Null without one.
+ */
+export function xtreamVodListTitle(item: unknown): string | null {
+    if (!item || typeof item !== 'object') return null;
+    const row = item as {
+        movie_data?: { name?: unknown } | null;
+        name?: unknown;
+        title?: unknown;
+    };
+    return (
+        [row.movie_data?.name, row.name, row.title].find(
+            (value): value is string =>
+                typeof value === 'string' && value.trim().length > 0
+        ) ?? null
+    );
 }

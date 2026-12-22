@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     CatalogTitleMatchService,
     TmdbEnrichmentService,
     announceContentLanguageChange,
 } from '@iptvnator/services';
+import { hiddenTitleKeysOf } from '@iptvnator/portal/xtream/data-access';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
 import {
@@ -79,6 +81,10 @@ describe('DashboardRecommendationsService', () => {
     let playlists: { _id: string }[];
     let tmdbLanguage: string;
     let frenchOnly: boolean;
+    /** The accounts being deleted, or gone (3B-SUPPR-COMPTE-RAILS). */
+    const gone = signal<ReadonlySet<string>>(new Set());
+    /** The titles hidden by hand from Films or Series. */
+    const hidden = signal(hiddenTitleKeysOf([]));
 
     /**
      * Switch the fixture to a series seed, so the candidates it produces
@@ -135,6 +141,10 @@ describe('DashboardRecommendationsService', () => {
                         globalFavoriteItems: () => favorites,
                         playlists: () => playlists,
                         frenchContentOnly: () => frenchOnly,
+                        isPresentSource: (
+                            playlistId: string | null | undefined
+                        ) => !playlistId || !gone().has(playlistId),
+                        hiddenTitleKeys: hidden,
                     },
                 },
             ],
@@ -161,6 +171,8 @@ describe('DashboardRecommendationsService', () => {
         playlists = [{ _id: 'pl-1' }];
         tmdbLanguage = 'en-US';
         frenchOnly = false;
+        gone.set(new Set());
+        hidden.set(hiddenTitleKeysOf([]));
         localStorage.clear();
     });
 
@@ -1156,6 +1168,68 @@ describe('DashboardRecommendationsService', () => {
         await service.load();
 
         expect(service.items()).toEqual([]);
+    });
+
+    // 3B-SUPPR-COMPTE-RAILS (Hugo, 3 Dec 2026 at 21:36: « fait le truc pas
+    // fait »): with two accounts, deleting one left its cards on the rail.
+    it('takes the cards of an account being deleted off at once, and keeps a title found in another one', async () => {
+        playlists = [{ _id: 'pl-1' }, { _id: 'pl-2' }];
+        const alsoInOther = recTitles.slice(0, 5);
+        matchTitles.mockImplementation(async (titles: string[]) =>
+            titles
+                .map((title) => match(title))
+                .concat(
+                    titles
+                        .filter((title) => alsoInOther.includes(title))
+                        .map((title) =>
+                            match(title, {
+                                playlistId: 'pl-2',
+                                playlistName: 'Other Portal',
+                                xtreamId: 1000 + rowIdFor(title),
+                            })
+                        )
+                )
+        );
+        const service = createService();
+        await service.load();
+        expect(service.items()).toHaveLength(recTitles.length);
+
+        gone.set(new Set(['pl-1']));
+        const left = service.items();
+        expect(left.map((item) => item.title).sort()).toEqual(
+            [...alsoInOther].sort()
+        );
+        expect(left.map((item) => item.match.playlistId)).toEqual(
+            alsoInOther.map(() => 'pl-2')
+        );
+
+        // Undo: the account and its cards are back.
+        gone.set(new Set());
+        expect(service.items()).toHaveLength(recTitles.length);
+    });
+
+    // 3R-ACCUEIL-TMDB-TITRE-MASQUE-F3: C77 A took a title hidden by hand
+    // off the new additions and the showcase only; this rail showed it again.
+    it('takes a title hidden by hand off at once, and gives it back when shown again', async () => {
+        matchTitles.mockImplementation(async (titles: string[]) =>
+            titles.map((title) =>
+                match(title, { catalogTitle: `FR - ${title} (2010)` })
+            )
+        );
+        const service = createService();
+        await service.load();
+        const titles = () => service.items().map((item) => item.title);
+        expect(titles()).toEqual(recTitles);
+
+        hidden.set(
+            hiddenTitleKeysOf([{ type: 'vod', name: 'FR - Tenet (2010)' }])
+        );
+        expect(titles()).toEqual(
+            recTitles.filter((title) => title !== 'Tenet')
+        );
+
+        hidden.set(hiddenTitleKeysOf([]));
+        expect(titles()).toEqual(recTitles);
     });
 
     it('still excludes a watched title whose year is unknown', async () => {

@@ -11,6 +11,7 @@ import {
     type XtreamDiagnosticArtifactEvidence,
 } from './xtream-diagnostic-artifacts';
 import { freezeDeep } from './xtream-exact-schema';
+import { describeXtreamFailure } from './xtream-failure-description';
 import {
     assertXtreamMainEvidenceGates,
     createXtreamDatabaseWorkerMetrics,
@@ -65,8 +66,10 @@ export function assembleXtreamRawIteration(
 ): XtreamRawIterationResult {
     try {
         return assembleStrict(input);
-    } catch {
-        throw new Error('xtream-iteration-assembly-invalid');
+    } catch (error) {
+        throw new Error(
+            `xtream-iteration-assembly-invalid: ${describeXtreamFailure(error)}`
+        );
     }
 }
 
@@ -82,7 +85,10 @@ function assembleStrict(
         input.mainCapture,
         input.rendererCapture
     );
-    const phases = attributeXtreamPhases(phaseCapture);
+    const phases = attributeXtreamPhases(
+        phaseCapture,
+        input.rendererCapture.storeToPaintMs
+    );
     const scenario = assembleXtreamScenarioEvidence({
         main: input.mainCapture,
         phaseCapture,
@@ -130,6 +136,9 @@ function assembleStrict(
             lateDatabaseRequestCount:
                 input.mainCapture.lateDatabaseRequestCount,
             playlistWorkerCount: input.mainCapture.playlistRefreshWorkerCount,
+            rendererClockLeadMs: input.mainCapture.rendererClock.leadMs,
+            rendererClockUncertaintyMs:
+                input.mainCapture.rendererClock.uncertaintyMs,
             rendererTargetCount: 1,
         },
     };

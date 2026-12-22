@@ -98,6 +98,37 @@ function watchLook(button: Locator) {
     });
 }
 
+/**
+ * How far the tails of g, j, p, q and y fall under a title's box, which hides
+ * them (3R-TITRES-BAS-DES-LETTRES-COUPE-F4): from the baseline of its last
+ * line, whatever its words are, with the font the page draws it in.
+ */
+function hiddenTail(title: Locator) {
+    return title.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const pen = document
+            .createElement('canvas')
+            .getContext('2d') as CanvasRenderingContext2D;
+        pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const ink = pen.measureText('gjpqy');
+        const words = document.createRange();
+        words.selectNodeContents(element);
+        const pitch = parseFloat(style.lineHeight);
+        const lines = Math.round(
+            (element.clientHeight - parseFloat(style.paddingBottom)) / pitch
+        );
+        const baseline =
+            words.getClientRects()[0].bottom -
+            ink.fontBoundingBoxDescent +
+            (lines - 1) * pitch;
+        return (
+            baseline +
+            ink.actualBoundingBoxDescent -
+            element.getBoundingClientRect().bottom
+        );
+    });
+}
+
 test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))', () => {
     test('shows a picked programme in the sheet, plays its channel from there, and keeps the dialog for the collapsed strip', async ({
         dataDir,
@@ -144,6 +175,8 @@ test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))',
             // The tall sheet of Aurora's 288px image, which offers itself.
             await expect(dockTitle).toHaveCSS('font-size', '44px');
             await expect(dockChannel).toHaveText(playingName);
+            // Its letters whole: 2 to 3px of a « g » were hidden.
+            await expect.poll(() => hiddenTail(dockTitle)).toBeLessThan(0.6);
             const playingTitle = (await dockTitle.textContent())?.trim() ?? '';
 
             // The row under the playing one, in view as the guide opens (#16:
@@ -224,11 +257,9 @@ test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))',
             await expect(dockTitle).toHaveCSS('font-size', '44px');
             await expect(dockChannel).toHaveText(otherName);
             await expect(dock.getByRole('status')).toHaveText(laterTitle);
-            // #3: a programme still to come can be scheduled from here.
-            await expect(dockButtons).toHaveText([
-                /^\s*Schedule recording\s*$/,
-                /^\s*Close details\s*Esc$/,
-            ]);
+            // A programme still to come is no longer scheduled from here: the
+            // recordings left Aurora (C125), closing is the dock's only button.
+            await expect(dockButtons).toHaveText([/^\s*Close details\s*Esc$/]);
             await expect(cellOf(playingName)).toHaveAttribute(
                 'aria-pressed',
                 'true'

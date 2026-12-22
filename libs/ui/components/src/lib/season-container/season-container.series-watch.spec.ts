@@ -13,13 +13,11 @@ import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
 import { DownloadsService } from '@iptvnator/services';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { of } from 'rxjs';
 import { SeasonContainerComponent } from './season-container.component';
 import { type SeasonContainerSeriesPlaybackToggleRequest } from './season-watch-toggle.util';
 
 // Series-scope coverage for the season-header ⋮ menu. The season-scope
-// toggle cases live in season-container.component.spec.ts, which sits at
-// the max-lines cap.
+// toggle cases live in season-container.season-watch.spec.ts.
 
 const EN_TRANSLATIONS = JSON.parse(
     readFileSync(

@@ -1,28 +1,9 @@
 export class ElectronServiceStub {
-    ipcRenderer = {
-        send: jest.fn(),
-        on: jest.fn(),
-        removeAllListeners: jest.fn(),
-    };
-    remote = {
-        process: {
-            platform: 'linux',
-            argv: [0, 1],
-        },
-        app: {
-            getVersion: jest.fn(() => '1.0.0'),
-        },
-    };
-
     isElectron = true;
 
     removeAllListeners(_type: string): void {
         void _type;
         return undefined;
-    }
-
-    getAppVersion() {
-        return this.remote.app.getVersion();
     }
 
     sendIpcEvent<T = unknown>(_type: string, _payload?: unknown): T {

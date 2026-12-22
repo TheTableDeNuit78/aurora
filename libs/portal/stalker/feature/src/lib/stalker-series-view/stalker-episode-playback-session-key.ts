@@ -119,14 +119,6 @@ export function captureStalkerEpisodePlaybackSessionIdentity({
     });
 }
 
-export function createStalkerEpisodePlaybackSessionKey(
-    options: StalkerEpisodePlaybackSessionKeyOptions
-): string {
-    return (
-        captureStalkerEpisodePlaybackSessionIdentity(options)?.sessionKey ?? ''
-    );
-}
-
 export function toStalkerEpisodePlaybackStructuralIdentity(
     identity: StalkerEpisodePlaybackSessionIdentity
 ): StalkerEpisodePlaybackStructuralIdentity {

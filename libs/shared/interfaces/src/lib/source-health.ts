@@ -25,7 +25,6 @@ export interface SourceHealthResult {
 }
 export interface SourceHealthSnapshot extends SourceHealthResult {
     checkedAt: number;
-    lastSuccessAt?: number;
 }
 export interface SourceProbeContext {
     requestId: string;

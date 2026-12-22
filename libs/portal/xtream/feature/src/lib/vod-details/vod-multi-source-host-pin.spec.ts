@@ -48,7 +48,7 @@ describe('VodMultiSourceHostService — pinning', () => {
         expect(rowFor(ALT_TWO.id)?.isActive).toBe(true);
     });
 
-    it('launches the pinned copy in the forced player', async () => {
+    it('starts the pinned copy in the app player, with no MPV/VLC argument', async () => {
         pins.get.mockResolvedValue({
             matchKey: 'title:the matrix:1999',
             playlistId: ALT_TWO.playlistId,
@@ -57,16 +57,18 @@ describe('VodMultiSourceHostService — pinning', () => {
         });
         await loadMovie([ALT_TWO]);
 
-        // The "…" menu's MPV/VLC launch honours the pin like Play does, so
-        // the two never start different copies of the film.
-        await expect(
-            service.playPinnedSource(undefined, { player: 'vlc' })
-        ).resolves.toBe('played');
-        expect(startPlayback).toHaveBeenCalledWith(
-            expect.anything(),
+        // MPV and VLC left the app (3R-LECTEURS-HTML5-SEUL-F5, U1): the
+        // binding takes the playback and its freshness check, and nothing
+        // else — a third argument would mean a forced player came back.
+        await expect(service.playPinnedSource()).resolves.toBe('played');
+        expect(startPlayback).toHaveBeenCalledTimes(1);
+        expect(startPlayback.mock.calls[0]).toEqual([
+            expect.objectContaining({
+                streamUrl: expect.stringContaining(String(ALT_TWO.contentId)),
+            }),
             expect.any(Function),
-            'vlc'
-        );
+        ]);
+        expect(startPlayback.mock.calls[0]).toHaveLength(2);
     });
 
     it('relaunches a pinned copy that already plays only when asked to replace it', async () => {
@@ -82,25 +84,19 @@ describe('VodMultiSourceHostService — pinning', () => {
         startPlayback.mockClear();
 
         // Plain Play has nothing to honour while the pinned copy plays...
-        await expect(
-            service.playPinnedSource(undefined, { player: 'mpv' })
-        ).resolves.toBe('unavailable');
+        await expect(service.playPinnedSource()).resolves.toBe('unavailable');
         expect(startPlayback).not.toHaveBeenCalled();
 
-        // ...but Restart and the menu's MPV/VLC launch mean THAT copy, never
-        // the route's, so they replace the running player with it.
+        // ...but Restart means THAT copy, never the route's, so it replaces
+        // the running player with it.
         await expect(
-            service.playPinnedSource(undefined, {
-                player: 'mpv',
-                replacePlaying: true,
-            })
+            service.playPinnedSource(undefined, { replacePlaying: true })
         ).resolves.toBe('played');
         expect(startPlayback).toHaveBeenCalledWith(
             expect.objectContaining({
                 streamUrl: expect.stringContaining(String(ALT_TWO.contentId)),
             }),
-            expect.any(Function),
-            'mpv'
+            expect.any(Function)
         );
         playbackLive.set(false);
     });
@@ -119,6 +115,8 @@ describe('VodMultiSourceHostService — pinning', () => {
         // the user is about to press says "Resume".
         service.seedResumePosition(2538);
 
+        // No lookup is given, so "never watched" is never established:
+        // zeroing here would throw away a position nobody contradicted.
         await expect(service.playPinnedSource()).resolves.toBe('played');
 
         expect(resolver.resolve).toHaveBeenCalledWith(
@@ -212,30 +210,7 @@ describe('VodMultiSourceHostService — pinning', () => {
         expect(service.pendingPinnedSourceId()).toBe(ALT_TWO.id);
     });
 
-    it('restarts a pinned copy that was watched through', async () => {
-        pins.get.mockResolvedValue({
-            matchKey: 'title:the matrix:1999',
-            playlistId: ALT_TWO.playlistId,
-            contentId: ALT_TWO.contentId,
-            portalType: 'xtream',
-        });
-        await loadMovie([ALT_TWO]);
-        service.seedResumePosition(2538);
-
-        // The caller applies the same in-progress rule the button uses, so a
-        // finished copy arrives here as null. Anything else would show Play
-        // and then start near the end.
-        await expect(
-            service.playPinnedSource(jest.fn().mockResolvedValue(null))
-        ).resolves.toBe('played');
-
-        expect(resolver.resolve).toHaveBeenCalledWith(
-            expect.objectContaining({ id: ALT_TWO.id }),
-            { startTime: 0 }
-        );
-    });
-
-    it('starts a pinned source that was never watched from the beginning', async () => {
+    it('starts a pinned copy never watched, or watched through, from the beginning', async () => {
         pins.get.mockResolvedValue({
             matchKey: 'title:the matrix:1999',
             playlistId: ALT_TWO.playlistId,
@@ -246,6 +221,9 @@ describe('VodMultiSourceHostService — pinning', () => {
         // The position the PAGE loaded belongs to the route's copy.
         service.seedResumePosition(2538);
 
+        // Both arrive here as null: the caller applies the same in-progress
+        // rule the button uses. Anything else would show Play on a finished
+        // copy and then start near its end.
         await expect(
             service.playPinnedSource(jest.fn().mockResolvedValue(null))
         ).resolves.toBe('played');
@@ -257,26 +235,6 @@ describe('VodMultiSourceHostService — pinning', () => {
         expect(resolver.resolve).toHaveBeenCalledWith(
             expect.objectContaining({ id: ALT_TWO.id }),
             { startTime: 0 }
-        );
-    });
-
-    it('leaves the position alone when the host cannot look one up', async () => {
-        pins.get.mockResolvedValue({
-            matchKey: 'title:the matrix:1999',
-            playlistId: ALT_TWO.playlistId,
-            contentId: ALT_TWO.contentId,
-            portalType: 'xtream',
-        });
-        await loadMovie([ALT_TWO]);
-        service.seedResumePosition(2538);
-
-        // No lookup was performed, so "never watched" was never established —
-        // zeroing here would throw away a position nobody contradicted.
-        await expect(service.playPinnedSource()).resolves.toBe('played');
-
-        expect(resolver.resolve).toHaveBeenCalledWith(
-            expect.objectContaining({ id: ALT_TWO.id }),
-            { startTime: 2538 }
         );
     });
 

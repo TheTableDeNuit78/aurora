@@ -263,13 +263,14 @@ describe('SourceRemovalService', () => {
         expect(context.activatePlaylist).not.toHaveBeenCalled();
     });
 
-    it('passes the focus target of a closing surface to the toast', () => {
-        const trigger = document.createElement('button');
-        service.remove(playlist('a'), null, { returnFocusTo: trigger });
+    // The account switcher's popover, which closed on delete and wanted the
+    // focus back, left with C215 a; no caller passed it since (C531 A).
+    it('gives the toast no focus target to return to', () => {
+        service.remove(playlist('a'));
         const openFromComponent = TestBed.inject(MatSnackBar)
             .openFromComponent as jest.Mock;
-        expect(openFromComponent.mock.calls[0][1].data.returnFocusTo).toBe(
-            trigger
+        expect('returnFocusTo' in openFromComponent.mock.calls[0][1].data).toBe(
+            false
         );
     });
 
@@ -398,5 +399,72 @@ describe('SourceRemovalService', () => {
         expect(dispatch).not.toHaveBeenCalled();
         expect(service.isPending('a')).toBe(false);
         expect(toasts[1].message).toBe('WORKSPACE.SOURCES.REMOVE_FAILED');
+    });
+
+    describe('the source leaves every screen at « Supprimer » (3B-SUPPR-COMPTE-BLOQUE)', () => {
+        const activity = () => TestBed.inject(SourceActivityService);
+
+        it('stays gone for the other screens until the delete is over, its « Removing… » row included', async () => {
+            let finish!: (deleted: boolean) => void;
+            deletePlaylist.mockReturnValue(
+                new Promise<boolean>((resolve) => (finish = resolve))
+            );
+            service.remove({ ...playlist('x'), serverUrl: 'http://x.test' });
+            expect(activity().isLeaving('x')).toBe(true);
+
+            expireUndo();
+            await flush();
+            // Its row is back as « Removing… »; the bar, the home page and
+            // its catalog still treat it as gone.
+            expect(service.isPending('x')).toBe(false);
+            expect(service.progress.isDeleting('x')).toBe(true);
+            expect(activity().isLeaving('x')).toBe(true);
+
+            finish(true);
+            await flush();
+            expect(dispatch).toHaveBeenCalledWith(
+                PlaylistActions.playlistRemovalCommitted({ playlistId: 'x' })
+            );
+            expect(activity().isLeaving('x')).toBe(false);
+        });
+
+        it('comes back on Undo before the way back is chosen', () => {
+            resolvedPlaylistId.set('a');
+            service.remove(playlist('a'));
+            expect(activity().isLeaving('a')).toBe(true);
+            let leavingWhenActivated: boolean | undefined;
+            context.activatePlaylist.mockImplementation(() => {
+                leavingWhenActivated = activity().isLeaving('a');
+            });
+
+            toasts[0].action.next();
+
+            expect(context.activatePlaylist).toHaveBeenCalledWith('a');
+            // The real facade refuses a leaving source: it must be back first.
+            expect(leavingWhenActivated).toBe(false);
+            expect(activity().isLeaving('a')).toBe(false);
+        });
+
+        it('comes back when the delete fails or is stopped', async () => {
+            deletePlaylist.mockResolvedValue(false);
+            service.remove(playlist('a'));
+            expect(activity().isLeaving('a')).toBe(true);
+            expireUndo();
+            await flush();
+            expect(activity().isLeaving('a')).toBe(false);
+        });
+
+        it('is never marked when a refresh refuses the delete, and a second delete settles the first', async () => {
+            const release = activity().begin(['busy']);
+            service.remove(playlist('busy'));
+            expect(activity().isLeaving('busy')).toBe(false);
+            release();
+
+            service.remove(playlist('a'));
+            service.remove(playlist('b'));
+            await flush();
+            expect(activity().isLeaving('a')).toBe(false);
+            expect(activity().isLeaving('b')).toBe(true);
+        });
     });
 });

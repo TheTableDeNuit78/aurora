@@ -92,9 +92,6 @@ During refactor:
 
 - `setSelectedContentType(type: 'vod' | 'itv' | 'radio' | 'series'): void`
 - `setSelectedCategory(id: string | number | null): void`
-- `setSelectedSerialId(id: string): void`
-- `setSelectedVodId(id: string): void`
-- `setSelectedItvId(id: string): void`
 - `setPage(page: number): void`
 - `setCurrentPlaylist(playlist: PlaylistMeta | undefined): Promise<void>`
 - `setSelectedItem(selectedItem: StalkerVodSource | null | undefined): void`
@@ -111,15 +108,12 @@ During refactor:
 - `getSelectedCategory(): { id: string | number; name: string; type: 'vod' | 'itv' | 'radio' | 'series' }`
   Backed by `withComputed` for compatibility, not by `withMethods`.
 - `fetchLinkToPlay(portalUrl: string, macAddress: string, cmd: string, series?: number): Promise<string>`
-- `getExpireDate(): Promise<string>`
 - `resolveItvPlayback(item: StalkerPortalItem): Promise<ResolvedPortalPlayback>`
 - `resolveRadioPlayback(item: StalkerPortalItem): Promise<ResolvedPortalPlayback>`
 - `addToFavorites(item: any, onDone?: () => void): void`
 - `removeFromFavorites(favoriteId: string, onDone?: () => void): void`
 - `fetchMovieFileId(movieId: string): Promise<string | null>`
-- `createLinkToPlayVod(cmd?: string, title?: string, thumbnail?: string, episodeNum?: number, episodeId?: number, startTime?: number): Promise<void>`
-- `addToRecentlyViewed(item: any): void`
-- `removeFromRecentlyViewed(itemId: number, onComplete?: () => void): void`
+- `resolveVodPlayback(cmd?: string, title?: string, thumbnail?: string, episodeNum?: number, episodeId?: number, startTime?: number): Promise<ResolvedPortalPlayback>`
 - `fetchChannelEpg(channelId: number | string, size?: number): Promise<EpgItem[]>`
 
 ## Current Consumers (Observed)
@@ -131,7 +125,7 @@ Top observed store API usage in app code:
 - `selectedItem` (9)
 - `setSelectedItem` (7)
 - `setSelectedCategory` (6)
-- `createLinkToPlayVod` (6)
+- `createLinkToPlayVod` (6 then; it left with MPV and VLC, C318 c: `resolveVodPlayback` alone stays)
 - `removeFromFavorites` (5)
 - `setPage` (4)
 - `addToFavorites` (4)
@@ -164,10 +158,9 @@ Consumer directories sampled:
   responses.
 - Request failures must surface through `isPaginatedContentFailed()` and
   `isCategoryResourceFailed()` rather than resource reads that throw.
-- `createLinkToPlayVod(...)` continues to:
+- `resolveVodPlayback(...)` continues to:
     - support episode playback metadata
     - append recently viewed
-    - preserve external player payload shape
 - Full-portal auth path continues through `StalkerSessionService`.
 - Non-auth/simple path continues through `DataService.sendIpcEvent(STALKER_REQUEST, ...)`.
 - Resource-driven loading signals preserve existing names.

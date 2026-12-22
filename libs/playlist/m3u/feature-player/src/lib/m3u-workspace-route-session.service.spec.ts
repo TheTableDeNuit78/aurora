@@ -404,6 +404,31 @@ describe('M3uWorkspaceRouteSession', () => {
         );
     });
 
+    it('drops the channels of the playlist left behind before it reads the next one, and keeps them between its own sections', async () => {
+        playlistsService.getPlaylist.mockReturnValue(
+            new Subject<Playlist>().asObservable()
+        );
+        TestBed.inject(M3uWorkspaceRouteSession);
+        await flushEffects();
+
+        store.dispatch.mockClear();
+        router.url = `/workspace/playlists/${PLAYLIST_ID}/groups`;
+        routerEvents.next(new NavigationEnd(1, router.url, router.url));
+        await flushEffects();
+        expect(store.dispatch).not.toHaveBeenCalledWith(
+            ChannelActions.clearChannels()
+        );
+
+        router.url = `/workspace/playlists/${NEXT_PLAYLIST_ID}/all`;
+        routerEvents.next(new NavigationEnd(2, router.url, router.url));
+        await flushEffects();
+        const types = store.dispatch.mock.calls.map(([action]) => action.type);
+        expect(types).toContain(ChannelActions.clearChannels.type);
+        expect(types.indexOf(ChannelActions.clearChannels.type)).toBeLessThan(
+            types.indexOf(ChannelActions.setChannelsLoading.type)
+        );
+    });
+
     // « All » and « Groups » show the channels of one read. Opening Groups
     // while the read started for All is still pending used to drop it on
     // return, and « Loading channels… » stayed for good (#30, 21 Nov 2026:

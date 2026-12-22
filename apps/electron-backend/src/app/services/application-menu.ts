@@ -40,22 +40,11 @@ export interface MenuLabels {
     selectAll: string;
     view: string;
     toggleDevTools: string;
-    resetZoom: string;
-    zoomIn: string;
-    zoomOut: string;
     toggleFullScreen: string;
     window: string;
     minimize: string;
     zoom: string;
     close: string;
-    about: string;
-    services: string;
-    hide: string;
-    hideOthers: string;
-    unhide: string;
-    quit: string;
-    closeWindow: string;
-    front: string;
 }
 
 /** Electron's own English names: the fallback of a missing translation. */
@@ -72,22 +61,11 @@ export const ENGLISH_MENU_LABELS: MenuLabels = {
     selectAll: 'Select All',
     view: 'View',
     toggleDevTools: 'Toggle Developer Tools',
-    resetZoom: 'Actual Size',
-    zoomIn: 'Zoom In',
-    zoomOut: 'Zoom Out',
     toggleFullScreen: 'Toggle Full Screen',
     window: 'Window',
     minimize: 'Minimize',
     zoom: 'Zoom',
     close: 'Close',
-    about: 'About Aurora',
-    services: 'Services',
-    hide: 'Hide Aurora',
-    hideOthers: 'Hide Others',
-    unhide: 'Show All',
-    quit: 'Quit Aurora',
-    closeWindow: 'Close Window',
-    front: 'Bring All to Front',
 };
 
 /** The `APP_MENU` key of each label (`selectAll` → `SELECT_ALL`). */
@@ -137,7 +115,6 @@ export function readMenuLabels(directory: string, locale: string): MenuLabels {
 }
 
 export function applicationMenuTemplate(
-    platform: NodeJS.Platform,
     dispatch: (action: ElectronBridgeAppMenuAction) => void,
     labels: MenuLabels
 ): MenuItemConstructorOptions[] {
@@ -147,36 +124,11 @@ export function applicationMenuTemplate(
         accelerator: 'CommandOrControl+,',
         click: () => dispatch('settings'),
     };
-    const mac = platform === 'darwin';
     return [
-        ...(mac
-            ? [
-                  {
-                      label: 'Aurora',
-                      submenu: [
-                          { role: 'about', label: labels.about },
-                          { type: 'separator' },
-                          settings,
-                          { type: 'separator' },
-                          { role: 'services', label: labels.services },
-                          { type: 'separator' },
-                          { role: 'hide', label: labels.hide },
-                          { role: 'hideOthers', label: labels.hideOthers },
-                          { role: 'unhide', label: labels.unhide },
-                          { type: 'separator' },
-                          { role: 'quit', label: labels.quit },
-                      ],
-                  } as MenuItemConstructorOptions,
-              ]
-            : []),
         {
             role: 'fileMenu',
             label: labels.file,
-            submenu: [
-                mac
-                    ? { role: 'close', label: labels.closeWindow }
-                    : { role: 'quit', label: labels.exit },
-            ],
+            submenu: [{ role: 'quit', label: labels.exit }],
         },
         {
             role: 'editMenu',
@@ -189,30 +141,26 @@ export function applicationMenuTemplate(
                 { role: 'copy', label: labels.copy },
                 { role: 'paste', label: labels.paste },
                 { role: 'selectAll', label: labels.selectAll },
-                ...(!mac
-                    ? ([
-                          { type: 'separator' },
-                          settings,
-                      ] as MenuItemConstructorOptions[])
-                    : []),
+                { type: 'separator' },
+                settings,
             ],
         },
         {
             role: 'viewMenu',
             label: labels.view,
-            // Reload roles install native Cmd/Ctrl+R accelerators, which
-            // conflict with the workspace's Recent shortcut on Windows/Linux.
+            // No reload role: its native Cmd/Ctrl+R accelerator would reload
+            // the renderer and cut playback. The keys do nothing since the
+            // Recent shortcut left (3R-ENLEVER-CTRL-R-F4); F5 reloads the
+            // page on its screen (choice C60). No zoom role either: each
+            // brings its own keys, and the app's zoom left
+            // (3R-ENLEVER-ZOOM-APP-F4).
             submenu: [
                 { role: 'toggleDevTools', label: labels.toggleDevTools },
-                { type: 'separator' },
-                { role: 'resetZoom', label: labels.resetZoom },
-                { role: 'zoomIn', label: labels.zoomIn },
-                { role: 'zoomOut', label: labels.zoomOut },
                 { type: 'separator' },
                 {
                     role: 'togglefullscreen',
                     label: labels.toggleFullScreen,
-                    registerAccelerator: mac,
+                    registerAccelerator: false,
                 },
             ],
         },
@@ -223,14 +171,7 @@ export function applicationMenuTemplate(
             submenu: [
                 { role: 'minimize', label: labels.minimize },
                 { role: 'zoom', label: labels.zoom },
-                ...((mac
-                    ? [
-                          { type: 'separator' },
-                          { role: 'front', label: labels.front },
-                      ]
-                    : [
-                          { role: 'close', label: labels.close },
-                      ]) as MenuItemConstructorOptions[]),
+                { role: 'close', label: labels.close },
             ],
         },
     ];
@@ -266,7 +207,6 @@ export function installApplicationMenu(
         }
     });
     const template = applicationMenuTemplate(
-        process.platform,
         (action) => {
             if (window.isDestroyed()) {
                 pendingWindowAction = action;
@@ -285,8 +225,8 @@ export function installApplicationMenu(
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-// Frameless Windows/Linux windows do not display a native menu bar. Their
-// caption menu button opens this same native menu without renderer payloads.
+// The window hides its native menu bar (`hideNativeMenuBar`). The bar's
+// "More" menu opens this same native menu without renderer payloads.
 ipcMain.handle(APP_MENU_OPEN, (event) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (window && !window.isDestroyed()) {

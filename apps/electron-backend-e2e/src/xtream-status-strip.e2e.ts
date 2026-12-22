@@ -13,16 +13,11 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { enterAccountFirstSection } from './support/open-active-account';
-import { applyTheme, expectTextContrast } from './theme-contrast';
+import { expectTextContrast } from './theme-contrast';
 
-async function applySettledTheme(
-    page: Page,
-    strip: Locator,
-    theme: 'light' | 'dark'
-) {
-    await applyTheme(page, theme);
-    // Contrast assertions can pass before the header's 150 ms theme
-    // transition ends. Capture the settled theme, not an intermediate gray.
+async function expectSettledStrip(page: Page, strip: Locator) {
+    // Contrast assertions can pass before the header's 150 ms
+    // transition ends. Capture the settled colours, not an intermediate gray.
     await page.evaluate(async () => {
         await Promise.all(
             document
@@ -36,8 +31,8 @@ async function applySettledTheme(
     ).toBeEnabled();
     // The old Aurora's bar (17 Nov 2026, commit 189020f69) keeps its search
     // field out of the theme: it no longer paints `--app-search-bg`, and read
-    // transparent there in both themes. The strip under test does follow the
-    // theme: its rendered surface must be the settled theme's.
+    // transparent there. The strip under test does follow the
+    // theme: its rendered surface must be Aurora's settled one.
     const stripColors = await strip.evaluate((el) => {
         const probe = document.createElement('span');
         probe.style.backgroundColor = 'var(--notice-surface)';
@@ -227,30 +222,28 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
                 .click();
             await expect(strip).toHaveAttribute('data-status', next);
             await expect(strip.getByRole('button')).toBeEnabled();
-            for (const theme of ['light', 'dark'] as const) {
-                await applySettledTheme(page, strip, theme);
-                await expectTextContrast(strip.locator('strong'));
-                await expectTextContrast(
-                    strip.locator('.xtream-cached-offline-notice__copy > span')
-                );
-                await expectTextContrast(strip.getByRole('button'));
-                const expectedToken =
-                    next === 'unavailable'
-                        ? '--app-expiry-warn-text'
-                        : '--app-danger-text';
-                const colors = await strip.evaluate((el, token) => {
-                    const probe = document.createElement('span');
-                    probe.style.color = `var(${token})`;
-                    el.appendChild(probe);
-                    const expected = getComputedStyle(probe).color;
-                    probe.remove();
-                    return { expected, actual: getComputedStyle(el).color };
-                }, expectedToken);
-                expect(colors.actual).toBe(colors.expected);
-                await page.screenshot({
-                    path: testInfo.outputPath(`status-${next}-${theme}.png`),
-                });
-            }
+            await expectSettledStrip(page, strip);
+            await expectTextContrast(strip.locator('strong'));
+            await expectTextContrast(
+                strip.locator('.xtream-cached-offline-notice__copy > span')
+            );
+            await expectTextContrast(strip.getByRole('button'));
+            const expectedToken =
+                next === 'unavailable'
+                    ? '--app-expiry-warn-text'
+                    : '--app-danger-text';
+            const colors = await strip.evaluate((el, token) => {
+                const probe = document.createElement('span');
+                probe.style.color = `var(${token})`;
+                el.appendChild(probe);
+                const expected = getComputedStyle(probe).color;
+                probe.remove();
+                return { expected, actual: getComputedStyle(el).color };
+            }, expectedToken);
+            expect(colors.actual).toBe(colors.expected);
+            await page.screenshot({
+                path: testInfo.outputPath(`status-${next}-aurora.png`),
+            });
         }
 
         let finishCheck!: () => void;
@@ -258,10 +251,13 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
         const cards = grid.locator('mat-card[role="button"]');
         // The card's identity is its item's id: its name also says what it
         // writes, a « NEW » badge that arrives with the watch states included.
+        await expect(cards.first()).toHaveAttribute(
+            'data-catalog-focus-key',
+            /\S/
+        );
         const firstCardKey = await cards
             .first()
             .getAttribute('data-catalog-focus-key');
-        expect(firstCardKey).toBeTruthy();
         // Recovery must preserve a real nonzero offset; a grid reset to the
         // top must not accidentally pass because the snapshot was already 0.
         await grid.evaluate((el) => {
@@ -280,13 +276,11 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
         await expect(strip).toHaveAttribute('data-status', 'checking');
         await expect(strip.getByRole('button')).toBeDisabled();
         await expect(strip).toHaveAttribute('aria-busy', 'true');
-        for (const theme of ['light', 'dark'] as const) {
-            await applySettledTheme(page, strip, theme);
-            await expectTextContrast(strip.locator('strong'));
-            await page.screenshot({
-                path: testInfo.outputPath(`status-checking-${theme}.png`),
-            });
-        }
+        await expectSettledStrip(page, strip);
+        await expectTextContrast(strip.locator('strong'));
+        await page.screenshot({
+            path: testInfo.outputPath('status-checking-aurora.png'),
+        });
         status = 'active';
         finishCheck();
         pendingCheck = null;

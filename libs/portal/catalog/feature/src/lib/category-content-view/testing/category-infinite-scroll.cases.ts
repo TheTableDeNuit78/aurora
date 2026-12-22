@@ -19,6 +19,8 @@ export function registerInfiniteScrollCases({
     isPaginatedContentLoading,
     categoryItemCount,
     contentSortMode,
+    hasMore,
+    isAppending,
     queryParamMap$,
 }: {
     getFixture(): ComponentFixture<CategoryContentViewComponent>;
@@ -32,6 +34,8 @@ export function registerInfiniteScrollCases({
     isPaginatedContentLoading: WritableSignal<boolean>;
     categoryItemCount: WritableSignal<number>;
     contentSortMode: WritableSignal<PortalCatalogSortMode | null>;
+    hasMore: WritableSignal<boolean>;
+    isAppending: WritableSignal<boolean>;
     queryParamMap$: ReplaySubject<ParamMap | unknown>;
 }) {
     describe('infinite scroll mode', () => {
@@ -99,6 +103,63 @@ export function registerInfiniteScrollCases({
             expect(directive.infiniteThresholdPx()).toBe(640);
         });
 
+        // C348 a: the provider's own paging, with no « Masquer les vus » gate
+        // left between it and the scroll (Xtream, Stalker and M3U alike).
+        it('asks the facade once at the bottom, never while a page comes, nor when none is left', async () => {
+            const infiniteFixture = createInfiniteFixture();
+            categoryItemCount.set(12);
+            catalog.paginatedContent.set([{ xtream_id: 1, title: 'A' }]);
+            hasMore.set(true);
+            infiniteFixture.detectChanges();
+            const grid = infiniteFixture.nativeElement.querySelector(
+                'app-grid-list'
+            ) as HTMLElement;
+            const scrollTo = (scrollTop: number) => {
+                Object.defineProperties(grid, {
+                    scrollHeight: { configurable: true, value: 2000 },
+                    clientHeight: { configurable: true, value: 600 },
+                    scrollTop: { configurable: true, value: scrollTop },
+                });
+                grid.dispatchEvent(new Event('scroll'));
+            };
+            const nextTask = () =>
+                new Promise((resolve) => setTimeout(resolve, 0));
+            scrollTo(0);
+            flushAnimationFrames();
+            await nextTask();
+            catalog.loadMore.mockClear();
+
+            scrollTo(1400);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(1);
+            scrollTo(1390);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(1);
+
+            isAppending.set(true);
+            infiniteFixture.detectChanges();
+            scrollTo(0);
+            scrollTo(1400);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(1);
+
+            isAppending.set(false);
+            hasMore.set(false);
+            infiniteFixture.detectChanges();
+            flushAnimationFrames();
+            scrollTo(0);
+            scrollTo(1400);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(1);
+
+            hasMore.set(true);
+            infiniteFixture.detectChanges();
+            scrollTo(0);
+            scrollTo(1400);
+            await nextTask();
+            expect(catalog.loadMore).toHaveBeenCalledTimes(2);
+        });
+
         it('strips a stale page query param instead of paging', () => {
             const infiniteFixture = createInfiniteFixture();
             queryParamMap$.next(convertToParamMap({ page: '3' }));
@@ -150,28 +211,6 @@ export function registerInfiniteScrollCases({
             expect(catalog.saveScrollPosition).toHaveBeenCalledWith(420);
         });
 
-        it('consumes a saved scroll position once the list is rendered', () => {
-            catalog.consumeSavedScrollPosition.mockReturnValue(500);
-            const infiniteFixture = createInfiniteFixture();
-
-            infiniteFixture.detectChanges();
-
-            expect(catalog.consumeSavedScrollPosition).toHaveBeenCalledTimes(1);
-
-            const grid = infiniteFixture.nativeElement.querySelector(
-                'app-grid-list'
-            ) as HTMLElement;
-            const scrollTo = jest.fn();
-            Object.defineProperty(grid, 'scrollTo', {
-                configurable: true,
-                value: scrollTo,
-            });
-
-            flushAnimationFrames();
-
-            expect(scrollTo).toHaveBeenCalledWith({ top: 500 });
-        });
-
         it('scrolls the grid to the top when the reset key changes', () => {
             const infiniteFixture = createInfiniteFixture();
             contentSortMode.set('date-desc');
@@ -190,6 +229,74 @@ export function registerInfiniteScrollCases({
             infiniteFixture.detectChanges();
 
             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+        });
+
+        // 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: « Tout » and a category
+        // are routes of their own. The page is left 2400 px down, its offset
+        // saved in the name of the list just picked; the next page gives it
+        // back, on the phone's boxes (the lead 559 px tall).
+        function nextPageAfter(
+            picked: 'nothing' | 'unseen' | 'seen, its frame to come' | 'placed'
+        ): number {
+            const drawn = (page: ComponentFixture<unknown>, start: number) => {
+                const grid = page.nativeElement.querySelector(
+                    'app-grid-list'
+                ) as HTMLElement;
+                let top = start;
+                Object.defineProperties(grid, {
+                    scrollTop: { configurable: true, get: () => top },
+                    scrollTo: {
+                        configurable: true,
+                        value: (to: ScrollToOptions) => (top = to.top ?? top),
+                    },
+                });
+                const lead = document.createElement('div');
+                lead.setAttribute('data-test-id', 'catalog-showcase-lead');
+                lead.getBoundingClientRect = () =>
+                    ({ bottom: 559 - top }) as DOMRect;
+                grid.append(lead);
+                return grid;
+            };
+            catalog.saveScrollPosition.mockClear();
+            catalog.consumeSavedScrollPosition.mockReturnValue(null);
+            contentSortMode.set('date-desc');
+            const left = TestBed.createComponent(CategoryContentViewComponent);
+            left.detectChanges();
+            drawn(left, 2400).dispatchEvent(new Event('scroll'));
+            if (picked !== 'nothing') contentSortMode.set('name-asc');
+            if (picked !== 'unseen') left.detectChanges();
+            if (picked === 'placed') flushAnimationFrames();
+            left.destroy();
+            const [saved] = catalog.saveScrollPosition.mock.lastCall as [
+                number,
+            ];
+            rafCallbacks.length = 0;
+
+            catalog.consumeSavedScrollPosition.mockReturnValue(saved);
+            const next = TestBed.createComponent(CategoryContentViewComponent);
+            next.detectChanges();
+            const grid = drawn(next, 0);
+            flushAnimationFrames();
+            const shownAt = grid.scrollTop;
+            next.destroy();
+            return shownAt;
+        }
+
+        it('starts under the filters a list picked as the page went, never as far down as the old one', () => {
+            createInfiniteFixture().destroy();
+
+            // The route came before the page heard of the pick, or before
+            // the frame that would have placed the list.
+            expect(nextPageAfter('unseen')).toBe(559);
+            expect(nextPageAfter('seen, its frame to come')).toBe(559);
+        });
+
+        it('gives a list back where it was: the same one, or one the page had placed', () => {
+            createInfiniteFixture().destroy();
+
+            expect(nextPageAfter('nothing')).toBe(2400);
+            expect(nextPageAfter('placed')).toBe(559);
+            expect(nextPageAfter('nothing')).toBe(2400);
         });
     });
 }

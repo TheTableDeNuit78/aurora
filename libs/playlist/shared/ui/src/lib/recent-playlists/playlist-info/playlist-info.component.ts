@@ -1,10 +1,7 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
     Component,
-    DestroyRef,
     inject,
-    Injector,
-    runInInjectionContext,
     signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
@@ -29,7 +26,6 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import {
-    createXtreamConnectionTestState,
     PlaylistsService,
     PlaylistStorageBackend,
     RuntimeCapabilitiesService,
@@ -91,7 +87,6 @@ export class PlaylistInfoComponent {
     private snackBar = inject(MatSnackBar);
     private translate = inject(TranslateService);
     private runtime = inject(RuntimeCapabilitiesService);
-    private readonly destroyRef = inject(DestroyRef);
     private dialogRef = inject(MatDialogRef<PlaylistInfoComponent>, {
         optional: true,
     });
@@ -200,17 +195,12 @@ export class PlaylistInfoComponent {
         () => this.stalkerPlaylistHydration,
         () => this.dialogClosing
     );
-    private readonly injector = inject(Injector);
-    connectionTest: ReturnType<typeof createXtreamConnectionTestState>;
 
     constructor() {
         this.dialogRef?.beforeClosed().subscribe(() => {
             this.dialogClosing = true;
         });
         this.createForm();
-        this.connectionTest = createXtreamConnectionTestState(
-            this.playlistDetails
-        );
         if (
             this.playlist.portalUrl ||
             this.playlistStorage.kind() === 'server'
@@ -285,9 +275,6 @@ export class PlaylistInfoComponent {
                 id: this.playlistData.id ?? persistedPlaylist._id,
             };
             this.createForm();
-            this.connectionTest = runInInjectionContext(this.injector, () =>
-                createXtreamConnectionTestState(this.playlistDetails)
-            );
         } catch (error) {
             console.error('Failed to load complete Stalker playlist:', error);
             this.stalkerPlaylistHydrationFailed.set(true);

@@ -125,6 +125,10 @@ export function createXtreamAssemblerFixture(
             operationOutcomes: operationOutcomes(worker.requests),
             playlistRefreshWorkerCount: 0,
             quarantinedIpcMarkerCount: 0,
+            rendererClock: {
+                leadMs: raw.validity.rendererClockLeadMs,
+                uncertaintyMs: raw.validity.rendererClockUncertaintyMs,
+            },
             requests: worker.requests,
             rollover: null,
             workers: [worker],

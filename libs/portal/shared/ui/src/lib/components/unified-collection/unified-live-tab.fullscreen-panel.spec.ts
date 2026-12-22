@@ -9,10 +9,7 @@ import { ResizableDirective } from '@iptvnator/ui/components';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import { EpgProgram, VideoPlayer } from '@iptvnator/shared/interfaces';
-import {
-    PORTAL_PLAYER,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import {
     StreamResolverService,
     UnifiedRecentDataService,
@@ -43,18 +40,13 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         loadEpgForItems: jest.Mock;
     };
     let recentData: { recordLivePlayback: jest.Mock };
-    let portalPlayer: {
-        isEmbeddedPlayer: jest.Mock;
-        openResolvedPlayback: jest.Mock;
-        openExternalPlayback: jest.Mock;
-    };
-    let player = signal(VideoPlayer.VideoJs);
+    let player = signal(VideoPlayer.Html5Player);
     const originalElectron = window.electron;
 
     beforeEach(async () => {
         window.electron = { platform: 'darwin' } as typeof window.electron;
         localStorage.removeItem('live-epg-panel-state');
-        player = signal(VideoPlayer.VideoJs);
+        player = signal(VideoPlayer.Html5Player);
 
         streamResolver = {
             loadEpgItems: jest.fn(
@@ -72,11 +64,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
             loadEpgForItems: jest.fn().mockResolvedValue(new Map()),
         };
         recentData = { recordLivePlayback: jest.fn() };
-        portalPlayer = {
-            isEmbeddedPlayer: jest.fn().mockReturnValue(false),
-            openResolvedPlayback: jest.fn(),
-            openExternalPlayback: jest.fn(),
-        };
 
         await TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot(), UnifiedLiveTabComponent],
@@ -95,14 +82,12 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        openStreamOnDoubleClick: signal(false),
                         player,
                         stripCountryPrefix: signal(false),
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),
                     },
                 },
-                { provide: PORTAL_PLAYER, useValue: portalPlayer },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
             ],
         })
@@ -140,10 +125,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         'renders M3U DASH with Shaka and retains the %s preference',
         async (configuredPlayer) => {
             player.set(configuredPlayer);
-            portalPlayer.isEmbeddedPlayer.mockReturnValue(
-                configuredPlayer !== VideoPlayer.MPV &&
-                    configuredPlayer !== VideoPlayer.VLC
-            );
             const item = {
                 ...buildM3uLiveItem(),
                 streamUrl: 'https://example.com/live.mpd',
@@ -168,13 +149,7 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
             const webPlayer = fixture.debugElement.query(
                 By.directive(StubWebPlayerViewComponent)
             ).componentInstance as StubWebPlayerViewComponent;
-            expect(webPlayer.playerOverride()).toBe(
-                configuredPlayer === VideoPlayer.ArtPlayer
-                    ? VideoPlayer.ArtPlayer
-                    : VideoPlayer.Html5Player
-            );
             expect(webPlayer.playback()?.drm).toEqual(drm);
-            expect(portalPlayer.openResolvedPlayback).not.toHaveBeenCalled();
             expect(player()).toBe(configuredPlayer);
         }
     );
@@ -198,7 +173,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
     });
 
     it('correlates an inline row with its session key, not its stream URL', async () => {
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         const item = buildM3uLiveItem();
         streamResolver.resolveM3uPlaybackDetail.mockResolvedValue({
             epgMode: 'm3u',
@@ -226,29 +200,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
             streamUrls: ['https://example.com/archive.m3u8'],
         });
         await fixture.whenStable();
-        expect(recentData.recordLivePlayback).toHaveBeenCalledWith(item);
-    });
-
-    it('records a row played in MPV/VLC from the URL its launch confirms', async () => {
-        const item = buildM3uLiveItem();
-        streamResolver.resolveM3uPlaybackDetail.mockResolvedValue({
-            epgMode: 'm3u',
-            playback: { streamUrl: item.streamUrl, title: item.name },
-            epgPrograms: [],
-        });
-        recentData.recordLivePlayback.mockResolvedValue(item);
-        fixture.componentRef.setInput('items', [item]);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        await component.onChannelSelected(component.channelsForList()[0]);
-        expect(portalPlayer.openResolvedPlayback).toHaveBeenCalled();
-
-        // The external session update carries only the launched URL.
-        TestBed.inject(PlaybackHistoryGate).confirm({
-            streamUrls: [item.streamUrl],
-        });
-        await fixture.whenStable();
-
         expect(recentData.recordLivePlayback).toHaveBeenCalledWith(item);
     });
 
@@ -341,9 +292,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         recentData.recordLivePlayback.mockImplementation(
             async (item: UnifiedCollectionItem) => item
         );
-        // The inline web player (the fullscreen owner) only mounts for an
-        // embedded player; external MPV/VLC never render it.
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
 
         fixture.componentRef.setInput('items', [first, second]);
         fixture.componentRef.setInput('mode', 'favorites');
@@ -364,8 +312,8 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         // A zap from the fullscreen panel: the mounted player (the fullscreen
         // element) must survive the resolution round-trip. Only the row
         // highlight moves ahead; the item stays paired with the detail the
-        // player is still showing, so the session key and the recording/
-        // archive metadata derived from it keep describing that stream.
+        // player is still showing, so the session key and the archive
+        // metadata derived from it keep describing that stream.
         const pending = component.onChannelSelected(
             component.channelsForList()[1]
         );
@@ -386,11 +334,11 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         expect(component.playbackSessionKey()).not.toBe(firstSessionKey);
     });
 
-    it('launches the row a double-click was aimed at, not the retained stream', async () => {
-        // External player, open-on-double-click: the first click on B starts
-        // resolving while A's detail stays mounted, so `activeUid` is B but
-        // `activeDetail` is A's. The double-click's second activation must
-        // neither launch A nor let B resolve without launching.
+    it('plays the row a second activation was aimed at, not the retained stream', async () => {
+        // The click on B starts resolving while A's detail stays mounted, so
+        // `activeUid` is B but `activeDetail` is A's. A second activation of B
+        // (Enter, since C514 A removed the hidden double-click) must neither
+        // restart B's resolution nor leave A playing once B is in.
         const first = buildM3uLiveItem();
         const second: UnifiedCollectionItem = {
             ...first,
@@ -435,18 +383,12 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         recentData.recordLivePlayback.mockImplementation(
             async (item: UnifiedCollectionItem) => item
         );
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
-        const settings = TestBed.inject(SettingsStore) as unknown as {
-            openStreamOnDoubleClick: ReturnType<typeof signal<boolean>>;
-        };
-        settings.openStreamOnDoubleClick.set(true);
-
         fixture.componentRef.setInput('items', [first, second]);
         fixture.componentRef.setInput('mode', 'favorites');
         fixture.detectChanges();
         await fixture.whenStable();
         await component.onChannelSelected(component.channelsForList()[0]);
-        expect(portalPlayer.openResolvedPlayback).not.toHaveBeenCalled();
+        expect(component.inlinePlayback()?.streamUrl).toBe(first.streamUrl);
 
         const pending = component.onChannelSelected(
             component.channelsForList()[1]
@@ -457,19 +399,16 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         await component.onChannelPlaybackRequested(
             component.channelsForList()[1]
         );
-        // Neither the retained stream nor a second resolution of B.
-        expect(portalPlayer.openResolvedPlayback).not.toHaveBeenCalled();
+        // No second resolution of B; A keeps playing until B is in.
         expect(streamResolver.resolveM3uPlaybackDetail).toHaveBeenCalledTimes(
             2
         );
+        expect(component.inlinePlayback()?.streamUrl).toBe(first.streamUrl);
 
         resolveSecond(detailFor(second));
         await pending;
         expect(component.activeItem()).toBe(second);
-        expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledTimes(1);
-        expect(portalPlayer.openResolvedPlayback).toHaveBeenCalledWith(
-            expect.objectContaining({ streamUrl: second.streamUrl })
-        );
+        expect(component.inlinePlayback()?.streamUrl).toBe(second.streamUrl);
     });
 
     it('lets a click on the retained row supersede the replacement still resolving', async () => {
@@ -520,7 +459,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
         recentData.recordLivePlayback.mockImplementation(
             async (item: UnifiedCollectionItem) => item
         );
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
 
         fixture.componentRef.setInput('items', [first, second]);
         fixture.componentRef.setInput('mode', 'favorites');
@@ -596,7 +534,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
             recentData.recordLivePlayback.mockImplementation(
                 async (item: UnifiedCollectionItem) => item
             );
-            portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
 
             fixture.componentRef.setInput('items', [first, second]);
             fixture.componentRef.setInput('mode', 'favorites');

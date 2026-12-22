@@ -14,7 +14,6 @@ import {
     getFavorites,
     getFavoritesForBackup,
     getAllGlobalFavorites,
-    getGlobalFavorites,
     removeFavorite,
     reorderGlobalFavorites,
     isFavorite,
@@ -192,9 +191,11 @@ async function main() {
             'cross-playlist content must be rejected'
         );
         assert.equal((await favorites()).length, 3);
-        const [live] = await getGlobalFavorites(db);
-        assert.equal(live.tv_archive, 1);
-        assert.equal(live.tv_archive_duration, 7);
+        const live = (await getAllGlobalFavorites(db)).find(
+            (row) => row.type === 'live'
+        );
+        assert.equal(live?.tv_archive, 1);
+        assert.equal(live?.tv_archive_duration, 7);
         await deleteXtreamContent(db, 'p');
         await catalog(5, 7, 'Returned live', 'live');
         await status('completed', 'live');

@@ -15,6 +15,12 @@ import type {
  * Beyond that throttle it holds one resume latch, because a position written
  * before the engine reaches `startTime` overwrites the point being resumed
  * from — a bug both copies had.
+ *
+ * And it writes the held-back position when the page itself goes away
+ * (Hugo, 30 nov. 2026 : « au moment où je quitte la série ou le film, ça doit
+ * bien enregistrer la dernière position ») — closing the window or quitting
+ * the app tears the page down without the player ever being closed, so no
+ * caller gets the chance to `flush()`: up to 15s were lost.
  */
 
 /** The player fires ~4x/second; persisting that often would hammer SQLite. */
@@ -33,6 +39,33 @@ const SEEK_JUMP_SECONDS = 5;
 
 /** Floor between two seek-driven writes, so holding an arrow key cannot hammer SQLite either. */
 const SEEK_MIN_GAP_MS = 1000;
+
+/**
+ * Page-lifecycle events after which the held-back position would be lost.
+ *
+ * Closing the Electron window (its own button, or the app quitting, which
+ * closes every window) runs the DOM `beforeunload` once the main process's
+ * `close` let it through, then `pagehide`. `beforeunload` comes first, while
+ * the page can still reach the main process, so the write leaves as early as
+ * possible; `pagehide` covers a teardown that skips `beforeunload` (a
+ * `webContents.close()` that does not wait for it). Whichever fires first
+ * writes; the second finds nothing pending.
+ */
+const PAGE_EXIT_EVENTS = ['beforeunload', 'pagehide'] as const;
+
+/**
+ * 3R-TEL-REPRISE-APRES-AUTRE-APPLI-F4 (Hugo, 10 Dec 2026, 03:03 and 03:08:
+ * back from another app on his phone, playback was not where he left it;
+ * 13:35, his choice B: write the position as soon as the page goes hidden).
+ * On a phone, the page going hidden is the last event it can count on: Chrome
+ * may then freeze and discard the tab — the app switcher closing it, memory —
+ * with no `beforeunload` or `pagehide` (Chrome's Page Lifecycle guide), and up
+ * to the throttle's 15s were lost. Heard on `window` in the capture phase, so
+ * it writes before the server session, listening on `document`, sends what
+ * is queued. A minimized desktop window writes once more: one SQLite write.
+ */
+const PAGE_HIDDEN_EVENT = 'visibilitychange';
+const PAGE_HIDDEN_OPTIONS = { capture: true } as const;
 
 export interface InlinePlaybackPositionWriterConfig {
     /** The playback currently mounted in the inline player. */
@@ -56,10 +89,17 @@ export interface InlinePlaybackPositionWriter {
      * it was seen with (the playback may already be cleared). Call it before
      * `reset` whenever the viewer leaves a playback — closing the player,
      * leaving the page, starting another one — or that position is lost.
+     *
+     * The page going away (window closed, app quit) runs it on its own.
      */
     flush(): void;
     /** Clears the throttle and the resume latch for a new playback. */
     reset(): void;
+}
+
+interface HeldPosition {
+    readonly playlistId: string;
+    readonly position: PlaybackPositionData;
 }
 
 export function createInlinePlaybackPositionWriter(
@@ -70,16 +110,68 @@ export function createInlinePlaybackPositionWriter(
     /** Cleared on every start; latches once playback reaches `startTime`. */
     let resumeSettled = false;
     /** The newest believed position the throttle has not written yet. */
-    let pending: { playlistId: string; position: PlaybackPositionData } | null =
-        null;
+    let pending: HeldPosition | null = null;
     /** The previous believed update, to tell a seek from playback. */
     let lastSeen: { currentTime: number; at: number } | null = null;
+    /** Where page-exit events are heard; none outside a browser. */
+    const page = typeof window === 'undefined' ? null : window;
+    /** Whether the page-exit listener is on `page` right now. */
+    let hooked = false;
+
+    /**
+     * Every change of `pending` goes through here, so the page-exit listener
+     * is on `window` exactly while a position is held back. Nothing stays
+     * hooked for good: a write, `flush()` or `reset()` unhooks it, and a
+     * writer whose page forgot both is unhooked by the exit itself, right
+     * after it wrote what would otherwise have been lost.
+     */
+    const hold = (next: HeldPosition | null) => {
+        pending = next;
+        const wanted = next !== null;
+        if (!page || wanted === hooked) {
+            return;
+        }
+        hooked = wanted;
+        for (const type of PAGE_EXIT_EVENTS) {
+            if (wanted) {
+                page.addEventListener(type, writeHeld);
+            } else {
+                page.removeEventListener(type, writeHeld);
+            }
+        }
+        if (wanted) {
+            page.addEventListener(
+                PAGE_HIDDEN_EVENT,
+                writeHeldWhenHidden,
+                PAGE_HIDDEN_OPTIONS
+            );
+        } else {
+            page.removeEventListener(
+                PAGE_HIDDEN_EVENT,
+                writeHeldWhenHidden,
+                PAGE_HIDDEN_OPTIONS
+            );
+        }
+    };
 
     const write = (playlistId: string, position: PlaybackPositionData) => {
         lastSaveTime = Date.now();
-        pending = null;
+        hold(null);
         config.save(playlistId, position);
         config.onSaved?.(position);
+    };
+
+    /** The page-exit listener, and `flush()`. */
+    const writeHeld = () => {
+        if (pending) write(pending.playlistId, pending.position);
+    };
+
+    /**
+     * The page-hidden listener: coming back to the page writes nothing. Only
+     * ever on `page`, so `document` exists whenever it runs.
+     */
+    const writeHeldWhenHidden = () => {
+        if (document.visibilityState === 'hidden') writeHeld();
     };
 
     return {
@@ -137,7 +229,7 @@ export function createInlinePlaybackPositionWriter(
                 now - lastSaveTime > throttleMs ||
                 (seeked && now - lastSaveTime >= SEEK_MIN_GAP_MS);
             if (!due) {
-                pending = { playlistId, position };
+                hold({ playlistId, position });
                 return true;
             }
 
@@ -146,13 +238,13 @@ export function createInlinePlaybackPositionWriter(
         },
 
         flush() {
-            if (pending) write(pending.playlistId, pending.position);
+            writeHeld();
         },
 
         reset() {
             lastSaveTime = 0;
             resumeSettled = false;
-            pending = null;
+            hold(null);
             lastSeen = null;
         },
     };

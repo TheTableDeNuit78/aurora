@@ -1,0 +1,513 @@
+// An actor's page on a phone held upright, in a sheet of its own loaded after
+// `actor-view.component.scss` (`styleUrls`): the PC's keeps its budget, and
+// the phone's rules win where both apply. 3R-TEL-FICHE-ACTEUR-F5, after the
+// mock-up `notes/maquettes-appareils/maquettes/fiche-acteur.html` (Hugo, 7 Dec
+// 2026 at 19:53, #2170: « fait les autres ecrans de telephone »).
+
+@use '../../../../styles/tight-lines';
+
+// ============================================================================
+// A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
+// ============================================================================
+// Turned to landscape, the app asks to stand the phone up again
+// (3R-TEL-VERTICAL-F5, `app-phone-turn-back`); under it, the PC's page.
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // `.acteur-corps`: the portrait (104 px) and, beside it, the way back,
+    // the career and the name; then the rest across the width, on the
+    // mock-up's 16 px margin. The head and its text column are laid flat
+    // into this grid. The page starts 16 px under the bar, or, under the
+    // image of the sheet the viewer came from, 76 px over its foot.
+    // Its height includes its padding: the page ends where its pane does,
+    // its last cards above the tab bar. Each row at least as tall as what it
+    // holds: in a page taller than its pane, a row whose text hides its
+    // overflow (the cut biography) would otherwise shrink to nothing.
+    .actor-view {
+        display: grid;
+        grid-template-columns: 104px minmax(0, 1fr);
+        grid-auto-rows: minmax(min-content, auto);
+        column-gap: 16px;
+        align-content: start;
+        box-sizing: border-box;
+        padding: calc(var(--workspace-sheet-top, 0px) + 16px) 16px 32px;
+    }
+
+    .actor-view:has(> .actor-view__origin-art) {
+        padding-top: calc(var(--workspace-sheet-top, 0px) + 98px);
+    }
+
+    .actor-view__header,
+    .actor-view__meta {
+        display: contents;
+    }
+
+    .actor-view__loading,
+    .actor-view__facts,
+    .actor-view__bio,
+    .actor-view__actions,
+    .actor-view__row {
+        grid-column: 1 / -1;
+    }
+
+    // Over the image, as the PC's head: laid flat, its own pieces say it.
+    .actor-view__photo,
+    .actor-view__career,
+    .actor-view__meta h1,
+    .actor-view__facts,
+    .actor-view__bio,
+    .actor-view__actions {
+        position: relative;
+        z-index: 1;
+    }
+
+    // The bar takes its veil once the portrait's top reaches its foot: the
+    // mark sits 34 px under it, the bar service's 90 px band less the
+    // phone's 56 px bar (`SHEET_BAR_BAND`), as the sheets' mark.
+    .actor-view__bar-mark {
+        top: calc(var(--workspace-sheet-top, 0px) + 16px + 90px - 56px);
+    }
+
+    .actor-view:has(> .actor-view__origin-art) > .actor-view__bar-mark {
+        top: calc(var(--workspace-sheet-top, 0px) + 98px + 90px - 56px);
+    }
+
+    // `.acteur-fond`: the sheet the viewer came from across the width, 230 px
+    // from the window's top under the bar, faded into the page below.
+    .actor-view__origin-art,
+    .actor-view__origin-veil {
+        left: 0;
+        width: auto;
+        max-width: none;
+        height: calc(174px + var(--workspace-sheet-top, 0px));
+    }
+
+    .actor-view__origin-veil {
+        background: linear-gradient(
+            180deg,
+            transparent 30%,
+            color-mix(in srgb, var(--surface-bg) 62%, transparent) 62%,
+            color-mix(in srgb, var(--surface-bg) 97%, transparent)
+        );
+    }
+
+    // `.acteur-fond-legende`: 2 px under the bar, on the right.
+    .actor-view__origin-note {
+        top: calc(var(--workspace-sheet-top, 0px) + 2px);
+        right: 16px;
+        left: 40%;
+        color: #a3a3b3;
+        font-size: 11px;
+        line-height: 1.35;
+        text-align: right;
+    }
+
+    // `.acteur-portrait`: 4/5, radius 14, ringed with the page. It spans the
+    // first four rows; the first, empty, takes what the text beside it does
+    // not fill, so the text sits on the portrait's foot (`align-self: end`).
+    .actor-view__photo {
+        grid-column: 1;
+        grid-row: 1 / span 4;
+        align-self: start;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 5;
+        border-radius: 14px;
+        box-shadow: 0 0 0 3px var(--surface-bg);
+    }
+
+    // `.acteur-equipe`, then `.acteur-meta` and `.acteur-nom`, 4 px apart.
+    .actor-view__from {
+        grid-column: 2;
+        grid-row: 2;
+        padding-top: 0;
+        color: #a3a3b3;
+        line-height: 1.35;
+
+        b {
+            color: #f1f1f5;
+            font-weight: 700;
+        }
+    }
+
+    .actor-view__career {
+        display: -webkit-box;
+        grid-column: 2;
+        grid-row: 3;
+        margin-top: 4px;
+        overflow: hidden;
+        color: #a3a3b3;
+        font-size: 11px;
+        letter-spacing: 0;
+        line-height: 1.35;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    .actor-view__meta h1 {
+        display: -webkit-box;
+        grid-column: 2;
+        grid-row: 4;
+        margin: 4px 0 0;
+        @include tight-lines.whole-tails(1.08);
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-size: 28px;
+        letter-spacing: -0.02em;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    // Not in the mock-up, kept (C469): birth, age, place, as the sheet's
+    // chips on the phone (26 px, radius 8), 16 px under the portrait.
+    .actor-view__facts {
+        gap: 6px;
+        margin: 16px 0 0;
+    }
+
+    .actor-view__fact {
+        padding: 0 9px;
+        border: 1px solid #2a2a36;
+        border-radius: 8px;
+        background: #16161f;
+        color: #a3a3b3;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 24px;
+    }
+
+    // `.acteur-bio`: 13 px at 1.5, cut at three lines; 8 px under the chips.
+    .actor-view__bio {
+        margin-top: 16px;
+        color: #a3a3b3;
+        font-size: 13px;
+    }
+
+    .actor-view__facts + .actor-view__bio {
+        margin-top: 8px;
+    }
+
+    // « Pas de biographie » stays the dimmest grey.
+    .actor-view__bio--none {
+        color: #6f6f7d;
+    }
+
+    .actor-view__actions {
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    // Not in the mock-up, kept (C469): « ▶ Reprendre », a `.bouton.petit`.
+    .actor-view__resume {
+        height: 36px;
+        padding: 0 14px;
+        gap: 8px;
+        border: 1px solid #2a2a36;
+        border-radius: 14px;
+        background: #1f1f2a;
+        color: #f1f1f5;
+        font-size: 14px;
+        font-weight: 700;
+
+        &:hover {
+            filter: none;
+        }
+    }
+
+    // `.acteur-lire-bio`: its 32 px round, then 14 px bold grey; a touch
+    // leaves `:hover` on.
+    .actor-view__bio-toggle {
+        height: 36px;
+        padding-right: 10px;
+        gap: 8px;
+        color: #a3a3b3;
+        font-size: 14px;
+        font-weight: 700;
+
+        &:hover .actor-view__round {
+            background: #16161f;
+        }
+    }
+
+    .actor-view__round {
+        width: 32px;
+        height: 32px;
+        border-color: #2a2a36;
+        background: #16161f;
+        color: #f1f1f5;
+
+        svg {
+            width: 20px;
+            height: 20px;
+        }
+    }
+
+    .actor-view__hint {
+        color: inherit;
+        font-size: inherit;
+    }
+
+    // `.rangee` 24 px under the head, `.filmo` 32 px under the first row.
+    .actor-view__row {
+        margin-top: 24px;
+    }
+
+    .actor-view__row + .actor-view__row {
+        margin-top: 32px;
+    }
+
+    // `.rangee-tete`, then the pills and `.filmo-tri` each on its own line.
+    .actor-view__row-head {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        margin-bottom: 0;
+    }
+
+    .actor-view__row-title {
+        margin: 0 0 12px;
+        overflow: hidden;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // `.rangee-tete h2 .texte-3`
+    .actor-view__count {
+        margin-left: 4px;
+        color: #6f6f7d;
+        font-weight: 600;
+    }
+
+    // `.pastilles`: one line, scrolled sideways to the screen's edges.
+    .actor-view__pills {
+        display: flex;
+        gap: 8px;
+        margin: 0 -16px 12px;
+        padding: 0 16px 2px;
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    // `.pastille`, `.pastille.active`
+    .actor-view__pill {
+        flex: none;
+        box-sizing: border-box;
+        height: 34px;
+        padding: 0 14px;
+        border: 1px solid #2a2a36;
+        background: #16161f;
+        color: #a3a3b3;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 1;
+
+        &--chosen {
+            border-color: rgba(124, 92, 255, 0.55);
+            background: rgba(124, 92, 255, 0.2);
+            color: #f1f1f5;
+            font-weight: 650;
+        }
+    }
+
+    // `.filmo-tri .sous-titre`
+    .actor-view__split {
+        margin-bottom: 16px;
+        color: #a3a3b3;
+        line-height: 1.35;
+    }
+
+    .actor-view__scopes {
+        margin: 0 0 16px;
+    }
+
+    // `.rang`: 12 px apart, to the screen's edges, the first on the margin.
+    .actor-view__cards--rail {
+        gap: 12px;
+        margin: 0 -16px;
+        padding: 0 16px 2px;
+        scroll-padding: 0 16px;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+
+        > * {
+            scroll-snap-align: start;
+        }
+    }
+
+    // `.grille`
+    .actor-view__cards--grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+        gap: 14px 10px;
+    }
+
+    // `.carte-role`: the poster, its grey line, then whether the IPTV has
+    // it, 6 px apart; 112 px in the row, its column's width in the grid. No
+    // lift: a touch would leave it lifted.
+    .actor-card {
+        display: grid;
+        align-content: start;
+        gap: 6px;
+        width: 112px;
+        transition: none;
+
+        &:hover {
+            transform: none;
+
+            .actor-card__poster {
+                box-shadow: none;
+            }
+        }
+    }
+
+    .actor-view__cards--grid .actor-card {
+        width: auto;
+        min-width: 0;
+    }
+
+    .actor-card__open {
+        display: grid;
+        gap: 6px;
+        width: 100%;
+    }
+
+    .actor-card__poster {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 2 / 3;
+    }
+
+    // `.affiche-titre`: the name on a drawn poster.
+    .actor-card__name {
+        display: -webkit-box;
+        right: 10px;
+        bottom: 10px;
+        left: 10px;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+        @include tight-lines.whole-tails(1.15);
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+    }
+
+    // `.badge.coin-haut`, `.badge.accent` for « D'où tu viens ».
+    .actor-card__badge {
+        top: 8px;
+        left: 8px;
+        height: 20px;
+        padding: 0 6px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.62);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        line-height: 18px;
+
+        &--origin {
+            border-color: rgba(124, 92, 255, 0.42);
+            background: rgba(124, 92, 255, 0.2);
+            color: #b3a1ff;
+        }
+    }
+
+    // The mock-up names the title on its poster: the line under it is for
+    // the screen reader only (the button's name).
+    .actor-card__meta {
+        position: relative;
+        width: auto;
+        margin-top: 0;
+    }
+
+    .actor-card__title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    // `.carte-sous`
+    .actor-card__sub {
+        display: -webkit-box;
+        overflow: hidden;
+        color: #a3a3b3;
+        font-size: 11px;
+        line-height: 1.35;
+        white-space: normal;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    .actor-card__dispo {
+        align-items: stretch;
+        gap: 6px;
+        width: auto;
+        margin-top: 0;
+    }
+
+    // `.carte-dispo`; the « Dans ton IPTV » row says it already.
+    .actor-card__iptv {
+        padding: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        color: #b3a1ff;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .actor-view__row--iptv .actor-card__iptv {
+        display: none;
+    }
+
+    .actor-card__absent {
+        color: #6f6f7d;
+        font-size: 11px;
+        font-weight: 500;
+        white-space: normal;
+    }
+
+    // `.carte-role .bouton.petit`: « ▶ Lire » across the card.
+    .actor-card__play {
+        width: 100%;
+        height: 32px;
+        padding: 0 10px;
+        gap: 8px;
+        border: 1px solid #2a2a36;
+        border-radius: 14px;
+        background: #1f1f2a;
+        color: #f1f1f5;
+        font-size: 13px;
+        font-weight: 700;
+
+        &:hover {
+            filter: none;
+        }
+    }
+
+    // `.carte-role.absente`: the poster at 0.45, its line still grey.
+    .actor-card--off {
+        .actor-card__poster {
+            filter: none;
+            opacity: 0.45;
+        }
+
+        .actor-card__sub {
+            color: #a3a3b3;
+        }
+    }
+}

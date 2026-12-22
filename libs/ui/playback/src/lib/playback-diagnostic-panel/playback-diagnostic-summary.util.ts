@@ -11,8 +11,6 @@ export function getDiagnosticEvidence(issue: PlaybackDiagnostic) {
             return issue.shaka;
         case 'hls':
             return issue.hls;
-        case 'vhs':
-            return issue.vhs;
         case 'mpegts':
             return issue.mpegTs;
         default:

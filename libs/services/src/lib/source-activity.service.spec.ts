@@ -34,4 +34,23 @@ describe('SourceActivityService coordination', () => {
         finish();
         expect(released).not.toHaveBeenCalled();
     });
+
+    it('marks a source as leaving until it is told otherwise, without touching its holds', () => {
+        const activity = TestBed.inject(SourceActivityService);
+        const before = activity.leavingIds();
+        activity.setLeaving('gone', false);
+        // Nothing changed: the same set, so no screen recomputes.
+        expect(activity.leavingIds()).toBe(before);
+
+        activity.setLeaving('gone', true);
+        activity.setLeaving('gone', true);
+        expect(activity.isLeaving('gone')).toBe(true);
+        expect(activity.isLeaving('other')).toBe(false);
+        expect([...activity.leavingIds()]).toEqual(['gone']);
+        expect(activity.isBusy('gone')).toBe(false);
+
+        activity.setLeaving('gone', false);
+        expect(activity.isLeaving('gone')).toBe(false);
+        expect(activity.leavingIds().size).toBe(0);
+    });
 });

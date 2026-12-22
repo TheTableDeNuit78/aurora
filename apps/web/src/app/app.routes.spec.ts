@@ -1,10 +1,16 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SettingsStore } from '@iptvnator/services';
+import { provideRouter, Router, type Route } from '@angular/router';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { CATALOG_SHOWCASE } from '@iptvnator/portal/shared/util/tokens';
+import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 
 type AppRoutesModule = typeof import('./app.routes');
 
 class TestCatalogHero {}
+
+@Component({ template: '' })
+class TestPage {}
 
 describe('app routes', () => {
     let workspaceRoute: import('@angular/router').Route | undefined;
@@ -18,7 +24,6 @@ describe('app routes', () => {
         redirectTo?: unknown;
     }> = [];
     let resolveGlobalSearchAddress: AppRoutesModule['resolveGlobalSearchAddress'];
-    let resolveRecordingsCapabilityRoute: AppRoutesModule['resolveRecordingsCapabilityRoute'];
     let resolveCatalogShowcase: AppRoutesModule['resolveCatalogShowcase'];
 
     beforeAll(async () => {
@@ -66,8 +71,6 @@ describe('app routes', () => {
         workspaceRoute = routes.find((route) => route.path === 'workspace');
         workspaceChildren = workspaceRoute?.children ?? [];
         resolveGlobalSearchAddress = appRoutes.resolveGlobalSearchAddress;
-        resolveRecordingsCapabilityRoute =
-            appRoutes.resolveRecordingsCapabilityRoute;
         resolveCatalogShowcase = appRoutes.resolveCatalogShowcase;
     });
 
@@ -175,10 +178,12 @@ describe('app routes', () => {
     });
 
     it('leads the old global search address to the open account search, the term kept (R3, C215 a)', async () => {
-        const createUrlTree = jest.fn((commands: unknown[], extras?: unknown) => ({
-            commands,
-            extras,
-        }));
+        const createUrlTree = jest.fn(
+            (commands: unknown[], extras?: unknown) => ({
+                commands,
+                extras,
+            })
+        );
 
         expect(
             resolveGlobalSearchAddress(
@@ -209,35 +214,39 @@ describe('app routes', () => {
                 resolveGlobalSearchAddress(active, 'Claws', {
                     createUrlTree,
                 } as never)
-            ).toEqual({ commands: ['/workspace/dashboard'], extras: undefined });
+            ).toEqual({
+                commands: ['/workspace/dashboard'],
+                extras: undefined,
+            });
         }
     });
 
-    it('guards the focused recording detail behind the recordings capability', async () => {
-        const recordingRoute = workspaceChildren.find(
-            (route) => route.path === 'downloads/recording/:recordingId'
-        );
-
-        expect(recordingRoute?.canActivate).toHaveLength(1);
+    // C125 (Hugo, 24 Nov 2026 at 18:32): the recordings are gone; both old
+    // addresses of one lead to Downloads, ahead of `downloads/:downloadId`.
+    it('sends the old recording addresses to Downloads and loads no page for them', () => {
+        const paths = workspaceChildren.map((route) => route.path);
+        for (const path of [
+            'downloads/recording/:recordingId',
+            'downloads/recording',
+        ]) {
+            const route = workspaceChildren.find((r) => r.path === path);
+            expect(route?.redirectTo).toBe('downloads');
+            expect(route?.loadComponent).toBeUndefined();
+            expect(route?.canActivate).toBeUndefined();
+            expect(paths.indexOf(path)).toBeLessThan(
+                paths.indexOf('downloads/:downloadId')
+            );
+        }
     });
 
-    it('redirects the recording detail to the manager without the capability', async () => {
-        const redirectTree = { url: '/workspace/downloads' };
-        const parseUrl = jest.fn().mockReturnValue(redirectTree);
-
-        const result = resolveRecordingsCapabilityRoute(
-            { supportsRecordings: false },
-            { parseUrl }
-        );
-
-        expect(parseUrl).toHaveBeenCalledWith('/workspace/downloads');
-        expect(result).toBe(redirectTree);
-        expect(
-            resolveRecordingsCapabilityRoute(
-                { supportsRecordings: true },
-                { parseUrl }
-            )
-        ).toBe(true);
+    // C531 (Hugo, 16 Dec 2026 at 17:58: « 531 fait tes avis » — « Jeton
+    // d'accès requis » → « Remplacer par la case du code »).
+    it('leads IPTVnator’s sign-in address to the code field and loads no page for it', () => {
+        const route = topLevelRoutes.find((r) => r.path === 'server-sign-in');
+        expect(route?.redirectTo).toBe('/workspace/settings/server');
+        expect(route?.pathMatch).toBe('full');
+        expect(route?.loadComponent).toBeUndefined();
+        expect(route?.canActivate).toBeUndefined();
     });
 
     // The old Aurora's Films showcase (Hugo, 17 Nov 2026 at 13:22: "films
@@ -278,6 +287,70 @@ describe('app routes', () => {
         expect(loader?.loaded?.()).toBe(TestCatalogHero);
     });
 
+    // T-CATALOGUE-A (Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres
+    // ecrans de telephone »): the phone held upright has Films' showcase
+    // too, its titles from the account's store; a PC's browser keeps its page.
+    it('loads the Films showcase in the desktop app and on a phone held upright, nowhere else', () => {
+        expect(
+            resolveCatalogShowcase(
+                { supportsPortalActivityStorage: false },
+                true
+            )
+        ).not.toBeNull();
+        expect(
+            resolveCatalogShowcase(
+                { supportsPortalActivityStorage: false },
+                false
+            )
+        ).toBeNull();
+        expect(
+            resolveCatalogShowcase(
+                { supportsPortalActivityStorage: true },
+                false
+            )
+        ).not.toBeNull();
+    });
+
+    it('asks whether it is a phone held upright as the workspace opens', () => {
+        const factory = (
+            (workspaceRoute?.providers ?? []) as unknown as Array<{
+                provide?: unknown;
+                useFactory?: () => unknown;
+            }>
+        ).find((provider) => provider.provide === CATALOG_SHOWCASE)?.useFactory;
+        const runtime: Pick<
+            RuntimeCapabilitiesService,
+            'supportsPortalActivityStorage'
+        > = { supportsPortalActivityStorage: false };
+        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+        let phone = true;
+        Object.defineProperty(globalThis, 'matchMedia', {
+            configurable: true,
+            value: (query: string) => ({
+                matches: phone && query === TOUCH_PHONE_MEDIA,
+            }),
+        });
+        try {
+            TestBed.configureTestingModule({
+                providers: [
+                    { provide: RuntimeCapabilitiesService, useValue: runtime },
+                ],
+            });
+
+            expect(
+                TestBed.runInInjectionContext(() => factory?.())
+            ).not.toBeNull();
+            phone = false;
+            expect(TestBed.runInInjectionContext(() => factory?.())).toBeNull();
+        } finally {
+            if (kept) {
+                Object.defineProperty(globalThis, 'matchMedia', kept);
+            } else {
+                delete (globalThis as { matchMedia?: unknown }).matchMedia;
+            }
+        }
+    });
+
     // C169 b (Hugo, 28 Nov 2026: Discover removed « sans créer des
     // erreurs »): an address the app no longer has lands in the workspace.
     // The router does not chain a relative redirect into another one, so the
@@ -288,6 +361,56 @@ describe('app routes', () => {
 
         expect(catchAll?.path).toBe('**');
         expect(catchAll?.redirectTo).toBe('/workspace');
+    });
+
+    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+    // de l'application est réduit »): the app's own routes in their order,
+    // each loader replaced by one that says it was asked.
+    it('opens the Settings on their own code alone, neither portal’s first', async () => {
+        const asked: string[] = [];
+        const withStandIns = (route: Route): Route => ({
+            ...route,
+            canActivate: undefined,
+            canDeactivate: undefined,
+            children: route.children?.map(withStandIns),
+            loadChildren: route.loadChildren
+                ? async () => {
+                      asked.push(`children of « ${route.path} »`);
+                      return [];
+                  }
+                : undefined,
+            loadComponent: route.loadComponent
+                ? async () => {
+                      asked.push(`page « ${route.path} »`);
+                      return TestPage;
+                  }
+                : undefined,
+        });
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([
+                    {
+                        path: 'workspace',
+                        children: workspaceRoute?.children?.map(withStandIns),
+                    },
+                ]),
+            ],
+        });
+        const router = TestBed.inject(Router);
+
+        await router.navigateByUrl('/workspace/settings');
+
+        expect(router.url).toBe('/workspace/settings/overview');
+        expect(asked).toEqual(['page « :section »']);
+
+        // The portals keep their own addresses, tried one after the other.
+        await expect(
+            router.navigateByUrl('/workspace/xtreams/1')
+        ).rejects.toThrow();
+        expect(asked.slice(1)).toEqual([
+            'children of «  »',
+            'children of «  »',
+        ]);
     });
 
     it('uses a dynamic redirect for the default /workspace child route', async () => {

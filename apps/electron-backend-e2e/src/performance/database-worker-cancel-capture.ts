@@ -62,6 +62,11 @@ export function createDatabaseWorkerCancelCapture(): DatabaseWorkerCancelCapture
         'requestId',
     ]);
     const identifierPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+    // The source epoch comes from the renderer, whose clock Chromium coarsens
+    // to 0.1 ms: the real smoke s38 (30 Nov 2026) saw it 0.018 ms after the
+    // main process posted the cancel. The same 1 ms the preload markers and
+    // the worker requests allow between the two clocks.
+    const sourcePostClockSkewToleranceMs = 1;
     let active = false;
     let generation = 0;
     let invalidReasons: string[] = [];
@@ -127,8 +132,9 @@ export function createDatabaseWorkerCancelCapture(): DatabaseWorkerCancelCapture
                     !helpers.isIdentifier(input['requestId']) ||
                     !helpers.isEpoch(input['postedEpochMs']) ||
                     !helpers.isEpoch(input['sourceEpochMs']) ||
-                    Number(input['sourceEpochMs']) >
-                        Number(input['postedEpochMs'])
+                    Number(input['sourceEpochMs']) -
+                        Number(input['postedEpochMs']) >=
+                        sourcePostClockSkewToleranceMs
                 ) {
                     return helpers.invalidate('cancel-dispatch-invalid');
                 }
@@ -140,7 +146,12 @@ export function createDatabaseWorkerCancelCapture(): DatabaseWorkerCancelCapture
                     captureGeneration: generation,
                     ipcCallId: Number(input['ipcCallId']),
                     operationId: input['operationId'],
-                    postedEpochMs: Number(input['postedEpochMs']),
+                    // Normalized as the preload marker's receipt is, so the
+                    // dispatch never reads as earlier than its source.
+                    postedEpochMs: Math.max(
+                        Number(input['postedEpochMs']),
+                        Number(input['sourceEpochMs'])
+                    ),
                     receiptEpochMs: null,
                     requestId,
                     sourceEpochMs: Number(input['sourceEpochMs']),

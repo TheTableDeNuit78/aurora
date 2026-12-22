@@ -37,22 +37,15 @@ export function createEpgGuideRowActivation(
         return true;
     };
 
-    const commit = (
-        channel: EpgGuideChannel | undefined,
-        allowRetry: boolean
-    ): void => {
+    // Committing the playing row does not ask the host to replay it: every
+    // host plays in the app, whose own controls retry.
+    const commit = (channel: EpgGuideChannel | undefined): void => {
         pointerTune = undefined;
         if (!channel) return;
         const confirmed = source.closeOnPlaybackConfirmation
             ? close
             : undefined;
-        const retry =
-            allowRetry &&
-            (confirmed
-                ? source.retryActive?.(channel, rows(), confirmed)
-                : source.retryActive?.(channel, rows()));
-        if (retry) notify(channel.id);
-        else if (!activate(channel, confirmed)) return close();
+        if (!activate(channel, confirmed)) return close();
         if (!confirmed) close();
     };
 
@@ -69,19 +62,19 @@ export function createEpgGuideRowActivation(
             );
         },
         commit,
-        pointer(channel: EpgGuideChannel, allowRetry?: boolean): void {
-            if (allowRetry !== undefined) {
-                const tune = pointerTune;
-                if (
-                    !tune?.started ||
-                    tune.channel.id !== channel.id ||
-                    tune.channel.epgKey !== channel.epgKey
-                )
-                    return commit(channel, allowRetry);
-                tune.committed = true;
-                if (tune.confirmed) close();
-                return;
-            }
+        /** The double-click that ends a pointer gesture started by `pointer`. */
+        pointerCommit(channel: EpgGuideChannel): void {
+            const tune = pointerTune;
+            if (
+                !tune?.started ||
+                tune.channel.id !== channel.id ||
+                tune.channel.epgKey !== channel.epgKey
+            )
+                return commit(channel);
+            tune.committed = true;
+            if (tune.confirmed) close();
+        },
+        pointer(channel: EpgGuideChannel): void {
             if (!source.closeOnPlaybackConfirmation) {
                 activate(channel);
                 return;

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     ChannelScrollFocusDirective,
@@ -24,6 +24,23 @@ import {
 class Host {
     readonly enter = focusLiveChannels;
 }
+
+@Component({
+    imports: [ChannelScrollFocusDirective],
+    schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    template: `
+        <cdk-virtual-scroll-viewport appChannelScrollFocus>
+            <div class="channel-list-item">
+                <button class="channel-content">Channel 1</button>
+                <button class="favorite-button">Favorite</button>
+            </div>
+            <div class="channel-list-item">
+                <button class="channel-content">Channel 2</button>
+            </div>
+        </cdk-virtual-scroll-viewport>
+    `,
+})
+class VirtualHost {}
 
 describe('Channel scroll focus', () => {
     let fixture: ComponentFixture<Host>;
@@ -79,6 +96,46 @@ describe('Channel scroll focus', () => {
         second.remove();
         await new Promise((resolve) => setTimeout(resolve));
         expect(document.activeElement).toBe(pane);
+    });
+
+    // Scrolled away by the wheel, a row whose star has the focus is dropped
+    // (Xtream), or handed at once to another channel, elements and all (M3U,
+    // where the focus was lost: the arrows went to the player). Never to a
+    // neighbour: Space or Enter would play it.
+    it.each(['dropped', 'handed to another channel'])(
+        'gives the focus of a scrolled row, %s, to the virtual list itself',
+        async (fate) => {
+            const list = TestBed.createComponent(VirtualHost);
+            list.detectChanges();
+            const owner: HTMLElement = list.nativeElement.firstElementChild;
+            const row = owner.querySelector('.channel-list-item')!;
+            row.querySelector<HTMLElement>('.favorite-button')!.focus();
+            row.remove();
+            if (fate !== 'dropped') owner.append(row);
+            await new Promise((resolve) => setTimeout(resolve));
+            expect(document.activeElement).toBe(owner);
+        }
+    );
+
+    it('follows the focused row when it moves', async () => {
+        const row = pane.querySelector('.channel-list-item')!;
+        const favorite = row.querySelector<HTMLElement>('.favorite-button')!;
+        pane.prepend(row.cloneNode(true));
+        favorite.focus();
+        row.remove();
+        pane.append(row);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(document.activeElement).toBe(favorite);
+    });
+
+    it('does not take back a focus given up by a press elsewhere', async () => {
+        const favorite = pane.querySelector<HTMLElement>('.favorite-button')!;
+        favorite.focus();
+        document.body.dispatchEvent(new Event('pointerdown'));
+        favorite.blur();
+        pane.querySelector('.channel-list-item')!.remove();
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(document.activeElement).toBe(document.body);
     });
 
     it('does not steal input focus after an asynchronous row removal', async () => {

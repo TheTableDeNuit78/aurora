@@ -20,7 +20,6 @@ function controls() {
         busy: signal(false),
         error: signal(false),
         state: signal('disabled'),
-        supportsStorage: true,
         instanceId: 'synthetic-nas',
         refreshSources: jest.fn(async () => undefined),
         client: () =>

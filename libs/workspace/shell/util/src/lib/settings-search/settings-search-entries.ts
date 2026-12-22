@@ -1,8 +1,18 @@
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
+import { SETTINGS_SERVER_PHONE_LABEL_KEY } from './settings-search-sections';
 import { SettingsSearchEntry } from './settings-search.types';
 
 const DASHBOARD_KEYWORDS = ['dashboard', 'home', 'rail', 'row'];
-const SERVER_KEYWORDS = ['server', 'self-hosted', 'nas', 'sync', 'docker'];
+// « serveur » too: on a phone the row reads « Connexion au PC », and no text on
+// it says the word any more.
+const SERVER_KEYWORDS = [
+    'server',
+    'serveur',
+    'self-hosted',
+    'nas',
+    'sync',
+    'docker',
+];
 
 function dashboardRail(
     id: string,
@@ -55,6 +65,28 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.SHOW_FRENCH_CONTENT_ONLY_DESCRIPTION',
         keywords: ['language', 'french', 'foreign', 'langue', 'français'],
     },
+    // The app on the PC only: the update runs in Electron alone
+    // (xtream-daily-update-runtime.ts); in a browser it would change nothing
+    // (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+    {
+        id: 'xtream-update-period',
+        section: 'general',
+        labelKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_LABEL',
+        descriptionKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION',
+        requires: ['desktop'],
+        keywords: [
+            'nouveautés',
+            'nouveaux',
+            'films',
+            'séries',
+            'mise à jour',
+            'fréquence',
+            'heures',
+            'new',
+            'update',
+            'refresh',
+        ],
+    },
     {
         id: 'strip-country-prefix',
         section: 'general',
@@ -76,6 +108,22 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             'faux titres',
             'séparateur',
             'direct',
+        ],
+    },
+    {
+        // C546 D: Stalker hidden where an account is added, until here.
+        id: 'show-stalker-portals',
+        section: 'general',
+        labelKey: 'SETTINGS.SHOW_STALKER_PORTALS',
+        descriptionKey: 'SETTINGS.SHOW_STALKER_PORTALS_DESCRIPTION',
+        keywords: [
+            'stalker',
+            'portal',
+            'portail',
+            'ministra',
+            'mac',
+            'account',
+            'compte',
         ],
     },
     {
@@ -118,6 +166,27 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.COVER_TITLES',
         descriptionKey: 'SETTINGS.COVER_TITLES_DESCRIPTION',
         keywords: ['poster', 'cover', 'title', 'caption'],
+    },
+    // Idea 4 (4-20): not on a phone held upright, whose bottom bar keeps
+    // the mock-up's screens.
+    {
+        id: 'bar-order',
+        section: 'appearance',
+        labelKey: 'SETTINGS.BAR_ORDER',
+        descriptionKey: 'SETTINGS.BAR_ORDER_DESCRIPTION',
+        keywords: [
+            'bar',
+            'tabs',
+            'order',
+            'menu',
+            'navigation',
+            'screens',
+            'barre',
+            'onglets',
+            'ordre',
+            'écrans',
+        ],
+        requires: ['pc-layout'],
     },
     ...PLAYBACK_SETTINGS_SEARCH_ENTRIES,
     {
@@ -201,44 +270,11 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         'recommendations',
     ]),
     {
-        id: 'remote-control',
-        section: 'remote-control',
-        labelKey: 'SETTINGS.REMOTE_CONTROL',
-        descriptionKey: 'SETTINGS.REMOTE_CONTROL_DESCRIPTION',
-        keywords: ['remote', 'phone', 'mobile', 'companion'],
-        requires: ['remote-control'],
-    },
-    {
-        id: 'remote-control-port',
-        section: 'remote-control',
-        labelKey: 'SETTINGS.REMOTE_CONTROL_PORT',
-        descriptionKey: 'SETTINGS.REMOTE_CONTROL_PORT_DESCRIPTION',
-        keywords: ['remote', 'port', 'network'],
-        requires: ['remote-control'],
-        fallbackId: 'remote-control',
-    },
-    {
-        id: 'remote-control-url',
-        section: 'remote-control',
-        labelKey: 'SETTINGS.REMOTE_CONTROL_URL',
-        descriptionKey: 'SETTINGS.REMOTE_CONTROL_URL_DESCRIPTION',
-        keywords: ['remote', 'qr code', 'address', 'ip'],
-        requires: ['remote-control'],
-        fallbackId: 'remote-control',
-    },
-    {
         id: 'tmdb-enable',
         section: 'tmdb',
         labelKey: 'SETTINGS.TMDB_ENABLE',
         descriptionKey: 'SETTINGS.TMDB_ENABLE_DESCRIPTION',
         keywords: ['tmdb', 'themoviedb', 'metadata', 'posters', 'ratings'],
-    },
-    {
-        id: 'tmdb-key-transfer',
-        section: 'tmdb',
-        labelKey: 'SETTINGS.TMDB_TRANSFER.ACTION',
-        descriptionKey: 'SETTINGS.TMDB_TRANSFER.DESCRIPTION',
-        keywords: ['pairing', 'copy', 'device', 'api key'],
     },
     {
         id: 'tmdb-api-key',
@@ -278,18 +314,42 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.TMDB_CACHE_DESCRIPTION',
         keywords: ['tmdb', 'cache', 'clear', 'storage'],
     },
+    // Backup's rows are not offered on a phone held upright, and « Serveur »
+    // is « Connexion au PC » there (see the sections).
     {
         id: 'import-export-data',
         section: 'backup',
         labelKey: 'SETTINGS.IMPORT_EXPORT_DATA',
         descriptionKey: 'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
+        requires: ['pc-layout'],
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
+    },
+    // The PC shares its library and never joins another server (C572 A): its
+    // row is its own server; the phone’s is the address and the code.
+    {
+        id: 'hosted-server',
+        section: 'server',
+        labelKey: 'HOSTED_SERVER.TITLE',
+        descriptionKey: 'HOSTED_SERVER.DESCRIPTION',
+        requires: ['desktop'],
+        keywords: [
+            'server',
+            'self-hosted',
+            'phone',
+            'mobile',
+            'téléphone',
+            'qr',
+            'code',
+            'lan',
+        ],
     },
     {
         id: 'source-server',
         section: 'server',
         labelKey: 'SOURCE_SYNC.TITLE',
+        phoneLabelKey: SETTINGS_SERVER_PHONE_LABEL_KEY,
         descriptionKey: 'SOURCE_SYNC.DESCRIPTION',
+        requires: ['browser-page'],
         keywords: [...SERVER_KEYWORDS, 'NAS', 'sync', 'sources'],
     },
     {
@@ -297,18 +357,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         section: 'backup',
         labelKey: 'SETTINGS.REMOVE_ALL',
         descriptionKey: 'SETTINGS.REMOVE_ALL_DESCRIPTION',
+        requires: ['pc-layout'],
         keywords: ['reset', 'delete', 'remove', 'wipe', 'playlists'],
     },
-    // The TMDB credit is the footer of the TMDB page. The About page is hidden
-    // (Hugo, 17 Nov 2026 at 02:42), so its version and update rows are not
-    // offered either.
-    {
-        id: 'tmdb-credits',
-        section: 'tmdb',
-        labelKey: 'SETTINGS.TMDB_CREDITS',
-        descriptionKey: 'SETTINGS.TMDB_ATTRIBUTION',
-        keywords: ['tmdb', 'credits', 'attribution'],
-    },
+    // The About page is hidden (Hugo, 17 Nov 2026 at 02:42), so its version
+    // and update rows are not offered. The TMDB credit is gone from the TMDB
+    // page (Hugo, 6 Dec 2026 at 23:05; choice C374 A at 23:11), so its search
+    // row is gone too.
     // No "community" or "support" rows: Aurora's About page no longer links to
     // IPTVnator's GitHub, blog, Telegram or donations (Hugo, 17 Nov 2026 at 02:25).
 ];

@@ -1,5 +1,6 @@
 import {
     buildGenreChips,
+    buildPrimaryAction,
     buildVodMenuSections,
     formatPlaybackClock,
     VOD_DETAILS_MENU_ACTION,
@@ -16,11 +17,8 @@ describe('formatPlaybackClock', () => {
 });
 
 const BASE = {
-    externalPlayerAvailable: true,
-    externalPlayerHint: 'MPV' as const,
     hasPlaybackPosition: true,
     hasStoredProgress: true,
-    playbackActive: false,
     startPending: false,
 };
 
@@ -31,12 +29,25 @@ function rows(input: Partial<typeof BASE>) {
 }
 
 describe('buildVodMenuSections', () => {
-    it('offers the external player and the progress reset while nothing plays', () => {
-        const ids = rows({}).map((row) => row.id);
-        expect(ids).toContain(VOD_DETAILS_MENU_ACTION.ExternalPlayer);
+    it('never offers the external player, and offers the progress reset while nothing plays', () => {
+        // 3R-LECTEURS-HTML5-SEUL-F5: HTML5 only — not even the action id is left.
+        expect(Object.values(VOD_DETAILS_MENU_ACTION)).not.toContain(
+            'external-player'
+        );
+        const states: Partial<typeof BASE>[] = [
+            {},
+            { startPending: true },
+            { hasPlaybackPosition: false, hasStoredProgress: false },
+        ];
+        for (const state of states) {
+            expect(rows(state).map((row) => row.id)).not.toContain(
+                'external-player'
+            );
+        }
         const reset = rows({}).find(
             (row) => row.id === VOD_DETAILS_MENU_ACTION.ResetProgress
         );
+        expect(reset).toBeDefined();
         expect(reset?.disabled).toBeFalsy();
     });
 
@@ -45,27 +56,66 @@ describe('buildVodMenuSections', () => {
             (row) => row.id === VOD_DETAILS_MENU_ACTION.StartOver
         );
         expect(restart?.disabled).toBe(true);
-    });
-
-    it('disables the external launch while a start still resolves', () => {
-        const external = rows({ startPending: true }).find(
-            (row) => row.id === VOD_DETAILS_MENU_ACTION.ExternalPlayer
-        );
-        expect(external?.disabled).toBe(true);
         expect(
-            rows({}).find(
-                (row) => row.id === VOD_DETAILS_MENU_ACTION.ExternalPlayer
-            )?.disabled
-        ).toBeFalsy();
+            rows({}).find((row) => row.id === VOD_DETAILS_MENU_ACTION.StartOver)
+                ?.disabled
+        ).toBe(false);
     });
 
-    it('disables the progress reset while playback owns the position', () => {
-        // A running player, or a start still resolving its stream, would
-        // write the position right back.
-        const reset = rows({ playbackActive: true }).find(
+    it('disables the progress reset while a start still resolves', () => {
+        // The player about to start would write the position right back.
+        const reset = rows({ startPending: true }).find(
             (row) => row.id === VOD_DETAILS_MENU_ACTION.ResetProgress
         );
         expect(reset?.disabled).toBe(true);
+    });
+});
+
+describe('buildPrimaryAction', () => {
+    const translate = (key: string) => key;
+    const BASE_PRIMARY = {
+        isOfflinePrimary: false,
+        hasPlaybackPosition: false,
+        positionSeconds: null,
+        durationSeconds: 0,
+        formattedPosition: '',
+    };
+
+    it('is the HTML5 « Lire » only: no MPV/VLC label, icon or state is left', () => {
+        // 3R-LECTEURS-HTML5-SEUL-F5: the old « Ouverture dans MPV… » /
+        // « Arrêter VLC » states came from a session no page starts any more.
+        expect(buildPrimaryAction(BASE_PRIMARY, translate)).toEqual({
+            label: 'XTREAM.PLAY',
+            meta: null,
+            icon: 'play_arrow',
+            state: 'idle',
+        });
+        expect(
+            buildPrimaryAction(
+                { ...BASE_PRIMARY, isOfflinePrimary: true },
+                translate
+            )
+        ).toEqual({
+            label: 'DOWNLOADS.PLAY_LOCAL',
+            meta: null,
+            icon: 'play_circle',
+            state: 'idle',
+        });
+        expect(
+            buildPrimaryAction(
+                {
+                    ...BASE_PRIMARY,
+                    hasPlaybackPosition: true,
+                    positionSeconds: 754,
+                    formattedPosition: '12:34',
+                },
+                translate
+            )
+        ).toMatchObject({
+            label: 'WORKSPACE.DASHBOARD.HERO_CONTINUE',
+            icon: 'play_arrow',
+            state: 'idle',
+        });
     });
 });
 

@@ -6,8 +6,9 @@ import {
     signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
+import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 import { loadHistoryRuntime } from '../services/history-sync.providers';
 import type {
     HistorySyncRuntime,
@@ -16,9 +17,14 @@ import type {
 @Component({
     selector: 'app-settings-history-section',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatButtonModule, MatCheckboxModule, TranslateModule],
+    imports: [
+        MatButtonModule,
+        MatSlideToggleModule,
+        TranslateModule,
+        SettingsSyncStatusComponent,
+    ],
     templateUrl: './settings-history-section.component.html',
-    styleUrl: './settings-favorites-section.component.scss',
+    styleUrl: './settings-sync-block.scss',
 })
 export class SettingsHistorySectionComponent {
     readonly runtime = signal<HistorySyncRuntime | null>(null);

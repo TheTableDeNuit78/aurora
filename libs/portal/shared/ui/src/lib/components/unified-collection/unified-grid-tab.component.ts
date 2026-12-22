@@ -19,6 +19,7 @@ import {
     isCatalogUnavailable,
 } from '@iptvnator/shared/interfaces';
 import { prefetchCollectionSheet } from './unified-collection-prefetch';
+import { collectionItemHolds } from './unified-collection-search';
 
 @Component({
     selector: 'app-unified-grid-tab',
@@ -55,7 +56,7 @@ export class UnifiedGridTabComponent {
         const term = this.normalizedSearchTerm();
         const all = this.items();
         return term
-            ? all.filter((i) => foldSearchText(i.name).includes(term))
+            ? all.filter((item) => collectionItemHolds(item, term))
             : all;
     });
 

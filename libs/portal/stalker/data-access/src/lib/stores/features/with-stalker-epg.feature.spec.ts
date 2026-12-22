@@ -31,13 +31,18 @@ const PLAYLIST = {
     macAddress: '00:1A:79:00:00:01',
 } as Playlist;
 
-const TestStalkerEpgStore = signalStore(
-    withState({
-        currentPlaylist: PLAYLIST,
-        selectedItvId: '10001',
-    }),
-    withStalkerEpg()
-);
+const createTestStalkerEpgStore = () =>
+    signalStore(
+        withState({
+            currentPlaylist: PLAYLIST,
+            selectedItvId: '10001',
+        }),
+        withStalkerEpg()
+    );
+let TestStalkerEpgStore: ReturnType<typeof createTestStalkerEpgStore>;
+beforeEach(() => {
+    TestStalkerEpgStore = createTestStalkerEpgStore();
+});
 
 describe('withStalkerEpg', () => {
     let store: InstanceType<typeof TestStalkerEpgStore>;
@@ -127,7 +132,9 @@ describe('withStalkerEpg', () => {
         await store.ensureBulkItvEpg();
         expect(await store.fetchChannelEpg('10001', 3)).toEqual([]);
         expect(dataService.sendIpcEvent).not.toHaveBeenCalled();
-        expect(stalkerSessionService.makeAuthenticatedRequest).not.toHaveBeenCalled();
+        expect(
+            stalkerSessionService.makeAuthenticatedRequest
+        ).not.toHaveBeenCalled();
         expect(store.bulkItvEpgByChannel()).toEqual({});
     });
 
