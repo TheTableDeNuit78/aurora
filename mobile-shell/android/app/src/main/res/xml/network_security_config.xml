@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Plain http stays allowed, everywhere: the page's own address is http://127.0.0.1, and most
-     providers' portals and streams have no https. A list of addresses would shut those out. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
-</network-security-config>

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-search.util.ts b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+--- a/apps/electron-backend/src/app/database/operations/content-search.util.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+@@ -276,7 +276,7 @@ export function buildHeldWordFtsMatchQuery({
+     tokenGroups,
+ }: SearchWordPlan): string {
+     const indexed = tokenGroups.filter((tokens) =>
+-        tokens.every((token) => [...token].length >= MIN_COMPOUND_WORD_LENGTH)
++        tokens.some((token) => [...token].length >= MIN_COMPOUND_WORD_LENGTH)
+     );
+     if (compound === null || indexed.length === 0) {
+         return indexed.map(buildFoldedWordFtsMatchQuery).join(' AND ');

@@ -43,13 +43,12 @@ describe('SettingsComponent search', () => {
 
     const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const query = (selector: string) => element().querySelector(selector);
-    const app = globalThis as { AuroraPhone?: unknown };
 
     beforeEach(waitForAsync(() => {
         configureSettingsComponentTestBed(createEpgBridgeStub());
     }));
 
-    const open = async () => {
+    beforeEach(async () => {
         window.electron = createElectronStub();
         scrollIntoView = jest.fn();
         Element.prototype.scrollIntoView = scrollIntoView;
@@ -63,13 +62,11 @@ describe('SettingsComponent search', () => {
         await loadSettings.mock.results[0].value;
         await fixture.whenStable();
         fixture.detectChanges();
-    };
-    beforeEach(open);
+    });
 
     afterEach(() => {
         jest.useRealTimers();
         window.electron = originalElectron;
-        delete app.AuroraPhone;
         Element.prototype.scrollIntoView = originalScrollIntoView;
     });
 
@@ -181,32 +178,6 @@ describe('SettingsComponent search', () => {
         fixture.detectChanges();
 
         expect(query('[data-setting-id="epg-offset"]')?.classList).toContain(
-            SETTINGS_REVEALED_CLASS
-        );
-    });
-
-    it('waits for the phone app to answer before revealing a row of « L’app »', async () => {
-        TestBed.resetTestingModule();
-        configureSettingsComponentTestBed(createEpgBridgeStub());
-        app.AuroraPhone = { tell: jest.fn() };
-        await open();
-        setSettingsSection('phone-app');
-        settingsSearch.reveal(entry('phone-space'));
-        fixture.detectChanges();
-        fixture.detectChanges();
-
-        expect(query('app-settings-phone-app-section')).not.toBeNull();
-        expect(settingsSearch.pendingReveal()?.id).toBe('phone-space');
-
-        const args = [{ diagnostics: '', openedAt: 0, players: [] }];
-        window.dispatchEvent(
-            new CustomEvent('aurora:app', {
-                detail: { order: 'appState', args },
-            })
-        );
-        fixture.detectChanges();
-
-        expect(query('[data-setting-id="phone-space"]')?.classList).toContain(
             SETTINGS_REVEALED_CLASS
         );
     });

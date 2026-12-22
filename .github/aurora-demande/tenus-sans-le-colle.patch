@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-search.util.ts b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+--- a/apps/electron-backend/src/app/database/operations/content-search.util.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+@@ -258,7 +258,7 @@ export function buildGluedCompoundFtsMatchQuery(word: string): string {
+ /** The match query for a joined word intact (« a&e »), or glued. */
+ export function buildIntactCompoundFtsMatchQuery(word: string): string {
+     return buildFtsMatchQueryFromTokenGroups([
+-        [...getCompoundWordVariants(word), ...getGluedWordSpellings(word)],
++        getCompoundWordVariants(word),
+     ]);
+ }
+ 

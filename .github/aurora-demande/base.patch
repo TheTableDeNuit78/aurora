@@ -1,0 +1,355 @@
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index 8bc117a4..eb55990b 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -150,13 +150,9 @@ it('keeps the titles written as typed ahead of those found without their accents
+         // Every query the search sends to the titles is counted.
+         let reads = 0;
+         let ordered = 0;
+-        let everyTitle = 0;
+         const logQuery = (query) => {
+-            if (!query.includes('from "content"')) return;
+-            reads += 1;
++            if (query.includes('from "content"')) reads += 1;
+             if (query.includes('order by')) ordered += 1;
+-            // Neither the ids an index gave, nor the index itself.
+-            if (!/"content"."id" IN \\(SELECT (value FROM json_each|rowid AS id FROM content_title_fts|id FROM content )/.test(query)) everyTitle += 1;
+         };
+         const db = drizzle(sqlite, { schema, logger: { logQuery } });
+         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
+@@ -175,11 +171,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+             { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
+             { id: 1004, categoryId: 1, xtreamId: 1004, title: 'Le Cœur des hommes', type: 'movie', added: '1700001004' },
+             { id: 1005, categoryId: 1, xtreamId: 1005, title: 'KBS 서울', type: 'movie', added: '1700001005' },
+-            { id: 1006, categoryId: 1, xtreamId: 1006, title: "FR - L'Homme de Rio", type: 'movie', added: '1700001006' },
+-            { id: 1007, categoryId: 1, xtreamId: 1007, title: 'FR - L’Hôtel du Nord', type: 'movie', added: '1700001007' },
+-            { id: 1008, categoryId: 1, xtreamId: 1008, title: 'La Noéuse', type: 'movie', added: '1700001008' },
+-            { id: 1009, categoryId: 1, xtreamId: 1009, title: 'FR - La Rose', type: 'movie', added: '1700001009' },
+-            { id: 1010, categoryId: 1, xtreamId: 1010, title: 'LAT - Rosa', type: 'movie', added: '1700001010' },
+         ]).run();
+         const search = async (term) =>
+             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
+@@ -188,17 +179,14 @@ it('keeps the titles written as typed ahead of those found without their accents
+         const on = await search('noel');
+         filter.setFrenchContentOnlyFilter(false);
+         const counted = async (term) => {
+-            reads = ordered = everyTitle = 0;
++            reads = ordered = 0;
+             const titles = await search(term);
+-            return { titles, reads, ordered, everyTitle };
++            return { titles, reads, ordered };
+         };
+         const precise = await counted('diary');
+         const many = await counted('noel');
+-        const joined = await counted('a&e stories');
+-        const twoLetters = await counted('kbs 서울');
+-        // Joined words, and terms without a word of 3 letters.
+-        const short = {};
+-        for (const term of ["l'homme", "l'ho", 'la ro', 'la œu']) short[term] = await counted(term);
++        const joined = await search('a&e stories');
++        const twoLetters = await search('kbs 서울');
+         // A word of more titles than the index pass reads (2 500).
+         sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+         const crowded = await counted('crowded');
+@@ -214,7 +202,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+         sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
+         rebuiltOn('content_title_folded');
+         const olderLetters = await search('cœur des hommes');
+-        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, unbuilt, rawLetters, olderLetters }));
++        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, crowded, nothing, unbuilt, rawLetters, olderLetters }));
+         sqlite.close();
+     `;
+     const {
+@@ -224,7 +212,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+         many,
+         joined,
+         twoLetters,
+-        short,
+         crowded,
+         nothing,
+         unbuilt,
+@@ -268,53 +255,24 @@ it('keeps the titles written as typed ahead of those found without their accents
+     // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
+     // instead of a read of every title and then the index — with the title
+     // written as typed still first, though it is stored last.
+-    const once = { reads: 1, ordered: 1, everyTitle: 0 };
+     expect(precise).toEqual({
+         titles: ['The Noel Diary', 'Mon Diàry'],
+-        ...once,
++        reads: 1,
++        ordered: 1,
+     });
+     // Even when the index gives more titles than one answer holds.
+-    expect(many).toEqual({ titles: off.noel, ...once });
+-    // A joined word (« a&e ») is asked intact too, among the titles that hold
+-    // the other word …
+-    expect(joined).toEqual({ titles: ['Best of A&E Stories'], ...once });
+-    // … as is « 서울 », two letters or six once decomposed: the index is asked
+-    // for the six only.
+-    expect(twoLetters).toEqual({ titles: ['KBS 서울'], ...once });
+-    // 23 Dec 2026: « l'homme » by its own word of 3 letters; without any, the
+-    // titles that start with the first word, and those that hold it after a
+-    // label, intact or with the other apostrophe.
+-    const sorted = ({ titles, ...reading }: typeof joined) => ({
+-        titles: [...titles].sort(),
+-        ...reading,
+-    });
+-    expect(sorted(short["l'homme"])).toEqual({
+-        titles: ["FR - L'Homme de Rio", 'Le Cœur des hommes'],
+-        ...once,
+-    });
+-    expect(sorted(short["l'ho"])).toEqual({
+-        titles: [
+-            "FR - L'Homme de Rio",
+-            'FR - L’Hôtel du Nord',
+-            'Le Cœur des hommes',
+-        ],
+-        ...once,
+-    });
+-    expect(sorted(short['la ro'])).toEqual({
+-        titles: ['FR - La Rose', 'LAT - Rosa'],
+-        ...once,
+-    });
+-    expect(short['la œu']).toEqual({ titles: ['La Noéuse'], ...once });
+-    // Too many titles to read them all: the typed pass, over those the index
+-    // gives, which stops at its places. No title in the index: none is read.
+-    expect(crowded).toMatchObject({ reads: 1, ordered: 0, everyTitle: 0 });
++    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
++    // A joined word (« a&e »): the index does not hold all the typed pass
++    // finds, so that pass still runs.
++    expect(joined).toEqual(['Best of A&E Stories']);
++    // « 서울 », two letters or six once decomposed: the index is asked for the
++    // six only, so the typed pass runs too.
++    expect(twoLetters).toEqual(['KBS 서울']);
++    // Too many titles to read them all: the typed pass, which stops at its
++    // places. No title in the index: none is read.
++    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
+     expect(crowded.titles).toHaveLength(50);
+-    expect(nothing).toEqual({
+-        titles: [],
+-        reads: 0,
+-        ordered: 0,
+-        everyTitle: 0,
+-    });
++    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
+     // An index that is not whole is not trusted: every title is read.
+     expect(unbuilt).toEqual(['The Noel Diary']);
+     expect(rawLetters).toEqual(['Le Cœur des hommes']);
+diff --git a/apps/electron-backend/src/app/database/operations/content-search.util.ts b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+index 5af2c8b8..3c67bfd7 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search.util.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+@@ -255,36 +255,6 @@ export function buildGluedCompoundFtsMatchQuery(word: string): string {
+     return buildFtsMatchQueryFromTokenGroups([getGluedWordSpellings(word)]);
+ }
+ 
+-/** The match query for a joined word intact (« a&e »), or glued. */
+-export function buildIntactCompoundFtsMatchQuery(word: string): string {
+-    return buildFtsMatchQueryFromTokenGroups([
+-        [...getCompoundWordVariants(word), ...getGluedWordSpellings(word)],
+-    ]);
+-}
+-
+-/**
+- * The match query that gives every title either pass of the search finds by
+- * one word of the term (5-RECHERCHE-FILTRES-F3), and some more: a plain word
+- * as the folded pass asks for it; a joined one by its own words of 3 letters
+- * or more (« l'homme » → "homme"), intact or glued. '' when it has no such
+- * word: the index alone does not give them all (« l'ho » also finds « LAT -
+- * Shoes », which starts with its « l »). A word with a spelling under 3
+- * letters is left out too: the index is never asked for that one.
+- */
+-export function buildHeldWordFtsMatchQuery({
+-    compound,
+-    tokenGroups,
+-}: SearchWordPlan): string {
+-    const indexed = tokenGroups.filter((tokens) =>
+-        tokens.every((token) => [...token].length >= MIN_COMPOUND_WORD_LENGTH)
+-    );
+-    if (compound === null || indexed.length === 0) {
+-        return indexed.map(buildFoldedWordFtsMatchQuery).join(' AND ');
+-    }
+-    const ownWords = buildFtsMatchQueryFromTokenGroups(indexed);
+-    return `((${ownWords}) OR ${buildIntactCompoundFtsMatchQuery(compound)})`;
+-}
+-
+ /**
+  * A spelling as the index holds it (`foldSearchIndexLetters`: « cœur » →
+  * « coeur »), quoted. After the 3-letter filter: a shorter word stays on its
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index 9e29e59c..668c789e 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -16,6 +16,7 @@ import {
+ export { getContentByXtreamId } from './content-identity-lookup';
+ import { reconcileFavoriteIdentity } from './favorite-catalog';
+ import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
++import { CONTENT_TITLE_INDEX_IS_WHOLE_SQL } from '@iptvnator/shared/database';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import {
+     XTREAM_DATABASE_PERFORMANCE_PHASE,
+@@ -39,7 +40,6 @@ import {
+     isShortSearchTokenGroup,
+     normalizeSearchMatchText,
+ } from './content-search.util';
+-import { readHeldTitles } from './content-search-held-titles';
+ import type { OperationControl } from './operation-control';
+ import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
+ import {
+@@ -58,6 +58,12 @@ export { scoreSearchTextMatch } from './content-search.util';
+ 
+ /** The rows one account search reads before its ranking keeps 50. */
+ const SEARCH_CANDIDATE_LIMIT = 200;
++/**
++ * The titles a search reads through the index alone (`selectThroughIndex`).
++ * On a 153 344-title account, 92 three-letter strings of 10 495 have more
++ * than 2 000 (22 Dec 2026): years, « the », « ing »…
++ */
++const INDEX_SEARCH_LIMIT = 2_500;
+ 
+ /**
+  * Per-word title conditions, AND-ed by the caller. A word's condition is the
+@@ -94,9 +100,9 @@ const SEARCH_CANDIDATE_LIMIT = 200;
+  * a spelling under 3 letters of a word whose other one is longer: the index
+  * is asked for the long one only (« 서울 », six letters once decomposed;
+  * « Ⅷ », « viii »).
+- * The folded pass's plain words are asked of the index all together (« the
+- * lion » never reads every « the »); `otherConditions`: the rest of its
+- * conditions, for titles already known to hold those words.
++ * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
++ * together (« the lion » never reads every « the »); `otherConditions`: the
++ * rest of its conditions, once those titles are known.
+  */
+ function buildContentTitleSearchConditions(
+     searchTerm: string,
+@@ -211,6 +217,7 @@ function buildContentTitleSearchConditions(
+               ]
+             : otherConditions,
+         otherConditions,
++        wordsMatchQuery,
+         foldsAccents,
+         withinFolded:
+             everySpellingIndexed &&
+@@ -762,58 +769,64 @@ export async function searchContent(
+     // then those found only without their accents, in the places left. One
+     // unordered query for both let SQLite fill all 50 places of « noel » with
+     // « Noël » and drop its 26 « Noel ».
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass read every title of
+-    // the account, where the indexes give those that can answer
+-    // (`readHeldTitles`). A few: they are the whole answer, the ones written as
+-    // typed first, then the others, each in the order both passes read them
+-    // (type, then row). Many (« the », 23 459): both passes, over them alone —
+-    // the first often finds its places at once.
+-    const selectAmongFew = (among: SQL) => {
++    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
++    // of the account, the folded one only those the index gives. When the
++    // index holds all the typed pass can find, those titles are the whole
++    // answer: the ones written as typed first, then the others, each in the
++    // order both passes read them (type, then row). A word of too many titles
++    // (« the », 23 459) keeps both passes: the first finds its places at
++    // once, where all of them would be read and sorted here.
++    const selectThroughIndex = async () => {
++        if (!typed.withinFolded) return null;
+         const folded = buildContentTitleSearchConditions(
+             searchTerm,
+             'fts',
+             'folded'
+         );
+-        const asTyped = and(...typed.conditions);
+-        return db
+-            .select(selectContentFields())
+-            .from(schema.content)
+-            .innerJoin(
+-                schema.categories,
+-                eq(schema.content.categoryId, schema.categories.id)
+-            )
+-            .where(
+-                and(
+-                    ...sourceConditions,
+-                    among,
+-                    typed.withinFolded
+-                        ? and(...folded.otherConditions)
+-                        : or(asTyped, and(...folded.conditions)),
+-                    ...filterConditions
++        if (!folded.wordsMatchQuery) return null;
++        try {
++            const [index] = (await db.all(
++                sql.raw(CONTENT_TITLE_INDEX_IS_WHOLE_SQL)
++            )) as { whole: number }[];
++            if (!index?.whole) return null;
++            const found = (await db.all(
++                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
++            )) as { id: number }[];
++            if (found.length > INDEX_SEARCH_LIMIT) return null;
++            if (found.length === 0) return [];
++            const ids = JSON.stringify(found.map(({ id }) => id));
++            return await db
++                .select(selectContentFields())
++                .from(schema.content)
++                .innerJoin(
++                    schema.categories,
++                    eq(schema.content.categoryId, schema.categories.id)
+                 )
+-            )
+-            .orderBy(
+-                desc(sql<number>`(${asTyped})`),
+-                asc(schema.content.type),
+-                asc(schema.content.id)
+-            )
+-            .limit(SEARCH_CANDIDATE_LIMIT);
++                .where(
++                    and(
++                        ...sourceConditions,
++                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
++                        ...folded.otherConditions,
++                        ...filterConditions
++                    )
++                )
++                .orderBy(
++                    desc(sql<number>`(${and(...typed.conditions)})`),
++                    asc(schema.content.type),
++                    asc(schema.content.id)
++                )
++                .limit(SEARCH_CANDIDATE_LIMIT);
++        } catch {
++            return null;
++        }
+     };
+     const selectOwnNames = async () => {
+-        const held = await readHeldTitles(db, searchTerm);
+-        if (held?.count === 0) return [];
+-        if (held?.few) {
+-            try {
+-                return await selectAmongFew(held.condition);
+-            } catch {
+-                // An index it cannot read: the search below, without it.
+-            }
+-        }
+-        const among = held && !held.few ? [held.condition] : [];
++        const indexed = await selectThroughIndex();
++        if (indexed) return indexed;
+         let asTyped;
+         try {
+             asTyped = await selectCandidates(
+-                [...among, ...typed.conditions],
++                typed.conditions,
+                 SEARCH_CANDIDATE_LIMIT
+             );
+         } catch {
+@@ -832,14 +845,8 @@ export async function searchContent(
+         let folded;
+         try {
+             folded = await selectCandidates(
+-                [
+-                    ...among,
+-                    ...buildContentTitleSearchConditions(
+-                        searchTerm,
+-                        'fts',
+-                        'folded'
+-                    ).conditions,
+-                ],
++                buildContentTitleSearchConditions(searchTerm, 'fts', 'folded')
++                    .conditions,
+                 SEARCH_CANDIDATE_LIMIT + asTyped.length
+             );
+         } catch {

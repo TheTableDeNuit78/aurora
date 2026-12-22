@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -788,7 +788,7 @@ export async function searchContent(
+                     among,
+                     typed.withinFolded
+                         ? and(...folded.otherConditions)
+-                        : or(asTyped, and(...folded.conditions)),
++                        : and(...folded.conditions),
+                     ...filterConditions
+                 )
+             )

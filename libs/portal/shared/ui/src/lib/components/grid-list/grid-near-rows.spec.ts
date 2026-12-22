@@ -1,0 +1,183 @@
+import {
+    canKeepNearRows,
+    gridItemKey,
+    gridRowAt,
+    GridRowHeights,
+    GridRowsLayout,
+    gridRowTops,
+    gridSpacers,
+    nearGridRows,
+    readGridRows,
+} from './grid-near-rows';
+
+const layout = (change: Partial<GridRowsLayout> = {}): GridRowsLayout => ({
+    look: '180px 180px',
+    columns: 2,
+    gap: 16,
+    gridOffset: 400,
+    viewportHeight: 600,
+    line: 72,
+    ...change,
+});
+const titles = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ stream_id: index }));
+/** 50 rows, 300px from one top to the next. */
+const even = Array.from({ length: 51 }, (_, row) => row * 300);
+
+describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+    it('keeps the height each row was drawn with, the tallest for the others', () => {
+        const heights = new GridRowHeights();
+        const items = titles(9);
+        expect(heights.learn('180px 180px', '0|1', 284)).toBe(true);
+        expect(heights.learn('180px 180px', '2|3', 266.5)).toBe(true);
+        expect(heights.learn('180px 180px', '2|3', 266.5)).toBe(false);
+
+        // Rows 0 and 1 as drawn, the last three (one title alone in the
+        // last) guessed.
+        expect(gridRowTops(items, layout(), heights)).toEqual([
+            0, 300, 582.5, 882.5, 1182.5, 1482.5,
+        ]);
+        // Other columns: nothing is known there.
+        expect(heights.of('140px 140px', '2|3')).toBe(0);
+        // A row that is not whole only says how tall a row can be.
+        expect(heights.guess('140px 140px', 222)).toBe(true);
+        expect(heights.guess('140px 140px', 200)).toBe(false);
+        expect(heights.of('140px 140px', '2|3')).toBe(222);
+    });
+
+    it('knows a row by its titles: another order is another row', () => {
+        const heights = new GridRowHeights();
+        const [a, b, c, d] = titles(4);
+        heights.learn('180px 180px', '0|1', 284);
+        heights.learn('180px 180px', '2|3', 266);
+
+        expect(gridRowTops([a, b, c, d], layout(), heights)).toEqual([
+            0, 300, 582,
+        ]);
+        expect(gridRowTops([c, d, a, b], layout(), heights)).toEqual([
+            0, 282, 582,
+        ]);
+        expect(gridRowTops([], layout(), heights)).toEqual([0]);
+    });
+
+    it("reads a title's key as its card shows it", () => {
+        expect(gridItemKey({ id: 'a', stream_id: 2 })).toBe('a');
+        expect(gridItemKey({ series_id: 3, xtream_id: 4 })).toBe('3');
+        expect(gridItemKey({ movie_id: 5 })).toBe('5');
+        expect(gridItemKey(undefined)).toBe('');
+    });
+
+    it('finds the row at a height, the nearest past the ends', () => {
+        expect(gridRowAt(even, -50)).toBe(0);
+        expect(gridRowAt(even, 299)).toBe(0);
+        expect(gridRowAt(even, 300)).toBe(1);
+        expect(gridRowAt(even, 1_000_000)).toBe(49);
+        expect(gridRowAt([0], 40)).toBe(0);
+    });
+
+    it('draws the screen and one more on each side, three rows at least', () => {
+        // Rows 20 to 22 on screen; a screen is two rows, three are drawn.
+        expect(nearGridRows(even, 6000, 600)).toEqual({ start: 17, end: 26 });
+        // A tall screen: its own height each way, 1500px, five rows.
+        expect(nearGridRows(even, 6000, 1500)).toEqual({ start: 15, end: 31 });
+        expect(nearGridRows(even, -400, 600)).toEqual({ start: 0, end: 4 });
+        expect(nearGridRows(even, 14_400, 600)).toEqual({ start: 45, end: 50 });
+        // The list just got shorter: its last rows, never none.
+        expect(nearGridRows(even, 90_000, 600)).toEqual({ start: 46, end: 50 });
+        expect(nearGridRows([0], 0, 600)).toEqual({ start: 0, end: 0 });
+        // A host that does not scroll shows them all.
+        expect(nearGridRows(even, 0, Number.POSITIVE_INFINITY)).toEqual({
+            start: 0,
+            end: 50,
+        });
+    });
+
+    it('keeps the focused row, and all that parts it from the screen', () => {
+        expect(nearGridRows(even, 6000, 600, 4)).toEqual({ start: 4, end: 26 });
+        expect(nearGridRows(even, 6000, 600, 40)).toEqual({
+            start: 17,
+            end: 41,
+        });
+        expect(nearGridRows(even, 6000, 600, 21)).toEqual({
+            start: 17,
+            end: 26,
+        });
+        // The list got shorter: that row is gone.
+        expect(nearGridRows(even, 6000, 600, 50)).toEqual({
+            start: 17,
+            end: 26,
+        });
+    });
+
+    it('puts spacers as tall as the rows not drawn, whatever their heights', () => {
+        // Heights 284, 266, 284, 266, 284, their gaps 16.
+        const tops = [0, 300, 582, 882, 1164, 1464];
+        expect(gridSpacers(tops, 16, { start: 0, end: 5 })).toEqual({
+            topPx: 0,
+            bottomPx: 0,
+        });
+        // One row above (284); below, 266 + 16 + 284.
+        expect(gridSpacers(tops, 16, { start: 1, end: 3 })).toEqual({
+            topPx: 284,
+            bottomPx: 566,
+        });
+    });
+
+    describe('where it can', () => {
+        const page = (options: { touch?: boolean; storage?: unknown }) =>
+            ({
+                defaultView: {
+                    localStorage: options.storage,
+                    matchMedia: (query: string) => ({
+                        matches: !!options.touch && query.includes('coarse'),
+                    }),
+                },
+            }) as unknown as Document;
+
+        it('stays off by touch, with the kill switch, and without a window', () => {
+            expect(canKeepNearRows(page({}))).toBe(true);
+            expect(canKeepNearRows(page({ touch: true }))).toBe(false);
+            expect(
+                canKeepNearRows(page({ storage: { getItem: () => 'off' } }))
+            ).toBe(false);
+            expect(canKeepNearRows(null)).toBe(false);
+            const refused = {
+                getItem: () => {
+                    throw new Error('denied');
+                },
+            };
+            expect(canKeepNearRows(page({ storage: refused }))).toBe(true);
+        });
+
+        it('measures nothing on a hidden page', () => {
+            const host = document.createElement('app-grid-list');
+            const grid = document.createElement('div');
+            host.append(grid);
+            expect(readGridRows(host, grid)).toBeNull();
+            // jsdom draws no box, as under a `display: none`.
+            grid.append(document.createElement('mat-card'));
+            expect(readGridRows(host, grid)).toBeNull();
+        });
+
+        it('reads a spacer past a million pixels as any other row', () => {
+            const host = document.createElement('app-grid-list');
+            const grid = document.createElement('div');
+            const card = document.createElement('mat-card');
+            Object.defineProperty(card, 'offsetHeight', { value: 284 });
+            grid.append(card);
+            host.append(grid);
+            const style = jest.spyOn(window, 'getComputedStyle');
+            style.mockReturnValue({
+                gridTemplateColumns: '180px',
+                gridTemplateRows: '1.23457e+06px 284px',
+                overflowY: 'visible',
+            } as CSSStyleDeclaration);
+
+            const seen = readGridRows(host, grid);
+            style.mockRestore();
+            // Read as no row at all, the page would draw every card, then the
+            // rows near the screen, then every card again.
+            expect(seen?.tracks).toEqual([1_234_570, 284]);
+        });
+    });
+});

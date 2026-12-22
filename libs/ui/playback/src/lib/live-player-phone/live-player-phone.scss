@@ -14,9 +14,7 @@
 //
 // The lock (3R-TEL-LECTEUR-DIRECT-CADENAS-F5): the fiches' looks, one copy
 // for both players (`_player-lock.scss`).
-@use '../player-controls/phone-notch' as notch;
 @use '../portal-inline-player/player-lock' as lock;
-@use '../../../../styles/touch-zone';
 
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
@@ -58,9 +56,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 
     // The whole screen, black, above the shell's bars (`styles.scss` lifts
     // `.workspace-content` while a `.player-shell--phone` is in it); the
-    // picture in the middle, at its own shape, above Android's own bar (the
-    // border, as the fiches'). Windows' reduced motion cuts the fade like
-    // every animation of the app (`styles.scss`, C162 c).
+    // picture in the middle, at its own shape. Windows' reduced motion cuts
+    // the fade like every animation of the app (`styles.scss`, C162 c).
     #{$big} {
         position: fixed;
         inset: 0;
@@ -69,7 +66,6 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         min-height: 0;
         margin: 0;
         overflow: hidden;
-        border-bottom: env(safe-area-inset-bottom, 0px) solid #000;
         background: #000;
         color: #eeeef2;
         animation: live-player-phone-in 220ms
@@ -123,11 +119,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         opacity: 0;
     }
 
-    // ‹: a 44 px round (lecteur.html:348), dark enough without the mock-up’s blur:
-    // over a film, it was blurred again at each image (the mobile app, 3.20).
+    // ‹: a 44 px glass round (lecteur.html:348).
     .live-player-phone__back {
-        @include touch-zone.zone;
-        position: relative;
         grid-area: back;
         justify-self: start;
         box-sizing: border-box;
@@ -140,7 +133,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 50%;
         color: #eeeef2;
-        background: rgba(20, 20, 28, 0.84);
+        background: rgba(20, 20, 28, 0.72);
+        backdrop-filter: blur(12px);
         cursor: pointer;
         pointer-events: auto;
     }
@@ -274,8 +268,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 // the upright block: a small phone matching both keeps one line.
 @media #{$phone-turned} {
     .live-player-phone__top {
-        padding: notch.clear(top, 16px) notch.clear(right, 20px) 0
-            notch.clear(left, 20px);
+        padding: 16px 20px 0;
         grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas:
             'back title corner'

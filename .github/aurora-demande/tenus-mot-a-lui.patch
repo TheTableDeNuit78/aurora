@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-search.util.ts b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+--- a/apps/electron-backend/src/app/database/operations/content-search.util.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search.util.ts
+@@ -282,7 +282,7 @@ export function buildHeldWordFtsMatchQuery({
+         return indexed.map(buildFoldedWordFtsMatchQuery).join(' AND ');
+     }
+     const ownWords = buildFtsMatchQueryFromTokenGroups(indexed);
+-    return `((${ownWords}) OR ${buildIntactCompoundFtsMatchQuery(compound)})`;
++    return ownWords && buildIntactCompoundFtsMatchQuery(compound);
+ }
+ 
+ /**

@@ -21,6 +21,7 @@ import {
     SelectionState,
     XtreamCategorySortMode,
     XtreamLiveSortMode,
+    XtreamSelectionCategory,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
     initialSelectionState,
@@ -35,17 +36,13 @@ import {
     prepareSearchOf,
     buildCountMap,
     categoriesOfType,
-    categoryById,
 } from './with-selection-content.util';
 import { injectShownCatalog } from './with-selection-french-only';
 import {
     catalogSelectionIdentity,
     rememberCatalogScroll,
 } from './with-selection-scroll.util';
-import {
-    createWatchStateKeeper,
-    foundElsewhere,
-} from './with-selection-elsewhere.util';
+import { foundElsewhere, inWatchState } from './with-selection-elsewhere.util';
 import { shownTitles } from './with-hidden-titles.feature';
 import { livePlatformsLast } from './with-selection-live-order.util';
 import { groupLiveTwins } from '../../live-twin-channels.util';
@@ -256,24 +253,16 @@ export function withSelection() {
                 shownTitles(store, filteredAndSortedContent())
             );
 
-            const inWatchState = createWatchStateKeeper(store);
             const watchFilteredContent = computed(() =>
-                inWatchState(mergedContent())
+                inWatchState(store, mergedContent())
             );
 
             // The old D635: a category's search that finds nothing looks
             // through the whole type, as « Tout » would show it.
             const searchElsewhere = computed(() =>
                 selectedTypeContentReady() && !watchFilteredContent().length
-                    ? foundElsewhere(
-                          store,
-                          inWatchState,
-                          searchedWholeType,
-                          () =>
-                              categoriesOfType(
-                                  parent,
-                                  store.selectedContentType()
-                              )
+                    ? foundElsewhere(store, searchedWholeType, () =>
+                          categoriesOfType(parent, store.selectedContentType())
                       )
                     : null
             );
@@ -286,10 +275,25 @@ export function withSelection() {
                     const categoryId = store.selectedCategoryId();
                     // Every item: the view supplies the translated title.
                     if (!categoryId) {
-                        const type = store.selectedContentType();
-                        return { id: 0, name: '', type };
+                        return {
+                            id: 0,
+                            name: '',
+                            type: store.selectedContentType(),
+                        };
                     }
-                    return categoryById(parent, categoryId);
+
+                    // Access parent store categories (from withContent)
+                    const allCategories: XtreamSelectionCategory[] = [
+                        ...categoriesOfType(parent, 'vod'),
+                        ...categoriesOfType(parent, 'live'),
+                        ...categoriesOfType(parent, 'series'),
+                    ];
+
+                    return allCategories.find(
+                        (c) =>
+                            c.id === categoryId ||
+                            c.category_id === String(categoryId)
+                    );
                 }),
 
                 /**

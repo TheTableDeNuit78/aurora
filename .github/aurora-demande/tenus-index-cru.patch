@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+--- a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+@@ -110,7 +110,7 @@ export async function readHeldTitles(
+         const [index] = (await db.all(
+             sql.raw(CONTENT_TITLE_INDEX_IS_WHOLE_SQL)
+         )) as { whole: number }[];
+-        if (!index?.whole) return null;
++        
+         const found = (await db.all(
+             sql`${titles} LIMIT ${FEW_TITLES + 1}`
+         )) as { id: number }[];
