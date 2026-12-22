@@ -38,16 +38,35 @@ Related:
   endorsed or certified by TMDB.") is shown in the settings TMDB section and
   in Settings > About, as required by TMDB's terms.
 
-## The key on another device
+## One-time key transfer
 
-There is no key transfer any more (Hugo, 19 Dec 2026 at 01:06,
-3R-ENLEVER-TRANSFERT-CLE-TMDB-F5): the key comes back with the other settings
-in the Firebase backup (`backup-settings.ts`), and a phone never holds it: its
-PC asks TMDB for it (`tmdb-proxy-router.ts`, `hosted-tmdb-key.ts`).
+Connect both devices to the same IPTVnator library server. The Android TV
+shell uses the PWA's transfer dialog. In
+**Settings → Metadata (TMDB) → Transfer key from another device**, choose
+**Receive key** on the receiver, then **Send a saved key** on the sender. Enter
+the receiver's four-character code and explicitly send the key. The receiver saves
+it locally only after **Save key** or **Replace key**. TMDB enablement and other
+settings do not travel with the key. Start a new transfer after rotating it.
 
+The transfer uses the selected server's authenticated transport and checks the
+instance identity. Use HTTPS or a trusted local network; the relay sees the key
+in memory. The five-minute session has separate send and receive capabilities.
+The shared code can submit one key and cannot read it. The server limits
+short-code checks and sends to 12 requests per minute per connecting IP.
+Updated clients request the short format from the server and also accept the
+original long code. A receiver with an older client or server still displays a
+long code, which works with either sender version. Sending to a short code
+requires an updated sender. The receiver claims the
+key once; claim, cancellation, expiration or server restart discards the server
+copy. The receiving device needs writable IndexedDB. It compares the previous
+key and saves the replacement in one transaction. A failed local write can be
+retried in the same open dialog before expiry.
 Ordinary settings saves preserve the key already in IndexedDB unless the user
 edits that field. Other tabs reread the key after a save notification. The
 notification contains no key, and a tab keeps any unsaved key edit.
+If the claim response is lost, start a new transfer. The sender reads the local
+saved key directly, so a draft or embedded build key is never sent. Neither the
+session nor the key is saved in the server library or shared user state.
 
 ## Module Layout
 
@@ -448,30 +467,6 @@ detail views lazily fetch `/tv/{tmdbId}/season/{n}` via
 - episodes without a TMDB counterpart (by episode number) pass through
   untouched
 
-An Xtream show's sheet asks its pages side by side, not one after the other.
-While the search runs, `TmdbMetadataClient` already asks the page of the number
-the title's card has (`cardTitle:` row, `askCardMatchAhead`), a film's too; the
-search alone decides what the sheet shows, and two askers of one page share one
-answer. As soon as a show's number is known (that card's, the search's or the
-user's choice, never the provider's own), `onShowMatched` has the season its
-sheet opens on asked too (`TmdbSeasonClient.askAhead`); the next `getSeason`
-takes that answer once, and asks again if it had failed. A season's missing text
-is still filled by `getSeason`, once the show's original language is known.
-
-That season is the season container's own choice, not the provider's first: both
-read `season-auto-select.util.ts` (`@iptvnator/portal/shared/util`), the sheet
-through `resolveAutoSelectedSeason`, what is asked ahead — at the opening and at
-the hover (`XtreamSheetPrefetch`) — through `openingSeasonKey`, from the rows of
-`XtreamStore.seriesRowsAhead` (in memory for the open playlist, else one local
-read).
-
-A season chosen later is enriched before its click too: its tab, or its row of
-the season menu, rested on for 0.15 s or pressed (`seasonPrefetch`, on the sheet
-and in the fullscreen episode panel) runs the same enrichment
-(`SerialDetailsSeasonsService.prepare`), so the click draws the season whole.
-`TmdbSeasonClient` shares a season on its way: the click takes the hover's
-request. Stalker does not listen to `seasonPrefetch`.
-
 Season enrichment re-fires from the serial detail view after every
 selection write, so its own write is convergent: a repeat cache-served run
 that would change nothing (episodes already merged, overview already
@@ -756,12 +751,6 @@ tmdb_metadata (
 )
 ```
 
-The cards' names (`cardTitle:<provider's name>` rows with a payload) have a
-partial index of their own, `tmdb_metadata_card_titles`: they are the first
-read of every start (`getTmdbCardTitles`), and Home waits behind it. SQLite
-takes that index only for a query that writes its condition out (the two key
-bounds and `payload IS NOT NULL`); a `LIKE 'cardTitle:%'` walks the table.
-
 TTLs (enforced at read time in `TmdbCacheService.isFresh`): details and
 positive matches 30 days, negative matches 7 days.
 
@@ -873,11 +862,16 @@ metadata access for everyone using it. TMDB also applies
 so a personal key does not remove the need to respect throttling.
 
 `DEFAULT_TMDB_API_KEY` in `libs/shared/tmdb/src/lib/tmdb-config.ts` is
-empty and no tool fills it (the CI injection left with C571, 18 Dec 2026).
+empty by default. The build tooling still supports optional injection:
+`tools/tmdb/inject-tmdb-key.mjs` reads `TMDB_API_KEY` during the "Inject
+TMDB API key" step in `.github/workflows/build-and-make.yaml`. With no
+non-empty secret, that step is a no-op. Its presence does not mean release
+builds include a key; leave the secret unset for the no-shared-key policy.
 Never commit a real key or reuse keys found in other repositories.
 
-At runtime, the user's own key is the only one. Without it, enrichment stays
-inactive even when the toggle is on.
+At runtime, a non-empty user key takes precedence over an injected default.
+With neither available, enrichment stays inactive even when the toggle is
+on. This applies to release, local development, and fork builds alike.
 
 ## Portuguese metadata language
 

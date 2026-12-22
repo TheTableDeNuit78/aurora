@@ -28,12 +28,10 @@ jest.mock('@iptvnator/portal/shared/util', () => ({
     }),
 }));
 
-const createTestFavoritesStore = () =>
-    signalStore({ protectedState: false }, withFavorites());
-let TestFavoritesStore: ReturnType<typeof createTestFavoritesStore>;
-beforeEach(() => {
-    TestFavoritesStore = createTestFavoritesStore();
-});
+const TestFavoritesStore = signalStore(
+    { protectedState: false },
+    withFavorites()
+);
 
 describe('withFavorites', () => {
     const originalElectron = window.electron;
@@ -46,6 +44,7 @@ describe('withFavorites', () => {
         getContentByXtreamId: jest.Mock;
         isFavorite: jest.Mock;
         removeFavorite: jest.Mock;
+        supportsPortableFavorites: jest.Mock;
     };
 
     beforeEach(() => {
@@ -56,6 +55,7 @@ describe('withFavorites', () => {
             getContentByXtreamId: jest.fn(),
             isFavorite: jest.fn().mockResolvedValue(false),
             removeFavorite: jest.fn().mockResolvedValue(undefined),
+            supportsPortableFavorites: jest.fn().mockResolvedValue(false),
         };
 
         TestBed.configureTestingModule({
@@ -83,8 +83,10 @@ describe('withFavorites', () => {
         });
     });
 
-    it('uses the provider reference for a received favorite without a catalog row on the phone', async () => {
+    it('uses the consent-aware provider reference for a downloaded favorite without a native row', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
         dataSource.getContentByXtreamId.mockResolvedValue(null);
+        dataSource.supportsPortableFavorites.mockResolvedValue(true);
         dataSource.isFavorite.mockResolvedValue(true);
         const identity = { tmdbId: 100, releaseYear: 1995 };
         await store.checkFavoriteStatus(

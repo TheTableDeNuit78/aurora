@@ -21,15 +21,6 @@ import {
     RecentSearchesService,
 } from '@iptvnator/portal/shared/util';
 import {
-    checkWaitedSearches,
-    type WaitedSearch,
-    WaitedSearchesService,
-} from '@iptvnator/portal/shared/data-access';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamHiddenTitlesService,
-} from '@iptvnator/portal/xtream/data-access';
-import {
     DownloadsService,
     injectTranslationTick,
     RuntimeCapabilitiesService,
@@ -40,7 +31,6 @@ import {
     titleDisplay,
 } from '@iptvnator/shared/interfaces';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
-import { touchPhone } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
     type DashboardFavoriteItem,
@@ -55,7 +45,6 @@ import {
     isResumableRecentItem,
     playbackPositionsReloadKey,
     SEARCH_RESUME_LIMIT,
-    type SearchDoor,
     type SearchResumeRow,
 } from './search-before-typing.model';
 import {
@@ -67,7 +56,6 @@ import {
     tonightChannelId,
     TonightOnFavoritesService,
 } from './tonight-on-favorites.service';
-import { WAIT_KEYS, waitedSearchRun } from '../xtream-waited-arrivals';
 
 /** « dans 2 h » moves on while the page stays open. */
 const MINUTE_MS = 60_000;
@@ -80,23 +68,6 @@ interface TonightLine extends TonightRow {
 }
 
 const NO_BREAK_SPACE = ' ';
-
-/**
- * 3R-TEL-RECHERCHE (Hugo, 8 Dec 2026 at 02:59: « Le 3, fais le A. Je veux
- * toujours pas de guide sur le téléphone. »): on a phone held upright the
- * channels' door names the live alone, « Chaînes — le direct », its line
- * « chez ton fournisseur » as Films' and Séries'. It already opens the
- * account's Direct (`LIVE_SECTION`), never the Guide: the link stays.
- */
-function phoneDoor(door: SearchDoor): SearchDoor {
-    return door.key === 'live'
-        ? {
-              ...door,
-              title: { key: `${BEFORE_TYPING}.DOOR_LIVE_PHONE` },
-              meta: { key: `${BEFORE_TYPING}.DOOR_PROVIDER` },
-          }
-        : door;
-}
 
 interface ResumeLine extends SearchResumeRow {
     /** « FR » framed on the poster, as on the Accueil's « Reprendre » card. */
@@ -120,11 +91,7 @@ interface ResumeLine extends SearchResumeRow {
     selector: 'app-search-before-typing',
     imports: [DatePipe, MatIcon, RouterLink, TranslatePipe],
     templateUrl: './search-before-typing.component.html',
-    // The phone held upright's sheet, after the PC's, which stays as it is.
-    styleUrls: [
-        './search-before-typing.component.scss',
-        './search-before-typing-phone.scss',
-    ],
+    styleUrl: './search-before-typing.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SearchBeforeTypingComponent {
@@ -153,8 +120,6 @@ export class SearchBeforeTypingComponent {
     /** D1202: a film's or a series' category, for the language it names. */
     private readonly categoryName = injectDashboardCategoryNames(this.data);
     protected readonly keys = BEFORE_TYPING;
-    /** A phone held upright: its sheet, and its channels' door. */
-    private readonly phone = touchPhone();
 
     /** The favourite channels' guides around tonight, once read. */
     private readonly tonightChannels = signal<TonightChannel[]>([]);
@@ -246,7 +211,7 @@ export class SearchBeforeTypingComponent {
             : summarize
               ? summarize(this.downloads.downloads(), language)
               : 'reading';
-        const doors = buildSearchDoors({
+        return buildSearchDoors({
             account:
                 playlist?._id && provider
                     ? { provider, playlistId: playlist._id }
@@ -260,39 +225,7 @@ export class SearchBeforeTypingComponent {
                       this.translate.instant(disk.sizeUnitKey)
                     : '',
         });
-        return this.phone() ? doors.map(phoneDoor) : doors;
     });
-
-    /**
-     * Idea 15 « Tu attends » (the old app's, `recherche.md:89-98`): the
-     * account's waited searches, the newest first; one that arrived wears
-     * « Arrivé » and the title found.
-     */
-    protected readonly waitKeys = WAIT_KEYS;
-    protected readonly waited = inject(WaitedSearchesService);
-    protected readonly waitedLines = computed(() => {
-        const id = this.playlistContext.activePlaylist()?._id;
-        return id
-            ? this.waited.searches().filter((item) => item.playlistId === id)
-            : [];
-    });
-
-    /** « depuis le 17 nov. »: the day in the app's language, short. */
-    protected waitedSince(search: WaitedSearch): string {
-        this.languageTick();
-        const language =
-            this.translate.currentLang || this.translate.defaultLang || 'fr';
-        return new Intl.DateTimeFormat(language, {
-            day: 'numeric',
-            month: 'short',
-        }).format(search.since);
-    }
-
-    /** A waited line clicked: its search again; an arrival is then seen. */
-    protected openWaited(search: WaitedSearch): void {
-        if (search.arrived) this.waited.markSeen([search]);
-        this.relaunchSearch(search.term);
-    }
 
     /** A last search clicked: typed again, in the page's field or the bar's. */
     protected relaunchSearch(term: string): void {
@@ -337,26 +270,5 @@ export class SearchBeforeTypingComponent {
         });
         const clock = setInterval(() => this.now.set(Date.now()), MINUTE_MS);
         inject(DestroyRef).onDestroy(() => clearInterval(clock));
-
-        // Idea 15: the search opened, the account's waited searches run
-        // again (the old app's « ouverture de la Recherche ») — on the PC,
-        // where the catalog lives in its database.
-        const source = inject(XTREAM_DATA_SOURCE, { optional: true });
-        if (source && this.runtime.supportsXtreamSqliteDataSource) {
-            const run = waitedSearchRun(
-                source,
-                inject(XtreamHiddenTitlesService)
-            );
-            effect(() => {
-                const id = this.playlistContext.activePlaylist()?._id;
-                if (!id) return;
-                untracked(
-                    () =>
-                        void checkWaitedSearches(this.waited, id, run).catch(
-                            () => undefined
-                        )
-                );
-            });
-        }
     }
 }

@@ -7,7 +7,6 @@ import { eq, sql } from 'drizzle-orm';
 import {
     normalizeXtreamContentTypes,
     parseXtreamHistoryRecovery,
-    XTREAM_CONTENT_TYPES,
     XTREAM_HISTORY_RECOVERY_PREFIX,
     type XtreamContentType,
 } from '@iptvnator/shared/interfaces';
@@ -134,6 +133,16 @@ export async function createPlaylist(
         type: string;
     }
 ): Promise<{ success: boolean }> {
+    // A server profile receives complete source rows through projection.
+    // A delayed portal-session fallback must never recreate a removed row.
+    if (/^[a-f0-9]{64}$/.test(process.env.IPTVNATOR_SOURCE_PROFILE ?? '')) {
+        const existing = await db
+            .select({ id: schema.playlists.id })
+            .from(schema.playlists)
+            .where(eq(schema.playlists.id, playlist.id));
+        if (!existing.length) throw new Error('Shared source no longer exists');
+        return { success: true };
+    }
     await db.insert(schema.playlists).values({
         id: playlist.id,
         name: playlist.name,
@@ -539,18 +548,11 @@ function countPlaylistDeletionRows(
 
 /**
  * Removes the playlist's rows table by table so progress and cancellation
- * keep their stage granularity, then the playlist row itself. Content goes
- * in row-budgeted category groups and categories in one statement; the
- * user's own rows (favorites, history, playback positions) go last, one
- * statement each, right before the playlist row (C184). A stop or a crash
- * anywhere before that keeps the account and everything the user made in
- * it, and an update in place brings the missing catalog back: favorites keep
- * their row (`content_id` set null, relinked by
- * `reconcileCompletedFavoriteCatalog`), playback positions have no content
- * link, and the history the content cascade takes is first kept in the
- * native journal, as the update in place does (R5-historique). A stage with
- * nothing counted is skipped — the final playlist delete cascades anything
- * that appeared in between.
+ * keep their stage granularity, then the playlist row itself. User-data
+ * tables go in one statement each (they are playlist-indexed and small next
+ * to the catalog); content goes in row-budgeted category groups; categories
+ * go in one statement. A stage with nothing counted is skipped — the final
+ * playlist delete cascades anything that appeared in between.
  */
 async function deleteCollectedPlaylistRows(
     db: AppDatabase,
@@ -558,34 +560,6 @@ async function deleteCollectedPlaylistRows(
     collection: PlaylistDeletionCollection,
     control?: OperationControl
 ): Promise<number> {
-    if (
-        collection.recentlyViewedCount > 0 &&
-        collection.contentRowCounts.length > 0
-    ) {
-        await checkpointOperation(control);
-        keepHistoryBeforeContentDeletion(db, playlistId);
-    }
-
-    await deleteContentByCategoryGroups(db, collection.contentRowCounts, {
-        control,
-        phase: 'deleting-content',
-    });
-
-    const totalCategories = collection.categoryIds.length;
-    if (totalCategories > 0) {
-        await checkpointOperation(control);
-        const changes = await deleteCategoriesWhere(
-            db,
-            eq(schema.categories.playlistId, playlistId)
-        );
-        await reportOperationProgress(control, {
-            phase: 'deleting-categories',
-            current: changes,
-            total: totalCategories,
-            increment: changes,
-        });
-    }
-
     const userDataStages = [
         {
             phase: 'deleting-favorites',
@@ -616,14 +590,30 @@ async function deleteCollectedPlaylistRows(
                     .where(eq(stage.table.playlistId, playlistId))
                     .run().changes
         );
-        // The content cascade has already taken the history of the titles
-        // deleted above, and rows added since the count go too: a finished
-        // stage reports its whole share, never past 100 % nor stuck below.
-        const done = Math.max(changes, stage.expected);
         await reportOperationProgress(control, {
             phase: stage.phase,
-            current: done,
-            total: done,
+            current: changes,
+            total: stage.expected,
+            increment: changes,
+        });
+    }
+
+    await deleteContentByCategoryGroups(db, collection.contentRowCounts, {
+        control,
+        phase: 'deleting-content',
+    });
+
+    const totalCategories = collection.categoryIds.length;
+    if (totalCategories > 0) {
+        await checkpointOperation(control);
+        const changes = await deleteCategoriesWhere(
+            db,
+            eq(schema.categories.playlistId, playlistId)
+        );
+        await reportOperationProgress(control, {
+            phase: 'deleting-categories',
+            current: changes,
+            total: totalCategories,
             increment: changes,
         });
     }
@@ -632,10 +622,6 @@ async function deleteCollectedPlaylistRows(
     await db
         .delete(schema.playlists)
         .where(eq(schema.playlists.id, playlistId));
-    // Before the progress report and its checkpoint: a stop landing there
-    // must not leave the journal or the visibility of a removed account.
-    deleteHistoryRecovery(db, playlistId);
-    deleteExplicitCategoryVisibility(db, playlistId);
     await reportOperationProgress(control, {
         phase: 'deleting-playlist',
         current: 1,
@@ -643,25 +629,9 @@ async function deleteCollectedPlaylistRows(
         increment: 1,
     });
 
+    deleteHistoryRecovery(db, playlistId);
+    deleteExplicitCategoryVisibility(db, playlistId);
     return countPlaylistDeletionRows(collection) + 1;
-}
-
-/**
- * Copies the account's live history into its native journal before the
- * content goes: `recently_viewed` cascades on `content`, so a stop in the
- * middle would otherwise lose it. The journal follows later watches and
- * removals, comes back with the titles on the next replay, feeds backups,
- * and is deleted with the playlist row when the delete completes.
- */
-function keepHistoryBeforeContentDeletion(
-    db: AppDatabase,
-    playlistId: string
-): void {
-    beginHistoryRecovery(db, playlistId, {
-        version: 1,
-        contentTypes: [...XTREAM_CONTENT_TYPES],
-        recentlyViewed: [],
-    });
 }
 
 export async function deletePlaylist(

@@ -153,43 +153,6 @@ describe('recently-viewed.operations', () => {
                 { backdropUrl: undefined }
             );
         });
-
-        it('T3 step 3: writes the time a view was made on the phone, on a new and on a tracked item', async () => {
-            const fresh = createDbMock([[]]);
-            await addRecentItem(fresh.db, 42, 'playlist-1', {
-                viewedAt: '2026-11-30 19:45:12',
-            });
-            expect(fresh.insertValues).toHaveBeenCalledWith({
-                contentId: 42,
-                playlistId: 'playlist-1',
-                viewedAt: '2026-11-30 19:45:12',
-            });
-
-            const tracked = createDbMock([
-                [{ id: 9, contentId: 42, playlistId: 'playlist-1' }],
-            ]);
-            await addRecentItem(tracked.db, 42, 'playlist-1', {
-                viewedAt: '2026-11-30 19:45:12',
-            });
-            expect(tracked.updateSet).toHaveBeenCalledWith({
-                viewedAt: '2026-11-30 19:45:12',
-            });
-        });
-
-        it('T3 step 3: an unreadable time is now, never written as given', async () => {
-            for (const viewedAt of [
-                '2026-11-30T19:45:12Z',
-                "2026-11-30 19:45:12'; DROP TABLE x;--",
-                '2026-13-45 99:99:99',
-            ]) {
-                const { db, insertValues } = createDbMock([[]]);
-                await addRecentItem(db, 42, 'playlist-1', { viewedAt });
-                expect(insertValues).toHaveBeenCalledWith({
-                    contentId: 42,
-                    playlistId: 'playlist-1',
-                });
-            }
-        });
     });
 
     describe('clearing history', () => {

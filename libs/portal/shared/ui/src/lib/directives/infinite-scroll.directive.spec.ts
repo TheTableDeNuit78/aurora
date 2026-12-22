@@ -18,6 +18,7 @@ import { InfiniteScrollDirective } from './infinite-scroll.directive';
         [infiniteResetKey]="resetKey()"
         [infiniteThresholdPx]="threshold()"
         (infiniteLoadMore)="onLoadMore()"
+        (infiniteAutoFillStalled)="stalls = stalls + 1"
     ></div>`,
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [InfiniteScrollDirective],
@@ -29,6 +30,7 @@ class TestHostComponent {
     readonly resetKey = signal('a');
     readonly threshold = signal(240);
     loads = 0;
+    stalls = 0;
 
     onLoadMore(): void {
         this.loads += 1;
@@ -92,7 +94,7 @@ describe('InfiniteScrollDirective', () => {
         }
     }
 
-    it('emits loadMore only when crossing into the bottom threshold, after the scroll event and not inside its frame', async () => {
+    it('emits loadMore only when crossing into the bottom threshold', async () => {
         flushScheduledChecks();
         host.loads = 0;
 
@@ -103,9 +105,6 @@ describe('InfiniteScrollDirective', () => {
 
         setScrollMetrics(700);
         scrollHost.dispatchEvent(new Event('scroll'));
-        // A synchronous append would render a page of cards in the frame of
-        // the key press that scrolled the list.
-        expect(host.loads).toBe(0);
         await nextTask();
         expect(host.loads).toBe(1);
 
@@ -121,6 +120,21 @@ describe('InfiniteScrollDirective', () => {
         scrollHost.dispatchEvent(new Event('scroll'));
         await nextTask();
         expect(host.loads).toBe(2);
+    });
+
+    it('emits the load after the scroll event, not inside its frame', async () => {
+        flushScheduledChecks();
+        setScrollMetrics(500); // leave the threshold the initial fill latched
+        scrollHost.dispatchEvent(new Event('scroll'));
+        host.loads = 0;
+
+        setScrollMetrics(700);
+        scrollHost.dispatchEvent(new Event('scroll'));
+        // A synchronous append would render a page of cards in the frame of
+        // the key press that scrolled the list.
+        expect(host.loads).toBe(0);
+        await nextTask();
+        expect(host.loads).toBe(1);
     });
 
     it('schedules no change detection for a scroll that requests nothing', () => {
@@ -207,6 +221,14 @@ describe('InfiniteScrollDirective', () => {
         expect(host.loads).toBe(0);
     });
 
+    it('auto-fills when the container does not overflow the viewport', () => {
+        // JSDOM default geometry (all zeros) models an unfilled container.
+        setScrollMetrics(0, 0, 0);
+        flushScheduledChecks();
+
+        expect(host.loads).toBe(1);
+    });
+
     it('keeps auto-filling while loads grow the container, until it overflows', () => {
         // A huge viewport: many chunks fit before a scrollbar appears. The
         // auto-fill must not stop at an arbitrary load budget — only overflow
@@ -234,7 +256,7 @@ describe('InfiniteScrollDirective', () => {
         expect(host.loads).toBe(15);
     });
 
-    it('auto-fills a container that does not overflow, and stops after consecutive loads without growth', () => {
+    it('stops auto-filling after consecutive loads without container growth', () => {
         setScrollMetrics(0, 0, 0);
         flushScheduledChecks();
         expect(host.loads).toBe(1);
@@ -248,6 +270,7 @@ describe('InfiniteScrollDirective', () => {
         }
 
         expect(host.loads).toBe(3);
+        expect(host.stalls).toBeGreaterThan(0);
     });
 
     it('resets the stall guard when the reset key changes', () => {
@@ -306,162 +329,5 @@ describe('InfiniteScrollDirective', () => {
         fixture.detectChanges();
         flushScheduledChecks();
         expect(host.loads).toBe(1);
-    });
-});
-
-/** Stands in for the browser's: it says which elements are watched. */
-class FakeResizeObserver {
-    static last: FakeResizeObserver | null = null;
-    readonly targets = new Set<Element>();
-    disconnected = false;
-
-    constructor(private readonly callback: ResizeObserverCallback) {
-        FakeResizeObserver.last = this;
-    }
-
-    observe(target: Element): void {
-        this.targets.add(target);
-    }
-
-    unobserve(target: Element): void {
-        this.targets.delete(target);
-    }
-
-    disconnect(): void {
-        this.disconnected = true;
-        this.targets.clear();
-    }
-
-    /** The browser reports a new size for `target`, if it is watched. */
-    resize(target: Element): void {
-        if (this.targets.has(target)) {
-            this.callback(
-                [{ target } as ResizeObserverEntry],
-                this as unknown as ResizeObserver
-            );
-        }
-    }
-}
-
-@Component({
-    template: `<div
-        class="scroll-host"
-        appInfiniteScroll
-        [infiniteHasMore]="true"
-        [infiniteItemCount]="100"
-        (infiniteLoadMore)="loads = loads + 1"
-    >
-        <div class="content"></div>
-        @if (extra()) {
-            <div class="extra"></div>
-        }
-    </div>`,
-    changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [InfiniteScrollDirective],
-})
-class ContentHostComponent {
-    readonly extra = signal(false);
-    loads = 0;
-}
-
-describe('InfiniteScrollDirective — the content (3R-tuiles-trou-xsmall)', () => {
-    const globals = globalThis as { ResizeObserver?: unknown };
-    let original: unknown;
-    let fixture: ComponentFixture<ContentHostComponent>;
-    let scrollHost: HTMLElement;
-    let rafCallbacks: FrameRequestCallback[];
-
-    beforeEach(async () => {
-        original = globals.ResizeObserver;
-        globals.ResizeObserver = FakeResizeObserver;
-        FakeResizeObserver.last = null;
-        rafCallbacks = [];
-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
-            (callback: FrameRequestCallback) => {
-                rafCallbacks.push(callback);
-                return rafCallbacks.length;
-            }
-        );
-        jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(
-            () => undefined
-        );
-        await TestBed.configureTestingModule({
-            imports: [ContentHostComponent],
-        }).compileComponents();
-        fixture = TestBed.createComponent(ContentHostComponent);
-        scrollHost = fixture.debugElement.query(By.css('.scroll-host'))
-            .nativeElement as HTMLElement;
-    });
-
-    afterEach(() => {
-        globals.ResizeObserver = original;
-        jest.restoreAllMocks();
-    });
-
-    function setScrollMetrics(scrollHeight: number, clientHeight: number) {
-        Object.defineProperties(scrollHost, {
-            scrollHeight: { configurable: true, value: scrollHeight },
-            scrollTop: { configurable: true, value: 0 },
-            clientHeight: { configurable: true, value: clientHeight },
-        });
-    }
-
-    function flushScheduledChecks(): void {
-        while (rafCallbacks.length) {
-            rafCallbacks.shift()?.(0);
-        }
-    }
-
-    const task = () => new Promise((resolve) => setTimeout(resolve, 0));
-    const observer = () => FakeResizeObserver.last as FakeResizeObserver;
-    const query = (css: string) =>
-        fixture.debugElement.query(By.css(css))?.nativeElement as
-            HTMLElement | undefined;
-
-    it('asks again when smaller cards shorten the content, with no new item and the same container', () => {
-        // The Direct maximized, small tiles: 100 of them overflow by 294 px,
-        // past the 240 px threshold — nothing more is asked.
-        setScrollMetrics(1426, 1132);
-        fixture.detectChanges();
-        flushScheduledChecks();
-        expect(fixture.componentInstance.loads).toBe(0);
-
-        // Very small tiles: 9 columns, the same 100 take 12 rows, 12 px past
-        // the container; only the content changed its size.
-        setScrollMetrics(1144, 1132);
-        observer().resize(query('.content') as HTMLElement);
-        flushScheduledChecks();
-        expect(fixture.componentInstance.loads).toBe(1);
-    });
-
-    it('watches the content that comes, and lets go of what leaves', async () => {
-        setScrollMetrics(1426, 1132);
-        fixture.detectChanges();
-        expect(observer().targets.has(scrollHost)).toBe(true);
-        expect(observer().targets.has(query('.content') as Element)).toBe(true);
-
-        fixture.componentInstance.extra.set(true);
-        fixture.detectChanges();
-        await task();
-        const extra = query('.extra') as HTMLElement;
-        expect(observer().targets.has(extra)).toBe(true);
-
-        fixture.componentInstance.extra.set(false);
-        fixture.detectChanges();
-        await task();
-        expect(observer().targets.has(extra)).toBe(false);
-        expect(observer().targets.size).toBe(2);
-    });
-
-    it('stops watching when it goes', async () => {
-        setScrollMetrics(1426, 1132);
-        fixture.detectChanges();
-        const watcher = observer();
-        fixture.destroy();
-        expect(watcher.disconnected).toBe(true);
-
-        scrollHost.appendChild(document.createElement('div'));
-        await task();
-        expect(watcher.targets.size).toBe(0);
     });
 });

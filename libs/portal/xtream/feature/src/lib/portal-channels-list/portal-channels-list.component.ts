@@ -30,10 +30,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { EMPTY, fromEvent, merge, of, Subscription } from 'rxjs';
 import { catchError, debounceTime, filter, switchMap } from 'rxjs/operators';
 import {
+    foldSearchText,
     buildXtreamEpgMappingKey,
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
+    XtreamCategory,
     XtreamItem,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -76,10 +78,6 @@ import {
     xtreamCredentialsOf,
 } from './epg-refresh-coordinator.service';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
-import {
-    prepareLiveChannelSearch,
-    searchLiveChannels,
-} from '../live-stream-layout/live-channel-search';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -93,6 +91,11 @@ export interface XtreamChannelListItem {
     readonly epg_channel_id?: string | null;
     readonly tv_archive?: number | null;
     readonly tv_archive_duration?: number | string | null;
+}
+
+interface XtreamCategoryLike {
+    readonly category_id?: string | number;
+    readonly id?: string | number;
 }
 
 @Component({
@@ -130,11 +133,12 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         sequence: number;
     } | null>(null);
     /**
-     * 3R-CASE-ROND-SONDE: the channel still starting (`liveStartingIds()`,
-     * by `String(xtream_id)`) — its row's logo carries the tile's spinner, since
-     * the tile leaves the screen once the player opens. Null: none.
+     * C201 a: Direct's channels that answer without a picture, by
+     * `String(xtream_id)` as the tiles keep them (`liveMuted.ids()`). Their
+     * rows carry the ⚠ the moment one is marked, during the playback. Null:
+     * no row carries it, as before.
      */
-    readonly startingIds = input<ReadonlySet<string> | null>(null);
+    readonly mutedIds = input<ReadonlySet<string> | null>(null);
 
     readonly xtreamStore = inject(XtreamStore);
     private readonly favoritesService = inject(FavoritesService);
@@ -188,14 +192,18 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         ) as XtreamChannelListItem[];
     });
     readonly filteredChannels = computed(() => {
-        const term = this.searchTermInput();
+        const term = foldSearchText(this.searchTermInput().trim());
         const channels = this.sortedChannels();
-        if (!term.trim()) {
-            prepareLiveChannelSearch(channels);
+
+        if (!term) {
             return channels;
         }
-        // The sorted list is folded once, not at each letter (3R-FILTRES-PLI-LENTEUR-F5).
-        return searchLiveChannels(channels, term) as XtreamChannelListItem[];
+
+        return channels.filter((item) =>
+            foldSearchText(`${item.title ?? ''} ${item.name ?? ''}`).includes(
+                term
+            )
+        );
     });
 
     favorites = new Map<string, boolean>();
@@ -221,18 +229,9 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
 
     constructor(private cdr: ChangeDetectorRef) {
-        const epgSources = inject(EpgSourceSettingsService);
         this.subscriptions.add(
-            epgSources.changed$.subscribe(() => {
+            inject(EpgSourceSettingsService).changed$.subscribe(() => {
                 this.repickPreviewsForOffsetChange();
-            })
-        );
-        // A source's programmes are in: the rows still empty ask again, as
-        // Direct's tiles (`live-tile-epg.ts`).
-        this.subscriptions.add(
-            epgSources.imported$.subscribe(() => {
-                this.loadEpgForVisibleChannels(this.channelsToPreview());
-                this.cdr.markForCheck();
             })
         );
         // A changed display offset moves "now" in the provider's clock, so
@@ -347,9 +346,9 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         return item.xtream_id;
     }
 
-    /** Whether the row's channel is in `startingIds`, by its provider id. */
-    protected isStarting(item: XtreamChannelListItem): boolean {
-        return this.startingIds()?.has(String(item.xtream_id)) ?? false;
+    /** Whether the row's channel is in `mutedIds`, by its provider id. */
+    protected isMuted(item: XtreamChannelListItem): boolean {
+        return this.mutedIds()?.has(String(item.xtream_id)) ?? false;
     }
 
     protected readonly isCatchupAvailable = isXtreamCatchupAvailable;
@@ -705,6 +704,12 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         this.currentProgramsProgress.set(streamId, progress);
     }
 
+    isSelected(item: XtreamCategory | XtreamCategoryLike): boolean {
+        const selectedCategory = this.xtreamStore.selectedCategoryId();
+        const itemId = Number(item.category_id ?? item.id);
+        return selectedCategory !== null && selectedCategory === itemId;
+    }
+
     toggleFavorite(event: Event, item: XtreamChannelListItem) {
         event.stopPropagation();
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
@@ -815,17 +820,21 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
         }
 
         const channelKey = buildXtreamEpgMappingKey(playlistId, xtreamId);
-        this.openEpgMappingDialog(channelKey, channel, xtreamId, playlistId);
+        void this.openEpgMappingDialog(
+            channelKey,
+            channel,
+            xtreamId,
+            playlistId
+        );
     }
 
-    private openEpgMappingDialog(
+    private async openEpgMappingDialog(
         channelKey: string,
         channel: XtreamChannelListItem,
         streamId: number,
         playlistId: string
-    ): void {
-        // Awaited once the window is closed: it opens at the click.
-        const mappingBefore = this.readEpgMapping(channelKey);
+    ): Promise<void> {
+        const mappingBefore = await this.readEpgMapping(channelKey);
 
         EpgMappingDialogComponent.open(this.dialog, {
             channelKey,
@@ -835,7 +844,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
             .afterClosed()
             .subscribe(async () => {
                 const mappingAfter = await this.readEpgMapping(channelKey);
-                if (mappingAfter === (await mappingBefore)) {
+                if (mappingAfter === mappingBefore) {
                     return;
                 }
                 // The mapping changed (saved or removed) — drop the cached

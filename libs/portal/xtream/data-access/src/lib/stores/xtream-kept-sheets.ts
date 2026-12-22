@@ -6,7 +6,6 @@ import {
     createXtreamDetailsAnswerCache,
     xtreamDetailsAnswerKey,
     type XtreamDetailsAnswers,
-    type XtreamDetailsFailure,
 } from './xtream-details-request-guard';
 import {
     keptOnDisk,
@@ -39,44 +38,8 @@ export const XTREAM_SHEET_AHEAD_MERGE_WAIT_MS = 300;
  */
 export const XTREAM_SHEET_AHEAD_FRESH_MS = 60_000;
 
-/**
- * 3R-FICHE-FOURNISSEUR-FIGE-60-S-F5 (Hugo, 19 Dec 2026 at 21:35: « ton point 3
- * go »): an opening that waited this long for a sheet asked ahead, its provider
- * giving no answer at all ({@link gaveNoAnswer}), takes its failure as its own.
- * Such a provider runs out of the 30 s of `xtream.events.ts`: asked again from
- * scratch, the sheet kept its grey places for 30 s more (69 runs, 59,989 to
- * 60,470 ms). Any other failure is asked again at once, as before: a quick one
- * (a refused connection) costs little; one the provider answered (a 503 that
- * took 6 s) may work, and its sheet would not ask again by itself
- * (`detail-failure-watch.ts`); and a card clicked 1 s before its 30 s hover
- * ran out has waited for nothing yet. A choice, not a measure.
- */
-export const XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS = 5_000;
-
-/**
- * The words of a request that ran out of time: axios's (the connection let in,
- * then nothing), the system's, the PC's proxy on the phone
- * (`Bad Gateway (ECONNABORTED)`) — and the desktop's when no connection was
- * ever let in (`HOST_UNREACHABLE_MESSAGE`: copied, the spec ties the two; its
- * module must stay off the startup path).
- */
-const NO_ANSWER =
-    /\btimeout of \d+ms exceeded\b|\b(?:ETIMEDOUT|ECONNABORTED)\b|\bdid not let any connection in\b/;
-
-/** Whether nothing answered: the provider, or the phone's PC (status 0). */
-function gaveNoAnswer(error: unknown): boolean {
-    const { message, status } = (error ?? {}) as {
-        readonly message?: unknown;
-        readonly status?: unknown;
-    };
-    return (
-        status === 0 || (typeof message === 'string' && NO_ANSWER.test(message))
-    );
-}
-
 interface SheetAskedAhead {
-    /** Settles with the answer, or with why it did not come. */
-    readonly answered: Promise<XtreamDetailsFailure | undefined>;
+    readonly answered: Promise<void>;
     readonly whole: Promise<void>;
     /** When it was asked (`performance.now()`), C156 b. */
     readonly at: number;
@@ -170,26 +133,22 @@ export class XtreamKeptSheets {
     /**
      * C145 d2: the sheet `key` is being asked ahead — `answered` once its
      * provider answer is kept, `whole` once its TMDB merge is too. Opened
-     * meanwhile, it waits for them instead of asking both again — and takes
-     * their failure as its own when it waited long for no answer
-     * (`XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS`).
+     * meanwhile, it waits for them instead of asking both again.
      */
     askingAhead(
         key: string,
         answered: Promise<unknown>,
         whole: Promise<unknown>
     ): void {
-        const at = performance.now();
-        const asked: SheetAskedAhead = {
-            answered: answered.then(
-                () => undefined,
-                (error: unknown) => ({ error })
-            ),
-            whole: whole.then(
+        const settle = (step: Promise<unknown>) =>
+            step.then(
                 () => undefined,
                 () => undefined
-            ),
-            at,
+            );
+        const asked = {
+            answered: settle(answered),
+            whole: settle(whole),
+            at: performance.now(),
         };
         this.askedAhead.set(key, asked);
         void asked.whole.then(() => {
@@ -221,89 +180,39 @@ export class XtreamKeptSheets {
         playlistId: string,
         id: string,
         pressedAt: number
-    ): Promise<unknown> | undefined {
+    ): Promise<void> | undefined {
         const key = xtreamDetailsAnswerKey(kind, playlistId, id);
         const asked = this.askedAhead.get(key);
         return asked && asked.at < pressedAt ? this.ready(key) : undefined;
     }
 
-    /**
-     * 5-FILMS-COPIER-LIEN-DEJA-SU-F4: the provider's answer of a sheet asked
-     * ahead just now, waited for while it is on its way, its TMDB merge not —
-     * « Copier le lien » of a hovered card asked the provider a second time.
-     * Undefined when none came, or past `XTREAM_SHEET_AHEAD_FRESH_MS`: the
-     * caller asks. Its opening after it still finds it fresh. Rejects with the
-     * failure an opening would take as its own (`slowFailure`).
-     */
-    async answerJustAhead(
-        kind: 'series' | 'vod',
-        playlistId: string,
-        id: string | number
-    ): Promise<string | undefined> {
-        const key = xtreamDetailsAnswerKey(kind, playlistId, id);
-        const asked = this.askedAhead.get(key);
-        const failed =
-            asked && (await this.slowFailure(asked, performance.now()));
-        if (failed) throw failed.error;
-        return this.answeredLately(key)
-            ? this.answersAhead.peek(key)
-            : undefined;
-    }
-
-    private answeredLately(key: string): boolean {
+    /** Was the sheet's answer asked ahead just now? Told once. */
+    private fresh(key: string): boolean {
         const at = this.answeredAheadAt.get(key);
+        this.answeredAheadAt.delete(key);
         return (
             at !== undefined && Date.now() - at < XTREAM_SHEET_AHEAD_FRESH_MS
         );
     }
 
-    /** Was the sheet's answer asked ahead just now? Told once. */
-    private fresh(key: string): boolean {
-        const lately = this.answeredLately(key);
-        this.answeredAheadAt.delete(key);
-        return lately;
-    }
-
-    /**
-     * Why a sheet asked ahead did not come, when nothing answered and it was
-     * waited for since long (`XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS`).
-     */
-    private async slowFailure(
-        asked: SheetAskedAhead,
-        since: number
-    ): Promise<XtreamDetailsFailure | undefined> {
-        const failed = await asked.answered;
-        return failed &&
-            gaveNoAnswer(failed.error) &&
-            performance.now() - since >= XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS
-            ? failed
-            : undefined;
-    }
-
     /**
      * What an opening of the sheet waits for: its playlist read back, then a
      * sheet asked ahead — its answer, then its merge for at most
-     * `XTREAM_SHEET_AHEAD_MERGE_WAIT_MS` more (C145 d2), or its failure
-     * (`XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS`).
+     * `XTREAM_SHEET_AHEAD_MERGE_WAIT_MS` more (C145 d2).
      */
-    private ready(
-        key: string
-    ): Promise<XtreamDetailsFailure | undefined> | undefined {
-        const restoring = this.restored(key)?.then(() => undefined);
+    private ready(key: string): Promise<void> | undefined {
+        const restoring = this.restored(key);
         const asked = this.askedAhead.get(key);
         if (!asked) return restoring;
-        const openedAt = performance.now();
-        const wait = async () => {
-            const failed = await this.slowFailure(asked, openedAt);
-            if (failed) return failed;
-            await Promise.race([
-                asked.whole,
-                new Promise<void>((done) =>
-                    setTimeout(done, XTREAM_SHEET_AHEAD_MERGE_WAIT_MS)
-                ),
-            ]);
-            return undefined;
-        };
+        const wait = () =>
+            asked.answered.then(() =>
+                Promise.race([
+                    asked.whole,
+                    new Promise<void>((done) =>
+                        setTimeout(done, XTREAM_SHEET_AHEAD_MERGE_WAIT_MS)
+                    ),
+                ])
+            );
         return restoring ? restoring.then(wait) : wait();
     }
 

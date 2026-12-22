@@ -7,7 +7,7 @@ import {
     signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 import { loadFavoritesRuntime } from '../services/favorites-sync.providers';
@@ -25,12 +25,12 @@ import type {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         MatButtonModule,
-        MatSlideToggleModule,
+        MatCheckboxModule,
         TranslateModule,
         SettingsSyncStatusComponent,
     ],
     templateUrl: './settings-favorites-section.component.html',
-    styleUrl: './settings-sync-block.scss',
+    styleUrl: './settings-favorites-section.component.scss',
 })
 export class SettingsFavoritesSectionComponent {
     readonly runtime = signal<FavoritesSyncRuntime | null>(null);

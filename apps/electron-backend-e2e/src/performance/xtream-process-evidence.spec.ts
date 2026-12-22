@@ -9,7 +9,6 @@ import type { ElectronApplication } from '@playwright/test';
 import {
     captureXtreamLaunchIdentity,
     createXtreamIterationProcessEvidence,
-    XtreamElectronPidLedger,
 } from './xtream-process-evidence';
 
 const directories: string[] = [];
@@ -24,7 +23,7 @@ afterEach(async () => {
 
 describe('Xtream process evidence', () => {
     it('proves the Electron child and evaluated main PID are identical and fresh', async () => {
-        const seen = new XtreamElectronPidLedger();
+        const seen = new Set<number>();
         const first = await captureXtreamLaunchIdentity(
             electronApp(41_001),
             41_001,
@@ -43,59 +42,12 @@ describe('Xtream process evidence', () => {
             launchId: 'launch-00000000-0000-4000-8000-000000000001',
         });
         assert.equal(second.electronPid, 41_002);
-        assert.deepEqual(seen.entries(), [
-            [41_001, 'running'],
-            [41_002, 'running'],
-        ]);
-        // Each refusal names its rule (real smoke s35, 30 Nov 2026).
+        assert.deepEqual([...seen], [41_001, 41_002]);
         await assert.rejects(
             () =>
                 captureXtreamLaunchIdentity(electronApp(41_001), 41_001, seen),
-            /^Error: xtream-electron-process-identity-invalid: main-pid-already-seen 41001$/u
+            /xtream-electron-process-identity-invalid/
         );
-    });
-
-    it('accepts a PID Windows reused only once the earlier exit was observed', async () => {
-        // Real smoke m2 of 30 Nov 2026: Windows gave the main PID 17340 of a
-        // launch that had closed to the next one, which the run refused.
-        const pids = new XtreamElectronPidLedger();
-        await captureXtreamLaunchIdentity(
-            electronApp(17_340, 17_339),
-            17_339,
-            pids,
-            () => '00000000-0000-4000-8000-000000000004',
-            'win32'
-        );
-        await assert.rejects(
-            () =>
-                captureXtreamLaunchIdentity(
-                    electronApp(17_340, 17_350),
-                    17_350,
-                    pids,
-                    undefined,
-                    'win32'
-                ),
-            /^Error: xtream-electron-process-identity-invalid: main-pid-already-seen 17340$/u
-        );
-
-        pids.recordExit(17_340);
-        assert.deepEqual(pids.entries(), [[17_340, 'exit-observed']]);
-        const reused = await captureXtreamLaunchIdentity(
-            electronApp(17_340, 17_350),
-            17_350,
-            pids,
-            () => '00000000-0000-4000-8000-000000000005',
-            'win32'
-        );
-
-        assert.deepEqual(reused, {
-            electronPid: 17_340,
-            launchId: 'launch-00000000-0000-4000-8000-000000000005',
-        });
-        assert.deepEqual(pids.entries(), [[17_340, 'running']]);
-        // An exit for a PID the run never launched frees nothing.
-        pids.recordExit(41_999);
-        assert.deepEqual(pids.entries(), [[17_340, 'running']]);
     });
 
     it('rejects a launcher PID that differs from the Electron main process', async () => {
@@ -104,59 +56,7 @@ describe('Xtream process evidence', () => {
                 captureXtreamLaunchIdentity(
                     electronApp(41_002),
                     41_001,
-                    new XtreamElectronPidLedger()
-                ),
-            /^Error: xtream-electron-process-identity-invalid: main-not-launched-by-launcher$/u
-        );
-    });
-
-    it('on Windows, accepts the shell Playwright spawns as the main process parent', async () => {
-        const seen = new XtreamElectronPidLedger();
-        const identity = await captureXtreamLaunchIdentity(
-            electronApp(41_010, 41_009),
-            41_009,
-            seen,
-            () => '00000000-0000-4000-8000-000000000003',
-            'win32'
-        );
-
-        assert.deepEqual(identity, {
-            electronPid: 41_010,
-            launchId: 'launch-00000000-0000-4000-8000-000000000003',
-        });
-        assert.deepEqual(seen.entries(), [[41_010, 'running']]);
-        await assert.rejects(
-            () =>
-                captureXtreamLaunchIdentity(
-                    electronApp(41_010, 41_009),
-                    41_009,
-                    seen,
-                    undefined,
-                    'win32'
-                ),
-            /xtream-electron-process-identity-invalid/
-        );
-        for (const platform of ['linux', 'darwin'] as const) {
-            await assert.rejects(
-                () =>
-                    captureXtreamLaunchIdentity(
-                        electronApp(41_020, 41_019),
-                        41_019,
-                        new XtreamElectronPidLedger(),
-                        undefined,
-                        platform
-                    ),
-                /xtream-electron-process-identity-invalid/
-            );
-        }
-        await assert.rejects(
-            () =>
-                captureXtreamLaunchIdentity(
-                    electronApp(41_030, 41_028),
-                    41_029,
-                    new XtreamElectronPidLedger(),
-                    undefined,
-                    'win32'
+                    new Set()
                 ),
             /xtream-electron-process-identity-invalid/
         );
@@ -223,9 +123,9 @@ describe('Xtream process evidence', () => {
     });
 });
 
-function electronApp(pid: number, ppid = 1): ElectronApplication {
+function electronApp(pid: number): ElectronApplication {
     return {
-        evaluate: async () => ({ pid, ppid }),
+        evaluate: async () => pid,
     } as unknown as ElectronApplication;
 }
 

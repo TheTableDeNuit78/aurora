@@ -1,6 +1,5 @@
 import type { DownloadItem } from '@iptvnator/services';
 import type {
-    DownloadItemCardViewModel,
     DownloadLibraryEntity,
     DownloadSeriesCardViewModel,
 } from '../download-library.viewmodel';
@@ -17,7 +16,7 @@ export interface LibraryGroup {
     readonly kind: LibraryGroupKind;
     /** Series rows first, then the loose episodes as cards. */
     readonly rows: readonly DownloadSeriesCardViewModel[];
-    readonly cards: readonly DownloadItemCardViewModel[];
+    readonly cards: readonly DownloadLibraryEntity[];
     readonly count: number;
 }
 
@@ -86,10 +85,7 @@ export function libraryGroups(
                 (entity): entity is DownloadSeriesCardViewModel =>
                     entity.kind === 'series'
             ),
-            cards: members.filter(
-                (entity): entity is DownloadItemCardViewModel =>
-                    entity.kind !== 'series'
-            ),
+            cards: members.filter((entity) => entity.kind !== 'series'),
             count: members.length,
         };
     }).filter((group) => group.count > 0);

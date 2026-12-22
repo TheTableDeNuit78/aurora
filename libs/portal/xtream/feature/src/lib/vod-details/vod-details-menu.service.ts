@@ -7,8 +7,11 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import {
+    VideoPlayer,
+    type ExternalPlayerName,
     type XtreamCategory,
     type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
@@ -24,6 +27,7 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 
 export const VOD_MENU_ACTION = {
     Sources: 'sources',
+    ExternalPlayer: 'external-player',
     CopyUrl: 'copy-url',
     StartOver: 'start-over',
     ResetProgress: 'reset-progress',
@@ -36,6 +40,8 @@ interface VodDetailsMenuBindings {
     readonly category: Signal<Partial<XtreamCategory> | null>;
     /** Start over honours a pinned copy, so the host owns it. */
     readonly restart: () => Promise<void>;
+    /** The MPV/VLC launch honours the pinned copy and its resume point too. */
+    readonly openExternal: (player: ExternalPlayerName) => Promise<void>;
     /** The provider's view only: the local copy's rows stay out. */
     readonly providerOnly?: Signal<boolean>;
 }
@@ -52,6 +58,8 @@ export class VodDetailsMenuService {
     private readonly msUi = inject(VodDetailsMultiSourceUiService);
     private readonly multiSource = inject(VodMultiSourceHostService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
+    private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly settingsStore = inject(SettingsStore);
     private readonly router = inject(Router);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
@@ -74,6 +82,11 @@ export class VodDetailsMenuService {
             }),
         });
     }
+
+    /** MPV or VLC: the configured one, otherwise MPV. */
+    readonly externalPlayer = computed<ExternalPlayerName>(() =>
+        this.settingsStore.player() === VideoPlayer.VLC ? 'vlc' : 'mpv'
+    );
 
     /**
      * The route's category, id and name. Both data sources store `{ id, name,
@@ -102,9 +115,9 @@ export class VodDetailsMenuService {
         const category = this.category();
         // The copy the primary button acts on: a pinned copy's own row.
         const started = this.msUi.primaryPosition() !== null;
-        // A start still resolving or a reset still writing: another start
-        // would be refused (or resume from the row being cleared), so the
-        // row would mislead.
+        // A start still resolving, a launch still inside the player IPC or
+        // a reset still writing: another start would be refused (or resume
+        // from the row being cleared), so the row would mislead.
         const startPending =
             this.playback.playbackStartPending() ||
             this.playback.startBlocked();
@@ -117,6 +130,16 @@ export class VodDetailsMenuService {
                 hint: this.multiSource.alternativeCount(),
                 kind: 'sources',
                 testId: 'vod-menu-sources',
+            });
+        }
+        if (item && this.runtime.supportsManagedExternalPlayers) {
+            sourceRows.push({
+                id: VOD_MENU_ACTION.ExternalPlayer,
+                labelKey: 'PORTALS.DETAIL.OPEN_IN_EXTERNAL_PLAYER',
+                icon: 'open_in_new',
+                hint: this.externalPlayer() === 'vlc' ? 'VLC' : 'MPV',
+                disabled: startPending,
+                testId: 'vod-menu-external',
             });
         }
         if (item) {
@@ -144,6 +167,7 @@ export class VodDetailsMenuService {
                 icon: 'history_toggle_off',
                 // A running player would write the position right back.
                 disabled:
+                    this.playback.isExternalStopAction() ||
                     this.playback.playbackStartPending() ||
                     this.playback.resetPending() ||
                     this.playback.inlinePlayback() !== null,
@@ -174,6 +198,9 @@ export class VodDetailsMenuService {
             case VOD_DISK_ACTION.Redownload:
             case VOD_DISK_ACTION.Remove:
                 await this.disk.run(actionId);
+                return;
+            case VOD_MENU_ACTION.ExternalPlayer:
+                await this.bindings()?.openExternal(this.externalPlayer());
                 return;
             case VOD_MENU_ACTION.CopyUrl:
                 await this.copyStreamUrl(item);

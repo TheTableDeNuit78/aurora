@@ -122,48 +122,6 @@ describe('the showcase column, grouped by prefix', () => {
         expect(action?.classList).toContain('category-item--sub');
     });
 
-    it('groups by the label at the end, as the dialog does, each name shown without only that label (C310)', () => {
-        // Hugo's provider: every Films name starts with « VOD - » and ends
-        // with its language; the column stayed flat under one « VOD ».
-        render(
-            [
-                'VOD - ACTION [FR]',
-                'VOD - NEW ADDED [EN]',
-                'VOD - DRAME [FR]',
-                'VOD - FRENCH 4K',
-                'VOD - DOCUMENTARY [EN]',
-                'VOD - KRIMI [DE]',
-                'VOD - ANIME [FR]',
-                'VOD - ENGLISH SUB [EN]',
-                'VOD - أفلام عربية',
-                'VOD - أفلام أجنبية',
-                'Nouveautés',
-                'VOD - IRAN [IR]',
-                'VOD - KIDS [FR]',
-            ],
-            true
-        );
-
-        expect(rows()).toEqual([
-            'VOD - KRIMI [DE]',
-            'Nouveautés',
-            'VOD - IRAN [IR]',
-            'expand_more EN 3',
-            'VOD - NEW ADDED',
-            'VOD - DOCUMENTARY',
-            'VOD - ENGLISH SUB',
-            'expand_more FR 4',
-            'VOD - ACTION',
-            'VOD - DRAME',
-            'VOD - ANIME',
-            'VOD - KIDS',
-            'expand_more VOD 3',
-            'FRENCH 4K',
-            'أفلام عربية',
-            'أفلام أجنبية',
-        ]);
-    });
-
     it('folds a group on its header, and unfolds it again', () => {
         render(NAMES, true);
 

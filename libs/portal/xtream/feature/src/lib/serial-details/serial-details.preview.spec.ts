@@ -75,7 +75,7 @@ describe('SerialDetailsComponent — the head drawn from the list (C141 a)', () 
         expect(host().querySelector('app-meta-chip')?.textContent).toContain(
             '8.4'
         );
-        expect(hero().shownPosterUrl()).toBe('list-poster.jpg');
+        expect(hero().posterUrl()).toBe('list-poster.jpg');
         expect(hero().backdropUrl()).toBe('list-wide.jpg');
         expect(hero().description()).toBeFalsy();
         expect(
@@ -97,7 +97,7 @@ describe('SerialDetailsComponent — the head drawn from the list (C141 a)', () 
 
         expect(hero().pending()).toBe(false);
         expect(hero().description()).toBe('Series plot');
-        expect(hero().shownPosterUrl()).toBe('cover.jpg');
+        expect(hero().posterUrl()).toBe('cover.jpg');
         // The same head: nothing enters a second time.
         expect(host().querySelector('.hero__content')).toBe(content);
         expect(
@@ -147,50 +147,13 @@ describe('SerialDetailsComponent — the head drawn from the list (C141 a)', () 
         ).not.toBeNull();
     });
 
-    it("keeps the list's head once the detail failed, the failure's line where the episodes go (C487 C)", () => {
-        // 3R-FICHE-HORS-LIGNE-F5 (Hugo, 10 Dec 2026 at 20:54: « impossible de
-        // charger cette fiche. C'est quand je n'ai pas de connexion »).
-        fixture.detectChanges();
+    it("says the failure, not the list's head, once the detail failed", () => {
         stubs.detailsError.set('HTTP Error: Not Found');
         fixture.detectChanges();
 
-        expect(host().querySelector('.error-title')).toBeNull();
-        expect(host().querySelector('.details__title')).not.toBeNull();
-        expect(
-            host()
-                .querySelector('[data-testid="series-detail-failure-text"]')
-                ?.textContent?.trim()
-        ).toBe('PORTALS.DETAIL.LOAD_FAILED');
-        expect(
-            host().querySelector('[data-test-id="episodes-skeleton-section"]')
-        ).toBeNull();
-        expect(
-            host().querySelector('[data-test-id="hero-pending-chip"]')
-        ).toBeNull();
-    });
-
-    it('says « Ton PC ne répond pas » when the PC was silent, and « Réessayer » asks the series again in place', () => {
-        fixture.detectChanges();
-        stubs.detailsError.set('Failed to fetch');
-        stubs.detailsErrorStatus.set(0);
-        fixture.detectChanges();
-
-        expect(
-            host()
-                .querySelector('[data-testid="series-detail-failure-text"]')
-                ?.textContent?.trim()
-        ).toBe('PORTALS.DETAIL.FAILED_PC');
-        stubs.fetchSerialDetailsWithMetadata.mockClear();
-        host()
-            .querySelector<HTMLButtonElement>(
-                '[data-testid="series-detail-failure-retry"]'
-            )
-            ?.click();
-
-        expect(stubs.fetchSerialDetailsWithMetadata).toHaveBeenCalledWith({
-            serialId: '103',
-            categoryId: 3,
-            refresh: true,
-        });
+        expect(host().querySelector('.error-title')?.textContent?.trim()).toBe(
+            'PORTALS.DETAIL.LOAD_FAILED'
+        );
+        expect(host().querySelector('.details__title')).toBeNull();
     });
 });

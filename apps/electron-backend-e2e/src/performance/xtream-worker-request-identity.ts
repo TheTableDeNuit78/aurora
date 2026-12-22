@@ -2,33 +2,6 @@ import { isPositiveSafeInteger } from './xtream-exact-schema';
 
 const SOURCE_RECEIPT_CLOCK_SKEW_TOLERANCE_MS = 1;
 
-/**
- * How far a renderer source may run past the worker's receipt: 1 ms, plus the
- * renderer's measured lead over the main clock and its uncertainty — the
- * bound the capture judged its preload markers with
- * (xtream-ipc-marker-events.ts, acceptPreload). The worker shares the main
- * clock (118 real runs, 30 Nov 2026); the renderer anchors its own: smokes
- * s33 and s39 of that day had it 1.3 ms ahead for a whole launch, nothing
- * reversed, and a fixed 1 ms refused 2 of the 69 complete import captures.
- */
-export function xtreamSourceReceiptToleranceMs(
-    rendererClockLeadMs: number,
-    rendererClockUncertaintyMs: number
-): number {
-    if (
-        !Number.isFinite(rendererClockLeadMs) ||
-        !Number.isFinite(rendererClockUncertaintyMs) ||
-        rendererClockUncertaintyMs < 0
-    ) {
-        return Number.NaN;
-    }
-    return (
-        SOURCE_RECEIPT_CLOCK_SKEW_TOLERANCE_MS +
-        Math.max(0, rendererClockLeadMs) +
-        rendererClockUncertaintyMs
-    );
-}
-
 export const XTREAM_WORKER_REQUEST_IDENTITY_KIND = {
     LEGACY_PRELOAD: 'legacy-preload',
     NOT_APPLICABLE: 'not-applicable',
@@ -72,8 +45,7 @@ export function xtreamWorkerRequestIdentityKind(
 }
 
 export function validXtreamWorkerRequestIdentity(
-    value: Record<string, unknown>,
-    sourceReceiptToleranceMs: number = SOURCE_RECEIPT_CLOCK_SKEW_TOLERANCE_MS
+    value: Record<string, unknown>
 ): boolean {
     const operation = value['operation'];
     if (typeof operation !== 'string') return false;
@@ -87,10 +59,18 @@ export function validXtreamWorkerRequestIdentity(
                 'preload-performance-marker-not-applicable'
         );
     }
-    if (!hasOrderedIpcIdentity(value, sourceReceiptToleranceMs)) return false;
+    if (!hasOrderedIpcIdentity(value)) return false;
     if (kind === XTREAM_WORKER_REQUEST_IDENTITY_KIND.PRODUCER_OPERATION) {
-        // The delete is one worker invocation with its operation ID: the NgRx
-        // persistence follow-up without one is gone (IPTVnator #1593).
+        if (operation === 'DB_DELETE_PLAYLIST') {
+            // The explicit Xtream delete has an operation ID, while the NgRx
+            // persistence follow-up is a real correlated preload call without
+            // one. Request evidence binds each shape to its exact row counts.
+            return (
+                value['operationIdUnavailableReason'] === null &&
+                (nonEmptyString(value['operationId']) ||
+                    value['operationId'] === null)
+            );
+        }
         return (
             nonEmptyString(value['operationId']) &&
             value['operationIdUnavailableReason'] === null
@@ -109,21 +89,17 @@ export function validXtreamWorkerRequestIdentity(
                   'preload-performance-marker-uncorrelated';
 }
 
-function hasOrderedIpcIdentity(
-    value: Record<string, unknown>,
-    sourceReceiptToleranceMs: number
-): boolean {
+function hasOrderedIpcIdentity(value: Record<string, unknown>): boolean {
     const sourceEpochMs = value['sourceEpochMs'];
     const requestReceivedEpochMs = value['requestReceivedEpochMs'];
     const responseEpochMs = value['responseEpochMs'];
     return (
-        Number.isFinite(sourceReceiptToleranceMs) &&
-        sourceReceiptToleranceMs >= SOURCE_RECEIPT_CLOCK_SKEW_TOLERANCE_MS &&
         isPositiveSafeInteger(value['ipcCallId']) &&
         isFinitePositive(sourceEpochMs) &&
         isFiniteNonNegative(requestReceivedEpochMs) &&
         isFiniteNonNegative(responseEpochMs) &&
-        sourceEpochMs - requestReceivedEpochMs < sourceReceiptToleranceMs &&
+        sourceEpochMs - requestReceivedEpochMs <
+            SOURCE_RECEIPT_CLOCK_SKEW_TOLERANCE_MS &&
         requestReceivedEpochMs <= responseEpochMs
     );
 }

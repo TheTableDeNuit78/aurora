@@ -5,75 +5,63 @@ import { patchState, signalStore, withState } from '@ngrx/signals';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { withSelection } from './with-selection.feature';
 
-const createTestPwaVisibleContentStore = () =>
-    signalStore(
-        withState({
-            vodCategories: [{ id: 30, category_id: '30' }],
-            vodStreams: [
-                { category_id: '', title: 'Uncategorized PWA item' },
-                { category_id: '99', title: 'Unknown-category PWA item' },
-            ],
-        }),
-        withState<
-            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-        >({
-            playbackPositions: new Map(),
-            seriesPositions: new Map(),
-            positionsPlaylistId: 'a',
-            positionsLoadState: 'ready',
-            currentPlaylist: { id: 'a' },
-        }),
-        withSelection()
-    );
-let TestPwaVisibleContentStore: ReturnType<
-    typeof createTestPwaVisibleContentStore
->;
-beforeEach(() => {
-    TestPwaVisibleContentStore = createTestPwaVisibleContentStore();
-});
+const TestPwaVisibleContentStore = signalStore(
+    withState({
+        vodCategories: [{ id: 30, category_id: '30' }],
+        vodStreams: [
+            { category_id: '', title: 'Uncategorized PWA item' },
+            { category_id: '99', title: 'Unknown-category PWA item' },
+        ],
+    }),
+    withState<
+        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+    >({
+        playbackPositions: new Map(),
+        seriesPositions: new Map(),
+        positionsPlaylistId: 'a',
+        positionsLoadState: 'ready',
+        currentPlaylist: { id: 'a' },
+    }),
+    withSelection()
+);
 
-const createTestVisibleContentStore = () =>
-    signalStore(
-        { protectedState: false },
-        withState({
-            liveCategories: [
-                { id: 10, xtream_id: 1010, hidden: false },
-                { id: 20, xtream_id: 1020, hidden: true },
-            ],
-            liveStreams: [
-                { category_id: '10', title: 'Visible Night News' },
-                { category_id: '20', title: 'Hidden Night News' },
-            ],
-            vodCategories: [{ id: 30, xtream_id: 1030 }],
-            vodStreams: [
-                { category_id: '30', title: 'Visible Night Film' },
-                // Electron's visible-category read omits hidden categories.
-                { category_id: '40', title: 'Hidden Night Film' },
-            ],
-            serialCategories: [
-                { id: 50, xtream_id: 1050, hidden: false },
-                { id: 60, xtream_id: 1060, hidden: true },
-            ],
-            serialStreams: [
-                { category_id: '50', title: 'Visible Night Series' },
-                { category_id: '60', title: 'Hidden Night Series' },
-            ],
-        }),
-        withState<
-            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-        >({
-            playbackPositions: new Map(),
-            seriesPositions: new Map(),
-            positionsPlaylistId: 'a',
-            positionsLoadState: 'ready',
-            currentPlaylist: { id: 'a' },
-        }),
-        withSelection()
-    );
-let TestVisibleContentStore: ReturnType<typeof createTestVisibleContentStore>;
-beforeEach(() => {
-    TestVisibleContentStore = createTestVisibleContentStore();
-});
+const TestVisibleContentStore = signalStore(
+    { protectedState: false },
+    withState({
+        liveCategories: [
+            { id: 10, xtream_id: 1010, hidden: false },
+            { id: 20, xtream_id: 1020, hidden: true },
+        ],
+        liveStreams: [
+            { category_id: '10', title: 'Visible Night News' },
+            { category_id: '20', title: 'Hidden Night News' },
+        ],
+        vodCategories: [{ id: 30, xtream_id: 1030 }],
+        vodStreams: [
+            { category_id: '30', title: 'Visible Night Film' },
+            // Electron's visible-category read omits hidden categories.
+            { category_id: '40', title: 'Hidden Night Film' },
+        ],
+        serialCategories: [
+            { id: 50, xtream_id: 1050, hidden: false },
+            { id: 60, xtream_id: 1060, hidden: true },
+        ],
+        serialStreams: [
+            { category_id: '50', title: 'Visible Night Series' },
+            { category_id: '60', title: 'Hidden Night Series' },
+        ],
+    }),
+    withState<
+        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+    >({
+        playbackPositions: new Map(),
+        seriesPositions: new Map(),
+        positionsPlaylistId: 'a',
+        positionsLoadState: 'ready',
+        currentPlaylist: { id: 'a' },
+    }),
+    withSelection()
+);
 
 describe('withSelection visible content', () => {
     let store: InstanceType<typeof TestVisibleContentStore>;
@@ -166,30 +154,6 @@ describe('withSelection visible content', () => {
             );
         }
     );
-
-    // 5-FILMS-F3: a sort or a category opened went through the whole account
-    // again, and the showcase tells a changed catalogue by its array.
-    it('keeps the same list through a sort, a category and a search, until its titles change', () => {
-        store.setSelectedContentType('vod');
-        const shown = () => store.getVisibleContentByType()('vod');
-        const list = shown();
-        store.setContentSortMode('name-asc');
-        store.setSelectedCategory(30);
-        store.setCategorySearchTerm('night');
-        expect(store.selectItemsFromSelectedCategory()).toEqual(list);
-        expect(shown()).toBe(list);
-
-        patchState(store, {
-            vodStreams: [
-                ...store.vodStreams(),
-                { category_id: '30', title: 'A Newer Film' },
-            ],
-        });
-        expect(shown().map((item) => item.title)).toEqual([
-            'Visible Night Film',
-            'A Newer Film',
-        ]);
-    });
 
     it('preserves uncategorized items when the SQLite source is unavailable', () => {
         // Simulate a partial/older Electron bridge that uses the PWA source.

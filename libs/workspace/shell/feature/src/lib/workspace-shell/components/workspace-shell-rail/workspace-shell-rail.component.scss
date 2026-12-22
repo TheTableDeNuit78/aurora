@@ -4,55 +4,6 @@
     min-height: 0;
 }
 
-// 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4: the band under the bar where
-// « Retour » hangs (`--workspace-back-band`, the header's `.header-back`). A
-// page that runs under the bar (C263 a) runs under it too: it takes the bar's
-// background and blur, in the bar's states and with its easing — clear while
-// the image is under the bar (`back-band--clear`). On the host, not in
-// `.app-rail`: its backdrop-filter makes it a backdrop root, a blur inside it
-// would not see the page. Under the bar's content (z-index -1 in the host's
-// stacking context, the shell's `z-index: 2`), over the page; clicks and the
-// wheel go through to the page. From 641px: below, Back sits in the bar's
-// second line.
-@media (min-width: 641px) {
-    :host(.back-band)::after {
-        content: '';
-        position: absolute;
-        top: 100%;
-        right: 0;
-        left: 0;
-        z-index: -1;
-        height: var(--workspace-back-band, 38px);
-        pointer-events: none;
-        background: var(
-            --app-bar-bg,
-            var(--app-rail-bg, var(--mat-sys-surface-container-low))
-        );
-        backdrop-filter: var(--app-bar-under-filter, none);
-        transition:
-            background-color 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
-            backdrop-filter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
-        animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
-    }
-
-    :host(.back-band--clear)::after {
-        background: transparent;
-        backdrop-filter: none;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    :host(.back-band)::after {
-        animation: none;
-    }
-}
-
-@keyframes back-band-enter {
-    from {
-        opacity: 0;
-    }
-}
-
 // The old Aurora's top bar (`notes/ecrans-ancien/barre.md` § 1.5, its CSS
 // rule by rule): 90px high, 26px above and below the 38px line, the app's
 // gutter on the sides, 26px between the blocks (14px under 1,100px), the page
@@ -84,7 +35,7 @@
         --app-bar-bg,
         var(--app-rail-bg, var(--mat-sys-surface-container-low))
     );
-    backdrop-filter: none;
+    backdrop-filter: var(--app-bar-filter, none);
     color: var(--bar-text);
     font-size: 14px;
     line-height: 1.5;
@@ -92,6 +43,15 @@
         background-color 220ms var(--bar-ease),
         backdrop-filter 220ms var(--bar-ease);
     app-region: drag;
+
+    // The traffic lights sit at the bar's leading end, so the name starts
+    // after them. Zoomed out, the clearance follows them.
+    &.is-macos {
+        padding-left: max(
+            clamp(24px, 4.2vw, 100px),
+            var(--traffic-lights-clear-x, 80px)
+        );
+    }
 
     // A veil under the bar, 60px past its foot, shown over the showcase only
     // (`.topbar::before`, barre.md § 1.5).
@@ -114,22 +74,9 @@
     // The home page scrolls under it: the 18px blur of the old bar (only
     // there, nothing passes under it elsewhere).
     &.is-over-content {
-        backdrop-filter: var(--app-bar-under-filter, none);
-    }
-
-    // C263 a (Hugo, 1 Dec 2026 at 03:33: « téléchargement accueil, ça sont
-    // dans un bloc noir. Est-ce que ça serait pas mieux de faire un truc pour
-    // que ce soit plus beau? »): where nothing scrolls under it, the bar has
-    // no background of its own in the themes that ask so (Aurora: the page's
-    // halos run up to the window's top, one surface). Over a page that
-    // scrolls under it (`is-over-content`), it keeps its own.
-    &:not(.is-over-content) {
-        background: var(
-            --app-bar-rest-bg,
-            var(
-                --app-bar-bg,
-                var(--app-rail-bg, var(--mat-sys-surface-container-low))
-            )
+        backdrop-filter: var(
+            --app-bar-under-filter,
+            var(--app-bar-filter, none)
         );
     }
 
@@ -194,12 +141,6 @@
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
     }
-
-    // The bar's own ring, as on its tabs and rounds beside it.
-    &:focus-visible {
-        outline: 2px solid var(--bar-focus);
-        outline-offset: 2px;
-    }
 }
 
 // The screens' frame: what does not fit is hidden in place and listed under
@@ -214,24 +155,6 @@
     // screens out of its box, so the observer sent them under "More" and
     // they never came back (e2e activity-sync, 17 Nov 2026).
     overflow: clip;
-
-    // « Comptes » pinned after it: the frame stops at its screens' width,
-    // so the room left over comes after « Comptes » (see `.rail-pinned`).
-    // From its screens (desktop) or from zero (phones), as before.
-    &.has-pinned {
-        max-width: max-content;
-    }
-}
-
-// « Comptes », after the frame and never under "More", whatever the width
-// (Hugo, 3 Dec 2026 at 11:47: « "Comptes" toujours visible »). Its tab is
-// the frame's own `.bar-tab`; the room left over comes after it, as it came
-// after the last screen inside the frame when « Comptes » ended it.
-.rail-pinned {
-    display: flex;
-    flex: none;
-    align-items: center;
-    margin-right: auto;
 }
 
 // One screen: 15px names, 9px × 11px of padding, dim until hovered or open.
@@ -261,14 +184,6 @@
     &.is-active {
         color: var(--bar-text);
         font-weight: 500;
-    }
-
-    // No account yet (3B-BIENVENUE-MAQUETTE): greyed and inert.
-    &.is-disabled,
-    &.is-disabled:hover {
-        color: var(--bar-text-dim);
-        opacity: 0.4;
-        cursor: default;
     }
 
     // Hidden in place: it went under "More".
@@ -463,19 +378,6 @@
         outline-offset: 2px;
     }
 
-    // No account yet (3B-BIENVENUE-MAQUETTE): greyed and inert.
-    &.is-disabled,
-    &.is-disabled:hover {
-        background: transparent;
-        color: var(--bar-text-dim);
-        opacity: 0.4;
-        cursor: default;
-
-        mat-icon {
-            transform: none;
-        }
-    }
-
     &.is-active {
         background: linear-gradient(
             120deg,
@@ -530,6 +432,10 @@
         row-gap: 0;
         height: auto;
         padding: 7px 8px 0;
+
+        &.is-macos {
+            padding-left: 8px;
+        }
     }
 
     .bar-brand {
@@ -560,84 +466,33 @@
     }
 }
 
-// A phone held upright (M0, M1): its screens are in the bottom bar, behind
-// the star or in Réglages, so the top one has room for « Aurora » again.
-// The phone's mock-ups (Hugo, 7 Dec 2026 at 19:53, #2170): one line, 56px,
-// 16px from the edges — « Aurora », then the rounds; the header's items join
-// it (its own phone block), nothing wraps.
-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
-    .app-rail {
-        flex-wrap: nowrap;
-        height: 56px;
-        padding: 0 16px;
+// Server storage indicator (self-hosted PWA only): the dot carries the
+// connection state, so the icon can stay quiet while online.
+.rail-server {
+    .rail-server__dot {
+        position: absolute;
+        right: 7px;
+        bottom: 7px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        border: 2px solid var(--app-rail-bg, #0e0e12);
+        background: var(--app-selection-color);
     }
 
-    .bar-brand {
-        display: inline-flex;
-        margin-right: auto;
-        font-size: 23px;
-    }
+    &[data-state='offline'] {
+        color: var(--app-expiry-warn-text);
 
-    // A child page: Back takes the left end.
-    .bar-brand.is-yielding {
-        display: none;
-    }
-
-    // Its screens are all elsewhere on a phone (none is written here).
-    .rail-scroller {
-        display: none;
-    }
-
-    // 3R-TEL-ENTETE-2-F5: a sheet runs under the bar, which lies on its
-    // image (`.entete.sur-image`, appareils.css:146-152): the mock-up's shade
-    // on the bar's own height, not the PC's veil 60px past it — its shape
-    // kept while it fades out —, and, while it is shown, the rounds in glass
-    // (`.rond.verre`, appareils.css:170; the header's read the same values).
-    :host-context(.sheet-under-bar) .app-rail::before {
-        inset: 0;
-        background: linear-gradient(
-            180deg,
-            rgba(0, 0, 0, 0.55),
-            rgba(0, 0, 0, 0)
-        );
-    }
-
-    :host-context(.sheet-under-bar) .app-rail.is-over-showcase {
-        --bar-round-bg: rgba(12, 12, 18, 0.55);
-        --bar-round-line: rgba(255, 255, 255, 0.2);
-        --bar-round-filter: blur(8px);
-    }
-
-    // The mock-up's rounds: 40px, the surface and its line, 20px icons.
-    .app-rail .bar-round {
-        width: 40px;
-        height: 40px;
-        border: 1px solid var(--bar-round-line, #2a2a36);
-        background: var(--bar-round-bg, #16161f);
-        backdrop-filter: var(--bar-round-filter, none);
-
-        mat-icon {
-            width: 20px;
-            height: 20px;
-            font-size: 20px;
-            line-height: 20px;
+        .rail-server__dot {
+            background: var(--app-expiry-warn-text);
         }
     }
 
-    // Written before `.rail-star svg` (22px) below: the bar's class wins.
-    .app-rail .rail-star svg {
-        width: 20px;
-        height: 20px;
-    }
-}
+    &[data-state='unauthorized'] {
+        color: var(--app-expiry-expired-text);
 
-// The star (M1): the mock-up's line icon, in a round like the wheel's.
-.rail-star svg {
-    width: 22px;
-    height: 22px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+        .rail-server__dot {
+            background: var(--app-expiry-expired-text);
+        }
+    }
 }

@@ -5,12 +5,14 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     Language,
     StartupBehavior,
+    Theme,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { DEFAULT_SETTINGS as APP_DEFAULT_SETTINGS } from '@iptvnator/services';
 import { TranslateService } from '@ngx-translate/core';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { SettingsStore } from '../services/settings-store.service';
+import { SettingsService } from '../services/settings.service';
 import { AppDateLocaleService } from '../app-date-locales';
 import { SettingsComponent } from './settings.component';
 import {
@@ -22,6 +24,7 @@ import {
     MatSnackBarStub,
     MockSettingsStore,
     setSettingsSection,
+    stubSettingsSideEffects,
 } from './test-stubs/settings-test-harness.stub';
 
 /**
@@ -53,6 +56,7 @@ describe('SettingsComponent form', () => {
         snackBar = TestBed.inject(MatSnackBar) as unknown as MatSnackBarStub;
 
         component = fixture.componentInstance;
+        stubSettingsSideEffects(component);
         fixture.detectChanges();
     });
 
@@ -61,9 +65,8 @@ describe('SettingsComponent form', () => {
     });
 
     // C99 A (Hugo, 20 Nov 2026 at 20:49: « c99 A »): Aurora is the only
-    // theme. Appearance keeps the cover size, the titles and the order of the
-    // top bar (4-20), and offers no theme to pick — no row, no vignette, no
-    // button for any saved value.
+    // theme. Appearance keeps the cover size and the titles, and offers no
+    // theme to pick — no row, no vignette, no button for any saved value.
     it('offers no theme to pick in Appearance', () => {
         setSettingsSection('appearance');
         fixture.detectChanges();
@@ -72,39 +75,36 @@ describe('SettingsComponent form', () => {
             [...page.querySelectorAll('[data-setting-id]')].map((row) =>
                 row.getAttribute('data-setting-id')
             )
-        ).toEqual(['cover-size', 'cover-titles', 'bar-order']);
+        ).toEqual(['cover-size', 'cover-titles']);
         expect(page.querySelector('[data-test-id="select-theme"]')).toBeNull();
         expect(page.querySelector('[data-theme-preview]')).toBeNull();
-        for (const value of [
-            'LIGHT_THEME',
-            'DARK_THEME',
-            'CREAM_THEME',
-            'MOCHA_THEME',
-            'NIGHT_OWL_THEME',
-            'BLACK_OLED_THEME',
-            'AURORA_THEME',
-            'SYSTEM_THEME',
-        ]) {
+        for (const value of Object.values(Theme)) {
             expect(page.querySelector(`[data-test-id="${value}"]`)).toBeNull();
         }
-        // 3R-THEMES-RESTE-MORT-F4: not even a value the form would save.
-        expect(component.settingsForm.get('theme')).toBeNull();
     });
 
-    it('takes a key saved in another tab without saving an unrelated draft', async () => {
+    it('updates the saved key in the open form without saving an unrelated draft', async () => {
         await fixture.whenStable();
         const form = component.settingsForm;
         form.controls.showCaptions.setValue(!form.controls.showCaptions.value);
         form.markAsDirty();
-        settingsStore.savedTmdbApiKey.set('synthetic-other-tab-key');
-        fixture.detectChanges();
-        await fixture.whenStable();
+        settingsStore._setSettings({
+            ...DEFAULT_SETTINGS,
+            tmdb: { enabled: false, apiKey: 'synthetic-received-key' },
+        });
+
+        component.form.applyTransferredTmdbKey();
 
         expect(form.controls.tmdb.controls.apiKey.value).toBe(
-            'synthetic-other-tab-key'
+            'synthetic-received-key'
         );
         expect(component.form.changedPaths()).toEqual(['showCaptions']);
         expect(settingsStore.updateSettings).not.toHaveBeenCalled();
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'SETTINGS.TMDB_TRANSFER.SAVED',
+            undefined,
+            expect.anything()
+        );
     });
 
     it('keeps a staged key edit when another tab saves a replacement', async () => {
@@ -232,7 +232,7 @@ describe('SettingsComponent form', () => {
         const settings = {
             language: Language.FRENCH,
             player: VideoPlayer.Html5Player,
-            coverSize: 'large',
+            theme: Theme.DarkTheme,
         };
 
         it('should init default settings if previous config was not saved', async () => {
@@ -291,66 +291,23 @@ describe('SettingsComponent form', () => {
     });
 
     describe('Section outputs', () => {
-        // 5-GESTES-F1: a choice answers within its click because it changes
-        // the form in memory only. An eager write would make each click wait
-        // for the PC, and Discard could not revert it.
-        it.each([
-            ['general', { showFrenchContentOnly: false }],
-            ['appearance', { coverSize: 'large', showCoverTitles: false }],
-            ['dashboard', { showDashboard: false }],
-            ['playback', { webPlayerSharedControls: false }],
-            ['epg', { epgViewMode: 'list', epgEnabled: false }],
-        ])(
-            'answers every choice of « %s » within its click, writing nothing until Save',
-            (section, staged) => {
-                setSettingsSection(section);
-                fixture.detectChanges();
-                const page = fixture.nativeElement as HTMLElement;
-                const all = (selector: string) =>
-                    Array.from(page.querySelectorAll<HTMLElement>(selector));
-                const values = () =>
-                    JSON.stringify(component.settingsForm.getRawValue());
-                const click = (target: HTMLElement) => {
-                    target.click();
-                    fixture.detectChanges();
-                };
-                const choose = (target: HTMLElement) => {
-                    const before = values();
-                    click(target);
-                    expect(values()).not.toBe(before);
-                };
+        it('stages cover size without writing to the store until Save', () => {
+            setSettingsSection('appearance');
+            fixture.detectChanges();
+            const largeCoverButton = (
+                fixture.nativeElement as HTMLElement
+            ).querySelector(
+                '[data-test-id="cover-size-large"]'
+            ) as HTMLButtonElement;
 
-                for (const radio of all('[role="radio"]')) {
-                    if (radio.getAttribute('aria-checked') === 'true') continue;
-                    choose(radio);
-                    expect(radio.getAttribute('aria-checked')).toBe('true');
-                }
-                all('[data-move="down"]').slice(0, 1).forEach(choose);
-                for (const list of all('.mat-mdc-select-trigger')) {
-                    click(list);
-                    const other = document.querySelector<HTMLElement>(
-                        'mat-option:not([aria-selected="true"])'
-                    );
-                    expect(other).not.toBeNull();
-                    choose(other as HTMLElement);
-                }
-                // The last ones first: a switch can turn off those below it.
-                const switches = all('button[role="switch"]').reverse();
-                expect(switches.length).toBeGreaterThan(0);
-                for (const button of switches) {
-                    const was = button.getAttribute('aria-checked');
-                    choose(button);
-                    expect(button.getAttribute('aria-checked')).not.toBe(was);
-                }
+            largeCoverButton.click();
+            fixture.detectChanges();
 
-                expect(component.settingsForm.getRawValue()).toMatchObject(
-                    staged
-                );
-                expect(component.settingsForm.dirty).toBe(true);
-                expect(settingsStore.updateSettings).not.toHaveBeenCalled();
-                expect(window.electron.updateSettings).not.toHaveBeenCalled();
-            }
-        );
+            expect(component.settingsForm.value.coverSize).toBe('large');
+            expect(component.settingsForm.dirty).toBe(true);
+            // An eager write here would make Discard unable to revert it
+            expect(settingsStore.updateSettings).not.toHaveBeenCalled();
+        });
 
         // The native file picker sets the EPG control after an await, with
         // no template event in the OnPush section; its status must follow.
@@ -370,6 +327,24 @@ describe('SettingsComponent form', () => {
             await fixture.whenStable();
 
             expect(status()).not.toBeNull();
+        });
+
+        it('stages the EPG view mode without writing to the store until Save', () => {
+            setSettingsSection('epg');
+            fixture.detectChanges();
+
+            const listButton = (
+                fixture.nativeElement as HTMLElement
+            ).querySelector(
+                '[data-test-id="epg-view-mode-list"]'
+            ) as HTMLButtonElement;
+
+            listButton.click();
+            fixture.detectChanges();
+
+            expect(component.settingsForm.value.epgViewMode).toBe('list');
+            expect(component.settingsForm.dirty).toBe(true);
+            expect(settingsStore.updateSettings).not.toHaveBeenCalled();
         });
     });
 
@@ -449,8 +424,12 @@ describe('SettingsComponent form', () => {
                 '[data-test-id="settings-unsaved-bar"]'
             );
 
+        it('stays hidden while the form is pristine', () => {
+            expect(unsavedBar()).toBeNull();
+        });
+
         it('appears once an edit lands and survives a section switch', () => {
-            component.settingsForm.get('coverSize')?.setValue('large');
+            component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
             component.settingsForm.markAsDirty();
             fixture.detectChanges();
 
@@ -465,11 +444,10 @@ describe('SettingsComponent form', () => {
             expect(component.settingsForm.dirty).toBe(true);
         });
 
-        it('stays hidden while the form is pristine, and hides again after a successful save', async () => {
-            expect(unsavedBar()).toBeNull();
+        it('hides again after a successful save', async () => {
             settingsStore.updateSettings.mockResolvedValue(undefined);
             const save = jest.spyOn(component.form, 'save');
-            component.settingsForm.get('coverSize')?.setValue('large');
+            component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
             component.settingsForm.markAsDirty();
             fixture.detectChanges();
 
@@ -499,7 +477,7 @@ describe('SettingsComponent form', () => {
                     ).mockReturnValueOnce(pending);
                 }
                 component.settingsForm.patchValue({
-                    detailTrailerBackdrop: true,
+                    playerAmbientMode: true,
                     startupWindowMode: 'maximized',
                 });
                 component.settingsForm.markAsDirty();
@@ -508,7 +486,7 @@ describe('SettingsComponent form', () => {
                 await Promise.resolve();
 
                 component.settingsForm.patchValue({
-                    detailTrailerBackdrop: false,
+                    playerAmbientMode: false,
                     startupWindowMode: 'normal',
                 });
                 component.settingsForm.markAsDirty();
@@ -518,7 +496,7 @@ describe('SettingsComponent form', () => {
 
                 expect(component.settingsForm.dirty).toBe(true);
                 expect(component.form.changedPaths()).toEqual([
-                    'detailTrailerBackdrop',
+                    'playerAmbientMode',
                     'startupWindowMode',
                 ]);
                 expect(component.form.restartPendingControls()).toEqual([
@@ -526,12 +504,12 @@ describe('SettingsComponent form', () => {
                 ]);
                 expect(window.electron.updateSettings).toHaveBeenCalledWith(
                     expect.objectContaining({
-                        detailTrailerBackdrop: true,
+                        playerAmbientMode: true,
                         startupWindowMode: 'maximized',
                     })
                 );
                 component.settingsForm.patchValue({
-                    detailTrailerBackdrop: true,
+                    playerAmbientMode: true,
                     startupWindowMode: 'maximized',
                 });
                 expect(component.form.changedPaths()).toEqual([]);
@@ -600,8 +578,12 @@ describe('SettingsComponent form', () => {
             }
         );
 
-        it('keeps a newer staged look while applying only the submitted language', async () => {
+        it('preserves a newer theme preview while applying only the submitted language', async () => {
             await fixture.whenStable();
+            const changeTheme = jest.spyOn(
+                TestBed.inject(SettingsService),
+                'changeTheme'
+            );
             const changeLanguage = jest
                 .spyOn(TestBed.inject(AppDateLocaleService), 'use')
                 .mockResolvedValue(undefined);
@@ -612,25 +594,25 @@ describe('SettingsComponent form', () => {
             jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
                 pending
             );
-            component.form.selectCoverSize('large');
+            component.form.selectTheme(Theme.DarkTheme);
             component.settingsForm.patchValue({ language: Language.FRENCH });
             const save = jest.spyOn(component.form, 'save');
             component.onSubmit();
             await Promise.resolve();
 
-            component.form.selectCoverSize('small');
+            component.form.selectTheme(Theme.LightTheme);
             component.settingsForm.patchValue({ language: Language.ENGLISH });
             finishUpdate();
             await save.mock.results[0].value;
             await fixture.whenStable();
 
+            expect(changeTheme).toHaveBeenLastCalledWith(Theme.LightTheme);
             expect(changeLanguage).toHaveBeenLastCalledWith(Language.FRENCH);
-            expect(component.settingsForm.value.coverSize).toBe('small');
-            expect(component.form.savedLook().coverSize).toBe('large');
+            expect(component.settingsForm.value.theme).toBe(Theme.LightTheme);
             expect(component.settingsForm.dirty).toBe(true);
             expect(component.form.changedPaths()).toEqual([
                 'language',
-                'coverSize',
+                'theme',
             ]);
         });
 
@@ -644,7 +626,7 @@ describe('SettingsComponent form', () => {
             const save = jest.spyOn(component.form, 'save');
             setSettingsSection('backup');
             fixture.autoDetectChanges();
-            component.settingsForm.get('coverSize')?.setValue('large');
+            component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
             component.settingsForm.markAsDirty();
             await fixture.whenStable();
             expect(unsavedBar()).not.toBeNull();
@@ -666,7 +648,7 @@ describe('SettingsComponent form', () => {
                     '[data-test-id="settings-unsaved-message"]'
                 )?.textContent;
 
-            component.settingsForm.get('coverSize')?.setValue('large');
+            component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
             component.settingsForm.markAsDirty();
             fixture.detectChanges();
 
@@ -693,8 +675,8 @@ describe('SettingsComponent form', () => {
                 new Set(['appearance', 'dashboard', 'playback'])
             );
 
-            // Put back by hand, nothing is left to save: the bar goes.
-            component.settingsForm.get('coverSize')?.setValue('medium');
+            // Reverting by hand leaves the form dirty but counts nothing.
+            component.settingsForm.get('theme')?.setValue(Theme.SystemTheme);
             component.settingsForm
                 .get('dashboardRails.hero')
                 ?.setValue(DEFAULT_DASHBOARD_RAILS.hero);
@@ -702,29 +684,10 @@ describe('SettingsComponent form', () => {
             fixture.detectChanges();
 
             expect(component.changeCount()).toBe(0);
-            expect(settingsCtx.dirtySections().size).toBe(0);
-            expect(component.settingsForm.pristine).toBe(true);
-            expect(unsavedBar()).toBeNull();
-        });
-
-        // 3R-REGLAGES-REMIS-COMME-AVANT-BARRE-RESTE-F4 (20 Dec 2026): a
-        // switch turned off then on again left « Tu as des modifications non
-        // enregistrées », and the question on leaving.
-        it('goes with a source added then removed, not with a removed address', () => {
-            component.form.addEpgSource();
-            component.form.removeEpgSource(0);
-            fixture.detectChanges();
-            expect(unsavedBar()).toBeNull();
-
-            // Its guide may be in the library already: the save cleans it.
-            component.form.addEpgSource();
-            component.form.epgUrl.at(0).setValue('https://epg.test/a.xml');
-            component.form.removeEpgSource(0);
-            fixture.detectChanges();
-            expect(component.changeCount()).toBe(0);
             expect(component.unsavedMessageKey()).toBe(
                 'SETTINGS.UNSAVED_CHANGES'
             );
+            expect(settingsCtx.dirtySections().size).toBe(0);
             expect(unsavedBar()).not.toBeNull();
         });
 
@@ -782,7 +745,7 @@ describe('SettingsComponent form', () => {
             expect(press({ ctrlKey: true }).defaultPrevented).toBe(true);
             expect(settingsStore.updateSettings).not.toHaveBeenCalled();
 
-            component.settingsForm.get('coverSize')?.setValue('large');
+            component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
             component.settingsForm.markAsDirty();
             fixture.detectChanges();
 
@@ -822,7 +785,7 @@ describe('SettingsComponent form', () => {
                     '[data-test-id="settings-restart-notice"]'
                 );
 
-            component.settingsForm.get('coverSize')?.setValue('large');
+            component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
@@ -874,7 +837,7 @@ describe('SettingsComponent form', () => {
             expect(notice()).toBeNull();
 
             // Later holds: an unrelated save does not bring the reminder back.
-            component.settingsForm.get('coverSize')?.setValue('small');
+            component.settingsForm.get('theme')?.setValue(Theme.LightTheme);
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
@@ -913,6 +876,7 @@ describe('SettingsComponent form', () => {
             fixture.destroy();
             fixture = TestBed.createComponent(SettingsComponent);
             component = fixture.componentInstance;
+            stubSettingsSideEffects(component);
             fixture.detectChanges();
             await fixture.whenStable();
             expect(component.form.restartPendingControls()).toEqual([
@@ -924,6 +888,33 @@ describe('SettingsComponent form', () => {
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
+            expect(component.form.restartPendingControls()).toEqual([]);
+        });
+
+        it('compares the frame-copy opt-in against the engine the app runs', async () => {
+            settingsStore.updateSettings.mockResolvedValue(undefined);
+            // Stored true, but the engine could not honour it at launch.
+            component.form.setRunningValue('embeddedMpvFrameCopy', false);
+            component.settingsForm.get('embeddedMpvFrameCopy')?.setValue(true);
+            component.settingsForm.markAsDirty();
+            component.onSubmit();
+            await fixture.whenStable();
+
+            expect(component.form.restartPendingControls()).toEqual([
+                'embeddedMpvFrameCopy',
+            ]);
+
+            // A staged, unsaved edit back to the launch value changes nothing:
+            // the saved setting still needs the restart.
+            component.settingsForm.get('embeddedMpvFrameCopy')?.setValue(false);
+            component.form.setRunningValue('embeddedMpvFrameCopy', false);
+            expect(component.form.restartPendingControls()).toEqual([
+                'embeddedMpvFrameCopy',
+            ]);
+
+            // The engine catches up (a later probe reports frame copy): the
+            // notice goes without another save.
+            component.form.setRunningValue('embeddedMpvFrameCopy', true);
             expect(component.form.restartPendingControls()).toEqual([]);
         });
 
@@ -947,15 +938,15 @@ describe('SettingsComponent form', () => {
         });
 
         it('discard reverts to the stored values and hides the bar', () => {
-            const storedSize = component.settingsForm.value.coverSize;
-            component.settingsForm.get('coverSize')?.setValue('large');
+            const storedTheme = component.settingsForm.value.theme;
+            component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
             component.settingsForm.markAsDirty();
             fixture.detectChanges();
 
             component.discardChanges();
             fixture.detectChanges();
 
-            expect(component.settingsForm.value.coverSize).toBe(storedSize);
+            expect(component.settingsForm.value.theme).toBe(storedTheme);
             expect(component.settingsForm.pristine).toBe(true);
             expect(unsavedBar()).toBeNull();
         });
@@ -1129,40 +1120,57 @@ describe('SettingsComponent form', () => {
             );
         });
 
-        // 3R-LECTEURS-P18F-2-3: the MPV/VLC settings left with those players.
-        // P18f E2: the bridge has no player-path setter any more (the preload
-        // lock: main.preload.lifecycle.spec.ts), so only the saved settings
-        // are left to check here.
-        it('saves no MPV/VLC setting', async () => {
+        it('clears external player paths in Electron when saved as empty', async () => {
+            settingsStore.updateSettings.mockResolvedValue(undefined);
+            const setMpvPlayerPath = jest.spyOn(
+                window.electron,
+                'setMpvPlayerPath'
+            );
+            const setVlcPlayerPath = jest.spyOn(
+                window.electron,
+                'setVlcPlayerPath'
+            );
+
+            component.settingsForm.patchValue({
+                mpvPlayerPath: '',
+                vlcPlayerPath: '',
+            });
+
+            component.onSubmit();
+            await fixture.whenStable();
+
+            expect(setMpvPlayerPath).toHaveBeenCalledWith('');
+            expect(setVlcPlayerPath).toHaveBeenCalledWith('');
+        });
+
+        it('saves external player command-line arguments with the settings payload', async () => {
             settingsStore.updateSettings.mockResolvedValue(undefined);
             const updateSettings = jest.spyOn(
                 window.electron,
                 'updateSettings'
             );
-            component.settingsForm.get('showCaptions')?.setValue(true);
+
+            component.settingsForm.patchValue({
+                mpvPlayerArguments: '--screen=1\n--geometry=1280x720',
+                vlcPlayerArguments: '--qt-fullscreen-screennumber=1',
+            });
 
             component.onSubmit();
             await fixture.whenStable();
 
-            expect(settingsStore.updateSettings).toHaveBeenCalled();
-            expect(updateSettings).toHaveBeenCalled();
-            const saved = [
-                settingsStore.updateSettings.mock.calls.at(-1)?.[0],
-                updateSettings.mock.calls.at(-1)?.[0],
-            ];
-            expect(saved[0]).toMatchObject({ showCaptions: true });
-            for (const settings of saved) {
-                for (const key of [
-                    'mpvPlayerPath',
-                    'mpvPlayerArguments',
-                    'mpvReuseInstance',
-                    'vlcPlayerPath',
-                    'vlcPlayerArguments',
-                    'vlcReuseInstance',
-                ]) {
-                    expect(settings).not.toHaveProperty(key);
-                }
-            }
+            expect(settingsStore.updateSettings).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    mpvPlayerArguments: '--screen=1\n--geometry=1280x720',
+                    vlcPlayerArguments: '--qt-fullscreen-screennumber=1',
+                }),
+                { retryEpgCleanup: false }
+            );
+            expect(updateSettings).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    mpvPlayerArguments: '--screen=1\n--geometry=1280x720',
+                    vlcPlayerArguments: '--qt-fullscreen-screennumber=1',
+                })
+            );
         });
 
         it('preserves saved EPG settings when saving from the web settings form', async () => {
@@ -1178,6 +1186,7 @@ describe('SettingsComponent form', () => {
 
             const webFixture = TestBed.createComponent(SettingsComponent);
             const webComponent = webFixture.componentInstance;
+            stubSettingsSideEffects(webComponent);
             const loadSettings = jest.spyOn(webComponent.form, 'loadSettings');
             webFixture.detectChanges();
             expect(loadSettings).toHaveBeenCalledTimes(1);
@@ -1185,7 +1194,7 @@ describe('SettingsComponent form', () => {
             await loadSettings.mock.results[0].value;
             await webFixture.whenStable();
 
-            webComponent.settingsForm.patchValue({ coverSize: 'large' });
+            webComponent.settingsForm.patchValue({ theme: Theme.DarkTheme });
             webComponent.onSubmit();
             await webFixture.whenStable();
 
@@ -1193,7 +1202,7 @@ describe('SettingsComponent form', () => {
                 expect.objectContaining({
                     epgUrl: ['https://example.com/guide.xml'],
                     preferUploadedEpgOverXtream: true,
-                    coverSize: 'large',
+                    theme: Theme.DarkTheme,
                 }),
                 { retryEpgCleanup: false }
             );
@@ -1220,6 +1229,7 @@ describe('SettingsComponent form', () => {
 
             const pwaFixture = TestBed.createComponent(SettingsComponent);
             const pwaComponent = pwaFixture.componentInstance;
+            stubSettingsSideEffects(pwaComponent);
             const loadSettings = jest.spyOn(pwaComponent.form, 'loadSettings');
             pwaFixture.detectChanges();
             expect(loadSettings).toHaveBeenCalledTimes(1);

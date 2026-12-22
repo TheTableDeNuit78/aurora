@@ -35,6 +35,7 @@
                 "
                 [showDetailsContextMenu]="true"
                 (clicked)="onChannelClick(channel)"
+                (activated)="onChannelActivate(channel)"
                 (keyboardActivated)="channelPlaybackRequested.emit(channel)"
                 (contextMenuRequested)="onChannelContextMenu(channel, $event)"
                 [selected]="activeChannelUrl() === channel?.url"

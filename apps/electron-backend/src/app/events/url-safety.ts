@@ -8,25 +8,12 @@ const PRIVATE_NETWORK_URLS_ENV = 'IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS';
  */
 export class UnsafeUrlError extends Error {
     readonly status: number;
-    /**
-     * 3R-PC-REPRENDRE-CONTENEUR-F5: the resolver's own code (ENOTFOUND,
-     * EAI_AGAIN…) when the host could not be resolved — no connection was
-     * ever tried: no network on this PC, or a name gone.
-     */
-    readonly code?: string;
 
-    constructor(message: string, status = 400, code?: string) {
+    constructor(message: string, status = 400) {
         super(message);
         this.name = 'UnsafeUrlError';
         this.status = status;
-        if (code) this.code = code;
     }
-}
-
-/** The resolver's code of a failed lookup, if it gave one. */
-function resolverCode(error: unknown): string | undefined {
-    const code = (error as { code?: unknown } | null)?.code;
-    return typeof code === 'string' ? code : undefined;
 }
 
 export interface RemoteUrlPolicy {
@@ -252,12 +239,8 @@ export async function validateRemoteUrl(
         let addresses: readonly string[];
         try {
             addresses = await resolveHostname(hostname);
-        } catch (error) {
-            throw new UnsafeUrlError(
-                'URL host could not be resolved',
-                400,
-                resolverCode(error)
-            );
+        } catch {
+            throw new UnsafeUrlError('URL host could not be resolved');
         }
 
         if (
@@ -289,12 +272,8 @@ export async function validateRemoteUrl(
         let addresses: readonly string[];
         try {
             addresses = await resolveHostname(hostname);
-        } catch (error) {
-            throw new UnsafeUrlError(
-                'URL host could not be resolved',
-                400,
-                resolverCode(error)
-            );
+        } catch {
+            throw new UnsafeUrlError('URL host could not be resolved');
         }
 
         if (

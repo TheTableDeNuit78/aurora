@@ -1,5 +1,5 @@
 import { FormArray, FormBuilder } from '@angular/forms';
-import { Settings } from '@iptvnator/shared/interfaces';
+import { Settings, VideoPlayer } from '@iptvnator/shared/interfaces';
 import {
     applyEpgUrlsToFormArray,
     createEpgUrlControl,
@@ -18,31 +18,6 @@ describe('settings form utils — strip country prefix', () => {
             createSettingsFromFormValue(form, {} as Settings)
                 .portalConnectivityGuard
         ).toBe(false);
-    });
-
-    // 4-20 (idea 4): the top bar in its order of origin, then as chosen; a
-    // broken value is saved as the nearest whole order.
-    it('defaults the top bar order to the one of origin and saves a chosen one', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        const origin = [
-            'home',
-            'movies',
-            'series',
-            'live',
-            'favorites',
-            'downloads',
-            'history',
-        ];
-        expect(form.get('barOrder')?.value).toEqual(origin);
-        const chosen = ['live', ...origin.filter((key) => key !== 'live')];
-        form.patchValue({ barOrder: chosen as never });
-        expect(
-            createSettingsFromFormValue(form, {} as Settings).barOrder
-        ).toEqual(chosen);
-        form.patchValue({ barOrder: ['live', 'live', 'nope'] as never });
-        expect(
-            createSettingsFromFormValue(form, {} as Settings).barOrder
-        ).toEqual(['home', 'movies', 'series', 'live', ...origin.slice(4)]);
     });
 
     // Hugo, 17 Nov 2026: « Français seul, coché d'office ».
@@ -83,29 +58,17 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
-    // C546 D: « Portails Stalker », off unless the settings say on.
-    it('defaults the Stalker portals off and carries an opt-in', () => {
+    // Idea 16 (the window 4's #13): « Passer le générique tout seul ».
+    it('defaults the automatic intro skip on and preserves an explicit opt-out', () => {
         const form = createSettingsForm(new FormBuilder(), true);
-        expect(form.get('showStalkerPortals')?.value).toBe(false);
-        const saved = () =>
-            createSettingsFromFormValue(form, {} as Settings)
-                .showStalkerPortals;
-        expect(saved()).toBe(false);
-        form.patchValue({ showStalkerPortals: true });
-        expect(saved()).toBe(true);
-        form.patchValue({ showStalkerPortals: null as unknown as boolean });
-        expect(saved()).toBe(false);
-    });
-
-    // 3B-GENERIQUE-SUPPRIMER (Hugo, 3 Dec 2026 at 18:00: « supprime tout ce
-    // qui fait là pour passage générique »).
-    it('has no intro skip setting any more, even when the stored settings name one', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        expect(form.get('autoSkipIntro')).toBeNull();
-        const saved = createSettingsFromFormValue(form, {
-            autoSkipIntro: false,
-        } as unknown as Settings);
-        expect('autoSkipIntro' in saved).toBe(false);
+        expect(form.get('autoSkipIntro')?.value).toBe(true);
+        expect(
+            createSettingsFromFormValue(form, {} as Settings).autoSkipIntro
+        ).toBe(true);
+        form.patchValue({ autoSkipIntro: false });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings).autoSkipIntro
+        ).toBe(false);
     });
 
     it('defaults the form control to false', () => {
@@ -210,21 +173,35 @@ describe('settings form utils — preferred track languages', () => {
     });
 });
 
-// IPTVnator's update channel left with its updater (C531 A): no control in
-// the form, nothing in the settings it builds, even from a PC that saved one.
-describe('settings form utils — no update channel', () => {
+describe('settings form utils — update channel', () => {
     const formBuilder = new FormBuilder();
 
-    it('has no update channel control and saves none', () => {
+    it('defaults the form control to the stable channel', () => {
         const form = createSettingsForm(formBuilder, true);
 
-        expect('updateChannel' in form.controls).toBe(false);
+        expect(form.getRawValue().updateChannel).toBe('stable');
+    });
+
+    it('carries the chosen channel into the settings object', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({ updateChannel: 'nightly' });
+
         expect(
-            'updateChannel' in
-                createSettingsFromFormValue(form, {
-                    updateChannel: 'nightly',
-                } as unknown as Settings)
-        ).toBe(false);
+            createSettingsFromFormValue(form, {} as Settings).updateChannel
+        ).toBe('nightly');
+    });
+
+    it('collapses a missing or unknown channel to stable', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({ updateChannel: null as unknown as 'stable' });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings).updateChannel
+        ).toBe('stable');
+
+        form.patchValue({ updateChannel: 'canary' as unknown as 'stable' });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings).updateChannel
+        ).toBe('stable');
     });
 });
 
@@ -276,17 +253,77 @@ describe('settings form utils — EPG display offset', () => {
     });
 });
 
-// C318 c (Hugo: the HTML5 player is the only built-in player): the embedded
-// MPV left the app, its session options with it.
-describe('settings form utils — no embedded MPV options', () => {
-    it('builds no embedded MPV control', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
+describe('settings form utils — embedded MPV session options', () => {
+    const formBuilder = new FormBuilder();
 
-        expect(
-            Object.keys(form.controls).filter((name) =>
-                name.startsWith('embeddedMpv')
-            )
-        ).toEqual([]);
+    it('defaults to no extra options and auto-reconnect on', () => {
+        const form = createSettingsForm(formBuilder, true);
+
+        expect(form.getRawValue().embeddedMpvExtraOptions).toBe('');
+        expect(form.getRawValue().embeddedMpvAutoReconnect).toBe(true);
+        expect(form.valid).toBe(true);
+    });
+
+    it('rejects forbidden keys and malformed lines in the options field', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({ player: VideoPlayer.EmbeddedMpv });
+        const control = form.get('embeddedMpvExtraOptions');
+
+        control?.setValue('hwdec=auto\nvo=null\nnot an option');
+
+        expect(control?.errors).toEqual({
+            invalidLines: ['not an option'],
+            forbiddenKeys: ['vo'],
+        });
+        expect(form.valid).toBe(false);
+
+        control?.setValue('hwdec=auto\ncache-secs=30');
+
+        expect(control?.errors).toBeNull();
+    });
+
+    it('ignores extra-option errors while another player is selected', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({ player: VideoPlayer.EmbeddedMpv });
+        const control = form.get('embeddedMpvExtraOptions');
+        control?.setValue('vo=null');
+        expect(form.valid).toBe(false);
+
+        form.patchValue({ player: VideoPlayer.VideoJs });
+
+        expect(control?.errors).toBeNull();
+        expect(form.valid).toBe(true);
+
+        form.patchValue({ player: VideoPlayer.EmbeddedMpv });
+
+        expect(control?.errors).toEqual({ forbiddenKeys: ['vo'] });
+        expect(form.valid).toBe(false);
+    });
+
+    it('carries canonical options and the reconnect opt-out into the settings object', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({
+            embeddedMpvExtraOptions: ' --hwdec = auto \r\n\ncache-secs=30 ',
+            embeddedMpvAutoReconnect: false,
+        });
+
+        const settings = createSettingsFromFormValue(form, {} as Settings);
+
+        expect(settings.embeddedMpvExtraOptions).toBe(
+            'hwdec=auto\ncache-secs=30'
+        );
+        expect(settings.embeddedMpvAutoReconnect).toBe(false);
+    });
+
+    it('falls back to auto-reconnect on when the form value is missing', () => {
+        const form = createSettingsForm(formBuilder, true);
+        form.patchValue({
+            embeddedMpvAutoReconnect: null as unknown as boolean,
+        });
+
+        const settings = createSettingsFromFormValue(form, {} as Settings);
+
+        expect(settings.embeddedMpvAutoReconnect).toBe(true);
     });
 });
 

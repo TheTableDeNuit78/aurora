@@ -14,25 +14,15 @@ import {
     refreshSource,
     test,
 } from './electron-test-fixtures';
-import { expectTextContrast } from './theme-contrast';
+import { applyTheme, expectTextContrast } from './theme-contrast';
 
-test('legacy SQLite EPG sources preserve provenance and removal through rename, restart and refresh; playlist EPG provenance, global scope and detected counts persist in Electron', async ({
+test('legacy SQLite EPG sources preserve provenance and removal through rename, restart and refresh', async ({
     dataDir,
-}, testInfo) => {
-    test.setTimeout(180_000);
+}) => {
     const server = await createMutableTextServer(
         '<?xml version="1.0"?><tv></tv>',
         { contentType: 'application/xml', resourcePath: '/legacy-guide.xml' }
     );
-    const servers = await Promise.all(
-        [0, 1, 2].map(() =>
-            createMutableTextServer('<?xml version="1.0"?><tv></tv>', {
-                contentType: 'application/xml',
-                resourcePath: '/guide.xml',
-            })
-        )
-    );
-    const [first, second, manual] = servers.map((server) => server.resourceUrl);
     let app = await launchElectronApp(dataDir);
     try {
         const file = join(dataDir, 'synthetic-legacy-guide.m3u');
@@ -144,23 +134,37 @@ test('legacy SQLite EPG sources preserve provenance and removal through rename, 
             disabledEpgUrls: [server.resourceUrl],
             epgUrls: [],
         });
-        await dialog
-            .getByRole('button', { name: 'Close', exact: true })
-            .click();
-        await expect(dialog).toHaveCount(0);
+    } finally {
+        await closeElectronApp(app);
+        await server.close();
+    }
+});
 
-        // A playlist whose own file names two guides.
-        const page = app.mainWindow;
-        const detected = join(dataDir, 'epg-provenance.m3u');
+test('playlist EPG provenance, global scope and detected counts persist in Electron', async ({
+    dataDir,
+}, testInfo) => {
+    const servers = await Promise.all(
+        [0, 1, 2].map(() =>
+            createMutableTextServer('<?xml version="1.0"?><tv></tv>', {
+                contentType: 'application/xml',
+                resourcePath: '/guide.xml',
+            })
+        )
+    );
+    const [first, second, manual] = servers.map((server) => server.resourceUrl);
+    const app = await launchElectronApp(dataDir);
+    const page = app.mainWindow;
+    try {
+        const file = join(dataDir, 'epg-provenance.m3u');
         writeFileSync(
-            detected,
+            file,
             buildM3uContent([
                 { name: 'UI channel', url: 'https://example.test/stream.m3u8' },
             ]).replace('#EXTM3U', `#EXTM3U x-tvg-url="${first},${second}"`)
         );
-        await importM3uPlaylistFromNativeDialog(app, detected);
+        await importM3uPlaylistFromNativeDialog(app, file);
         await openSources(page);
-        dialog = await openSourceEditor(page, 'epg-provenance');
+        let dialog = await openSourceEditor(page, 'epg-provenance');
         const row = (url: string) =>
             dialog.locator(
                 `[data-epg-source-state="enabled"][data-epg-source-url="${url}"]`
@@ -199,10 +203,13 @@ test('legacy SQLite EPG sources preserve provenance and removal through rename, 
                 exact: true,
             })
         ).toBeDisabled();
-        await expectTextContrast(row(first).locator('mat-hint'));
-        await page.screenshot({
-            path: testInfo.outputPath('epg-provenance-aurora.png'),
-        });
+        for (const theme of ['light', 'dark'] as const) {
+            await applyTheme(page, theme);
+            await expectTextContrast(row(first).locator('mat-hint'));
+            await page.screenshot({
+                path: testInfo.outputPath(`epg-provenance-${theme}.png`),
+            });
+        }
         await dialog
             .getByTestId('playlist-epg-available')
             .locator('summary')
@@ -241,7 +248,6 @@ test('legacy SQLite EPG sources preserve provenance and removal through rename, 
         );
     } finally {
         await closeElectronApp(app);
-        await server.close();
-        await Promise.all(servers.map((entry) => entry.close()));
+        await Promise.all(servers.map((server) => server.close()));
     }
 });

@@ -1,12 +1,10 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
-    foldSearchIndexLetters,
     normalizeTitleKeys,
     titleYearsCompatible,
     type VodSourceCandidateRow,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
-import { hiddenCopiesBeside } from './title-sources-hidden-copies';
 import {
     caseInsensitiveGlobBody,
     caseInsensitiveGlobPattern,
@@ -89,12 +87,6 @@ export interface FindTitleSourcesRequest {
      * from the list, and the explicit preference would be silently ignored.
      */
     keepContentId?: number | null;
-    /**
-     * The film open in that playlist: the copies « N'afficher que le
-     * français » hides beside it there come back as its sources (C614 A,
-     * `title-sources-hidden-copies.ts`).
-     */
-    currentContentId?: number | null;
 }
 
 /**
@@ -116,8 +108,6 @@ function buildFtsMatchQuery(normalizedTitle: string): string {
         .split(' ')
         // The trigram tokenizer cannot match tokens shorter than 3 chars
         .filter((token) => token.length >= 3)
-        // As the index holds it: « cœur » → « coeur » (content-title-fold).
-        .map(foldSearchIndexLetters)
         .map((token) => `"${token.replace(/"/g, '""')}"`);
     return tokens.join(' AND ');
 }
@@ -444,34 +434,6 @@ export async function findTitleSources(
             matchConfidence: exactMatch ? 'exact' : 'fuzzy',
             year: rowYear,
             categoryNames: categoryNames.get(dedupeKey) ?? [],
-        });
-    }
-
-    for (const { row, categoryNames: names } of await hiddenCopiesBeside(
-        db,
-        request.excludePlaylistId,
-        request.currentContentId
-    )) {
-        const dedupeKey = `${row.playlist_id}:${row.xtream_id}`;
-        if (seen.has(dedupeKey)) {
-            continue;
-        }
-        seen.add(dedupeKey);
-        matches.push({
-            playlistId: row.playlist_id,
-            playlistName: row.playlist_name,
-            categoryId: row.category_xtream_id,
-            xtreamId: row.xtream_id,
-            title: row.title,
-            posterUrl: row.poster_url,
-            // The listening proved it the same film — by its name in the same
-            // year, or by TMDB's number —, so not the title guess « fuzzy »
-            // flags with « ~ ».
-            matchConfidence: 'exact',
-            year:
-                normalizeTitleKeys(row.title).trailingYear ??
-                bracketedYear(row.title),
-            categoryNames: names,
         });
     }
 

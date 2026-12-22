@@ -60,10 +60,7 @@ export function assertXtreamIterationEvidenceBinding(
     const requests = snapshotOwnArray<
         XtreamRawIterationResult['databaseWorker']['requests']['evidence'][number]
     >(raw.databaseWorker.requests.evidence);
-    const attributed = attributeXtreamPhases(
-        canonicalCapture,
-        raw.renderer.storeToPaintMs
-    );
+    const attributed = attributeXtreamPhases(canonicalCapture);
     if (!isDeepStrictEqual(attributed, raw.phases)) invalid();
     assertWorkerPhaseBinding(events, requests);
     assertXtreamIpcWorkerIdentityBinding(ipcSpans, requests);

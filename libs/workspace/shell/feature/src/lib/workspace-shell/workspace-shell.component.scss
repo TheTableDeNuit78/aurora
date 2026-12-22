@@ -11,13 +11,14 @@
 // "tu fais vraiment comme avant"), its search and the page's buttons inside
 // it, then the content at full width. IPTVnator had a second bar under it.
 .workspace-shell {
-    // The bar's band: 90px (barre.md § 1.5).
-    --workspace-bar-band: 90px;
-    // The band the "Back" pill takes under the bar (`has-back`).
-    --workspace-back-band: 38px;
+    // The bar's band: 90px (barre.md § 1.5). On macOS it also holds the
+    // traffic lights, which app zoom does not scale: zoomed out, it stays
+    // tall enough to contain them (`TrafficLightsClearanceDirective`
+    // publishes the clearance), and the bar starts after them.
+    --workspace-bar-band: max(90px, var(--traffic-lights-clear-y, 0px));
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: var(--workspace-bar-band) minmax(0, 1fr) auto auto;
+    grid-template-rows: var(--workspace-bar-band) minmax(0, 1fr) auto;
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -121,53 +122,6 @@
     }
 }
 
-// C263 a (Hugo, 1 Dec 2026 at 03:31: « autour de retour, il y a une petite
-// bande qui est pas la bonne couleur […] tu vois la séparation entre la fiche,
-// la zone retour et tout en haut »): a sheet runs under the bar and its Back
-// pill, its image up to the window's top, as the home page's showcase. The
-// sheet keeps them clear itself (`--workspace-sheet-top`): its head stays
-// where it was, only its image climbs. On a phone held upright too
-// (3R-TEL-ENTETE-2-F5, `SHEET_UNDER_BAR_MEDIA`): its bar is laid on the
-// sheet's image, as the mock-up's `.entete.sur-image`. Not on a narrow window
-// with a mouse, where the bar wraps.
-@media (min-width: 641px),
-    (hover: none) and (pointer: coarse) and (max-width: 699px) {
-    .workspace-shell.sheet-under-bar {
-        .workspace-body {
-            grid-row: 1 / 3;
-
-            &.has-back {
-                padding-top: 0;
-            }
-        }
-
-        .workspace-content-frame {
-            --workspace-content-radius: 0px;
-        }
-
-        .workspace-content {
-            --workspace-sheet-top: var(--workspace-bar-band);
-        }
-
-        .workspace-body.has-back .workspace-content {
-            --workspace-sheet-top: calc(
-                var(--workspace-bar-band) + var(--workspace-back-band)
-            );
-        }
-    }
-}
-
-// The phone's bar is one 56px line, Back in it (`workspace-shell-rail`'s and
-// the header's phone blocks): the sheet keeps that clear, no Back band.
-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
-    .workspace-shell.sheet-under-bar .workspace-content,
-    .workspace-shell.sheet-under-bar
-        .workspace-body.has-back
-        .workspace-content {
-        --workspace-sheet-top: 56px;
-    }
-}
-
 @keyframes catalog-column-rise {
     from {
         translate: 0 var(--catalog-lift);
@@ -207,7 +161,7 @@ app-workspace-shell-rail {
 
     // The "Back" pill sits 4px under the bar: the page starts under it.
     &.has-back {
-        padding-top: var(--workspace-back-band);
+        padding-top: 38px;
     }
 }
 
@@ -223,14 +177,11 @@ app-workspace-shell-context-sidebar {
     display: none;
 }
 
-// The phone's bottom bar (M0), under the page. Off a phone it is not there:
-// its `auto` row takes no room. Row 3 (`auto`) stays empty: it held the
-// MPV/VLC now-playing footer, gone with external players; empty, it takes no
-// room either.
-app-workspace-shell-bottom-bar {
+.workspace-now-playing {
     grid-column: 1;
-    grid-row: 4;
-    min-width: 0;
+    grid-row: 3;
+    padding: 0;
+    background: var(--app-content-bg, var(--mat-sys-surface));
 }
 
 // The content surface's rounded top-left corner is painted, not clipped.
@@ -253,8 +204,8 @@ app-workspace-shell-bottom-bar {
 
     position: relative;
     display: grid;
-    // One row per child: the offline banner (4-29, empty but in its outage),
-    // then the scroller, the only one that takes what is left.
+    // Server banner (empty unless the self-hosted server is offline), then
+    // the scroller.
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
@@ -314,10 +265,10 @@ app-workspace-shell-bottom-bar {
     @include scrollbar.page(var(--workspace-under-bar, 0px));
 }
 
-// The offline banner (4-29) has no stylesheet of its own: a component
-// stylesheet adds a <style> to every launch, which the launch journey counts.
-// Its elements are the banner's, hence ::ng-deep under this host.
-:host ::ng-deep app-workspace-shell-offline-banner {
+// The offline banner has no stylesheet of its own: a component stylesheet
+// adds a <style> to every launch, which the launch journey counts. Its
+// elements are the banner's, hence ::ng-deep under this host.
+:host ::ng-deep app-workspace-shell-server-banner {
     display: block;
     min-width: 0;
 
@@ -340,8 +291,7 @@ app-workspace-shell-bottom-bar {
             min-width: 0;
         }
 
-        button,
-        a {
+        button {
             flex-shrink: 0;
             margin-left: auto;
         }
@@ -362,7 +312,7 @@ app-workspace-shell-bottom-bar {
 @media (max-width: 640px) {
     // The bar wraps on phones: its screens, then the header's line.
     .workspace-shell {
-        grid-template-rows: auto minmax(0, 1fr) auto auto;
+        grid-template-rows: auto minmax(0, 1fr) auto;
     }
 
     .workspace-body {

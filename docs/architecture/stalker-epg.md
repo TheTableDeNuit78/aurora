@@ -6,7 +6,7 @@ channels in IPTVnator.
 Related architecture docs:
 
 - [Stalker Portal Architecture](./stalker-portal.md)
-- [Live channel return and playback order](./live-channel-return.md)
+- [Remote Control Architecture](./remote-control.md)
 
 ## Overview
 
@@ -45,23 +45,21 @@ date-navigator UI used in the M3U/Xtream flows.
 
 ### All-channels overview
 
-Before category selection, the overview is Direct's own page
-(`app-live-tiles-page`, `@iptvnator/portal/shared/ui`, the pieces Xtream's Direct
-is made of): its header, its toolbar (sort, refresh, grid or list, tile size) and
-its tiles, over the same filtered, windowed channel source. Grid or list is
-Direct's own preference, shared by every account; the sort is the portal's own
-(`stalker-live-channel-sort-mode`). Neither affects the catalogue or the EPG
-cache; changing either returns the pane to the top. The header names no guide
-count: a portal does not say which channels have one.
-One click on a channel plays it at once (C514 A), and the keyboard
-activation of its button does the same.
+Before category selection, the overview offers grid and list presentations of
+the same filtered, windowed channel source. Grid is the default; the validated
+`stalker-itv-overview-view` local-storage preference remembers list/grid without
+affecting the catalogue or EPG cache. Switching modes keeps the query and render
+window and returns the shared scroll pane to the top.
+The overview retains the stream-on-double-click preference without leaving the
+overview on the first pointer click; double-click and keyboard activation always
+request playback explicitly, including for external players.
 
 The overview emits its rendered window to the live layout's existing preview
 pipeline, including mapped-guide ownership and the throttled short-guide
 fallback. Program/progress maps are replaced on updates so the OnPush overview
 receives new references; the same 30-second clock refreshes programme boundaries
-and progress in both presentations. Scrolling emits the channels on screen to
-that same pipeline, rather than creating a second provider queue. Global EPG opt-out hides
+and progress in both presentations. Scrolling reuses the throttled preview
+refresh, rather than creating a second provider queue. Global EPG opt-out hides
 metadata in both modes and keeps the existing no-request behavior.
 
 The overview owns its restore button in header flow; the floating player restore

@@ -1,8 +1,0 @@
-@use '../../../../../libs/ui/styles/switch';
-
-// Every switch of the settings is the app's one switch. A sheet of its own: the
-// page's (settings.component.scss) would pass the size a component's sheet may
-// weigh. A phone held upright gives it its sizes (settings-phone.scss).
-.settings-container .mat-mdc-slide-toggle {
-    @include switch.mockup-switch;
-}

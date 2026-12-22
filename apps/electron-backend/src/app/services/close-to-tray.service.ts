@@ -4,8 +4,10 @@
  * pas complètement, mais qu'il reste en arrière-plan […] l'icône d'Aurora
  * […] dans la barre à droite de l'horloge »).
  *
- * Windows only, as the app: its notification area always shows its icons, so
- * a hidden window always leaves the user something to click.
+ * Windows only: that is where the notification area always shows its icons.
+ * A GNOME session without the AppIndicator extension draws none, and a hidden
+ * window there would leave the user nothing to click; macOS already keeps the
+ * app in the Dock when its window closes (`onWindowAllClosed`).
  *
  * The listener is attached after {@link WindowCloseGuard}'s, so the
  * unsaved-settings dialog keeps the first word: a close it intercepted
@@ -17,8 +19,8 @@
  * Hiding pauses playback rather than stopping it (the window comes back to
  * the same moment), as the old Aurora did after Hugo found a film still
  * playing behind a hidden window (D243): the sound went on, and the stream
- * held the one connection many subscriptions allow. Downloads live in this
- * process and carry on — that is the point of staying open.
+ * held the one connection many subscriptions allow. Recordings and downloads
+ * live in this process and carry on — that is the point of staying open.
  */
 
 import { app, Menu, Tray } from 'electron';
@@ -112,6 +114,7 @@ export function auroraTrayLabels(): TrayLabels {
 export class CloseToTray {
     private quitInProgress = false;
     private sessionEnding = false;
+    private bypassClose = false;
     private window: CloseToTrayWindow | null = null;
     private tray: CloseToTrayIcon | null = null;
 
@@ -125,6 +128,16 @@ export class CloseToTray {
         this.electronApp.on('before-quit', () => {
             this.quitInProgress = true;
         });
+    }
+
+    /** One close goes through, for an update install (as the close guard). */
+    allowNextClose(): void {
+        this.bypassClose = true;
+    }
+
+    /** The prepared install never started: the next close hides again. */
+    revokeAllowedClose(): void {
+        this.bypassClose = false;
     }
 
     attachToWindow(win: CloseToTrayWindow): void {
@@ -141,15 +154,13 @@ export class CloseToTray {
                 this.window = null;
             }
         });
-        // Windows shuts down, restarts or logs off: the window closes for
-        // real. Only the actual end counts, not the question before it
-        // (`query-session-end`): the user can still cancel there, Electron
-        // never says so, and the close button would then quit Aurora until
-        // its next start. Electron answers that question with a yes by
-        // itself, so Windows is not held back.
-        win.on('session-end', () => {
+        // Windows asks every top-level window before it shuts down, restarts
+        // or logs off; a hidden window that refused would hold the session.
+        const endSession = () => {
             this.sessionEnding = true;
-        });
+        };
+        win.on('query-session-end', endSession);
+        win.on('session-end', endSession);
     }
 
     /** Tray double-click and « Open Aurora ». */
@@ -200,6 +211,10 @@ export class CloseToTray {
         if (event.defaultPrevented) {
             return;
         }
+        if (this.bypassClose) {
+            this.bypassClose = false;
+            return;
+        }
         if (wasQuit || this.sessionEnding || win.isDestroyed()) {
             return;
         }
@@ -214,6 +229,29 @@ export class CloseToTray {
             win.webContents.send(WINDOW_HIDDEN_TO_TRAY);
         }
     }
+}
+
+/** A close interceptor an update install has to get past. */
+export interface CloseBypass {
+    allowNextClose(): void;
+    revokeAllowedClose(): void;
+}
+
+/**
+ * The update service's `prepareQuit` / `cancelPreparedQuit`: quitAndInstall()
+ * closes the windows itself, so every interceptor on that close lets it
+ * through — or the install would stop at the unsaved-settings dialog, or only
+ * hide the window in the notification area. Absent ones (the tray outside
+ * Windows) are skipped.
+ */
+export function preparedQuit(
+    bypasses: readonly (CloseBypass | null | undefined)[]
+): { prepareQuit(): void; cancelPreparedQuit(): void } {
+    return {
+        prepareQuit: () => bypasses.forEach((b) => b?.allowNextClose()),
+        cancelPreparedQuit: () =>
+            bypasses.forEach((b) => b?.revokeAllowedClose()),
+    };
 }
 
 /**
@@ -231,7 +269,7 @@ export function bootstrapCloseToTray(
         return null;
     }
     const closeToTray = new CloseToTray(app, {
-        createTray: () => new Tray(windowIconPath()),
+        createTray: () => new Tray(windowIconPath() ?? ''),
         buildMenu: (items) =>
             Menu.buildFromTemplate(
                 items as Electron.MenuItemConstructorOptions[]

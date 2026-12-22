@@ -5,10 +5,7 @@
 
     @if (isGroupsView()) {
         <div class="groups-loading-layout" aria-hidden="true">
-            <aside
-                class="groups-loading-nav"
-                [class.groups-loading-nav--alone]="railOnly()"
-            >
+            <aside class="groups-loading-nav">
                 <header class="groups-loading-nav__header">
                     <div class="groups-loading-nav__header-row">
                         <h2 class="groups-loading-nav__title">
@@ -38,35 +35,33 @@
                 </div>
             </aside>
 
-            @if (!railOnly()) {
-                <section class="groups-loading-content">
-                    @if (showHeader()) {
-                        <header class="groups-loading-content__header">
-                            <div class="groups-loading-content__meta">
-                                <span class="groups-loading-content__title">
-                                    <span class="grid-skeleton-line"></span>
-                                </span>
-                                <span class="groups-loading-content__subtitle">
-                                    <span class="grid-skeleton-line"></span>
-                                </span>
-                            </div>
-                            @for (slot of headerActionSlots; track slot) {
-                                <span
-                                    class="list-skeleton-star loading-header-action"
-                                ></span>
-                            }
-                        </header>
-                    }
+            <section class="groups-loading-content">
+                @if (showHeader()) {
+                    <header class="groups-loading-content__header">
+                        <div class="groups-loading-content__meta">
+                            <span class="groups-loading-content__title">
+                                <span class="grid-skeleton-line"></span>
+                            </span>
+                            <span class="groups-loading-content__subtitle">
+                                <span class="grid-skeleton-line"></span>
+                            </span>
+                        </div>
+                        @for (slot of headerActionSlots; track slot) {
+                            <span
+                                class="list-skeleton-star loading-header-action"
+                            ></span>
+                        }
+                    </header>
+                }
 
-                    <div class="groups-loading-content__list">
-                        <app-channel-list-skeleton
-                            [count]="9"
-                            [showEpg]="showEpg()"
-                            [actionCount]="2"
-                        />
-                    </div>
-                </section>
-            }
+                <div class="groups-loading-content__list">
+                    <app-channel-list-skeleton
+                        [count]="9"
+                        [showEpg]="showEpg()"
+                        [actionCount]="2"
+                    />
+                </div>
+            </section>
         </div>
     } @else {
         <div class="channels-loading-state" aria-hidden="true">

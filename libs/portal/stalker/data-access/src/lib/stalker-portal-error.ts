@@ -1,3 +1,5 @@
+import type { StalkerAuthFailureBody } from '@iptvnator/shared/interfaces';
+
 /**
  * Why a Stalker portal refused the session.
  *
@@ -49,7 +51,9 @@ export function isStalkerDeviceConflictMessage(
         return false;
     }
 
-    return DEVICE_CONFLICT_PATTERNS.some((pattern) => pattern.test(portalText));
+    return DEVICE_CONFLICT_PATTERNS.some((pattern) =>
+        pattern.test(portalText)
+    );
 }
 
 /**
@@ -75,7 +79,9 @@ export function combineStalkerPortalMessages(
         .map((part) => stripStalkerPortalMarkup(part ?? ''))
         .filter((part) => part.length > 0);
     // A duplicated msg/block_msg pair should not be echoed twice.
-    const unique = parts.filter((part, index) => parts.indexOf(part) === index);
+    const unique = parts.filter(
+        (part, index) => parts.indexOf(part) === index
+    );
     return unique.length > 0 ? unique.join(' — ') : undefined;
 }
 
@@ -87,7 +93,8 @@ export function combineStalkerPortalMessages(
 export class StalkerPortalError extends Error {
     constructor(
         readonly kind: StalkerPortalErrorKind,
-        readonly portalText?: string
+        readonly portalText?: string,
+        readonly failureBody?: StalkerAuthFailureBody
     ) {
         super(
             `Stalker portal refused the session (${kind})` +

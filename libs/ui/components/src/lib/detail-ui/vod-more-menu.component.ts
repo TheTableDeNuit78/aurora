@@ -71,9 +71,6 @@ function menuPlace(
     templateUrl: './vod-more-menu.component.html',
     styleUrl: './vod-more-menu.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    // C475 B (taken at night, 10 Dec 2026 at 09:27): with no row, the « ⋯ »
-    // is not greyed but absent — a button that does nothing is not drawn.
-    host: { '[hidden]': '!hasRows()' },
 })
 export class VodMoreMenuComponent {
     readonly sections = input.required<readonly VodMoreMenuSection[]>();
@@ -94,6 +91,7 @@ export class VodMoreMenuComponent {
     readonly sourcesTitle = input('');
     readonly matchKind = input<VodSourceMatchKind>('title-year');
     readonly autoFailoverEnabled = input(false);
+    readonly autoFailoverSupported = input(true);
     readonly playbackLive = input(false);
     readonly resumeLabel = input<string | null>(null);
 
@@ -206,7 +204,7 @@ export class VodMoreMenuComponent {
             import('../tmdb-match-dialog/tmdb-match-dialog.component'),
         ]);
         dialog.open(component.TmdbMatchDialogComponent, {
-            ...dialogSize('md'),
+            ...dialogSize('lg'),
             data,
             autoFocus: 'input',
         });

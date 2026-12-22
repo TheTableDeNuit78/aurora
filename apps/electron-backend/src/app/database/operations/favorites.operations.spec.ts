@@ -31,6 +31,7 @@ import { createDbMock } from './operations.test-helpers';
 import {
     getAllGlobalFavorites,
     getFavorites,
+    getGlobalFavorites,
     reorderGlobalFavorites,
 } from './favorites.operations';
 
@@ -70,7 +71,7 @@ describe('favorites.operations', () => {
         placeholderMock.mockClear();
     });
 
-    it('reads the global favorites of every playlist, with no lock filter', async () => {
+    it('filters live global favorites after scanning the small favorites set', async () => {
         const { db, query } = createGlobalFavoritesDbMock([
             {
                 id: 1,
@@ -84,20 +85,15 @@ describe('favorites.operations', () => {
             },
         ]);
 
-        const result = await getAllGlobalFavorites(db);
+        const result = await getGlobalFavorites(db);
 
         // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19): the
         // global read scopes no playlist and filters no lock any more, so
         // where() receives no condition at all.
         expect(whereMock).toHaveBeenCalledTimes(1);
         expect(whereMock).toHaveBeenCalledWith(undefined);
-        expect(query.limit).toHaveBeenCalledWith(500);
+        expect(query.limit).not.toHaveBeenCalled();
         expect(result).toEqual([
-            expect.objectContaining({
-                id: 1,
-                title: 'Saved Movie',
-                type: 'movie',
-            }),
             expect.objectContaining({
                 id: 2,
                 title: 'Saved Live Channel',
@@ -124,9 +120,10 @@ describe('favorites.operations', () => {
     it('selects archive metadata for global favorites', async () => {
         const { db, select } = createGlobalFavoritesDbMock([]);
 
+        await getGlobalFavorites(db);
         await getAllGlobalFavorites(db);
 
-        expect(select).toHaveBeenCalledTimes(1);
+        expect(select).toHaveBeenCalledTimes(2);
         for (const [projection] of select.mock.calls) {
             expect(projection).toEqual(
                 expect.objectContaining({

@@ -1,12 +1,26 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, Injector, inject } from '@angular/core';
+import { dialogSize } from '@iptvnator/ui/components';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import {
+    getKeyboardShortcutGroups,
+    isKeyboardShortcutHelpTrigger,
     isTypingInInput,
     isWorkspaceBackShortcut,
+    resolveZoomShortcutAction,
+    setPlayerKeyBindingsSource,
 } from '@iptvnator/portal/shared/util';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import type { PlayerKeyBindings } from '@iptvnator/shared/interfaces';
+import { WorkspacePlayerKeysSheetComponent } from './workspace-player-keys-sheet.component';
 import {
     WorkspaceBackGestureResult,
     WorkspaceBackGesturesService,
 } from '../workspace-back-gestures/workspace-back-gestures.service';
+import {
+    WorkspaceKeyboardShortcutsDialogComponent,
+    WorkspaceKeyboardShortcutsDialogData,
+} from './workspace-keyboard-shortcuts-dialog.component';
 import {
     StartupIntroStateService,
     WorkspaceModalCoverService,
@@ -14,8 +28,11 @@ import {
 
 @Injectable()
 export class WorkspaceKeyboardShortcutsService {
+    private readonly dialog = inject(MatDialog);
     private readonly destroyRef = inject(DestroyRef);
-    // Root-provided. F5 must not cut the loading screen short.
+    private readonly runtime = inject(RuntimeCapabilitiesService);
+    // Root-provided. The help key must not open a dialog over the modal phone
+    // context drawer, nor over the loading screen.
     private readonly modalCover = inject(WorkspaceModalCoverService);
     private readonly backGestures = inject(WorkspaceBackGesturesService);
     private readonly startupIntro = inject(StartupIntroStateService);
@@ -31,7 +48,23 @@ export class WorkspaceKeyboardShortcutsService {
         this.heldBackChord = null;
     };
 
+    private dialogRef: MatDialogRef<
+        WorkspaceKeyboardShortcutsDialogComponent,
+        unknown
+    > | null = null;
+    private sheetRef: MatDialogRef<
+        WorkspacePlayerKeysSheetComponent,
+        unknown
+    > | null = null;
+    /** Read when asked: the store is not needed to start the shell. */
+    private readonly injector = inject(Injector);
+
     constructor() {
+        // Every player reads the keys chosen in « Tes touches » (idea 6)
+        // here while the shell is up; IPTVnator's keys when it is not.
+        this.destroyRef.onDestroy(
+            setPlayerKeyBindingsSource(() => this.playerKeys())
+        );
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.onDocumentKeydown);
             document.addEventListener(
@@ -56,10 +89,100 @@ export class WorkspaceKeyboardShortcutsService {
         }
     }
 
-    private handleKeydown(event: KeyboardEvent): void {
-        if (!this.handleWindowFullscreenToggle(event)) {
-            this.handleReloadShortcut(event);
+    openShortcutsDialog(): void {
+        if (this.dialogRef) {
+            return;
         }
+
+        const platform = this.getShortcutPlatform();
+        const groups = () =>
+            getKeyboardShortcutGroups({
+                isMac: platform === 'mac',
+                isElectron: this.runtime.isElectron,
+                playerKeys: this.playerKeys(),
+            });
+        const dialogRef = this.dialog.open<
+            WorkspaceKeyboardShortcutsDialogComponent,
+            WorkspaceKeyboardShortcutsDialogData
+        >(WorkspaceKeyboardShortcutsDialogComponent, {
+            ...dialogSize('lg'),
+            autoFocus: 'first-tabbable',
+            data: {
+                groups: groups(),
+                // The keys change under the help while « Tes touches » is
+                // open above it.
+                liveGroups: groups,
+                chooseKeys: () => this.openPlayerKeysSheet(),
+                platformIcon:
+                    platform === 'mac' ? 'laptop_mac' : 'desktop_windows',
+                platformLabelKey:
+                    platform === 'mac'
+                        ? 'WORKSPACE.SHORTCUTS.PLATFORM.MAC'
+                        : 'WORKSPACE.SHORTCUTS.PLATFORM.OTHER',
+            },
+        });
+
+        this.dialogRef = dialogRef;
+        dialogRef
+            .afterClosed()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => {
+                this.dialogRef = null;
+            });
+    }
+
+    /**
+     * « Tes touches » (mock-up raccourcis.html, idea 6): the sheet opens over
+     * the help and the player, on a darker veil, and the help shows the new
+     * keys when it comes back.
+     */
+    openPlayerKeysSheet(): void {
+        if (this.sheetRef) {
+            return;
+        }
+
+        const sheetRef = this.dialog.open(WorkspacePlayerKeysSheetComponent, {
+            width: '900px',
+            maxWidth: 'calc(100vw - 32px)',
+            height: '700px',
+            maxHeight: 'calc(100vh - 32px)',
+            panelClass: 'player-keys-sheet-panel',
+            backdropClass: 'player-keys-sheet-backdrop',
+            autoFocus: 'first-tabbable',
+        });
+
+        this.sheetRef = sheetRef;
+        sheetRef
+            .afterClosed()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => {
+                this.sheetRef = null;
+            });
+    }
+
+    private playerKeys(): PlayerKeyBindings | undefined {
+        return this.injector.get(SettingsStore).playerKeyBindings?.();
+    }
+
+    private handleKeydown(event: KeyboardEvent): void {
+        if (
+            this.handleWindowFullscreenToggle(event) ||
+            this.handleReloadShortcut(event) ||
+            this.handleZoomShortcut(event)
+        ) {
+            return;
+        }
+
+        if (
+            isTypingInInput(event) ||
+            !isKeyboardShortcutHelpTrigger(event) ||
+            this.modalCover.covered()
+        ) {
+            return;
+        }
+
+        event.preventDefault();
+        this.openShortcutsDialog();
     }
 
     /**
@@ -147,14 +270,12 @@ export class WorkspaceKeyboardShortcutsService {
      * reload is not a start), and unsaved settings still ask first
      * (`SettingsUnloadGuardService`, on `beforeunload`). While the intro
      * plays the key is swallowed: nothing cuts it short. Under the loading
-     * screen it is swallowed too (choice C195 b, Hugo's yes on 29 Nov 2026 at
-     * 15:40; 3B-CHARGEMENT-C194C): a reload there cut the loading, and the
-     * screen keeps « Continuer sans attendre » and « Annuler » as its ways
-     * out. From any focus, as browsers do; a key
+     * screen F5 still reloads: the same page comes back with its loading
+     * (choice C195, 29 Nov 2026). From any focus, as browsers do; a key
      * another handler consumed is left alone, and without a bridge (PWA) the
      * browser keeps its own F5.
      */
-    private handleReloadShortcut(event: KeyboardEvent): void {
+    private handleReloadShortcut(event: KeyboardEvent): boolean {
         if (
             event.key !== 'F5' ||
             event.defaultPrevented ||
@@ -165,13 +286,52 @@ export class WorkspaceKeyboardShortcutsService {
             event.shiftKey ||
             !window.electron
         ) {
-            return;
+            return false;
         }
 
         event.preventDefault();
-        if (!this.startupIntro.playing() && !this.modalCover.held()) {
+        if (!this.startupIntro.playing()) {
             this.reloadPage();
         }
+        return true;
+    }
+
+    /**
+     * Cmd/Ctrl and +/−/0 zoom the app (issue #1109). Like F11 this is not
+     * gated by `isTypingInInput`: browsers zoom from any focus, and the
+     * combination is not one a text field consumes. The bridge steps the
+     * frame-bound zoom level itself, so no native menu is needed — Windows
+     * and Linux run without one. On macOS the renderer sees the key before
+     * the application menu's `zoomIn`/`zoomOut`/`resetZoom` roles do, and
+     * `preventDefault()` stops the role from stepping a second time, so one
+     * press is one step on every platform. A key another handler already
+     * consumed is left alone; without a bridge (PWA) the browser keeps its
+     * own zoom.
+     */
+    private handleZoomShortcut(event: KeyboardEvent): boolean {
+        if (event.defaultPrevented) {
+            return false;
+        }
+
+        const bridge = window.electron;
+        if (typeof bridge?.adjustZoomLevel !== 'function') {
+            return false;
+        }
+
+        const action = resolveZoomShortcutAction(event, {
+            isMac: bridge.platform === 'darwin',
+        });
+        if (!action) {
+            return false;
+        }
+
+        event.preventDefault();
+        try {
+            bridge.adjustZoomLevel(action);
+        } catch {
+            // The frame refused the write; the level on screen is unchanged.
+        }
+        return true;
     }
 
     private getShortcutPlatform(): 'mac' | 'other' {

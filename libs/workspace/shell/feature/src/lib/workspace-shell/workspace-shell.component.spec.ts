@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { filter, of, Subject } from 'rxjs';
+import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     NavigationEnd,
@@ -27,13 +28,16 @@ import {
     WorkspacePortalContext,
     WorkspaceShellContextPanel,
 } from '@iptvnator/workspace/shell/util';
-import { NetworkStatusService } from '@iptvnator/services';
+import {
+    type ServerConnectionState,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 import {
     CATALOG_SHOWCASE,
     CatalogShowcaseLayoutService,
-    SheetUnderBarService,
 } from '@iptvnator/portal/shared/util';
 import { LayoutSlideDirective } from './layout-slide.directive';
+import { TrafficLightsClearanceDirective } from './traffic-lights-clearance.directive';
 import { WorkspaceShellComponent } from './workspace-shell.component';
 import { WorkspaceBarService } from './services/workspace-bar.service';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
@@ -41,22 +45,22 @@ import { WorkspaceKeyboardShortcutsService } from '../workspace-keyboard-shortcu
 import { SHEET_SYMBOL_FACES, SHEET_SYMBOL_GLYPHS } from './warm-symbol-font';
 
 @Component({
-    selector: 'app-workspace-shell-offline-banner',
+    selector: 'app-workspace-shell-server-banner',
     template: '',
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
 })
-class MockWorkspaceShellOfflineBannerComponent {}
+class MockWorkspaceShellServerBannerComponent {}
 
 /** The single top bar: it carries the header, and nothing else projected. */
 @Component({
     selector: 'app-workspace-shell-rail',
-    template:
-        '<ng-content select="app-workspace-shell-header" /><ng-content />',
+    template: '<ng-content select="app-workspace-shell-header" /><ng-content />',
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
 })
 class MockWorkspaceShellRailComponent {
+    readonly isMacOS = input(false);
     readonly overContent = input(false);
     readonly overShowcase = input(false);
     readonly tabs = input<unknown[]>([]);
@@ -64,9 +68,8 @@ class MockWorkspaceShellRailComponent {
     readonly moreLinks = input<unknown[]>([]);
     readonly downloadsCount = input(0);
     readonly isSettingsRoute = input(false);
-    readonly hasPageBack = input(false);
-    readonly pageTitled = input(false);
     readonly tabSelected = output<string>();
+    readonly shortcutsRequested = output<void>();
 
     closeMore = jest.fn();
 }
@@ -82,25 +85,26 @@ class MockWorkspaceShellHeaderComponent {
     readonly searchQuery = input('');
     readonly canUseSearch = input(false);
     readonly searchPlaceholder = input('');
+    readonly searchScopeLabel = input('');
     readonly searchStatusLabel = input('');
+    readonly canClearCategoryScope = input(false);
     readonly headerShortcut = input<unknown>(null);
     readonly hasNoPlaylists = input(false);
     readonly isSettingsRoute = input(false);
     readonly searchOwnedByPage = input(false);
-    readonly phoneTitle = input<string | null>(null);
-    readonly phoneAction = input<unknown>(null);
-    readonly searchOpensPage = input(false);
-    readonly phoneSearchScreen = input(false);
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
+    readonly contextDrawerToggleAriaKey = input('');
+    readonly contextDrawerTooltipKey = input('');
     readonly headerSidebarToggle = input<unknown>(null);
     readonly backRequested = output<void>();
     readonly searchChanged = output<string>();
     readonly searchSubmitted = output<string>();
-    readonly searchPageRequested = output<void>();
+    readonly commandPaletteRequested = output<void>();
     readonly headerShortcutRequested = output<void>();
     readonly headerSidebarToggleRequested = output<void>();
     readonly contextDrawerToggleRequested = output<void>();
+    readonly clearCategoryScopeRequested = output<void>();
 
     focusSearchInput = jest.fn();
     containsSearchInput = jest.fn(() => false);
@@ -117,12 +121,10 @@ class MockWorkspaceShellContextSidebarComponent {
     readonly variant = input<WorkspaceShellContextPanel>('none');
     readonly context = input<WorkspacePortalContext | null>(null);
     readonly section = input<string | null>(null);
+    readonly hasPlaylists = input(false);
     readonly showcase = input(false);
 }
 
-// Tripwire: the real shell no longer renders the MPV/VLC dock. This stand-in
-// stays in its imports, so a template that brings the footer back renders it
-// and "never shows an MPV/VLC footer" falls.
 @Component({
     selector: 'app-external-playback-dock',
     template: '',
@@ -131,6 +133,8 @@ class MockWorkspaceShellContextSidebarComponent {
 })
 class MockExternalPlaybackDockComponent {
     readonly session = input<unknown>(null);
+    readonly closeClicked = output<void>();
+    readonly dismissClicked = output<void>();
 }
 
 @Component({
@@ -160,17 +164,8 @@ class MockPlaylistDropZoneDirective {
 })
 class MockWorkspaceShellImportOverlayComponent {}
 
-/** The phone's bottom bar, laid only when the phone is held upright. */
-@Component({
-    selector: 'app-workspace-shell-bottom-bar',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockWorkspaceShellBottomBarComponent {
-    readonly tabs = input<unknown[]>([]);
-    readonly activeTab = input<string | null>(null);
-    readonly tabSelected = output<string>();
+class MockWorkspaceKeyboardShortcutsService {
+    openShortcutsDialog = jest.fn();
 }
 
 class MockWorkspaceBarService {
@@ -178,27 +173,26 @@ class MockWorkspaceBarService {
     readonly activeTab = signal(null);
     readonly moreLinks = signal([]);
     readonly pageBack = signal<unknown>(null);
-    readonly phoneTitle = signal<string | null>(null);
-    readonly phoneAction = signal<unknown>(null);
-    readonly phoneSearchScreen = signal(false);
-    runPhoneParentBack = jest.fn((): boolean => false);
     open = jest.fn();
 }
 
 class MockWorkspaceShellFacade {
     goBack = jest.fn();
     readonly currentSection = signal<string | null>(null);
+    readonly currentRoute = signal<{ kind: string }>({ kind: 'dashboard' });
     readonly isSettingsRoute = signal(false);
     readonly isDashboardRoute = signal(false);
+    readonly playlistTitle = signal('Playlist A');
+    readonly playlistSubtitle = signal('Subtitle');
     readonly searchQuery = signal('');
-    readonly searchCapability = signal<{ advancedRouteTarget: unknown }>({
-        advancedRouteTarget: null,
-    });
     readonly canUseSearch = signal(true);
     readonly searchPlaceholder = signal(
         'WORKSPACE.SHELL.SEARCH_PLAYLIST_PLACEHOLDER'
     );
+    readonly searchScopeLabel = signal('Movies / All Items');
     readonly searchStatusLabel = signal('');
+    readonly canClearCategoryScope = signal(false);
+    clearCategoryScope = jest.fn();
     readonly headerShortcut = signal(null);
     readonly hasNoPlaylists = signal(false);
     readonly activeDownloadsCount = signal(3);
@@ -206,13 +200,16 @@ class MockWorkspaceShellFacade {
     toggleLiveSidebar = jest.fn();
     readonly showContextPanel = signal(true);
     readonly hasContextPanelContent = signal(true);
-    readonly contextPanel = signal<WorkspaceShellContextPanel>('category');
+    readonly contextDrawerLabelKeys = signal({
+        aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOGGLE',
+        tooltip: 'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOOLTIP',
+    });
+    readonly contextPanel = signal<WorkspaceShellContextPanel>('settings');
     readonly currentContext = signal<WorkspacePortalContext | null>(null);
-    // Tripwires: what the old footer read, set as if MPV played with its
-    // footer on. The shell reads neither any more.
     readonly showExternalPlaybackBar = signal(true);
     readonly externalPlaybackSession = signal({ id: 'session-1' });
     readonly showXtreamImportOverlay = signal(false);
+    readonly isMacOS = true;
     readonly isElectron = true;
     readonly canRefreshPlaylist = signal(true);
     readonly isRefreshingPlaylist = signal(false);
@@ -220,27 +217,31 @@ class MockWorkspaceShellFacade {
 
     onSearchInput = jest.fn();
     onSearchEnter = jest.fn();
+    openCommandPalette = jest.fn();
     openAddPlaylistDialog = jest.fn();
     runHeaderShortcut = jest.fn();
+    openAccountInfoFor = jest.fn();
+    closeActiveExternalSession = jest.fn();
+    dismissActiveExternalSession = jest.fn();
+    openActiveExternalSessionTarget = jest.fn();
 }
 
-/** 4-29: the device's network, as NetworkStatusService reads it. */
-const networkOnline = signal(true);
+const serverState = signal<ServerConnectionState>('inactive');
 
 async function renderShell(
     facade: MockWorkspaceShellFacade,
     bar = new MockWorkspaceBarService(),
     extraProviders: Provider[] = []
 ): Promise<ComponentFixture<WorkspaceShellComponent>> {
-    networkOnline.set(true);
+    serverState.set('inactive');
     await TestBed.configureTestingModule({
         imports: [WorkspaceShellComponent],
         providers: [
             ...extraProviders,
             provideRouter([]),
             {
-                provide: NetworkStatusService,
-                useValue: { online: networkOnline },
+                provide: ServerStorageStatusService,
+                useValue: { state: serverState },
             },
             {
                 provide: TranslateService,
@@ -270,8 +271,8 @@ async function renderShell(
                     MockWorkspaceShellHeaderComponent,
                     MockWorkspaceShellImportOverlayComponent,
                     MockWorkspaceShellRailComponent,
-                    MockWorkspaceShellOfflineBannerComponent,
-                    MockWorkspaceShellBottomBarComponent,
+                    MockWorkspaceShellServerBannerComponent,
+                    TrafficLightsClearanceDirective,
                     LayoutSlideDirective,
                 ],
                 providers: [
@@ -279,7 +280,13 @@ async function renderShell(
                     { provide: WorkspaceBarService, useValue: bar },
                     {
                         provide: WorkspaceKeyboardShortcutsService,
-                        useValue: {},
+                        useClass: MockWorkspaceKeyboardShortcutsService,
+                    },
+                    {
+                        provide: EmbeddedMpvOverlayVisibilityService,
+                        useValue: {
+                            acquireExternalModalSurface: () => () => undefined,
+                        },
                     },
                     // The drawer is root-provided, as in the app: the shell
                     // and `WorkspaceModalCoverService` read the same one.
@@ -319,66 +326,14 @@ describe('WorkspaceShellComponent', () => {
         const header = child(fixture, MockWorkspaceShellHeaderComponent);
         expect(header.searchOwnedByPage()).toBe(false);
 
+        facade.currentRoute.set({ kind: 'unknown' });
+        fixture.detectChanges();
+        expect(header.searchOwnedByPage()).toBe(false);
+
+        facade.currentRoute.set({ kind: 'settings' });
         facade.isSettingsRoute.set(true);
         fixture.detectChanges();
         expect(header.searchOwnedByPage()).toBe(true);
-    });
-
-    // T-ENTETE, 2nd step (Hugo, 7 Dec 2026 at 19:53, #2170): a phone's titled
-    // screen heads the bar with Back and its name; Back leads to its parent
-    // when no history is behind it. A drawer keeps its button (Comptes with
-    // M3U lists only).
-    it("hands a phone's titled screen its name, keeps its drawer's button, and runs its parent Back first", async () => {
-        const facade = new MockWorkspaceShellFacade();
-        const bar = new MockWorkspaceBarService();
-        const fixture = await renderShell(facade, bar);
-        const header = child(fixture, MockWorkspaceShellHeaderComponent);
-        const rail = child(fixture, MockWorkspaceShellRailComponent);
-        expect(header.phoneTitle()).toBeNull();
-        expect(rail.pageTitled()).toBe(false);
-        expect(header.showContextDrawerToggle()).toBe(true);
-
-        header.backRequested.emit();
-        expect(bar.runPhoneParentBack).toHaveBeenCalledTimes(1);
-        expect(facade.goBack).toHaveBeenCalledTimes(1);
-
-        bar.phoneTitle.set('Favoris');
-        bar.runPhoneParentBack.mockReturnValue(true);
-        fixture.detectChanges();
-        expect(header.phoneTitle()).toBe('Favoris');
-        expect(rail.pageTitled()).toBe(true);
-        expect(header.showContextDrawerToggle()).toBe(true);
-
-        header.backRequested.emit();
-        expect(bar.runPhoneParentBack).toHaveBeenCalledTimes(2);
-        expect(facade.goBack).toHaveBeenCalledTimes(1);
-    });
-
-    // 3R-TEL-LOUPE-DROITE: the phone's magnifier opens the account's search
-    // page (what Enter opens) when it has one; on that page the bar drops its
-    // round buttons for the open field, like a titled screen.
-    it("wires the phone's magnifier to the account's search page", async () => {
-        const facade = new MockWorkspaceShellFacade();
-        const bar = new MockWorkspaceBarService();
-        const fixture = await renderShell(facade, bar);
-        const header = child(fixture, MockWorkspaceShellHeaderComponent);
-        const rail = child(fixture, MockWorkspaceShellRailComponent);
-        expect(header.searchOpensPage()).toBe(false);
-        expect(header.phoneSearchScreen()).toBe(false);
-        expect(rail.pageTitled()).toBe(false);
-
-        facade.searchCapability.set({
-            advancedRouteTarget: ['/workspace', 'xtreams', 'p1', 'search'],
-        });
-        bar.phoneSearchScreen.set(true);
-        fixture.detectChanges();
-        expect(header.searchOpensPage()).toBe(true);
-        expect(header.phoneSearchScreen()).toBe(true);
-        expect(rail.pageTitled()).toBe(true);
-
-        header.searchPageRequested.emit();
-        expect(facade.onSearchEnter).toHaveBeenCalledTimes(1);
-        expect(facade.onSearchEnter).toHaveBeenCalledWith('');
     });
 
     it("warms Films' showcase once the first page has rendered", async () => {
@@ -396,14 +351,7 @@ describe('WorkspaceShellComponent', () => {
 
     // H26 4-6: the sheets' « ★ » is laid out ahead, so the first sheet after
     // a start does not wait for its system font in its first layout.
-    // 3O-MELANGE: the shells of the cases that navigate without waiting are
-    // gone, but their warm-up still lays the symbol out a second later: run
-    // just before this case, theirs landed in its real one-second wait (3
-    // instead of 1). This shell's clock is fake from its start, so only it
-    // moves, and only when the case moves it; the real timers left behind
-    // fire after the case.
     it("lays the sheets' symbol out once the first page has rendered", async () => {
-        jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] });
         const append = jest.spyOn(document.body, 'appendChild');
         const warmed = () =>
             append.mock.calls.filter(
@@ -413,21 +361,15 @@ describe('WorkspaceShellComponent', () => {
             ).length;
         try {
             await renderShell(new MockWorkspaceShellFacade());
-            jest.advanceTimersByTime(1100);
             expect(warmed()).toBe(0);
 
             await TestBed.inject(Router).navigateByUrl('/');
             expect(warmed()).toBe(0);
-            jest.advanceTimersByTime(999);
-            expect(warmed()).toBe(0);
-            jest.advanceTimersByTime(101);
-            expect(warmed()).toBe(1);
+            await new Promise((resolve) => setTimeout(resolve, 1100));
 
-            jest.advanceTimersByTime(10_000);
             expect(warmed()).toBe(1);
         } finally {
             append.mockRestore();
-            jest.useRealTimers();
         }
     });
     // Back from a detail puts the home page where it was (Hugo, 18 Nov 2026
@@ -449,9 +391,8 @@ describe('WorkspaceShellComponent', () => {
         }
     });
 
-    // T7a F4: Films' toolbar "Refresh" refreshes the playlist, lent by the
-    // shell while it lives (the palette's « Refresh playlist » left with it:
-    // 3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+    // T7a F4: Films' toolbar "Refresh" is the command palette's "Refresh
+    // playlist", lent by the shell while it lives.
     it("lends Films' toolbar the playlist refresh while it lives", async () => {
         const facade = new MockWorkspaceShellFacade();
         const fixture = await renderShell(facade);
@@ -481,24 +422,46 @@ describe('WorkspaceShellComponent', () => {
         expect(
             child(fixture, MockWorkspaceShellRailComponent).downloadsCount()
         ).toBe(3);
+        // macOS: the bar reads the traffic-light clearance.
+        expect(
+            (
+                fixture.nativeElement.querySelector(
+                    '.workspace-shell'
+                ) as HTMLElement
+            ).style.getPropertyValue('--traffic-lights-clear-x')
+        ).toMatch(/px$/);
         expect(
             fixture.nativeElement.querySelector(
                 'app-workspace-shell-context-sidebar'
             )
         ).not.toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('app-external-playback-dock')
+        ).not.toBeNull();
+        child(fixture, MockExternalPlaybackDockComponent).dismissClicked.emit();
+        expect(facade.dismissActiveExternalSession).toHaveBeenCalledTimes(1);
     });
 
-    // MPV and VLC are gone from the app: the shell has no now-playing footer
-    // any more, even with the old setting on and a session reported (the
-    // stand-in facade's tripwires).
-    it('never shows an MPV/VLC now-playing footer', async () => {
-        const fixture = await renderShell(new MockWorkspaceShellFacade());
-        expect(
-            fixture.nativeElement.querySelector('footer.workspace-now-playing')
-        ).toBeNull();
+    // Point D of task 17 (Hugo, 17 Nov 2026 at 14:31): the footer setting
+    // off, no now-playing footer even with a session playing; back on, it
+    // returns.
+    it('drops the now-playing footer while its setting is off', async () => {
+        const facade = new MockWorkspaceShellFacade();
+        const fixture = await renderShell(facade);
+        const footer = () =>
+            fixture.nativeElement.querySelector('footer.workspace-now-playing');
+        expect(footer()).not.toBeNull();
+
+        facade.showExternalPlaybackBar.set(false);
+        fixture.detectChanges();
+        expect(footer()).toBeNull();
         expect(
             fixture.nativeElement.querySelector('app-external-playback-dock')
         ).toBeNull();
+
+        facade.showExternalPlaybackBar.set(true);
+        fixture.detectChanges();
+        expect(footer()).not.toBeNull();
     });
 
     it('opens a bar tab through the bar service', async () => {
@@ -555,12 +518,17 @@ describe('WorkspaceShellComponent', () => {
         const overlay = TestBed.inject(WorkspaceBarOverlayService);
         const showcase = {};
 
+        // The window's buttons, outside the shell, read it on <body>.
+        const windowButtonsWhite = () =>
+            document.body.classList.contains('bar-over-showcase');
+
         // Another page: nothing runs under the bar.
         overlay.setShowcaseUnderBar(showcase, true);
         fixture.detectChanges();
         expect(shell().classList).not.toContain('content-under-bar');
         expect(rail.overContent()).toBe(false);
         expect(rail.overShowcase()).toBe(false);
+        expect(windowButtonsWhite()).toBe(false);
 
         // The home page, its showcase under the bar.
         facade.isDashboardRoute.set(true);
@@ -568,254 +536,35 @@ describe('WorkspaceShellComponent', () => {
         expect(shell().classList).toContain('content-under-bar');
         expect(rail.overContent()).toBe(true);
         expect(rail.overShowcase()).toBe(true);
+        expect(windowButtonsWhite()).toBe(true);
 
         // Scrolled: the rows pass under it, its background comes back.
         overlay.setShowcaseUnderBar(showcase, false);
         fixture.detectChanges();
         expect(rail.overContent()).toBe(true);
         expect(rail.overShowcase()).toBe(false);
+        expect(windowButtonsWhite()).toBe(false);
 
-        // Beside a context panel, or under the network's offline banner
-        // (4-29), the page starts under the bar as elsewhere.
+        // Back over the showcase, then the shell goes: <body> is left clean.
+        overlay.setShowcaseUnderBar(showcase, true);
+        fixture.detectChanges();
+        expect(windowButtonsWhite()).toBe(true);
+        overlay.setShowcaseUnderBar(showcase, false);
+        fixture.detectChanges();
+
+        // Beside a context panel, or under the server's offline banner, the
+        // page starts under the bar as elsewhere.
         overlay.setShowcaseUnderBar(showcase, true);
         facade.showContextPanel.set(true);
         fixture.detectChanges();
         expect(shell().classList).not.toContain('content-under-bar');
         expect(rail.overShowcase()).toBe(false);
         facade.showContextPanel.set(false);
-        networkOnline.set(false);
+        serverState.set('offline');
         fixture.detectChanges();
         expect(shell().classList).not.toContain('content-under-bar');
         expect(rail.overShowcase()).toBe(false);
-        networkOnline.set(true);
-        fixture.detectChanges();
-        expect(shell().classList).toContain('content-under-bar');
         overlay.setShowcaseUnderBar(showcase, false);
-    });
-
-    // C263 a (Hugo, 1 Dec 2026 at 03:31, the band around « Retour »): the
-    // sheet asks, the shell runs it under the bar and its Back pill.
-    it('runs a sheet under the bar, the bar clear over its image (C263 a)', async () => {
-        const facade = new MockWorkspaceShellFacade();
-        facade.showContextPanel.set(false);
-        const fixture = await renderShell(facade);
-        const shell = (): HTMLElement =>
-            fixture.nativeElement.querySelector('.workspace-shell');
-        const rail = child(fixture, MockWorkspaceShellRailComponent);
-        const sheets = TestBed.inject(SheetUnderBarService);
-        const saved = {
-            matchMedia: window.matchMedia,
-            observer: window.IntersectionObserver,
-        };
-        let report: IntersectionObserverCallback = () => undefined;
-        const define = (name: string, value: unknown) =>
-            Object.defineProperty(window, name, {
-                configurable: true,
-                writable: true,
-                value,
-            });
-        define('matchMedia', () => ({
-            matches: true,
-            addEventListener: () => undefined,
-            removeEventListener: () => undefined,
-        }));
-        define(
-            'IntersectionObserver',
-            class {
-                constructor(callback: IntersectionObserverCallback) {
-                    report = callback;
-                }
-                observe = () => undefined;
-                disconnect = () => undefined;
-            }
-        );
-        const imageLeft = (left: boolean) => {
-            report(
-                [{ isIntersecting: left }] as IntersectionObserverEntry[],
-                {} as IntersectionObserver
-            );
-            fixture.detectChanges();
-        };
-        try {
-            // No sheet: nothing runs under the bar.
-            fixture.detectChanges();
-            expect(shell().classList).not.toContain('sheet-under-bar');
-            expect(rail.overContent()).toBe(false);
-
-            // A sheet opens: under the bar, its image under it.
-            const stop = sheets.watch({}, document.createElement('div'));
-            imageLeft(true);
-            expect(shell().classList).toContain('sheet-under-bar');
-            expect(shell().classList).not.toContain('content-under-bar');
-            expect(rail.overContent()).toBe(true);
-            expect(rail.overShowcase()).toBe(true);
-
-            // Scrolled past its image: the bar's background comes back.
-            imageLeft(false);
-            expect(rail.overContent()).toBe(true);
-            expect(rail.overShowcase()).toBe(false);
-            imageLeft(true);
-
-            // Beside a context panel, under the offline banner, or on the
-            // home page (which keeps the bar clear itself): as before.
-            facade.showContextPanel.set(true);
-            fixture.detectChanges();
-            expect(shell().classList).not.toContain('sheet-under-bar');
-            expect(rail.overShowcase()).toBe(false);
-            facade.showContextPanel.set(false);
-            networkOnline.set(false);
-            fixture.detectChanges();
-            expect(shell().classList).not.toContain('sheet-under-bar');
-            networkOnline.set(true);
-            facade.isDashboardRoute.set(true);
-            fixture.detectChanges();
-            expect(shell().classList).not.toContain('sheet-under-bar');
-            expect(shell().classList).toContain('content-under-bar');
-            facade.isDashboardRoute.set(false);
-
-            // The sheet leaves: the page below the bar again.
-            stop();
-            fixture.detectChanges();
-            expect(shell().classList).not.toContain('sheet-under-bar');
-            expect(rail.overContent()).toBe(false);
-            expect(rail.overShowcase()).toBe(false);
-        } finally {
-            define('matchMedia', saved.matchMedia);
-            define('IntersectionObserver', saved.observer);
-        }
-    });
-
-    // Hugo, 8 Dec 2026 at 01:33 and 01:38 (« 1a »): on a phone held upright
-    // the bar is clear while the page sits at its top, veiled once a page
-    // scroller leaves it, and clear again on the next page.
-    it('veils the bar on a phone only once the page scrolls (« 1a »)', async () => {
-        const saved = window.matchMedia;
-        const define = (target: object, name: string, value: unknown) =>
-            Object.defineProperty(target, name, {
-                configurable: true,
-                writable: true,
-                value,
-            });
-        define(window, 'matchMedia', () => ({
-            matches: true,
-            addEventListener: () => undefined,
-            removeEventListener: () => undefined,
-        }));
-        try {
-            const facade = new MockWorkspaceShellFacade();
-            facade.isDashboardRoute.set(true);
-            facade.showContextPanel.set(false);
-            const fixture = await renderShell(facade);
-            const rail = child(fixture, MockWorkspaceShellRailComponent);
-            // The home page at its top: clear (the PC's bar is veiled there).
-            expect(rail.overContent()).toBe(false);
-
-            const scroller = document.createElement('div');
-            fixture.nativeElement
-                .querySelector('.workspace-content')
-                .appendChild(scroller);
-            define(scroller, 'scrollHeight', 1000);
-            define(scroller, 'clientHeight', 500);
-            const scrollTo = (top: number) => {
-                define(scroller, 'scrollTop', top);
-                scroller.dispatchEvent(new Event('scroll'));
-                fixture.detectChanges();
-            };
-            scrollTo(200);
-            expect(rail.overContent()).toBe(true);
-            scrollTo(0);
-            expect(rail.overContent()).toBe(false);
-
-            // Scrolled, then left: the next page starts clear.
-            scrollTo(200);
-            await TestBed.inject(Router).navigateByUrl('/');
-            fixture.detectChanges();
-            expect(rail.overContent()).toBe(false);
-        } finally {
-            define(window, 'matchMedia', saved);
-        }
-    });
-
-    // Hugo, 1 Dec 2026 at 14:13 (« Direct il y a encore un bloc noir »):
-    // Direct runs under the bar as Films does, but nothing ever passes under
-    // it there — its page never scrolls, only its grid and its column, each
-    // in its own box below its header (T12 D3). The bar rests there, as on
-    // the pages below it (C263 a); over Films, whose page scrolls under it,
-    // it keeps its own background.
-    it('rests the bar over Direct, where nothing passes under it, not over Films', async () => {
-        const facade = new MockWorkspaceShellFacade();
-        const fixture = await renderShell(facade);
-        const shell = (): HTMLElement =>
-            fixture.nativeElement.querySelector('.workspace-shell');
-        const rail = child(fixture, MockWorkspaceShellRailComponent);
-        const layout = TestBed.inject(CatalogShowcaseLayoutService);
-
-        // Direct: laid out under the bar, its column under its header, and
-        // the bar at rest — no background of its own in Aurora.
-        layout.active.set(true);
-        layout.fixedLead.set(true);
-        layout.leadHeight.set(180);
-        fixture.detectChanges();
-        expect(shell().classList).toContain('catalog-showcase');
-        expect(shell().classList).toContain('catalog-showcase--fixed');
-        expect(rail.overContent()).toBe(false);
-        expect(rail.overShowcase()).toBe(false);
-
-        // Films: its page scrolls under the bar, which keeps its background
-        // and blur over it, as before.
-        layout.fixedLead.set(false);
-        fixture.detectChanges();
-        expect(shell().classList).not.toContain('catalog-showcase--fixed');
-        expect(rail.overContent()).toBe(true);
-
-        // Back on Direct: at rest again; the page left, still at rest.
-        layout.fixedLead.set(true);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(false);
-        layout.active.set(false);
-        layout.fixedLead.set(false);
-        fixture.detectChanges();
-        expect(shell().classList).not.toContain('catalog-showcase');
-        expect(rail.overContent()).toBe(false);
-    });
-
-    // C276 a (Hugo, 1 Dec 2026 at 17:49, « 276 A »): Films during a search
-    // has no showcase at its top, its title 20px under the bar — the bar
-    // rests until the title goes under it, then takes its background back.
-    it('rests the bar over Films while its top is clear of it, not once the page scrolls under (C276 a)', async () => {
-        const facade = new MockWorkspaceShellFacade();
-        const fixture = await renderShell(facade);
-        const rail = child(fixture, MockWorkspaceShellRailComponent);
-        const layout = TestBed.inject(CatalogShowcaseLayoutService);
-        const films = {};
-        const series = {};
-
-        layout.active.set(true);
-        layout.leadHeight.set(120);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(true);
-
-        layout.setTopClear(films, true);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(false);
-        expect(rail.overShowcase()).toBe(false);
-
-        // Scrolled: the title under the bar, its background and blur back.
-        layout.setTopClear(films, false);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(true);
-
-        // Films left for Series, both reporting a moment: one leaving never
-        // darkens the bar over the other.
-        layout.setTopClear(films, true);
-        layout.setTopClear(series, true);
-        layout.setTopClear(films, false);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(false);
-        layout.setTopClear(series, false);
-        layout.active.set(false);
-        fixture.detectChanges();
-        expect(rail.overContent()).toBe(false);
     });
 
     // The old Aurora's Films (Hugo, 17 Nov 2026 at 13:22: "films on garde
@@ -864,12 +613,12 @@ describe('WorkspaceShellComponent', () => {
         layout.fixedLead.set(false);
         fixture.detectChanges();
 
-        // Under the offline banner, the page starts under the bar.
-        networkOnline.set(false);
+        // Under the server's offline banner, the page starts under the bar.
+        serverState.set('offline');
         fixture.detectChanges();
         expect(shell().classList).not.toContain('catalog-showcase');
         expect(rail.overShowcase()).toBe(false);
-        networkOnline.set(true);
+        serverState.set('inactive');
 
         // The page left: the shell is IPTVnator's again.
         layout.active.set(false);
@@ -880,46 +629,6 @@ describe('WorkspaceShellComponent', () => {
             ''
         );
         overlay.setShowcaseUnderBar(showcase, false);
-    });
-
-    // 3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4: on an app start that
-    // reopens Films, the column stood at the top, over the showcase fading
-    // in, until the next detection. The shell lends its element: the page's
-    // measure moves the column at once, in the frame it is taken.
-    it("moves Films' column in the frame of the page's measure, before any detection", async () => {
-        const facade = new MockWorkspaceShellFacade();
-        const fixture = await renderShell(facade);
-        const shell = (): HTMLElement =>
-            fixture.nativeElement.querySelector('.workspace-shell');
-        const lead = (element: HTMLElement): string =>
-            element.style.getPropertyValue('--catalog-lead-height');
-        const layout = TestBed.inject(CatalogShowcaseLayoutService);
-
-        layout.active.set(true);
-        facade.showContextPanel.set(true);
-        fixture.detectChanges();
-        expect(shell().classList).toContain('catalog-showcase');
-        expect(lead(shell())).toBe('0px');
-
-        // No detection between the measure and the read.
-        layout.measureLead(500);
-        expect(lead(shell())).toBe('500px');
-        layout.measureLead(386);
-        expect(lead(shell())).toBe('386px');
-
-        // The detection that follows agrees; leaving the layout removes it.
-        fixture.detectChanges();
-        expect(lead(shell())).toBe('386px');
-        layout.active.set(false);
-        fixture.detectChanges();
-        expect(lead(shell())).toBe('');
-
-        // The shell gone, its element is handed back.
-        const element = shell();
-        fixture.destroy();
-        layout.measureLead(320);
-        expect(lead(element)).toBe('');
-        expect(layout.leadHeight()).toBe(320);
     });
 
     // workspace-route-swap.e2e.ts (red since 17 Nov 2026, 2a9c1e6ea): the
@@ -979,6 +688,21 @@ describe('WorkspaceShellComponent', () => {
                 'app-workspace-shell-import-overlay'
             )
         ).not.toBeNull();
+    });
+
+    it('opens keyboard shortcuts when the bar requests them', async () => {
+        const facade = new MockWorkspaceShellFacade();
+        const fixture = await renderShell(facade);
+        const shortcutsService = fixture.debugElement.injector.get(
+            WorkspaceKeyboardShortcutsService
+        ) as unknown as MockWorkspaceKeyboardShortcutsService;
+
+        child(
+            fixture,
+            MockWorkspaceShellRailComponent
+        ).shortcutsRequested.emit();
+
+        expect(shortcutsService.openShortcutsDialog).toHaveBeenCalledTimes(1);
     });
 
     // Hugo, 29 Nov 2026 at 20:42 (C215 a): the global search left for good;
@@ -1080,7 +804,7 @@ describe('WorkspaceShellComponent', () => {
         expect(sidebar().getAttribute('role')).toBe('dialog');
         expect(sidebar().getAttribute('aria-modal')).toBe('true');
         expect(sidebar().getAttribute('aria-label')).toBe(
-            'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOOLTIP'
+            'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOOLTIP'
         );
         // The open drawer is modal: everything behind the backdrop leaves
         // the focus order and the accessibility tree via `inert` — the
@@ -1206,62 +930,6 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
         expect(scss).toMatch(
             /@keyframes catalog-column-rise \{\s*from \{\s*translate: 0 var\(--catalog-lift\);\s*\}\s*to \{\s*translate: 0 0;/
         );
-    });
-
-    // C263 a: a sheet from the window's top on wide windows, the bar and its
-    // Back pill kept clear by the sheet itself (`--workspace-sheet-top`).
-    it('runs a sheet from the window’s top, the bar and the Back pill left to it', () => {
-        // A wide window or a phone held upright (`SHEET_UNDER_BAR_MEDIA`,
-        // 3R-TEL-ENTETE-2-F5), never a narrow window with a mouse.
-        const sheet =
-            /@media \(min-width: 641px\),\s*\(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.workspace-shell\.sheet-under-bar \{([\s\S]*?)\n\}/.exec(
-                scss
-            )?.[1] ?? '';
-
-        expect(sheet).toMatch(
-            /\.workspace-body \{\s*grid-row: 1 \/ 3;\s*&\.has-back \{\s*padding-top: 0;/
-        );
-        expect(sheet).toMatch(
-            /\.workspace-content-frame \{\s*--workspace-content-radius: 0px;/
-        );
-        expect(sheet).toMatch(
-            /\.workspace-content \{\s*--workspace-sheet-top: var\(--workspace-bar-band\);/
-        );
-        expect(sheet).toMatch(
-            /\.workspace-body\.has-back \.workspace-content \{\s*--workspace-sheet-top: calc\(\s*var\(--workspace-bar-band\) \+ var\(--workspace-back-band\)\s*\);/
-        );
-        // One measure for the pill's band, where it pushes the page down too.
-        expect(scss).toMatch(/--workspace-back-band: 38px;/);
-        expect(scss).toMatch(
-            /&\.has-back \{\s*padding-top: var\(--workspace-back-band\);/
-        );
-    });
-
-    // 3R-TEL-ENTETE-2-F5: on a phone held upright, the sheet keeps the
-    // phone's one-line bar clear — its own height, Back inside it.
-    it('keeps the phone’s bar clear on a sheet, the bar’s own height, no Back band', () => {
-        const phone =
-            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.workspace-shell\.sheet-under-bar \.workspace-content,\s*\.workspace-shell\.sheet-under-bar\s+\.workspace-body\.has-back\s+\.workspace-content \{\s*--workspace-sheet-top: (\d+px);\s*\}\s*\}/.exec(
-                scss
-            );
-        expect(phone?.[1]).toBe('56px');
-        // After the wide windows' block, which it overrides on a phone.
-        expect(scss.indexOf(phone?.[0] ?? '-')).toBeGreaterThan(
-            scss.indexOf('.workspace-shell.sheet-under-bar {')
-        );
-        // The bar's own height on that phone (its rail's phone block).
-        const rail = readFileSync(
-            resolve(
-                __dirname,
-                'components/workspace-shell-rail/workspace-shell-rail.component.scss'
-            ),
-            'utf8'
-        );
-        const railPhone =
-            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: (\d+px);/.exec(
-                rail
-            );
-        expect(railPhone?.[1]).toBe(phone?.[1]);
     });
 
     // The old Direct (T12 D3, direct.md « Fixe / défile »): the page never

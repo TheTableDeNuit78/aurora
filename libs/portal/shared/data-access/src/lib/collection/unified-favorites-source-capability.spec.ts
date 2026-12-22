@@ -26,33 +26,25 @@ const item = (
     favoriteId,
     catalogStatus: 'missing',
 });
-describe('Xtream favorite storage, on the PC and on the phone', () => {
+describe('source-scoped Xtream favorite storage after opt-out', () => {
     const original = window.electron;
     let remove: jest.Mock;
     let reorder: jest.Mock;
-    let saveState: jest.Mock;
-    let phoneRemove: jest.Mock;
+    let portableRemove: jest.Mock;
+    let portable: jest.Mock;
     let getFavorites: jest.Mock;
-    let savedFavorites: jest.Mock;
     let select: jest.Mock;
     let capabilities: {
-        supportsAppStateStorage?: boolean;
         supportsPortalActivityStorage: boolean;
         supportsXtreamSqliteDataSource: boolean;
     };
     let service: UnifiedFavoritesDataService;
-    /** No SQLite, and the favorites shared with the PC. */
-    const onThePhone = () => {
-        capabilities.supportsPortalActivityStorage = false;
-        capabilities.supportsXtreamSqliteDataSource = false;
-    };
     beforeEach(() => {
         remove = jest.fn(async () => undefined);
         reorder = jest.fn(async () => ({ success: true }));
-        saveState = jest.fn(async () => ({ success: true }));
-        phoneRemove = jest.fn(async () => undefined);
+        portableRemove = jest.fn(async () => undefined);
+        portable = jest.fn(async (id: string) => id === 'synthetic-known');
         getFavorites = jest.fn(async () => []);
-        savedFavorites = jest.fn(async () => []);
         select = jest.fn(() => of([]));
         capabilities = {
             supportsPortalActivityStorage: true,
@@ -64,7 +56,6 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
             value: {
                 dbRemoveFavorite: remove,
                 dbReorderGlobalFavorites: reorder,
-                dbSetAppState: saveState,
             },
         });
         TestBed.configureTestingModule({
@@ -72,10 +63,7 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
                 UnifiedFavoritesDataService,
                 {
                     provide: FAVORITES_PLAYLIST_BRIDGE,
-                    useValue: {
-                        active: () =>
-                            !capabilities.supportsPortalActivityStorage,
-                    },
+                    useValue: { active: () => true },
                 },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -83,13 +71,7 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
                 },
                 { provide: Store, useValue: { select } },
                 { provide: PlaylistsService, useValue: {} },
-                {
-                    provide: DatabaseService,
-                    useValue: {
-                        getAllGlobalFavorites: savedFavorites,
-                        getFavorites: savedFavorites,
-                    },
-                },
+                { provide: DatabaseService, useValue: {} },
                 {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
@@ -97,8 +79,9 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
                 {
                     provide: XTREAM_DATA_SOURCE,
                     useValue: {
+                        supportsPortableFavorites: portable,
                         getFavorites,
-                        removeFavorite: phoneRemove,
+                        removeFavorite: portableRemove,
                     },
                 },
             ],
@@ -110,14 +93,14 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
         localStorage.clear();
     });
     it.each([
-        { pc: true, scope: 'all' as const },
-        { pc: true, scope: 'playlist' as const },
-        { pc: false, scope: 'all' as const },
-        { pc: false, scope: 'playlist' as const },
+        { native: true, scope: 'all' as const },
+        { native: true, scope: 'playlist' as const },
+        { native: false, scope: 'all' as const },
+        { native: false, scope: 'playlist' as const },
     ])(
-        'closes the kinds the PC left out of its catalog, none on the phone ($scope, pc=$pc)',
-        async ({ pc, scope }) => {
-            if (!pc) onThePhone();
+        'preserves catalog selection for portable favorites ($scope, native=$native)',
+        async ({ native, scope }) => {
+            capabilities.supportsXtreamSqliteDataSource = native;
             select.mockReturnValue(
                 of([
                     {
@@ -128,10 +111,9 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
                     },
                 ])
             );
-            (pc ? savedFavorites : getFavorites).mockResolvedValue(
+            getFavorites.mockResolvedValue(
                 ['live', 'movie', 'series'].map((type, index) => ({
                     id: index + 1,
-                    playlist_id: 'synthetic-known',
                     xtream_id: index + 11,
                     title: `Synthetic retained item ${index}`,
                     type,
@@ -143,17 +125,14 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
                 'xtream'
             );
             expect(rows).toHaveLength(3);
-            expect(
-                rows
-                    .filter((row) => row.catalogDisabled)
-                    .map((row) => row.contentType)
-            ).toEqual(pc ? ['live', 'series'] : []);
-            if (pc) expect(getFavorites).not.toHaveBeenCalled();
-            else expect(getFavorites).toHaveBeenCalledWith('synthetic-known');
+            expect(rows.map((row) => row.catalogDisabled)).toEqual(
+                native ? [true, false, true] : [false, false, false]
+            );
+            expect(getFavorites).toHaveBeenCalledWith('synthetic-known');
         }
     );
     it.each(['remove', 'clear'] as const)(
-        'uses favorite ID for %s of a retained favorite on the PC',
+        'uses favorite ID for %s on a new source without sync context',
         async (action) => {
             const retained = item('synthetic-new', 77);
             if (action === 'remove') await service.removeFavorite(retained);
@@ -162,78 +141,38 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
                 { favoriteId: 77 },
                 'synthetic-new'
             );
-            expect(phoneRemove).not.toHaveBeenCalled();
+            expect(portableRemove).not.toHaveBeenCalled();
         }
     );
-    it('clears every account by typed provider ID on the phone', async () => {
-        onThePhone();
+    it('uses each source capability when clearing a mixed collection', async () => {
         await service.clearFavorites([
             item('synthetic-new', 77),
             item('synthetic-known', 78),
         ]);
-        expect(remove).not.toHaveBeenCalled();
-        expect(phoneRemove).toHaveBeenCalledTimes(2);
-        for (const id of ['synthetic-new', 'synthetic-known'])
-            expect(phoneRemove).toHaveBeenCalledWith(
-                expect.objectContaining({ providerId: 42, type: 'movie' }),
-                id
-            );
+        expect(remove).toHaveBeenCalledTimes(1);
+        expect(remove).toHaveBeenCalledWith(
+            { favoriteId: 77 },
+            'synthetic-new'
+        );
+        expect(portableRemove).toHaveBeenCalledTimes(1);
+        expect(portableRemove).toHaveBeenCalledWith(
+            expect.objectContaining({ providerId: 42, type: 'movie' }),
+            'synthetic-known'
+        );
     });
-    it.each(['PC', 'phone'] as const)(
-        'keeps the order of the whole collection on the %s, its positions in SQLite on the PC only',
-        async (device) => {
-            if (device === 'phone') onThePhone();
-            const rows = [
-                item('synthetic-new', 77),
-                item('synthetic-known', 78),
-            ];
-            await service.reorder(rows, { scope: 'all' });
-            expect(reorder.mock.calls).toEqual(
-                device === 'phone'
-                    ? []
-                    : [
-                          [
-                              [
-                                  {
-                                      favorite_id: 77,
-                                      playlist_id: 'synthetic-new',
-                                      position: 0,
-                                  },
-                                  {
-                                      favorite_id: 78,
-                                      playlist_id: 'synthetic-known',
-                                      position: 1,
-                                  },
-                              ],
-                          ],
-                      ]
-            );
-            expect(
-                JSON.parse(
-                    localStorage.getItem('global-favorites-channel-order-v1')!
-                )
-            ).toEqual(rows.map((row) => row.uid));
-
-            // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6: an order the storage
-            // refuses was kept quiet, and the one on screen was lost.
-            const refused = new Error('Storage is full');
-            const setItem = jest.spyOn(Storage.prototype, 'setItem');
-            if (device === 'PC') {
-                capabilities.supportsAppStateStorage = true;
-                saveState.mockRejectedValueOnce(refused);
-            } else {
-                setItem.mockImplementationOnce(() => {
-                    throw refused;
-                });
-            }
-            await expect(service.reorder(rows, { scope: 'all' })).rejects.toBe(
-                refused
-            );
-            setItem.mockRestore();
-        }
-    );
-    it('keeps other sources in place when reordering one playlist on the phone', async () => {
-        onThePhone();
+    it('persists only native source positions when reordering a mixed collection', async () => {
+        const rows = [item('synthetic-new', 77), item('synthetic-known', 78)];
+        await service.reorder(rows, { scope: 'all' });
+        expect(reorder).toHaveBeenCalledWith([
+            { favorite_id: 77, playlist_id: 'synthetic-new', position: 0 },
+        ]);
+        expect(
+            JSON.parse(
+                localStorage.getItem('global-favorites-channel-order-v1')!
+            )
+        ).toEqual(rows.map((row) => row.uid));
+    });
+    it('keeps other sources in place when reordering one portable playlist', async () => {
         const a = {
             ...item('synthetic-known', 1),
             uid: 'xtream::synthetic-known::movie:41',

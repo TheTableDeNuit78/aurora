@@ -1,3 +1,5 @@
+import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorites-sync';
+import { readSourceServerConfig } from '../../services/source-server-config';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     XtreamFavoriteRemovalRef,
@@ -8,19 +10,15 @@ import type {
  */
 
 import type { XtreamBackupFavoriteItem } from '@iptvnator/shared/interfaces';
-import { pcActivityChanged } from '../../services/hosted-mirror-signal';
 import { handleWorkerRequest } from './worker-events.utils';
 
-// T3 step 3: each favourite the PC writes reaches its own server too.
 handleWorkerRequest(
     'DB_ADD_FAVORITE',
     (contentId: number, playlistId: string, backdropUrl?: string) => ({
         contentId,
         playlistId,
         backdropUrl,
-    }),
-    undefined,
-    pcActivityChanged
+    })
 );
 
 handleWorkerRequest(
@@ -28,9 +26,7 @@ handleWorkerRequest(
     (contentId: XtreamFavoriteRemovalRef, playlistId: string) => ({
         contentId,
         playlistId,
-    }),
-    undefined,
-    pcActivityChanged
+    })
 );
 
 handleWorkerRequest(
@@ -45,6 +41,7 @@ handleWorkerRequest('DB_GET_FAVORITES', (playlistId: string) => ({
     playlistId,
 }));
 
+handleWorkerRequest('DB_GET_GLOBAL_FAVORITES', () => ({}));
 handleWorkerRequest('DB_GET_ALL_GLOBAL_FAVORITES', () => ({}));
 
 handleWorkerRequest(
@@ -60,11 +57,28 @@ handleWorkerRequest(
         playlistId: string,
         favorites: XtreamBackupFavoriteItem[],
         restoreId?: string
-    ) => ({ playlistId, favorites, restoreId }),
-    undefined,
-    pcActivityChanged
+    ) => ({ playlistId, favorites, restoreId })
 );
 
 handleWorkerRequest('DB_GET_FAVORITES_FOR_BACKUP', (playlistId: string) => ({
     playlistId,
 }));
+
+handleWorkerRequest('DB_FAVORITES_LOCAL', (request: FavoriteLocalRequest) => {
+    const selected = readSourceServerConfig();
+    if (!selected || request?.instanceId !== selected.instanceId)
+        throw new Error('Favorite profile mismatch');
+    return request;
+});
+
+handleWorkerRequest(
+    'DB_HISTORY_LOCAL',
+    (
+        request: import('@iptvnator/shared/interfaces/history-sync').HistoryLocalRequest
+    ) => {
+        const selected = readSourceServerConfig();
+        if (!selected || request?.instanceId !== selected.instanceId)
+            throw new Error('History profile mismatch');
+        return request;
+    }
+);

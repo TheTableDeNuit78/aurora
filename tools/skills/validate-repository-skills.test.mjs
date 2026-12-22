@@ -6,18 +6,22 @@ import test from 'node:test';
 
 import { validateRepositorySkills } from './validate-repository-skills.mjs';
 
-// Under Windows a directory symlink needs the developer mode (EPERM); the
-// directory link anyone can make there is a junction, whose target Windows
-// keeps absolute.
-const linkType = process.platform === 'win32' ? 'junction' : 'dir';
-
-const singleQuotedSkill = `---
-name: single-quoted-skill
-description: 'Use when deciding whether type: internal applies to a release.'
+const validReleaseSkills = {
+    'release-cut': `---
+name: release-cut
+description: Use when preparing a repository release.
 ---
 
-# Single-Quoted Skill
-`;
+# Release Cut
+`,
+    'release-notes': `---
+name: release-notes
+description: Use when deciding whether a change needs release notes.
+---
+
+# Release Notes
+`,
+};
 
 async function writeFixtureFile(rootDir, relativePath, contents) {
     const absolutePath = join(rootDir, relativePath);
@@ -63,15 +67,33 @@ ${body}`
     await writeFixtureFile(
         rootDir,
         '.agents/skills/single-quoted-skill/SKILL.md',
-        singleQuotedSkill
+        `---
+name: single-quoted-skill
+description: 'Use when deciding whether type: internal applies to a release.'
+---
+
+# Single-Quoted Skill
+`
     );
 
+    for (const [skillName, contents] of Object.entries(validReleaseSkills)) {
+        await writeFixtureFile(
+            rootDir,
+            `.agents/skills/${skillName}/SKILL.md`,
+            contents
+        );
+    }
+
     await mkdir(join(rootDir, '.claude/skills'), { recursive: true });
-    for (const skillName of [directoryName, 'single-quoted-skill']) {
+    for (const skillName of [
+        directoryName,
+        'single-quoted-skill',
+        ...Object.keys(validReleaseSkills),
+    ]) {
         await symlink(
             `../../.agents/skills/${skillName}`,
             join(rootDir, '.claude/skills', skillName),
-            linkType
+            'dir'
         );
     }
 
@@ -84,7 +106,7 @@ test('accepts single- and double-quoted colon-space descriptions and skips path 
     const result = await validateRepositorySkills({ rootDir });
 
     assert.deepEqual(result, {
-        checkedSkills: 2,
+        checkedSkills: 4,
         diagnostics: [],
     });
 });
@@ -228,17 +250,17 @@ test(
 
 test('rejects a copied skill even when its contents match the canonical source', async (t) => {
     const rootDir = await createRepository(t);
-    await rm(join(rootDir, '.claude/skills/single-quoted-skill'));
+    await rm(join(rootDir, '.claude/skills/release-notes'));
     await writeFixtureFile(
         rootDir,
-        '.claude/skills/single-quoted-skill/SKILL.md',
-        singleQuotedSkill
+        '.claude/skills/release-notes/SKILL.md',
+        validReleaseSkills['release-notes']
     );
 
     const { diagnostics } = await validateRepositorySkills({ rootDir });
 
     assert.deepEqual(diagnostics, [
-        '.claude/skills/single-quoted-skill: must be a directory symlink to ../../.agents/skills/single-quoted-skill',
+        '.claude/skills/release-notes: must be a directory symlink to ../../.agents/skills/release-notes',
     ]);
 });
 
@@ -259,87 +281,32 @@ test('rejects a Git symlink checked out as a plain text placeholder', async (t) 
 });
 
 for (const [label, target] of [
-    ['another skill', '../../.agents/skills/single-quoted-skill'],
+    ['another skill', '../../.agents/skills/release-cut'],
     ['a missing target', '../../.agents/skills/missing-skill'],
     [
         'an absolute path',
         (rootDir) => join(rootDir, '.agents/skills/example-skill'),
     ],
 ]) {
-    test(
-        `rejects a Claude symlink pointing to ${label}`,
-        {
-            // A junction is always absolute: under Windows, the right
-            // absolute target is accepted (the test below).
-            skip: typeof target === 'function' && process.platform === 'win32',
-        },
-        async (t) => {
-            const rootDir = await createRepository(t);
-            const linkPath = join(rootDir, '.claude/skills/example-skill');
-            await rm(linkPath);
-            await symlink(
-                typeof target === 'function' ? target(rootDir) : target,
-                linkPath,
-                linkType
-            );
+    test(`rejects a Claude symlink pointing to ${label}`, async (t) => {
+        const rootDir = await createRepository(t);
+        const linkPath = join(rootDir, '.claude/skills/example-skill');
+        await rm(linkPath);
+        await symlink(
+            typeof target === 'function' ? target(rootDir) : target,
+            linkPath,
+            'dir'
+        );
 
-            const { diagnostics } = await validateRepositorySkills({
-                rootDir,
-            });
+        const { diagnostics } = await validateRepositorySkills({ rootDir });
 
-            assert.deepEqual(diagnostics, [
-                '.claude/skills/example-skill: symlink must target ../../.agents/skills/example-skill',
-            ]);
-        }
-    );
+        assert.deepEqual(diagnostics, [
+            '.claude/skills/example-skill: symlink must target ../../.agents/skills/example-skill',
+        ]);
+    });
 }
 
-test('accepts under Windows an absolute link (a junction) to the shared skill itself', async (t) => {
-    const rootDir = await createRepository(t);
-    const linkPath = join(rootDir, '.claude/skills/example-skill');
-    await rm(linkPath);
-    await symlink(
-        join(rootDir, '.agents/skills/example-skill'),
-        linkPath,
-        linkType
-    );
-
-    const result = await validateRepositorySkills({
-        rootDir,
-        platform: 'win32',
-    });
-
-    assert.deepEqual(result, { checkedSkills: 2, diagnostics: [] });
-});
-
-test('keeps refusing that absolute link outside Windows', async (t) => {
-    const rootDir = await createRepository(t);
-    const linkPath = join(rootDir, '.claude/skills/example-skill');
-    await rm(linkPath);
-    await symlink(
-        join(rootDir, '.agents/skills/example-skill'),
-        linkPath,
-        linkType
-    );
-
-    const { diagnostics } = await validateRepositorySkills({
-        rootDir,
-        platform: 'linux',
-    });
-
-    // Under Windows the fixture's other links are junctions, absolute too:
-    // only this one's verdict is read.
-    assert.deepEqual(
-        diagnostics.filter((line) =>
-            line.startsWith('.claude/skills/example-skill:')
-        ),
-        [
-            '.claude/skills/example-skill: symlink must target ../../.agents/skills/example-skill',
-        ]
-    );
-});
-
-test('reports a missing skill link without stopping validation', async (t) => {
+test('reports a missing non-release skill link without stopping validation', async (t) => {
     const rootDir = await createRepository(t, {
         description: 'Implementation guidance.',
     });
@@ -353,13 +320,31 @@ test('reports a missing skill link without stopping validation', async (t) => {
     ]);
 });
 
+test('still requires both release skills in the shared source directory', async (t) => {
+    const rootDir = await createRepository(t);
+    await rm(join(rootDir, '.agents/skills/release-cut'), { recursive: true });
+    await rm(join(rootDir, '.agents/skills/release-notes'), {
+        recursive: true,
+    });
+
+    const { checkedSkills, diagnostics } = await validateRepositorySkills({
+        rootDir,
+    });
+
+    assert.equal(checkedSkills, 2);
+    assert.deepEqual(diagnostics, [
+        '.agents/skills/release-cut/SKILL.md: required release skill is missing',
+        '.agents/skills/release-notes/SKILL.md: required release skill is missing',
+    ]);
+});
+
 test('returns every diagnostic in deterministic order', async (t) => {
     const rootDir = await createRepository(t, {
         name: 'wrong-name',
         description: 'Implementation guidance.',
         body: 'Inspect `docs/z-missing.md` and `docs/a-missing.md`.',
     });
-    await rm(join(rootDir, '.claude/skills/single-quoted-skill'));
+    await rm(join(rootDir, '.claude/skills/release-notes'));
 
     const { diagnostics } = await validateRepositorySkills({ rootDir });
 
@@ -368,6 +353,6 @@ test('returns every diagnostic in deterministic order', async (t) => {
         '.agents/skills/example-skill/SKILL.md: description must start with "Use when"',
         '.agents/skills/example-skill/SKILL.md: referenced path does not exist: docs/a-missing.md',
         '.agents/skills/example-skill/SKILL.md: referenced path does not exist: docs/z-missing.md',
-        '.claude/skills/single-quoted-skill: required shared skill symlink is missing',
+        '.claude/skills/release-notes: required shared skill symlink is missing',
     ]);
 });

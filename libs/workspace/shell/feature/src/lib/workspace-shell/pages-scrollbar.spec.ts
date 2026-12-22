@@ -69,6 +69,11 @@ const PAGES: readonly {
         scroller: ':host',
     },
     {
+        page: 'Search (Stalker), an item',
+        sheet: 'libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.scss',
+        scroller: '.details-view',
+    },
+    {
         page: 'Accounts, its list',
         sheet: 'libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.scss',
         scroller: '.sources-page:not(.sources-page--poster) .sources-content',
@@ -164,13 +169,8 @@ describe('C114 — every other page has the old page’s scrollbar', () => {
     });
 
     it('gives a poster-mode list no bar of its own: the page scrolls there', () => {
-        const sources = rules(
-            'libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.scss'
-        );
+        const sources = rules(PAGES[6].sheet);
 
-        expect(
-            declarations(sources, '.sources-page--poster::-webkit-scrollbar')
-        ).not.toBe('');
         expect(
             sources.filter((rule) =>
                 rule.selectors.some((s) =>

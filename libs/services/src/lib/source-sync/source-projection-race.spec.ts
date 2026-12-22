@@ -1,8 +1,11 @@
 import type { Playlist, SourceDefinition } from '@iptvnator/shared/interfaces';
 import { applySourceDefinition } from '@iptvnator/shared/interfaces/source-definition';
-import { PlaylistWriteConflict } from '../playlist-storage-backend';
-import { memoryPlaylistStore } from './memory-playlist-store.test-helpers';
+import {
+    PlaylistWriteConflict,
+    type PlaylistDocumentStore,
+} from '../playlist-storage-backend';
 import { SyncedPlaylistStore } from './synced-playlist-store';
+import { SourceCleanupQueue } from './source-cleanup-queue';
 
 const original: SourceDefinition = {
     id: 'source',
@@ -32,7 +35,27 @@ function setup(existing = true) {
             sourceSyncBase: original,
             sourceSyncRevision: '"1"',
         });
-    const local = memoryPlaylistStore(rows);
+    const local: PlaylistDocumentStore = {
+        dbGetAppPlaylist: async (id) => structuredClone(rows.get(id) ?? null),
+        dbGetAppPlaylists: async () => [...rows.values()],
+        dbMutateAppPlaylist: async (id, mutate) => {
+            const row = mutate(structuredClone(rows.get(id) ?? null));
+            rows.set(id, structuredClone(row));
+            return row;
+        },
+        dbUpsertAppPlaylist: jest.fn(),
+        dbUpsertAppPlaylists: jest.fn(),
+        dbDeletePlaylist: async (id) => {
+            rows.delete(id);
+            return { success: true };
+        },
+        dbDeleteAllPlaylists: jest.fn(async () => {
+            rows.clear();
+            return { success: true };
+        }),
+        dbGetAppState: jest.fn(),
+        dbSetAppState: jest.fn(),
+    };
     const started = deferred();
     const downloaded = deferred();
     const request = jest.fn(async () => ({
@@ -60,7 +83,7 @@ function setup(existing = true) {
             playlist: { items: [{ name: 'New download' }] },
         })
     );
-    return { rows, first, second, started, downloaded, request };
+    return { rows, first, second, started, downloaded, request, local };
 }
 
 describe('source projection across clients without Web Locks', () => {
@@ -145,4 +168,32 @@ describe('source projection across clients without Web Locks', () => {
             expect([...rows.keys()]).toEqual([sibling.id]);
         }
     );
+
+    it('cleans native sources whose payload-free metadata omits revisions', async () => {
+        const { rows, local, request } = setup();
+        local.dbGetAppPlaylistMetas = async () =>
+            [...rows.values()].map((row) => {
+                const meta = { ...row };
+                delete meta.sourceSyncRevision;
+                delete meta.sourceSyncBase;
+                delete meta.playlist;
+                return meta;
+            });
+        const cleanup = jest.fn().mockResolvedValue(undefined);
+        const queue = new SourceCleanupQueue(
+            local,
+            [cleanup],
+            'test:source-clear:'
+        );
+        const store = new SyncedPlaylistStore(
+            local,
+            request,
+            async (value, current) => applySourceDefinition(value, current),
+            'native',
+            queue.prune
+        );
+        await store.dbDeleteAllPlaylists();
+        expect(rows.size).toBe(0);
+        expect(cleanup).toHaveBeenCalledWith(original.id);
+    });
 });

@@ -357,11 +357,7 @@ describe('createDecodedEpgStream', () => {
             if (chunks.length === 1)
                 expect(bytesRead).toBeLessThan(encoded.length);
         }
-        // Byte for byte: toEqual walks the 1 MiB index by index (about 3 s
-        // inside jest, against 60 ms for the decoding itself).
-        const decoded = Buffer.concat(chunks);
-        expect(decoded.length).toBe(expected.length);
-        expect(decoded.equals(expected)).toBe(true);
+        expect(Buffer.concat(chunks)).toEqual(expected);
     });
 });
 

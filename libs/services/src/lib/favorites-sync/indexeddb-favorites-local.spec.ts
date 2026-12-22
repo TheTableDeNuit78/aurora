@@ -5,7 +5,7 @@ describe('favorites outbox in real browser IndexedDB', () => {
     it(
         'serializes tabs without Web Locks and retains state/outbox through rollback and reload',
         async () =>
-            withRuntimeCoverage(({ coverageFile }) => {
+            withRuntimeCoverage((coverageFile) => {
                 const result = execFileSync(
                     process.execPath,
                     [
@@ -17,8 +17,8 @@ describe('favorites outbox in real browser IndexedDB', () => {
             import assert from 'node:assert/strict';
             import { build } from 'esbuild';
             import { chromium } from '@playwright/test';
-            import { runtimeCoveragePlugins, writeRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
-            const options = { platform: 'browser', plugins: runtimeCoveragePlugins(/indexeddb-favorites-local[.]ts$/, process.env.IPTVNATOR_TEST_COVERAGE_FILE) };
+            import { runtimeCoveragePlugin, writeRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
+            const options = { platform: 'browser', plugins: [runtimeCoveragePlugin(/indexeddb-favorites-local[.]ts$/)] };
             const result = await build({ stdin: { contents: "export { IndexedDbFavoriteLocalStore } from './libs/services/src/lib/favorites-sync/indexeddb-favorites-local'; export { FavoritesSyncClient } from './libs/services/src/lib/favorites-sync/favorites-sync-client'; export { m3uFavoriteReference } from './libs/shared/interfaces/src/lib/favorites-sync/favorites-sync.reducer'; export { createRandomId } from './libs/shared/interfaces/src/lib/random-id.util';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'iife', globalName: 'favoritesTest', tsconfig: 'tsconfig.base.json', ...options });
             const bundle = result.outputFiles[0].text;
             const browser = await chromium.launch({ headless: true });

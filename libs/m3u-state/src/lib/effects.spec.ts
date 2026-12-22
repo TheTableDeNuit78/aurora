@@ -1,21 +1,12 @@
-import { Injector, runInInjectionContext } from '@angular/core';
-import { Actions } from '@ngrx/effects';
-import { Store } from '@ngrx/store';
-import { StorageMap } from '@ngx-pwa/local-storage';
-import { EpgService } from '@iptvnator/epg/data-access';
-import { DataService } from '@iptvnator/services';
-import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
-import { isObservable, of, Subject, type Observable } from 'rxjs';
-import { ChannelActions, EpgActions } from './actions';
-import { PlaylistEffects } from './effects';
-import { resolveExternalPlayerHttpHeaders } from './external-player-payload.util';
+import { Channel, EpgProgram, VideoPlayer } from '@iptvnator/shared/interfaces';
+import { EpgActions } from './actions';
+import {
+    buildExternalPlayerPayload,
+    shouldAutoLaunchExternalPlayer,
+} from './external-player-payload.util';
 import { resolveActiveEpgProgramAction } from './resolve-active-epg-program.util';
-import { selectActive, selectActivePlaylist } from './selectors';
 
-describe('resolveExternalPlayerHttpHeaders', () => {
-    // The request headers of the web player's playback payload. Carried over
-    // from buildExternalPlayerPayload, gone with MPV and VLC
-    // (3R-LECTEURS-P18F-2-3): the same five header cases, without url/title.
+describe('buildExternalPlayerPayload', () => {
     const activeChannel: Channel = {
         id: 'channel-1',
         name: 'Sample TV',
@@ -48,8 +39,15 @@ describe('resolveExternalPlayerHttpHeaders', () => {
         origin: 'https://playlist-origin.example.com',
     };
 
-    it('takes the channel headers when no playlist fallback is given', () => {
-        expect(resolveExternalPlayerHttpHeaders(activeChannel)).toEqual({
+    it('uses the resolved archive url while preserving headers and title', () => {
+        expect(
+            buildExternalPlayerPayload(
+                activeChannel,
+                'https://archive.example.com/replay.m3u8?utc=123&lutc=456'
+            )
+        ).toEqual({
+            url: 'https://archive.example.com/replay.m3u8?utc=123&lutc=456',
+            title: 'Sample TV',
             'user-agent': 'Codex Test Agent',
             referer: 'https://referrer.example.com',
             origin: 'https://origin.example.com',
@@ -63,8 +61,14 @@ describe('resolveExternalPlayerHttpHeaders', () => {
         };
 
         expect(
-            resolveExternalPlayerHttpHeaders(bareChannel, playlistMeta)
+            buildExternalPlayerPayload(
+                bareChannel,
+                bareChannel.url,
+                playlistMeta
+            )
         ).toEqual({
+            url: bareChannel.url,
+            title: 'Sample TV',
             'user-agent': 'Playlist Agent/2.0',
             referer: 'https://playlist-referrer.example.com',
             origin: 'https://playlist-origin.example.com',
@@ -73,8 +77,14 @@ describe('resolveExternalPlayerHttpHeaders', () => {
 
     it('keeps channel-level #EXTVLCOPT headers over the playlist fallback', () => {
         expect(
-            resolveExternalPlayerHttpHeaders(activeChannel, playlistMeta)
+            buildExternalPlayerPayload(
+                activeChannel,
+                activeChannel.url,
+                playlistMeta
+            )
         ).toEqual({
+            url: activeChannel.url,
+            title: 'Sample TV',
             'user-agent': 'Codex Test Agent',
             referer: 'https://referrer.example.com',
             origin: 'https://origin.example.com',
@@ -88,12 +98,14 @@ describe('resolveExternalPlayerHttpHeaders', () => {
         };
 
         expect(
-            resolveExternalPlayerHttpHeaders(bareChannel, {
+            buildExternalPlayerPayload(bareChannel, bareChannel.url, {
                 userAgent: '  ',
                 referrer: undefined,
                 origin: 'https://playlist-origin.example.com',
             })
         ).toEqual({
+            url: bareChannel.url,
+            title: 'Sample TV',
             'user-agent': undefined,
             referer: undefined,
             origin: 'https://playlist-origin.example.com',
@@ -111,131 +123,114 @@ describe('resolveExternalPlayerHttpHeaders', () => {
         };
 
         expect(
-            resolveExternalPlayerHttpHeaders(partialChannel, playlistMeta)
+            buildExternalPlayerPayload(
+                partialChannel,
+                partialChannel.url,
+                playlistMeta
+            )
         ).toEqual({
+            url: partialChannel.url,
+            title: 'Sample TV',
             'user-agent': 'Codex Test Agent',
             referer: 'https://playlist-referrer.example.com',
             origin: 'https://playlist-origin.example.com',
         });
     });
 
-    it('gives nothing for a missing channel and no playlist', () => {
-        expect(resolveExternalPlayerHttpHeaders(null)).toEqual({
-            'user-agent': undefined,
-            referer: undefined,
-            origin: undefined,
+    describe('shouldAutoLaunchExternalPlayer', () => {
+        const mpvSettings = { player: VideoPlayer.MPV };
+
+        it('launches the configured external player for regular channels', () => {
+            expect(
+                shouldAutoLaunchExternalPlayer(
+                    mpvSettings,
+                    true,
+                    activeChannel,
+                    VideoPlayer.MPV
+                )
+            ).toBe(true);
+            expect(
+                shouldAutoLaunchExternalPlayer(
+                    mpvSettings,
+                    true,
+                    activeChannel,
+                    VideoPlayer.VLC
+                )
+            ).toBe(false);
+        });
+
+        it('never launches external players for DASH (.mpd) channels', () => {
+            const dashChannel: Channel = {
+                ...activeChannel,
+                url: 'https://streams.example.com/live.mpd',
+            };
+
+            expect(
+                shouldAutoLaunchExternalPlayer(
+                    mpvSettings,
+                    true,
+                    dashChannel,
+                    VideoPlayer.MPV
+                )
+            ).toBe(false);
+            expect(
+                shouldAutoLaunchExternalPlayer(
+                    { player: VideoPlayer.VLC },
+                    true,
+                    dashChannel,
+                    VideoPlayer.VLC
+                )
+            ).toBe(false);
+        });
+
+        it('launches the external player for a row still flagged radio — Aurora has no radio', () => {
+            // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): no inline
+            // audio player is left to keep such a row in.
+            expect(
+                shouldAutoLaunchExternalPlayer(
+                    mpvSettings,
+                    true,
+                    { ...activeChannel, radio: 'true' },
+                    VideoPlayer.MPV
+                )
+            ).toBe(true);
+        });
+
+        it('respects the double-click setting and missing settings', () => {
+            expect(
+                shouldAutoLaunchExternalPlayer(
+                    { ...mpvSettings, openStreamOnDoubleClick: true },
+                    undefined,
+                    activeChannel,
+                    VideoPlayer.MPV
+                )
+            ).toBe(false);
+            expect(
+                shouldAutoLaunchExternalPlayer(
+                    { ...mpvSettings, openStreamOnDoubleClick: true },
+                    true,
+                    activeChannel,
+                    VideoPlayer.MPV
+                )
+            ).toBe(true);
+            expect(
+                shouldAutoLaunchExternalPlayer(
+                    null,
+                    true,
+                    activeChannel,
+                    VideoPlayer.MPV
+                )
+            ).toBe(false);
+            expect(
+                shouldAutoLaunchExternalPlayer(
+                    {},
+                    true,
+                    activeChannel,
+                    VideoPlayer.MPV
+                )
+            ).toBe(false);
         });
     });
-});
-
-// MPV and VLC have left the app (3R-LECTEURS-HTML5-SEUL-F5,
-// 3R-LECTEURS-P18F-2-3). The settings store moves an MPV/VLC choice to the
-// built-in player only once its load is over, and again next time when that
-// save fails: until then the stored settings still name MPV or VLC. No m3u
-// action may open an external player from them.
-describe('PlaylistEffects with stored settings that still name MPV or VLC', () => {
-    const channel: Channel = {
-        id: 'channel-1',
-        name: 'Sample TV',
-        url: 'https://streams.example.com/live.m3u8',
-        group: { title: 'News' },
-        tvg: {
-            id: 'sample-tv',
-            name: 'Sample TV',
-            url: '',
-            logo: '',
-            rec: '3',
-        },
-        http: { referrer: '', 'user-agent': '', origin: '' },
-        radio: 'false',
-        epgParams: '',
-    } as Channel;
-
-    function setUp(player: string) {
-        const actions$ = new Subject<unknown>();
-        const sendIpcEvent = jest.fn();
-        const getChannelPrograms = jest.fn();
-        const injector = Injector.create({
-            parent: { get: () => ({}) } as unknown as Injector,
-            providers: [
-                { provide: Actions, useValue: new Actions(actions$) },
-                {
-                    provide: Store,
-                    useValue: {
-                        select: (selector: unknown) =>
-                            of(
-                                selector === selectActive
-                                    ? channel
-                                    : selector === selectActivePlaylist
-                                      ? { userAgent: 'Playlist Agent/2.0' }
-                                      : undefined
-                            ),
-                    },
-                },
-                {
-                    provide: StorageMap,
-                    useValue: {
-                        get: () => of({ player }),
-                    },
-                },
-                { provide: DataService, useValue: { sendIpcEvent } },
-                { provide: EpgService, useValue: { getChannelPrograms } },
-            ],
-        });
-        const effects = runInInjectionContext(
-            injector,
-            () => new PlaylistEffects()
-        );
-        const emitted: unknown[] = [];
-        // Every effect of the class, so that one added later is held to it.
-        const subscriptions = Object.values(effects)
-            .filter((value): value is Observable<unknown> =>
-                isObservable(value)
-            )
-            .map((effect$) =>
-                effect$.subscribe((action) => emitted.push(action))
-            );
-        return {
-            actions$,
-            emitted,
-            sendIpcEvent,
-            getChannelPrograms,
-            stop: () => subscriptions.forEach((s) => s.unsubscribe()),
-        };
-    }
-
-    // The old launch waited for the settings read: let it settle.
-    const settle = () => new Promise((resolve) => setTimeout(resolve));
-
-    it.each(['mpv', 'vlc'])(
-        'plays a channel, an archive and back-to-live without opening %s',
-        async (player) => {
-            const run = setUp(player);
-
-            run.actions$.next(
-                ChannelActions.setActiveChannel({
-                    channel,
-                    startPlayback: true,
-                })
-            );
-            run.actions$.next(
-                EpgActions.setActivePlaybackUrl({
-                    playbackUrl: `${channel.url}?utc=1751698800`,
-                })
-            );
-            run.actions$.next(EpgActions.returnToLivePlayback());
-            await settle();
-
-            // Neither OPEN_MPV_PLAYER nor OPEN_VLC_PLAYER, nor anything else.
-            expect(run.sendIpcEvent).not.toHaveBeenCalled();
-            // The built-in player keeps its part of the activation.
-            expect(run.getChannelPrograms).toHaveBeenCalledWith('sample-tv');
-            expect(run.emitted).toContainEqual(
-                ChannelActions.setActiveChannelSuccess({ channel })
-            );
-            run.stop();
-        }
-    );
 });
 
 describe('resolveActiveEpgProgramAction', () => {

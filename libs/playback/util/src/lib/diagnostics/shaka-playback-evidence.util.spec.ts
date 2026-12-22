@@ -54,7 +54,7 @@ describe('Shaka playback evidence', () => {
         [1001, ['secret-url', 404, null, {}, '1'], 'unknown'],
         [1001, ['secret-url', 404, null, {}, 999], 'unknown'],
     ])(
-        'reads documented network request slots for code %s with %p',
+        'reads documented network request slots for code %s',
         (code, data, stage) => {
             const evidence = exportsUnderTest.createShakaPlaybackEvidence?.(
                 { severity: 2, category: 1, code, data },
@@ -65,7 +65,7 @@ describe('Shaka playback evidence', () => {
         }
     );
 
-    it('matches the installed public Shaka 5.2.22 error contract', () => {
+    it('matches the installed public Shaka 5.2.12 error contract', () => {
         const installed = getInstalledShakaContract();
         expect(installed.requestTypes).toEqual(
             expect.objectContaining(SHAKA_REQUEST_TYPE)

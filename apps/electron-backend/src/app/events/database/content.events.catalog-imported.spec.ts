@@ -9,7 +9,6 @@ const mockHandlers = new Map<
 >();
 const mockRequestWorkerWithEvents = jest.fn();
 const mockSignal = jest.fn();
-const mockChanged = jest.fn();
 
 jest.mock('electron', () => ({
     ipcMain: {
@@ -26,7 +25,6 @@ jest.mock('./worker-events.utils', () => ({
 }));
 jest.mock('../../services/catalog-imported-signal', () => ({
     signalCatalogImported: () => mockSignal(),
-    signalCatalogChanged: () => mockChanged(),
 }));
 const mockGetDatabase = jest.fn();
 const mockWorkerRequest = jest.fn();
@@ -91,20 +89,6 @@ describe('DB_SAVE_CONTENT and the French-sound listening (C142 a)', () => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
         await expect(save('pl-1', [], 'movie', 'op-4')).rejects.toBe(error);
         expect(mockSignal).not.toHaveBeenCalled();
-    });
-
-    it("3R-TEL-CATALOGUE: any saved type, the live channels too, tells the phone's copy — a failed save does not", async () => {
-        mockChanged.mockReset();
-        mockRequestWorkerWithEvents.mockResolvedValue({ success: true });
-        await save('pl-1', [], 'live', 'op-5');
-        expect(mockChanged).toHaveBeenCalledTimes(1);
-        await save('pl-1', [], 'movie', 'op-6');
-        expect(mockChanged).toHaveBeenCalledTimes(2);
-
-        mockRequestWorkerWithEvents.mockRejectedValue(new Error('synthetic'));
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        await expect(save('pl-1', [], 'series', 'op-7')).rejects.toThrow();
-        expect(mockChanged).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -174,51 +158,6 @@ describe('XTREAM_UPDATE_CATALOG (R5)', () => {
         });
         await update(request);
         expect(mockSignal).toHaveBeenCalledTimes(1);
-    });
-
-    it("3R-TEL-CATALOGUE: tells the phone's copy of any change — live, removed, renamed — never of an update that changed nothing", async () => {
-        mockChanged.mockReset();
-        const outcome = (...types: Record<string, unknown>[]) =>
-            mockUpdate.mockResolvedValueOnce({ types });
-        const unchanged = { ...counts, added: 0 };
-
-        // Nothing changed, a type not downloaded, a guard that kept it.
-        outcome(
-            { type: 'live', downloaded: true, ...unchanged },
-            { type: 'movie', downloaded: false }
-        );
-        await update(request);
-        outcome({
-            type: 'movie',
-            downloaded: true,
-            ...unchanged,
-            applied: false,
-            removed: 5,
-        });
-        await update(request);
-        expect(mockChanged).not.toHaveBeenCalled();
-
-        // Each kind of change, alone, on the live channels as on films.
-        const kinds = [
-            'added',
-            'updated',
-            'removed',
-            'categoriesAdded',
-            'categoriesRenamed',
-            'categoriesRemoved',
-        ];
-        for (const kind of kinds) {
-            outcome({
-                type: 'live',
-                downloaded: true,
-                ...unchanged,
-                [kind]: 1,
-            });
-            await update(request);
-        }
-        expect(mockChanged).toHaveBeenCalledTimes(kinds.length);
-        // The live channels never start the French-sound listening.
-        expect(mockSignal).not.toHaveBeenCalled();
     });
 
     it('tells the worker a short list is accepted only when Hugo clicked « Appliquer quand même » (C221 c)', async () => {

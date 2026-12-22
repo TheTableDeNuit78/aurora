@@ -5,11 +5,11 @@ import type { AppDatabase } from '../database.types';
 import { frenchCategoryCondition } from '../content-language-filter';
 import { alsoInFrenchCategory } from './also-in-french';
 import {
-    insertCategoriesWithChoices,
+    applyExplicitCategoryVisibility,
     updateExplicitCategoryVisibility,
 } from './category-visibility';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
-import { hasImportedCategories, placeKeptCategories } from './titles-of-his';
+import { chunkValues } from './operation-control';
 
 export type XtreamCategoryInput = {
     category_name: string;
@@ -23,7 +23,7 @@ export type XtreamCategoryValue = typeof schema.categories.$inferInsert;
 // would leak Drizzle's camelCase property names (xtreamId, playlistId)
 // instead, silently breaking consumers such as the playlist backup
 // export/restore (issue #1017).
-export const categoryWireShape = {
+const categoryWireShape = {
     id: schema.categories.id,
     playlist_id: schema.categories.playlistId,
     name: schema.categories.name,
@@ -70,20 +70,28 @@ export function normalizeXtreamCategories(
 
 async function insertXtreamCategories(
     db: AppDatabase,
-    values: XtreamCategoryValue[],
-    aroundKept: boolean
+    values: XtreamCategoryValue[]
 ): Promise<void> {
-    const { playlistId, type } = values[0];
-    // Bound statement parameters while keeping all category writes atomic.
-    db.transaction((tx) =>
-        insertCategoriesWithChoices(
+    db.transaction((tx) => {
+        const applied = applyExplicitCategoryVisibility(
             tx,
-            playlistId,
-            aroundKept
-                ? placeKeptCategories(tx, playlistId, type, values)
-                : values
-        )
-    );
+            values[0].playlistId,
+            values
+        );
+        // Bound statement parameters while keeping all category writes atomic.
+        for (const chunk of chunkValues(applied, 1000)) {
+            tx.insert(schema.categories)
+                .values(chunk)
+                .onConflictDoNothing({
+                    target: [
+                        schema.categories.playlistId,
+                        schema.categories.type,
+                        schema.categories.xtreamId,
+                    ],
+                })
+                .run();
+        }
+    });
 }
 
 export async function hasCategories(
@@ -161,10 +169,7 @@ export async function saveCategories(
             )
         );
 
-    // Those kept for his titles alone are not an import: the rest is written
-    // around them (`titles-of-his.ts`).
-    const aroundKept = (existingCategories[0]?.count ?? 0) > 0;
-    if (aroundKept && hasImportedCategories(db, playlistId, type)) {
+    if ((existingCategories[0]?.count ?? 0) > 0) {
         return { success: true };
     }
 
@@ -194,11 +199,11 @@ export async function saveCategories(
     if (capturePhase) {
         await capturePhase.captureAsync(
             XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CATEGORIES_WRITE_TRANSACTIONS,
-            () => insertXtreamCategories(db, values, aroundKept),
+            () => insertXtreamCategories(db, values),
             () => ({ itemCount: values.length })
         );
     } else {
-        await insertXtreamCategories(db, values, aroundKept);
+        await insertXtreamCategories(db, values);
     }
 
     return { success: true };

@@ -529,24 +529,19 @@ describe('SeasonContainerComponent', () => {
         component.episodeClicked.subscribe((episode) => played.push(episode));
         fixture.detectChanges();
 
-        const more = fixture.nativeElement.querySelector(
-            '[data-testid="episode-more-button"]'
-        ) as HTMLButtonElement;
-        more.click();
+        (
+            fixture.nativeElement.querySelector(
+                '[data-testid="episode-more-button"]'
+            ) as HTMLButtonElement
+        ).click();
         fixture.detectChanges();
-        expect(more.getAttribute('aria-expanded')).toBe('true');
         const infoButton = document.querySelector(
             '[data-testid="episode-info-button"]'
         ) as HTMLButtonElement;
         expect(infoButton).toBeTruthy();
         infoButton.click();
-        fixture.detectChanges();
 
-        // The menu closes under the dialog: left open, it ate the first
-        // « Retour » once the dialog had closed (19 Dec 2026).
-        expect(more.getAttribute('aria-expanded')).not.toBe('true');
         expect(dialogOpen).toHaveBeenCalledTimes(1);
-        expect(dialogOpen.mock.calls[0][1].restoreFocus).toBe(more);
         const data = dialogOpen.mock.calls[0][1].data;
         expect(data.episodeLabel).toBe('S01E01');
         expect(data.plot).toBe('Pilot episode');
@@ -711,7 +706,7 @@ describe('SeasonContainerComponent', () => {
         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
     });
 
-    it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
+    it('gives the grid and list view radios localized accessible names', () => {
         TestBed.inject(TranslateService).setTranslation(
             'en',
             {
@@ -731,20 +726,6 @@ describe('SeasonContainerComponent', () => {
         expect(
             viewModeRadios.map((radio) => radio.getAttribute('aria-label'))
         ).toEqual(['Grid view', 'List view']);
-
-        // The episodes are there already: the view waits for nothing.
-        const [grid, list] = viewModeRadios;
-        const layouts = () =>
-            ['.episodes-grid', '.episodes-list'].map(
-                (layout) => !!fixture.nativeElement.querySelector(layout)
-            );
-        expect(layouts()).toEqual([false, true]);
-        grid.click();
-        fixture.detectChanges();
-        expect(layouts()).toEqual([true, false]);
-        list.click();
-        fixture.detectChanges();
-        expect(layouts()).toEqual([false, true]);
     });
 
     it('disables the season action until authoritative eligible work exists and while work is in flight', async () => {
@@ -1157,5 +1138,203 @@ describe('SeasonContainerComponent', () => {
             undefined,
             { duration: 5000 }
         );
+    });
+
+    describe('season watched toggle', () => {
+        // The Stalker-style '45 min' format parses to 2700 seconds.
+        const PARSED_DURATION = 2700;
+        const parseableInfo = {
+            duration: '45 min',
+            plot: 'Pilot episode',
+            movie_image: 'https://example.com/poster.jpg',
+        };
+
+        const watchedPosition = (contentXtreamId: number) => ({
+            contentXtreamId,
+            contentType: 'episode' as const,
+            seriesXtreamId: 20,
+            positionSeconds: 100,
+            durationSeconds: 100,
+            playlistId: 'playlist-1',
+        });
+
+        /**
+         * The season toggle as the hero "…" menu presents it: the presenter
+         * owns label, count, disabled state and the click.
+         */
+        const toggleButton = () => {
+            const presenter = component.watchPresenter;
+            if (!presenter.seasonWatchToggleVisible()) {
+                return null;
+            }
+            const fullyWatched = presenter.selectedSeasonFullyWatched();
+            const count = presenter.seasonWatchEligibleCount();
+            return {
+                textContent: fullyWatched
+                    ? 'Mark season as unwatched'
+                    : `Mark season as watched (${count})`,
+                icon: fullyWatched ? 'remove_done' : 'done_all',
+                disabled:
+                    component.seasonWatchBatchRunning() ||
+                    (!fullyWatched && count === 0),
+                click: () => presenter.toggleSeasonWatched(),
+            };
+        };
+
+        const threeEpisodes = () => ({
+            '1': [
+                createEpisode({ info: parseableInfo }),
+                createEpisode({
+                    id: '102',
+                    episode_num: 2,
+                    info: parseableInfo,
+                }),
+                createEpisode({
+                    id: '103',
+                    episode_num: 3,
+                    info: parseableInfo,
+                }),
+            ],
+        });
+
+        it('emits watched requests only for unwatched episodes with parsed durations', () => {
+            const emitted: unknown[] = [];
+            component.seasonPlaybackToggleRequested.subscribe((request) =>
+                emitted.push(request)
+            );
+            setRequiredInputs(threeEpisodes());
+            fixture.componentRef.setInput(
+                'playbackPositions',
+                new Map([[101, watchedPosition(101)]])
+            );
+            fixture.detectChanges();
+
+            const button = toggleButton();
+            expect(button?.textContent).toContain('Mark season as watched (2)');
+            button?.click();
+
+            expect(emitted).toEqual([
+                {
+                    seasonKey: '1',
+                    markWatched: true,
+                    requests: [
+                        {
+                            contentXtreamId: 102,
+                            nextPosition: expect.objectContaining({
+                                contentXtreamId: 102,
+                                contentType: 'episode',
+                                seriesXtreamId: 20,
+                                seasonNumber: 1,
+                                episodeNumber: 2,
+                                positionSeconds: PARSED_DURATION,
+                                durationSeconds: PARSED_DURATION,
+                                playlistId: 'playlist-1',
+                            }),
+                        },
+                        {
+                            contentXtreamId: 103,
+                            nextPosition: expect.objectContaining({
+                                contentXtreamId: 103,
+                                episodeNumber: 3,
+                            }),
+                        },
+                    ],
+                },
+            ]);
+        });
+
+        it('flips to unwatch and emits null positions for every episode when the season is fully watched', () => {
+            const emitted: {
+                markWatched: boolean;
+                requests: { contentXtreamId: number; nextPosition: unknown }[];
+            }[] = [];
+            component.seasonPlaybackToggleRequested.subscribe((request) =>
+                emitted.push(request)
+            );
+            setRequiredInputs(threeEpisodes());
+            fixture.componentRef.setInput(
+                'playbackPositions',
+                new Map([
+                    [101, watchedPosition(101)],
+                    [102, watchedPosition(102)],
+                    [103, watchedPosition(103)],
+                ])
+            );
+            fixture.detectChanges();
+
+            const button = toggleButton();
+            expect(button?.textContent).toContain('Mark season as unwatched');
+            expect(button?.icon).toBe('remove_done');
+            button?.click();
+
+            expect(emitted).toHaveLength(1);
+            expect(emitted[0].markWatched).toBe(false);
+            expect(
+                emitted[0].requests.map((request) => [
+                    request.contentXtreamId,
+                    request.nextPosition,
+                ])
+            ).toEqual([
+                [101, null],
+                [102, null],
+                [103, null],
+            ]);
+        });
+
+        it('never bulk-marks the playing episode and disables an empty action', () => {
+            const emitted: {
+                requests: { contentXtreamId: number }[];
+            }[] = [];
+            component.seasonPlaybackToggleRequested.subscribe((request) =>
+                emitted.push(request)
+            );
+            setRequiredInputs(threeEpisodes());
+            fixture.componentRef.setInput('playingEpisodeId', 102);
+            fixture.componentRef.setInput(
+                'playbackPositions',
+                new Map([[101, watchedPosition(101)]])
+            );
+            fixture.detectChanges();
+
+            const button = toggleButton();
+            // 103 is the only markable episode: 101 watched, 102 playing.
+            expect(button?.textContent).toContain('Mark season as watched (1)');
+            button?.click();
+            expect(
+                emitted[0].requests.map((item) => item.contentXtreamId)
+            ).toEqual([103]);
+
+            fixture.componentRef.setInput(
+                'playbackPositions',
+                new Map([
+                    [101, watchedPosition(101)],
+                    [103, watchedPosition(103)],
+                ])
+            );
+            fixture.detectChanges();
+            expect(toggleButton()?.disabled).toBe(true);
+        });
+
+        it('disables the toggle and reports busy while the host batch is running', () => {
+            setRequiredInputs(threeEpisodes());
+            fixture.componentRef.setInput('seasonWatchBatchRunning', true);
+            fixture.detectChanges();
+
+            const button = toggleButton();
+            expect(button?.disabled).toBe(true);
+            expect(component.seasonWatchBatchRunning()).toBe(true);
+        });
+
+        it('hides the toggle without a playlist id and on empty seasons', () => {
+            setRequiredInputs(threeEpisodes());
+            fixture.componentRef.setInput('playlistId', '');
+            fixture.detectChanges();
+            expect(toggleButton()).toBeNull();
+
+            fixture.componentRef.setInput('playlistId', 'playlist-1');
+            fixture.componentRef.setInput('seasons', {});
+            fixture.detectChanges();
+            expect(toggleButton()).toBeNull();
+        });
     });
 });

@@ -18,7 +18,7 @@ async function markCurrentDocument(page: Page): Promise<void> {
     }, DOCUMENT_MARK);
 }
 
-/** A reload the main process asks for: `webContents.reload()`. */
+/** What the macOS View › Reload menu role does: `webContents.reload()`. */
 export async function reloadFromMainProcess(
     app: LaunchedElectronApp
 ): Promise<void> {

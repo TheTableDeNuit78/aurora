@@ -48,10 +48,9 @@ export function createCatalogReturnFocus(host: HTMLElement) {
                 // A refused history write must never prevent opening the detail.
             }
         },
-        /** The card given the focus back, for the grid to show it whole; else null. */
-        restore(): HTMLElement | null {
+        restore(): void {
             const key = read();
-            if (key === null || !host.isConnected) return null;
+            if (key === null || !host.isConnected) return;
             clearNavigationStateKeys([STATE_KEY]);
             const active = document.activeElement;
             const main = host.closest<HTMLElement>('main');
@@ -61,12 +60,11 @@ export function createCatalogReturnFocus(host: HTMLElement) {
                     active !== returnTrigger) ||
                 host.closest('[inert]')
             )
-                return null;
+                return;
             const card = Array.from(
                 host.querySelectorAll<HTMLElement>('[data-catalog-focus-key]')
             ).find((item) => item.dataset['catalogFocusKey'] === key);
             (card ?? main)?.focus({ preventScroll: true });
-            return card && document.activeElement === card ? card : null;
         },
     };
 }

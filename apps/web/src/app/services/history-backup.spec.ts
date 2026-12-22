@@ -161,7 +161,7 @@ describe('durable history backup', () => {
                 ];
             }
             if (origin === 'tmdb' || origin === 'year') {
-                const adapter = new HistoryXtreamAdapter(f.client);
+                const adapter = new HistoryXtreamAdapter(f.client, true);
                 expect(
                     await adapter.project(
                         {
@@ -203,7 +203,7 @@ describe('durable history backup', () => {
                     title: 'Synthetic reused ID',
                 }),
             };
-            const adapter = new HistoryXtreamAdapter(f.client);
+            const adapter = new HistoryXtreamAdapter(f.client, true);
             expect(await adapter.project(raw as never, 'source')).toEqual([]);
             expect(f.request).not.toHaveBeenCalled();
             expect(f.record().pending).toEqual([]);

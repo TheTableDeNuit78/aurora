@@ -41,76 +41,6 @@
     }
 }
 
-// C261 (Hugo, 1 Dec 2026 at 03:36: « Et la deuxième image, oui »): Films' and
-// Series' showcase fades each title to its second image at half its time, in
-// 0.8s, as the old one's `.heroBgSuite` did. A layer over the first image, in
-// the same backdrop (it fades out with it); its image takes the first one's
-// framing and slow zoom from the hero's stylesheet (`.hero__backdrop-image`).
-// The fade waits and runs exactly as the dot's fill does: paused with the
-// rotation, held where it is between the title's turns (a title fading out
-// keeps the image it showed), started again by a new name at each turn
-// (`hero__second--again`, the component counts the turns).
-.hero__second {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-}
-
-.hero--rotating .hero__second {
-    animation: hero-second-in-a 0.8s var(--hero-ease) both paused;
-    animation-delay: calc(var(--hero-rotation-ms) / 2);
-
-    &--again {
-        animation-name: hero-second-in-b;
-    }
-}
-
-.hero--rotating:not(.hero--paused) .hero__backdrop--active .hero__second {
-    animation-play-state: running;
-}
-
-// Two names, the same frames: renaming the fade starts it again.
-@keyframes hero-second-in-a {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
-@keyframes hero-second-in-b {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
-// Put in its frame only once decoded (an `<img>` waiting with no address got
-// `src=""` from the binding: seen at 11:40 on 1 Dec 2026). Before half time it
-// waits unseen; decoded later than that, it fades in on its own rather than
-// pop in. The frame (`.hero__backdrop-image`) keeps the first one's framing
-// and its slow zoom, from the slide's first frame.
-.hero__second-image {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center 30%;
-    animation: hero-second-image-in 0.8s var(--hero-ease) both;
-}
-
-@keyframes hero-second-image-in {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
 .hero__poster {
     position: absolute;
     top: var(--hero-top);
@@ -156,7 +86,7 @@
     border: 1px solid rgba(255, 255, 255, 0.5);
     border-radius: 4px;
     color: #fff;
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: 0.04em;
 }
 

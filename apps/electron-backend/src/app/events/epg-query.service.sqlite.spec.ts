@@ -5,9 +5,9 @@
  * variables", which the mocked query specs cannot observe.
  */
 import Database from 'better-sqlite3';
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import * as shared from '@iptvnator/shared/database';
 import { getEpgMappingsBatch } from '../database/operations/epg-mapping.operations';
 import { EpgQueryService } from './epg-query.service';
@@ -17,24 +17,14 @@ const CHANNEL_COUNT = 40_000;
 const MAPPED_CHANNELS = [0, 15_000, CHANNEL_COUNT - 1];
 
 describe('EpgQueryService against a real SQLite database', () => {
+    const service = new EpgQueryService('[Test EPG]');
     const nowMs = Date.parse('2026-06-21T12:00:00.000Z');
-    let service: EpgQueryService;
     let dataDirectory: string;
     let db: shared.DatabaseInstance;
-    /** The database seeded by the first test, closed: each test opens a copy. */
-    let seededFile: string | null = null;
 
-    // Per test, not in a beforeAll (code run there is attributed to no test);
-    // the 40,000 channels are seeded once, by the first test, not by each.
-    beforeEach(async () => {
-        service = new EpgQueryService('[Test EPG]');
+    beforeAll(async () => {
         dataDirectory = mkdtempSync(join(tmpdir(), 'iptvnator-epg-query-'));
         process.env['IPTVNATOR_E2E_DATA_DIR'] = dataDirectory;
-        if (seededFile) {
-            copyFileSync(seededFile, shared.getDatabasePath());
-            db = await shared.initDatabase();
-            return;
-        }
         db = await shared.initDatabase();
 
         const seed = new Database(shared.getDatabasePath());
@@ -67,26 +57,12 @@ describe('EpgQueryService against a real SQLite database', () => {
             }
         })();
         seed.close();
-        // Closed, its write-ahead log is folded into the file: a whole copy.
-        shared.closeDatabase();
-        seededFile = join(
-            mkdtempSync(join(tmpdir(), 'iptvnator-epg-seeded-')),
-            'iptvnator.db'
-        );
-        copyFileSync(shared.getDatabasePath(), seededFile);
-        db = await shared.initDatabase();
-    });
-
-    afterEach(() => {
-        shared.closeDatabase();
-        delete process.env['IPTVNATOR_E2E_DATA_DIR'];
-        rmSync(dataDirectory, { recursive: true, force: true });
     });
 
     afterAll(() => {
-        if (seededFile) {
-            rmSync(dirname(seededFile), { recursive: true, force: true });
-        }
+        shared.closeDatabase();
+        delete process.env['IPTVNATOR_E2E_DATA_DIR'];
+        rmSync(dataDirectory, { recursive: true, force: true });
     });
 
     it('returns the current programme for every channel id', async () => {

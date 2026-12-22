@@ -211,47 +211,30 @@ describe('Xtream benchmark contract', () => {
                         ['get_vod_streams', 'all', 6],
                         ['get_series', 'all', 7],
                     ],
-                    IMPORT_ACCOUNT_READS
+                    2
                 ),
                 MANIFEST
             )
         );
     });
 
-    it('names the drifted check and the provider actions it saw', () => {
-        assert.throws(
-            () =>
-                assertXtreamControlStateForScenario(
-                    XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE,
-                    controlState(fullActions().slice(0, 2), IMPORT_ACCOUNT_READS),
-                    MANIFEST
-                ),
-            /^Error: invalid Xtream mock observations: action cardinality \| seen get_account_info=3,get_live_categories=1$/
-        );
-    });
-
     it('fails closed on action drift, proxy traffic, residue, and ordering drift', () => {
         const cases: XtreamControlState[] = [
-            controlState(fullActions().slice(0, -1), IMPORT_ACCOUNT_READS),
-            controlState(
-                [...fullActions(), ['get_vod_info', 'all', 8]],
-                IMPORT_ACCOUNT_READS
-            ),
-            // IPTVnator's two account reads: Aurora's import makes three.
-            controlState(fullActions(), 2),
+            controlState(fullActions().slice(0, -1), 2),
+            controlState([...fullActions(), ['get_vod_info', 'all', 8]], 2),
             {
-                ...controlState(fullActions(), IMPORT_ACCOUNT_READS),
-                occurrences: controlState(fullActions(), IMPORT_ACCOUNT_READS).occurrences.map(
+                ...controlState(fullActions(), 2),
+                occurrences: controlState(fullActions(), 2).occurrences.map(
                     (entry, index) =>
                         index === 0 ? { ...entry, transport: 'proxy' } : entry
                 ),
             },
             {
-                ...controlState(fullActions(), IMPORT_ACCOUNT_READS),
+                ...controlState(fullActions(), 2),
                 rules: [{ kind: 'delay' }],
             },
             {
-                ...controlState(fullActions(), IMPORT_ACCOUNT_READS),
+                ...controlState(fullActions(), 2),
                 heldCount: 1,
                 heldIds: ['leftover'],
             },
@@ -265,7 +248,7 @@ describe('Xtream benchmark contract', () => {
                     ['get_vod_streams', 'all', 6],
                     ['get_series', 'all', 7],
                 ],
-                IMPORT_ACCOUNT_READS
+                2
             ),
         ];
 
@@ -309,9 +292,6 @@ describe('Xtream benchmark contract', () => {
 });
 
 type Action = readonly [string, string, number];
-
-// Aurora's fresh import reads the account three times (30 Nov 2026).
-const IMPORT_ACCOUNT_READS = 3;
 
 function fullActions(): readonly Action[] {
     return [

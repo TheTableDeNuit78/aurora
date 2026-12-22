@@ -1,8 +1,5 @@
 import { loadTmdbMatcher } from './tmdb-matcher-loader';
-import {
-    CARD_TITLE_LOOKUP_PREFIX,
-    TmdbMediaType,
-} from '@iptvnator/shared/interfaces';
+import { TmdbMediaType } from '@iptvnator/shared/interfaces';
 import { TmdbApiClient, isTmdbNotFound } from './tmdb-api-client';
 import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
 import { trimDetailsForCache } from './tmdb-cache-payload';
@@ -13,7 +10,6 @@ import {
     detailsFallbackLanguage,
     fillDetailsFromFallback,
 } from './tmdb-language-fallback';
-import type { NamesakeDetails } from './tmdb-namesakes';
 import {
     TmdbDetails,
     TmdbEnrichmentQuery,
@@ -26,11 +22,6 @@ const CLASSIFICATION_RETRY_LIMIT = 300;
 
 export class TmdbMetadataClient {
     private readonly classificationRetryAfter = new Map<string, number>();
-    /** The detail pages being read or asked now, shared by whoever asks. */
-    private readonly pagesAsked = new Map<
-        string,
-        Promise<TmdbDetails | null>
-    >();
 
     constructor(
         private readonly runtime: TmdbClientRuntime,
@@ -105,10 +96,13 @@ export class TmdbMetadataClient {
                 }
             }
 
-            const searchedId = await this.searchId(mediaType, query);
-            if (searchedId === null) return null;
-            if (mediaType === 'tv') query.onShowMatched?.(searchedId);
-            return await this.getDetails(mediaType, searchedId);
+            const searchedId = await this.idResolver.resolveBySearch(
+                mediaType,
+                query
+            );
+            return searchedId === null
+                ? null
+                : await this.getDetails(mediaType, searchedId);
         } catch {
             this.report(`TMDB ${mediaType} enrichment failed.`);
             return null;
@@ -178,9 +172,9 @@ export class TmdbMetadataClient {
         // own gate needs a year, which this branch guarantees we have, so a
         // result that comes back is corroborated rather than merely named
         // alike.
-        const searchedId = await this.searchId(mediaType, query).catch(
-            () => null
-        );
+        const searchedId = await this.idResolver
+            .resolveBySearch(mediaType, query)
+            .catch(() => null);
         if (searchedId === null || searchedId === providerId) {
             return details;
         }
@@ -189,75 +183,6 @@ export class TmdbMetadataClient {
             () => null
         );
         return searched ?? details;
-    }
-
-    /**
-     * The title search; C204 c: a query carrying the provider's sheet or
-     * list poster also hands the resolver TMDB's kept file of each namesake,
-     * so a tie can be parted. Without them the call is the one it always was.
-     */
-    private searchId(
-        mediaType: TmdbMediaType,
-        query: TmdbEnrichmentQuery
-    ): Promise<number | null> {
-        void this.askCardMatchAhead(mediaType, query);
-        if (query.providerSheet === undefined && !query.providerPoster) {
-            return this.idResolver.resolveBySearch(mediaType, query);
-        }
-        return this.idResolver.resolveBySearch(mediaType, query, (tmdbId) =>
-            this.namesakeDetails(mediaType, tmdbId)
-        );
-    }
-
-    /**
-     * 5-FICHES-F4: the page of the number the title's card already has (the
-     * French-names pass keeps it), asked beside the search. The search alone
-     * decides what the sheet shows: the same number, its page is here or on
-     * its way (`fetchDetails`); another, this one is only kept.
-     */
-    private async askCardMatchAhead(
-        mediaType: TmdbMediaType,
-        query: TmdbEnrichmentQuery
-    ): Promise<void> {
-        const title = query.matchIdentity?.title;
-        if (!title) return;
-        try {
-            const card = await this.cache.get(
-                mediaType,
-                CARD_TITLE_LOOKUP_PREFIX + title,
-                this.runtime.language()
-            );
-            if (!card?.tmdbId) return;
-            if (mediaType === 'tv') query.onShowMatched?.(card.tmdbId);
-            await this.getDetails(mediaType, card.tmdbId);
-        } catch {
-            // The search asks it again, and says what fails.
-        }
-    }
-
-    /**
-     * TMDB's file of one namesake (fetched once, then kept like any other
-     * detail page) reduced to what parts namesakes: its directors, its
-     * runtime. A failure throws; `partNamesakes` counts it as no agreement.
-     */
-    private async namesakeDetails(
-        mediaType: TmdbMediaType,
-        tmdbId: number
-    ): Promise<NamesakeDetails | null> {
-        const details = await this.getDetails(mediaType, tmdbId);
-        if (!details) {
-            return null;
-        }
-        const runtime =
-            mediaType === 'movie'
-                ? (details as TmdbMovieDetails).runtime
-                : undefined;
-        return {
-            directors: (details.credits?.crew ?? [])
-                .filter((member) => member.job === 'Director')
-                .map((member) => member.name),
-            runtimeMinutes: typeof runtime === 'number' ? runtime : null,
-        };
     }
 
     private async getDetails(
@@ -298,25 +223,7 @@ export class TmdbMetadataClient {
         }
     }
 
-    /** One page read or asked once, however many ask it meanwhile. */
-    private fetchDetails(
-        mediaType: TmdbMediaType,
-        tmdbId: number,
-        language: string
-    ): Promise<TmdbDetails | null> {
-        const key = `${mediaType}|${tmdbId}|${language}`;
-        const known = this.pagesAsked.get(key);
-        if (known) return known;
-        const asked = this.readOrAskDetails(
-            mediaType,
-            tmdbId,
-            language
-        ).finally(() => this.pagesAsked.delete(key));
-        this.pagesAsked.set(key, asked);
-        return asked;
-    }
-
-    private async readOrAskDetails(
+    private async fetchDetails(
         mediaType: TmdbMediaType,
         tmdbId: number,
         language: string
@@ -339,14 +246,12 @@ export class TmdbMetadataClient {
                 ) {
                     // A payload cached before a capability was appended is
                     // upgraded once, in place: the age classification, then
-                    // the textless backdrops, the second one since C261
-                    // (`withTextlessBackdrop`).
+                    // the textless backdrop (`withTextlessBackdrop`).
                     const fields = [
                         mediaType === 'movie'
                             ? 'release_dates'
                             : 'content_ratings',
                         'textless_backdrop_path',
-                        'textless_backdrop_path_2',
                     ];
                     if (
                         fields.every((field) =>

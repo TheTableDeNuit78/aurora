@@ -5,7 +5,6 @@ export * from './lib/tmdb.types';
 export * from './lib/tmdb-cache-payload';
 export * from './lib/tmdb-language-fallback';
 export * from './lib/tmdb-api-client';
-export * from './lib/tmdb-relay';
 export * from './lib/tmdb-client-contracts';
 export * from './lib/tmdb-id-resolver';
 export * from './lib/tmdb-card-title';

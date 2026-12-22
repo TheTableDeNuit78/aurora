@@ -10,7 +10,7 @@ $line: var(
     var(--app-separator, rgba(255, 255, 255, 0.1))
 );
 $elev2: var(--app-favorites-card-bg, var(--mat-sys-surface-container));
-$hover: var(--app-downloads-hover);
+$hover: var(--app-downloads-hover, var(--app-hover-bg));
 $accent: var(--app-favorites-focus, var(--mat-sys-primary));
 $danger: var(--app-downloads-danger, var(--mat-sys-error));
 $gutter: var(--app-favorites-gutter, clamp(24px, 4.2vw, 100px));

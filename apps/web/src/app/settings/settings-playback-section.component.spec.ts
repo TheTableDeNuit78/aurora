@@ -3,9 +3,17 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
-import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 
+const MPV_PATH_DESCRIPTION =
+    'Set the path to MPV. On macOS you can use the MPV app bundle, such as /Applications/mpv.app, or the executable path.';
+const MPV_COMPATIBLE_PLAYER_TIP =
+    'IINA can be launched as an MPV-compatible player on macOS, but use its executable path, such as /Applications/IINA.app/Contents/MacOS/iina-cli or /Applications/IINA.app/Contents/MacOS/IINA. IPTVnator controls, position polling, and reuse-instance behavior are guaranteed only for MPV IPC.';
+const VLC_PATH_DESCRIPTION =
+    'Set the path to VLC. On macOS you can use the VLC app bundle, such as /Applications/VLC.app, or the executable path.';
+const MPV_ARGUMENTS_PLACEHOLDER =
+    '--ontop\n--autofit=640x360\n--geometry=+80+80';
+const VLC_ARGUMENTS_PLACEHOLDER = '--video-on-top\n--width=640\n--height=360';
 const WEB_PLAYER_SHARED_CONTROLS_LABEL =
     'Unified controls for web players (experimental)';
 
@@ -30,6 +38,9 @@ describe('SettingsPlaybackSectionComponent', () => {
             'en',
             {
                 SETTINGS: {
+                    MPV_PLAYER_PATH_DESCRIPTION: MPV_PATH_DESCRIPTION,
+                    MPV_COMPATIBLE_PLAYER_TIP: MPV_COMPATIBLE_PLAYER_TIP,
+                    VLC_PLAYER_PATH_DESCRIPTION: VLC_PATH_DESCRIPTION,
                     WEB_PLAYER_SHARED_CONTROLS:
                         WEB_PLAYER_SHARED_CONTROLS_LABEL,
                 },
@@ -40,38 +51,298 @@ describe('SettingsPlaybackSectionComponent', () => {
 
         fixture = TestBed.createComponent(SettingsPlaybackSectionComponent);
         fixture.componentRef.setInput('form', createForm());
+        fixture.componentRef.setInput('players', [
+            {
+                id: VideoPlayer.VideoJs,
+                labelKey: 'SETTINGS.PLAYER_VIDEOJS',
+            },
+            {
+                id: VideoPlayer.MPV,
+                labelKey: 'SETTINGS.PLAYER_MPV',
+            },
+        ]);
         fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
     });
 
-    // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
-    // seul, par défaut, et supprime les autres »): the player choice and
-    // every MPV/VLC row leave the Player card; the shared controls stay.
-    // The MPV/VLC settings left the form too (3R-LECTEURS-P18F-2-3).
-    it('offers no player choice nor MPV/VLC row, and keeps the shared controls', () => {
+    it.each(['mpv', 'vlc'] as const)(
+        'keeps the %s path editor mounted after a successful probe while editing',
+        (player) => {
+            fixture.componentRef.setInput(
+                'form',
+                createForm(player === 'mpv' ? VideoPlayer.MPV : VideoPlayer.VLC)
+            );
+            fixture.componentRef.setInput(
+                'supportsExternalPlayerPathSettings',
+                true
+            );
+            fixture.componentInstance.externalAvailability.set({
+                mpv: false,
+                vlc: false,
+            });
+            fixture.detectChanges();
+            const input = fixture.nativeElement.querySelector(
+                `#${player}PlayerPath`
+            );
+            const control =
+                fixture.componentInstance.form().controls[
+                    `${player}PlayerPath`
+                ];
+            control.markAsDirty();
+            control.setValue('D:\\Players\\portable');
+            fixture.componentInstance.externalAvailability.set({
+                mpv: true,
+                vlc: true,
+            });
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelector(`#${player}PlayerPath`)
+            ).toBe(input);
+        }
+    );
+
+    it('rejects an old probe response immediately after the paths change', async () => {
+        const previous = Object.getOwnPropertyDescriptor(window, 'electron');
+        let resolveProbe!: (result: { mpv: boolean; vlc: boolean }) => void;
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: {
+                getExternalPlayerAvailability: jest.fn(
+                    () =>
+                        new Promise((resolve) => {
+                            resolveProbe = resolve;
+                        })
+                ),
+            },
+        });
+        try {
+            fixture.componentRef.setInput(
+                'supportsExternalPlayerPathSettings',
+                true
+            );
+            fixture.detectChanges();
+            fixture.componentInstance
+                .form()
+                .controls.mpvPlayerPath.setValue('D:\\New\\mpv.exe');
+            resolveProbe({ mpv: true, vlc: true });
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(fixture.componentInstance.externalAvailability()).toEqual({
+                mpv: null,
+                vlc: null,
+            });
+        } finally {
+            if (previous) Object.defineProperty(window, 'electron', previous);
+            else Reflect.deleteProperty(window, 'electron');
+        }
+    });
+
+    it('keeps missing players selectable without exposing unused configuration', async () => {
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            true
+        );
+        fixture.componentInstance.externalAvailability.set({
+            mpv: false,
+            vlc: true,
+        });
+        fixture.detectChanges();
+        expect(
+            fixture.componentInstance.externalPlayerUnavailable(VideoPlayer.MPV)
+        ).toBe(true);
+        expect(
+            fixture.componentInstance.externalPlayerUnavailable(VideoPlayer.VLC)
+        ).toBe(false);
+        expect(
+            fixture.nativeElement.querySelector('#mpvPlayerPath')
+        ).toBeNull();
+        expect(queryByTestId('mpv-player-arguments-setting')).toBeNull();
+        fixture.nativeElement
+            .querySelector('[data-test-id="select-video-player"]')
+            .click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const mpv = document.body.querySelector<HTMLElement>(
+            '[data-test-id="mpv"]'
+        ) as HTMLElement;
+        expect(mpv.getAttribute('aria-disabled')).toBe('false');
+        expect(mpv.textContent).toContain(
+            'SETTINGS.EXTERNAL_PLAYER_UNAVAILABLE'
+        );
+        mpv.click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.form().value.player).toBe(
+            VideoPlayer.MPV
+        );
+        const rows = fixture.nativeElement.querySelectorAll(
+            '.settings-card .setting-item'
+        );
+        expect(rows[1].getAttribute('data-setting-id')).toBe('mpv-player-path');
+        expect(
+            fixture.nativeElement.querySelector('#vlcPlayerPath')
+        ).toBeNull();
+    });
+
+    describe('availability checks', () => {
+        let previous: PropertyDescriptor | undefined;
+        let probe: jest.Mock;
+
+        beforeEach(() => {
+            previous = Object.getOwnPropertyDescriptor(window, 'electron');
+            probe = jest.fn().mockResolvedValue({ mpv: true, vlc: null });
+            Object.defineProperty(window, 'electron', {
+                configurable: true,
+                value: { getExternalPlayerAvailability: probe },
+            });
+            fixture.componentRef.setInput(
+                'supportsExternalPlayerPathSettings',
+                true
+            );
+            fixture.componentRef.setInput('form', createForm(VideoPlayer.MPV));
+        });
+
+        afterEach(() => {
+            if (previous) Object.defineProperty(window, 'electron', previous);
+            else Reflect.deleteProperty(window, 'electron');
+        });
+
+        it('checks only path edits and immediately clears stale results', async () => {
+            fixture.detectChanges();
+            await fixture.componentInstance.refreshExternalAvailability();
+            expect(fixture.componentInstance.externalAvailability().mpv).toBe(
+                true
+            );
+            probe.mockClear();
+            const form = fixture.componentInstance.form();
+            form.controls.player.setValue(VideoPlayer.VLC);
+            form.controls.mpvReuseInstance.setValue(false);
+            await new Promise((resolve) => setTimeout(resolve, 350));
+            expect(probe).not.toHaveBeenCalled();
+            form.controls.mpvPlayerPath.setValue('/synthetic/players/mpv');
+            expect(fixture.componentInstance.externalAvailability()).toEqual({
+                mpv: null,
+                vlc: null,
+            });
+            expect(fixture.componentInstance.checkingExternalPlayers()).toBe(
+                true
+            );
+            await new Promise((resolve) => setTimeout(resolve, 350));
+            expect(probe).toHaveBeenCalledTimes(1);
+            expect(probe).toHaveBeenCalledWith({
+                mpv: '/synthetic/players/mpv',
+                vlc: '',
+            });
+            expect(fixture.componentInstance.checkingExternalPlayers()).toBe(
+                false
+            );
+        });
+
+        it('announces found, missing and unknown results and allows a manual recheck', async () => {
+            fixture.detectChanges();
+            await fixture.whenStable();
+            await fixture.componentInstance.refreshExternalAvailability();
+            fixture.detectChanges();
+            const status = queryByTestId(
+                'external-player-status'
+            ) as HTMLElement;
+            expect(status.getAttribute('role')).toBe('status');
+            expect(status.textContent).toContain(
+                'SETTINGS.EXTERNAL_PLAYER_FOUND'
+            );
+            probe.mockResolvedValue({ mpv: false, vlc: null });
+            (queryByTestId('check-external-players') as HTMLElement).click();
+            fixture.detectChanges();
+            expect(status.textContent).toContain(
+                'SETTINGS.EXTERNAL_PLAYER_CHECKING'
+            );
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(status.textContent).toContain(
+                'SETTINGS.EXTERNAL_PLAYER_INSTALL_HINT'
+            );
+            probe.mockRejectedValue(new Error('Synthetic unavailable bridge'));
+            await fixture.componentInstance.refreshExternalAvailability();
+            fixture.detectChanges();
+            expect(status.textContent).toContain(
+                'SETTINGS.EXTERNAL_PLAYER_UNKNOWN'
+            );
+            expect(fixture.componentInstance.checkingExternalPlayers()).toBe(
+                false
+            );
+        });
+    });
+
+    it('keeps unknown availability and built-in players selectable', () => {
+        expect(
+            fixture.componentInstance.externalPlayerUnavailable(VideoPlayer.MPV)
+        ).toBe(false);
+        expect(
+            fixture.componentInstance.externalPlayerUnavailable(
+                VideoPlayer.VideoJs
+            )
+        ).toBe(false);
+    });
+
+    it('hides the external-player double-click option when managed external players are unsupported', () => {
+        fixture.componentRef.setInput('form', createForm(VideoPlayer.MPV));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput('supportsManagedExternalPlayers', false);
+        fixture.detectChanges();
+
+        expect(
+            queryByTestId('external-player-double-click-setting')
+        ).toBeNull();
+        expect(fixture.nativeElement.textContent).not.toContain(
+            'SETTINGS.OPEN_STREAM_ON_DOUBLE_CLICK'
+        );
+    });
+
+    it('hides the external-player double-click option for embedded players', () => {
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
+        fixture.detectChanges();
+
+        expect(
+            queryByTestId('external-player-double-click-setting')
+        ).toBeNull();
+    });
+
+    it.each([VideoPlayer.MPV, VideoPlayer.VLC])(
+        'labels the double-click option as external-player behavior when managed players are supported for %s',
+        (player) => {
+            fixture.componentRef.setInput('form', createForm(player));
+            fixture.componentRef.setInput('isDesktop', true);
+            fixture.componentRef.setInput(
+                'supportsManagedExternalPlayers',
+                true
+            );
+            fixture.detectChanges();
+
+            expect(
+                queryByTestId('external-player-double-click-setting')
+            ).not.toBeNull();
+            expect(fixture.nativeElement.textContent).toContain(
+                'SETTINGS.OPEN_EXTERNAL_PLAYER_ON_DOUBLE_CLICK'
+            );
+        }
+    );
+
+    it('updates the double-click option visibility when the selected player changes', () => {
         const form = createForm();
         fixture.componentRef.setInput('form', form);
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
         fixture.detectChanges();
-        const host = fixture.nativeElement as HTMLElement;
 
-        for (const id of [
-            'video-player',
-            'mpv-player-path',
-            'vlc-player-path',
-            'mpv-player-arguments',
-            'vlc-player-arguments',
-            'external-player-double-click',
-        ]) {
-            expect(host.querySelector(`[data-setting-id="${id}"]`)).toBeNull();
-        }
         expect(
-            host.querySelector('[data-test-id="select-video-player"]')
+            queryByTestId('external-player-double-click-setting')
         ).toBeNull();
+
+        form.controls['player'].setValue(VideoPlayer.MPV);
+        fixture.detectChanges();
+
         expect(
-            host.querySelector('[data-setting-id="web-player-shared-controls"]')
+            queryByTestId('external-player-double-click-setting')
         ).not.toBeNull();
-        // The hidden player value stays as saved: nothing staged.
-        expect(form.getRawValue().player).toBe(VideoPlayer.Html5Player);
-        expect(form.dirty).toBe(false);
     });
 
     it('offers automatic Xtream stream format selection', async () => {
@@ -89,13 +360,30 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(option?.textContent).toContain('auto');
     });
 
-    it('shows shared web controls', () => {
+    it.each([
+        VideoPlayer.VideoJs,
+        VideoPlayer.Html5Player,
+        VideoPlayer.ArtPlayer,
+    ])('shows shared web controls for %s', (player) => {
+        fixture.componentRef.setInput('form', createForm(player));
         fixture.detectChanges();
 
         expect(
             queryByTestId('web-player-shared-controls-setting')
         ).not.toBeNull();
     });
+
+    it.each([VideoPlayer.EmbeddedMpv, VideoPlayer.MPV, VideoPlayer.VLC])(
+        'hides shared web controls for %s',
+        (player) => {
+            fixture.componentRef.setInput('form', createForm(player));
+            fixture.detectChanges();
+
+            expect(
+                queryByTestId('web-player-shared-controls-setting')
+            ).toBeNull();
+        }
+    );
 
     it('binds the shared web controls switch to the settings form', () => {
         const form = createForm();
@@ -144,75 +432,235 @@ describe('SettingsPlaybackSectionComponent', () => {
         ).toBeNull();
     });
 
-    // 3B-GENERIQUE-SUPPRIMER (Hugo, 3 Dec 2026 at 18:00: « supprime tout ce
-    // qui fait là pour passage générique »): no intro skip switch is left,
-    // while the series autoplay switch beside it stays.
-    it('shows no intro skip switch any more', () => {
-        fixture.componentRef.setInput('form', createForm());
+    // Idea 16 (the window 4's #13): « Passer le générique tout seul ».
+    it('binds the automatic intro skip switch, on by default, to the settings form', () => {
+        const form = createForm();
+        fixture.componentRef.setInput('form', form);
         fixture.detectChanges();
 
-        const host = fixture.nativeElement as HTMLElement;
+        const toggle = (
+            fixture.nativeElement as HTMLElement
+        ).querySelector<HTMLButtonElement>(
+            '[data-test-id="toggle-auto-skip-intro"] button[role="switch"]'
+        );
+        expect(toggle?.getAttribute('aria-checked')).toBe('true');
+        expect(toggle?.getAttribute('aria-label')).toBe(
+            'SETTINGS.AUTO_SKIP_INTRO'
+        );
+
+        toggle?.click();
+        fixture.detectChanges();
+        expect(form.controls['autoSkipIntro'].value).toBe(false);
+    });
+
+    it('keeps the double-click option visible when path settings are unavailable', () => {
+        fixture.componentRef.setInput('form', createForm(VideoPlayer.MPV));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            false
+        );
+        fixture.detectChanges();
+
         expect(
-            host.querySelector('[data-setting-id="auto-skip-intro"]')
-        ).toBeNull();
-        expect(
-            host.querySelector('[data-test-id="toggle-auto-skip-intro"]')
-        ).toBeNull();
-        expect(
-            host.querySelector('[formcontrolname="seriesAutoplay"]')
+            queryByTestId('external-player-double-click-setting')
         ).not.toBeNull();
+        expect(fixture.nativeElement.textContent).not.toContain(
+            MPV_PATH_DESCRIPTION
+        );
+        expect(queryByTestId('mpv-compatible-player-tip')).toBeNull();
     });
 
-    // C318 c (Hugo: the HTML5 player is the only built-in player): the
-    // embedded MPV left the app, so no build offers its engine settings.
-    it('offers no embedded MPV setting', () => {
+    it.each<[string, boolean, boolean, boolean, boolean]>([
+        ['shows the available desktop engine', true, true, false, true],
+        ['keeps a stale desktop opt-in clearable', true, false, true, true],
+        ['hides a stale opt-in in the PWA', false, false, true, false],
+    ])(
+        '%s',
+        (_description, isDesktop, frameCopyAvailable, stored, expected) => {
+            const form = createForm();
+            form.controls['embeddedMpvFrameCopy'].setValue(stored);
+            fixture.componentRef.setInput('form', form);
+            fixture.componentRef.setInput('isDesktop', isDesktop);
+            fixture.componentRef.setInput(
+                'frameCopyAvailable',
+                frameCopyAvailable
+            );
+            fixture.detectChanges();
+
+            const setting = queryByTestId('embedded-mpv-frame-copy-setting');
+            expect(Boolean(setting)).toBe(expected);
+        }
+    );
+
+    it('shows the recording folder setting only in desktop builds', () => {
+        fixture.componentRef.setInput('isDesktop', true);
         fixture.detectChanges();
 
-        expect(
-            fixture.nativeElement.querySelector(
-                '[data-test-id^="embedded-mpv"]'
-            )
-        ).toBeNull();
-    });
+        expect(queryByTestId('recording-folder-setting')).not.toBeNull();
 
-    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-    // supprimer »): the recordings left Aurora, so no build offers a folder
-    // for them.
-    it('offers no recording folder', () => {
+        fixture.componentRef.setInput('isDesktop', false);
         fixture.detectChanges();
 
         expect(queryByTestId('recording-folder-setting')).toBeNull();
-        expect(
-            fixture.nativeElement.querySelector(
-                '[data-setting-id="recording-folder"], #recordingFolder'
-            )
-        ).toBeNull();
-        expect(fixture.nativeElement.textContent).not.toContain(
-            'SETTINGS.RECORDING_FOLDER'
-        );
     });
 
-    // 3R-LECTEURS-P18F-2-3 (MPV and VLC leave the app): the « now playing
-    // footer » switch only showed the MPV/VLC status bar at the bottom of the
-    // workspace, and was the Desktop card's only row: both are gone.
-    it('offers no now-playing footer switch nor Desktop card', () => {
+    it('shows MPV bundle guidance and the IINA executable tip for desktop MPV playback', () => {
+        fixture.componentRef.setInput('form', createForm(VideoPlayer.MPV));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            true
+        );
         fixture.detectChanges();
 
-        expect(queryByTestId('show-external-playback-bar-toggle')).toBeNull();
-        expect(
-            fixture.nativeElement.querySelector(
-                '[data-setting-id="show-external-playback-bar"]'
-            )
-        ).toBeNull();
-        expect(fixture.nativeElement.textContent).not.toContain(
-            'SETTINGS.CARD_DESKTOP'
+        expect(fixture.nativeElement.textContent).toContain(
+            MPV_PATH_DESCRIPTION
+        );
+        expect(queryByTestId('mpv-compatible-player-tip')).not.toBeNull();
+        expect(fixture.nativeElement.textContent).toContain(
+            MPV_COMPATIBLE_PLAYER_TIP
         );
     });
 
-    it('offers the fullscreen channel panel toggle with shared controls', () => {
-        const form = createForm();
-        form.get('webPlayerSharedControls')?.setValue(true);
-        fixture.componentRef.setInput('form', form);
+    it('hides MPV path guidance and the IINA executable tip when path settings are unsupported', () => {
+        fixture.componentRef.setInput('form', createForm(VideoPlayer.MPV));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            false
+        );
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).not.toContain(
+            MPV_PATH_DESCRIPTION
+        );
+        expect(fixture.nativeElement.textContent).not.toContain(
+            MPV_COMPATIBLE_PLAYER_TIP
+        );
+        expect(queryByTestId('mpv-compatible-player-tip')).toBeNull();
+    });
+
+    it('shows VLC bundle guidance without the IINA tip for desktop VLC playback', () => {
+        fixture.componentRef.setInput('form', createForm(VideoPlayer.VLC));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            true
+        );
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain(
+            VLC_PATH_DESCRIPTION
+        );
+        expect(queryByTestId('mpv-compatible-player-tip')).toBeNull();
+        expect(fixture.nativeElement.textContent).not.toContain(
+            MPV_COMPATIBLE_PLAYER_TIP
+        );
+    });
+
+    it('hides VLC path guidance when path settings are unsupported', () => {
+        fixture.componentRef.setInput('form', createForm(VideoPlayer.VLC));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput('supportsManagedExternalPlayers', true);
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            false
+        );
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).not.toContain(
+            VLC_PATH_DESCRIPTION
+        );
+        expect(queryByTestId('mpv-compatible-player-tip')).toBeNull();
+    });
+
+    it('does not show external-player path guidance for embedded players', () => {
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            true
+        );
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).not.toContain(
+            MPV_PATH_DESCRIPTION
+        );
+        expect(fixture.nativeElement.textContent).not.toContain(
+            VLC_PATH_DESCRIPTION
+        );
+        expect(queryByTestId('mpv-compatible-player-tip')).toBeNull();
+    });
+
+    it('shows MPV command-line arguments only when MPV is selected', () => {
+        fixture.componentRef.setInput('form', createForm(VideoPlayer.MPV));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            true
+        );
+        fixture.detectChanges();
+
+        expect(queryByTestId('mpv-player-arguments-setting')).not.toBeNull();
+        expect(queryByTestId('vlc-player-arguments-setting')).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain(
+            'SETTINGS.MPV_PLAYER_ARGUMENTS_LABEL'
+        );
+        expect(
+            (
+                fixture.nativeElement as HTMLElement
+            ).querySelector<HTMLTextAreaElement>('#mpvPlayerArguments')
+                ?.placeholder
+        ).toBe(MPV_ARGUMENTS_PLACEHOLDER);
+    });
+
+    it('shows VLC command-line arguments only when VLC is selected', () => {
+        fixture.componentRef.setInput('form', createForm(VideoPlayer.VLC));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            true
+        );
+        fixture.detectChanges();
+
+        expect(queryByTestId('vlc-player-arguments-setting')).not.toBeNull();
+        expect(queryByTestId('mpv-player-arguments-setting')).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain(
+            'SETTINGS.VLC_PLAYER_ARGUMENTS_LABEL'
+        );
+        expect(
+            (
+                fixture.nativeElement as HTMLElement
+            ).querySelector<HTMLTextAreaElement>('#vlcPlayerArguments')
+                ?.placeholder
+        ).toBe(VLC_ARGUMENTS_PLACEHOLDER);
+    });
+
+    it.each([
+        VideoPlayer.VideoJs,
+        VideoPlayer.Html5Player,
+        VideoPlayer.ArtPlayer,
+    ])(
+        'offers the fullscreen channel panel toggle for web player %s with shared controls',
+        (player) => {
+            const form = createForm(player);
+            form.get('webPlayerSharedControls')?.setValue(true);
+            fixture.componentRef.setInput('form', form);
+            fixture.detectChanges();
+
+            expect(
+                queryByTestId('fullscreen-channel-panel-setting')
+            ).not.toBeNull();
+        }
+    );
+
+    it('offers the fullscreen channel panel toggle for Embedded MPV regardless of the web preference', () => {
+        fixture.componentRef.setInput(
+            'form',
+            createForm(VideoPlayer.EmbeddedMpv)
+        );
         fixture.detectChanges();
 
         expect(
@@ -220,49 +668,24 @@ describe('SettingsPlaybackSectionComponent', () => {
         ).not.toBeNull();
     });
 
-    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse nor C key.
-    it('says how the fullscreen list opens: the mouse on the PC, the finger on a phone', () => {
-        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
-        const said = (phone: boolean) => {
-            Object.defineProperty(globalThis, 'matchMedia', {
-                configurable: true,
-                value: (query: string) => ({
-                    matches: phone && query === TOUCH_PHONE_MEDIA,
-                    addEventListener: jest.fn(),
-                    removeEventListener: jest.fn(),
-                }),
-            });
-            const form = createForm();
-            form.get('webPlayerSharedControls')?.setValue(true);
-            const own = TestBed.createComponent(
-                SettingsPlaybackSectionComponent
-            );
-            own.componentRef.setInput('form', form);
-            own.componentRef.setInput('streamFormatEnum', StreamFormat);
-            own.detectChanges();
-            const text = (own.nativeElement as HTMLElement)
-                .querySelector('[data-setting-id="fullscreen-channel-panel"] p')
-                ?.textContent?.trim();
-            own.destroy();
-            return text;
-        };
-        try {
-            expect(said(true)).toBe(
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE'
-            );
-            expect(said(false)).toBe(
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
-            );
-        } finally {
-            if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
-            else delete (globalThis as Partial<typeof globalThis>).matchMedia;
-        }
+    it('offers the up next card toggle for Embedded MPV only under the frame-copy engine', () => {
+        // The native-view engine never mounts the shared controls.
+        fixture.componentRef.setInput(
+            'form',
+            createForm(VideoPlayer.EmbeddedMpv)
+        );
+        fixture.detectChanges();
+        expect(queryByTestId('player-up-next-card-setting')).toBeNull();
+
+        fixture.componentRef.setInput('frameCopyActive', true);
+        fixture.detectChanges();
+        expect(queryByTestId('player-up-next-card-setting')).not.toBeNull();
     });
 
     it('hides the fullscreen channel panel toggle for a web player on the legacy vendor chrome', () => {
         // The vendor chrome fullscreens the engine's own element, outside
         // which the panel cannot render, so the toggle would do nothing.
-        const form = createForm(VideoPlayer.Html5Player);
+        const form = createForm(VideoPlayer.VideoJs);
         form.get('webPlayerSharedControls')?.setValue(false);
         fixture.componentRef.setInput('form', form);
         fixture.detectChanges();
@@ -270,19 +693,45 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(queryByTestId('fullscreen-channel-panel-setting')).toBeNull();
         expect(queryByTestId('player-up-next-card-setting')).toBeNull();
     });
+
+    it.each([VideoPlayer.MPV, VideoPlayer.VLC])(
+        'hides the fullscreen channel panel toggle for external player %s',
+        (player) => {
+            const form = createForm(player);
+            form.get('webPlayerSharedControls')?.setValue(true);
+            fixture.componentRef.setInput('form', form);
+            fixture.detectChanges();
+
+            expect(
+                queryByTestId('fullscreen-channel-panel-setting')
+            ).toBeNull();
+        }
+    );
 });
 
-function createForm(player = VideoPlayer.Html5Player): FormGroup {
+function createForm(player = VideoPlayer.VideoJs): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
+        playerAmbientMode: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         playerUpNextRail: new FormControl(true),
         seriesAutoplay: new FormControl(true),
+        autoSkipIntro: new FormControl(true),
         playerUpNextCard: new FormControl(true),
         fullscreenChannelPanel: new FormControl(true),
         streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
+        openStreamOnDoubleClick: new FormControl(false),
+        showExternalPlaybackBar: new FormControl(true),
+        embeddedMpvFrameCopy: new FormControl(false),
+        mpvPlayerPath: new FormControl(''),
+        mpvPlayerArguments: new FormControl(''),
+        mpvReuseInstance: new FormControl(false),
+        vlcPlayerPath: new FormControl(''),
+        vlcPlayerArguments: new FormControl(''),
+        vlcReuseInstance: new FormControl(false),
+        recordingFolder: new FormControl(''),
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),

@@ -21,9 +21,17 @@ export interface ControlsSettingsDeps {
     reveal: (options?: { scheduleHide?: boolean }) => void;
 }
 
+/** Colored state dots on the compact `tune` button. */
+export interface SettingsStateDots {
+    /** Something is on: subtitles enabled, a non-default audio track. */
+    cyan: boolean;
+    /** A value was changed: speed, aspect ratio, manual quality. */
+    violet: boolean;
+}
+
 /**
  * State behind the `tune` button, its chips and the settings panel: which
- * groups exist, what is on or modified (shown in violet), and the
+ * groups exist, what is on or modified (the color-as-state system), and the
  * open/close/toggle transitions. The panel itself only renders.
  */
 export class ControlsSettings {
@@ -94,15 +102,15 @@ export class ControlsSettings {
             this.deps.state().aspectRatio !== this.defaultAspect()
     );
 
-    /** The dot of the folded `tune`: subtitles on, or anything changed. */
-    readonly hasDot = computed(
-        () =>
-            this.subtitlesOn() ||
-            this.audioModified() ||
+    readonly dots = computed<SettingsStateDots>(() => ({
+        cyan: this.subtitlesOn() || this.audioModified(),
+        violet:
             this.speedModified() ||
             this.aspectModified() ||
-            this.qualityModified()
-    );
+            this.qualityModified(),
+    }));
+
+    readonly hasDots = computed(() => this.dots().cyan || this.dots().violet);
 
     open(group: SettingsGroup | null = null): void {
         if (!this.available()) {
@@ -110,7 +118,6 @@ export class ControlsSettings {
         }
         this.deps.reveal({ scheduleHide: false });
         this.deps.menus.openSettings(group);
-        this.deps.commands().listFilmTracks?.();
     }
 
     toggle(): void {
@@ -119,9 +126,6 @@ export class ControlsSettings {
         }
         this.deps.reveal();
         this.deps.menus.toggle('settings');
-        // C416 A: the film's languages, read once, when ⚙ opens.
-        if (this.deps.menus.settingsOpen())
-            this.deps.commands().listFilmTracks?.();
     }
 
     close(): void {

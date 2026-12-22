@@ -43,29 +43,8 @@ describe('AccountPlaceGate (compte plein, an episode)', () => {
     it('lets the start go on in the same tick when nothing is asked', () => {
         const again = jest.fn();
         expect(gate.ask(PLAYLIST, EPISODE, again)).toBeNull();
-        expect(beforeStart).toHaveBeenCalledWith(PLAYLIST, EPISODE, {
-            still: expect.any(Function),
-        });
+        expect(beforeStart).toHaveBeenCalledWith(PLAYLIST, EPISODE);
         expect(again).not.toHaveBeenCalled();
-    });
-
-    // 3R-ROND-ATTENTE-MOT-QUITTE: the wait for the provider is told the start
-    // is dropped exactly when its answer would be — a newer start, or the
-    // page showing another visit.
-    it('tells the wait its start is dropped when a newer start comes or the page moves on', () => {
-        sheet(beforeStart);
-        void gate.ask(PLAYLIST, EPISODE, jest.fn());
-        const first = beforeStart.mock.calls[0][2] as { still: () => boolean };
-        expect(first.still()).toBe(true);
-        expect(gate.ask(PLAYLIST, NEXT, jest.fn())).toBeNull();
-        expect(first.still()).toBe(false);
-
-        sheet(beforeStart);
-        void gate.ask(PLAYLIST, EPISODE, jest.fn());
-        const second = beforeStart.mock.calls[2][2] as { still: () => boolean };
-        expect(second.still()).toBe(true);
-        token = 'series-8#1.2';
-        expect(second.still()).toBe(false);
     });
 
     it('runs the start again on « Lancer quand même », and lets that call through', async () => {

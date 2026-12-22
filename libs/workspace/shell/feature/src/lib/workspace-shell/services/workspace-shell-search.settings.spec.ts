@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, NEVER } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
@@ -56,17 +56,25 @@ describe('WorkspaceShellSearchService on settings routes', () => {
                 { provide: Router, useValue: { navigate: jest.fn() } },
                 {
                     provide: XtreamStore,
-                    useValue: {},
+                    useValue: {
+                        getSelectedCategory: () => null,
+                        selectedCategoryId: () => null,
+                    },
                 },
                 {
                     provide: StalkerStore,
-                    useValue: {},
+                    useValue: {
+                        getSelectedCategoryLabel: () => ({
+                            name: '',
+                            labelKey: null,
+                        }),
+                    },
                 },
                 {
                     provide: TranslateService,
                     useValue: {
                         instant: (key: string) => key,
-                        onLangChange: NEVER,
+                        onLangChange: of(null),
                         onDefaultLangChange: EMPTY,
                         onTranslationChange: EMPTY,
                     },
@@ -104,6 +112,7 @@ describe('WorkspaceShellSearchService on settings routes', () => {
                 behavior: 'local-filter',
                 searchMode: 'local-filter',
                 placeholderKey: SEARCH_SETTINGS_PLACEHOLDER,
+                scopeLabel: '',
             })
         );
         expect(service.canUseSearch()).toBe(true);

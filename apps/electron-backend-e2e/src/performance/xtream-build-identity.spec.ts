@@ -116,41 +116,6 @@ describe('Xtream benchmark build identity', () => {
             captureXtreamBuildIdentity(orphanRendererMap),
             /invalid Xtream performance build/
         );
-
-        const unnamedRendererMap = await buildFixture();
-        await writeFile(
-            join(unnamedRendererMap, 'dist/apps/web/chunk-A.js'),
-            'renderer-chunk'
-        );
-        await assert.rejects(
-            captureXtreamBuildIdentity(unnamedRendererMap),
-            /invalid Xtream performance build/
-        );
-    });
-
-    it('keeps a re-export chunk that names no source map (rolldown)', async () => {
-        const root = await buildFixture();
-        await writeFile(
-            join(root, 'dist/apps/web/chunk-B.js'),
-            'export{t as a}from"./chunk-A.js";'
-        );
-
-        const identity = await captureXtreamBuildIdentity(root);
-
-        assert.equal(identity.renderer.executableJavaScriptCount, 3);
-        assert.equal(identity.renderer.sourceMapCount, 2);
-        assert.equal(
-            identity.renderer.files.some(
-                (file) => file.path === 'dist/apps/web/chunk-B.js'
-            ),
-            true
-        );
-        assert.doesNotThrow(() =>
-            assertXtreamBenchmarkManifest({
-                ...MANIFEST,
-                build: identity,
-            })
-        );
     });
 
     it('rejects symlinked and hard-linked build evidence', async () => {
@@ -280,15 +245,9 @@ async function buildFixture(): Promise<string> {
             'refresh-map'
         ),
         writeFile(join(renderer, 'index.html'), '<app-root/>'),
-        writeFile(
-            join(renderer, 'main-A.js'),
-            'renderer-main\n//# sourceMappingURL=main-A.js.map'
-        ),
+        writeFile(join(renderer, 'main-A.js'), 'renderer-main'),
         writeFile(join(renderer, 'main-A.js.map'), 'renderer-main-map'),
-        writeFile(
-            join(renderer, 'chunk-A.js'),
-            'renderer-chunk\n//# sourceMappingURL=chunk-A.js.map'
-        ),
+        writeFile(join(renderer, 'chunk-A.js'), 'renderer-chunk'),
         writeFile(join(renderer, 'chunk-A.js.map'), 'renderer-chunk-map'),
         writeFile(join(renderer, 'styles.css'), 'ignored'),
         writeFile(join(renderer, 'assets/app-config.js'), 'ignored'),

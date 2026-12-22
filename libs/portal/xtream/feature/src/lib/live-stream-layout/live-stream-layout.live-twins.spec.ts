@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
-import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import {
@@ -26,9 +25,9 @@ const other = { ...sampleChannel, xtream_id: 131, name: 'Channel 102' };
 describe('Direct hands a stopped channel to its twin', () => {
     const {
         emptyList,
-        knownToFail,
+        mutedLive,
+        mutedTitles,
         restoreElectron,
-        startOf,
         streamFailover,
         xtreamStore,
     } = setupLiveStreamLayoutNativeFixture();
@@ -50,6 +49,7 @@ describe('Direct hands a stopped channel to its twin', () => {
         xtreamStore.addRecentItem.mockClear();
         xtreamStore.setSelectedItem.mockClear();
         xtreamStore.loadEpg.mockClear();
+        mutedTitles.probeTitle.mockClear();
         const fail = async () => {
             component.onInlinePlaybackFailed('network-error');
             await settle();
@@ -88,11 +88,11 @@ describe('Direct hands a stopped channel to its twin', () => {
         expect(xtreamStore.setSelectedItem).not.toHaveBeenCalled();
         expect(xtreamStore.loadEpg).not.toHaveBeenCalled();
         expect(xtreamStore.addRecentItem).not.toHaveBeenCalled();
-        // The channel itself may still play: nothing is known of it yet.
-        expect(startOf(sampleChannel.xtream_id)).toBeNull();
+        // The channel itself may still play: its provider is not asked yet.
+        expect(mutedTitles.probeTitle).not.toHaveBeenCalled();
     });
 
-    it('tries each twin once, then leaves the player its error', async () => {
+    it('tries each twin once, then leaves the player its error and asks the provider', async () => {
         const { component, fail } = playing([sampleChannel, twin, third]);
 
         await fail();
@@ -103,24 +103,26 @@ describe('Direct hands a stopped channel to its twin', () => {
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(third.xtream_id)
         );
-        // Its server refuses this last one at its first request.
-        const streams = TestBed.inject(PlayingStreamsService);
-        streams.begin(urlOf(third.xtream_id));
-        streams.refused(urlOf(third.xtream_id), 404);
         await fail();
 
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(third.xtream_id)
         );
         expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(2);
-        // C236 a (30 Nov 2026): what is read goes to the stream it was read
-        // on — the last twin's —, never to the channel clicked.
-        expect(startOf(third.xtream_id)).toBe(false);
-        expect(startOf(sampleChannel.xtream_id)).toBeNull();
+        expect(mutedTitles.probeTitle).toHaveBeenCalledTimes(1);
+        expect(mutedTitles.probeTitle).toHaveBeenCalledWith(
+            'live',
+            playlist.id,
+            sampleChannel.xtream_id,
+            urlOf(third.xtream_id),
+            expect.anything(),
+            // S2-1: a 407 asks the account whether the refusal is the channel's.
+            { fresh: true, confirmRefusal: expect.any(Function) }
+        );
     });
 
-    it('leaves out a twin that just failed', async () => {
-        knownToFail(twin.xtream_id);
+    it('leaves out a twin known to send nothing', async () => {
+        mutedLive.set(new Set([twin.xtream_id]));
         const { component, fail } = playing([sampleChannel, twin, third]);
 
         await fail();
@@ -165,7 +167,7 @@ describe('Direct hands a stopped channel to its twin', () => {
             urlOf(sampleChannel.xtream_id)
         );
         expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
-        expect(startOf(sampleChannel.xtream_id)).toBeNull();
+        expect(mutedTitles.probeTitle).toHaveBeenCalledTimes(1);
     });
 
     it('never hands over after a codec error, during a catch-up or once another channel is chosen', async () => {
@@ -194,108 +196,5 @@ describe('Direct hands a stopped channel to its twin', () => {
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(other.xtream_id)
         );
-    });
-
-    // 3R-JUMELLES-MORTES-WARN (the 5th window, 5 Dec 2026, case
-    // jumelle-1209 in the exe): both versions of Hugo's « PPV 132 » answered
-    // and sent nothing; the second alone was known dead, and each click lost
-    // 22 s again on the first.
-    describe('3R-JUMELLES-MORTES-WARN: each dead version is known dead', () => {
-        const answered = (id: number) =>
-            TestBed.inject(PlayingStreamsService).answered(urlOf(id));
-
-        it('the versions tried before too, once none is left', async () => {
-            const { component, fail } = playing([sampleChannel, twin]);
-
-            answered(sampleChannel.xtream_id);
-            await fail();
-            // A twin is left: the channel may still play.
-            expect(component.activePlayback()?.streamUrl).toBe(
-                urlOf(twin.xtream_id)
-            );
-            expect(startOf(sampleChannel.xtream_id)).toBeNull();
-
-            answered(twin.xtream_id);
-            await fail();
-
-            expect(startOf(sampleChannel.xtream_id)).toBe(false);
-            expect(startOf(twin.xtream_id)).toBe(false);
-        });
-
-        it('the version tried before, once its twin plays: the next click starts the twin at once', async () => {
-            const { component, fail } = playing([sampleChannel, twin]);
-
-            answered(sampleChannel.xtream_id);
-            await fail();
-            const playback = component.activePlayback();
-            if (playback?.streamUrl !== urlOf(twin.xtream_id))
-                throw new Error('The twin does not play.');
-            component.onInlinePlaybackStarted(playback);
-
-            expect(startOf(sampleChannel.xtream_id)).toBe(false);
-            expect(startOf(twin.xtream_id)).toBe(true);
-
-            component.playLive(sampleChannel, true);
-
-            expect(component.activePlayback()?.streamUrl).toBe(
-                urlOf(twin.xtream_id)
-            );
-        });
-
-        it('a version tried before, even when the last sent no answer', async () => {
-            const { fail } = playing([sampleChannel, twin]);
-
-            answered(sampleChannel.xtream_id);
-            await fail();
-            await fail();
-
-            expect(startOf(sampleChannel.xtream_id)).toBe(false);
-            expect(startOf(twin.xtream_id)).toBeNull();
-        });
-
-        it('never a version that sent no answer (a 407 or nothing)', async () => {
-            const { fail } = playing([sampleChannel, twin]);
-
-            await fail();
-            answered(twin.xtream_id);
-            await fail();
-
-            expect(startOf(sampleChannel.xtream_id)).toBeNull();
-            expect(startOf(twin.xtream_id)).toBe(false);
-        });
-
-        it('none when another address of the account takes over', async () => {
-            const { fail } = playing([sampleChannel, twin]);
-
-            answered(sampleChannel.xtream_id);
-            await fail();
-            streamFailover.moveOn.mockResolvedValueOnce(true);
-            answered(twin.xtream_id);
-            await fail();
-
-            expect(startOf(sampleChannel.xtream_id)).toBeNull();
-            expect(startOf(twin.xtream_id)).toBeNull();
-        });
-
-        it('forgets what it read once the channel is started again', async () => {
-            const { component, fail } = playing([sampleChannel, twin]);
-
-            answered(sampleChannel.xtream_id);
-            await fail();
-            component.playLive(sampleChannel, true);
-            // 3 s on: that answer is no longer this failure's (as in the exe).
-            const later = Date.now() + 3_000;
-            const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
-            try {
-                await fail();
-                answered(twin.xtream_id);
-                await fail();
-            } finally {
-                clock.mockRestore();
-            }
-
-            expect(startOf(sampleChannel.xtream_id)).toBeNull();
-            expect(startOf(twin.xtream_id)).toBe(false);
-        });
     });
 });

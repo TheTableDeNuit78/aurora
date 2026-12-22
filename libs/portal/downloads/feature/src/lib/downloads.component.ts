@@ -13,17 +13,14 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-    selectAllPlaylistsMeta,
-    selectPlaylistsLoadFailed,
-    selectPlaylistsLoadingFlag,
-} from '@iptvnator/m3u-state';
-import {
     type DownloadItem,
-    DownloadQueueOrderService,
     DownloadsService,
+    PlaylistsService,
+    type RecordingItem,
+    RecordingsService,
+    SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
 import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
@@ -35,13 +32,15 @@ import {
     createPortalCollectionContext,
     queryParamSignal,
 } from '@iptvnator/portal/shared/util';
-import type { XtreamCategory } from '@iptvnator/shared/interfaces';
-import { map, take } from 'rxjs';
+import type { Playlist, XtreamCategory } from '@iptvnator/shared/interfaces';
+import { map, startWith, take } from 'rxjs';
 import type {
     DownloadActionResult,
     DownloadItemAction,
 } from './download-actions';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
+import type { LibraryRescanState } from './download-library.component';
+import { detailTabParams } from './download-detail-tab-params';
 import { splitDownloadFolder } from './download-folder-path';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
 import { reloadListsOnTabOrFocus } from './downloads-list-refresh';
@@ -52,12 +51,19 @@ import {
     normalizeDownloadFilter,
 } from './download-manager.viewmodel';
 import { DownloadDiskTabComponent } from './library/download-disk-tab.component';
-import {
-    type LibraryRescanState,
-    runLibraryRescan,
-} from './library/library-rescan';
+import { runLibraryRescan } from './library/library-rescan';
 import { DownloadQueueComponent } from './download-queue.component';
 import { DownloadedSeriesDialogComponent } from './downloaded-series-dialog.component';
+import type {
+    RecordingActionResult,
+    RecordingItemAction,
+} from './recording-actions';
+import { RecordingLibraryComponent } from './recording-library.component';
+import { RecordingListComponent } from './recording-list.component';
+import { RecordingManagerActionsService } from './recording-manager-actions.service';
+import { buildRecordingManagerViewModel } from './recording-manager.viewmodel';
+import { RecordingQueueComponent } from './recording-queue.component';
+import { RecordingsEmptyComponent } from './recordings-empty/recordings-empty.component';
 import { DownloadThroughputPanelComponent } from './throughput/download-throughput-panel.component';
 import { DownloadSpeedTestComponent } from './throughput/download-speed-test.component';
 import type { DownloadRateReader } from './throughput/download-rate-line.component';
@@ -69,7 +75,11 @@ const FILTER_KEYS = {
     movie: 'DOWNLOADS.FILTER.MOVIES',
     series: 'DOWNLOADS.FILTER.SERIES',
     inProgress: 'DOWNLOADS.FILTER.IN_PROGRESS',
+    recording: 'DOWNLOADS.FILTER.RECORDINGS',
 } as const;
+
+/** Cadence for refreshing the live file size of an active recording. */
+const ACTIVE_RECORDING_REFRESH_MS = 15_000;
 
 @Component({
     selector: 'app-downloads',
@@ -79,6 +89,7 @@ const FILTER_KEYS = {
     providers: [
         DownloadLibraryNavigationService,
         DownloadManagerActionsService,
+        RecordingManagerActionsService,
     ],
     imports: [
         DownloadDiskTabComponent,
@@ -90,13 +101,17 @@ const FILTER_KEYS = {
         MatDialogModule,
         MatIcon,
         MatTooltip,
+        RecordingLibraryComponent,
+        RecordingListComponent,
+        RecordingQueueComponent,
+        RecordingsEmptyComponent,
         TranslatePipe,
     ],
 })
 export class DownloadsComponent {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly store = inject(Store);
+    private readonly playlistsService = inject(PlaylistsService);
     private readonly collectionCtx = inject(PortalCollectionContextService);
     private readonly dialog = inject(MatDialog);
     private readonly navigation = inject(DownloadLibraryNavigationService);
@@ -105,12 +120,11 @@ export class DownloadsComponent {
     private readonly shellActions = inject(PORTAL_SHELL_ACTIONS);
     private readonly destroyRef = inject(DestroyRef);
     readonly downloadsService = inject(DownloadsService);
+    readonly recordingsService = inject(RecordingsService);
+    private readonly recordingActions = inject(RecordingManagerActionsService);
+    private readonly settings = inject(SettingsStore);
 
     readonly pendingIds = this.actions.pendingIds;
-    /** 4-22: ↑ ↓ and « Télécharger en premier » (an Electron that knows them). */
-    private readonly queueOrder = inject(DownloadQueueOrderService);
-    readonly canMove = computed(() => this.queueOrder.canMove());
-    readonly waitsBehindActive = this.actions.waitsBehindActive;
     readonly isClearing = this.actions.isClearing;
     readonly downloadFolder = this.downloadsService.downloadFolder;
     readonly downloadFolderParts = computed(() =>
@@ -156,7 +170,10 @@ export class DownloadsComponent {
     private readonly tabs = new DownloadsTabs(
         this.route,
         this.router,
-        () => this.model().tabCounts,
+        () => ({
+            ...this.model().tabCounts,
+            recordings: this.recordingModel().listCount,
+        }),
         () => this.libraryLoaded()
     );
     readonly tab = this.tabs.tab;
@@ -167,27 +184,15 @@ export class DownloadsComponent {
     readonly libraryLoaded = computed(
         () => this.playlistsLoaded() && !this.showDownloadSkeleton()
     );
-    /**
-     * The accounts the app already holds: asked of the database again, they
-     * kept the page on its skeleton at each visit (5-AUTRES-ECRANS-F1).
-     */
-    readonly playlistItems = this.store.selectSignal(selectAllPlaylistsMeta);
-    private readonly playlistsRead = this.store.selectSignal(
-        selectPlaylistsLoadingFlag
-    );
-    private readonly playlistsFailed = this.store.selectSignal(
-        selectPlaylistsLoadFailed
+    readonly playlists = toSignal(
+        this.playlistsService.getAllPlaylists().pipe(startWith(null)),
+        { initialValue: null as Playlist[] | null }
     );
     readonly languageChange = injectTranslationTick();
-    /** Kept during a reload; after a failed one, the files still show. */
-    readonly playlistsLoaded = computed(
-        () =>
-            this.playlistsRead() ||
-            this.playlistsFailed() ||
-            this.playlistItems().length > 0
-    );
+    readonly playlistItems = computed(() => this.playlists() ?? []);
+    readonly playlistsLoaded = computed(() => this.playlists() !== null);
     readonly hasNoPlaylists = computed(
-        () => this.playlistsRead() && this.playlistItems().length === 0
+        () => this.playlistsLoaded() && this.playlistItems().length === 0
     );
     readonly availablePlaylistIds = computed(
         () => new Set(this.playlistItems().map(({ _id }) => _id))
@@ -202,27 +207,69 @@ export class DownloadsComponent {
             searchTerm: this.searchTerm(),
         })
     );
+    readonly recordingsAvailable = this.recordingsService.isAvailable;
+    readonly recordingPendingIds = this.recordingActions.pendingIds;
+    readonly recordingModel = computed(() =>
+        buildRecordingManagerViewModel({
+            recordings: this.recordingsAvailable()
+                ? this.recordingsService.recordings()
+                : [],
+            scheduled: this.recordingsService.scheduled(),
+            scopePlaylistId: this.playlistId() || undefined,
+            filter: this.selectedCategoryId(),
+            searchTerm: this.searchTerm(),
+        })
+    );
+    /** The recordings folder from Settings (empty: the system Downloads). */
+    readonly recordingFolder = computed(
+        () => this.settings.recordingFolder?.() ?? ''
+    );
+    /**
+     * The bar's « Enregistrements » tab (T17): the old Aurora's screen, its
+     * title alone — no folder, throughput nor chips — then one column.
+     */
+    readonly recordingsView = computed(
+        () =>
+            this.recordingsAvailable() &&
+            this.selectedCategoryId() === 'recording'
+    );
+    /** Nothing recorded in this scope: say how to record, like the old. */
+    readonly showRecordingsEmpty = computed(
+        () => this.recordingsView() && this.recordingModel().listCount === 0
+    );
     /** The library's Rescan: idle, checking the disk, or just checked. */
     readonly rescanState = signal<LibraryRescanState>('idle');
+    /**
+     * Header badge and All chip must count everything the page can list —
+     * otherwise a manager holding only recordings reads "All 0" and an active
+     * recording never reaches the active-count badge.
+     */
+    readonly activeCount = computed(
+        () => this.model().activeCount + this.recordingModel().active.length
+    );
     readonly categories = computed(() => this.buildCategories());
     readonly collectionContext = createPortalCollectionContext({
         ctx: this.collectionCtx,
         categories: this.categories,
     });
     readonly hasScopedDownloads = computed(
-        () => this.model().scopedItems.length > 0
+        () =>
+            this.model().scopedItems.length > 0 ||
+            this.recordingModel().listCount > 0
     );
     readonly hasVisibleDownloads = computed(() => {
         const model = this.model();
-        return model.active.length + model.attention.length > 0;
+        return (
+            model.active.length +
+                model.attention.length +
+                this.recordingModel().visibleCount >
+            0
+        );
     });
-    /** A list read as empty stays so while it is read again, no flash. */
     readonly showDownloadSkeleton = computed(
         () =>
             !this.hasScopedDownloads() &&
-            (!this.hasLoadedDownloads() ||
-                (this.isLoadingDownloads() &&
-                    !this.downloadsService.hasAuthoritativeDownloadList()))
+            (!this.hasLoadedDownloads() || this.isLoadingDownloads())
     );
     readonly skeletonItems = Array.from({ length: 6 }, (_, index) => index);
     readonly skeletonCards = Array.from({ length: 5 }, (_, index) => index);
@@ -230,7 +277,19 @@ export class DownloadsComponent {
     constructor() {
         // On open, on a tab change and when the window comes back (see
         // downloads-list-refresh.ts).
-        reloadListsOnTabOrFocus(this.downloadsService);
+        reloadListsOnTabOrFocus(this.downloadsService, this.recordingsService);
+        // Live file-size for an active recording: the backend only pings on
+        // transitions, so a modest poll keeps the growing size honest.
+        effect((onCleanup) => {
+            if (this.recordingModel().active.length === 0) {
+                return;
+            }
+            const intervalId = window.setInterval(
+                () => void this.recordingsService.loadRecordings(),
+                ACTIVE_RECORDING_REFRESH_MS
+            );
+            onCleanup(() => window.clearInterval(intervalId));
+        });
         effect(() => {
             const routeFilter = this.routeFilter();
             untracked(() => this.collectionContext.setCategoryId(routeFilter));
@@ -298,8 +357,19 @@ export class DownloadsComponent {
         void this.router.navigate(['/workspace', 'sources']);
     }
 
+    goToDashboard(): void {
+        void this.router.navigate(['/workspace', 'dashboard']);
+    }
+
     async changeFolder(): Promise<void> {
         await this.downloadsService.selectFolder();
+    }
+
+    formatBytes(bytes: number): string {
+        if (!Number.isFinite(bytes) || bytes <= 0) {
+            return '0 B';
+        }
+        return this.downloadsService.formatBytes(bytes);
     }
 
     async runAction(action: DownloadItemAction): Promise<DownloadActionResult> {
@@ -312,6 +382,24 @@ export class DownloadsComponent {
      */
     removeLibraryItems(items: readonly DownloadItem[]): void {
         this.actions.removeFromDisk(items);
+    }
+
+    async runRecordingAction(
+        action: RecordingItemAction
+    ): Promise<RecordingActionResult> {
+        return this.recordingActions.run(action);
+    }
+
+    openRecordingDetail(item: RecordingItem): void {
+        if (this.recordingPendingIds().has(item.id)) {
+            return;
+        }
+        // Recordings have a single global detail route in v1 — portal-scoped
+        // managers navigate there too.
+        void this.router.navigate(
+            ['/workspace', 'downloads', 'recording', String(item.id)],
+            { ...detailTabParams(this), state: { returnUrl: this.router.url } }
+        );
     }
 
     clearFinished(): void {
@@ -363,9 +451,9 @@ export class DownloadsComponent {
         if (this.pendingIds().has(item.id)) {
             return;
         }
-        // The way back is `returnUrl`, which keeps the tab (`view=`).
         void this.router.navigate([String(item.id)], {
             relativeTo: this.route,
+            ...detailTabParams(this),
             state: { returnUrl: this.router.url },
         });
     }
@@ -390,6 +478,9 @@ export class DownloadsComponent {
     private buildCategories(): XtreamCategory[] {
         this.languageChange();
         const counts = this.model().counts;
+        const recordingCount = this.recordingsAvailable()
+            ? this.recordingModel().count
+            : 0;
         const categories = buildStandardCollectionCategories({
             labels: {
                 all: this.translate.instant(FILTER_KEYS.all),
@@ -399,13 +490,28 @@ export class DownloadsComponent {
             },
             counts,
         });
+        const allCategory = categories.find(
+            ({ category_id }) => category_id === 'all'
+        );
+        if (allCategory) {
+            allCategory.count = (allCategory.count ?? 0) + recordingCount;
+        }
         categories.push({
             id: 4,
             category_id: 'in-progress',
             category_name: this.translate.instant(FILTER_KEYS.inProgress),
-            count: counts.inProgress,
+            count: counts.inProgress + this.recordingModel().active.length,
             parent_id: 0,
         });
+        if (this.recordingsAvailable()) {
+            categories.push({
+                id: 5,
+                category_id: 'recording',
+                category_name: this.translate.instant(FILTER_KEYS.recording),
+                count: recordingCount,
+                parent_id: 0,
+            });
+        }
         return categories;
     }
 }

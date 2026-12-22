@@ -13,7 +13,6 @@ import {
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
-import { choosePlayer } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // C143 a (Hugo, 25 Nov 2026 at 16:22, « C143A »): when the player resumes a
@@ -28,18 +27,6 @@ const video = (page: Page) => page.locator('app-web-player-view video').first();
 
 const currentTime = (page: Page) =>
     video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
-
-// The title's second, relayed or not: the sound relay's stream starts at its
-// `?start=` (`html-video-audio-relay.ts`), its element's time from 0.
-const place = (page: Page) =>
-    video(page).evaluate((element: HTMLVideoElement) => {
-        const start = /[?&]start=([\d.]+)/.exec(element.currentSrc)?.[1];
-        return (start ? Number(start) : 0) + element.currentTime;
-    });
-
-/** « 0:17 », as the bandeau writes a second. */
-const clock = (seconds: number) =>
-    `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 // Escape closes the sheet's player and stays on the sheet (one level per
 // Escape, `portal-detail-shell.component.ts:288-294`); the header's back
@@ -61,7 +48,7 @@ const savedEpisodeSeconds = (page: Page, playlistId: string) =>
     );
 
 test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a)', () => {
-    test('a film resumed at 0:15 offers to start over, and starts over at 0; an episode watched to 0:15, played again, does too', async ({
+    test('a film resumed at 0:15 offers to start over, and starts over at 0', async ({
         dataDir,
         request,
     }) => {
@@ -137,34 +124,39 @@ test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a
                 .poll(() => currentTime(page), { timeout: 5_000 })
                 .toBeLessThan(5);
             await expect(bandeau).toHaveCount(0);
-            await closeSheetPlayer(page);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // The same bandeau on an episode, of another account: watched to
-            // 0:15 and closed with Escape, then played again from its row, it
-            // resumes there (the episode's saved place,
-            // `serial-details-playback.service.ts:323-331`) and offers to
-            // start over.
+    // The same bandeau on an episode: watched to 0:15 and closed with Escape,
+    // then played again from its row, it resumes there (the episode's saved
+    // place, `serial-details-playback.service.ts:323-331`) and offers to
+    // start over.
+    test('an episode watched to 0:15, played again, offers to start over', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        await routePlayableStreams(page);
+        try {
+            await page.setViewportSize({ width: 1600, height: 900 });
             await addXtreamPortal(page, { name: 'Resume Source' });
             await waitForXtreamWorkspaceReady(page);
-            const seriesPlaylistId = xtreamPlaylistIdFromUrl(page.url());
-            if (!seriesPlaylistId)
+            const playlistId = xtreamPlaylistIdFromUrl(page.url());
+            if (!playlistId)
                 throw new Error('Xtream playlist route is missing');
-            // HTML5 is the one inline player (C316 b, C318 c). The test clip
-            // has no sound track, so the PC's player hands it to the sound
-            // relay, whose stream moves only through the player: the jumps
-            // below are the player's own key (→, 5 s) and the place read is
-            // the title's second (`place`). A write to the element's
-            // `currentTime` stalled at 8.9 s (3R-HTML5-SAUT-EPISODE-SANS-SON).
-            await choosePlayer(page);
             await page.getByTestId('bar-tab-series').click();
-            // This account's own series: the film's account was open before.
-            await page.waitForURL((url) =>
-                url.href.includes(`/xtreams/${seriesPlaylistId}/series`)
-            );
             await page
                 .locator('app-workspace-context-panel .category-item:visible')
                 .first()
                 .click();
+            const card = page
+                .locator('.category-content-layout mat-card')
+                .first();
             await expect(card).toBeVisible({ timeout: 20_000 });
             await card.click();
             const firstEpisode = page.locator('.episode-item').first();
@@ -175,65 +167,36 @@ test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a
             await expect(page.getByTestId('player-resume-offer')).toHaveCount(
                 0
             );
-            await video(page).hover();
+            await video(page).evaluate((element: HTMLVideoElement) => {
+                element.currentTime = 15;
+            });
             await expect
-                .poll(
-                    async () => {
-                        if ((await place(page)) < 15)
-                            await page.keyboard.press('ArrowRight');
-                        return place(page);
-                    },
-                    { timeout: 30_000, intervals: [1_500] }
-                )
+                .poll(() => currentTime(page), { timeout: 10_000 })
                 .toBeGreaterThanOrEqual(15);
             await closeSheetPlayer(page);
             await expect
-                .poll(() => savedEpisodeSeconds(page, seriesPlaylistId), {
+                .poll(() => savedEpisodeSeconds(page, playlistId), {
                     timeout: 15_000,
                 })
                 .toBeGreaterThanOrEqual(14);
-            const saved = await savedEpisodeSeconds(page, seriesPlaylistId);
 
             // Played again from its row, the sheet still open: it resumes,
             // and says so.
             await expect(firstEpisode).toBeVisible({ timeout: 20_000 });
-            // Not `startAndConfirmPlayback`: it counts the element's time from
-            // its first frame, and the relay starts its stream at 0.
-            await firstEpisode.click();
+            await startAndConfirmPlayback(page, () => firstEpisode.click(), 1);
             // Within 5 s: started at 0:00, it could not get to 0:14 by playing.
             await expect
-                .poll(() => place(page), { timeout: 5_000 })
+                .poll(() => currentTime(page), { timeout: 5_000 })
                 .toBeGreaterThanOrEqual(14);
+            const bandeau = page.getByTestId('player-resume-offer');
             await expect(bandeau).toBeVisible({ timeout: 10_000 });
-            // The second kept on closing, give or take the one it rounds.
-            await expect(bandeau).toContainText(
-                new RegExp(
-                    `Resumed at (${[saved - 1, saved, saved + 1].map(clock).join('|')})\\b`
-                )
-            );
-            // Its 10 s count while it shows only: it showed on the first
-            // frame, hid while the relay loaded, and is still there 7 s after
-            // the relay plays (it left 6.4 s after, measured on 4 Dec 2026).
-            await expect
-                .poll(
-                    () =>
-                        video(page).evaluate(
-                            (element: HTMLVideoElement) =>
-                                element.currentSrc.includes('/audio-relay/') &&
-                                !element.paused &&
-                                element.readyState >= 3
-                        ),
-                    { timeout: 30_000 }
-                )
-                .toBe(true);
-            await page.waitForTimeout(7_000);
-            await expect(bandeau).toBeVisible();
+            await expect(bandeau).toContainText(/Resumed at 0:1[4-6]/);
             await page.screenshot({
                 path: test.info().outputPath('resume-offer-episode.png'),
             });
             await page.getByTestId('player-resume-restart').click();
             await expect
-                .poll(() => place(page), { timeout: 5_000 })
+                .poll(() => currentTime(page), { timeout: 5_000 })
                 .toBeLessThan(5);
             await expect(bandeau).toHaveCount(0);
         } finally {

@@ -9,61 +9,24 @@ import {
 } from './storage-route-errors';
 
 describe('toStorageErrorBody', () => {
-    // Each row builds its error inside the test (a constructor run at load
-    // time is attributed to no test); the label is what `%p` used to print.
-    it.each<[string, number, string, () => unknown]>([
+    it.each([
         [
-            '[StorageRequestError: Playlist not found.]',
+            new StorageRequestError(404, 'not_found', 'Playlist not found.'),
             404,
             'not_found',
-            () =>
-                new StorageRequestError(
-                    404,
-                    'not_found',
-                    'Playlist not found.'
-                ),
         ],
+        [new PlaylistPayloadMissingError(), 409, 'payload_missing'],
+        [new InvalidPlaylistDocumentError(), 400, 'invalid_body'],
+        [{ type: 'entity.too.large' }, 413, 'too_large'],
+        [{ type: 'entity.parse.failed' }, 400, 'invalid_json'],
         [
-            '[PlaylistPayloadMissingError: No stored payload to keep]',
-            409,
-            'payload_missing',
-            () => new PlaylistPayloadMissingError(),
-        ],
-        [
-            '[InvalidPlaylistDocumentError: A playlist document needs an id]',
-            400,
-            'invalid_body',
-            () => new InvalidPlaylistDocumentError(),
-        ],
-        [
-            '{"type": "entity.too.large"}',
-            413,
-            'too_large',
-            () => ({ type: 'entity.too.large' }),
-        ],
-        [
-            '{"type": "entity.parse.failed"}',
-            400,
-            'invalid_json',
-            () => ({ type: 'entity.parse.failed' }),
-        ],
-        [
-            '[Error: busy]',
+            Object.assign(new Error('busy'), { code: 'SQLITE_BUSY' }),
             503,
             'storage_busy',
-            () => Object.assign(new Error('busy'), { code: 'SQLITE_BUSY' }),
         ],
-        [
-            '[Error: SELECT secret FROM x]',
-            500,
-            'storage_error',
-            () => new Error('SELECT secret FROM x'),
-        ],
-    ])('maps %s to %i', (_label, status, code, makeError) => {
-        expect(toStorageErrorBody(makeError())).toMatchObject({
-            status,
-            code,
-        });
+        [new Error('SELECT secret FROM x'), 500, 'storage_error'],
+    ])('maps %p to %i', (error, status, code) => {
+        expect(toStorageErrorBody(error)).toMatchObject({ status, code });
     });
 
     it('never puts the raw error message into a 500 body or log line', () => {

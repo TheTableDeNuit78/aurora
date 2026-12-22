@@ -19,14 +19,9 @@ import {
 } from '../performance/journey-main-ipc-capture';
 import type { JourneyMockRequestLedger } from '../performance/journey-mock-request-ledger';
 import {
-    onJourneyRendererClock,
-    readJourneyRendererClock,
-} from '../performance/journey-renderer-clock';
-import {
     armJourneyRendererProbe,
     createPlaybackJourneyProbeOptions,
     waitForJourneyRendererProbe,
-    withJourneyDiagnosis,
 } from '../performance/journey-renderer-probe';
 import {
     PLAYBACK_JOURNEY_AFTER_PLAYING_WINDOW_MS,
@@ -77,12 +72,11 @@ export const PLAYBACK_JOURNEY_SEED: LaunchJourneySeedOptions = {
 };
 
 /**
- * The portal chosen on « Comptes » → its live section → first category,
- * as a user would. Sources had the portal's row to click until
+ * The portal chosen in the bar's switcher → its live section → first
+ * category, as a user would. Sources had the portal's row to click until
  * S2-6 (cfb651429, C167 b, 29 Nov 2026): « Comptes » with an account is the
- * mock-up's poster alone now, so the row this waited 120 s for is gone: the
- * account is chosen by its card, then its bar tab opens it
- * (`enterAccount`). None of it is measured:
+ * mock-up's poster alone now, so the row this waited 120 s for is gone and
+ * an account opens from the bar (`enterAccount`). None of it is measured:
  * the journey starts at the channel click.
  */
 async function openLiveCategory(page: Page, timeoutMs: number): Promise<void> {
@@ -111,9 +105,7 @@ export async function measurePlaybackJourney(
     timeoutMs: number
 ): Promise<PlaybackJourneyMeasurement> {
     const { electronApp, mainWindow } = session;
-    const probeOptions = withJourneyDiagnosis(
-        createPlaybackJourneyProbeOptions()
-    );
+    const probeOptions = createPlaybackJourneyProbeOptions();
     const startClick = probeOptions.startClick;
     if (!startClick) {
         throw new Error('playback-journey-probe-without-start');
@@ -145,10 +137,6 @@ export async function measurePlaybackJourney(
         probeOptions.stateKey,
         timeoutMs
     );
-    // Every counter is final at the terminal: reading the clock moves none.
-    const rendererClock = await readJourneyRendererClock(() =>
-        mainWindow.evaluate(() => performance.timeOrigin + performance.now())
-    );
     const ipc = await readJourneyMainIpcCapture(
         electronApp,
         PLAYBACK_JOURNEY_MAIN_IPC_STATE_KEY,
@@ -164,8 +152,7 @@ export async function measurePlaybackJourney(
     const afterPlayingUntilEpochMs =
         playingEpochMs + PLAYBACK_JOURNEY_AFTER_PLAYING_WINDOW_MS;
     const remainingMs =
-        afterPlayingUntilEpochMs -
-        (performance.timeOrigin + performance.now() + rendererClock.aheadMs);
+        afterPlayingUntilEpochMs - (performance.timeOrigin + performance.now());
     if (remainingMs > 0) {
         await new Promise((resolve) => setTimeout(resolve, remainingMs));
     }
@@ -196,13 +183,10 @@ export async function measurePlaybackJourney(
         throw new Error(ribbonWidthError);
     }
     // The ledger stamps arrivals with this process's clock, the probe with
-    // the renderer's: the arrivals are told on the renderer's (as in J2). The
-    // record keeps the distance of the nearest request to each boundary, so
-    // a count that what is left of the difference could flip is visible.
-    const sinceSpawn = onJourneyRendererClock(
-        ledger.since(spawnLedgerMark),
-        rendererClock
-    );
+    // the renderer's; both read the same host clock (as in J2). The record
+    // keeps the distance of the nearest request to each boundary, so a
+    // count that a small clock difference could flip is visible.
+    const sinceSpawn = ledger.since(spawnLedgerMark);
     const beforeClick = sinceSpawn.filter(
         (entry) => entry.epochMs < clickEpochMs
     );
@@ -224,7 +208,6 @@ export async function measurePlaybackJourney(
                     entry.epochMs >= clickEpochMs &&
                     entry.epochMs < playingEpochMs
             ),
-            rendererClock,
         },
         ipc,
         pid: session.launch.pid,

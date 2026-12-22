@@ -113,7 +113,7 @@ export class UnifiedFavoritesDataService {
         const contentId =
             item.contentId ?? (await this.resolveXtreamContentId(item));
         if (contentId == null) return false;
-        if (this.electronActivityBridge) {
+        if (await this.xtreamFavoritesBridge(item.playlistId)) {
             return this.dbService.isFavorite(contentId, item.playlistId);
         }
         return this.xtreamDataSource.isFavorite(
@@ -142,7 +142,9 @@ export class UnifiedFavoritesDataService {
                 break;
             }
             case 'xtream': {
-                const electron = this.electronActivityBridge;
+                const electron = await this.xtreamFavoritesBridge(
+                    item.playlistId
+                );
                 if (electron) {
                     const target =
                         item.favoriteId != null
@@ -207,7 +209,7 @@ export class UnifiedFavoritesDataService {
             throw new Error('Favorite could not be saved');
         }
 
-        const electron = this.electronActivityBridge;
+        const electron = await this.xtreamFavoritesBridge(item.playlistId);
         if (!electron) {
             await this.xtreamDataSource.addFavorite(
                 {
@@ -373,10 +375,19 @@ export class UnifiedFavoritesDataService {
             return;
         }
 
-        const electron = this.electronActivityBridge;
-        const xtreamUpdates = electron
-            ? this.buildXtreamPositionUpdates(items)
-            : [];
+        const updates = this.buildXtreamPositionUpdates(items);
+        const nativeSources = new Set<string>();
+        let electron: Window['electron'] | undefined;
+        for (const id of new Set(updates.map((update) => update.playlist_id))) {
+            const bridge = await this.xtreamFavoritesBridge(id);
+            if (bridge) {
+                nativeSources.add(id);
+                electron = bridge;
+            }
+        }
+        const xtreamUpdates = updates.filter((update) =>
+            nativeSources.has(update.playlist_id)
+        );
 
         if (
             options?.scope === 'playlist' &&
@@ -607,13 +618,22 @@ export class UnifiedFavoritesDataService {
     ): Promise<UnifiedCollectionItem[]> {
         try {
             const meta = await this.getPlaylistMeta(playlistId);
-            if (!this.electronActivityBridge) {
+            if (!(await this.xtreamFavoritesBridge(playlistId))) {
                 const rows =
                     await this.xtreamDataSource.getFavorites(playlistId);
                 return this.applyOrder(
-                    rows.map((row) =>
-                        this.mapXtreamContentItem(row, playlistId, meta?.title)
-                    ),
+                    rows.map((row) => ({
+                        ...this.mapXtreamContentItem(
+                            row,
+                            playlistId,
+                            meta?.title
+                        ),
+                        catalogDisabled:
+                            this.runtime.supportsXtreamSqliteDataSource &&
+                            !normalizeXtreamContentTypes(
+                                meta?.xtreamContentTypes
+                            ).includes(xtreamContentType(row.type)),
+                    })),
                     await this.getSavedOrder()
                 );
             }
@@ -639,7 +659,7 @@ export class UnifiedFavoritesDataService {
             return null;
         }
 
-        if (!this.electronActivityBridge) {
+        if (!(await this.xtreamFavoritesBridge(item.playlistId))) {
             const content = await this.xtreamDataSource.getContentByXtreamId(
                 item.xtreamId,
                 item.playlistId,
@@ -827,19 +847,22 @@ export class UnifiedFavoritesDataService {
         }
     }
 
-    /** Throws when it cannot be saved: the page puts the kept order back. */
     private async saveOrder(uidOrder: string[]): Promise<void> {
         const electron = window.electron;
-        if (this.runtime.supportsAppStateStorage && electron)
-            await electron.dbSetAppState(
-                GLOBAL_FAVORITES_ORDER_KEY,
-                JSON.stringify(uidOrder)
-            );
-        else
-            this.userDataStorage.setItem(
-                GLOBAL_FAVORITES_ORDER_KEY,
-                JSON.stringify(uidOrder)
-            );
+        try {
+            if (this.runtime.supportsAppStateStorage && electron)
+                await electron.dbSetAppState(
+                    GLOBAL_FAVORITES_ORDER_KEY,
+                    JSON.stringify(uidOrder)
+                );
+            else
+                this.userDataStorage.setItem(
+                    GLOBAL_FAVORITES_ORDER_KEY,
+                    JSON.stringify(uidOrder)
+                );
+        } catch {
+            /* ignore */
+        }
     }
 
     private async transformM3uFavorites(
@@ -982,7 +1005,19 @@ export class UnifiedFavoritesDataService {
     }
 
     private get electronActivityBridge(): Window['electron'] | undefined {
-        return this.runtime.supportsPortalActivityStorage
+        return !this.favoriteSync.active() &&
+            this.runtime.supportsPortalActivityStorage
+            ? window.electron
+            : undefined;
+    }
+
+    private async xtreamFavoritesBridge(
+        playlistId: string
+    ): Promise<Window['electron'] | undefined> {
+        return this.runtime.supportsPortalActivityStorage &&
+            !(await this.xtreamDataSource.supportsPortableFavorites?.(
+                playlistId
+            ))
             ? window.electron
             : undefined;
     }

@@ -1,0 +1,195 @@
+@use './downloads-buttons';
+
+// The old Aurora's recordings (`notes/ecrans-ancien/enregistrements.md`,
+// « Séries suivies et lignes », `styles.css:5855-6008`): `.dlList` without
+// `grille`, `.dlRow.<state>`, `.recDot`, `.dlTitle`, `.dlStats`, `.dlActions`
+// and `.btn.small`. Aurora's own colours come from `--app-downloads-*`; the
+// other themes fall back on their own surfaces.
+:host {
+    display: block;
+    min-width: 0;
+}
+
+// `.dlList` (l. 5855-5864): one column, the rows being longer, 10 px apart;
+// no lift under the mouse (that is `.grille`'s).
+.recording-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+// `.dlRow` (l. 5873-5885): a card of `--bg-elev2`, 15 px round, 15 × 17 px.
+.recording-list__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    min-width: 0;
+    padding: 15px 17px;
+    border: 1px solid transparent;
+    border-radius: 15px;
+    background: var(--app-downloads-row-bg, var(--app-widget-bg));
+    color: var(--app-downloads-dim, var(--app-body-color));
+    font-size: 14px;
+    line-height: 1.5;
+
+    // `.dlRow.recording` (l. 5929-5931) and `.dlRow.error` (l. 5923-5925).
+    &--recording,
+    &--failed {
+        border-color: var(--app-downloads-danger, var(--app-live-color));
+    }
+
+    // `.dlRow.completed` (l. 5945-5947).
+    &--done {
+        opacity: 0.72;
+    }
+
+    &--pending {
+        cursor: progress;
+    }
+}
+
+// `.dlInfo` (l. 5948-5951): takes the room, never the buttons'.
+.recording-list__info {
+    flex: 1;
+    min-width: 0;
+}
+
+// `.dlTitle` (l. 5952-5958): 600, 4 px below, 8 px after the dot.
+.recording-list__title-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin-bottom: 4px;
+}
+
+// `.recDot` (l. 5932-5944): 8 px, `--danger`, `recPulse` 1.4 s.
+.recording-list__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--app-downloads-danger, var(--app-live-color));
+    animation: recording-list-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes recording-list-pulse {
+    50% {
+        opacity: 0.3;
+    }
+}
+
+// The channel (600, `--text`), then « — the programme » in `.muted`.
+.recording-list__title {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--app-downloads-ink, var(--app-heading-color));
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+
+    // A scheduled programme has no detail page yet: its title is text.
+    &:disabled,
+    &--static {
+        cursor: default;
+    }
+
+    &:focus-visible {
+        border-radius: 4px;
+        outline: 2px solid
+            var(--app-downloads-accent, var(--app-focus-ring, currentColor));
+        outline-offset: 2px;
+    }
+}
+
+.recording-list__programme {
+    color: var(--app-downloads-dim, var(--app-muted-color));
+}
+
+// `div.muted.small` (l. 507-512): the whole file path, 12 px; it wraps.
+.recording-list__path {
+    color: var(--app-downloads-dim, var(--app-muted-color));
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+// `.dlStats` (l. 5979-5983): « state · N min Ns · size · error », 14 px apart.
+.recording-list__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    color: var(--app-downloads-dim, var(--app-muted-color));
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+// `.errText` (l. 519-521).
+.recording-list__error {
+    color: var(--app-downloads-danger, var(--app-live-color));
+    overflow-wrap: anywhere;
+}
+
+// « Fichier introuvable » before the buttons, as on the Downloads rows.
+.recording-list__missing {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--app-downloads-warn, var(--app-expiry-warn-text));
+
+    mat-icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+}
+
+// `.dlActions` (l. 6001-6008): never wrapping, 6 px apart, on the right.
+.recording-list__actions {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.recording-list__btn {
+    @include downloads-buttons.small;
+}
+
+// A narrow pane: the buttons go under the copy, never over it.
+@container (max-width: 520px) {
+    .recording-list__row {
+        flex-wrap: wrap;
+    }
+
+    .recording-list__actions {
+        flex-basis: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .recording-list__dot {
+        animation: none;
+    }
+
+    .recording-list__btn {
+        transition: none;
+    }
+}

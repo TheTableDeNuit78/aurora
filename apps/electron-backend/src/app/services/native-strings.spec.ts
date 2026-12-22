@@ -28,34 +28,14 @@ describe('native strings', () => {
 
     it('reads every dialog text in French, none left in English', () => {
         const french = readNativeStrings(sources, 'fr');
-        // A text legitimately the same in French may stay so only when the
-        // i18n baseline lists it with this very English text — « Playlists »
-        // since C102 A (Hugo, 21 Nov 2026: an M3U is a « playlist »). Any
-        // other English text still fails, and so does a changed one.
-        const baseline: Record<string, string> =
-            JSON.parse(
-                readFileSync(
-                    resolve('tools/i18n/identical-en-baseline.json'),
-                    'utf8'
-                )
-            ).fr ?? {};
-        const exempted: string[] = [];
         for (const name of Object.keys(ENGLISH_NATIVE_STRINGS) as Array<
             keyof typeof ENGLISH_NATIVE_STRINGS
         >) {
-            const key = `NATIVE.${name
-                .replace(/[A-Z]/g, (letter) => `_${letter}`)
-                .toUpperCase()}`;
-            if (baseline[key] === ENGLISH_NATIVE_STRINGS[name]) {
-                exempted.push(name);
-                continue;
-            }
             expect([name, french[name]]).not.toEqual([
                 name,
                 ENGLISH_NATIVE_STRINGS[name],
             ]);
         }
-        expect(exempted).toEqual(['playlistFiles']);
         expect(french.allFiles).toBe('Tous les fichiers');
         expect(french.localEpgDetail).toContain('{{path}}');
         expect(french.localEpgDetail).not.toContain('IPTVnator');

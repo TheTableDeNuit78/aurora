@@ -145,17 +145,14 @@ export async function installM3uImportRendererProbe(page: Page): Promise<void> {
                 state.performancePhaseEvents.push(event);
             };
             target[hookSymbol] = performancePhaseHook;
-            // A channel of « Toutes les chaînes »: a tile, or a list row
-            // while one plays.
-            const firstChannel = (): Element | null =>
-                document.querySelector(
-                    '[data-test-id="channel-item"], app-m3u-live-tiles mat-card.grid-card--tile'
-                );
             const terminalTarget = (): string | null => {
                 const route = location.pathname.match(
                     /\/workspace\/playlists\/([^/]+)\/all$/
                 );
-                if (!route || !firstChannel()) {
+                if (
+                    !route ||
+                    !document.querySelector('[data-test-id="channel-item"]')
+                ) {
                     return null;
                 }
                 return route[1] ?? null;
@@ -174,7 +171,7 @@ export async function installM3uImportRendererProbe(page: Page): Promise<void> {
                     return;
                 }
                 state.routeReadyEpochMs ??= epoch();
-                if (!firstChannel()) {
+                if (!document.querySelector('[data-test-id="channel-item"]')) {
                     return;
                 }
                 state.firstChannelVisibleEpochMs ??= epoch();

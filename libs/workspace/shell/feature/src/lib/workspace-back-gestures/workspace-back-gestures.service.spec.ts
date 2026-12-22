@@ -190,6 +190,7 @@ describe('WorkspaceBackGesturesService', () => {
         function expectIgnored(service: WorkspaceBackGesturesService): void {
             expect(service.peek()).toBe('blocked');
             expect(service.goBack('keyboard')).toBe('blocked');
+            windowGesture('swipe');
             windowGesture('app-command');
             expect(backNavigation.goBack).not.toHaveBeenCalled();
 
@@ -269,55 +270,53 @@ describe('WorkspaceBackGesturesService', () => {
         });
 
         // Hugo, 29 Nov 2026 at 17:26 (Direct, a channel that does not load):
-        // « précédent » did nothing while the player showed its error. The
-        // HTML5 player (the one left, C318 c) shows it in a `role="status"`
-        // banner: Back steps out of the channel through it, by every gesture.
-        it("not by the player's error banner", () => {
+        // « précédent » did nothing while the player showed its error —
+        // video.js draws it in a `role="dialog"` that it never lets anyone
+        // close (`uncloseable`) and that owns no input. Back steps out of
+        // the channel through it, by every gesture.
+        it("not by the player's error message (video.js)", () => {
             const service = createService();
-            const banner = document.createElement('section');
-            banner.setAttribute('data-test-id', 'playback-diagnostic-banner');
-            banner.setAttribute('role', 'status');
-            banner.textContent = 'The media could not be loaded';
-            document.body.appendChild(banner);
+            const player = document.createElement('div');
+            player.className = 'video-js';
+            player.innerHTML =
+                '<div class="vjs-error-display vjs-modal-dialog" role="dialog"' +
+                ' aria-label="Modal Window"><div class="vjs-modal-dialog-content">' +
+                'The media could not be loaded</div></div>';
+            document.body.appendChild(player);
 
             expect(service.peek()).toBe('back');
             expect(service.goBack('keyboard')).toBe('back');
-            windowGesture('app-command');
+            windowGesture('swipe');
             expect(backNavigation.goBack).toHaveBeenCalledTimes(2);
-            // Past the pairing: the press below is another one.
-            now += BACK_PRESS_TWIN_MS + 1;
             const { mouseup } = pressMouseBack();
             expect(mouseup.defaultPrevented).toBe(true);
             expect(backNavigation.goBack).toHaveBeenCalledTimes(3);
         });
 
-        // 3R-LECTEURS-VIDEOJS-2B (the 5th window, 4 Dec 2026): no player
-        // dialog is let through any more — Video.js's error was the one.
-        it("still by the player's own panels (its settings)", () => {
+        it("still by the player's own dialogs that take input (video.js caption settings)", () => {
             const service = createService();
-            const panel = document.createElement('app-player-settings-panel');
-            panel.className = 'player-controls__settings';
-            panel.setAttribute('role', 'dialog');
-            panel.setAttribute(
-                'data-test-id',
-                'player-controls-settings-panel'
-            );
-            document.body.appendChild(panel);
+            const player = document.createElement('div');
+            player.className = 'video-js';
+            player.innerHTML =
+                '<div class="vjs-text-track-settings vjs-modal-dialog" role="dialog">' +
+                '<select></select></div>';
+            document.body.appendChild(player);
 
             expectIgnored(service);
         });
     });
 
     describe('Electron window gestures', () => {
-        it('runs Back for the app command', () => {
+        it('runs Back for the swipe and the app command', () => {
             const service = createService();
 
+            windowGesture('swipe');
             windowGesture('app-command');
             now += BACK_PRESS_TWIN_MS + 1;
             target.set(null);
 
-            expect(backNavigation.goBack).toHaveBeenCalledTimes(1);
-            expect(service.goBack('app-command')).toBe('none');
+            expect(backNavigation.goBack).toHaveBeenCalledTimes(2);
+            expect(service.goBack('swipe')).toBe('none');
         });
 
         it('does not subscribe without the capability', () => {
@@ -399,9 +398,10 @@ describe('WorkspaceBackGesturesService', () => {
             const service = createService();
 
             pressMouseBack();
+            windowGesture('swipe');
             expect(service.goBack('keyboard')).toBe('back');
 
-            expect(backNavigation.goBack).toHaveBeenCalledTimes(2);
+            expect(backNavigation.goBack).toHaveBeenCalledTimes(3);
         });
 
         it('spends no pairing on a press that did not run Back', () => {

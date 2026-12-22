@@ -4,12 +4,6 @@ import type { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import type { ProviderTargetClient } from './provider-target-client';
 import {
-    dismissPassingFailureToast,
-    isProviderAnswerError,
-    isProviderNotAnswering,
-    openPortalFailureToast,
-} from './request-failure-toast';
-import {
     ERROR,
     XTREAM_RESPONSE,
     XtreamCodeActions,
@@ -168,21 +162,6 @@ export async function forwardPwaXtreamRequest(
                 );
                 return result;
             }
-            // 3R-TEL-BANDEAU-XTREAM-FOURNISSEUR-COUPE-F4: the PC answers a
-            // provider's failure in HTTP 200, its error body as the response
-            // (`web-backend-app.ts`, `normalizeProviderError`). A provider
-            // that let no connection in, whose name the PC could not
-            // resolve, or that ran out of time said nothing here, where the
-            // desktop says « Ton fournisseur ne répond pas » — now said the
-            // same. 3R-TEL-XTREAM-ERREUR-FOURNISSEUR-MUETTE-F5: a provider that
-            // answered with an error status (`xtreamProviderErrorBody`) too,
-            // as the desktop says it. Any other error body stays as it was
-            // (no toast): the PC's refusal of an address, a 401/403.
-            if (
-                isProviderNotAnswering(response) ||
-                isProviderAnswerError(response)
-            )
-                openXtreamFailureToast(transport, response, normalizedMessage);
             window.postMessage(result);
         } else {
             result = {
@@ -193,9 +172,6 @@ export async function forwardPwaXtreamRequest(
             logPortalDebugEvent(
                 createPortalDebugSuccessEvent(context, response)
             );
-            // 3R-TEL-BANDEAU-RESTE-APRES-RETOUR-F5: the PC and its provider
-            // answered — a toast that said otherwise goes now.
-            dismissPassingFailureToast(transport.snackBar);
             window.postMessage(result);
         }
         return result;
@@ -226,41 +202,15 @@ export async function forwardPwaXtreamRequest(
             return result;
         }
         transport.logger.error('Xtream request error:', normalizedMessage);
-        openXtreamFailureToast(transport, error, normalizedMessage);
-        return result;
-    }
-}
-
-/**
- * A user-triggered Xtream request's failure toast, once while the same
- * sentence shows: two of a film card's requests fail together when the PC is
- * down (request-failure-toast.ts). The sentence is the Stalker one
- * (`openPortalFailureToast`):
- * - 3R-TEL-BANDEAU-PC-INJOIGNABLE-F4: no answer at all (status 0) — the PC
- *   serving the app did not answer. Angular's « Http failure response for
- *   <its address>: 0 Unknown Error » told nothing the user can act on;
- * - 3R-TEL-BANDEAU-XTREAM-NOM-INTROUVABLE-F4: the provider did not answer,
- *   as the PC says it — also when it refuses to register an address whose
- *   name it cannot resolve, which showed « Échec de la requête Xtream : Http
- *   failure response for <the PC's address>/provider-targets: 400 Bad
- *   Request »;
- * - anything else keeps its detailed sentence. The result keeps the message
- *   for the logs and the callers.
- */
-function openXtreamFailureToast(
-    transport: XtreamTransport,
-    failure: unknown,
-    normalizedMessage: string
-): void {
-    openPortalFailureToast(
-        transport.snackBar,
-        transport.translate,
-        failure,
-        () =>
+        void transport.snackBar.open(
             transport.translate.instant('PORTALS.REQUEST_ERRORS.XTREAM', {
                 message: normalizedMessage,
-            })
-    );
+            }),
+            transport.translate.instant('CLOSE'),
+            { duration: 5000 }
+        );
+        return result;
+    }
 }
 
 function getReadableXtreamErrorMessage(

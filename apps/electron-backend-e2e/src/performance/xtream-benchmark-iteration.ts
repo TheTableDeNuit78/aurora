@@ -53,10 +53,7 @@ import {
     deriveXtreamMeasuredPlaylistId,
     xtreamScenarioRequiresSeed,
 } from './xtream-benchmark-runtime';
-import {
-    createXtreamIterationProcessEvidence,
-    type XtreamElectronPidLedger,
-} from './xtream-process-evidence';
+import { createXtreamIterationProcessEvidence } from './xtream-process-evidence';
 import {
     startXtreamRendererCapture,
     type RunningXtreamRendererCapture,
@@ -68,10 +65,6 @@ import {
     type XtreamScenarioTriggerEvidence,
 } from './xtream-scenario-driver';
 import { runXtreamBackgroundUiActions } from './xtream-ui-action-probe';
-import {
-    armXtreamBackgroundHold,
-    runXtreamBackgroundProbeUnderHold,
-} from './xtream-background-hold';
 
 export interface XtreamBenchmarkIterationContext {
     readonly configuration: XtreamBenchmarkConfiguration;
@@ -79,7 +72,7 @@ export interface XtreamBenchmarkIterationContext {
     readonly definition: XtreamIterationDefinition;
     readonly expectedFixture: XtreamPerformanceManifest;
     readonly scenarioDirectory: string;
-    readonly electronPids: XtreamElectronPidLedger;
+    readonly seenElectronPids: Set<number>;
 }
 export async function runXtreamBenchmarkIteration(
     context: XtreamBenchmarkIterationContext
@@ -114,7 +107,7 @@ export async function runXtreamBenchmarkIteration(
         assertXtreamManifestIdentity(context.expectedFixture, fixture);
         const started = await launchXtreamBenchmarkApp({
             configuration,
-            electronPids: context.electronPids,
+            seenElectronPids: context.seenElectronPids,
         });
         app = started.app;
         dataDirectory = started.dataDirectory;
@@ -159,10 +152,6 @@ export async function runXtreamBenchmarkIteration(
             await control.state(),
             fixture
         );
-        const backgroundHold =
-            definition.scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
-                ? await armXtreamBackgroundHold(control)
-                : null;
         let captureGeneration: number;
         failureStage = 'measured-capture-start';
         if (seeded) {
@@ -178,14 +167,7 @@ export async function runXtreamBenchmarkIteration(
                 !rollover.rollover?.nextCaptureStarted ||
                 rollover.rollover.nextCaptureUnavailableReason !== null
             ) {
-                // The capture's own reason code (never a payload), so a
-                // failed rollover says why (30 Nov 2026).
-                throw new Error(
-                    `xtream-measured-capture-rollover-failed: ${
-                        rollover.rollover?.nextCaptureUnavailableReason ??
-                        'no-rollover'
-                    }`
-                );
+                throw new Error('xtream-measured-capture-rollover-failed');
             }
             await writeXtreamSafeJson(
                 join(iterationDirectory, 'seed-main-capture.json'),
@@ -223,12 +205,15 @@ export async function runXtreamBenchmarkIteration(
         await renderer.beginOperation();
         failureStage = 'operation-trigger';
         trigger = await prepared.trigger();
-        if (backgroundHold) {
+        if (definition.scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
             failureStage = 'background-ui';
-            await runXtreamBackgroundProbeUnderHold(
-                prepared,
-                backgroundHold,
-                (page) => runXtreamBackgroundUiActions(page)
+            await prepared.runBackgroundProbe(
+                ({ operationId, page, playlistId }) =>
+                    runXtreamBackgroundUiActions(page, {
+                        operationId,
+                        playlistId,
+                        searchTerm: 'Performance',
+                    })
             );
         }
         failureStage = 'terminal-settlement';
@@ -236,11 +221,6 @@ export async function runXtreamBenchmarkIteration(
             terminal = value;
             return value;
         });
-        // Awaited by the finalization below, which can fail first (the main
-        // settlement): the teardown then closes the page under this wait,
-        // and its unheard rejection replaced the real failure in the report
-        // (30 Nov 2026). Its own failure still reaches the finalization.
-        terminalPromise.catch(() => undefined);
         if (!stopRendererCaptureOnce || !stopMainCaptureOnce) {
             throw new Error('xtream-measured-capture-lifecycle-invalid');
         }
@@ -395,8 +375,7 @@ export async function runXtreamBenchmarkIteration(
                 () =>
                     disposeXtreamBenchmarkApp(
                         launchedApp,
-                        launchedDataDirectory,
-                        context.electronPids
+                        launchedDataDirectory
                     ),
                 propagatedFailure
             );

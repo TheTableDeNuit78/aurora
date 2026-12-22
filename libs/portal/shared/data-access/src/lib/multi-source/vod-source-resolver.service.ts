@@ -257,24 +257,6 @@ export function providerVodMetadataOf(
     };
 }
 
-/**
- * 3R-DBZ-NAL-3-OCTETS — the NAL length size of an H.264 picture as the
- * provider's scan states it (ffprobe writes `nal_length_size` as a string,
- * `"3"`), from `info.video`; undefined for another codec, the array shape,
- * or a value outside 1-4. Dragon Ball Z, episodes 1 and 8: 3.
- */
-export function readVideoNalLengthSize(video: unknown): number | undefined {
-    if (typeof video !== 'object' || video === null || Array.isArray(video))
-        return undefined;
-    const fields = video as { codec_name?: unknown; nal_length_size?: unknown };
-    if (String(fields.codec_name ?? '').toLowerCase() !== 'h264')
-        return undefined;
-    const raw = fields.nal_length_size;
-    const size =
-        typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
-    return Number.isInteger(size) && size >= 1 && size <= 4 ? size : undefined;
-}
-
 export function readStreamInfo(value: unknown):
     | {
           codec_name?: string;

@@ -1,13 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
-import {
-    RuntimeCapabilitiesService,
-    TmdbAiringService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { TmdbAiringService, TmdbEnrichmentService } from '@iptvnator/services';
 import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import { HOST_UNREACHABLE_MESSAGE } from '@iptvnator/shared/interfaces/host-unreachable';
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
 import { resolveXtreamVodDetailsSelection } from './xtream-details-request';
@@ -15,7 +10,6 @@ import {
     requestXtreamDetails,
     xtreamDetailsAnswerKey,
 } from './xtream-details-request-guard';
-import { XtreamCategoryRowsAhead } from './xtream-category-rows-ahead';
 import { XtreamKeptSheets } from './xtream-kept-sheets';
 import { XtreamPositionsAhead } from './xtream-positions-ahead';
 import {
@@ -73,17 +67,13 @@ const playlist = {
     password: 'w',
 };
 
-function setUp(
-    options: { tmdb?: boolean; playlists?: unknown[]; sqlite?: boolean } = {}
-) {
+function setUp(options: { tmdb?: boolean; playlists?: unknown[] } = {}) {
     const matches = new TmdbMatchService();
     const keep = jest.fn();
     const dataSource = {
         keepDetailAnswer: keep,
         getKeptDetailAnswers: jest.fn(async () => []),
-        getAllCategories: jest.fn<Promise<unknown[]>, [string, string]>(
-            async () => []
-        ),
+        getAllCategories: jest.fn(async () => []),
         getCategories: jest.fn(async () => []),
         getPlaybackPosition: jest.fn(
             async (): Promise<PlaybackPositionData | null> => null
@@ -117,9 +107,6 @@ function setUp(
         vodCategoriesPlaylistId: () => 'p',
         vodStreams: () => [],
         vodStreamsPlaylistId: () => 'p',
-        seriesRowsAhead: jest.fn(
-            async (): Promise<readonly PlaybackPositionData[]> => []
-        ),
     };
     TestBed.configureTestingModule({
         providers: [
@@ -132,17 +119,6 @@ function setUp(
                 provide: Store,
                 useValue: { selectSignal: () => () => options.playlists ?? [] },
             },
-            // Electron or the web; left alone, jest's has no desktop bridge.
-            ...(options.sqlite === undefined
-                ? []
-                : [
-                      {
-                          provide: RuntimeCapabilitiesService,
-                          useValue: {
-                              supportsXtreamSqliteDataSource: options.sqlite,
-                          },
-                      },
-                  ]),
         ],
     });
     return {
@@ -152,7 +128,6 @@ function setUp(
         keep,
         dataSource,
         api,
-        store,
         tmdb,
         airing,
         matches,
@@ -400,166 +375,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         expect(sheet.options.request).not.toHaveBeenCalled();
     });
 
-    // 3R-FICHE-FOURNISSEUR-FIGE-60-S-F5 (Hugo, 19 Dec 2026 at 21:35: « ton
-    // point 3 go »): a provider that lets the connection in and never answers.
-    // The sheet asked ahead ran out of its 30 s, its failure was dropped, and
-    // the opening that waited for it asked for 30 s more in grey.
-    describe.each([
-        ['vod', 'getVodInfo'],
-        ['series', 'getSeriesInfo'],
-    ] as const)('a %s asked ahead that fails', (kind, ask) => {
-        const silent = new Error('timeout of 30000ms exceeded');
-        const failAfter = (api: object, ms: number, error: Error) =>
-            (api as Record<string, jest.Mock>)[ask].mockImplementationOnce(
-                () =>
-                    new Promise((_done, fail) =>
-                        setTimeout(() => fail(error), ms)
-                    )
-            );
-        const openWhileAsked = async (ms: number, error: Error) => {
-            const { prefetch, kept, api } = setUp();
-            // The film sheet's code here already: nothing but the timers waits.
-            await kept.loadVodHelpers();
-            const key = xtreamDetailsAnswerKey(kind, 'p', '42');
-            await kept.restore('p');
-            jest.useFakeTimers();
-            failAfter(api, ms, error);
-            prefetch.prefetch({ kind, id: 42 }, true);
-            await jest.advanceTimersByTimeAsync(100);
-            expect(api[ask]).toHaveBeenCalledTimes(1);
-            const open = () => {
-                const sheet = opening<unknown>(key, () => api[ask](null, '42'));
-                void requestXtreamDetails(kept.answers, sheet.options);
-                return sheet;
-            };
-            return { api, open, sheet: open() };
-        };
-
-        it('slowly, its opening waiting: says why at once, never asking for as long again', async () => {
-            const { api, open, sheet } = await openWhileAsked(30_000, silent);
-            await jest.advanceTimersByTimeAsync(29_899);
-            expect(sheet.options.fail).not.toHaveBeenCalled();
-            await jest.advanceTimersByTimeAsync(1);
-
-            expect(sheet.options.fail.mock.calls).toEqual([[silent]]);
-            expect(sheet.options.request).not.toHaveBeenCalled();
-            expect(api[ask]).toHaveBeenCalledTimes(1);
-            expect(sheet.steps[sheet.steps.length - 1]).toBe('loading:false');
-
-            // The sheet opened again later asks: the failure is not kept.
-            const again = open();
-            await jest.advanceTimersByTimeAsync(0);
-            expect(again.options.request).toHaveBeenCalledTimes(1);
-            expect(again.options.fail).not.toHaveBeenCalled();
-            expect(again.drawn).toHaveLength(1);
-        });
-
-        it('slowly, its opening left meanwhile: the next opening asks', async () => {
-            const { open, sheet } = await openWhileAsked(30_000, silent);
-            sheet.options.isCurrent = () => false;
-            await jest.advanceTimersByTimeAsync(30_000);
-            expect(sheet.options.fail).not.toHaveBeenCalled();
-
-            const next = open();
-            await jest.advanceTimersByTimeAsync(0);
-            expect(next.drawn).toHaveLength(1);
-            expect(next.options.fail).not.toHaveBeenCalled();
-        });
-
-        it('quickly: its opening asks again at once, as before', async () => {
-            const { sheet } = await openWhileAsked(
-                1_000,
-                new Error('Request failed with status code 503')
-            );
-            await jest.advanceTimersByTimeAsync(1_000);
-            expect(sheet.options.request).toHaveBeenCalledTimes(1);
-            expect(sheet.options.fail).not.toHaveBeenCalled();
-            expect(sheet.drawn).toHaveLength(1);
-        });
-    });
-
-    // The same fix, read again by the 5th window (19 Dec 2026, 22:05): only a
-    // provider that gave no answer, and an opening that waited for it.
-    describe.each([
-        ['vod', 'getVodInfo'],
-        ['series', 'getSeriesInfo'],
-    ] as const)('a %s asked ahead that fails late', (kind, ask) => {
-        const openAt = async (openMs: number, failMs: number, error: Error) => {
-            const { prefetch, kept, api } = setUp();
-            await kept.loadVodHelpers();
-            const key = xtreamDetailsAnswerKey(kind, 'p', '42');
-            await kept.restore('p');
-            jest.useFakeTimers();
-            (api as unknown as Record<string, jest.Mock>)[
-                ask
-            ].mockImplementationOnce(
-                () =>
-                    new Promise((_done, fail) =>
-                        setTimeout(() => fail(error), failMs)
-                    )
-            );
-            prefetch.prefetch({ kind, id: 42 }, false);
-            await jest.advanceTimersByTimeAsync(openMs);
-            expect(api[ask]).toHaveBeenCalledTimes(1);
-            const sheet = opening<unknown>(key, () => api[ask](null, '42'));
-            void requestXtreamDetails(kept.answers, sheet.options);
-            await jest.advanceTimersByTimeAsync(failMs - openMs - 1);
-            expect(sheet.options.request).not.toHaveBeenCalled();
-            expect(sheet.options.fail).not.toHaveBeenCalled();
-            await jest.advanceTimersByTimeAsync(1);
-            return sheet;
-        };
-
-        // Each message as the sheet's store receives it, in its own words.
-        it.each([
-            ['axios, the connection let in', 'timeout of 30000ms exceeded'],
-            ['the desktop, no connection let in', HOST_UNREACHABLE_MESSAGE],
-            ['the system', 'connect ETIMEDOUT 192.0.2.1:80'],
-            ["the phone, by the PC's proxy", 'Bad Gateway (ECONNABORTED)'],
-        ])(
-            'no answer (%s): its opening says why at once',
-            async (_who, message) => {
-                const silent = new Error(message);
-                const sheet = await openAt(100, 30_000, silent);
-                expect(sheet.options.fail.mock.calls).toEqual([[silent]]);
-                expect(sheet.options.request).not.toHaveBeenCalled();
-            }
-        );
-
-        it("the phone's PC silent (status 0): its opening says why at once", async () => {
-            const silent = Object.assign(new Error('Unknown Error'), {
-                status: 0,
-            });
-            const sheet = await openAt(100, 30_000, silent);
-            expect(sheet.options.fail.mock.calls).toEqual([[silent]]);
-            expect(sheet.options.request).not.toHaveBeenCalled();
-        });
-
-        it('a 503 that took 6 s (the provider answered): its opening asks again at once', async () => {
-            const sheet = await openAt(
-                100,
-                6_000,
-                new Error(
-                    "Error invoking remote method 'XTREAM_REQUEST': Error: The provider answered with an error (503)"
-                )
-            );
-            expect(sheet.options.fail.mock.calls).toEqual([]);
-            expect(sheet.options.request).toHaveBeenCalledTimes(1);
-            expect(sheet.drawn).toHaveLength(1);
-        });
-
-        it('hovered at 0 s, clicked at 29 s, timed out at 30 s: its opening, 1 s old, asks', async () => {
-            const sheet = await openAt(
-                29_000,
-                30_000,
-                new Error('timeout of 30000ms exceeded')
-            );
-            expect(sheet.options.fail.mock.calls).toEqual([]);
-            expect(sheet.options.request).toHaveBeenCalledTimes(1);
-            expect(sheet.drawn).toHaveLength(1);
-        });
-    });
-
     it("waits 300 ms at most for TMDB once the provider's answer is here", async () => {
         const { prefetch, kept, api, tmdb } = setUp();
         // TMDB never answers.
@@ -594,40 +409,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         prefetch.prefetch({ kind: 'series', id: 7 }, true);
         await settle();
         expect(api.getSeriesInfo).toHaveBeenCalledTimes(1);
-        expect(tmdb.getSeason).toHaveBeenCalledTimes(1);
-    });
-
-    it("asks the season a series' stored positions open its sheet on, not its first (5-FICHES-SAISON-OUVERTE-AVANT-F4)", async () => {
-        const { prefetch, kept, store, tmdb } = setUp();
-        store.seriesRowsAhead.mockResolvedValue([
-            {
-                contentXtreamId: 10,
-                contentType: 'episode',
-                positionSeconds: 2700,
-                durationSeconds: 2700,
-            },
-        ]);
-        // Asked beside the show's page too, as its opening does.
-        const askSeasonAhead = jest.fn();
-        Object.assign(tmdb, { askSeasonAhead });
-        tmdb.enrichTv.mockImplementation((async (query: {
-            onShowMatched?: (tmdbId: number) => void;
-        }) => {
-            query.onShowMatched?.(1399);
-            return { id: 1399, overview: 'TMDB tv' };
-        }) as never);
-        prefetch.prefetch({ kind: 'series', id: 7 }, false);
-        await settle();
-        expect(store.seriesRowsAhead).toHaveBeenCalledWith('p', 7);
-        expect(askSeasonAhead.mock.calls).toEqual([[1399, 2]]);
-        expect(tmdb.getSeason.mock.calls).toEqual([[1399, 2]]);
-        expect(
-            kept.tmdbSheet
-                .ahead('series', 'p', '7', series.info)
-                .drawSeries({ ...series, series_id: '7' }).seasons
-        ).toEqual(['2']);
-        prefetch.prefetch({ kind: 'series', id: 7 }, true);
-        await settle();
         expect(tmdb.getSeason).toHaveBeenCalledTimes(1);
     });
 
@@ -894,54 +675,5 @@ describe('XtreamWorkspaceSheetPrefetch (C145 d2, the home page and the global pa
         expect(
             kept.answersAhead.peek(xtreamDetailsAnswerKey('vod', 'q', '42'))
         ).toBe(JSON.stringify(film('42')));
-    });
-
-    // 3R-FICHE-ACCUEIL-LIGNE-CATEGORIE-SAUTE-F5 (the 5th window, 12 Dec 2026;
-    // Hugo, 18:32: « n'importe quel défaut qui donne des fausses choses ou
-    // ment sur des trucs, etc. Pour le choix 530, faut le corriger. »): from
-    // the home page after a start, the sheet's « Films › … » line came a
-    // frame late and pushed its title down 24 px.
-    it("reads a card's own playlist's categories of the base for its sheet's line, its sheet whole or not, once while fresh", async () => {
-        const { workspace, dataSource } = setUp({
-            playlists: [other],
-            sqlite: true,
-        });
-        const rows = TestBed.inject(XtreamCategoryRowsAhead);
-        const action = { id: 905, name: 'FR - Action', xtream_id: 5 };
-        dataSource.getAllCategories.mockResolvedValue([action]);
-        const reads = (type: string) =>
-            dataSource.getAllCategories.mock.calls.filter(
-                ([playlistId, kind]) => playlistId === 'q' && kind === type
-            ).length;
-
-        workspace.prefetch({ kind: 'vod', id: 42, playlistId: 'q' }, false);
-        await settle();
-        expect(reads('movies')).toBe(1);
-        expect(rows.peek('q', 'vod')).toEqual([action]);
-        expect(rows.peek('p', 'vod')).toBeUndefined();
-
-        // Pressed (its sheet whole now), then another film of the account.
-        workspace.prefetch({ kind: 'vod', id: 42, playlistId: 'q' }, true);
-        workspace.prefetch({ kind: 'vod', id: 43, playlistId: 'q' }, false);
-        await settle();
-        expect(reads('movies')).toBe(1);
-
-        workspace.prefetch({ kind: 'series', id: 7, playlistId: 'q' }, false);
-        await settle();
-        expect(reads('series')).toBe(1);
-        expect(rows.peek('q', 'series')).toEqual([action]);
-    });
-
-    it('reads no category of the base on the web: its lists hold them all', async () => {
-        const { workspace, dataSource } = setUp({
-            playlists: [other],
-            sqlite: false,
-        });
-        workspace.prefetch({ kind: 'vod', id: 42, playlistId: 'q' }, false);
-        await settle();
-        expect(dataSource.getAllCategories).not.toHaveBeenCalled();
-        expect(
-            TestBed.inject(XtreamCategoryRowsAhead).peek('q', 'vod')
-        ).toBeUndefined();
     });
 });

@@ -1,3 +1,4 @@
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { SourceActivityService } from '@iptvnator/services';
 import { MatDialog } from '@angular/material/dialog';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
@@ -40,16 +41,6 @@ import { PlaylistInfoComponent } from '@iptvnator/playlist/shared/ui';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { AccountFactsService } from './account-facts.service';
 import { WorkspaceSourcesComponent } from './workspace-sources.component';
-import { provideHttpClient } from '@angular/common/http';
-import {
-    HttpTestingController,
-    provideHttpClientTesting,
-    type TestRequest,
-} from '@angular/common/http/testing';
-import {
-    CONNECTION_KEY,
-    prepareSourceConnection,
-} from '@iptvnator/services/source-sync/connection';
 
 @Component({
     selector: 'app-recent-playlists',
@@ -87,20 +78,6 @@ class MockAccountPosterComponent {
     readonly clean = output<void>();
 }
 
-@Component({
-    selector: 'app-server-health',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true,
-})
-class MockServerHealthComponent {
-    readonly accounts = input<readonly PlaylistMeta[]>([]);
-    readonly openId = input<string | null>(null);
-}
-
-/** Sources whose delete waits for its « Annuler ». */
-const pendingIds = signal<ReadonlySet<string>>(new Set());
-
 /** Deletes under way, by id, as `SourceDeleteProgressService` reports them. */
 const deleting = signal<
     ReadonlyMap<
@@ -108,6 +85,14 @@ const deleting = signal<
         { step: string; share: number | null; stoppable: boolean }
     >
 >(new Map());
+
+@Component({
+    selector: 'app-workspace-sources-filters-panel',
+    template: '',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: true,
+})
+class MockFiltersPanelComponent {}
 
 const PLAYLISTS = [
     { _id: 'playlist-1', title: 'Playlist 1', url: 'https://a.example/1.m3u' },
@@ -152,6 +137,10 @@ describe('WorkspaceSourcesComponent', () => {
             imports: [WorkspaceSourcesComponent, NoopAnimationsModule],
             providers: [
                 {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: signal(null) },
+                },
+                {
                     provide: MatDialog,
                     useValue: { getDialogById: jest.fn(), open: jest.fn() },
                 },
@@ -185,9 +174,6 @@ describe('WorkspaceSourcesComponent', () => {
                         { selector: selectAllPlaylistsMeta, value: PLAYLISTS },
                     ],
                 }),
-                // T-TEL-COMPTES-CATALOGUE: the phone asks the PC's server.
-                provideHttpClient(),
-                provideHttpClientTesting(),
                 {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
@@ -209,7 +195,7 @@ describe('WorkspaceSourcesComponent', () => {
                 {
                     provide: SourceRemovalService,
                     useValue: {
-                        pendingIds,
+                        pendingIds: signal(new Set<string>()),
                         isPending: () => false,
                         canTakeOver: () => true,
                         remove: jest.fn(),
@@ -251,10 +237,28 @@ describe('WorkspaceSourcesComponent', () => {
                 {
                     provide: TranslateService,
                     useValue: {
-                        instant: (key: string) =>
-                            key === 'HOME.SORT_OPTIONS.NEWEST'
-                                ? 'Date added (Newest first)'
-                                : key,
+                        instant: (
+                            key: string,
+                            params?: Record<string, string | number>
+                        ) => {
+                            if (key === 'WORKSPACE.SOURCES.ALL_PLAYLISTS') {
+                                return 'All Playlists';
+                            }
+                            if (
+                                key === 'WORKSPACE.SOURCES.PLAYLIST_COUNT_ONE'
+                            ) {
+                                return '1 playlist';
+                            }
+                            if (
+                                key === 'WORKSPACE.SOURCES.PLAYLIST_COUNT_OTHER'
+                            ) {
+                                return `${params?.['count']} playlists`;
+                            }
+                            if (key === 'HOME.SORT_OPTIONS.NEWEST') {
+                                return 'Date added (Newest first)';
+                            }
+                            return key;
+                        },
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
                         onLangChange: new Subject(),
@@ -276,7 +280,7 @@ describe('WorkspaceSourcesComponent', () => {
                         MenuItemRadioCheckDirective,
                         MenuItemRadioDirective,
                         MockAccountPosterComponent,
-                        MockServerHealthComponent,
+                        MockFiltersPanelComponent,
                         MockRecentPlaylistsComponent,
                         TranslatePipe,
                     ],
@@ -292,6 +296,31 @@ describe('WorkspaceSourcesComponent', () => {
         store.overrideSelector(selectAllPlaylistsMeta, M3U_ONLY);
         store.refreshState();
     }
+
+    it.each([
+        ['launching', true, true],
+        ['opened', true, true],
+        ['playing', true, true],
+        ['closed', false, false],
+        ['error', false, false],
+        ['error', true, true],
+    ])(
+        'protects only a live external session (%s, closable=%s)',
+        (status, canClose, expected) => {
+            const playback = TestBed.inject(
+                PORTAL_EXTERNAL_PLAYBACK
+            ) as unknown as { activeSession: { set(value: unknown): void } };
+            playback.activeSession.set({
+                status,
+                canClose,
+                contentInfo: { playlistId: 'external' },
+            });
+            fixture.componentInstance.openCleanup();
+            const context = (TestBed.inject(MatDialog).open as jest.Mock).mock
+                .calls[0][1].data;
+            expect(context.protected('external')).toBe(expected);
+        }
+    );
 
     it('protects startup auto-refresh sources across the whole library', () => {
         const release = TestBed.inject(SourceActivityService).begin([
@@ -313,29 +342,39 @@ describe('WorkspaceSourcesComponent', () => {
         expect(context.protected('other')).toBe(false);
     });
 
-    // C577 B (Hugo, 19 Dec 2026 at 01:13: « Écran de source, faut le
-    // supprimer. »): IPTVnator's « Sources » — every source counted, with its
-    // filters — showed on « Comptes » without an account.
-    it('shows « Playlists M3U » on « Comptes » while there is no account', async () => {
+    it('puts a 28px title and the visible count on the page', async () => {
         useM3uOnly();
         fixture.detectChanges();
         await fixture.whenStable();
 
         const element = fixture.nativeElement as HTMLElement;
-        expect(element.querySelector('.sources-page--m3u')).not.toBeNull();
         expect(
-            element.querySelector('.sources-header h2')?.textContent?.trim()
-        ).toBe('WORKSPACE.SHELL.BAR.M3U');
-        expect(element.querySelector('.sort-trigger')).not.toBeNull();
+            element.querySelector('.sources-title')?.textContent?.trim()
+        ).toBe('All Playlists');
         expect(
-            element.querySelector('[data-test-id="m3u-add-card"]')
-        ).not.toBeNull();
+            element.querySelector('.sources-count')?.textContent?.trim()
+        ).toBe('2');
         // The header stays; the list below it scrolls.
         const scroller = element.querySelector('.sources-content');
         expect(scroller?.classList).toContain('app-scrollbar');
         expect(
             scroller?.contains(element.querySelector('.sources-header'))
         ).toBe(false);
+    });
+
+    it('titles the page by the status filter and counts what it shows', async () => {
+        useM3uOnly();
+        TestBed.inject(SourcesViewStateService).setStatus('bad');
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const element = fixture.nativeElement as HTMLElement;
+        expect(
+            element.querySelector('.sources-title')?.textContent?.trim()
+        ).toBe('WORKSPACE.SOURCES.STATUS_BAD');
+        expect(
+            element.querySelector('.sources-count')?.textContent?.trim()
+        ).toBe('1');
     });
 
     it('titles « Playlists M3U » alone, as the old Aurora (T18)', async () => {
@@ -348,6 +387,7 @@ describe('WorkspaceSourcesComponent', () => {
         expect(
             element.querySelector('.sources-title')?.textContent?.trim()
         ).toBe('WORKSPACE.SHELL.BAR.M3U');
+        expect(element.querySelector('.sources-count')).toBeNull();
         // Its sort and Clean up stay.
         expect(element.querySelector('.sort-trigger')).not.toBeNull();
         expect(element.querySelector('.cleanup-trigger')).not.toBeNull();
@@ -368,7 +408,7 @@ describe('WorkspaceSourcesComponent', () => {
         // Nothing to sort or clean.
         expect(element.querySelector('.sources-header__actions')).toBeNull();
 
-        // « Comptes » with nothing keeps the welcome, without a header.
+        // Sources with nothing keeps IPTVnator's welcome, without a header.
         TestBed.inject(SourcesViewStateService).setType('all');
         fixture.detectChanges();
         expect(element.querySelector('.sources-header')).toBeNull();
@@ -444,12 +484,32 @@ describe('WorkspaceSourcesComponent', () => {
             }
         );
 
-        it('is not on the account’s poster', async () => {
+        it('keeps the « Playlists M3U » title under a saved status', async () => {
+            // The status is chosen on « Comptes »; on M3U its panel is
+            // folded, so it must not rename the page.
+            const view = TestBed.inject(SourcesViewStateService);
+            view.setStatus('bad');
+            view.setType('m3u');
             fixture.detectChanges();
             await fixture.whenStable();
 
-            expect(card()).toBeNull();
+            expect(
+                (fixture.nativeElement as HTMLElement)
+                    .querySelector('.sources-title')
+                    ?.textContent?.trim()
+            ).toBe('WORKSPACE.SHELL.BAR.M3U');
         });
+
+        it.each(['all', 'xtream', 'stalker'] as const)(
+            'is not on the « %s » Sources list',
+            async (type) => {
+                TestBed.inject(SourcesViewStateService).setType(type);
+                fixture.detectChanges();
+                await fixture.whenStable();
+
+                expect(card()).toBeNull();
+            }
+        );
     });
 
     it('counts sources that do not respond on Clean up', async () => {
@@ -532,7 +592,7 @@ describe('WorkspaceSourcesComponent', () => {
         // je le veux pas, je veux vraiment comme la maquette »): the mock-up
         // has no « Sources » block, so nothing of IPTVnator's follows the
         // poster — its own cards open, prepare, edit and remove the accounts.
-        it('opens « Comptes » on the account alone, without the header or the list', async () => {
+        it('opens « Comptes » on the account alone, without the filters, the header or the list', async () => {
             fixture.detectChanges();
             await fixture.whenStable();
 
@@ -544,6 +604,8 @@ describe('WorkspaceSourcesComponent', () => {
             expect(poster()?.canPrepare()).toBe(true);
             expect(poster()?.busy()).toBe(false);
             for (const selector of [
+                'app-workspace-sources-filters-panel',
+                '.sources-main',
                 '.sources-header',
                 '.sort-trigger',
                 '.cleanup-trigger',
@@ -565,6 +627,9 @@ describe('WorkspaceSourcesComponent', () => {
             const element = fixture.nativeElement as HTMLElement;
             expect(poster()).toBeUndefined();
             expect(
+                element.querySelector('app-workspace-sources-filters-panel')
+            ).toBeNull();
+            expect(
                 element.querySelector('.sources-page')?.classList
             ).not.toContain('sources-page--poster');
             expect(element.querySelector('.sources-header')).not.toBeNull();
@@ -577,50 +642,14 @@ describe('WorkspaceSourcesComponent', () => {
             fixture.detectChanges();
             await fixture.whenStable();
             expect(poster()).toBeUndefined();
+            expect(
+                element.querySelector('app-workspace-sources-filters-panel')
+            ).toBeNull();
             expect(element.querySelector('.sources-header')).not.toBeNull();
             expect(
                 element.querySelector('app-recent-playlists')
             ).not.toBeNull();
             expect(factsRead).not.toHaveBeenCalled();
-        });
-
-        // The page stayed empty for the 4 s of « Annuler »: the poster's page,
-        // with no account left to open.
-        it('shows the rest at once when the only account is deleted, its poster on « Annuler »', async () => {
-            fixture.detectChanges();
-            await fixture.whenStable();
-            const element = fixture.nativeElement as HTMLElement;
-            expect(poster()?.account()?._id).toBe('playlist-2');
-
-            pendingIds.set(new Set(['playlist-2']));
-            fixture.detectChanges();
-            expect(poster()).toBeUndefined();
-            expect(
-                element.querySelector('app-recent-playlists')
-            ).not.toBeNull();
-
-            pendingIds.set(new Set());
-            fixture.detectChanges();
-            expect(poster()?.account()?._id).toBe('playlist-2');
-        });
-
-        // 4-19: the open account and the others, never the M3U playlists.
-        it('gives « Santé des serveurs » every account, and which one is open', async () => {
-            setPlaylists([...PLAYLISTS, STALKER]);
-            activePlaylistId.set('stalker-1');
-            fixture.detectChanges();
-            await fixture.whenStable();
-            const health = fixture.debugElement.query(
-                By.directive(MockServerHealthComponent)
-            ).componentInstance as MockServerHealthComponent;
-
-            expect(
-                health
-                    .accounts()
-                    .map(({ _id }) => _id)
-                    .sort()
-            ).toEqual(['playlist-2', 'stalker-1']);
-            expect(health.openId()).toBe('stalker-1');
         });
 
         it('opens the active account, then the card clicked', async () => {
@@ -865,7 +894,7 @@ describe('WorkspaceSourcesComponent', () => {
         });
 
         // T19d: the « Catalogue » box, counted in the app's database.
-        it('counts the open account’s catalogue, again once a Préparer lets it go, and shows the last count at once on the next visit', async () => {
+        it('counts the open account’s catalogue, again once a Préparer lets it go', async () => {
             const activity = TestBed.inject(SourceActivityService);
             const release = activity.begin(['playlist-2']);
             fixture.detectChanges();
@@ -895,24 +924,11 @@ describe('WorkspaceSourcesComponent', () => {
             await fixture.whenStable();
             fixture.detectChanges();
             expect(countContent).toHaveBeenCalledTimes(2);
-            const last = { movies: 6, series: 2, live: 4 };
-            expect(poster()?.catalogue()).toEqual(last);
-
-            // Comptes opened again: no « … », it counts behind.
-            let answer: (counts: unknown) => void = () => undefined;
-            countContent.mockReturnValue(
-                new Promise((resolve) => (answer = resolve))
-            );
-            fixture.destroy();
-            fixture = TestBed.createComponent(WorkspaceSourcesComponent);
-            fixture.detectChanges();
-            await fixture.whenStable();
-            expect(countContent).toHaveBeenCalledTimes(3);
-            expect(poster()?.catalogue()).toEqual(last);
-            answer({ live: 4, movie: 7, series: 2 });
-            await fixture.whenStable();
-            fixture.detectChanges();
-            expect(poster()?.catalogue()).toEqual({ ...last, movies: 7 });
+            expect(poster()?.catalogue()).toEqual({
+                movies: 6,
+                series: 2,
+                live: 4,
+            });
         });
 
         it('says « — » where nothing is stored to count, and drops an answer for an account left', async () => {
@@ -958,135 +974,11 @@ describe('WorkspaceSourcesComponent', () => {
 
             // The web has no database: « — » too.
             countContent.mockResolvedValue(null);
-            for (const account of [BUREAU, PLAYLISTS[1]]) {
-                poster()?.choose.emit(account);
-                fixture.detectChanges();
-                await fixture.whenStable();
-                fixture.detectChanges();
-                expect(poster()?.catalogue()).toBe('unknown');
-            }
-            // Not counted any more: Bureau's first figures are forgotten.
-            countContent.mockReturnValue(new Promise(() => undefined));
-            poster()?.choose.emit(BUREAU);
+            poster()?.choose.emit(PLAYLISTS[1]);
             fixture.detectChanges();
-            expect(poster()?.catalogue()).toBeNull();
-        });
-
-        describe('on the phone served by the PC (T-TEL-COMPTES-CATALOGUE)', () => {
-            const PC_API = 'http://pc.test:4334/api';
-            const countsUrl = (id: string) =>
-                `${PC_API}/v1/aurora/catalog/${encodeURIComponent(id)}`;
-            const BUREAU = {
-                _id: 'xtream-3',
-                title: 'Bureau',
-                serverUrl: 'http://y.example',
-                username: 'u',
-                password: 'p',
-            } as PlaylistMeta;
-
-            /** The request the page sends once its effect ran. */
-            async function nextRequest(url: string): Promise<TestRequest> {
-                const http = TestBed.inject(HttpTestingController);
-                for (let turn = 0; turn < 20; turn++) {
-                    const [found] = http.match(url);
-                    if (found) return found;
-                    fixture.detectChanges();
-                    await new Promise((resolve) => setTimeout(resolve, 0));
-                }
-                return http.expectOne(url);
-            }
-            /** The answer's promise chain run to its end, then the view. */
-            async function answered(): Promise<void> {
-                await new Promise((resolve) => setTimeout(resolve, 0));
-                await fixture.whenStable();
-                fixture.detectChanges();
-            }
-
-            beforeEach(async () => {
-                Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
-                    supportsXtreamSqliteDataSource: false,
-                });
-                localStorage.setItem(
-                    CONNECTION_KEY,
-                    JSON.stringify({
-                        apiUrl: PC_API,
-                        instanceId: 'synthetic-instance',
-                    })
-                );
-                await prepareSourceConnection();
-            });
-
-            afterEach(async () => {
-                TestBed.inject(HttpTestingController).verify();
-                localStorage.removeItem(CONNECTION_KEY);
-                await prepareSourceConnection();
-            });
-
-            it('shows the counts of the PC’s server, « — » when it fails, nothing asked for a Stalker portal', async () => {
-                const page = fixture.componentInstance;
-                setPlaylists([...PLAYLISTS, BUREAU, STALKER]);
-                activePlaylistId.set('playlist-2');
-                fixture.detectChanges();
-                const first = await nextRequest(countsUrl('playlist-2'));
-                // « … » while the PC answers.
-                expect(page.openCatalogue()).toBeNull();
-                first.flush({ live: 2, movie: 5, series: 1 });
-                await answered();
-                expect(page.openCatalogue()).toEqual({
-                    movies: 5,
-                    series: 1,
-                    live: 2,
-                });
-                expect(poster()?.catalogue()).toEqual({
-                    movies: 5,
-                    series: 1,
-                    live: 2,
-                });
-
-                // Another account: the PC does not answer it → « — ».
-                poster()?.choose.emit(BUREAU);
-                fixture.detectChanges();
-                const failed = await nextRequest(countsUrl('xtream-3'));
-                expect(page.openCatalogue()).toBeNull();
-                failed.flush(
-                    { code: 'no_catalog' },
-                    { status: 404, statusText: 'Not Found' }
-                );
-                await answered();
-                expect(page.openCatalogue()).toBe('unknown');
-
-                // A Stalker portal: no catalog on the PC, nothing asked.
-                poster()?.choose.emit(STALKER);
-                fixture.detectChanges();
-                await fixture.whenStable();
-                expect(page.openCatalogue()).toBe('unknown');
-                TestBed.inject(HttpTestingController).expectNone(() => true);
-                // The phone has no database to count in.
-                expect(countContent).not.toHaveBeenCalled();
-            });
-
-            it('an error of the PC’s server: « — », never « … » for good', async () => {
-                const page = fixture.componentInstance;
-                activePlaylistId.set('playlist-2');
-                fixture.detectChanges();
-                (await nextRequest(countsUrl('playlist-2'))).error(
-                    new ProgressEvent('error')
-                );
-                await answered();
-                expect(page.openCatalogue()).toBe('unknown');
-            });
-
-            it('on the PC, counts in its base and never asks the route', async () => {
-                Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
-                    supportsXtreamSqliteDataSource: true,
-                });
-                activePlaylistId.set('playlist-2');
-                fixture.detectChanges();
-                await fixture.whenStable();
-                fixture.detectChanges();
-                expect(countContent).toHaveBeenCalledWith('playlist-2');
-                TestBed.inject(HttpTestingController).expectNone(() => true);
-            });
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(poster()?.catalogue()).toBe('unknown');
         });
     });
 });

@@ -1,7 +1,5 @@
 import {
-    onCatalogChanged,
     onCatalogImported,
-    signalCatalogChanged,
     signalCatalogImported,
 } from './catalog-imported-signal';
 
@@ -43,38 +41,6 @@ describe('catalog-imported-signal', () => {
         } finally {
             leaveBroken();
             leaveNext();
-            warn.mockRestore();
-        }
-    });
-
-    it("3R-TEL-CATALOGUE: a catalog changed tells its own listeners, apart from an import's, and goes past a broken one", () => {
-        const warn = jest
-            .spyOn(console, 'warn')
-            .mockImplementation(() => undefined);
-        const imported = jest.fn();
-        const changed = jest.fn();
-        const leaveImported = onCatalogImported(imported);
-        const leaveBroken = onCatalogChanged(() => {
-            throw new Error('synthetic listener failure');
-        });
-        const leaveChanged = onCatalogChanged(changed);
-        try {
-            signalCatalogChanged();
-            expect(changed).toHaveBeenCalledTimes(1);
-            expect(imported).not.toHaveBeenCalled();
-            expect(warn).toHaveBeenCalledWith(
-                '[catalog-changed] listener failed:',
-                expect.any(Error)
-            );
-            signalCatalogImported();
-            expect(changed).toHaveBeenCalledTimes(1);
-            leaveChanged();
-            signalCatalogChanged();
-            expect(changed).toHaveBeenCalledTimes(1);
-        } finally {
-            leaveImported();
-            leaveBroken();
-            leaveChanged();
             warn.mockRestore();
         }
     });

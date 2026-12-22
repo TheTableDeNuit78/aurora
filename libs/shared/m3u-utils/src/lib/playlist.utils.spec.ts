@@ -5,6 +5,7 @@ import {
     extractM3uEpgUrls,
     filterPlaylistEpgUrlsForFetch,
     getExtensionFromUrl,
+    getStreamExtensionFromUrl,
     resolvePlaylistEpgSourceState,
 } from './playlist.utils';
 
@@ -107,6 +108,20 @@ describe('playlist utils', () => {
         ])('extracts the path extension from %s', (url, expected) => {
             expect(getExtensionFromUrl(url)).toBe(expected);
         });
+    });
+
+    describe('getStreamExtensionFromUrl', () => {
+        it.each([
+            ['https://host/play?extension=m3u8&token=x', 'm3u8'],
+            ['https://host/live.php?stream=123&extension=ts', 'ts'],
+            ['https://host/path/file.ts?token=x', 'ts'],
+            ['https://host/ace/getstream?infohash=x', undefined],
+        ])(
+            'prefers declared stream extension metadata from %s',
+            (url, expected) => {
+                expect(getStreamExtensionFromUrl(url)).toBe(expected);
+            }
+        );
     });
 
     describe('extractM3uEpgUrls', () => {

@@ -87,7 +87,7 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
             host().querySelector('[data-test-id="detail-year"]')?.textContent
         ).toContain('2026');
         expect(host().textContent).toContain('★ 7.4');
-        expect(hero().shownPosterUrl()).toBe('list-poster.jpg');
+        expect(hero().posterUrl()).toBe('list-poster.jpg');
         expect(
             host().querySelector('[data-test-id="hero-pending-description"]')
         ).not.toBeNull();
@@ -102,7 +102,7 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
 
         expect(hero().pending()).toBe(false);
         expect(hero().description()).toBe('A long way home.');
-        expect(hero().shownPosterUrl()).toBe('cover.jpg');
+        expect(hero().posterUrl()).toBe('cover.jpg');
         expect(host().querySelector('.hero__content')).toBe(content);
         expect(
             host().querySelector('[data-test-id="hero-pending-description"]')
@@ -129,6 +129,7 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
     });
 
     it('« Lire » pressed meanwhile reads « Ouverture… », greyed, and the film starts with the detail', async () => {
+        stubs.openResolvedPlayback.mockResolvedValue(undefined);
         fixture.detectChanges();
 
         byTestId('vod-primary-action')?.click();
@@ -137,15 +138,12 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
         const primary = byTestId('vod-primary-action');
         expect(primary?.textContent).toContain('XTREAM.PLAY_OPENING');
         expect(primary?.disabled).toBe(true);
-        expect(fixture.componentInstance.inlinePlayback()).toBeNull();
+        expect(stubs.openResolvedPlayback).not.toHaveBeenCalled();
 
         stubs.selectedItem.set(loadedFilm());
-        await settle(() => fixture.componentInstance.inlinePlayback() !== null);
+        await settle(() => stubs.openResolvedPlayback.mock.calls.length > 0);
 
-        // In the app's own player, never MPV/VLC (3R-LECTEURS-HTML5-SEUL-F5).
-        expect(fixture.componentInstance.inlinePlayback()?.streamUrl).toBe(
-            'http://example.com/movie/650020.mp4'
-        );
+        expect(stubs.openResolvedPlayback).toHaveBeenCalledTimes(1);
         expect(byTestId('vod-primary-action')?.textContent).not.toContain(
             'XTREAM.PLAY_OPENING'
         );
@@ -161,87 +159,13 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
         expect(byTestId('vod-primary-action')).toBeNull();
     });
 
-    // C487 C (3R-FICHE-HORS-LIGNE-F5; Hugo, 10 Dec 2026 at 20:54: « impossible
-    // de charger cette fiche. C'est quand je n'ai pas de connexion »): the
-    // head the list knows stays, a line under it says why.
-    describe('once the detail failed (C487 C)', () => {
-        let online: jest.SpyInstance<boolean, []>;
-        beforeEach(() => {
-            online = jest
-                .spyOn(navigator, 'onLine', 'get')
-                .mockReturnValue(true);
-        });
-        afterEach(() => online.mockRestore());
+    it("says the failure, not the list's head, once the detail failed", () => {
+        stubs.detailsError.set('HTTP Error: Not Found');
+        fixture.detectChanges();
 
-        it("keeps the list's head, no longer grey, with the failure's line under it and « Lire » greyed", () => {
-            fixture.detectChanges();
-            stubs.detailsError.set('HTTP Error: Not Found');
-            fixture.detectChanges();
-
-            expect(host().querySelector('.error-title')).toBeNull();
-            expect(
-                host().querySelector('.details__title')?.textContent
-            ).toContain('The Odyssey');
-            expect(hero().shownPosterUrl()).toBe('list-poster.jpg');
-            expect(hero().pending()).toBe(false);
-            expect(
-                host().querySelector(
-                    '[data-test-id="hero-pending-description"]'
-                )
-            ).toBeNull();
-            expect(
-                byTestId('vod-detail-failure-text')?.textContent?.trim()
-            ).toBe('PORTALS.DETAIL.LOAD_FAILED');
-            expect(byTestId('vod-primary-action')?.disabled).toBe(true);
-        });
-
-        it('says « Pas de connexion Internet » offline, and « Réessayer » asks the film again in place', () => {
-            online.mockReturnValue(false);
-            fixture.detectChanges();
-            stubs.detailsError.set('Failed to fetch');
-            fixture.detectChanges();
-
-            expect(
-                byTestId('vod-detail-failure-text')?.textContent?.trim()
-            ).toBe('PORTALS.DETAIL.FAILED_OFFLINE');
-            stubs.fetchVodDetailsWithMetadata.mockClear();
-            byTestId('vod-detail-failure-retry')?.click();
-
-            expect(stubs.fetchVodDetailsWithMetadata).toHaveBeenCalledWith({
-                vodId: '650020',
-                categoryId: '235',
-                refresh: true,
-            });
-        });
-
-        it('forgets « Lire » pressed during the wait: the film never starts alone when the detail comes later', async () => {
-            fixture.detectChanges();
-            byTestId('vod-primary-action')?.click();
-            fixture.detectChanges();
-            expect(byTestId('vod-primary-action')?.textContent).toContain(
-                'XTREAM.PLAY_OPENING'
-            );
-
-            stubs.detailsError.set('Failed to fetch');
-            fixture.detectChanges();
-            expect(byTestId('vod-primary-action')?.textContent).not.toContain(
-                'XTREAM.PLAY_OPENING'
-            );
-
-            stubs.detailsError.set(null);
-            stubs.selectedItem.set(loadedFilm());
-            await settle(() => false);
-            expect(fixture.componentInstance.inlinePlayback()).toBeNull();
-        });
-
-        it('lets a downloaded film play its file', () => {
-            stubs.downloadsAvailable.set(true);
-            stubs.isDownloaded.mockReturnValue(true);
-            fixture.detectChanges();
-            stubs.detailsError.set('Failed to fetch');
-            fixture.detectChanges();
-
-            expect(byTestId('vod-primary-action')?.disabled).toBe(false);
-        });
+        expect(host().querySelector('.error-title')?.textContent?.trim()).toBe(
+            'PORTALS.DETAIL.LOAD_FAILED'
+        );
+        expect(host().querySelector('.details__title')).toBeNull();
     });
 });

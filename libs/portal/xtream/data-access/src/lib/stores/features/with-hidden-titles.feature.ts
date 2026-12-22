@@ -7,11 +7,20 @@ import {
     XtreamHiddenTitlesService,
 } from '../../services/xtream-hidden-titles.service';
 import type { ContentType } from '../../xtream-state';
+import {
+    type ShownListStore,
+    withoutMutedTitles,
+} from './with-muted-titles.feature';
 import { mergeWhenOn } from './with-selection-content.util';
 import type {
     XtreamMergeDuplicates,
     XtreamSelectionItem,
 } from './with-selection.models';
+import {
+    hideWatchedOn,
+    type WatchedListStore,
+    withoutWatchedTitles,
+} from './with-watched-titles.feature';
 
 /** The name a catalog row is hidden by (`title` in the database, `name` from the API). */
 export function hiddenTitleNameOf(item: {
@@ -33,44 +42,6 @@ export function hiddenTitleKeysOf(
     for (const title of titles)
         keys[title.type].add(hiddenTitleKey(title.name));
     return keys;
-}
-
-/** A row of a list that mixes its types: the type and the name it carries. */
-export interface HiddenTitleCandidate {
-    readonly type?: string | null;
-    readonly title?: string | null;
-}
-
-/**
- * A film or a series hidden by hand from Films or Series (« Masquer ce
- * titre », C73 B): by its name, case and accents aside, on every account —
- * the lists those screens filter on. Films and series keep apart lists;
- * a channel is never hidden here.
- */
-export function isTitleHiddenByHand(
-    item: HiddenTitleCandidate,
-    keys: HiddenTitleKeys
-): boolean {
-    const list =
-        item.type === 'movie'
-            ? keys.vod
-            : item.type === 'series'
-              ? keys.series
-              : null;
-    return !!list?.size && list.has(hiddenTitleKey(item.title ?? ''));
-}
-
-/**
- * A mixed list (Home's rows, the search) without them. The same list comes
- * back when nothing is hidden from it, so nothing is drawn again.
- */
-export function withoutTitlesHiddenByHand<T extends HiddenTitleCandidate>(
-    items: T[],
-    keys: HiddenTitleKeys
-): T[] {
-    if (!keys.vod.size && !keys.series.size) return items;
-    const kept = items.filter((item) => !isTitleHiddenByHand(item, keys));
-    return kept.length === items.length ? items : kept;
 }
 
 /**
@@ -96,22 +67,6 @@ type HiddenListStore = {
     readonly hiddenTitleKeys?: Signal<HiddenTitleKeys>;
 };
 
-/** Each row's folded name, worked out once: rows are kept objects. */
-const hiddenKeys = new WeakMap<XtreamSelectionItem, string>();
-
-/**
- * One title hidden, and each sort, category or letter folded the name of
- * every title of the account again (5-FILMS-F3).
- */
-const hiddenKeyOf = (item: XtreamSelectionItem): string => {
-    let key = hiddenKeys.get(item);
-    if (key === undefined) {
-        key = hiddenTitleKey(hiddenTitleNameOf(item));
-        hiddenKeys.set(item, key);
-    }
-    return key;
-};
-
 /** The list shown without the titles hidden by hand on its screen. */
 export function withoutHiddenTitles(
     store: HiddenListStore,
@@ -123,13 +78,15 @@ export function withoutHiddenTitles(
             ? store.hiddenTitleKeys?.()[type]
             : undefined;
     return keys?.size
-        ? items.filter((item) => !keys.has(hiddenKeyOf(item)))
+        ? items.filter(
+              (item) => !keys.has(hiddenTitleKey(hiddenTitleNameOf(item)))
+          )
         : items;
 }
 
-/** {@link withoutHiddenTitles}, then « Sans doublons » where it is on. */
+/** {@link withoutSetAsideTitles}, then « Sans doublons » where it is on. */
 export function shownTitles(
-    store: HiddenListStore & {
+    store: Parameters<typeof withoutSetAsideTitles>[0] & {
         readonly mergeDuplicates: Signal<XtreamMergeDuplicates>;
     },
     items: XtreamSelectionItem[]
@@ -137,6 +94,38 @@ export function shownTitles(
     return mergeWhenOn(
         store.selectedContentType(),
         store.mergeDuplicates(),
-        withoutHiddenTitles(store, items)
+        withoutSetAsideTitles(store, items)
+    );
+}
+
+/**
+ * Whether « Masquer les vus » alone left nothing to show: what its switch
+ * hides is the only thing missing (not an empty category, not a rating).
+ */
+export function emptiedByWatched(
+    store: ShownListStore & HiddenListStore & WatchedListStore,
+    items: XtreamSelectionItem[],
+    shown: readonly unknown[]
+): boolean {
+    return (
+        shown.length === 0 &&
+        hideWatchedOn(store) &&
+        withoutMutedTitles(store, withoutHiddenTitles(store, items)).length > 0
+    );
+}
+
+/**
+ * The list without what the user set aside: the finished titles when their
+ * switch is on, the titles hidden by hand, then the muted ones when theirs is
+ * — all before « Sans doublons ». The finished ones first: a copy that was
+ * seen says so for its title even when it is muted or hidden itself.
+ */
+export function withoutSetAsideTitles(
+    store: ShownListStore & HiddenListStore & WatchedListStore,
+    items: XtreamSelectionItem[]
+): XtreamSelectionItem[] {
+    return withoutMutedTitles(
+        store,
+        withoutHiddenTitles(store, withoutWatchedTitles(store, items))
     );
 }

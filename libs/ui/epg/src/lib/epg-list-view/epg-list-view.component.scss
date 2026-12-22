@@ -1,7 +1,4 @@
 @use '../epg-theme' as *;
-@use '../epg-channel-panel' as panel;
-@use '../../../../styles/focus-ring';
-@use '../../../../styles/page-scrollbar' as scrollbar;
 
 /* This app has no global border-box reset; the list relies on it. */
 .guide,
@@ -14,7 +11,7 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    background: panel.$panel;
+    background: var(--app-content-bg);
 }
 
 .guide {
@@ -22,166 +19,219 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    color: $text-primary;
 }
 
-/* ── toolbar ── the ribbon's own, on the panel itself: 56px with its 36px
-   buttons, the height the hosts leave it once collapsed. */
+/* ── toolbar ── */
 .g-head {
     display: flex;
-    flex: 0 0 auto;
     align-items: center;
-    gap: 10px;
-    min-height: 56px;
-    padding: 9px 12px;
-    border-bottom: 1px solid panel.$rule;
+    gap: 12px;
+    padding: 11px 16px;
+    border-bottom: 1px solid $line;
+    background: $surface-1;
+    flex: 0 0 auto;
 }
-
-.is-collapsed .g-head {
-    border-bottom: none;
-}
-
 .g-collapse {
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    min-width: 0;
-    padding: 4px 8px 4px 6px;
+    background: transparent;
     border: none;
-    border-radius: 9px;
-    background: none;
     color: $text-primary;
-    font: inherit;
     cursor: pointer;
-
-    &:hover {
-        background: $surface-1;
-    }
-
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: -2px);
-    }
+    padding: 4px 6px;
+    border-radius: 7px;
+    min-width: 0;
 }
-
+.g-collapse:hover {
+    background: $surface-2;
+}
 .cc {
+    width: 20px;
+    height: 20px;
     display: grid;
-    flex: 0 0 auto;
     place-items: center;
-    width: 18px;
-    height: 18px;
-    color: panel.$faint;
+    color: $text-secondary;
     transition: transform 200ms ease;
-
-    mat-icon {
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
-    }
+    flex: 0 0 auto;
 }
-
+.cc mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+}
 .is-collapsed .cc {
     transform: rotate(-90deg);
 }
-
 .gt {
     display: flex;
     flex-direction: column;
-    min-width: 0;
-    line-height: 1.25;
+    line-height: 1.15;
     text-align: left;
-
-    b {
-        overflow: hidden;
-        font-size: 13.5px;
-        font-weight: 600;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .src {
-        font-size: 11.5px;
-        color: panel.$faint;
-    }
+    min-width: 0;
 }
-
+.gt b {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: $text-primary;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.gt .src {
+    font-family: $font-mono;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: $text-tertiary;
+}
 .g-spacer {
     flex: 1;
 }
 
 .g-livebtn {
-    @include panel.pill;
-
-    &::before {
-        content: '';
-        @include panel.live-dot;
-    }
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 15px;
+    border-radius: 999px;
+    background: rgba(255, 91, 110, 0.14);
+    border: 1px solid rgba(255, 91, 110, 0.32);
+    color: $live-text;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+.g-livebtn::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: $accent-live;
+    box-shadow: 0 0 7px $accent-live;
 }
 
 .g-jump {
-    @include panel.pill;
-
-    mat-icon {
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
-    }
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: $surface-2;
+    border: 1px solid $line-strong;
+    color: $text-secondary;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+.g-jump:hover {
+    color: $text-primary;
+    border-color: $accent-blue;
+}
+.g-jump mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
 }
 
-/* icon-only toolbar action (Guide), the ribbon's */
+/* icon-only toolbar action (Guide), same footprint as the timeline's */
 .g-iconbtn {
-    @include panel.round-button;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 999px;
+    background: $surface-2;
+    border: 1px solid $line-strong;
+    color: $text-secondary;
+    cursor: pointer;
+    flex: 0 0 auto;
 }
-
-.g-guide {
-    color: $accent-text;
+.g-iconbtn:hover {
+    color: $text-primary;
+    border-color: $accent-blue;
+}
+.g-iconbtn mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
 }
 
 .g-date {
-    @include panel.day-group;
-
-    .nav {
-        @include panel.day-arrow;
-    }
-
-    .d {
-        min-width: 112px;
-        padding: 0 6px;
-        font-size: 12.5px;
-        font-weight: 500;
-        line-height: 1.1;
-        text-align: center;
-        color: $text-primary;
-
-        span {
-            display: block;
-        }
-
-        small {
-            display: block;
-            margin-top: 1px;
-            @include panel.clock(10.5px);
-            font-weight: 400;
-        }
-    }
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 34px;
+    background: $surface-2;
+    border: 1px solid $line;
+    border-radius: 999px;
+    padding: 2px;
+    flex: 0 0 auto;
+}
+.g-date .nav {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: $text-secondary;
+    cursor: pointer;
+}
+.g-date .nav:hover {
+    background: $surface-3;
+    color: $text-primary;
+}
+.g-date .nav mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+}
+.g-date .d {
+    font-size: 13px;
+    font-weight: 500;
+    color: $text-primary;
+    padding: 0 8px;
+    min-width: 116px;
+    text-align: center;
+}
+.g-date .d span {
+    display: block;
+}
+.g-date .d small {
+    display: block;
+    font-family: $font-mono;
+    font-size: 9.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: $text-tertiary;
+    margin-top: 1px;
 }
 
 /* ── schedule-only notice ── */
 .g-notice {
     display: flex;
-    flex: 0 0 auto;
     align-items: center;
-    gap: 9px;
-    padding: 8px 18px;
-    border-bottom: 1px solid panel.$rule;
-    font-size: 12px;
-    color: panel.$faint;
-
-    mat-icon {
-        flex: 0 0 auto;
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
-    }
+    gap: 11px;
+    padding: 10px 18px;
+    background: var(--app-selection-surface);
+    border-bottom: 1px solid $line;
+    color: $text-secondary;
+    font-size: 12.5px;
+    flex: 0 0 auto;
+}
+.g-notice mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    color: $accent-text;
+    flex: 0 0 auto;
 }
 
 /* ── collapsed inline summary (rendered inside the .g-head toolbar row:
@@ -189,107 +239,96 @@
       toolbar would be clipped — mirrors the timeline's collapsed layout) ── */
 .cn-tag {
     display: inline-flex;
-    flex: 0 0 auto;
     align-items: center;
     gap: 6px;
-    font-size: 11.5px;
-    font-weight: 600;
-
-    &.live {
-        color: $live-text;
-
-        &::before {
-            content: '';
-            @include panel.live-dot;
-        }
-    }
-
-    &.arch {
-        color: $accent-text;
-    }
-
-    mat-icon {
-        width: 13px;
-        height: 13px;
-        font-size: 13px;
-    }
+    font-family: $font-mono;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    flex: 0 0 auto;
 }
-
+.cn-tag.live {
+    color: $live-text;
+}
+.cn-tag.live::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: $accent-live;
+    box-shadow: 0 0 6px $accent-live;
+}
+.cn-tag.arch {
+    color: $accent-text;
+}
+.cn-tag mat-icon {
+    width: 12px;
+    height: 12px;
+    font-size: 12px;
+}
 .cn-title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
     font-size: 13px;
     font-weight: 600;
     color: $text-primary;
-    text-overflow: ellipsis;
     white-space: nowrap;
-
-    &--muted {
-        font-weight: 400;
-        color: panel.$faint;
-    }
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
 }
-
-.cn-bar,
-.ns-bar {
-    flex: 0 0 auto;
+.cn-title--muted {
+    color: $text-tertiary;
+    font-weight: 500;
+}
+.cn-bar {
     width: 84px;
-    @include panel.progress-track;
-
-    > i {
-        display: block;
-        height: 100%;
-        @include panel.progress-fill;
-    }
-}
-
-.cn-meta {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--app-separator);
+    overflow: hidden;
     flex: 0 0 auto;
-    @include panel.clock;
+}
+.cn-bar > i {
+    display: block;
+    height: 100%;
+    background: $accent-cyan;
+}
+.cn-meta {
+    font-family: $font-mono;
+    font-size: 11px;
+    color: $text-tertiary;
+    flex: 0 0 auto;
 }
 
 /* ── list ── */
 .g-listwrap {
     display: flex;
-    flex: 1;
     flex-direction: column;
+    flex: 1;
     min-height: 0;
 }
-
 .g-list {
     flex: 1;
     min-height: 0;
-    padding: 8px 0 4px;
     overflow: auto;
-}
-
-// The old Aurora's 16px bar, as the ribbon and every list of Direct.
-div.g-list {
-    @include scrollbar.page;
+    padding: 6px 0;
 }
 
 /* ── condensed now-strip: in normal flow above the list, so appearing pushes
       the rows down instead of overlaying the topmost programme ── */
 .g-nowstrip {
-    display: flex;
     flex: 0 0 auto;
+    display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 8px 12px 0;
-    padding: 9px 14px;
+    gap: 11px;
+    padding: 9px 18px;
     border: none;
-    border-radius: 9px;
-    background: panel.$watched-bg;
-    color: $text-primary;
-    font: inherit;
-    text-align: left;
+    border-bottom: 1px solid $line-strong;
+    background: $surface-1;
     cursor: pointer;
+    text-align: left;
     animation: epg-nowstrip-in 180ms ease;
-
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: -2px);
-    }
 }
 
 @keyframes epg-nowstrip-in {
@@ -302,67 +341,89 @@ div.g-list {
         transform: translateY(0);
     }
 }
-
+@media (prefers-reduced-motion: reduce) {
+    .g-nowstrip {
+        animation: none;
+    }
+}
 .ns-dot {
-    @include panel.live-dot;
-}
-
-.ns-lbl {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: $accent-live;
+    box-shadow: 0 0 7px $accent-live;
     flex: 0 0 auto;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: $live-text;
 }
-
+.ns-lbl {
+    font-family: $font-mono;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: $live-text;
+    flex: 0 0 auto;
+}
 .ns-title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
     font-size: 12.5px;
     font-weight: 600;
-    text-overflow: ellipsis;
+    color: $text-primary;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
 }
-
-.ns-left {
+.ns-bar {
+    width: 84px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--app-separator);
+    overflow: hidden;
     flex: 0 0 auto;
-    @include panel.clock;
 }
-
+.ns-bar > i {
+    display: block;
+    height: 100%;
+    background: $accent-cyan;
+}
+.ns-left {
+    font-family: $font-mono;
+    font-size: 11px;
+    color: $text-tertiary;
+    flex: 0 0 auto;
+}
 .ns-jump {
     display: inline-flex;
-    flex: 0 0 auto;
     align-items: center;
     gap: 4px;
     font-size: 11.5px;
     font-weight: 600;
     color: $accent-text;
-
-    mat-icon {
-        width: 14px;
-        height: 14px;
-        font-size: 14px;
-    }
+    flex: 0 0 auto;
+}
+.ns-jump mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
 }
 
-/* ── loading skeleton ── the rows' own places */
+/* ── loading skeleton ── */
 .g-list--skeleton {
-    padding: 8px 26px;
-    overflow: hidden;
+    flex: 1;
+    min-height: 0;
+    padding: 12px 22px;
 }
-
 .sk-row {
     display: grid;
-    grid-template-columns: 96px 1fr;
-    gap: 14px;
+    grid-template-columns: 92px 1fr;
+    gap: 16px;
     align-items: center;
-    padding: 14px 0;
+    padding: 11px 0;
 }
-
 .sk-time,
 .sk-title {
     height: 12px;
-    border-radius: 999px;
+    border-radius: 6px;
     background: linear-gradient(
         90deg,
         color-mix(in srgb, $text-primary 18%, transparent),
@@ -372,7 +433,6 @@ div.g-list {
     background-size: 200% 100%;
     animation: epg-list-shimmer 1.4s linear infinite;
 }
-
 .sk-title {
     max-width: 60%;
 }
@@ -385,17 +445,9 @@ div.g-list {
         background-position: -200% 0;
     }
 }
-
-@include panel.live-keyframes;
-
 @media (prefers-reduced-motion: reduce) {
-    .g-nowstrip,
     .sk-time,
     .sk-title {
         animation: none;
-    }
-
-    .cc {
-        transition: none;
     }
 }

@@ -5,12 +5,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
 import { of } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import {
     DataService,
     PlaylistsService,
@@ -32,6 +32,7 @@ import {
     epgServiceMock,
     epgUrlSetting,
     epgViewMode,
+    externalSession,
     player,
     playlistId,
     playlistsServiceMock,
@@ -53,6 +54,13 @@ import {
     StubSidebarComponent,
     StubWebPlayerViewComponent,
 } from './video-player.spec-stubs';
+
+jest.unstable_mockModule('video.js', () => ({
+    default: jest.fn(),
+}));
+jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
+jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
+jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
 const HOUR = 3600;
 const T0 = 1_775_386_800; // 2026-04-05T11:00:00Z
@@ -91,9 +99,10 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
         activeEpgProgram.set(null);
         epgPrograms$.next([]);
         playlistId.set('playlist-1');
-        player.set(VideoPlayer.Html5Player);
+        player.set(VideoPlayer.VideoJs);
         showCaptions.set(false);
         stripCountryPrefix.set(false);
+        externalSession.set(null);
         storeMock.dispatch.mockClear();
 
         await TestBed.configureTestingModule({
@@ -119,6 +128,7 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                     useValue: {
                         supportsEpg: true,
                         isElectron: false,
+                        supportsRemoteControl: false,
                     },
                 },
                 { provide: PlaylistsService, useValue: playlistsServiceMock },
@@ -151,6 +161,10 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                         ),
                     },
                 },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: externalSession },
+                },
             ],
         })
             .overrideComponent(VideoPlayerComponent, {
@@ -165,7 +179,6 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                         StubResizableDirective,
                         StubSidebarComponent,
                         StubWebPlayerViewComponent,
-                        OnTouchPipe,
                         MockPipe(
                             TranslatePipe,
                             (value: string | null | undefined) => value ?? ''

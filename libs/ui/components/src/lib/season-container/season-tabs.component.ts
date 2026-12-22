@@ -21,21 +21,9 @@ import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
 } from '../menu-item-radio/menu-item-radio.directive';
-import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
-import { phoneUpright } from './phone-upright';
 
 /** Up to this many seasons the picker is a row of chips, beyond it a menu. */
 export const MAX_SEASON_CHIPS = 4;
-
-/**
- * Whether the seasons show as a menu rather than a row of tabs: past
- * `MAX_SEASON_CHIPS` with a mouse, never on a phone held upright, whose row
- * scrolls sideways under a finger (3R-TEL-FICHE-SERIE-F5, fiche-serie.html:
- * « le choix de la saison, qui défile de côté »).
- */
-export function usesSeasonMenu(seasonCount: number, phone: boolean): boolean {
-    return !phone && seasonCount > MAX_SEASON_CHIPS;
-}
 let nextSeasonTabsId = 0;
 
 /** A season whose episodes are not in yet: `loading` now, `unloaded` until asked. */
@@ -70,7 +58,6 @@ export interface SeasonTabsLine {
         MatMenuModule,
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
-        SheetPrefetchDirective,
         TranslateModule,
     ],
 })
@@ -112,12 +99,6 @@ export class SeasonTabsComponent {
     readonly look = input<'pills' | 'text'>('pills');
 
     readonly seasonSelected = output<string>();
-    /**
-     * 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: another season rested on for
-     * 0.15 s or pressed, before the click that chooses it; its host has its
-     * names and images fetched.
-     */
-    readonly seasonPrefetch = output<string>();
     readonly backToPlayingRequested = output<void>();
 
     /**
@@ -125,9 +106,6 @@ export class SeasonTabsComponent {
      * root; null until placed.
      */
     readonly line = signal<SeasonTabsLine | null>(null);
-
-    /** A phone held upright: its seasons are the mock-up's pills, or a title. */
-    readonly phone = phoneUpright();
 
     constructor() {
         // Placed after each render that changes the choice, the seasons, the
@@ -159,51 +137,13 @@ export class SeasonTabsComponent {
             }
         });
         inject(DestroyRef).onDestroy(() => observer?.disconnect());
-        // On a phone, once the choice or the seasons change: the chosen pill
-        // brought into its row (a season chosen for the viewer may lie past
-        // the screen's edge).
-        afterRenderEffect(() => {
-            this.selectedSeason();
-            this.seasonKeys();
-            this.tabs();
-            if (this.phone()) untracked(() => this.revealChosenTab());
-        });
     }
 
-    /**
-     * Scrolls the phone's row of pills sideways just enough for the chosen
-     * one to show whole inside its padding; the page itself never moves.
-     */
-    revealChosenTab(): void {
-        const index = this.seasonKeys().indexOf(this.selectedSeason() ?? '');
-        const tab = this.tabs()[index]?.nativeElement;
-        const track = this.track()?.nativeElement;
-        if (!tab || !track) return;
-        const row = track.getBoundingClientRect();
-        const box = tab.getBoundingClientRect();
-        const style = getComputedStyle(track);
-        const start = row.left + (parseFloat(style.paddingLeft) || 0);
-        const end = row.right - (parseFloat(style.paddingRight) || 0);
-        if (box.left < start) {
-            track.scrollLeft -= start - box.left;
-        } else if (box.right > end) {
-            track.scrollLeft += box.right - end;
-        }
-    }
-
-    /**
-     * Puts the line under the chosen word, between its 12 px insides; none on
-     * a phone, where the chosen pill shows itself.
-     */
+    /** Puts the line under the chosen word, between its 12 px insides. */
     measureLine(): void {
         const index = this.seasonKeys().indexOf(this.selectedSeason() ?? '');
         const tab = this.tabs()[index]?.nativeElement;
-        if (
-            this.look() !== 'text' ||
-            this.useDropdown() ||
-            this.phone() ||
-            !tab
-        ) {
+        if (this.look() !== 'text' || this.useDropdown() || !tab) {
             if (this.line() !== null) this.line.set(null);
             return;
         }
@@ -225,8 +165,8 @@ export class SeasonTabsComponent {
         }
     }
 
-    readonly useDropdown = computed(() =>
-        usesSeasonMenu(this.seasonKeys().length, this.phone())
+    readonly useDropdown = computed(
+        () => this.seasonKeys().length > MAX_SEASON_CHIPS
     );
 
     readonly showBackToPlaying = computed(() => {

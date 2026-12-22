@@ -169,13 +169,9 @@ test.describe('Aurora: titles heard in French come back under « Aussi en franç
                 );
                 await expect(cards).toHaveCount(2, { timeout: 30_000 });
                 for (const name of kind.french) {
-                    const card = cards.filter({ hasText: name });
-                    await expect(card).toHaveCount(1);
-                    // Hugo, 20 Dec 2026 at 01:55 (« changer l'étiquette en
-                    // français »): it was « NL » or « DE », the provider's.
-                    await expect(
-                        card.getByTestId('grid-card-language')
-                    ).toHaveText('FR');
+                    await expect(cards.filter({ hasText: name })).toHaveCount(
+                        1
+                    );
                 }
                 for (const name of kind.other) {
                     await expect(cards.filter({ hasText: name })).toHaveCount(

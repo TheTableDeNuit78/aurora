@@ -97,27 +97,17 @@
     border-radius: 16px;
 }
 
-// Each card keeps its own height (its padding around its content, as in
-// the mock-up's `.i3-carte`), unlike the mock-up's grid (reglages.html,
-// line 180, stretched by default): stretched to its row, a switch beside
-// a key field or a list stood about 125 to 230px tall, its lines centred
-// in the void (Hugo, 6 Dec 2026 at 23:05).
 .settings-card:has(> .setting-item) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
     gap: 14px;
     background: none;
     border: 0;
     border-radius: 0;
 }
 
-// A row of switches stays stretched, as in the mock-up (reglages.html,
-// line 216): its cards hold the same kind of content (a title, a sentence,
-// a switch), their lines centred.
 .settings-card--switches:has(> .setting-item) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
 }
 
 .settings-card:has(> .setting-item) > :not(.setting-item),
@@ -236,11 +226,12 @@
     justify-content: flex-end;
 }
 
-// Row revealed from settings search (the page's field). Choosing a
+// Row revealed from settings search or the command palette. Choosing a
 // result with Enter focuses the row by script and keeps `:focus-visible`,
 // so it shows the app ring like any keyboard focus.
 .setting-item[data-setting-id],
-.settings-card[data-setting-id] {
+.settings-card[data-setting-id],
+.settings-foot[data-setting-id] {
     scroll-margin: 96px 0 120px;
 
     &:focus {

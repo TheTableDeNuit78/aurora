@@ -6,9 +6,9 @@ import { TmdbCacheService } from './tmdb-cache.service';
 import { TmdbIdResolverService } from './tmdb-id-resolver.service';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
 import { TmdbPersonService } from './tmdb-person.service';
-import { tellTmdbSheetName } from './tmdb-sheet-names';
 import { TmdbTrendingService } from './tmdb-trending.service';
 import {
+    TmdbEpisode,
     TmdbPersonDetails,
     TmdbSeasonDetails,
     TmdbTrendingEntry,
@@ -42,34 +42,7 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
             )
             .catch(() => null);
     }
-    /**
-     * C419 A: a sheet's page, read in the app's language, is told to the
-     * cards' pass with the sheet's list name (`tellTmdbSheetName`).
-     */
     override async enrichMovie(
-        query: TmdbSelectionQuery
-    ): Promise<TmdbMovieDetails | null> {
-        const language = this.language();
-        const details = await this.movieDetails(query);
-        tellTmdbSheetName(
-            'movie',
-            query.matchIdentity?.title,
-            details,
-            language
-        );
-        return details;
-    }
-
-    override async enrichTv(
-        query: TmdbSelectionQuery
-    ): Promise<TmdbTvDetails | null> {
-        const language = this.language();
-        const details = await this.tvDetails(query);
-        tellTmdbSheetName('tv', query.matchIdentity?.title, details, language);
-        return details;
-    }
-
-    private async movieDetails(
         query: TmdbSelectionQuery
     ): Promise<TmdbMovieDetails | null> {
         if (!this.isEnabled()) return null;
@@ -84,7 +57,7 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
         ) as Promise<TmdbMovieDetails | null>;
     }
 
-    private async tvDetails(
+    override async enrichTv(
         query: TmdbSelectionQuery
     ): Promise<TmdbTvDetails | null> {
         if (!this.isEnabled()) return null;
@@ -94,28 +67,31 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
             query.matchIdentity && matches?.read(query.matchIdentity);
         if (choice?.mode === 'provider') return null;
         if (choice?.mode !== 'manual') return super.enrichTv(query);
-        query.onShowMatched?.(choice.tmdbId);
         return this.getDetailsForMatch('tv', choice.tmdbId).catch(
             () => null
         ) as Promise<TmdbTvDetails | null>;
     }
 
+    async getSeasonEpisodes(
+        tmdbId: number,
+        seasonNumber: number
+    ): Promise<TmdbEpisode[] | null> {
+        return (await this.getSeasonClient()).getSeasonEpisodes(
+            tmdbId,
+            seasonNumber
+        );
+    }
+
     /**
-     * Full season payload (overview + episodes) in the app language, cached.
-     * Returns `null` when enrichment is off or the request fails.
+     * Full season payload (overview + episodes) in the app language, using
+     * the same cache rows as `getSeasonEpisodes`. Returns `null` when
+     * enrichment is off or the request fails.
      */
     async getSeason(
         tmdbId: number,
         seasonNumber: number
     ): Promise<TmdbSeasonDetails | null> {
         return (await this.getSeasonClient()).getSeason(tmdbId, seasonNumber);
-    }
-
-    /** 5-FICHES-F4: a season asked beside its show; `getSeason` takes it. */
-    askSeasonAhead(tmdbId: number, seasonNumber: number): void {
-        void this.getSeasonClient()
-            .then((seasons) => seasons.askAhead(tmdbId, seasonNumber))
-            .catch(() => undefined);
     }
 
     private async getSeasonClient() {
@@ -126,11 +102,6 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
     /** Weekly trending titles (movies + series merged by popularity) */
     async getTrendingWeek(limit?: number): Promise<TmdbTrendingEntry[]> {
         return this.trending.getTrendingWeek(limit);
-    }
-
-    /** A person asked before the click; `getPersonDetails` takes the answer. */
-    askPersonAhead(personId: number): void {
-        this.person.askAhead(personId);
     }
 
     async getPersonDetails(

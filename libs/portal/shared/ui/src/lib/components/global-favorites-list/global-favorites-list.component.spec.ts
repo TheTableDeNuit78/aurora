@@ -3,15 +3,9 @@ import { signal } from '@angular/core';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
-import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { ChannelDetailsDialogComponent } from '@iptvnator/ui/components';
 import { UnifiedFavoriteChannel } from '@iptvnator/portal/shared/util';
-import {
-    Channel,
-    ElectronBridgeEpgMapping,
-    EpgProgram,
-} from '@iptvnator/shared/interfaces';
+import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { GlobalFavoritesListComponent } from './global-favorites-list.component';
 
@@ -66,6 +60,7 @@ describe('GlobalFavoritesListComponent', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgOffsetMinutes: signal(0),
                     },
                 },
@@ -381,7 +376,7 @@ describe('GlobalFavoritesListComponent', () => {
             expect.objectContaining({
                 data: channel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '560px',
+                width: '760px',
             })
         );
     });
@@ -447,53 +442,6 @@ describe('GlobalFavoritesListComponent', () => {
 
         expect(dialog.open).not.toHaveBeenCalled();
     });
-
-    // The lock of the cause (the Direct's gestures, series 5): the window
-    // waited for a database answer it only needs once closed.
-    it('opens the guide window at the click, while the database has not answered, and asks for fresh rows only when the link changed', async () => {
-        const answers: ((link: ElectronBridgeEpgMapping | null) => void)[] = [];
-        jest.spyOn(
-            TestBed.inject(EpgRuntimeBridgeService),
-            'getEpgMapping'
-        ).mockImplementation(
-            () => new Promise((resolve) => answers.push(resolve))
-        );
-        const component = fixture.componentInstance;
-        const changed = jest.fn();
-        component.epgMappingChanged.subscribe(changed);
-        fixture.componentRef.setInput('channels', [
-            buildChannel('xtream-live', 'Xtream Live', {
-                sourceType: 'xtream',
-                streamUrl: undefined,
-                xtreamId: 42,
-            }),
-        ]);
-        fixture.detectChanges();
-        component.contextMenuChannel.set(component.enrichedChannels()[0]);
-
-        const link = async (before: string | null, after: string | null) => {
-            const closed = new Subject<undefined>();
-            dialog.open.mockClear();
-            dialog.open.mockReturnValue({ afterClosed: () => closed });
-            component.openEpgMapping();
-            expect(dialog.open).toHaveBeenCalledTimes(1);
-            closed.next(undefined);
-            for (const epgChannelId of [before, after]) {
-                answers.shift()?.(
-                    epgChannelId
-                        ? ({ epgChannelId } as ElectronBridgeEpgMapping)
-                        : null
-                );
-                await new Promise((resolve) => setTimeout(resolve));
-            }
-        };
-
-        await link(null, 'tf1.fr');
-        expect(changed).toHaveBeenCalledTimes(1);
-        await link('tf1.fr', 'tf1.fr');
-        expect(changed).toHaveBeenCalledTimes(1);
-    });
-
     it('offers "open in playlist" for rows whose playlist target resolves', async () => {
         const row = buildChannel('a', 'Alpha', {
             playlistName: 'http://user:secret@panel.example.com/get.php',

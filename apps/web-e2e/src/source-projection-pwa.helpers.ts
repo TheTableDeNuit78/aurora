@@ -1,20 +1,33 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Browser } from '@playwright/test';
 import { expect } from './fixtures';
-import { STORAGE_BACKEND_URL } from './server-storage-pwa.helpers';
+import {
+    newServerPage,
+    STORAGE_BACKEND_URL,
+} from './server-storage-pwa.helpers';
 import { cachedSource } from './source-pruning-pwa.helpers';
 import { openSources, sourceRowByTitle } from './sources-pwa.helpers';
 import { openBarTab } from './workspace-bar.helpers';
 
 /** Exercise both commits against the same IndexedDB while one fetch is held. */
 export async function verifyConcurrentSourceProjection(
-    first: Page,
+    browser: Browser,
     request: APIRequestContext,
     change: 'edit' | 'delete'
 ) {
+    const first = await newServerPage(browser);
     const context = first.context();
+    await context.addInitScript(() =>
+        Object.defineProperty(navigator, 'locks', { value: undefined })
+    );
+    await context.route('**/assets/app-config.js', (route) =>
+        route.fulfill({
+            contentType: 'application/javascript',
+            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(STORAGE_BACKEND_URL)} };`,
+        })
+    );
     const provider = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
     const source = {
-        id: `projection-race-${change}`,
+        id: 'projection-race',
         title: 'Original source',
         kind: 'm3u-url',
         url: `${provider}/playlist.m3u?version=initial`,
@@ -113,22 +126,6 @@ export async function verifyConcurrentSourceProjection(
             await expect
                 .poll(() => cachedSource(second, instanceId, source.id))
                 .toBeUndefined();
-            // The row goes first and its cleanup marker last: until then the
-            // first tab is refused by that fence (« request failed »), never
-            // by the conflict this test is about.
-            const marker = `iptvnator-server:${instanceId}:source-sync-cleanup:${source.id}`;
-            for (const page of [second, first]) {
-                await expect
-                    .poll(
-                        () =>
-                            page.evaluate(
-                                (key) => localStorage.getItem(key),
-                                marker
-                            ),
-                        { timeout: 15000 }
-                    )
-                    .toBeNull();
-            }
         }
         const expected = await cachedSource(second, instanceId, source.id);
         const inventory = await request.get(
@@ -169,20 +166,18 @@ export async function verifyConcurrentSourceProjection(
                 })
             ).status()
         ).toBe(304);
-        await second.close();
     } finally {
         release();
+        await context.close();
     }
 }
 
-/**
- * Cached sources and settings remain usable while a provider is slow. `page`
- * has never opened the app: its first library is the one held.
- */
+/** Cached sources and settings remain usable while a provider is slow. */
 export async function verifyCachedSourcesDuringMaterialization(
-    page: Page,
+    browser: Browser,
     request: APIRequestContext
 ) {
+    const page = await newServerPage(browser);
     const id = 'slow-projection';
     const title = 'Slow shared URL';
     const provider = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
@@ -242,5 +237,6 @@ export async function verifyCachedSourcesDuringMaterialization(
         release();
     } finally {
         release();
+        await page.context().close();
     }
 }

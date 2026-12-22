@@ -97,7 +97,7 @@ describe('promptForLocalEpgSource', () => {
         expect(dialog.showMessageBox).toHaveBeenCalledWith(
             expect.objectContaining({
                 // Aurora's interface is French only (Hugo, 17 Nov 2026).
-                title: 'Autoriser ce fichier de guide\u00a0?',
+                title: 'Autoriser ce fichier de guide ?',
                 buttons: ['Autoriser', 'Annuler'],
                 cancelId: 1,
                 detail: expect.stringMatching(

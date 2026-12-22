@@ -143,4 +143,8 @@ export class SortService {
             return order === SortOrder.ASC ? comparison : -comparison;
         });
     }
+
+    isCustomSort(): boolean {
+        return this.sortOptions.getValue().by === SortBy.CUSTOM;
+    }
 }

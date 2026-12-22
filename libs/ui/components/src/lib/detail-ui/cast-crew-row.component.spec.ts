@@ -39,61 +39,6 @@ describe('CastCrewRowComponent', () => {
         expect(personSelected).toHaveBeenCalledWith(ACTOR);
     });
 
-    // 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: the actor page waited for TMDB after
-    // the click; the person is told before it, as a card's sheet is.
-    describe('a person asked before the click', () => {
-        beforeEach(() => jest.useFakeTimers());
-        afterEach(() => jest.useRealTimers());
-
-        function askedAhead(): jest.Mock {
-            const personPrefetch = jest.fn();
-            fixture.componentInstance.personPrefetch.subscribe(personPrefetch);
-            fixture.detectChanges();
-            return personPrefetch;
-        }
-
-        it('tells a person rested on for 0.15 s, once, and none only crossed', () => {
-            const personPrefetch = askedAhead();
-
-            person().dispatchEvent(new Event('pointerenter'));
-            jest.advanceTimersByTime(149);
-            person().dispatchEvent(new Event('pointerleave'));
-            jest.advanceTimersByTime(1000);
-            expect(personPrefetch).not.toHaveBeenCalled();
-
-            person().dispatchEvent(new Event('pointerenter'));
-            jest.advanceTimersByTime(150);
-            expect(personPrefetch).toHaveBeenCalledTimes(1);
-            expect(personPrefetch).toHaveBeenCalledWith(ACTOR);
-            jest.advanceTimersByTime(1000);
-            expect(personPrefetch).toHaveBeenCalledTimes(1);
-        });
-
-        it('tells a person pressed at once, before the click opens the page', () => {
-            const personPrefetch = askedAhead();
-            const personSelected = jest.fn();
-            fixture.componentInstance.personSelected.subscribe(personSelected);
-
-            person().dispatchEvent(
-                Object.assign(new Event('pointerdown'), {
-                    button: 0,
-                    isPrimary: true,
-                })
-            );
-            expect(personPrefetch).toHaveBeenCalledWith(ACTOR);
-            expect(personSelected).not.toHaveBeenCalled();
-        });
-
-        it('tells nobody on a host without an actor page', () => {
-            fixture.componentRef.setInput('interactive', false);
-            const personPrefetch = askedAhead();
-
-            person().dispatchEvent(new Event('pointerenter'));
-            jest.advanceTimersByTime(1000);
-            expect(personPrefetch).not.toHaveBeenCalled();
-        });
-    });
-
     it('re-words the director role after a runtime language switch', () => {
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', { XTREAM: { DIRECTOR: 'Director' } });

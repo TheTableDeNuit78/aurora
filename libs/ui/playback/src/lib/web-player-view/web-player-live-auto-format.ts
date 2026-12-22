@@ -102,6 +102,7 @@ export class WebPlayerLiveAutoFormat {
             source.isLive !== true ||
             source.contentInfo ||
             source.drm ||
+            this.deps.player() === VideoPlayer.EmbeddedMpv ||
             resolvePlaybackUrlSourceKind(source.streamUrl) !== 'hls' ||
             resolvePlaybackUrlSourceKind(source.liveAutoTsUrl) !== 'mpegts' ||
             issue.code !== 'network-error' ||

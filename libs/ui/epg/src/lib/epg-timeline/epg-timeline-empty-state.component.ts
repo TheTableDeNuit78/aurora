@@ -5,6 +5,7 @@ import {
     input,
     output,
 } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -68,15 +69,17 @@ const PRESETS: Record<
 @Component({
     selector: 'app-epg-timeline-empty-state',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIcon, TranslatePipe],
+    imports: [MatButton, MatIcon, TranslatePipe],
     template: `
         @let activePreset = preset();
         @if (activePreset) {
-            <div class="epg-empty" [class]="'tone-' + activePreset.tone">
-                <mat-icon
+            <div class="epg-empty">
+                <div
                     class="epg-empty__icon"
-                    [svgIcon]="activePreset.icon"
-                />
+                    [class]="'tone-' + activePreset.tone"
+                >
+                    <mat-icon [svgIcon]="activePreset.icon" />
+                </div>
                 <div class="epg-empty__title">
                     {{ activePreset.titleKey | translate }}
                 </div>
@@ -88,7 +91,8 @@ const PRESETS: Record<
                     @case ('empty-day') {
                         <div class="epg-empty__actions">
                             <button
-                                class="epg-empty__button"
+                                mat-flat-button
+                                color="primary"
                                 type="button"
                                 (click)="jumpToday.emit()"
                             >
@@ -97,7 +101,8 @@ const PRESETS: Record<
                             </button>
                             @if (hasOtherDays()) {
                                 <button
-                                    class="epg-empty__button"
+                                    mat-flat-button
+                                    class="epg-empty__secondary"
                                     type="button"
                                     (click)="jumpNearest.emit()"
                                 >
@@ -111,7 +116,8 @@ const PRESETS: Record<
                     @case ('m3u-needs-setup') {
                         <div class="epg-empty__actions">
                             <button
-                                class="epg-empty__button"
+                                mat-flat-button
+                                color="primary"
                                 type="button"
                                 (click)="openSettings.emit()"
                             >
@@ -125,7 +131,8 @@ const PRESETS: Record<
                     @case ('error') {
                         <div class="epg-empty__actions">
                             <button
-                                class="epg-empty__button"
+                                mat-flat-button
+                                color="primary"
                                 type="button"
                                 (click)="retry.emit()"
                             >

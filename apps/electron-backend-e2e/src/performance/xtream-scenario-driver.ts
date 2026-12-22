@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
 import {
-    expectedXtreamWorkerRequestInventory,
     XTREAM_SCENARIO_ID,
     type XtreamScenarioId,
 } from './xtream-benchmark-contract';
@@ -13,18 +12,13 @@ import {
 import {
     installXtreamOperationWindow,
     type XtreamOperationWindow,
+    type XtreamOperationWindowSnapshot,
 } from './xtream-scenario-operation-observer';
-import {
-    installXtreamUpdateWindow,
-    type XtreamUpdateWindow,
-    type XtreamUpdateWindowSnapshot,
-} from './xtream-scenario-update-observer';
 import {
     prepareXtreamAddTrigger,
     prepareXtreamSourceActionTrigger,
     waitForXtreamCancellationTerminal,
     waitForXtreamCatalogTerminal,
-    waitForXtreamUpdateTerminal,
     removeXtreamSource,
     waitForXtreamSourceRowGone,
 } from './xtream-scenario-ui';
@@ -36,21 +30,15 @@ export const XTREAM_SYNTHETIC_CREDENTIALS = Object.freeze({
     username: 'performance',
 } as const);
 
-// The sum of each scenario's worker request inventory: written by hand it
-// drifted from the inventory once Aurora's import read more (30 Nov 2026).
 export const XTREAM_SCENARIO_DATABASE_REQUEST_COUNT: Readonly<
     Record<XtreamScenarioId, number>
-> = Object.freeze(
-    Object.fromEntries(
-        Object.values(XTREAM_SCENARIO_ID).map((scenarioId) => [
-            scenarioId,
-            expectedXtreamWorkerRequestInventory(scenarioId).reduce(
-                (total, { count }) => total + count,
-                0
-            ),
-        ])
-    ) as Record<XtreamScenarioId, number>
-);
+> = Object.freeze({
+    [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: 30,
+    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: 51,
+    [XTREAM_SCENARIO_ID.DELETE_LARGE]: 2,
+    [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: 24,
+    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: 54,
+});
 
 export interface PrepareXtreamScenarioOptions {
     readonly scenarioId: XtreamScenarioId;
@@ -58,21 +46,19 @@ export interface PrepareXtreamScenarioOptions {
     readonly sourceTitle: string;
 }
 
-/**
- * Since R5 the background refresh is the update in place (C216 a): the
- * renderer has no operation ID nor playlist ID of it — the main process asks
- * the worker itself. The assembly binds it to the measured catalog's
- * DB_SYNC_XTREAM_CATALOG requests instead.
- */
 export interface XtreamBackgroundActionContext {
-    readonly operation: 'xtream-update';
+    readonly operation: 'delete-xtream-content';
+    readonly operationId: string;
     readonly page: Page;
+    readonly playlistId: string;
     readonly sourceTitle: string;
 }
 
 export interface XtreamBackgroundProbeEvidence<Result = unknown> {
     readonly completedEpochMs: number;
-    readonly operation: 'xtream-update';
+    readonly operation: 'delete-xtream-content';
+    readonly operationId: string;
+    readonly playlistId: string;
     readonly result: Result;
     readonly startedEpochMs: number;
 }
@@ -89,13 +75,13 @@ export interface XtreamScenarioTriggerEvidence {
 export interface XtreamScenarioTerminalEvidence {
     readonly backgroundProbe: XtreamBackgroundProbeEvidence | null;
     readonly cancellation: XtreamCancellationEvidence | null;
-    readonly operation: XtreamUpdateWindowSnapshot | null;
+    readonly operation: XtreamOperationWindowSnapshot | null;
     readonly scenarioId: XtreamScenarioId;
     readonly terminalEpochMs: number;
 }
 
 export interface PreparedXtreamScenario {
-    readonly backgroundOperation: XtreamUpdateWindow | null;
+    readonly backgroundOperation: XtreamOperationWindow | null;
     readonly expectedDatabaseRequestCount: number;
     readonly scenarioId: XtreamScenarioId;
     readonly sourceTitle: string;
@@ -112,20 +98,16 @@ export async function prepareXtreamScenario(
     options: PrepareXtreamScenarioOptions
 ): Promise<PreparedXtreamScenario> {
     validateOptions(options);
-    let backgroundOperation: XtreamUpdateWindow | null = null;
+    let backgroundOperation: XtreamOperationWindow | null = null;
     try {
         if (options.scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
-            backgroundOperation = await installXtreamUpdateWindow(
-                page,
-                options.sourceTitle
-            );
+            backgroundOperation = await installXtreamOperationWindow(page);
         }
         const trigger = await prepareFinalTrigger(page, options);
         return createPreparedScenario({
             backgroundOperation,
             cancellationObserver: null,
             deleteOperation: null,
-            updateOperation: null,
             options,
             page,
             trigger,
@@ -137,16 +119,10 @@ export async function prepareXtreamScenario(
 }
 
 interface PreparedState {
-    readonly backgroundOperation: XtreamUpdateWindow | null;
+    readonly backgroundOperation: XtreamOperationWindow | null;
     cancellationObserver: XtreamCancellationObserver | null;
     /** The playlist delete, armed before its commit click. */
     deleteOperation: XtreamOperationWindow<'delete-playlist'> | null;
-    /**
-     * The measured refresh, armed before its click: a Material toast can be
-     * replaced by the next one before a polling wait sees it; a mutation
-     * observer cannot miss it (30 Nov 2026).
-     */
-    updateOperation: XtreamUpdateWindow | null;
     readonly options: PrepareXtreamScenarioOptions;
     readonly page: Page;
     readonly trigger: Locator;
@@ -165,7 +141,6 @@ function createPreparedScenario(state: PreparedState): PreparedXtreamScenario {
             state.cancellationObserver?.dispose(),
             state.backgroundOperation?.dispose(),
             state.deleteOperation?.dispose(),
-            state.updateOperation?.dispose(),
         ]);
     };
     const prepared: PreparedXtreamScenario = {
@@ -193,13 +168,17 @@ function createPreparedScenario(state: PreparedState): PreparedXtreamScenario {
             const before = await state.backgroundOperation.assertActive();
             const startedEpochMs = Date.now();
             const result = await probe(actionContext(state, before));
-            await assertXtreamBackgroundRefreshActive(state.page);
-            await state.backgroundOperation.assertActive();
+            await assertXtreamBackgroundRefreshActive(state.page, {
+                operationId: before.operationId,
+                playlistId: before.playlistId,
+            });
             const completedEpochMs = Date.now();
             const evidence: XtreamBackgroundProbeEvidence<Result> =
                 Object.freeze({
                     completedEpochMs,
                     operation: before.operation,
+                    operationId: before.operationId,
+                    playlistId: before.playlistId,
                     result,
                     startedEpochMs,
                 });
@@ -222,12 +201,6 @@ function createPreparedScenario(state: PreparedState): PreparedXtreamScenario {
                 state.deleteOperation = await installXtreamOperationWindow(
                     state.page,
                     'delete-playlist'
-                );
-            }
-            if (state.options.scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE) {
-                state.updateOperation = await installXtreamUpdateWindow(
-                    state.page,
-                    state.options.sourceTitle
                 );
             }
             let commit = state.trigger;
@@ -260,7 +233,7 @@ async function waitForScenarioTerminal(
     readBackgroundProbe: () => XtreamBackgroundProbeEvidence | null
 ): Promise<XtreamScenarioTerminalEvidence> {
     let cancellation: XtreamCancellationEvidence | null = null;
-    let operation: XtreamUpdateWindowSnapshot | null = null;
+    let operation: XtreamOperationWindowSnapshot | null = null;
     switch (state.options.scenarioId) {
         case XTREAM_SCENARIO_ID.CANCEL_IMPORT:
             if (!state.cancellationObserver) {
@@ -290,28 +263,14 @@ async function waitForScenarioTerminal(
             if (!state.backgroundOperation) {
                 throw new Error('xtream-background-operation-unavailable');
             }
-            // « … is up to date. » ends it wherever the actions left the
-            // window: no route change and no catalog reload since R5.
             operation = await state.backgroundOperation.waitForTerminal();
             if (operation.terminalStatus !== 'completed') {
-                throw new Error('xtream-background-update-did-not-complete');
+                throw new Error('xtream-background-delete-did-not-complete');
             }
+            await waitForXtreamCatalogTerminal(state.page);
             break;
-        case XTREAM_SCENARIO_ID.REFRESH_LARGE: {
-            if (!state.updateOperation) {
-                throw new Error('xtream-update-operation-unavailable');
-            }
-            const updated = await state.updateOperation.waitForTerminal();
-            if (updated.terminalStatus !== 'completed') {
-                throw new Error('xtream-update-did-not-complete');
-            }
-            await waitForXtreamUpdateTerminal(
-                state.page,
-                state.options.sourceTitle
-            );
-            break;
-        }
         case XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE:
+        case XTREAM_SCENARIO_ID.REFRESH_LARGE:
             await waitForXtreamCatalogTerminal(state.page);
             break;
     }
@@ -354,11 +313,13 @@ async function prepareFinalTrigger(
 
 function actionContext(
     state: PreparedState,
-    snapshot: XtreamUpdateWindowSnapshot
+    snapshot: XtreamOperationWindowSnapshot
 ): XtreamBackgroundActionContext {
     return {
         operation: snapshot.operation,
+        operationId: snapshot.operationId,
         page: state.page,
+        playlistId: snapshot.playlistId,
         sourceTitle: state.options.sourceTitle,
     };
 }

@@ -74,10 +74,10 @@ describe('EpgItemDescriptionComponent', () => {
             'TV Show 1'
         );
 
-        const tagsElement = fixture.debugElement.query(
-            By.css('.epg-dialog__tags')
+        const metaElement = fixture.debugElement.query(
+            By.css('.epg-dialog__meta')
         );
-        expect(tagsElement.nativeElement.textContent).toContain('Fun');
+        expect(metaElement.nativeElement.textContent).toContain('Fun');
 
         const descElement = fixture.debugElement.query(
             By.css('.epg-dialog__desc')
@@ -85,78 +85,6 @@ describe('EpgItemDescriptionComponent', () => {
         expect(descElement.nativeElement.textContent.trim()).toContain(
             'Highly interesting show about pets'
         );
-    });
-
-    // C531 A (A3, 19 Dec 2026): the Guide TV's sheet, without IPTVnator's
-    // 132px band (a grey TV when the channel had no logo).
-    it('says « channel · day · hours · length » on one line, then the title, the pills and the words', () => {
-        const view = fixture.debugElement.injector.get(ChangeDetectorRef);
-        const root: HTMLElement = fixture.nativeElement;
-        const words = (selector: string) =>
-            Array.from(root.querySelectorAll(selector), (element) =>
-                (element.textContent ?? '').replace(/\s+/g, ' ').trim()
-            );
-        component.channelName = 'Nova Info';
-        component.channelLogo = 'https://example.test/nova.png';
-        Object.assign(component.dialogData, {
-            episodeNum: 'S01E02',
-            rating: '12',
-        });
-        view.markForCheck();
-        fixture.detectChanges();
-
-        expect(
-            Array.from(
-                root.querySelector('.epg-dialog__body')?.children ?? [],
-                (child) => child.classList[0]
-            )
-        ).toEqual([
-            'epg-dialog__meta',
-            'epg-dialog__title',
-            'epg-dialog__tags',
-            'epg-dialog__desc',
-            'epg-dialog__actions',
-        ]);
-        const line = words('.epg-dialog__meta > span');
-        expect(line).toHaveLength(4);
-        expect(line[0]).toBe('Nova Info');
-        expect(line[2]).toMatch(/^\d\d:\d\d – \d\d:\d\d$/);
-        expect(line[3]).toBe('1h');
-        expect(words('.epg-dialog__tag')).toEqual([
-            'Fun',
-            'EPG.PROGRAM_DIALOG.EPISODE S01E02',
-            'EPG.PROGRAM_DIALOG.PARENTAL_RATING_SYSTEM 12',
-        ]);
-    });
-
-    it('puts the logo before the channel it repeats, and nothing in its place when it fails', () => {
-        const view = fixture.debugElement.injector.get(ChangeDetectorRef);
-        const root: HTMLElement = fixture.nativeElement;
-        component.channelName = 'Nova Info';
-        component.channelLogo = 'https://example.test/nova.png';
-        view.markForCheck();
-        fixture.detectChanges();
-        const logo = root.querySelector<HTMLImageElement>('.epg-dialog__logo');
-        expect(logo?.getAttribute('alt')).toBe('');
-        expect(logo?.nextElementSibling?.textContent).toBe('Nova Info');
-
-        logo?.dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(root.querySelector('.epg-dialog__logo')).toBeNull();
-        expect(
-            root.querySelector('.epg-dialog__meta')?.firstElementChild
-                ?.textContent
-        ).toBe('Nova Info');
-        expect(root.querySelector('.epg-dialog__meta mat-icon')).toBeNull();
-    });
-
-    it('leaves no empty row of pills for a programme without category, episode nor rating', () => {
-        Object.assign(component.dialogData, { category: null });
-        fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
-        fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelector('.epg-dialog__tags')
-        ).toBeNull();
     });
 
     it('offers archive URL copying only with explicit capability and explains credentials', () => {
@@ -185,45 +113,46 @@ describe('EpgItemDescriptionComponent', () => {
         ).toBeNull();
     });
 
-    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-    // supprimer »): the recordings left Aurora, so the programme dialog offers
-    // neither « Programmer l'enregistrement » nor « Programmé », whatever the
-    // data still says, on air or to come.
-    it('offers no recording action, even when old dialog data asks for one', () => {
+    it("offers « Programmer l'enregistrement », or « Programmé » and its cancel, as the guide asks", () => {
         const view = fixture.debugElement.injector.get(ChangeDetectorRef);
-        const recordingTexts = [
-            'EPG.GUIDE.SCHEDULE_RECORDING',
-            'EPG.GUIDE.SCHEDULED_TAG',
-            'EPG.GUIDE.CANCEL_RECORDING',
-        ];
-        for (const recording of ['schedule', 'scheduled']) {
-            for (const primaryAction of ['live', null] as const) {
-                Object.assign(component.dialogData, {
-                    recording,
-                    primaryAction,
-                });
-                component.primaryAction = primaryAction;
-                view.markForCheck();
-                fixture.detectChanges();
+        const show = (recording: 'schedule' | 'scheduled' | null) => {
+            Object.assign(component.dialogData, { recording });
+            view.markForCheck();
+            fixture.detectChanges();
+        };
+        const element = (id: string): HTMLElement | null =>
+            fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+        const closesWith = (id: string) =>
+            fixture.debugElement
+                .query(By.css(`[data-testid="${id}"]`))
+                .injector.get(MatDialogClose).dialogResult;
 
-                const root: HTMLElement = fixture.nativeElement;
-                expect(
-                    root.querySelector(
-                        '[data-testid="schedule-recording"], [data-testid="recording-scheduled"], [data-testid="cancel-recording"], .epg-dialog__rec-dot, .epg-dialog__scheduled'
-                    )
-                ).toBeNull();
-                for (const text of recordingTexts) {
-                    expect(root.textContent).not.toContain(text);
-                }
-                const results = fixture.debugElement
-                    .queryAll(By.directive(MatDialogClose))
-                    .map((button) =>
-                        String(button.injector.get(MatDialogClose).dialogResult)
-                    );
-                expect(results).not.toContain('schedule-recording');
-                expect(results).not.toContain('cancel-recording');
-            }
-        }
+        expect(element('schedule-recording')).toBeNull();
+        expect(element('recording-scheduled')).toBeNull();
+
+        show('schedule');
+        expect(element('schedule-recording')?.textContent).toContain(
+            'EPG.GUIDE.SCHEDULE_RECORDING'
+        );
+        expect(
+            element('schedule-recording')?.querySelector('.epg-dialog__rec-dot')
+        ).toBeTruthy();
+        expect(closesWith('schedule-recording')).toBe('schedule-recording');
+        expect(element('cancel-recording')).toBeNull();
+
+        show('scheduled');
+        expect(element('schedule-recording')).toBeNull();
+        expect(element('recording-scheduled')?.textContent).toContain(
+            'EPG.GUIDE.SCHEDULED_TAG'
+        );
+        expect(element('cancel-recording')?.textContent).toContain(
+            'EPG.GUIDE.CANCEL_RECORDING'
+        );
+        expect(closesWith('cancel-recording')).toBe('cancel-recording');
+
+        show(null);
+        expect(element('recording-scheduled')).toBeNull();
+        expect(element('cancel-recording')).toBeNull();
     });
 
     // Idea 17 (CHOISIES.md:82; window 4's request, 22 Nov 2026 at 19:17).

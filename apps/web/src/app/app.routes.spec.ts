@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
 import { CATALOG_SHOWCASE } from '@iptvnator/portal/shared/util/tokens';
-import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 
 type AppRoutesModule = typeof import('./app.routes');
 
@@ -19,6 +18,7 @@ describe('app routes', () => {
         redirectTo?: unknown;
     }> = [];
     let resolveGlobalSearchAddress: AppRoutesModule['resolveGlobalSearchAddress'];
+    let resolveRecordingsCapabilityRoute: AppRoutesModule['resolveRecordingsCapabilityRoute'];
     let resolveCatalogShowcase: AppRoutesModule['resolveCatalogShowcase'];
 
     beforeAll(async () => {
@@ -66,6 +66,8 @@ describe('app routes', () => {
         workspaceRoute = routes.find((route) => route.path === 'workspace');
         workspaceChildren = workspaceRoute?.children ?? [];
         resolveGlobalSearchAddress = appRoutes.resolveGlobalSearchAddress;
+        resolveRecordingsCapabilityRoute =
+            appRoutes.resolveRecordingsCapabilityRoute;
         resolveCatalogShowcase = appRoutes.resolveCatalogShowcase;
     });
 
@@ -173,12 +175,10 @@ describe('app routes', () => {
     });
 
     it('leads the old global search address to the open account search, the term kept (R3, C215 a)', async () => {
-        const createUrlTree = jest.fn(
-            (commands: unknown[], extras?: unknown) => ({
-                commands,
-                extras,
-            })
-        );
+        const createUrlTree = jest.fn((commands: unknown[], extras?: unknown) => ({
+            commands,
+            extras,
+        }));
 
         expect(
             resolveGlobalSearchAddress(
@@ -209,39 +209,35 @@ describe('app routes', () => {
                 resolveGlobalSearchAddress(active, 'Claws', {
                     createUrlTree,
                 } as never)
-            ).toEqual({
-                commands: ['/workspace/dashboard'],
-                extras: undefined,
-            });
+            ).toEqual({ commands: ['/workspace/dashboard'], extras: undefined });
         }
     });
 
-    // C125 (Hugo, 24 Nov 2026 at 18:32): the recordings are gone; both old
-    // addresses of one lead to Downloads, ahead of `downloads/:downloadId`.
-    it('sends the old recording addresses to Downloads and loads no page for them', () => {
-        const paths = workspaceChildren.map((route) => route.path);
-        for (const path of [
-            'downloads/recording/:recordingId',
-            'downloads/recording',
-        ]) {
-            const route = workspaceChildren.find((r) => r.path === path);
-            expect(route?.redirectTo).toBe('downloads');
-            expect(route?.loadComponent).toBeUndefined();
-            expect(route?.canActivate).toBeUndefined();
-            expect(paths.indexOf(path)).toBeLessThan(
-                paths.indexOf('downloads/:downloadId')
-            );
-        }
+    it('guards the focused recording detail behind the recordings capability', async () => {
+        const recordingRoute = workspaceChildren.find(
+            (route) => route.path === 'downloads/recording/:recordingId'
+        );
+
+        expect(recordingRoute?.canActivate).toHaveLength(1);
     });
 
-    // C531 (Hugo, 16 Dec 2026 at 17:58: « 531 fait tes avis » — « Jeton
-    // d'accès requis » → « Remplacer par la case du code »).
-    it('leads IPTVnator’s sign-in address to the code field and loads no page for it', () => {
-        const route = topLevelRoutes.find((r) => r.path === 'server-sign-in');
-        expect(route?.redirectTo).toBe('/workspace/settings/server');
-        expect(route?.pathMatch).toBe('full');
-        expect(route?.loadComponent).toBeUndefined();
-        expect(route?.canActivate).toBeUndefined();
+    it('redirects the recording detail to the manager without the capability', async () => {
+        const redirectTree = { url: '/workspace/downloads' };
+        const parseUrl = jest.fn().mockReturnValue(redirectTree);
+
+        const result = resolveRecordingsCapabilityRoute(
+            { supportsRecordings: false },
+            { parseUrl }
+        );
+
+        expect(parseUrl).toHaveBeenCalledWith('/workspace/downloads');
+        expect(result).toBe(redirectTree);
+        expect(
+            resolveRecordingsCapabilityRoute(
+                { supportsRecordings: true },
+                { parseUrl }
+            )
+        ).toBe(true);
     });
 
     // The old Aurora's Films showcase (Hugo, 17 Nov 2026 at 13:22: "films
@@ -280,70 +276,6 @@ describe('app routes', () => {
         expect(loader?.loaded?.()).toBeNull();
         await expect(loader?.()).resolves.toBe(TestCatalogHero);
         expect(loader?.loaded?.()).toBe(TestCatalogHero);
-    });
-
-    // T-CATALOGUE-A (Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres
-    // ecrans de telephone »): the phone held upright has Films' showcase
-    // too, its titles from the account's store; a PC's browser keeps its page.
-    it('loads the Films showcase in the desktop app and on a phone held upright, nowhere else', () => {
-        expect(
-            resolveCatalogShowcase(
-                { supportsPortalActivityStorage: false },
-                true
-            )
-        ).not.toBeNull();
-        expect(
-            resolveCatalogShowcase(
-                { supportsPortalActivityStorage: false },
-                false
-            )
-        ).toBeNull();
-        expect(
-            resolveCatalogShowcase(
-                { supportsPortalActivityStorage: true },
-                false
-            )
-        ).not.toBeNull();
-    });
-
-    it('asks whether it is a phone held upright as the workspace opens', () => {
-        const factory = (
-            (workspaceRoute?.providers ?? []) as unknown as Array<{
-                provide?: unknown;
-                useFactory?: () => unknown;
-            }>
-        ).find((provider) => provider.provide === CATALOG_SHOWCASE)?.useFactory;
-        const runtime: Pick<
-            RuntimeCapabilitiesService,
-            'supportsPortalActivityStorage'
-        > = { supportsPortalActivityStorage: false };
-        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
-        let phone = true;
-        Object.defineProperty(globalThis, 'matchMedia', {
-            configurable: true,
-            value: (query: string) => ({
-                matches: phone && query === TOUCH_PHONE_MEDIA,
-            }),
-        });
-        try {
-            TestBed.configureTestingModule({
-                providers: [
-                    { provide: RuntimeCapabilitiesService, useValue: runtime },
-                ],
-            });
-
-            expect(
-                TestBed.runInInjectionContext(() => factory?.())
-            ).not.toBeNull();
-            phone = false;
-            expect(TestBed.runInInjectionContext(() => factory?.())).toBeNull();
-        } finally {
-            if (kept) {
-                Object.defineProperty(globalThis, 'matchMedia', kept);
-            } else {
-                delete (globalThis as { matchMedia?: unknown }).matchMedia;
-            }
-        }
     });
 
     // C169 b (Hugo, 28 Nov 2026: Discover removed « sans créer des

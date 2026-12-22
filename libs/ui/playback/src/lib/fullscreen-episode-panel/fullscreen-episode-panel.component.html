@@ -39,7 +39,6 @@
                 [watchedCounts]="watchedCounts()"
                 [seasonLoadStates]="seasonLoadStates()"
                 [playingSeasonKey]="playingSeasonKey()"
-                (seasonPrefetch)="seasonPrefetch.emit($event)"
                 (seasonSelected)="onSeasonSelected($event)"
                 (backToPlayingRequested)="backToPlaying()"
             />
@@ -70,10 +69,9 @@
                     </li>
                 } @else if (season.loadState === 'unloaded') {
                     <li
-                        class="episode-panel__state episode-panel__state--failed"
+                        class="episode-panel__state episode-panel__state--stacked"
                         data-test-id="fullscreen-episode-panel-unloaded"
                     >
-                        <mat-icon aria-hidden="true" svgIcon="warning" />
                         <span>{{
                             'PORTALS.EPISODES_LOAD_FAILED' | translate
                         }}</span>
@@ -105,6 +103,9 @@
                                 [class.episode-panel__item--playing]="
                                     item.isPlaying
                                 "
+                                [class.episode-panel__item--watched]="
+                                    item.watched
+                                "
                                 [attr.aria-current]="
                                     item.isPlaying ? 'true' : null
                                 "
@@ -125,24 +126,14 @@
                                         />
                                     } @else {
                                         <span class="episode-panel__number">
-                                            {{ twoDigits(item.episodeNumber) }}
+                                            {{ item.episodeNumber }}
                                         </span>
                                     }
-                                    <span class="episode-panel__play">
-                                        @if (item.isPlaying) {
-                                            <mat-icon
-                                                class="episode-panel__playing-badge"
-                                                svgIcon="equalizer"
-                                            />
-                                        } @else {
-                                            <span
-                                                class="episode-panel__play-glyph"
-                                            ></span>
-                                        }
-                                    </span>
-                                    @if (item.watched && !item.isPlaying) {
-                                        <span class="episode-panel__watched">
-                                            <mat-icon svgIcon="check" />
+                                    @if (item.isPlaying) {
+                                        <span
+                                            class="episode-panel__playing-badge"
+                                        >
+                                            <mat-icon svgIcon="equalizer" />
                                         </span>
                                     }
                                     @if (item.progressPercent !== null) {
@@ -156,48 +147,42 @@
                                         </span>
                                     }
                                 </span>
-                                <span class="episode-panel__code">
-                                    E{{ twoDigits(item.episodeNumber) }}
-                                </span>
                                 <span class="episode-panel__meta">
-                                    @if (item.isPlaying) {
-                                        <span
-                                            class="episode-panel__now-playing"
-                                        >
-                                            {{
-                                                'PORTALS.NOW_PLAYING'
-                                                    | translate
-                                            }}
-                                        </span>
-                                    }
-                                    <!-- The episode's own name, else
-                                         « Épisode 2 », as on the sheet. -->
-                                    <span class="episode-panel__title">
-                                        {{
-                                            item.name ||
-                                                ('PORTALS.DETAIL.EPISODE_NUMBER'
-                                                    | translate
-                                                        : {
-                                                              episode:
-                                                                  item.episodeNumber,
-                                                          })
-                                        }}
+                                    <span class="episode-panel__label">
+                                        <span>{{ item.label }}</span>
+                                        @if (item.durationLabel) {
+                                            <span
+                                                class="episode-panel__duration"
+                                            >
+                                                {{ item.durationLabel }}
+                                            </span>
+                                        }
+                                        @if (item.watched && !item.isPlaying) {
+                                            <mat-icon
+                                                class="episode-panel__watched"
+                                                [attr.aria-label]="
+                                                    'XTREAM.WATCHED' | translate
+                                                "
+                                                svgIcon="check"
+                                            />
+                                        }
+                                        @if (item.isPlaying) {
+                                            <span
+                                                class="episode-panel__now-playing"
+                                            >
+                                                {{
+                                                    'PORTALS.NOW_PLAYING'
+                                                        | translate
+                                                }}
+                                            </span>
+                                        }
                                     </span>
-                                    @if (item.watched && !item.isPlaying) {
-                                        <!-- The check sits on the picture,
-                                             which a screen reader skips. -->
-                                        <span class="cdk-visually-hidden">
-                                            {{ 'XTREAM.WATCHED' | translate }}
-                                        </span>
-                                    }
+                                    <span class="episode-panel__title">
+                                        {{ item.title || item.label }}
+                                    </span>
                                     @if (item.overview) {
                                         <span class="episode-panel__overview">
                                             {{ item.overview }}
-                                        </span>
-                                    }
-                                    @if (item.durationLabel) {
-                                        <span class="episode-panel__duration">
-                                            {{ item.durationLabel }}
                                         </span>
                                     }
                                 </span>

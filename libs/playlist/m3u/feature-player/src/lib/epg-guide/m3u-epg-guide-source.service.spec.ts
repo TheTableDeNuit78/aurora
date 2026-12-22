@@ -366,12 +366,16 @@ describe('M3uEpgGuideSourceService', () => {
         expect(searchPrograms).toHaveBeenCalledWith('news', 20);
     });
 
-    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-    // supprimer »): the recordings left Aurora, so the M3U guide no longer
-    // hands a row's stream over to « Programmer l'enregistrement ».
-    it('gives the guide no stream to record (C125)', () => {
+    it("gives « Programmer l'enregistrement » the row's own stream and the open playlist", () => {
         service.setScope('group:Sports');
-        expect(service.channels().length).toBeGreaterThan(0);
-        expect('recordingTarget' in service).toBe(false);
+        const [beta] = service.channels();
+        expect(service.recordingTarget(beta)).toMatchObject({
+            url: 'https://example.com/b.m3u8',
+            channelName: 'Beta',
+            playlistId: 'synthetic-m3u',
+            playlistName: 'Synthetic List',
+            sourceType: 'm3u',
+        });
+        expect(service.recordingTarget({ ...beta, id: '9:gone' })).toBeNull();
     });
 });

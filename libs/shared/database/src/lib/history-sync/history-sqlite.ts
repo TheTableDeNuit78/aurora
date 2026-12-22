@@ -3,18 +3,64 @@ import type Database from 'better-sqlite3';
 import {
     historyScopeKey,
     parseHistoryOperation,
+    assertHistoryRecord,
     emptyHistoryState,
     applyHistoryOperation,
     type HistoryScope,
     type HistoryState,
     type HistoryOperation,
     type HistoryResult,
+    type HistoryStore,
+    type HistoryRecord,
 } from '@iptvnator/shared/interfaces/history-sync';
 export function ensureHistorySchema(db: Database.Database): void {
     db.exec(`CREATE TABLE IF NOT EXISTS history_local_records (scope_key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS history_server_states (scope_key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS history_server_receipts (receipt_key TEXT PRIMARY KEY NOT NULL, scope_key TEXT NOT NULL, command TEXT NOT NULL, applied INTEGER NOT NULL, revision INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS history_server_clocks (instance_id TEXT PRIMARY KEY NOT NULL, viewed_at INTEGER NOT NULL);`);
+}
+export class SqliteHistoryLocalStore implements HistoryStore {
+    constructor(
+        private readonly db: Database.Database,
+        private readonly instanceId: string
+    ) {
+        ensureHistorySchema(db);
+    }
+    async read(scope: HistoryScope): Promise<HistoryRecord | null> {
+        const row = this.db
+            .prepare(
+                'SELECT value FROM history_local_records WHERE scope_key = ?'
+            )
+            .get(this.key(scope)) as { value: string } | undefined;
+        return row ? JSON.parse(row.value) : null;
+    }
+    async mutate(
+        scope: HistoryScope,
+        change: (current: HistoryRecord | null) => HistoryRecord
+    ): Promise<HistoryRecord> {
+        const key = this.key(scope);
+        return this.db.transaction(() => {
+            const row = this.db
+                .prepare(
+                    'SELECT value FROM history_local_records WHERE scope_key = ?'
+                )
+                .get(key) as { value: string } | undefined;
+            const next = change(row ? JSON.parse(row.value) : null);
+            assertHistoryRecord(scope, next);
+            const value = JSON.stringify(next);
+            this.db
+                .prepare(
+                    'INSERT INTO history_local_records VALUES (?, ?) ON CONFLICT(scope_key) DO UPDATE SET value = excluded.value'
+                )
+                .run(key, value);
+            return JSON.parse(value);
+        })();
+    }
+    private key(scope: HistoryScope): string {
+        if (scope.instanceId !== this.instanceId)
+            throw new Error('History profile mismatch');
+        return historyScopeKey(scope);
+    }
 }
 /** Receipt decisions stay immutable; response snapshots always include the newest accepted state. */
 export class SqliteHistoryServerStore {
@@ -28,16 +74,7 @@ export class SqliteHistoryServerStore {
         this.allowed(scope);
         return this.readKey(historyScopeKey(scope));
     }
-    /**
-     * `keepViewedAt`: the PC's own server mirror (same machine, same clock)
-     * sends its views with their real time — kept, never later than the
-     * server's clock; any other device's view takes the server's clock.
-     */
-    apply(
-        scope: HistoryScope,
-        input: HistoryOperation,
-        keepViewedAt = false
-    ): HistoryResult {
+    apply(scope: HistoryScope, input: HistoryOperation): HistoryResult {
         const operation = parseHistoryOperation(input);
         return this.db.transaction(() => {
             this.allowed(scope);
@@ -103,11 +140,7 @@ export class SqliteHistoryServerStore {
             const state = this.readKey(key);
             if (baseRevision > state.revision)
                 throw new Error('History future revision');
-            const stamp = this.nextTime(scope.instanceId);
-            const now =
-                keepViewedAt && operation.kind === 'touch'
-                    ? Math.min(operation.viewedAt, stamp)
-                    : stamp;
+            const now = this.nextTime(scope.instanceId);
             const result = applyHistoryOperation(
                 state,
                 { ...operation, baseRevision },

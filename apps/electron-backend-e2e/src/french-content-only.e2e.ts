@@ -49,12 +49,7 @@ async function setFrenchContentOnly(page: Page, on: boolean): Promise<void> {
 }
 
 test.describe('Aurora: "Show French content only" applies at once', () => {
-    // Choice C56 B (Hugo, 18 Nov 2026 at 01:07: « Je ne vais jamais regarder
-    // des séries ou films étrangers. Tu peux me cacher les favoris, les
-    // reprises, etc. »): what he started or saved follows the option too —
-    // hidden, never removed, its progress kept (« NE jamais sup la
-    // progression », 17 Nov at 21:34).
-    test('hides the German titles, a German film he started and saved too, and gives it all back with its progress, without a restart', async ({
+    test('hides the German titles, brings them back and hides them again, without a restart', async ({
         dataDir,
         request,
     }) => {
@@ -63,22 +58,9 @@ test.describe('Aurora: "Show French content only" applies at once', () => {
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         const hero = page.getByTestId('dashboard-hero');
-        const newMovies = page.getByTestId(
-            'dashboard-xtream-recently-added-rail'
-        );
-        const newSeries = page.getByTestId(
-            'dashboard-xtream-recent-series-rail'
-        );
+        const newMovies = page.getByTestId('dashboard-xtream-recently-added-rail');
+        const newSeries = page.getByTestId('dashboard-xtream-recent-series-rail');
         const films = page.locator('app-category-content-view mat-card');
-
-        const resume = (name: string) =>
-            page
-                .getByTestId('dashboard-continue-watching-rail-card')
-                .filter({ hasText: name });
-        const favorite = (name: string) =>
-            page
-                .getByTestId('dashboard-favorite-vod-rail-card')
-                .filter({ hasText: name });
 
         const homeLanguages = async () => [
             ...(await languages(hero, '.hero__language')),
@@ -99,7 +81,9 @@ test.describe('Aurora: "Show French content only" applies at once', () => {
             const shown = await homeLanguages();
             expect(shown).toContain('FR');
             if (!german) {
-                expect(shown.every((language) => language === 'FR')).toBe(true);
+                expect(shown.every((language) => language === 'FR')).toBe(
+                    true
+                );
             }
         };
         const expectFilms = async (count: number) => {
@@ -117,10 +101,6 @@ test.describe('Aurora: "Show French content only" applies at once', () => {
             });
             await waitForXtreamWorkspaceReady(page);
 
-            const playlistId = xtreamPlaylistIdFromUrl(page.url());
-            if (!playlistId)
-                throw new Error('Xtream playlist route is missing');
-
             // On by default: the French titles only.
             await expectHome(false);
             await expectFilms(2);
@@ -130,8 +110,50 @@ test.describe('Aurora: "Show French content only" applies at once', () => {
             await expectHome(true);
             await expectFilms(6);
 
-            // The catalog gives the German films too: start one of each
-            // language and save both.
+            // Ticked again: the German titles leave at once.
+            await setFrenchContentOnly(page, true);
+            await expectHome(false);
+            await expectFilms(2);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    // Choice C56 B (Hugo, 18 Nov 2026 at 01:07: « Je ne vais jamais regarder
+    // des séries ou films étrangers. Tu peux me cacher les favoris, les
+    // reprises, etc. »): what he started or saved follows the option too —
+    // hidden, never removed, its progress kept (« NE jamais sup la
+    // progression », 17 Nov at 21:34).
+    test('hides a German film he started and saved, and gives it back with its progress, without a restart', async ({
+        dataDir,
+        request,
+    }) => {
+        test.setTimeout(240_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        const resume = (name: string) =>
+            page
+                .getByTestId('dashboard-continue-watching-rail-card')
+                .filter({ hasText: name });
+        const favorite = (name: string) =>
+            page
+                .getByTestId('dashboard-favorite-vod-rail-card')
+                .filter({ hasText: name });
+
+        try {
+            await addXtreamPortal(page, {
+                username: 'langues',
+                password: 'langues',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            const playlistId = xtreamPlaylistIdFromUrl(page.url());
+            if (!playlistId)
+                throw new Error('Xtream playlist route is missing');
+
+            // Unticked, the catalog gives the German films too: start one of
+            // each language and save both.
+            await setFrenchContentOnly(page, false);
             const names = await page.evaluate(async (id) => {
                 const films = await window.electron.dbGetContent(id, 'movie');
                 const pick = (language: string) => {
@@ -156,7 +178,7 @@ test.describe('Aurora: "Show French content only" applies at once', () => {
             }, playlistId);
             const [german, french] = names;
 
-            const expectStartedOnHome = async (shown: boolean) => {
+            const expectHome = async (shown: boolean) => {
                 await goToDashboard(page);
                 await expect(resume(french)).toBeVisible({ timeout: 20_000 });
                 await expect(favorite(french)).toBeVisible();
@@ -173,21 +195,18 @@ test.describe('Aurora: "Show French content only" applies at once', () => {
                 );
             };
 
-            await expectStartedOnHome(true);
+            await expectHome(true);
             await expectFavoritesPage(true);
 
-            // Ticked again: the German titles leave at once — the film he
-            // started leaves Continue watching, the favorites rail and the
-            // favorites page.
+            // Ticked: the German film leaves Continue watching, the
+            // favorites rail and the favorites page, at once.
             await setFrenchContentOnly(page, true);
             await expectHome(false);
-            await expectStartedOnHome(false);
-            await expectFilms(2);
             await expectFavoritesPage(false);
 
             // Unticked: it is back where it was, with its progress.
             await setFrenchContentOnly(page, false);
-            await expectStartedOnHome(true);
+            await expectHome(true);
             await expect(
                 resume(german).locator('.rail__art-progress')
             ).toBeVisible();

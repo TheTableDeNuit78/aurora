@@ -111,28 +111,6 @@ describe('ControlsVolume', () => {
         expect(volume.value()).toBe(0.3);
     });
 
-    it('starts whole on a phone, whatever volume was kept there (3R-TEL-BOUTON-SON-LECTEUR-F1)', () => {
-        Object.defineProperty(window, 'matchMedia', {
-            configurable: true,
-            value: () => ({ matches: true }),
-        });
-        try {
-            localStorage.setItem('volume', '0');
-            const onPhone = new ControlsVolume({
-                apply: (value) => applied.push(value),
-                flash: () => undefined,
-                mutedLabel: () => '',
-                openPopover: () => undefined,
-                closePopover: () => undefined,
-            });
-            onPhone.initializeController({} as PlayerController, 0);
-            expect(onPhone.value()).toBe(1);
-            expect(applied).toEqual([1]);
-        } finally {
-            delete (window as unknown as { matchMedia?: unknown }).matchMedia;
-        }
-    });
-
     it('hoverEnter opens the popover and cancels any pending close', () => {
         jest.useFakeTimers();
         volume.hoverLeave();

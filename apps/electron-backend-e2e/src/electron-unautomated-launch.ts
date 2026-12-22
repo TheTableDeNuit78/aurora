@@ -152,20 +152,10 @@ async function evaluate<T>(socket: CdpSocket, expression: string): Promise<T> {
     }
     const result = response['result'] as {
         result?: { value?: T };
-        exceptionDetails?: {
-            text?: string;
-            exception?: { description?: string };
-        };
+        exceptionDetails?: { text?: string };
     };
     if (result?.exceptionDetails) {
-        // The text alone is "Uncaught (in promise)": the thrown value (a
-        // rejected video.play() names its DOMException) says why.
-        const { text, exception } = result.exceptionDetails;
-        throw new Error(
-            [text ?? 'evaluation failed', exception?.description]
-                .filter(Boolean)
-                .join(': ')
-        );
+        throw new Error(result.exceptionDetails.text ?? 'evaluation failed');
     }
     return result?.result?.value as T;
 }
@@ -220,8 +210,9 @@ async function stopElectron(
 export async function launchUnautomatedElectronApp(
     dataDir: string
 ): Promise<UnautomatedElectronApp> {
-    // Observed from window creation, so that an early show cannot be missed
-    // while CDP connects.
+    // On macOS show/hide follow Cocoa's occlusion notifications, which can
+    // arrive after isVisible() and native focus have become true. Observe
+    // from window creation so an early show cannot be missed while CDP connects.
     const bootstrap = join(dataDir, 'native-window-visibility.cjs');
     writeFileSync(
         bootstrap,
@@ -242,11 +233,6 @@ app.on('browser-window-created', (_event, window) => {
         buildElectronLaunchArgs([
             '--remote-debugging-port=0',
             '--inspect=0',
-            // The other workers open their windows at the same place, and on
-            // Windows Chromium calls a fully covered window hidden (native
-            // occlusion tracking). Chromium's own tests pass this switch for
-            // that: covered counts as visible, hidden and minimized do not.
-            '--disable-backgrounding-occluded-windows',
             '-r',
             bootstrap,
         ]),

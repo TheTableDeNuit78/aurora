@@ -1,4 +1,3 @@
-import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
@@ -114,41 +113,6 @@ describe('AllChannelsViewComponent', () => {
         fixture.componentRef.setInput('searchTerm', 'news');
         fixture.detectChanges();
         expect(component.filteredChannels()).toEqual([primaryChannel]);
-    });
-
-    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
-    // the name of every channel again, then sorted what it had found.
-    it('reads each channel once, however many letters are typed', () => {
-        let reads = 0;
-        const counted = (id: string, name: string): Channel =>
-            Object.defineProperty(
-                createChannel(id, name, `https://example.com/${id}.m3u8`),
-                'name',
-                {
-                    get: () => {
-                        reads += 1;
-                        return name;
-                    },
-                }
-            );
-        component.setAllChannelsSortMode('name-desc');
-        fixture.componentRef.setInput('channels', [
-            counted('arte', 'Arte'),
-            counted('teva', 'Téva'),
-            counted('tf1', 'TF1'),
-        ]);
-        const type = (term: string) => {
-            fixture.componentRef.setInput('searchTerm', term);
-            return component.filteredChannels().map((channel) => channel.id);
-        };
-
-        expect(type('t')).toEqual(['tf1', 'teva', 'arte']);
-        const afterFirstLetter = reads;
-        expect(afterFirstLetter).toBeGreaterThan(0);
-
-        expect(type('te')).toEqual(['teva', 'arte']);
-        expect(type('tev')).toEqual(['teva']);
-        expect(reads).toBe(afterFirstLetter);
     });
 
     it('defaults to playlist order when no saved sort mode exists', () => {
@@ -304,84 +268,6 @@ describe('AllChannelsViewComponent', () => {
         expect(sidebarToggleRequested).toHaveBeenCalledTimes(1);
     });
 
-    it('offers the way back to the tiles while a channel plays', () => {
-        const back = () =>
-            fixture.nativeElement.querySelector(
-                '[data-test-id="all-channels-back"]'
-            ) as HTMLButtonElement | null;
-        const tilesRequested = jest.fn();
-        component.tilesRequested.subscribe(tilesRequested);
-        expect(back()).toBeNull();
-
-        fixture.componentRef.setInput('activeChannelUrl', primaryChannel.url);
-        fixture.detectChanges();
-        expect(back()?.getAttribute('aria-label')).toBe(
-            'CHANNELS.BACK_TO_ALL_CHANNELS'
-        );
-        back()?.click();
-        expect(tilesRequested).toHaveBeenCalledTimes(1);
-    });
-
-    describe('opened beside the channel that plays', () => {
-        const many = Array.from({ length: 60 }, (_, index) =>
-            createChannel(
-                `many-${index}`,
-                `Channel ${index}`,
-                `https://example.com/many-${index}.m3u8`
-            )
-        );
-        /** Each scroll: the row asked for, and the list's height just then. */
-        let scrolls: [number, string][];
-
-        const open = async (activeChannelUrl?: string): Promise<void> => {
-            fixture.destroy();
-            fixture = TestBed.createComponent(AllChannelsViewComponent);
-            for (const [name, value] of Object.entries({
-                channels: many,
-                channelEpgMap: new Map<string, null>(),
-                channelIconMap: new Map<string, string>(),
-                progressTick: 0,
-                shouldShowEpg: false,
-                itemSize: 52,
-                activeChannelUrl,
-            })) {
-                fixture.componentRef.setInput(name, value);
-            }
-            fixture.autoDetectChanges();
-            await fixture.whenStable();
-            await new Promise((resolve) => setTimeout(resolve, 50));
-        };
-
-        beforeEach(() => {
-            scrolls = [];
-            jest.spyOn(
-                CdkVirtualScrollViewport.prototype,
-                'scrollToIndex'
-            ).mockImplementation((index) => {
-                const spacer = fixture.nativeElement.querySelector(
-                    '.cdk-virtual-scroll-spacer'
-                ) as HTMLElement;
-                scrolls.push([index, spacer.style.height]);
-            });
-        });
-
-        afterEach(() => jest.restoreAllMocks());
-
-        it('shows it, a few rows above, once the list has its whole height', async () => {
-            await open(many[40].url);
-            expect(scrolls).toEqual([[37, '3120px']]);
-        });
-
-        it.each([
-            ['nothing plays', undefined],
-            ['it is one of the first rows', many[3].url],
-            ['it left the playlist', 'https://example.com/gone.m3u8'],
-        ])('stays at its top when %s', async (_, url) => {
-            await open(url);
-            expect(scrolls).toEqual([]);
-        });
-    });
-
     it('stores viewport coordinates for the context menu and opens the dialog for that channel', async () => {
         const openMenuSpy = jest
             .spyOn(component.channelContextMenu(), 'open')
@@ -405,7 +291,7 @@ describe('AllChannelsViewComponent', () => {
             expect.objectContaining({
                 data: primaryChannel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '560px',
+                width: '760px',
             })
         );
     });

@@ -179,12 +179,12 @@ export class EpgCurrentProgramsLookup {
         const resultMap = new Map<string, EpgProgram | null>();
         const channelsToFetch: string[] = [];
         const now = Date.now();
-        const start = this.ctx.cache.startLookup();
+        const offsetMinutes = this.ctx.offsetMinutes();
 
         // Check cache for each channel
         channelIds.forEach((channelId) => {
             const cached = this.ctx.cache.getFresh(channelId, now);
-            if (cached && cached.offsetMinutes === start.offsetMinutes) {
+            if (cached && cached.offsetMinutes === offsetMinutes) {
                 resultMap.set(channelId, cached.program);
             } else {
                 channelsToFetch.push(channelId);
@@ -215,7 +215,7 @@ export class EpgCurrentProgramsLookup {
                         this.ctx.cache.set(
                             channelId,
                             program,
-                            start,
+                            offsetMinutes,
                             cacheTimestamp
                         );
                     });
@@ -231,9 +231,9 @@ export class EpgCurrentProgramsLookup {
         // Fallback for older preload bundles without the batch endpoint.
         // Deliberately the unscoped per-channel lookup: everything reaching
         // here wants the source-less pool — either nothing declared a scope,
-        // or this is the any-source retry after the scoped pass. A Settings
-        // scope put back on would make the retry re-ask the question the
-        // scoped pass answered.
+        // or this is the any-source retry after the scoped pass. The public
+        // `getCurrentProgramForChannel` would put the Settings scope back on
+        // and make the retry re-ask the question the scoped pass answered.
         const fetchObservables = channelsToFetch.map((channelId) =>
             this.single.unscoped(channelId).pipe(
                 this.ctx.guard(),

@@ -9,7 +9,6 @@ import { of, Subject } from 'rxjs';
 import { Channel } from '@iptvnator/shared/interfaces';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { GroupManagementDialogComponent } from './group-management-dialog/group-management-dialog.component';
-import { GroupChannelsSortService } from './group-channels-sort.service';
 import { GroupsViewComponent } from './groups-view.component';
 
 const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
@@ -488,68 +487,6 @@ describe('GroupsViewComponent', () => {
         ).toEqual(['World Update']);
     });
 
-    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
-    // the name of every channel of every group again.
-    it('reads each channel once, however many letters are typed', () => {
-        let reads = 0;
-        const counted = (id: string, name: string, group: string): Channel =>
-            Object.defineProperty(
-                createChannel(id, name, `http://example.com/${id}`, group),
-                'name',
-                {
-                    get: () => {
-                        reads += 1;
-                        return name;
-                    },
-                }
-            );
-        fixture.componentRef.setInput('groupedChannels', {
-            Cuisine: [counted('c1', 'TF1 Recettes', 'Cuisine')],
-            Info: [
-                counted('i1', 'TF1 Info', 'Info'),
-                counted('i2', 'LCI', 'Info'),
-            ],
-        });
-        const type = (term: string) => {
-            fixture.componentRef.setInput('searchTerm', term);
-            return component
-                .filteredGroups()
-                .map((group) => group.channels.map((channel) => channel.id));
-        };
-
-        expect(type('t')).toEqual([['c1'], ['i1']]);
-        const afterFirstLetter = reads;
-        expect(afterFirstLetter).toBeGreaterThan(0);
-
-        expect(type('tf')).toEqual([['c1'], ['i1']]);
-        expect(type('tf1 r')).toEqual([['c1']]);
-        expect(reads).toBe(afterFirstLetter);
-    });
-
-    // 3R-M3U-GROUPE-NOM-CHANGE-PAR-TITLECASE-F4 (20 Dec 2026): « Sports
-    // d'hiver » read « Sports D'hiver », and « SPORT FR » « Sport Fr ».
-    it("writes a group's name as the list does, in the rail and at its head", () => {
-        setInputs({
-            activeChannelUrl: undefined,
-            groupedChannels: {
-                'SPORT FR': [sportsCenter],
-                "Sports d'hiver": [matchNight],
-            },
-        });
-        component.selectGroup("Sports d'hiver");
-        fixture.detectChanges();
-        const page = fixture.nativeElement as HTMLElement;
-
-        expect(
-            Array.from(page.querySelectorAll('.nav-item-label'), (label) =>
-                label.textContent?.trim()
-            )
-        ).toEqual(['SPORT FR', "Sports d'hiver"]);
-        expect(page.querySelector('.category-title')?.textContent?.trim()).toBe(
-            "Sports d'hiver"
-        );
-    });
-
     it('filters hidden groups from the rail and selected pane', () => {
         setInputs({
             activeChannelUrl: worldUpdate.url,
@@ -587,11 +524,9 @@ describe('GroupsViewComponent', () => {
                         { key: 'Sports', count: 2 },
                     ]),
                 }),
-                // As « Catégories à afficher » (workspace-context-panel).
-                maxHeight: '82vh',
-                maxWidth: '92vw',
-                width: '480px',
-                panelClass: 'group-management-panel',
+                maxHeight: 'calc(100vh - 32px)',
+                maxWidth: 'calc(100vw - 32px)',
+                width: '560px',
             })
         );
         expect(hiddenGroupTitlesChanged).toHaveBeenCalledWith([
@@ -739,7 +674,7 @@ describe('GroupsViewComponent', () => {
             expect.objectContaining({
                 data: movieClassic,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '560px',
+                width: '760px',
             })
         );
     });
@@ -863,7 +798,9 @@ describe('GroupsViewComponent', () => {
         it('reveals the group again after the selection clears and returns (search with no matches, then cleared)', async () => {
             fixture.detectChanges();
             await fixture.whenStable();
-            const { container, rows } = mockRailGeometry([150, 250, 350, 2200]);
+            const { container, rows } = mockRailGeometry([
+                150, 250, 350, 2200,
+            ]);
             const key = rows[3].dataset['groupKey'] as string;
             scrollToMock().mockClear();
 
@@ -908,56 +845,6 @@ describe('GroupsViewComponent', () => {
                 top: 2420,
             });
         });
-    });
-
-    describe('the groups alone, their channels shown as tiles', () => {
-        beforeEach(() => {
-            fixture.componentRef.setInput('railOnly', true);
-            fixture.detectChanges();
-        });
-
-        it('shows the groups and their tools, not the list', () => {
-            const root = fixture.nativeElement as HTMLElement;
-            expect(root.querySelectorAll('.group-nav-item')).toHaveLength(4);
-            expect(root.querySelector('.groups-nav-action--manage')).not.toBe(
-                null
-            );
-            expect(root.querySelector('.groups-content-panel')).toBeNull();
-            expect(
-                root.querySelector('.groups-nav-panel')?.classList
-            ).toContain('groups-nav-panel--alone');
-
-            fixture.componentRef.setInput('railOnly', false);
-            fixture.detectChanges();
-            expect(root.querySelector('.groups-content-panel')).not.toBeNull();
-        });
-
-        it('never resizes the list kept for when a channel plays', () => {
-            const asked: number[] = [];
-            component.sidebarWidthRequested.subscribe((w) => asked.push(w));
-            component.sidebarWidthRequestEnded.subscribe((w) => asked.push(w));
-            component.onGroupsNavResizeStart();
-            component.onGroupsNavWidthChange(300);
-            component.onGroupsNavResizeEnd(300);
-            expect(asked).toEqual([]);
-        });
-    });
-
-    it('goes back to the group’s tiles from the channel that plays', () => {
-        const back = (): HTMLButtonElement | null =>
-            fixture.nativeElement.querySelector('.groups-content-back');
-        expect(back()).toBeNull();
-
-        setInputs({ activeChannelUrl: worldUpdate.url });
-        const asked = jest.fn();
-        component.tilesRequested.subscribe(asked);
-        back()?.click();
-        expect(asked).toHaveBeenCalledTimes(1);
-    });
-
-    it('follows the sort the tiles chose', () => {
-        TestBed.inject(GroupChannelsSortService).set('name-desc');
-        expect(component.groupChannelSortMode()).toBe('name-desc');
     });
 
     it('keeps the manage action visible when all groups are hidden', () => {

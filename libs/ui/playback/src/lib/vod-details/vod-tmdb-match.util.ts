@@ -3,11 +3,10 @@ import {
     getVodId,
     getXtreamVodInfo,
     isStalkerSeriesItem,
-    xtreamVodListTitle,
 } from '@iptvnator/shared/interfaces';
 import type { TmdbMatchContext } from '@iptvnator/services';
 
-/** The title « Choisir la bonne fiche » is about; null without one. */
+/** The title « Corriger la correspondance TMDB » is about; null without one. */
 export function vodTmdbMatch(
     item: VodDetailsItem,
     title: string
@@ -36,12 +35,6 @@ export function vodTmdbMatch(
                     ? 'tv'
                     : 'movie',
             itemId: String(itemId),
-            // C204 d: the list's name, the card's — every copy's choice; a
-            // Stalker title's provider name, as its TMDB pass reads it.
-            title:
-                item.type === 'stalker'
-                    ? (item.data.info.tmdb_provider_info ?? item.data.info).name
-                    : xtreamVodListTitle(item.data),
         },
         title,
         tmdbId:

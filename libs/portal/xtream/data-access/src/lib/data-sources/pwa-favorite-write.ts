@@ -1,6 +1,5 @@
 import {
     XTREAM_FAVORITE_IDENTITY_CONFLICT,
-    normalizeContentMetadataPatch,
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -12,12 +11,7 @@ import {
 } from './pwa-collection-identity';
 import type { PwaCollectionStorage } from './pwa-collection-storage';
 import type { XtreamContentItem } from './xtream-data-source.interface';
-import {
-    coldFavoriteCandidate,
-    hasColdFavoriteDetail,
-    rememberColdFavoriteMetadata,
-} from './pwa-cold-favorite';
-import { enrichPwaCatalogMetadata } from './pwa-content-metadata';
+import { coldFavoriteCandidate } from './pwa-cold-favorite';
 
 /** Keep removal and its identity guard in one synchronous storage operation. */
 export function removePwaFavorite(
@@ -53,8 +47,7 @@ export async function savePwaFavorite(
     hydrate: () => Promise<unknown>,
     enrichCatalog: (patch: ContentMetadataPatch) => Promise<void>,
     matchingKeysFor: (ids: CollectionKey[]) => Set<CollectionKey>,
-    backdropUrl?: string,
-    detail?: ContentMetadataPatch
+    backdropUrl?: string
 ): Promise<void> {
     if (
         expected &&
@@ -69,19 +62,6 @@ export async function savePwaFavorite(
                 releaseYear: expected.release_year,
             });
     }
-    // Without the item in the catalog, the detail on screen is the only
-    // evidence — what its backfill hands to Recent and to a retained
-    // snapshot (enrichPwaContentMetadata). The save applies that same
-    // evidence itself, in memory, so it never depends on the backfill having
-    // run first (3R-E2E-XTREAM-FAVORITES-RESTORE-INSTABLE-F4: the star pressed
-    // in between failed to save). Evidence the backfill already bound stays
-    // as it is, even to a snapshot replaced since.
-    const cold =
-        expected && !current(true, expected)
-            ? normalizeContentMetadataPatch(detail)
-            : null;
-    if (cold && !hasColdFavoriteDetail(storage, playlistId, key))
-        rememberColdFavoriteMetadata(storage, playlistId, key, cold);
     addPwaFavorite(
         storage,
         playlistId,
@@ -89,8 +69,7 @@ export async function savePwaFavorite(
         current(true, expected),
         matchingKeysFor,
         backdropUrl,
-        expected,
-        cold ?? undefined
+        expected
     );
 }
 
@@ -102,8 +81,7 @@ function addPwaFavorite(
     current: XtreamContentItem | undefined,
     matchingKeysFor: (ids: CollectionKey[]) => Set<CollectionKey>,
     backdropUrl?: string,
-    expected?: Pick<XtreamContentItem, 'tmdb_id' | 'release_year'>,
-    cold?: ContentMetadataPatch
+    expected?: Pick<XtreamContentItem, 'tmdb_id' | 'release_year'>
 ): void {
     if (
         storage.hasFavoriteIdentityConflict(playlistId, key) ||
@@ -120,14 +98,7 @@ function addPwaFavorite(
                   current,
                   ...(storage
                       .getRecentItemsFromStorage()
-                      [playlistId]?.map((entry) =>
-                          entry.collectionItem && cold
-                              ? enrichPwaCatalogMetadata(
-                                    entry.collectionItem,
-                                    cold
-                                )
-                              : entry.collectionItem
-                      ) ?? []),
+                      [playlistId]?.map((entry) => entry.collectionItem) ?? []),
                   coldFavoriteCandidate(storage, playlistId, key),
                   ...Object.values(
                       storage.getCollectionItemsFromStorage()[playlistId] ?? {}

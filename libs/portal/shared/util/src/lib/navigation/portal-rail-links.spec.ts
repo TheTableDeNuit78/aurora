@@ -39,8 +39,6 @@ describe('buildPortalRailLinks', () => {
                 );
                 expect(sections).not.toContain('recently-added');
                 expect(sections).not.toContain('search');
-                // R3: the Xtream « Library » section left with them.
-                expect(sections).not.toContain('library');
             }
         }
     );

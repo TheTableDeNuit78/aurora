@@ -10,7 +10,6 @@ import {
     RING_EXCEPTIONS,
     checkFocusRingColour,
     colourAtoms,
-    findMiscountedExceptions,
     findOffTokenRings,
     findUnusedExceptions,
     indicatorColours,
@@ -142,29 +141,29 @@ test('checks every colour on its own, inside color-mix() too', () => {
 });
 
 test('counts an exception as used only where it excuses a focus indicator', () => {
-    const player = RING_EXCEPTIONS.find(({ value }) => value === '#ffffff');
+    const diagnostic = RING_EXCEPTIONS.find(({ value }) => value === '#ffb24c');
     const others = RING_EXCEPTIONS.filter(
-        (exception) => exception !== player
+        (exception) => exception !== diagnostic
     ).map(({ file, value }) => ({
         file,
         source: `.x:focus-visible { outline: 2px solid ${value}; }`,
     }));
-    // The white stays as a text colour after its ring moved to the token.
+    // The amber stays as a text colour after its ring moved to the token.
     const textOnly = {
-        file: player.file,
+        file: diagnostic.file,
         source: [
-            '.label { color: #ffffff; }',
+            '.label { color: #ffb24c; }',
             '.button:focus-visible { outline: 2px solid var(--app-focus-ring); }',
         ].join('\n'),
     };
 
-    assert.deepEqual(findUnusedExceptions([...others, textOnly]), [player]);
+    assert.deepEqual(findUnusedExceptions([...others, textOnly]), [diagnostic]);
     assert.deepEqual(
         findUnusedExceptions([
             ...others,
             {
-                file: player.file,
-                source: '.button:focus-visible { outline: 2px solid #ffffff; }',
+                file: diagnostic.file,
+                source: '.button:focus-visible { outline: 2px solid #ffb24c; }',
             },
         ]),
         []
@@ -353,58 +352,6 @@ test('reports an exception that no longer matches anything', () => {
     assert.match(
         checkFocusRingColour(sources).at(-1),
         /matches nothing; remove it from RING_EXCEPTIONS$/
-    );
-});
-
-test('counts the rings a counted exception keeps, one more or one fewer reported', () => {
-    const counted = RING_EXCEPTIONS.find(({ count }) => count === 1);
-    const rings = (n) => ({
-        file: counted.file,
-        source: Array.from(
-            { length: n },
-            (_, i) => `.r${i}:focus-visible { outline: 2px solid ${counted.value}; }`
-        ).join('\n'),
-    });
-
-    assert.deepEqual(findMiscountedExceptions([rings(1)]), []);
-    assert.deepEqual(
-        findMiscountedExceptions([rings(2)]).map(({ found }) => found),
-        [2]
-    );
-    assert.match(
-        checkFocusRingColour([rings(2)]).find((line) =>
-            line.startsWith(counted.file)
-        ),
-        /2 focus ring\(s\) in .*keeps 1; a new ring uses the app ring$/
-    );
-    // IPTVnator's own exceptions carry no count: two rings stay excused.
-    const [ownFirst] = RING_EXCEPTIONS;
-    assert.equal(ownFirst.count, undefined);
-    assert.deepEqual(
-        findMiscountedExceptions([
-            {
-                file: ownFirst.file,
-                source: [
-                    `.a:focus-visible { outline: 2px solid ${ownFirst.value}; }`,
-                    `.b:focus-visible { outline: 2px solid ${ownFirst.value}; }`,
-                ].join('\n'),
-            },
-        ]),
-        []
-    );
-});
-
-test('reports a counted exception whose file lost a ring', () => {
-    const counted = RING_EXCEPTIONS.find(({ count }) => count >= 2);
-    const source = `.x:focus-visible { outline: 2px solid ${counted.value}; }`;
-
-    assert.match(
-        checkFocusRingColour([{ file: counted.file, source }]).find((line) =>
-            line.startsWith(counted.file)
-        ),
-        new RegExp(
-            `1 focus ring\\(s\\) in .*keeps ${counted.count}; lower its count$`
-        )
     );
 });
 

@@ -1,8 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import {
-    EpgSourceSettingsService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { EpgRuntimeBridgeService } from './epg-runtime-bridge.service';
 
 /** Spec-only double: capability flags are read-only getters on the real class. */
@@ -133,37 +130,6 @@ describe('EpgRuntimeBridgeService', () => {
         expect(clearEpgDataForSource).toHaveBeenCalledWith(
             'https://playlist.example.com/guide.xml'
         );
-    });
-
-    it('says the guides on this PC changed by hand, once written and never when it failed', async () => {
-        const said = jest.fn();
-        TestBed.inject(EpgSourceSettingsService).edited$.subscribe(said);
-        runtimeCapabilities.supportsEpgDataManagement = true;
-        runtimeCapabilities.supportsEpgMapping = true;
-        for (const [success, times] of [
-            [false, 0],
-            [true, 1],
-        ] as const) {
-            const write = jest.fn().mockResolvedValue({ success });
-            window.electron = {
-                ...window.electron,
-                clearEpgData: write,
-                clearEpgDataForSource: write,
-                setEpgMapping: write,
-                deleteEpgMapping: write,
-            } as unknown as typeof window.electron;
-            for (const change of [
-                () => service.clearEpgData(),
-                () => service.clearEpgDataForSource('https://example.com/a'),
-                () => service.setEpgMapping('sample', 'sample.guide'),
-                () => service.deleteEpgMapping('sample'),
-            ]) {
-                said.mockClear();
-                await expect(change()).resolves.toEqual({ success });
-                expect(said).toHaveBeenCalledTimes(times);
-            }
-            expect(write).toHaveBeenCalledTimes(4);
-        }
     });
 
     it('delegates read-side EPG calls through the typed Electron bridge', async () => {

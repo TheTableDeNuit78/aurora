@@ -49,11 +49,4 @@ export function registerEpgListViewEffects(
             ctx.scroll.maybeAutoScroll(list, programs, today, channel)
         );
     });
-
-    effect((onCleanup) => {
-        const list = ctx.list();
-        if (list) {
-            onCleanup(ctx.scroll.observeReturn(list));
-        }
-    });
 }

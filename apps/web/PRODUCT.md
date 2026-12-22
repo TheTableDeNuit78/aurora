@@ -33,12 +33,13 @@ environments; their capabilities are not interchangeable.
 
 ## Operating Context
 
-- This Angular application is both the Electron renderer on Windows, the only
-  desktop system it is built for, and the installable browser PWA. Electron packaging does not make its
+- This Angular application is both the Electron renderer on macOS, Windows and
+  Linux and the installable browser PWA. Electron packaging does not make its
   interface a separate native iOS or Android product.
 - Main journeys: add a source; browse or search; play a live channel or VOD;
   resume watching; organize favorites; manage sources and playback settings.
-- Desktop and browser play in the same built-in HTML5 player.
+- Desktop can use built-in playback, external players and experimental embedded
+  MPV. The desktop mobile remote is a separate companion application.
 - The self-hosted PWA uses the web backend. Its server-backed library is shared
   between browsers opening the same instance.
 - Development starts from the repository root with `pnpm run serve:frontend`
@@ -49,8 +50,8 @@ environments; their capabilities are not interchangeable.
 - Preserve provider-specific behavior and existing saved sources, favorites,
   history and resume positions. Do not assume playback engines support every
   provider or stream format equally.
-- Electron-only capabilities include M3U XMLTV, managed external/embedded players
-  and downloads. Runtime capability
+- Electron-only capabilities include M3U XMLTV, managed external/embedded players,
+  downloads and the desktop remote-control integration. Runtime capability
   contracts determine availability; browser views must reflect those limits.
 - TMDB enrichment is optional and uses the user's own API key.
 - Credentials must not appear in routine UI labels or diagnostics.

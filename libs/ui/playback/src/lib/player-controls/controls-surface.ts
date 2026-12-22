@@ -22,21 +22,13 @@ export interface ControlsSurfaceHandlers {
     /** Close popovers on an outside pointer-down. */
     closePopovers: () => void;
     /**
-     * Toggle play/pause on a click on the viewport (optional): at once, on a
-     * non-interactive area of the surface. A double-click calls it a second
-     * time, which puts playback back as it was, before the fullscreen.
+     * Toggle play/pause on a single click on the viewport (optional). When
+     * provided, a single click on a non-interactive area of the surface toggles
+     * playback after a short delay so a double-click (fullscreen) can cancel it.
      */
     togglePlay?: () => void;
-    /**
-     * Whether a viewport click may toggle playback now. Not asked again when
-     * a double-click undoes the toggle its first click made.
-     */
+    /** Whether a viewport click may currently queue a play/pause toggle. */
     canTogglePlay?: () => boolean;
-    /**
-     * Whether the film is over: the toggle then restarts it from the start,
-     * the one thing a second toggle cannot undo.
-     */
-    isEnded?: () => boolean;
     /** Whether a popover/menu is currently open (guards click-to-pause). */
     isMenuOpen?: () => boolean;
     /** Whether the controls overlay is currently visible (touch semantics). */
@@ -46,17 +38,17 @@ export interface ControlsSurfaceHandlers {
 }
 
 /**
+ * The pause is deferred so a double-click (fullscreen) can cancel it before it
+ * runs. Mirrors the embedded-MPV viewport click behavior.
+ */
+const VIEWPORT_CLICK_PAUSE_DELAY_MS = 250;
+
+/**
  * How long after a pointerdown a focus/click event is still attributed to
  * that press. Covers browsers whose click events are plain MouseEvents (no
  * pointerType) and focus handlers, which never carry a pointer type.
  */
 const POINTER_ATTRIBUTION_WINDOW_MS = 1000;
-
-/**
- * How long a click on a finished film waits for a second one before it
- * restarts the film: the longest double-click Windows accepts by default.
- */
-const ENDED_CLICK_WAIT_MS = 500;
 
 const INTERACTIVE_SELECTOR = 'button, input, [role="slider"]';
 
@@ -75,10 +67,7 @@ interface PointerPress {
 export class ControlsSurface {
     private surface: HTMLElement | null = null;
     private surfaceCleanup: (() => void) | null = null;
-    /** The last click on the picture toggled playback: a double-click undoes it. */
-    private clickToggledPlay = false;
-    /** A click on a finished film, waiting for a possible second one. */
-    private restartTimer: ReturnType<typeof setTimeout> | undefined;
+    private clickPauseTimer: ReturnType<typeof setTimeout> | null = null;
     private lastTouchPointerDownAt: number | null = null;
     /** The most recent press, answered once by the focus event it moved. */
     private lastPointerDown: PointerPress | null = null;
@@ -95,14 +84,11 @@ export class ControlsSurface {
         this.lastPointerDown = press;
         this.lastPointerDownClick = press;
         const path = event.composedPath();
-        if (!this.surface || path.includes(this.surface)) {
-            return;
-        }
-        // A press elsewhere ends the click on the picture: a button that goes
-        // away under the pointer leaves the picture the second click of a
-        // double-click, and that one has nothing of its own to undo.
-        this.clickToggledPlay = false;
-        if (this.insideRoot !== null && path.includes(this.insideRoot)) {
+        if (
+            !this.surface ||
+            path.includes(this.surface) ||
+            (this.insideRoot !== null && path.includes(this.insideRoot))
+        ) {
             return;
         }
         this.handlers.closePopovers();
@@ -136,8 +122,7 @@ export class ControlsSurface {
 
     /** Rebind the per-surface listeners; returns a cleanup for the effect. */
     attachSurface(surface: HTMLElement | null): () => void {
-        this.clickToggledPlay = false;
-        clearTimeout(this.restartTimer);
+        this.clearClickPauseTimer();
         this.surfaceCleanup?.();
         this.surfaceCleanup = null;
         this.surface = surface;
@@ -169,7 +154,7 @@ export class ControlsSurface {
     }
 
     dispose(): void {
-        clearTimeout(this.restartTimer);
+        this.clearClickPauseTimer();
         this.surfaceCleanup?.();
         this.surfaceCleanup = null;
         if (typeof document !== 'undefined') {
@@ -296,7 +281,8 @@ export class ControlsSurface {
      * a later Tab continues from it exactly as if it were still focused.
      * Handlers of the resulting `focusout` can recognize the release through
      * {@link wasPointerFocusRelease}. Returns whether focus was released.
-     * The eligibility rules live in `pointer-focus-release.ts`.
+     * The eligibility rules live in `pointer-focus-release.ts`, shared with
+     * the vendor-chrome Video.js player.
      */
     releasePointerFocus(root: HTMLElement): boolean {
         this.pointerFocusRelease = true;
@@ -318,10 +304,6 @@ export class ControlsSurface {
     }
 
     private onClick(event: MouseEvent): void {
-        const secondOfDouble = event.detail === 2;
-        if (!secondOfDouble) {
-            this.clickToggledPlay = false;
-        }
         const touch = this.wasTouchInteraction(event);
         // Capture before revealing: a touch tap's semantics depend on whether
         // the controls were visible when the tap landed.
@@ -359,39 +341,25 @@ export class ControlsSurface {
             }
             return;
         }
-        // The second click of a double-click never toggles: the `dblclick` that
-        // follows it at once settles what the first one did.
-        if (secondOfDouble || this.handlers.canTogglePlay?.() === false) {
+        if (this.handlers.canTogglePlay?.() === false) {
             return;
         }
-        if (this.handlers.isEnded?.()) {
-            clearTimeout(this.restartTimer);
-            this.restartTimer = setTimeout(() => {
-                // A key or the next episode may have started playback since.
-                if (this.handlers.isEnded?.()) {
-                    this.handlers.togglePlay?.();
-                }
-            }, ENDED_CLICK_WAIT_MS);
-            return;
-        }
-        this.clickToggledPlay = true;
-        this.handlers.togglePlay();
+        this.clearClickPauseTimer();
+        this.clickPauseTimer = setTimeout(() => {
+            this.clickPauseTimer = null;
+            this.handlers.togglePlay?.();
+        }, VIEWPORT_CLICK_PAUSE_DELAY_MS);
     }
 
     private onDblClick(event: MouseEvent): void {
+        // Cancel a pending single-click pause so a dblclick only fullscreens.
+        this.clearClickPauseTimer();
         if (this.isInsideRoot(event)) {
             return;
         }
         const target = event.target as HTMLElement | null;
         if (target?.closest(INTERACTIVE_SELECTOR)) {
             return;
-        }
-        clearTimeout(this.restartTimer);
-        // However slow the double-click was, playback goes back to what it was
-        // before its first click.
-        if (this.clickToggledPlay) {
-            this.clickToggledPlay = false;
-            this.handlers.togglePlay?.();
         }
         this.handlers.toggleFullscreen();
     }
@@ -406,5 +374,12 @@ export class ControlsSurface {
             path.includes(this.insideRoot) ||
             (target !== null && this.insideRoot.contains(target))
         );
+    }
+
+    private clearClickPauseTimer(): void {
+        if (this.clickPauseTimer !== null) {
+            clearTimeout(this.clickPauseTimer);
+            this.clickPauseTimer = null;
+        }
     }
 }

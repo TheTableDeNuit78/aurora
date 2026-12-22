@@ -8,10 +8,8 @@
 /app-builds 
 /release 
 /e2e/tracing
-/e2e/screenshots
-# les captures des e2e (jamais commitées ; T11, 9 déc. 2026 : elles remplissaient le git status du départ de chaque séance)
-/apps/web-e2e/dist/
-/test-results
+/e2e/screenshots 
+/test-results 
 api.js 
 epg-worker.js 
 main.js 
@@ -25,6 +23,8 @@ shared/*.js
 playwright-report 
 .nx
 server.js 
+.github/skills
+.github/prompts
 
 # dependencies 
 node_modules
@@ -63,6 +63,7 @@ testem.log
 .DS_Store
 Thumbs.db
 .angular
+.astro
 
 .gemini
 .cursor
@@ -75,18 +76,14 @@ Thumbs.db
 .claude/*
 # Aurora : ses hooks, versionnés (14 nov. 2026)
 !.claude/hooks/
-# Aurora : le sous-agent « codeur », dans sa copie de travail (C294 b, 3 déc. 2026)
-!.claude/agents/
-# Aurora : les règles chargées par chemin (le détail que CLAUDE.md ne garde pas, 3 déc. 2026)
-!.claude/rules/
-# Aurora : les règles à plusieurs fenêtres, au repos, non chargées (8 déc. 2026 : une seule fenêtre code)
-!.claude/regles-plusieurs-fenetres.md
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/iptvnator-nx-architecture
 !.claude/skills/iptvnator-sqlite-db-worker
 !.claude/skills/iptvnator-theme-style
 !.claude/skills/iptvnator-ui-design
+!.claude/skills/release-cut
+!.claude/skills/release-notes
 !.claude/skills/stalker-portal
 !.claude/skills/xtream-electron
 # Aurora : ses deux mods, le vrai /clear et une phrase par outil, versionnés (14 nov. 2026)
@@ -102,6 +99,11 @@ Thumbs.db
 # Native Electron addons
 apps/electron-backend/native/build/
 apps/electron-backend/src/app/options/electron-builder.metadata.generated.json
+vendor/embedded-mpv/*/bin/
+vendor/embedded-mpv/*/include/
+vendor/embedded-mpv/*/lib/
+vendor/embedded-mpv/*/notices/
+vendor/embedded-mpv/*/runtime-manifest.json
 
 # MemPalace per-project files (issue #185)
 mempalace.yaml

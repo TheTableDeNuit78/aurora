@@ -122,7 +122,7 @@ data. Storage failures retain the original active restore for retry rather than
 acknowledging an incomplete restore.
 
 Dormant records use the active source profile's storage prefix, including the
-server instance ID in a connected browser. Export, replay, history clearing
+server instance ID in connected desktop mode. Export, replay, history clearing
 and source deletion only read or mutate that profile. A replay snapshot also
 retains its storage key, so switching profiles cannot consume an identical record
 owned by another server. Standalone records keep their existing unprefixed keys;
@@ -427,11 +427,7 @@ The settings page now exports/imports “playlist backups” instead of the old
 raw JSON application dump.
 
 - Export filename:
-  `aurora-sauvegarde-YYYY-MM-DD.json`, the day on the user's local clock
-  (`backupFileDay`); the manifest `kind` stays `iptvnator-playlist-backup`, so
-  older files keep importing.
-- The first screen, with no source yet, links to Settings → Backup and data
-  ("Reinstalling Aurora? Restore your backup"), where Import lives.
+  `iptvnator-playlist-backup-YYYY-MM-DD.json`
 - Import summary reports:
     - imported
     - merged

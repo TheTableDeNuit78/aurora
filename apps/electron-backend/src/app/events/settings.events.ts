@@ -1,22 +1,30 @@
 import { ipcMain } from 'electron';
-import { normalizeStartupWindowMode } from '@iptvnator/shared/interfaces';
+import {
+    normalizeEmbeddedMpvExtraOptions,
+    normalizeExternalPlayerArguments,
+    normalizeStartupWindowMode,
+} from '@iptvnator/shared/interfaces';
 import { redactSensitiveData } from '@iptvnator/shared/logging';
 import {
+    EMBEDDED_MPV_AUTO_RECONNECT,
+    EMBEDDED_MPV_EXTRA_OPTIONS,
+    EMBEDDED_MPV_FRAME_COPY,
     FRENCH_CONTENT_ONLY,
+    MPV_PLAYER_ARGUMENTS,
+    MPV_REUSE_INSTANCE,
     STARTUP_WINDOW_MODE,
     PORTAL_CONNECTIVITY_GUARD,
     store,
+    VLC_PLAYER_ARGUMENTS,
+    VLC_REUSE_INSTANCE,
 } from '../services/store.service';
+import { httpServer } from '../server/http-server';
 import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
+import { persistAppUpdateChannel } from '../services/app-update-channel';
 import { setFrenchContentOnlySetting } from '../services/french-content-only-setting';
-import { forgetRetiredStoreKeys } from '../services/retired-store-keys';
 
 export default class SettingsEvents {
     static bootstrapSettingsEvents(): Electron.IpcMain {
-        // The embedded MPV player's keys (C318 c), the outside MPV/VLC's
-        // (3R-LECTEURS-P18F-2-3) and the remote control's
-        // (3R-TELECOMMANDE-SUPPRIMER-F5): nothing reads them now.
-        forgetRetiredStoreKeys(store);
         setHostConnectivityGuardEnabled(
             store.get(PORTAL_CONNECTIVITY_GUARD, true) !== false
         );
@@ -46,6 +54,42 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
         setFrenchContentOnlySetting(enabled);
     }
 
+    if (arg.mpvPlayerArguments !== undefined) {
+        store.set(
+            MPV_PLAYER_ARGUMENTS,
+            normalizeExternalPlayerArguments(arg.mpvPlayerArguments)
+        );
+    }
+
+    if (arg.vlcPlayerArguments !== undefined) {
+        store.set(
+            VLC_PLAYER_ARGUMENTS,
+            normalizeExternalPlayerArguments(arg.vlcPlayerArguments)
+        );
+    }
+
+    // Only set values that are defined
+    if (arg.mpvReuseInstance !== undefined) {
+        store.set(MPV_REUSE_INSTANCE, arg.mpvReuseInstance);
+    }
+
+    // Applied on the next app start (window sandbox is fixed at creation).
+    if (arg.embeddedMpvFrameCopy !== undefined) {
+        store.set(EMBEDDED_MPV_FRAME_COPY, !!arg.embeddedMpvFrameCopy);
+    }
+    if (arg.embeddedMpvExtraOptions !== undefined) {
+        store.set(
+            EMBEDDED_MPV_EXTRA_OPTIONS,
+            normalizeEmbeddedMpvExtraOptions(arg.embeddedMpvExtraOptions)
+        );
+    }
+    if (arg.embeddedMpvAutoReconnect !== undefined) {
+        store.set(
+            EMBEDDED_MPV_AUTO_RECONNECT,
+            arg.embeddedMpvAutoReconnect !== false
+        );
+    }
+
     // Read by initMainWindow before any renderer exists, so it applies on
     // the next launch. Normalized here so a junk value never reaches the
     // config file.
@@ -56,8 +100,34 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
         );
     }
 
-    // No `updateChannel`: Aurora has no updater (Hugo #434, 16 Nov 2026),
-    // and its channel left with it (3R-CODE-MORT-MAJ-DEBRANCHEES-F1).
-    // The remote control left the app (3R-TELECOMMANDE-SUPPRIMER-F5): its
-    // switch and port an older renderer may still send are stored nowhere.
+    if (arg.vlcReuseInstance !== undefined) {
+        store.set(VLC_REUSE_INSTANCE, arg.vlcReuseInstance);
+    }
+
+    // Mirrored for the startup update check, which runs before the renderer
+    // exists; a change re-points the running updater immediately.
+    if (arg.updateChannel !== undefined) {
+        persistAppUpdateChannel(arg.updateChannel);
+    }
+
+    // Handle remote control settings
+    if (
+        arg.remoteControl !== undefined ||
+        arg.remoteControlPort !== undefined
+    ) {
+        const enabled = arg.remoteControl ?? store.get('remoteControl', false);
+        const port =
+            arg.remoteControlPort ?? store.get('remoteControlPort', 8765);
+
+        // Save to store
+        if (arg.remoteControl !== undefined) {
+            store.set('remoteControl', enabled);
+        }
+        if (arg.remoteControlPort !== undefined) {
+            store.set('remoteControlPort', port);
+        }
+
+        // Update HTTP server
+        return httpServer.updateSettings(enabled, port);
+    }
 });

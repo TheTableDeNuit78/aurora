@@ -1,7 +1,6 @@
 {
     "name": "Aurora",
-    "description": "Regarde tes chaînes, tes films et tes séries.",
-    "lang": "fr",
+    "description": "Aurora is a tool to watch and manage your IPTV playlists.",
     "short_name": "Aurora",
     "theme_color": "#1b1c1c",
     "background_color": "#1b1c1c",

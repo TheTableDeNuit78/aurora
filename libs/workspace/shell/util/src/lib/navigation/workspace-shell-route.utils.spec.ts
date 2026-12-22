@@ -18,7 +18,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'sources',
                 context: null,
-                contextPanel: 'none',
+                contextPanel: 'sources',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -88,20 +88,29 @@ describe('workspace-shell-route.utils', () => {
             })
         );
 
-        // C125: no recording page is left; its old addresses, which the
-        // routes send to Downloads, are no focused detail.
-        for (const old of [
-            '/workspace/downloads/recording/7',
-            '/workspace/downloads/recording',
-        ]) {
-            expect(parseWorkspaceShellRoute(old)).toEqual(
-                expect.objectContaining({
-                    kind: 'downloads',
-                    searchMode: 'local-filter',
-                    usesQuerySearch: true,
-                })
-            );
-        }
+        expect(
+            parseWorkspaceShellRoute('/workspace/downloads/recording/7')
+        ).toEqual(
+            expect.objectContaining({
+                kind: 'downloads',
+                context: null,
+                section: null,
+                contextPanel: 'none',
+                searchMode: 'none',
+                usesQuerySearch: false,
+            })
+        );
+
+        // The bare recording segment without an id is NOT a focused detail.
+        expect(
+            parseWorkspaceShellRoute('/workspace/downloads/recording')
+        ).toEqual(
+            expect.objectContaining({
+                kind: 'downloads',
+                searchMode: 'local-filter',
+                usesQuerySearch: true,
+            })
+        );
 
         expect(
             parseWorkspaceShellRoute('/workspace/xtreams/pl-1/downloads/42')
@@ -183,7 +192,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'none',
+                contextPanel: 'collection',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -196,7 +205,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'none',
+                contextPanel: 'collection',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -207,7 +216,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'none',
+                contextPanel: 'collection',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -220,23 +229,11 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'none',
+                contextPanel: 'collection',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
         );
-    });
-
-    // C225 a (Hugo, 30 Nov 2026 at 15:24: « C225A. »): the loupe opens a
-    // downloaded series in its account's Downloads; that page has no side
-    // column, as the bar's — one Downloads page, whatever the way in.
-    it.each([
-        '/workspace/downloads',
-        '/workspace/xtreams/pl-1/downloads',
-        '/workspace/xtreams/pl-1/downloads?serie=42',
-        '/workspace/stalker/pl-1/downloads?view=disk',
-    ])('gives %s no side column (C225 a)', (url) => {
-        expect(parseWorkspaceShellRoute(url).contextPanel).toBe('none');
     });
 
     it('ignores fragments when identifying download manager routes', () => {
@@ -258,7 +255,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'none',
+                contextPanel: 'collection',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -271,7 +268,7 @@ describe('workspace-shell-route.utils', () => {
             expect.objectContaining({
                 kind: 'portal',
                 section: 'downloads',
-                contextPanel: 'none',
+                contextPanel: 'collection',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -327,7 +324,7 @@ describe('workspace-shell-route.utils', () => {
         ).toEqual(
             expect.objectContaining({
                 section: 'downloads',
-                contextPanel: 'none',
+                contextPanel: 'collection',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
             })
@@ -415,22 +412,6 @@ describe('workspace-shell-route.utils', () => {
                 contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
-            })
-        );
-    });
-
-    // R3 (Hugo, 29 Nov 2026 at 20:42, C215 a): the Xtream « Library » left
-    // the app with « Recently added » — /library is no workspace section.
-    it('does not take an Xtream /library address for a workspace section', () => {
-        expect(
-            parseWorkspaceShellRoute('/workspace/xtreams/pl-1/library')
-        ).toEqual(
-            expect.objectContaining({
-                kind: 'portal',
-                section: null,
-                contextPanel: 'none',
-                searchMode: 'none',
-                usesQuerySearch: false,
             })
         );
     });

@@ -5,7 +5,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
-import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
+import {
+    LiveLayoutSidebarStateService,
+    PORTAL_PLAYER,
+} from '@iptvnator/portal/shared/util';
 import {
     type StalkerCategoryLabel,
     StalkerStore,
@@ -125,7 +128,15 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
+                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgOffsetMinutes: signal(0),
+                    },
+                },
+                {
+                    provide: PORTAL_PLAYER,
+                    useValue: {
+                        isEmbeddedPlayer: () => true,
+                        openResolvedPlayback: jest.fn(),
                     },
                 },
                 {
@@ -137,7 +148,6 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
                     useValue: {
                         isCollapsedFor: () => signal(false),
                         areCategoriesHiddenFor: () => signal(false),
-                        channelsShowAloneFor: () => signal(false),
                         stateOf: () => signal('expanded'),
                         toggle: jest.fn(),
                     },
@@ -203,46 +213,6 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         fixture.detectChanges();
         expect(component.filteredChannels()).toHaveLength(251);
         expect(component.channelsForList(panelTerm)).toHaveLength(100);
-    });
-
-    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
-    // the name of every channel again, in the list, the panel and the grid.
-    it('reads each channel once a list, however many letters are typed', () => {
-        let reads = 0;
-        const counted = channels.map((channel) =>
-            Object.defineProperty({ ...channel }, 'name', {
-                get: () => {
-                    reads += 1;
-                    return channel.name;
-                },
-            })
-        );
-        store.selectedCategoryId.set(null);
-        itvFullListActive.set(true);
-        store.itvFullChannelList.set(counted);
-        component.overviewSortMode.set('name-desc');
-        const type = (term: string) => {
-            searchPhrase.set(term);
-            return [
-                component.filteredChannels(),
-                component.channelsForList(signal(term)),
-                component.overviewRows(),
-            ].map((rows) => rows.map((channel) => channel.id));
-        };
-        const one = 'channel-one';
-        const two = 'channel-two';
-
-        expect(type('o')).toEqual([
-            [one, two],
-            [one, two],
-            [two, one],
-        ]);
-        const afterFirstLetter = reads;
-        expect(afterFirstLetter).toBeGreaterThan(0);
-
-        expect(type('tw')).toEqual([[two], [two], [two]]);
-        expect(type('two')).toEqual([[two], [two], [two]]);
-        expect(reads).toBe(afterFirstLetter);
     });
 
     it('searches paged All Items while the full cache is still loading', () => {

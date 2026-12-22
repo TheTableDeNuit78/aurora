@@ -79,22 +79,21 @@ describe('activity projection local preservation', () => {
                 watched: false,
             }),
         ]);
-        const failing = {
-            ...raw,
-            savePlaybackPosition: jest.fn(async () => {
+        const strict = {
+            save: jest.fn(async () => {
                 throw new Error('Synthetic mirror failure');
             }),
-            clearPlaybackPosition: jest.fn(),
-        } as unknown as IXtreamDataSource;
+            clear: jest.fn(),
+        };
         await expect(
-            new ActivityPositionAdapter(client).keepLocal(
-                failing,
+            new ActivityPositionAdapter(client, strict).keepLocal(
+                raw,
                 'synthetic-source'
             )
         ).rejects.toThrow('Synthetic mirror failure');
         expect(rows.has(1001)).toBe(false);
         expect(rows.get(501)).toEqual(legacy);
-        expect(failing.clearPlaybackPosition).not.toHaveBeenCalled();
+        expect(strict.clear).not.toHaveBeenCalled();
         await adapter.keepLocal(raw, 'synthetic-source');
         expect(rows.get(1001)).toEqual(
             expect.objectContaining({ positionSeconds: 0, watched: false })
@@ -278,7 +277,7 @@ describe('activity projection local preservation', () => {
     });
 
     it.each([false, true])(
-        'propagates a failed mirror write instead of accepting it (reset: %s)',
+        'propagates strict %s mirror failure instead of accepting a silent raw acknowledgement',
         async (reset) => {
             const position = {
                 contentType: 'vod' as const,
@@ -289,22 +288,27 @@ describe('activity projection local preservation', () => {
             const client = {
                 positions: async () => [{ position, reset, conflict: false }],
             } as unknown as ActivitySyncClient;
-            const fail = async () => {
-                throw new Error('write failed');
-            };
             const raw = {
-                savePlaybackPosition: jest.fn(fail),
-                clearPlaybackPosition: jest.fn(fail),
+                savePlaybackPosition: jest.fn(async () => undefined),
+                clearPlaybackPosition: jest.fn(async () => undefined),
             } as unknown as IXtreamDataSource;
+            const strict = {
+                save: jest.fn(async () => {
+                    throw new Error('write failed');
+                }),
+                clear: jest.fn(async () => {
+                    throw new Error('write failed');
+                }),
+            };
             await expect(
-                new ActivityPositionAdapter(client).keepLocal(raw, 'source')
+                new ActivityPositionAdapter(client, strict).keepLocal(
+                    raw,
+                    'source'
+                )
             ).rejects.toThrow('write failed');
-            expect(raw.savePlaybackPosition).toHaveBeenCalledTimes(
-                reset ? 0 : 1
-            );
-            expect(raw.clearPlaybackPosition).toHaveBeenCalledTimes(
-                reset ? 1 : 0
-            );
+            expect(reset ? strict.clear : strict.save).toHaveBeenCalledTimes(1);
+            expect(raw.savePlaybackPosition).not.toHaveBeenCalled();
+            expect(raw.clearPlaybackPosition).not.toHaveBeenCalled();
         }
     );
 });

@@ -7,11 +7,9 @@ import {
     OnDestroy,
     signal,
     ChangeDetectionStrategy,
-    untracked,
     viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { MatIcon } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -32,7 +30,7 @@ import {
     SeasonContainerSeriesPlaybackToggleRequest,
     SimilarRailComponent,
     VodMoreMenuComponent,
-    openingEpisodeViewMode,
+    readSavedEpisodeViewMode,
 } from '@iptvnator/ui/components';
 import {
     registerContentMetadataBackfill,
@@ -42,20 +40,17 @@ import {
 import { detailYearLabel } from '@iptvnator/portal/shared/util';
 import {
     buildUpNextRailItems,
-    leaveSheet,
+    type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
 import {
-    ResolvedPortalPlayback,
     TmdbEnrichedCastMember,
+    XtreamSerieDetails,
     XtreamSerieEpisode,
+    XtreamSerieInfo,
 } from '@iptvnator/shared/interfaces';
-import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { createSheetFavoriteTeller } from '../vod-details/sheet-favorite-told';
-import { createSerialDetailRetry } from '../vod-details/vod-details-retry';
-import { watchDetailFailure } from '../detail-failure-watch';
-import { SheetCategoryLineComponent } from '../sheet-category-line.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import {
     SerialDetailsPlaybackService,
@@ -63,16 +58,13 @@ import {
 } from './serial-details-playback.service';
 import { SerialDetailsRouteService } from './serial-details-route.service';
 import { SerialDetailsSeasonWatchService } from './serial-details-season-watch.service';
-import { SerialDetailsTvCastService } from './serial-details-tv-cast.service';
 import { SerialDetailsSeasonsService } from './serial-details-seasons.service';
 import { SerialDetailsSimilarService } from './serial-details-similar.service';
-import { SerialDetailsCreatorService } from './serial-details-creator.service';
 import { createSerialPlaybackSessionKey } from './serial-playback-session-key';
 import { SerialDetailsHeroPresenter } from './serial-details-hero.presenter';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import { SerialDetailsDownloadAdapterService } from './serial-details-download-adapter.service';
-import { injectTitleFailureCheck } from '../xtream-failed-title-check';
-import { ownSeriesSelection } from './serial-own-selection';
+import { probeOpenedSeriesForMutedList } from './serial-details-muted-probe';
 import { providerEpisodes } from '@iptvnator/shared/tmdb';
 
 @Component({
@@ -80,16 +72,53 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
     templateUrl: './serial-details.component.html',
     styleUrls: [
         '../../../../../../ui/components/src/lib/styles/detail-view.scss',
-        './serial-details.component.scss',
+    ],
+    styles: [
+        `
+            :host {
+                display: block;
+                width: 100%;
+                height: 100%;
+                min-height: 0;
+            }
+
+            /* While the series loads, the rows the real sheet puts above
+               its episodes keep their room, empty: the seasons' row (the
+               text tabs of season-tabs.component.scss: 8 + 14 × 1.3 + 8)
+               and the buttons' row (.season-actions of
+               season-container.component.scss: a detail-action-button,
+               8 + 21 + 8 and its 1 px borders, 12 px under the seasons and
+               14 px above the list). A season's synopsis cannot be known
+               before the series: it still pushes the list down. Above
+               them, the « Chercher un épisode » field's box (idea 23,
+               .episode-search of season-container.component.scss: 39 px —
+               8 + 14 × 1.5 + 8 and its 1 px borders —, 8 px above, 24
+               below), or every row below it jumps when the field arrives. */
+            .episodes-skeleton__search {
+                display: block;
+                max-width: 320px;
+                height: 39px;
+                margin: 8px 0 24px;
+            }
+
+            .episodes-skeleton__seasons {
+                display: block;
+                height: calc(16px + 14px * 1.3);
+            }
+
+            .episodes-skeleton__actions {
+                display: block;
+                height: 39px;
+                margin: 12px 0 14px;
+            }
+        `,
     ],
     providers: [
         SerialDetailsPlaybackService,
-        SerialDetailsTvCastService,
         SerialDetailsRouteService,
         SerialDetailsSeasonWatchService,
         SerialDetailsSeasonsService,
         SerialDetailsSimilarService,
-        SerialDetailsCreatorService,
         SerialDetailsHeroPresenter,
         SerialDetailsMenuService,
         SerialDetailsDownloadAdapterService,
@@ -103,14 +132,12 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
         DetailTagsTemplateDirective,
         DetailTitleSuffixTemplateDirective,
         EpisodeSkeletonComponent,
-        MatIcon,
         MetaChipComponent,
         NextEpisodeLineComponent,
         NgTemplateOutlet,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
         SeasonContainerComponent,
-        SheetCategoryLineComponent,
         SimilarRailComponent,
         TranslatePipe,
         VodMoreMenuComponent,
@@ -146,8 +173,6 @@ export class SerialDetailsComponent implements OnDestroy {
                 playlistId,
                 mediaType: 'tv',
                 itemId: String(item.series_id),
-                // C204 d: the list's name, the card's — every copy's choice.
-                title: item.info.name,
             },
             title: item.info.name,
             tmdbId: item.info.tmdb_id,
@@ -168,33 +193,14 @@ export class SerialDetailsComponent implements OnDestroy {
     readonly episodeDownloadAdapter = this.downloadAdapter.adapter;
     private readonly routeState = inject(SerialDetailsRouteService);
     private readonly routeParams = this.routeState.params;
-    /** C487 C: « Réessayer » of a series whose detail did not come. */
-    readonly detailRetry = createSerialDetailRetry({
-        store: this.xtreamStore,
-        serialId: () => String(this.routeParams()['serialId'] ?? ''),
-        categoryId: () => Number(this.routeParams()['categoryId']),
-    });
-    /**
-     * C487 C (3R-FICHE-HORS-LIGNE-F5): why the detail did not come, where
-     * the episodes go, and asked again by itself.
-     */
-    readonly detailFailure = watchDetailFailure(
-        this.xtreamStore,
-        this.detailRetry
-    );
     readonly providerOnly = this.routeState.providerOnly;
-    /** C228 d: « Sur la télé » in an episode's « ⋯ » menu, desktop app only. */
-    readonly tv = inject(SerialDetailsTvCastService);
-    readonly tvCast = this.tv.tvCast;
 
     // Episode playback state, re-exposed for the template.
     readonly inlinePlayback = this.playback.inlinePlayback;
-    /** C425 B: an episode's failure asks the provider; its silence is told. */
-    readonly titleFailure = injectTitleFailureCheck(this.inlinePlayback);
-    /** 3R-EPISODE-ROND-DEMARRAGE-F4: the episode whose start waits, spinning on its row. */
-    readonly startingEpisodeId = this.playback.startingEpisodeId;
     readonly episodePlaybackPositions = this.playback.episodePlaybackPositions;
+    readonly openingEpisodeId = this.playback.openingEpisodeId;
     readonly seasonWatchBatchRunning = this.playback.seasonWatchBatchRunning;
+    readonly activeEpisodeId = this.playback.activeEpisodeId;
     readonly quickStartAction = this.playback.quickStartAction;
     readonly inlineEpisodeMetadata = this.playback.inlineEpisodeMetadata;
     readonly inlineSeriesNavigation = this.playback.inlineSeriesNavigation;
@@ -211,16 +217,13 @@ export class SerialDetailsComponent implements OnDestroy {
             episodesBySeason: this.selectedItem()?.episodes,
             currentEpisodeId: this.playback.inlineEpisodeState()?.episode.id,
             playbackPositions: this.episodePlaybackPositions(),
-            // The sheet's name and the provider's, as the player takes them.
-            seriesTitle: this.heroPresenter.hero.title(),
-            seriesProviderName: this.selectedItem()?.info?.name,
         })
     );
 
     /** The "Similar" rail: catalog matches plus cross-portal matches */
     private readonly similar = inject(SerialDetailsSimilarService);
-    /** 3B-SAGA-SERIES: « Du même créateur — {nom} », above it. */
-    readonly creator = inject(SerialDetailsCreatorService);
+    readonly similarItems = this.similar.similarItems;
+    readonly similarInPortals = this.similar.similarInPortals;
 
     /**
      * Season descriptions and posters, and the selected season's enrichment.
@@ -231,30 +234,27 @@ export class SerialDetailsComponent implements OnDestroy {
     readonly seasonDescriptions = this.seasons.descriptions;
     readonly seasonPosters = this.seasons.posters;
     readonly seasonMetadataLoading = this.seasons.metadataLoading;
-    /** Layout of the loading shell's episode placeholders (a list on a phone). */
-    readonly savedEpisodeViewMode = openingEpisodeViewMode();
+    /** Layout of the loading shell's episode placeholders. */
+    readonly savedEpisodeViewMode = readSavedEpisodeViewMode();
 
     constructor() {
         this.playback.bind({ selectedItem: this.selectedItem });
-        askPlaceAhead({
-            playlist: this.xtreamStore.currentPlaylist,
-            startable: computed(() => !!this.quickStartAction()),
-        });
-        this.similar.bind({
-            selectedItem: this.selectedItem,
-            leaveOut: this.creator.bind({ selectedItem: this.selectedItem }),
-        });
+        this.similar.bind({ selectedItem: this.selectedItem });
         this.seasons.bind({
             selectedItem: this.selectedItem,
             detailSeasonKey: this.shownSeasonKey,
+        });
+        probeOpenedSeriesForMutedList({
+            selectedItem: this.selectedItem,
+            shownSeason: this.shownSeasonKey,
         });
         this.downloadAdapter.bind(this.selectedItem);
         this.heroPresenter.bind({
             selectedItem: this.selectedItem,
             quickStart: this.quickStartAction,
             yearLabel: detailYearLabel,
-            similarItems: this.similar.similarItems,
-            similarInPortals: this.similar.similarInPortals,
+            similarItems: this.similarItems,
+            similarInPortals: this.similarInPortals,
             openSimilar: (item) => this.navigation.openSimilar(item),
             openSimilarInPortals: (item) =>
                 this.navigation.openSimilarInPortals(item),
@@ -269,18 +269,33 @@ export class SerialDetailsComponent implements OnDestroy {
                 String(this.routeParams()['categoryId'] ?? '')
             ),
             episodePositions: this.episodePlaybackPositions,
-            playbackActive: computed(() => this.inlinePlayback() !== null),
+            playbackActive: computed(
+                () =>
+                    this.inlinePlayback() !== null ||
+                    this.playback.forcedLaunchPending() ||
+                    this.playback.openingEpisodeId() !== null ||
+                    this.playback.activeEpisodeId() !== null
+            ),
+            startPending: this.playback.forcedLaunchPending,
+            pageToken: () => this.playback.pageToken(),
             resetProgress: () => this.resetProgress(),
+            openEpisodeExternally: (episode, player) =>
+                this.playback.playEpisode(episode, player),
         });
 
         effect(() => {
-            const serialId = this.routeParams()['serialId'];
+            const item = this.xtreamStore.selectedItem() as unknown as
+                | (XtreamSerieDetails & {
+                      readonly series_id?: string | number;
+                  })
+                | null;
             this.selectedItem.set(
-                ownSeriesSelection(
-                    this.xtreamStore.selectedItem(),
-                    untracked(this.selectedItem),
-                    serialId
-                )
+                item
+                    ? {
+                          ...item,
+                          series_id: Number(item.series_id),
+                      }
+                    : null
             );
         });
 
@@ -322,14 +337,6 @@ export class SerialDetailsComponent implements OnDestroy {
         this.navigation.openActor(member, this.tmdbMatch()?.tmdbId);
     }
 
-    prefetchActor(member: TmdbEnrichedCastMember): void {
-        this.navigation.prefetchActor(member);
-    }
-
-    prefetchSeason(seasonKey: string): void {
-        this.seasons.prepare(seasonKey);
-    }
-
     onSeasonSelected(seasonKey: string): void {
         this.seasons.select(seasonKey);
     }
@@ -339,12 +346,7 @@ export class SerialDetailsComponent implements OnDestroy {
     }
 
     playEpisodeFromStart(episode: XtreamSerieEpisode): void {
-        this.playback.playEpisode(episode, true);
-    }
-
-    /** Hugo's click on « Sur la télé »: this episode, then the next ones. */
-    castEpisode(episode: XtreamSerieEpisode): void {
-        void this.tv.castEpisode(episode);
+        this.playback.playEpisode(episode, undefined, true);
     }
 
     playQuickStartEpisode(): void {
@@ -375,19 +377,11 @@ export class SerialDetailsComponent implements OnDestroy {
         currentTime: number;
         duration: number;
     }): void {
-        this.titleFailure.playing(event);
         this.playback.handleInlineTimeUpdate(event);
     }
 
-    /** Its first picture ends the start shown on its row. */
-    handleInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
-        this.playback.handleInlinePlaybackStarted(playback);
-    }
-
-    /** C425 B asks the provider; a start still shown on its row ends. */
-    handleInlinePlaybackFailed(): void {
-        this.titleFailure.failed();
-        this.playback.handleInlinePlaybackFailed();
+    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
+        this.playback.handleExternalFallbackRequest(request);
     }
 
     handlePlaybackToggleRequested(
@@ -428,8 +422,13 @@ export class SerialDetailsComponent implements OnDestroy {
         );
     }
 
+    getBackdropUrl(info: XtreamSerieInfo): string | undefined {
+        return info.backdrop_path?.[0];
+    }
+
     goBack(): void {
-        leaveSheet(this.navigation, this.playback);
+        this.playback.closeInlinePlayer();
+        this.navigation.back();
     }
 
     showCopyNotification(): void {

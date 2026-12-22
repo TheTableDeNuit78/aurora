@@ -1,5 +1,5 @@
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
-import { KeyValue } from '@angular/common';
+import { KeyValue, TitleCasePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -20,7 +20,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
@@ -35,11 +34,11 @@ import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
 import {
     PlaylistChannelSortMode,
     getPlaylistChannelSortModeLabelKey,
+    persistPlaylistChannelSortMode,
+    restorePlaylistChannelSortMode,
     sortPlaylistChannelItems,
 } from '../channel-list-sort.util';
-import { GroupChannelsSortService } from './group-channels-sort.service';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
-import { searchChannelsByName } from '../channel-name-search';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
@@ -52,8 +51,10 @@ import {
     GroupManagementDialogComponent,
     GroupManagementDialogGroup,
 } from './group-management-dialog/group-management-dialog.component';
+import { dialogSize } from '../../dialog-shell/dialog-size';
 import { createGroupsRailReveal } from './groups-rail-reveal';
 
+const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
 /** Rail width inside the fullscreen channel panel; see the `compact` input. */
 const COMPACT_GROUPS_NAV_WIDTH = 148;
 
@@ -64,7 +65,7 @@ interface GroupView {
 }
 
 interface FilteredGroupView {
-    readonly channels: readonly Channel[];
+    readonly channels: Channel[];
     readonly count: number;
     readonly key: string;
     readonly titleMatches: boolean;
@@ -87,7 +88,7 @@ interface FilteredGroupView {
         MenuItemRadioDirective,
         ResizableDirective,
         ScrollingModule,
-        OnTouchPipe,
+        TitleCasePipe,
         TranslatePipe,
     ],
 })
@@ -96,7 +97,6 @@ export class GroupsViewComponent {
     private readonly dialog = inject(MatDialog);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
-    private readonly sort = inject(GroupChannelsSortService);
     get supportsEpgMapping(): boolean {
         return (
             this.epgPreferences.enabled() && this.epgBridge.supportsEpgMapping
@@ -127,11 +127,6 @@ export class GroupsViewComponent {
      * dozen pixels wide.
      */
     readonly compact = input(false);
-    /**
-     * The groups alone: while nothing plays, the host shows the selected
-     * group's channels as tiles beside them (`app-m3u-live-tiles`).
-     */
-    readonly railOnly = input(false);
     readonly navMinWidth = computed(() =>
         this.compact() ? COMPACT_GROUPS_NAV_WIDTH : 164
     );
@@ -157,6 +152,7 @@ export class GroupsViewComponent {
 
     /** Whether to show EPG data */
     readonly shouldShowEpg = input.required<boolean>();
+    readonly openOnDoubleClick = input(false);
 
     /** Currently active channel URL */
     readonly activeChannelUrl = input<string | undefined>();
@@ -198,9 +194,6 @@ export class GroupsViewComponent {
     /** Emits when the user clicks the inline collapse toggle in the groups header */
     readonly sidebarToggleRequested = output<void>();
 
-    /** The way back to the group's tiles, the player left. */
-    readonly tilesRequested = output<void>();
-
     /**
      * The group currently shown in the channel pane, by title. Emitted for
      * both manual clicks and the auto-selection below, so a host can follow
@@ -212,7 +205,9 @@ export class GroupsViewComponent {
     readonly isGroupSearchOpen = signal(false);
     readonly localGroupSearchTerm = signal('');
     readonly selectedGroupKey = signal<string | null>(null);
-    readonly groupChannelSortMode = this.sort.mode;
+    readonly groupChannelSortMode = signal<PlaylistChannelSortMode>(
+        restorePlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY)
+    );
     readonly groupChannelSortLabelKey = computed(() =>
         getPlaylistChannelSortModeLabelKey(this.groupChannelSortMode())
     );
@@ -224,13 +219,10 @@ export class GroupsViewComponent {
     readonly itemSize = computed(() => (this.shouldShowEpg() ? 68 : 52));
     readonly contextMenuChannel = signal<Channel | null>(null);
 
-    /** The rail's width is its host's: no handle, nothing asked or kept. */
-    private readonly pinned = computed(() => this.compact() || this.railOnly());
     private previousActiveChannelUrl: string | undefined;
     private preservedContentWidth = 0;
 
     constructor() {
-        this.sort.restore();
         effect(() => {
             const filteredGroups = this.filteredGroups();
             const visibleGroupKeys = new Set(
@@ -244,7 +236,7 @@ export class GroupsViewComponent {
 
             this.previousActiveChannelUrl = activeChannelUrl;
 
-            let nextSelection: string | null;
+            let nextSelection: string | null = null;
 
             if (
                 activeChannelChanged &&
@@ -331,7 +323,9 @@ export class GroupsViewComponent {
             const titleMatches = foldSearchText(group.key).includes(term);
             const channels = titleMatches
                 ? group.channels
-                : searchChannelsByName(group.channels, term);
+                : group.channels.filter((channel) =>
+                      foldSearchText(`${channel.name ?? ''}`).includes(term)
+                  );
 
             if (channels.length === 0) {
                 return acc;
@@ -484,11 +478,7 @@ export class GroupsViewComponent {
                 groups,
                 hiddenGroupTitles: this.hiddenGroupTitles(),
             },
-            // As « Catégories à afficher ».
-            width: '480px',
-            maxWidth: '92vw',
-            maxHeight: '82vh',
-            panelClass: 'group-management-panel',
+            ...dialogSize('md'),
         });
 
         dialogRef.afterClosed().subscribe((result) => {
@@ -501,22 +491,23 @@ export class GroupsViewComponent {
     }
 
     setGroupChannelSortMode(mode: PlaylistChannelSortMode): void {
-        this.sort.set(mode);
+        this.groupChannelSortMode.set(mode);
+        persistPlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY, mode);
     }
 
     onGroupsNavResizeStart(): void {
-        if (this.pinned()) return;
+        if (this.compact()) return;
         this.preservedContentWidth = this.measureContentPanelWidth();
     }
 
     onGroupsNavWidthChange(width: number): void {
-        // A pinned rail must never ask the page's sidebar to resize.
-        if (this.pinned()) return;
+        // The pinned panel rail must never ask the page's sidebar to resize.
+        if (this.compact()) return;
         this.emitSidebarWidthRequest(width, this.sidebarWidthRequested);
     }
 
     onGroupsNavResizeEnd(width: number): void {
-        if (this.pinned()) return;
+        if (this.compact()) return;
         this.emitSidebarWidthRequest(width, this.sidebarWidthRequestEnded);
         this.preservedContentWidth = 0;
     }
@@ -531,6 +522,12 @@ export class GroupsViewComponent {
 
     onChannelClick(channel: Channel): void {
         this.channelSelected.emit(channel);
+    }
+
+    onChannelActivate(channel: Channel): void {
+        if (this.openOnDoubleClick()) {
+            this.channelPlaybackRequested.emit(channel);
+        }
     }
 
     onFavoriteToggle(channel: Channel, event: MouseEvent): void {

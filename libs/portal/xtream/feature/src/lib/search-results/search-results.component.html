@@ -1,9 +1,9 @@
 <!-- Poster results: the next chunk is asked for two rows (~303 px each) ahead. -->
 <app-search-layout
     [nearEndThresholdPx]="640"
-    [searchTerm]="shownTerm()"
+    [searchTerm]="searchTerm()"
     [resultsCount]="shownSearchResults().length + extraResultsCount()"
-    [isLoading]="isWaitShown() && extraResultsCount() === 0"
+    [isLoading]="xtreamStore.isSearching() && extraResultsCount() === 0"
     [hasError]="xtreamStore.searchError()"
     (retryClick)="executeSearch()"
     [backAvailable]="true"
@@ -17,67 +17,23 @@
 >
     <!-- Type filters -->
     <ng-container filters>
-        @if (phone()) {
-            <!-- The phone's mock-up (recherche.html:88-97): the same boxes as
-                 pills on one line, lit or off, several at once. -->
-            <div class="search-pills" data-test-id="search-phone-filters">
-                @for (filter of filterConfig; track filter.key) {
-                    <button
-                        type="button"
-                        class="search-pill"
-                        [class.search-pill--on]="filters()[filter.key]"
-                        [attr.aria-pressed]="filters()[filter.key]"
-                        [attr.data-test-id]="
-                            'search-phone-filter-' + filter.key
-                        "
-                        (click)="
-                            updateFilter(filter.key, !filters()[filter.key])
-                        "
-                    >
-                        <mat-icon
-                            class="search-pill__check"
-                            aria-hidden="true"
-                            svgIcon="check"
-                        />{{ filter.translationKey | translate }}
-                    </button>
-                }
-                <button
-                    type="button"
-                    class="search-pill"
-                    data-test-id="search-phone-filter-visible"
-                    [class.search-pill--on]="excludeHidden()"
-                    [attr.aria-pressed]="excludeHidden()"
-                    (click)="toggleExcludeHidden(!excludeHidden())"
-                >
-                    <mat-icon
-                        class="search-pill__check"
-                        aria-hidden="true"
-                        svgIcon="check"
-                    />{{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
-                </button>
-            </div>
-        } @else {
-            @for (filter of filterConfig; track filter.key) {
-                <mat-checkbox
-                    [ngModel]="filters()[filter.key]"
-                    (ngModelChange)="updateFilter(filter.key, $event)"
-                >
-                    {{ filter.translationKey | translate }}
-                </mat-checkbox>
-            }
+        @for (filter of filterConfig; track filter.key) {
+            <mat-checkbox
+                [ngModel]="filters()[filter.key]"
+                (ngModelChange)="updateFilter(filter.key, $event)"
+            >
+                {{ filter.translationKey | translate }}
+            </mat-checkbox>
         }
     </ng-container>
 
     <ng-container header-actions>
-        <!-- On the phone, it is the pills' last one. -->
-        @if (!phone()) {
-            <mat-checkbox
-                [ngModel]="excludeHidden()"
-                (ngModelChange)="toggleExcludeHidden($event)"
-            >
-                {{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
-            </mat-checkbox>
-        }
+        <mat-checkbox
+            [ngModel]="excludeHidden()"
+            (ngModelChange)="toggleExcludeHidden($event)"
+        >
+            {{ 'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY' | translate }}
+        </mat-checkbox>
     </ng-container>
 
     <!-- Results -->
@@ -89,104 +45,26 @@
             />
         }
         @if (extraGroups().length > 0 && shownSearchResults().length > 0) {
-            <h2 class="section-title search-group__title search-catalog-title">
+            <h2 class="section-title search-group__title">
                 {{ 'PORTALS.SEARCH_VIEW.GROUP_CATALOG' | translate }}
             </h2>
         }
-        @if (phone()) {
-            <!-- The phone (recherche.html:185-225): Films, Séries, TV en
-                 direct, each with its count; the same window, in their order. -->
-            @for (group of phoneGroups(); track group.kind) {
-                <section
-                    class="search-group search-phone-group"
-                    [attr.data-test-id]="'search-phone-group-' + group.kind"
-                    [attr.aria-label]="group.titleKey | translate"
-                >
-                    <h2 class="section-title search-group__title">
-                        {{ group.titleKey | translate }}
-                        <span
-                            class="item-count"
-                            data-test-id="search-phone-count"
-                            >({{ group.count }})</span
-                        >
-                    </h2>
-                    @if (group.kind === 'live') {
-                        <!-- A channel in a line: what its card shows (logo,
-                             name); no guide to read here. -->
-                        <ul class="search-phone-channels">
-                            @for (item of group.items; track item.id) {
-                                <li>
-                                    <button
-                                        type="button"
-                                        class="search-phone-channel"
-                                        [attr.data-test-id]="
-                                            'search-phone-channel-' + item.id
-                                        "
-                                        (click)="selectItem(item)"
-                                    >
-                                        <span
-                                            class="search-phone-channel__logo"
-                                            aria-hidden="true"
-                                        >
-                                            <mat-icon svgIcon="live_tv" />
-                                            @if (item.poster_url) {
-                                                <img
-                                                    [src]="item.poster_url"
-                                                    alt=""
-                                                    loading="lazy"
-                                                    decoding="async"
-                                                    (error)="logo.hidden = true"
-                                                    #logo
-                                                />
-                                            }
-                                        </span>
-                                        <span
-                                            class="search-phone-channel__name"
-                                            >{{ item.title }}</span
-                                        >
-                                    </button>
-                                </li>
-                            }
-                        </ul>
-                    } @else {
-                        <div class="results-grid">
-                            @for (item of group.items; track item.id) {
-                                <app-content-card
-                                    [allowPostersOnly]="false"
-                                    [posterUrl]="item.poster_url ?? undefined"
-                                    [title]="item.title"
-                                    [type]="item.type"
-                                    [playlistId]="cardAccount(item)"
-                                    [categoryId]="cardCategory(item)"
-                                    [showPlaceholder]="true"
-                                    (cardClick)="selectItem(item)"
-                                    (cardPrefetch)="
-                                        prefetchItem(item, $event.urgent)
-                                    "
-                                />
-                            }
-                        </div>
-                    }
-                </section>
+        <!-- Playlist-level Search Results (windowed; grows via nearEnd) -->
+        <div class="results-grid">
+            @for (item of visibleInPortalResults(); track item.id) {
+                <app-content-card
+                    [allowPostersOnly]="false"
+                    [posterUrl]="item.poster_url ?? undefined"
+                    [title]="item.title"
+                    [type]="item.type"
+                    [playlistId]="cardAccount(item)"
+                    [categoryId]="cardCategory(item)"
+                    [showPlaceholder]="true"
+                    (cardClick)="selectItem(item)"
+                    (cardPrefetch)="prefetchItem(item, $event.urgent)"
+                />
             }
-        } @else {
-            <!-- Playlist-level Search Results (windowed; grows via nearEnd) -->
-            <div class="results-grid">
-                @for (item of visibleInPortalResults(); track item.id) {
-                    <app-content-card
-                        [allowPostersOnly]="false"
-                        [posterUrl]="item.poster_url ?? undefined"
-                        [title]="item.title"
-                        [type]="item.type"
-                        [playlistId]="cardAccount(item)"
-                        [categoryId]="cardCategory(item)"
-                        [showPlaceholder]="true"
-                        (cardClick)="selectItem(item)"
-                        (cardPrefetch)="prefetchItem(item, $event.urgent)"
-                    />
-                }
-            </div>
-        }
+        </div>
         @for (group of trailingGroups(); track group.kind) {
             <ng-container
                 *ngTemplateOutlet="searchGroup; context: { $implicit: group }"
@@ -201,19 +79,6 @@
             />
         }
     </ng-container>
-    <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
-         ngProjectAs: its bound [filters] reads as the filters' slot too.
-         A title he hid himself is there already: nothing to wait for. -->
-    <app-search-wait
-        ngProjectAs="[empty]"
-        [term]="shownTerm()"
-        [playlistId]="xtreamStore.playlistId()"
-        [filters]="filters()"
-        [excludeHidden]="excludeHidden()"
-        [results]="foundSearchResults().length + extraResultsCount()"
-        [busy]="isWaitShown() || xtreamStore.searchError()"
-        [minLength]="minSearchLength"
-    />
 </app-search-layout>
 
 <!-- C200: one group of the account's search (downloads, favorites, settings) -->

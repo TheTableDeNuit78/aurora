@@ -15,70 +15,12 @@ import {
     openGlobalFavorites,
     switchUnifiedCollectionScope,
 } from './electron-test-fixtures';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { applyTheme } from './theme-contrast';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { openDownloads } from './workspace-bar.helpers';
 import { openDownloadsDisk } from './downloads-disk.helpers';
-
-/**
- * Under 600px of height the dialog shell lets Material's surface scroll a
- * dialog whole, so a stacked footer never squeezes the body. A dialog without
- * a footer has only the header close to dismiss it with the mouse, and a
- * scrolling surface would carry it away: such a dialog keeps the body as the
- * scroll owner instead. The downloaded episodes of a series are the one left
- * to open (the keyboard list, which `dialog-shell.e2e.ts` opened for this,
- * left the app); their rows are drawn tall here, as a long season would be.
- */
-async function expectHeaderCloseInPlaceWhenShort(
-    page: Page,
-    dialog: Locator
-): Promise<void> {
-    // Over the component's own rule, which names its host too.
-    const tall = await page.addStyleTag({
-        content:
-            '.downloaded-series-dialog__episode { min-height: 300px !important; }',
-    });
-    await page.setViewportSize({ width: 1024, height: 520 });
-    await expect(dialog.locator('.mat-mdc-dialog-surface')).toHaveCSS(
-        'transform',
-        'none'
-    );
-    // Scroll both candidate owners to their end: a box with nothing to
-    // scroll stays at 0, so the two scrollTop values name the owner (a wheel
-    // event does not reach the surface under Playwright's Electron driver,
-    // so this is set directly).
-    const state = await dialog.evaluate((container) => {
-        const body = container.querySelector(
-            'mat-dialog-content'
-        ) as HTMLElement;
-        const surface = container.querySelector(
-            '.mat-mdc-dialog-surface'
-        ) as HTMLElement;
-        for (const owner of [body, surface]) {
-            owner.scrollTop = owner.scrollHeight;
-        }
-        const close = container
-            .querySelector('.app-dialog__close')
-            ?.getBoundingClientRect();
-        const frame = surface.getBoundingClientRect();
-        return {
-            bodyScrolled: body.scrollTop,
-            surfaceScrolled: surface.scrollTop,
-            closeInsideFrame:
-                !!close &&
-                close.top >= frame.top - 1 &&
-                close.bottom <= frame.bottom + 1,
-        };
-    });
-    // The content is taller than the 520px window, and the body took the
-    // scroll: the header, and its close, stayed in place.
-    expect(state.bodyScrolled).toBeGreaterThan(0);
-    expect(state.surfaceScrolled).toBe(0);
-    expect(state.closeInsideFrame).toBe(true);
-    await tall.evaluate((style) => (style as HTMLElement).remove());
-    await page.setViewportSize({ width: 1280, height: 800 });
-}
 
 for (const tmdb of [false, true]) {
     test(`@stalker @electron flat season range preserves episodes and history (TMDB ${tmdb})`, async ({
@@ -162,10 +104,13 @@ for (const tmdb of [false, true]) {
                     app.mainWindow.locator('app-content-hero')
                 ).toContainText(details.overview);
             expect(seasonRequests).toEqual([]);
-            await expect(episodes.first()).toBeVisible();
-            await app.mainWindow.screenshot({
-                path: testInfo.outputPath('flat-series-aurora.png'),
-            });
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(app.mainWindow, theme);
+                await expect(episodes.first()).toBeVisible();
+                await app.mainWindow.screenshot({
+                    path: testInfo.outputPath(`flat-series-${theme}.png`),
+                });
+            }
             await app.mainWindow
                 .getByRole('button', { name: 'Add to favorites', exact: true })
                 .click();
@@ -334,10 +279,6 @@ for (const tmdb of [false, true]) {
             await expect(
                 app.mainWindow.locator('.downloaded-series-dialog__number')
             ).toHaveText(['E01', 'E189']);
-            await expectHeaderCloseInPlaceWhenShort(
-                app.mainWindow,
-                app.mainWindow.locator('mat-dialog-container')
-            );
             await app.mainWindow
                 .getByRole('button', { name: 'Close dialog', exact: true })
                 .click();

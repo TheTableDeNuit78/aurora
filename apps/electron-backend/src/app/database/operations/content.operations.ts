@@ -5,8 +5,6 @@ import {
     selectContentNamedInFrench,
 } from './tmdb-card-titles.operations';
 import { setAppState } from './playlist.operations';
-import { hasCatalogTitles } from './titles-of-his';
-import { isHistoryJournaled } from './xtream-history-recovery';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 import {
     frenchContentCondition,
@@ -29,8 +27,6 @@ import {
 import {
     buildCompoundLikePatterns,
     buildContentTitleFtsTokenMatchQuery,
-    buildFoldedWordFtsMatchQuery,
-    buildGluedCompoundFtsMatchQuery,
     buildLabelledTitleFtsMatchQuery,
     buildLabelledTitleLikePatterns,
     buildLikePatterns,
@@ -54,9 +50,6 @@ import {
 
 export { scoreSearchTextMatch } from './content-search.util';
 
-/** The rows one account search reads before its ranking keeps 50. */
-const SEARCH_CANDIDATE_LIMIT = 200;
-
 /**
  * Per-word title conditions, AND-ed by the caller. A word's condition is the
  * AND of its token-group LIKE conditions; a punctuation-joined word ("A&E")
@@ -74,33 +67,17 @@ const SEARCH_CANDIDATE_LIMIT = 200;
  * Through the same index, every word of 3 letters or more is also found
  * without its accents: LIKE folds only ASCII case, so "amelie" never reached
  * "Amélie" — the search across every account did it through that index, and
- * it left the app (R3, C215 a; window 5, 30 Nov 2026). That is the `folded`
- * pass: such a word is looked up in the index alone (a superset of its LIKE
- * patterns, without their scan), the others as in the `typed` pass, which
- * is the search as it was before. `foldsAccents`: the term has such a word.
- *
- * 3R-RECHERCHE-SANS-ACCENTS-F5 (Hugo, 9 Dec 2026: « si je mets pas d'accent
- * ou de ' … il ne trouve pas le film »): the folded pass also asks the index
- * for a word typed without its apostrophe or hyphen (« lhomme » →
- * "l'homme", "l’homme"…), for a joined word with the other apostrophe
- * (« l'homme » → « l’homme »), and for a short first word typed without its
- * accent at the start of a name (« a l'homme » → « À l'homme »): a term
- * with any of them sets `foldsAccents` too.
+ * it left the app (R3, C215 a; window 5, 30 Nov 2026).
  */
 function buildContentTitleSearchConditions(
     searchTerm: string,
-    arm: 'fts' | 'like' = 'like',
-    pass: 'typed' | 'folded' = 'typed'
+    arm: 'fts' | 'like' = 'like'
 ) {
     let groupIndex = 0;
     const labelledMatchQuery =
-        arm === 'fts' ? buildLabelledTitleFtsMatchQuery(searchTerm, pass) : '';
-    let foldsAccents =
-        arm === 'fts' &&
-        buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
-            buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
+        arm === 'fts' ? buildLabelledTitleFtsMatchQuery(searchTerm) : '';
 
-    const conditions = getSearchWordPlans(searchTerm)
+    return getSearchWordPlans(searchTerm)
         .map((plan) => {
             const tokenConditions = plan.tokenGroups
                 .map((tokens) => {
@@ -109,18 +86,6 @@ function buildContentTitleSearchConditions(
                             ? 'prefix'
                             : 'contains';
                     groupIndex += 1;
-                    const wordMatchQuery =
-                        arm !== 'fts' || mode !== 'contains'
-                            ? ''
-                            : pass === 'folded' && plan.compound === null
-                              ? buildFoldedWordFtsMatchQuery(tokens)
-                              : buildContentTitleFtsTokenMatchQuery(tokens);
-                    if (wordMatchQuery) {
-                        foldsAccents = true;
-                        if (pass === 'folded') {
-                            return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
-                        }
-                    }
                     const afterLabel =
                         mode === 'prefix' && plan.compound === null;
                     const likeConditions = tokens.flatMap((token) =>
@@ -139,6 +104,15 @@ function buildContentTitleSearchConditions(
                             sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${labelledMatchQuery})`
                         );
                     }
+                    const wordMatchQuery =
+                        arm === 'fts' && mode === 'contains'
+                            ? buildContentTitleFtsTokenMatchQuery(tokens)
+                            : '';
+                    if (wordMatchQuery) {
+                        likeConditions.push(
+                            sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`
+                        );
+                    }
                     return or(...likeConditions);
                 })
                 .filter((condition) => condition !== undefined);
@@ -149,25 +123,6 @@ function buildContentTitleSearchConditions(
                     : undefined;
             if (plan.compound === null) {
                 return tokenArm;
-            }
-            const gluedMatchQuery =
-                arm === 'fts'
-                    ? buildGluedCompoundFtsMatchQuery(plan.compound)
-                    : '';
-            if (gluedMatchQuery) {
-                foldsAccents = true;
-            }
-            // The compound arm's LIKE cannot fold a title's accents: the
-            // typed pass already found all it can. The folded pass asks the
-            // index for its glued spellings instead (« l’homme »).
-            const foldedArms = [
-                tokenArm,
-                gluedMatchQuery
-                    ? sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${gluedMatchQuery})`
-                    : undefined,
-            ].filter((condition) => condition !== undefined);
-            if (pass === 'folded' && foldedArms.length > 0) {
-                return or(...foldedArms);
             }
 
             const compoundConditions = buildCompoundLikePatterns(
@@ -181,7 +136,6 @@ function buildContentTitleSearchConditions(
                 : or(tokenArm, ...compoundConditions);
         })
         .filter((condition) => condition !== undefined);
-    return { conditions, foldsAccents };
 }
 
 export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
@@ -219,10 +173,7 @@ export async function hasContent(
             )
         );
 
-    // Titles kept for him alone are not a saved catalog to fall back on.
-    return (
-        result[0].count > 0 && (await hasCatalogTitles(db, playlistId, type))
-    );
+    return result[0].count > 0;
 }
 
 /** What one playlist holds, by type (T19d, the « Catalogue » box of Comptes). */
@@ -233,32 +184,34 @@ export interface ContentCountByType {
 }
 
 /**
- * Counts a playlist's channels, films and series, each category's straight
- * from the `(category_id, type, xtream_id)` index: one grouped query put the
- * whole catalogue (155 000 rows) through a temporary table, and held the
- * database four times as long. A type it lacks counts 0. Hidden categories
+ * Counts a playlist's channels, films and series in one grouped query (the
+ * playlist and category indexes); a type it lacks counts 0. Hidden categories
  * count too: it is the account's whole catalogue, as the provider gave it.
  */
 export async function countContentByType(
     db: AppDatabase,
     playlistId: string
 ): Promise<ContentCountByType> {
-    const inCategory = (type: keyof ContentCountByType) =>
-        sql`(SELECT count(*) FROM content c WHERE c.category_id = k.id AND c.type = ${type})`;
-    const [counts] = (await db.all(sql`
-        SELECT
-            sum(${inCategory('live')}) AS live,
-            sum(${inCategory('movie')}) AS movie,
-            sum(${inCategory('series')}) AS series
-        FROM categories k
-        WHERE k.playlist_id = ${playlistId}
-    `)) as Record<keyof ContentCountByType, number | null>[];
-    // No category at all: the sums are null.
-    return {
-        live: Number(counts?.live ?? 0),
-        movie: Number(counts?.movie ?? 0),
-        series: Number(counts?.series ?? 0),
-    };
+    const rows = await db
+        .select({ type: schema.content.type, count: sql<number>`count(*)` })
+        .from(schema.content)
+        .innerJoin(
+            schema.categories,
+            eq(schema.content.categoryId, schema.categories.id)
+        )
+        .where(eq(schema.categories.playlistId, playlistId))
+        .groupBy(schema.content.type);
+    const counts: ContentCountByType = { live: 0, movie: 0, series: 0 };
+    for (const row of rows) {
+        if (
+            row.type === 'live' ||
+            row.type === 'movie' ||
+            row.type === 'series'
+        ) {
+            counts[row.type] = Number(row.count);
+        }
+    }
+    return counts;
 }
 
 export async function getContent(
@@ -531,12 +484,7 @@ export async function saveContent(
             )
         );
 
-    // Titles kept for him alone are not an import: the rest is written
-    // around them, their ids — and his history with them — unchanged.
-    if (
-        (existingContent[0]?.count ?? 0) > 0 &&
-        (await hasCatalogTitles(db, playlistId, type))
-    ) {
+    if ((existingContent[0]?.count ?? 0) > 0) {
         return { success: true, count: existingContent[0].count };
     }
 
@@ -644,24 +592,18 @@ export async function clearXtreamImportCache(
         db,
         inArray(schema.categories.id, categoryIds)
     );
-    // Journaled, his history comes back with the next catalog: this one goes
-    // whole. After a changed address, a title left here would be the former
-    // provider's, under a number the new one gives to another.
-    const keepWatched = !isHistoryJournaled(db, playlistId, type);
-    const deleteRows = () =>
-        deleteXtreamCacheRows(db, contentRowCounts, categoryIds, keepWatched);
 
     return capturePhase
         ? capturePhase.captureAsync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_XTREAM_CACHE_CLEAR_WRITE_TRANSACTIONS,
-              deleteRows,
+              () => deleteXtreamCacheRows(db, contentRowCounts, categoryIds),
               () => ({
                   itemCount:
                       sumCategoryRowCounts(contentRowCounts) +
                       categoryIds.length,
               })
           )
-        : deleteRows();
+        : deleteXtreamCacheRows(db, contentRowCounts, categoryIds);
 }
 
 export async function searchContent(
@@ -693,13 +635,7 @@ export async function searchContent(
         filterConditions.push(frenchOnly);
     }
 
-    const typed = buildContentTitleSearchConditions(searchTerm, 'fts');
-    const selectCandidates = (
-        titleConditions: ReturnType<
-            typeof buildContentTitleSearchConditions
-        >['conditions'],
-        limit: number
-    ) =>
+    const selectCandidates = (arm: 'fts' | 'like') =>
         db
             .select(selectContentFields())
             .from(schema.content)
@@ -710,54 +646,21 @@ export async function searchContent(
             .where(
                 and(
                     ...sourceConditions,
-                    ...titleConditions,
+                    ...buildContentTitleSearchConditions(searchTerm, arm),
                     ...filterConditions
                 )
             )
-            .limit(limit);
-    // The trigram FTS reaches a short first word behind a language label; a
-    // database without that table gets the same search with LIKE patterns. A
-    // term without such a word builds the same query on both arms.
-    // R3-accents-noel (window 1's measure, 30 Nov 2026): the titles written
-    // as typed come first — this query is the search of before the accents —,
-    // then those found only without their accents, in the places left. One
-    // unordered query for both let SQLite fill all 50 places of « noel » with
-    // « Noël » and drop its 26 « Noel ».
+            .limit(200);
+    // The trigram FTS reaches a short first word behind a language label and
+    // the longer words without their accents; a database without that table
+    // gets the same search with LIKE patterns. A term with neither builds the
+    // same query on both arms.
     const selectOwnNames = async () => {
-        let asTyped;
         try {
-            asTyped = await selectCandidates(
-                typed.conditions,
-                SEARCH_CANDIDATE_LIMIT
-            );
+            return await selectCandidates('fts');
         } catch {
-            return selectCandidates(
-                buildContentTitleSearchConditions(searchTerm, 'like')
-                    .conditions,
-                SEARCH_CANDIDATE_LIMIT
-            );
+            return selectCandidates('like');
         }
-        if (!typed.foldsAccents || asTyped.length >= SEARCH_CANDIDATE_LIMIT) {
-            return asTyped;
-        }
-        // The index matches the typed spellings too: ask for as many more as
-        // were found already, and keep each title once. Without the index
-        // (the typed query never read it), the typed titles alone.
-        let folded;
-        try {
-            folded = await selectCandidates(
-                buildContentTitleSearchConditions(searchTerm, 'fts', 'folded')
-                    .conditions,
-                SEARCH_CANDIDATE_LIMIT + asTyped.length
-            );
-        } catch {
-            return asTyped;
-        }
-        const seen = new Set(asTyped.map((item) => item.id));
-        return [
-            ...asTyped,
-            ...folded.filter((item) => !seen.has(item.id)),
-        ].slice(0, SEARCH_CANDIDATE_LIMIT);
     };
     // C144 a: the titles TMDB names in French are found by that name too, read
     // from the worker's memory within the query's phase.

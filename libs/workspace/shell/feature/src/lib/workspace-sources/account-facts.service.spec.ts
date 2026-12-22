@@ -80,12 +80,8 @@ describe('AccountFactsService (T19 Comptes)', () => {
         );
         const account = xtream('salon', { userAgent: '  VLC  ' });
         expect(service.factsOf(account)).toBe(CHECKING_FACTS);
-        expect(service.readAt(account)).toBeNull();
         await service.read([account, M3U], { nowMs: NOW });
         expect(getAccountInfo).toHaveBeenCalledTimes(1);
-        // 4-19: when it was read, for this address and these credentials.
-        expect(service.readAt(account)).toBe(NOW);
-        expect(service.readAt({ ...account, password: 'new' })).toBeNull();
         // A read the screen makes on its own is silent: a server that does
         // not answer is said on the card, never in a toast — that toast
         // chased « Success! The playlist was successfully updated. » away
@@ -193,7 +189,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
         });
     });
 
-    it('reads an account again only after 30 s, its last answer kept meanwhile, at once when asked fresh, never twice at the same time', async () => {
+    it('reads an account again only after 30 s, at once when asked fresh, never twice at the same time', async () => {
         let release: (value: unknown) => void = () => undefined;
         getAccountInfo.mockReturnValueOnce(
             new Promise((resolve) => (release = resolve))
@@ -210,11 +206,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
             nowMs: NOW + ACCOUNT_FACTS_TTL_MS - 1,
         });
         expect(getAccountInfo).toHaveBeenCalledTimes(1);
-        const again = service.read([account], {
-            nowMs: NOW + ACCOUNT_FACTS_TTL_MS,
-        });
-        expect(service.factsOf(account).reach).toBe('ok');
-        await again;
+        await service.read([account], { nowMs: NOW + ACCOUNT_FACTS_TTL_MS });
         expect(getAccountInfo).toHaveBeenCalledTimes(2);
         await service.read([account], { fresh: true });
         expect(getAccountInfo).toHaveBeenCalledTimes(3);

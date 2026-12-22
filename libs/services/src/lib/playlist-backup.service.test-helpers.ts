@@ -141,6 +141,7 @@ export function createPlaylistBackupService(
             getAllPlaybackPositionsOrThrow: jest.fn().mockResolvedValue([]),
             replaceAllPlaybackPositions: jest.fn().mockResolvedValue(undefined),
             getAllPlaybackPositions: jest.fn().mockResolvedValue([]),
+            clearAllPlaybackPositions: jest.fn().mockResolvedValue(undefined),
             savePlaybackPosition: jest.fn().mockResolvedValue(undefined),
         },
         vodSourcePinService: {
@@ -373,6 +374,9 @@ export function createStatefulBackupCollaborators(
             },
             getAllPlaybackPositions: async () =>
                 state.playbackPositions.map((item) => ({ ...item })),
+            clearAllPlaybackPositions: async () => {
+                state.playbackPositions = [];
+            },
             savePlaybackPosition: async (
                 _playlistId: string,
                 position: PlaybackPositionData

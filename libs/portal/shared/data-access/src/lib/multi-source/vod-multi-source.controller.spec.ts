@@ -19,10 +19,7 @@ function source(
 
 function controllerWith(...ids: string[]) {
     const controller = new VodMultiSourceController();
-    controller.setSources(
-        ids.map((id) => source(id)),
-        'title-year'
-    );
+    controller.setSources(ids.map((id) => source(id)), 'title-year');
     return controller;
 }
 
@@ -32,6 +29,7 @@ describe('VodMultiSourceController', () => {
             const controller = controllerWith('a');
             controller.setActiveSource('a');
 
+            expect(controller.hasAlternatives()).toBe(false);
             expect(controller.alternativeCount()).toBe(0);
         });
 
@@ -78,6 +76,7 @@ describe('VodMultiSourceController', () => {
             // Three sources, three visits, then an honest dead end.
             expect(visited).toEqual(['a', 'b', 'c']);
             expect(controller.pickFailoverTarget()).toBeNull();
+            expect(controller.isExhausted()).toBe(true);
         });
 
         it('stays exhausted even if the user returns to an earlier source', () => {
@@ -90,29 +89,30 @@ describe('VodMultiSourceController', () => {
             expect(controller.pickFailoverTarget()).toBeNull();
         });
 
-        describe('selection is not an attempt', () => {
-            it('keeps the route source available after discovery selects it', () => {
-                // Discovery marks the route's row active the moment the page
-                // opens. Spending its turn there means a failure on some other
-                // source skips a healthy fallback.
-                const controller = controllerWith('a', 'b');
-                controller.setActiveSource('a');
+    describe('selection is not an attempt', () => {
+        it('keeps the route source available after discovery selects it', () => {
+            // Discovery marks the route's row active the moment the page
+            // opens. Spending its turn there means a failure on some other
+            // source skips a healthy fallback.
+            const controller = controllerWith('a', 'b');
+            controller.setActiveSource('a');
 
-                controller.markPlaying('b');
+            controller.markPlaying('b');
 
-                expect(controller.pickFailoverTarget()?.id).toBe('a');
-            });
-
-            it('still exhausts once every source has actually played', () => {
-                const controller = controllerWith('a', 'b');
-                controller.setActiveSource('a');
-
-                controller.markPlaying('b');
-                controller.markPlaying('a');
-
-                expect(controller.pickFailoverTarget()).toBeNull();
-            });
+            expect(controller.pickFailoverTarget()?.id).toBe('a');
+            expect(controller.isExhausted()).toBe(false);
         });
+
+        it('still exhausts once every source has actually played', () => {
+            const controller = controllerWith('a', 'b');
+            controller.setActiveSource('a');
+
+            controller.markPlaying('b');
+            controller.markPlaying('a');
+
+            expect(controller.isExhausted()).toBe(true);
+        });
+    });
     });
 
     describe('failover ranking', () => {
@@ -205,7 +205,14 @@ describe('VodMultiSourceController', () => {
     });
 
     describe('resume position', () => {
-        it('carries the last reported position, ignoring nonsensical ones rather than losing it', () => {
+        it('carries the last reported position', () => {
+            const controller = controllerWith('a');
+            controller.setResumeSeconds(2538);
+
+            expect(controller.getResumeSeconds()).toBe(2538);
+        });
+
+        it('ignores nonsensical positions rather than losing the good one', () => {
             const controller = controllerWith('a');
             controller.setResumeSeconds(2538);
 

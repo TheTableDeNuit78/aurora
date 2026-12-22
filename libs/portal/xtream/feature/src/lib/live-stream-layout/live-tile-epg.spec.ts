@@ -70,7 +70,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
     let offset: ReturnType<typeof signal<number>>;
     let playlist: ReturnType<typeof signal<object | null>>;
     let sourceChanged: Subject<void>;
-    let sourceImported: Subject<string>;
     let now: number;
 
     function create(supportsProviderEpg = true) {
@@ -101,10 +100,7 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
                 },
                 {
                     provide: EpgSourceSettingsService,
-                    useValue: {
-                        changed$: sourceChanged,
-                        imported$: sourceImported,
-                    },
+                    useValue: { changed$: sourceChanged },
                 },
             ],
         });
@@ -143,7 +139,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
             password: 'secret',
         });
         sourceChanged = new Subject();
-        sourceImported = new Subject();
     });
 
     afterEach(() => jest.restoreAllMocks());
@@ -212,26 +207,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         offset.set(-60); // the provider's 21:10
         TestBed.tick();
         expect(titles(epg)).toEqual({ '101': 'Le Film' });
-    });
-
-    it('asks again for the tiles still empty when a source’s programmes are in, the others kept', () => {
-        cache.set(101, [JOURNAL]);
-        cache.set(102, []);
-        const { epg } = create();
-        epg.onVisible([tile(101), tile(102)]);
-        expect(queue.enqueue).not.toHaveBeenCalled();
-
-        // The queue drops its empty answers first (its own spec).
-        cache.delete(102);
-        sourceImported.next('https://example.com/guide.xml');
-
-        expect(titles(epg)).toEqual({ '101': 'Le Journal' });
-        expect(queue.enqueue).toHaveBeenCalledTimes(1);
-        expect(
-            queue.enqueue.mock.calls[0][0].map(
-                (entry: { streamId: number }) => entry.streamId
-            )
-        ).toEqual([102]);
     });
 
     it('empties the tiles on another guide source or another account', () => {

@@ -61,19 +61,7 @@ describe('XtreamDailyRefreshService — what waits (C219 b, R5-historique)', () 
     let categories: { id: number; xtream_id: number; hidden: boolean }[];
     const host = window as unknown as { electron?: unknown };
     const original = host.electron;
-    /** The database calls the service makes, each one named (no index signature). */
-    let db: Record<
-        | 'getAllXtreamCategories'
-        | 'getRecentItemsOrThrow'
-        | 'getXtreamImportStatus'
-        | 'hasXtreamContent'
-        | 'readAppState'
-        | 'restoreXtreamUserData'
-        | 'setAppState'
-        | 'updateCategoryVisibility'
-        | 'updateXtreamPlaylistDetails',
-        jest.Mock
-    >;
+    let db: Record<string, jest.Mock>;
     /** The main process's update, called by the service itself. */
     let bridge: { xtreamUpdateCatalog: jest.Mock };
     let deferred: XtreamDeferredCatalogRestoreService;
@@ -177,15 +165,13 @@ describe('XtreamDailyRefreshService — what waits (C219 b, R5-historique)', () 
         expect(result).toEqual(
             expect.objectContaining({ status: 'done', changed: true })
         );
-        // C184: titles were added, so the native journal is read once — a
-        // delete stopped midway may have left history waiting there.
-        expect(db.readAppState.mock.calls).toEqual([[journalKey]]);
         for (const name of [
+            'readAppState',
             'setAppState',
             'restoreXtreamUserData',
             'getAllXtreamCategories',
             'updateCategoryVisibility',
-        ] as const)
+        ])
             expect(db[name]).not.toHaveBeenCalled();
         expect(warn).not.toHaveBeenCalled();
     });
@@ -200,6 +186,8 @@ describe('XtreamDailyRefreshService — what waits (C219 b, R5-historique)', () 
             present = [7];
             return movies({ added: 1 });
         });
+        const told = jest.fn();
+        service.observeUpdates(told);
 
         const result = await service.updateAccount(account);
 
@@ -216,7 +204,9 @@ describe('XtreamDailyRefreshService — what waits (C219 b, R5-historique)', () 
         expect(result).toEqual(
             expect.objectContaining({ status: 'done', changed: true })
         );
-        expect(service.changed()?.playlistId).toBe('p');
+        expect(told).toHaveBeenCalledWith(
+            expect.objectContaining({ playlistId: 'p', changed: true })
+        );
         // Written before the day: a failure here would have kept the day open.
         expect(
             db.restoreXtreamUserData.mock.invocationCallOrder[0]
@@ -258,52 +248,6 @@ describe('XtreamDailyRefreshService — what waits (C219 b, R5-historique)', () 
         expect(deferred.getSnapshot('p').state.recentlyViewed).toEqual([]);
         expect(values.has(journalKey)).toBe(false);
         expect(warn).not.toHaveBeenCalled();
-    });
-
-    it('replays the history a stopped delete left in the journal as soon as its titles come back (C184)', async () => {
-        // The delete kept 9's history in the journal before the content
-        // went, then was stopped: the account stays, and nothing waits in
-        // the waiting record.
-        values.set(
-            journalKey,
-            JSON.stringify({
-                version: 1,
-                contentTypes: ['live', 'movie', 'series'],
-                recentlyViewed: [watched(9)],
-            })
-        );
-        bridge.xtreamUpdateCatalog.mockImplementation(async () => {
-            present = [9];
-            return movies({ added: 1 });
-        });
-
-        const result = await service.updateAccount(account);
-
-        expect(db.restoreXtreamUserData).toHaveBeenCalledWith('p', [], []);
-        expect(values.has(journalKey)).toBe(false);
-        expect(deferred.getSnapshot('p').state.recentlyViewed).toEqual([]);
-        expect(result).toEqual(
-            expect.objectContaining({ status: 'done', changed: true })
-        );
-        expect(warn).not.toHaveBeenCalled();
-    });
-
-    it('an update that adds nothing never reads the journal', async () => {
-        values.set(
-            journalKey,
-            JSON.stringify({
-                version: 1,
-                contentTypes: ['movie'],
-                recentlyViewed: [watched(9)],
-            })
-        );
-        bridge.xtreamUpdateCatalog.mockResolvedValue(movies({ updated: 3 }));
-
-        await service.updateAccount(account);
-
-        expect(db.readAppState).not.toHaveBeenCalled();
-        expect(db.restoreXtreamUserData).not.toHaveBeenCalled();
-        expect(values.has(journalKey)).toBe(true);
     });
 
     it('hides a waiting hidden category the update brought back, never one the catalog already owned', async () => {

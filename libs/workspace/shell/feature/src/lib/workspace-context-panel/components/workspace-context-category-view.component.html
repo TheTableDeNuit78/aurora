@@ -140,19 +140,18 @@
             }
         </span>
         <!-- The showcase's old column shows the names alone: its
-             counts stay for screen readers. The phone's category page
-             shows them (T-CATEGORIES). -->
+             counts stay for screen readers. -->
         @if (showCounts()) {
             @if (countDisplayMode() === 'loading') {
                 <div
                     class="item-count item-count--loading"
-                    [class.visually-hidden]="showcase() && !phone()"
+                    [class.visually-hidden]="showcase()"
                     aria-hidden="true"
                 ></div>
             } @else if (hasItemCount(item)) {
                 <div
                     class="item-count app-count-badge"
-                    [class.visually-hidden]="showcase() && !phone()"
+                    [class.visually-hidden]="showcase()"
                 >
                     {{ getItemCount(item) }}
                 </div>
@@ -160,7 +159,7 @@
         } @else if ($any(item).count !== undefined) {
             <div
                 class="item-count app-count-badge"
-                [class.visually-hidden]="showcase() && !phone()"
+                [class.visually-hidden]="showcase()"
             >
                 {{ $any(item).count }}
             </div>
