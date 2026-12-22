@@ -221,7 +221,9 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         margin-left: 7px;
         border-radius: 999px;
         background: var(--app-live-color, #ff5d67);
-        animation: channel-tile-pulse 1.6s ease-in-out infinite;
+        // Three beats, then it stays lit: a dot that beats without end
+        // keeps the whole screen drawing while nothing happens.
+        animation: channel-tile-pulse 1.6s ease-in-out 3;
     }
 
     .channel-tile-bar {

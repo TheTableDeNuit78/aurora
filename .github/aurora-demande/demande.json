@@ -1,44 +1,37 @@
 {
- "source": "58763372639eaf43425a2a279433a9cfa87707ad",
- "lots": [
-  "commit",
-  "coches-0050.json"
- ],
- "base": "5b14db3ed0974d1c2c32ca53b0a7e738c3a84f7d",
- "copie": null,
+ "source": "fcd7ff61b579619b23c03f451ad8e69d0d04c895",
+ "lots": [],
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "film-coupe-ecran-plein",
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le film coupé repart alors que la place est prise",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-    "de": 407,
-    "a": 421
-   }
-  }
- ],
- "petits": {
-  "verts": [
-   "apps/web-backend/src/app/storage/aurora-cuts-router.spec.ts",
-   "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts",
-   "apps/web/src/app/services/aurora-playing-report.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/shared/database/src/lib/playback-cuts-file.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-  ],
-  "fausses": [],
-  "formes": []
- }
+ "fausses": []
 }
