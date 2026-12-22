@@ -108,6 +108,17 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
         expect(names(fr)).toEqual(names(en));
     });
 
+    // 3R-RECOMMENCER-PAS-A-ZERO-F1 (Hugo, 22 Dec 2026 at 09:31: « Et me dit
+    // recommencer à X heures alors que il doit recommencer à 0 »): the player
+    // writes « <RESUMED_AT> 1:23:45 <RESTART_FROM_START> » in one line; each
+    // part names its own second, or the button reads as going to the first.
+    it('says in the resume bandeau where the film resumes and that starting over is 0:00', () => {
+        expect(at(fr, 'EMBEDDED_MPV.PLAYER.RESUMED_AT')).toBe('Tu reprends à');
+        expect(at(fr, 'EMBEDDED_MPV.PLAYER.RESTART_FROM_START')).toBe(
+            'Recommencer à 0:00'
+        );
+    });
+
     it('names MPV or VLC in no stream-format help (3R-LECTEURS-TEXTES-MPV-RESTANTS-F4)', () => {
         for (const texts of [fr, en]) {
             const help = at(texts, 'SETTINGS.STREAM_FORMAT_DESCRIPTION');

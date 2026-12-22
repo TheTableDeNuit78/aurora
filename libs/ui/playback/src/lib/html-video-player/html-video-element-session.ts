@@ -142,9 +142,18 @@ export class HtmlVideoElementSession {
         this.config.emitPlaybackStarted?.();
     };
 
+    /**
+     * 3R-RECOMMENCER-PAS-A-ZERO-F1: a jump is told as it is asked, as the
+     * relay's is. The element says its new second once a picture is there:
+     * « Recommencer » pressed while the provider refuses the connection
+     * left 1 h X as the last place known, where « Réessayer » and the next
+     * opening then went back. The resume's own seek comes before the film
+     * plays, and is not one: told, a film that cannot reach it would lose it.
+     */
     private readonly handleSeeking = (): void => {
         this.jumping = true;
         this.startStallCount();
+        if (this.played) this.reportJump();
     };
 
     /**
@@ -316,6 +325,10 @@ export class HtmlVideoElementSession {
     announceJump(): void {
         if (!this.attached) return;
         this.jumping = true;
+        this.reportJump();
+    }
+
+    private reportJump(): void {
         const report = this.timeReport(false);
         if (!(report.duration > 0 && Number.isFinite(report.duration))) return;
         this.config.emitTimeUpdate(report);

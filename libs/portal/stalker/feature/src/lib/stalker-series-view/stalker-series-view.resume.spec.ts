@@ -186,39 +186,52 @@ describe('StalkerSeriesViewComponent dashboard resume handoff', () => {
 
     afterEach(() => fixture.destroy());
 
-    it('plays an episode from the beginning despite its saved offset', async () => {
-        getSeriesPlaybackPositions.mockImplementation(async () => [
-            {
-                playlistId: 'stalker-1',
-                contentXtreamId: trackingIdOf('1', 2),
-                contentType: 'episode',
-                seriesXtreamId: 30001,
-                seasonNumber: 1,
-                episodeNumber: 2,
-                positionSeconds: 300,
-                durationSeconds: 1800,
-            } satisfies PlaybackPositionData,
-        ]);
-        await stabilize();
-        const episode = fixture.componentInstance
-            .mappedSeasons()
-            ?.['1']?.find((item) => Number(item.episode_num) === 2);
-        expect(episode).toBeDefined();
+    // 3R-RECOMMENCER-PAS-A-ZERO-F1: a watched episode clicked again starts
+    // at 0 too, not at its end.
+    it.each([
+        ['asked from the beginning, despite its saved offset', 300, true],
+        ['watched to its end, clicked again', 1790, false],
+    ])(
+        'plays an episode from 0: %s',
+        async (_case, positionSeconds, restart) => {
+            getSeriesPlaybackPositions.mockImplementation(async () => [
+                {
+                    playlistId: 'stalker-1',
+                    contentXtreamId: trackingIdOf('1', 2),
+                    contentType: 'episode',
+                    seriesXtreamId: 30001,
+                    seasonNumber: 1,
+                    episodeNumber: 2,
+                    positionSeconds,
+                    durationSeconds: 1800,
+                } satisfies PlaybackPositionData,
+            ]);
+            await settle();
+            const episode = fixture.componentInstance
+                .mappedSeasons()
+                ?.['1']?.find((item) => Number(item.episode_num) === 2);
+            expect(episode).toBeDefined();
 
-        fixture.componentInstance.onEpisodeRestartRequested(
-            episode as XtreamSerieEpisode
-        );
-        await settle();
+            if (restart)
+                fixture.componentInstance.onEpisodeRestartRequested(
+                    episode as XtreamSerieEpisode
+                );
+            else
+                fixture.componentInstance.onEpisodeClicked(
+                    episode as XtreamSerieEpisode
+                );
+            await settle();
 
-        expect(resolveVodPlayback).toHaveBeenCalledWith(
-            '/media/file_30001.mpg',
-            'Regular Series',
-            'poster.jpg',
-            2,
-            trackingIdOf('1', 2),
-            0
-        );
-    });
+            expect(resolveVodPlayback).toHaveBeenCalledWith(
+                '/media/file_30001.mpg',
+                'Regular Series',
+                'poster.jpg',
+                2,
+                trackingIdOf('1', 2),
+                0
+            );
+        }
+    );
 
     it('resumes the handoff episode at its saved offset once the series positions are read', async () => {
         // Position saved under the episode's own tracking id — resolved
