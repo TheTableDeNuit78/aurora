@@ -721,7 +721,7 @@
                     (favoriteToggled)="showcase.favorites?.toggle($event)"
                     (cardMenuRequested)="cardMenu.open($event)"
                     [seenHintKey]="
-                        cardActions?.supported() && !phone()
+                        cardActions?.supported()
                             ? 'WORKSPACE.SEEN_BADGE.HINT_MENU'
                             : 'WORKSPACE.SEEN_BADGE.HINT'
                     "

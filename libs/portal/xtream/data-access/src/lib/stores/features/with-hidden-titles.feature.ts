@@ -58,22 +58,6 @@ type HiddenListStore = {
     readonly hiddenTitleKeys?: Signal<HiddenTitleKeys>;
 };
 
-/** Each row's folded name, worked out once: rows are kept objects. */
-const hiddenKeys = new WeakMap<XtreamSelectionItem, string>();
-
-/**
- * One title hidden, and each sort, category or letter folded the name of
- * every title of the account again (5-FILMS-F3).
- */
-const hiddenKeyOf = (item: XtreamSelectionItem): string => {
-    let key = hiddenKeys.get(item);
-    if (key === undefined) {
-        key = hiddenTitleKey(hiddenTitleNameOf(item));
-        hiddenKeys.set(item, key);
-    }
-    return key;
-};
-
 /** The list shown without the titles hidden by hand on its screen. */
 export function withoutHiddenTitles(
     store: HiddenListStore,
@@ -85,7 +69,9 @@ export function withoutHiddenTitles(
             ? store.hiddenTitleKeys?.()[type]
             : undefined;
     return keys?.size
-        ? items.filter((item) => !keys.has(hiddenKeyOf(item)))
+        ? items.filter(
+              (item) => !keys.has(hiddenTitleKey(hiddenTitleNameOf(item)))
+          )
         : items;
 }
 

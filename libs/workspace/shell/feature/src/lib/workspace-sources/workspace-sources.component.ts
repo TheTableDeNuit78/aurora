@@ -65,6 +65,7 @@ import {
     WorkspacePlaylistType,
 } from '@iptvnator/workspace/shell/util';
 import { AccountFactsService } from './account-facts.service';
+import { CatalogueCountsMemory } from './catalogue-counts-memory';
 import { keepPosterAccountActive } from './poster-account-activation';
 import { keepPcCatalogueCounted, pcCatalogueUrl } from './pc-catalogue-counts';
 import { isAccount, showsAccountPoster } from './account-poster';
@@ -255,12 +256,14 @@ export class WorkspaceSourcesComponent {
         readonly id: string;
         readonly counts: AccountCatalogue | 'unknown';
     } | null>(null);
+    private readonly lastCounts = inject(CatalogueCountsMemory);
     /**
-     * T19d: the open account's catalogue, counted in the app's database; « … »
-     * while it counts. On the phone, an Xtream account's comes from the PC's
-     * server (T-TEL-COMPTES-CATALOGUE, `pc-catalogue-counts.ts`). Where
-     * nothing is stored to count (a plain web page, a Stalker portal, which
-     * IPTVnator reads on demand): `unknown`, « — ».
+     * T19d: the open account's catalogue, counted in the app's database; its
+     * last count while it counts again, « … » the first time. On the phone, an
+     * Xtream account's comes from the PC's server (T-TEL-COMPTES-CATALOGUE,
+     * `pc-catalogue-counts.ts`). Where nothing is stored to count (a plain web
+     * page, a Stalker portal, which IPTVnator reads on demand): `unknown`,
+     * « — ».
      */
     readonly openCatalogue = computed<AccountCatalogue | 'unknown' | null>(
         () => {
@@ -269,7 +272,9 @@ export class WorkspaceSourcesComponent {
             if (!this.canPrepareOpen() && !pcCatalogueUrl(open))
                 return 'unknown';
             const counted = this.counted();
-            return counted?.id === open._id ? counted.counts : null;
+            return counted?.id === open._id
+                ? counted.counts
+                : this.lastCounts.of(open._id);
         }
     );
 
@@ -299,6 +304,7 @@ export class WorkspaceSourcesComponent {
         );
         // On the phone, the PC's server gives the catalogue's counts.
         keepPcCatalogueCounted(this, this.counted, this.injector);
+        effect(() => this.lastCounts.keep(this.counted()));
 
         // The catalogue counted for each account opened, and again once a
         // Préparer (or an import) lets it go; an answer for an account left

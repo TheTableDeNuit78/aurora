@@ -43,9 +43,7 @@ describe('stalker-link-semantics', () => {
         it.each(['use_http_tmp_link', 'use_load_balancing'] as const)(
             'is true when %s is set',
             (flag) => {
-                expect(requiresStalkerTemporaryLink({ [flag]: '1' })).toBe(
-                    true
-                );
+                expect(requiresStalkerTemporaryLink({ [flag]: '1' })).toBe(true);
             }
         );
     });
@@ -189,20 +187,17 @@ describe('stalker-link-semantics', () => {
             ).toMatch(/cdn\.example\/live\/42\.m3u8$/);
         });
 
-        it.each([['http:///ch/1234_'], ['ffrt3 https:///ch/1234_']])(
-            'defers to create_link for the authority-less url %p',
-            (cmd) => {
-                // `new URL('http:///ch/1')` reports the host as `ch` — a malformed
-                // command would otherwise reach the player as a nonsense address
-                // rather than going to the portal to be resolved.
-                expect(
-                    resolveStalkerStaticPlaybackUrl(
-                        { use_http_tmp_link: '0' },
-                        cmd
-                    )
-                ).toBeNull();
-            }
-        );
+        it.each([
+            ['http:///ch/1234_'],
+            ['ffrt3 https:///ch/1234_'],
+        ])('defers to create_link for the authority-less url %p', (cmd) => {
+            // `new URL('http:///ch/1')` reports the host as `ch` — a malformed
+            // command would otherwise reach the player as a nonsense address
+            // rather than going to the portal to be resolved.
+            expect(
+                resolveStalkerStaticPlaybackUrl({ use_http_tmp_link: '0' }, cmd)
+            ).toBeNull();
+        });
 
         it('keeps a routable IPv6 host', () => {
             // 2001:db8::1 is documentation space, but it is routable as far as
@@ -261,6 +256,15 @@ describe('stalker-link-semantics', () => {
                     'http://127.0.0.1.cdn.example/live/42.m3u8'
                 )
             ).toBe('http://127.0.0.1.cdn.example/live/42.m3u8');
+        });
+
+        it('keeps a non-loopback host that merely looks local', () => {
+            expect(
+                resolveStalkerStaticPlaybackUrl(
+                    { use_http_tmp_link: '0' },
+                    'http://localhost.cdn.example/live/42.m3u8'
+                )
+            ).toBe('http://localhost.cdn.example/live/42.m3u8');
         });
     });
 });

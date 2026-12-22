@@ -326,7 +326,7 @@ describe('AuroraLoadingScreenComponent', () => {
         );
     });
 
-    it('offers to stop the sync only while it can be stopped, then says it is stopping', () => {
+    it('offers to stop the sync only while it can be stopped', () => {
         render();
         expect(el('.aurora-loading__cancel')).toBeNull();
 
@@ -336,18 +336,6 @@ describe('AuroraLoadingScreenComponent', () => {
         expect(cancel.textContent?.trim()).toBe('Arrêter la synchronisation');
         cancel.click();
         expect(service.cancelXtreamImport).toHaveBeenCalledTimes(1);
-
-        // The service's two answers to that click: no session to stop any
-        // more, and one stopping (5-LANCEMENT-ARRET-DIT-AU-CLIC-F4: the row
-        // went away without a word).
-        service.canCancelXtreamImport.set(false);
-        service.isCancellingXtreamImport.set(true);
-        fixture.detectChanges();
-        const stopping = el('.aurora-loading__cancel') as HTMLButtonElement;
-        expect(stopping?.textContent?.trim()).toBe(
-            'Arrêt de la synchronisation…'
-        );
-        expect(stopping?.disabled).toBe(true);
 
         service.isAuroraLoadingReady.set(true);
         fixture.detectChanges();

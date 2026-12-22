@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts
+index 96b0510..d167212 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts
+@@ -64,7 +64,7 @@ export function relayStreamUrl(
+  */
+ async function isKept(url: string): Promise<boolean> {
+     try {
+-        const answer = await globalThis.fetch?.(url, { method: 'HEAD' });
++        const answer = await globalThis.fetch?.(url, { method: 'HEAD', mode: 'no-cors' });
+         return answer?.status === 204;
+     } catch {
+         return false;

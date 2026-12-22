@@ -275,24 +275,17 @@ describe('listAudioRelayTracks (C416 A)', () => {
         [
             'two read: both, a copy of the listing',
             [FRE, { index: 2, language: 'eng', title: 'SDH' }],
-            {},
         ],
-        ['the listing read none: an empty list, ⚙ says there are none', [], {}],
-        [
-            'only picture ones (3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4): ⚙ says so',
-            [],
-            { pictureSubtitlesOnly: true },
-        ],
+        ['the listing read none: an empty list, ⚙ says there are none', []],
     ])(
         "3R-TEL-SOUS-TITRES-EMBLEE-F5: names the film's text subtitles by the same reading — %s",
-        async (_label, subtitles, pictures) => {
+        async (_label, subtitles) => {
             const relay = fakeRelay();
             relay.inspectDetails.mockResolvedValue({
                 verdict: 'relay',
                 durationSeconds: null,
                 audioTracks: [FRE_SOUND],
                 subtitles,
-                ...pictures,
             });
 
             const answer = await listAudioRelayTracks(
@@ -300,10 +293,9 @@ describe('listAudioRelayTracks (C416 A)', () => {
                 asServer(relay)
             );
 
-            expect(answer).toStrictEqual({
+            expect(answer).toEqual({
                 audioTracks: [FRE_SOUND],
                 subtitleTracks: subtitles,
-                ...pictures,
             });
             expect(answer?.subtitleTracks).not.toBe(subtitles);
             expect(relay.inspectDetails).toHaveBeenCalledTimes(1);
@@ -351,29 +343,6 @@ describe('listAudioRelayTracks (C416 A)', () => {
         expect(
             (result as { subtitleTracks?: unknown }).subtitleTracks
         ).not.toBe(read);
-
-        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: told to the page and to
-        // the relay, whose every read says it to the player.
-        relay.inspectDetails.mockResolvedValue({
-            verdict: 'relay',
-            durationSeconds: null,
-            subtitles: [],
-            pictureSubtitlesOnly: true,
-        });
-        await expect(
-            openAudioRelay(
-                { url: 'http://10.0.0.2/movie.mkv' },
-                -1,
-                asServer(relay)
-            )
-        ).resolves.toMatchObject({
-            subtitleTracks: [],
-            pictureSubtitlesOnly: true,
-        });
-        expect(relay.open).toHaveBeenLastCalledWith(expect.anything(), -1, {
-            subtitleTracks: [],
-            pictureSubtitlesOnly: true,
-        });
     });
 
     it('is null when the film could not be read: the phone asks again later', async () => {
@@ -452,11 +421,12 @@ describe('registerAudioRelayEvents', () => {
         expect(event.sender.listenerCount('destroyed')).toBe(0);
     });
 
-    it("the player's relay writes every sound track and the film's subtitles (the TV's, built in cast.events, sets neither)", () => {
+    it("the player's relay writes every sound track and the film's subtitles, and keeps what it converted (the TV's, built in cast.events, sets none of them)", () => {
         const deps = (audioRelay as unknown as { deps: AudioRelayServerDeps })
             .deps;
         expect(deps.everyAudioTrack).toBe(true);
         expect(deps.filmSubtitles).toBe(true);
+        expect(deps.keepConverted).toBe(true);
     });
 
     it("3R-SAUT-BLOQUE-RELAIS-F4: the player's relay asks the source's server, for real", async () => {

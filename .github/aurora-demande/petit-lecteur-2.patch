@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
+index 4e3bed8..361fa31 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
+@@ -180,7 +180,6 @@ export class MiniDesktopPlace {
+     private letGo(): void {
+         this.aimSignal.set(null);
+         this.gestureSignal.set(null);
+-        this.heldArea = null;
+     }
+ 
+     private set(box: MiniDesktopBox): void {

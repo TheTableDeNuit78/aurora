@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+index 392d2fe..7fc55b4 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+@@ -152,7 +152,7 @@ export class XtreamLiveChannelNavigationService {
+             prepareLiveChannelSearch(channels);
+             return channels;
+         }
+-        return searchLiveChannels(channels, term) as typeof channels;
++        return searchLiveChannels([...channels], term) as typeof channels;
+     });
+     private readonly accessibleChannels = computed(() => {
+         const categories = new Set(

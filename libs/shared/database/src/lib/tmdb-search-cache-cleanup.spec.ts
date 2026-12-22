@@ -80,7 +80,7 @@ it('drops only retired search rows across skipped, previous, pre-person, fresh a
         prePerson.exec("DROP TABLE tmdb_metadata; CREATE TABLE tmdb_metadata (id INTEGER PRIMARY KEY AUTOINCREMENT, media_type TEXT NOT NULL CHECK (media_type IN ('movie', 'tv')), lookup_key TEXT NOT NULL, language TEXT NOT NULL, tmdb_id INTEGER, payload TEXT, fetched_at TEXT DEFAULT (datetime('now'))); CREATE UNIQUE INDEX tmdb_metadata_lookup_unique ON tmdb_metadata(media_type, lookup_key, language)");
         prePerson.prepare("INSERT INTO tmdb_metadata (media_type, lookup_key, language, tmdb_id) VALUES ('tv', 'title:леика|year:2026', 'ru-RU', NULL)").run();
         hooks.runMigrations(prePerson);
-        const prePersonAfter = { ...snapshot(prePerson), check: prePerson.prepare("SELECT sql FROM sqlite_master WHERE name = 'tmdb_metadata'").get().sql.includes("'person'"), indexes: prePerson.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'tmdb_metadata' ORDER BY name").all().map((r) => r.name) };
+        const prePersonAfter = { ...snapshot(prePerson), check: prePerson.prepare("SELECT sql FROM sqlite_master WHERE name = 'tmdb_metadata'").get().sql.includes("'person'") };
         hooks.runMigrations(prePerson);
         const prePersonRepeated = snapshot(prePerson);
         // Fresh database through the real initialization path
@@ -154,11 +154,6 @@ it('drops only retired search rows across skipped, previous, pre-person, fresh a
             payloads: [],
             markers: [V2_MARKER, V3_MARKER, V4_MARKER],
             check: true,
-            // The rebuilt table gets both its indexes back.
-            indexes: [
-                'tmdb_metadata_card_titles',
-                'tmdb_metadata_lookup_unique',
-            ],
         },
         prePersonRepeated: {
             keys: [],

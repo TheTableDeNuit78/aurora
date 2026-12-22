@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+index 213c825..3d5eb45 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -155,7 +155,7 @@ export class XtreamLiveGuideService {
+     }
+ 
+     setCollapsed(collapsed: boolean): void {
+-        this.collapsed.set(collapsed);
++        setTimeout(() => this.collapsed.set(collapsed), 200);
+         persistEpgGuideDockCollapsed(collapsed);
+     }
+ 

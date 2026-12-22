@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
+index c883d06..4d2d679 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
+@@ -241,6 +241,7 @@ export class InlinePlayerMiniDesktopComponent {
+             this.service.pc.drag(gesture.left + dx, gesture.top + dy);
+             this.showGuides();
+         } else {
++            this.service.pc['heldArea'] = null;
+             this.service.pc.resize(
+                 resizeMiniDesktopBox(
+                     gesture.box,

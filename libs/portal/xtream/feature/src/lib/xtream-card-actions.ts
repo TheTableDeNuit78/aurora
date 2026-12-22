@@ -12,7 +12,6 @@ import {
 import {
     XtreamApiService,
     type XtreamCredentials,
-    XtreamKeptSheets,
     XtreamStore,
     XtreamUrlService,
     hiddenTitleNameOf,
@@ -24,13 +23,6 @@ import type { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 /** The film page's toasts: 5 s for « vu » (its toggle), 3 s for the link. */
 const WATCHED_TOAST_MS = 5000;
 const LINK_TOAST_MS = 3000;
-
-/** A film's sheet asked for as the menu opened on its card. */
-interface PreparedSheet {
-    readonly id: number;
-    readonly playlistId: string;
-    readonly details: Promise<XtreamVodDetails>;
-}
 
 /** A card's film id, as its progress and its star read it. */
 function vodIdOf(item: Record<string, unknown>): number | null {
@@ -45,8 +37,7 @@ function vodIdOf(item: Record<string, unknown>): number | null {
  * the same full-progress row, the same refresh of the cards);
  * « Copier le lien du flux » copies the URL the film's player opens
  * (`XtreamUrlService`, the provider's container when the account's rows keep
- * none — the old one wrote `.mp4` for every film), asked for as the menu
- * opens, unless the card's hover just brought it; « Télécharger » is only
+ * none — the old one wrote `.mp4` for every film); « Télécharger » is only
  * said possible here, the page opens the film's own download. Called in the
  * page's injection context, as the star is.
  */
@@ -57,7 +48,6 @@ export function createXtreamCardActions(
     const playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     const api = inject(XtreamApiService);
     const urls = inject(XtreamUrlService);
-    const kept = inject(XtreamKeptSheets);
     const downloads = inject(DownloadsService);
     const snackBar = inject(MatSnackBar);
     const translate = inject(TranslateService);
@@ -124,40 +114,17 @@ export function createXtreamCardActions(
             allowedOutputFormats: playlist.allowedOutputFormats,
         };
     };
-    /**
-     * The film's sheet: the answer its hovered card brought
-     * (5-FILMS-COPIER-LIEN-DEJA-SU-F4), else asked of the provider.
-     */
-    const detailsOf = async (
-        id: number,
-        account: XtreamCredentials
-    ): Promise<XtreamVodDetails> => {
-        const playlistId = store.currentPlaylist()?.id;
-        const known =
-            playlistId && (await kept.answerJustAhead('vod', playlistId, id));
-        return known
-            ? (JSON.parse(known) as XtreamVodDetails)
-            : api.getVodInfo(account, id);
-    };
-    /** The open menu's film: its link is ready by the click. */
-    let prepared: PreparedSheet | null = null;
-    const sheetOf = (id: number, account: XtreamCredentials) =>
-        prepared?.id === id &&
-        prepared.playlistId === store.currentPlaylist()?.id
-            ? prepared.details
-            : detailsOf(id, account);
-    const ownLinkOf = (
-        item: Record<string, unknown>,
-        account: XtreamCredentials
-    ) => urls.constructVodUrl(account, item as unknown as XtreamVodDetails);
     const linkOf = async (
         item: Record<string, unknown>,
         id: number,
         account: XtreamCredentials
     ): Promise<string> => {
-        const own = ownLinkOf(item, account);
+        const own = urls.constructVodUrl(
+            account,
+            item as unknown as XtreamVodDetails
+        );
         if (own) return own;
-        const details = await sheetOf(id, account);
+        const details = await api.getVodInfo(account, id);
         // A provider answering for another film must not give its link.
         if (Number(details?.movie_data?.stream_id) !== id) return '';
         return urls.constructVodUrl(account, details);
@@ -185,20 +152,6 @@ export function createXtreamCardActions(
                 playlistId,
                 contentXtreamId: id,
                 stillCurrent: () => store.currentPlaylist()?.id === playlistId,
-            });
-        },
-        prepareLink: (item) => {
-            prepared = null;
-            const id = vodIdOf(item);
-            const account = credentials();
-            const playlistId = store.currentPlaylist()?.id;
-            if (!supported() || id === null || !account || !playlistId) return;
-            if (ownLinkOf(item, account)) return;
-            const now = { id, playlistId, details: detailsOf(id, account) };
-            prepared = now;
-            // Failed before the click: forgotten, the click asks again.
-            void now.details.catch(() => {
-                if (prepared === now) prepared = null;
             });
         },
         copyLink: async (item) => {

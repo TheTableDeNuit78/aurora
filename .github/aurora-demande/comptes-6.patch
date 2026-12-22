@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/catalogue-counts-memory.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/catalogue-counts-memory.ts
+index c450abe..f650afb 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/catalogue-counts-memory.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/catalogue-counts-memory.ts
+@@ -17,7 +17,6 @@ export class CatalogueCountsMemory {
+ 
+     keep(counted: CountedCatalogue | null): void {
+         if (!counted) return;
+-        if (counted.counts === 'unknown') this.last.delete(counted.id);
+-        else this.last.set(counted.id, counted.counts);
++        if (counted.counts !== 'unknown') this.last.set(counted.id, counted.counts);
+     }
+ }

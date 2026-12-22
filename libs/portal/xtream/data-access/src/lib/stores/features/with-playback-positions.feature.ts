@@ -143,31 +143,6 @@ export function withPlaybackPositions() {
                 hasSeriesProgress(id: number): boolean {
                     return (store.seriesPositions().get(id)?.length ?? 0) > 0;
                 },
-                /**
-                 * A series' stored positions, for what is asked ahead of its
-                 * sheet (5-FICHES-SAISON-OUVERTE-AVANT-F4): those in memory
-                 * when they are this playlist's, else one local read — a card
-                 * of the home page may be another playlist's. A failed read
-                 * has none: the sheet's first season is asked, as before.
-                 */
-                async seriesRowsAhead(
-                    playlistId: string,
-                    seriesId: number
-                ): Promise<readonly PlaybackPositionData[]> {
-                    if (
-                        store.positionsPlaylistId() === playlistId &&
-                        store.positionsLoadState() === 'ready'
-                    )
-                        return store.seriesPositions().get(seriesId) ?? [];
-                    try {
-                        return await dataSource.getSeriesPlaybackPositions(
-                            playlistId,
-                            seriesId
-                        );
-                    } catch {
-                        return [];
-                    }
-                },
                 async savePosition(
                     playlistId: string,
                     data: PlaybackPositionData

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index e65f1ad..60c4d9a 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -835,7 +835,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+             .afterClosed()
+             .subscribe(async () => {
+                 const mappingAfter = await this.readEpgMapping(channelKey);
+-                if (mappingAfter === (await mappingBefore)) {
++                if (mappingAfter === null) {
+                     return;
+                 }
+                 // The mapping changed (saved or removed) — drop the cached

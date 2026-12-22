@@ -117,9 +117,6 @@ function setUp(
         vodCategoriesPlaylistId: () => 'p',
         vodStreams: () => [],
         vodStreamsPlaylistId: () => 'p',
-        seriesRowsAhead: jest.fn(
-            async (): Promise<readonly PlaybackPositionData[]> => []
-        ),
     };
     TestBed.configureTestingModule({
         providers: [
@@ -152,7 +149,6 @@ function setUp(
         keep,
         dataSource,
         api,
-        store,
         tmdb,
         airing,
         matches,
@@ -594,40 +590,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         prefetch.prefetch({ kind: 'series', id: 7 }, true);
         await settle();
         expect(api.getSeriesInfo).toHaveBeenCalledTimes(1);
-        expect(tmdb.getSeason).toHaveBeenCalledTimes(1);
-    });
-
-    it("asks the season a series' stored positions open its sheet on, not its first (5-FICHES-SAISON-OUVERTE-AVANT-F4)", async () => {
-        const { prefetch, kept, store, tmdb } = setUp();
-        store.seriesRowsAhead.mockResolvedValue([
-            {
-                contentXtreamId: 10,
-                contentType: 'episode',
-                positionSeconds: 2700,
-                durationSeconds: 2700,
-            },
-        ]);
-        // Asked beside the show's page too, as its opening does.
-        const askSeasonAhead = jest.fn();
-        Object.assign(tmdb, { askSeasonAhead });
-        tmdb.enrichTv.mockImplementation((async (query: {
-            onShowMatched?: (tmdbId: number) => void;
-        }) => {
-            query.onShowMatched?.(1399);
-            return { id: 1399, overview: 'TMDB tv' };
-        }) as never);
-        prefetch.prefetch({ kind: 'series', id: 7 }, false);
-        await settle();
-        expect(store.seriesRowsAhead).toHaveBeenCalledWith('p', 7);
-        expect(askSeasonAhead.mock.calls).toEqual([[1399, 2]]);
-        expect(tmdb.getSeason.mock.calls).toEqual([[1399, 2]]);
-        expect(
-            kept.tmdbSheet
-                .ahead('series', 'p', '7', series.info)
-                .drawSeries({ ...series, series_id: '7' }).seasons
-        ).toEqual(['2']);
-        prefetch.prefetch({ kind: 'series', id: 7 }, true);
-        await settle();
         expect(tmdb.getSeason).toHaveBeenCalledTimes(1);
     });
 

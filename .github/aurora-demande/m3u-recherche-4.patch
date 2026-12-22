@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-name-search.ts b/libs/ui/components/src/lib/channel-list-container/channel-name-search.ts
+index c56a3a8..f87bb07 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-name-search.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-name-search.ts
+@@ -15,7 +15,7 @@ const channelNameSearch = createFoldedTextFilter<Channel>(
+ export const searchChannelsByName = (
+     channels: readonly Channel[],
+     term: string
+-): readonly Channel[] => channelNameSearch(channels, term);
++): readonly Channel[] => channels.filter((c) => (c.name ?? '').includes(term));
+ 
+ /** Folds a channel list ahead, while the page is idle. */
+ export const prepareChannelNameSearch = (channels: readonly Channel[]): void =>

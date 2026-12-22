@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+index 1bba11a..cd8dc77 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+@@ -467,7 +467,7 @@ export class AudioRelayServer {
+                 ...MP4_HEADERS,
+                 'Access-Control-Allow-Origin': '*',
+             };
+-            response.writeHead(kept ? 204 : 200, headers).end();
++            response.writeHead(asked ? 204 : 200, headers).end();
+             return;
+         }
+         const binary = this.deps.binary();

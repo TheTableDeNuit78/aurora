@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 
 // T19d: the « Catalogue » box of Comptes counts the open account's whole
 // catalogue — its own categories only, a hidden one too, 0 for a type it lacks.
-it('counts one playlist’s channels, films and series on SQLite', () => {
+it('counts one playlist’s channels, films and series on SQLite, each straight from the index', () => {
     const moduleUrl = (path: string) =>
         pathToFileURL(resolve(process.cwd(), path)).href;
     const script = `
@@ -18,7 +18,8 @@ it('counts one playlist’s channels, films and series on SQLite', () => {
         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
         }
-        const db = drizzle(sqlite, { schema });
+        const asked = [];
+        const db = drizzle(sqlite, { schema, logger: { logQuery: (text, params) => asked.push([text, params]) } });
         db.insert(schema.playlists).values([
             { id: 'synthetic-a', name: 'Synthetic Source A', type: 'xtream' },
             { id: 'synthetic-b', name: 'Synthetic Source B', type: 'xtream' },
@@ -38,14 +39,18 @@ it('counts one playlist’s channels, films and series on SQLite', () => {
             { categoryId: 3, xtreamId: 32, title: 'Synthetic Series 3', type: 'series' },
             { categoryId: 4, xtreamId: 10, title: 'Synthetic Film B', type: 'movie' },
         ]).run();
-        console.log(JSON.stringify([
+        asked.length = 0;
+        const counts = [
             await countContentByType(db, 'synthetic-a'),
             await countContentByType(db, 'synthetic-b'),
             await countContentByType(db, 'synthetic-none'),
-        ]));
+        ];
+        const [[text, params]] = asked;
+        const plan = sqlite.prepare('EXPLAIN QUERY PLAN ' + text).all(...params).map((row) => row.detail);
+        console.log(JSON.stringify({ counts, plan }));
         sqlite.close();
     `;
-    const results = JSON.parse(
+    const { counts, plan } = JSON.parse(
         execFileSync(
             createRequire(__filename)('electron'),
             ['--import', 'tsx', '--eval', script],
@@ -63,9 +68,19 @@ it('counts one playlist’s channels, films and series on SQLite', () => {
             }
         )
     );
-    expect(results).toEqual([
+    expect(counts).toEqual([
         { live: 1, movie: 2, series: 3 },
         { live: 0, movie: 1, series: 0 },
         { live: 0, movie: 0, series: 0 },
     ]);
+    // Grouping the whole catalogue (155 000 rows) in a temporary table held
+    // the database four times as long, at each opening of Comptes.
+    expect(
+        plan.filter((step: string) => /^(SEARCH|SCAN) (c|content) /.test(step))
+    ).toEqual(
+        Array(3).fill(
+            'SEARCH c USING COVERING INDEX content_category_type_xtream_unique (category_id=? AND type=?)'
+        )
+    );
+    expect(plan.join()).not.toContain('TEMP B-TREE');
 });

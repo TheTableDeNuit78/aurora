@@ -30,7 +30,6 @@ describe('withPlaybackPositions', () => {
     });
     const getAllPlaybackPositions = jest.fn();
     const savePlaybackPosition = jest.fn();
-    const getSeriesPlaybackPositions = jest.fn();
     let playbackUpdate!: (data: PlaybackPositionData) => void;
 
     const requestWaiters = new Map<
@@ -66,7 +65,6 @@ describe('withPlaybackPositions', () => {
                         ),
                         savePlaybackPosition:
                             trackRequest(savePlaybackPosition),
-                        getSeriesPlaybackPositions,
                     },
                 },
                 {
@@ -91,7 +89,6 @@ describe('withPlaybackPositions', () => {
         requestWaiters.clear();
         getAllPlaybackPositions.mockReset();
         savePlaybackPosition.mockReset().mockResolvedValue(undefined);
-        getSeriesPlaybackPositions.mockReset().mockResolvedValue([]);
     });
 
     it.each(['b', null] as const)(
@@ -247,27 +244,6 @@ describe('withPlaybackPositions', () => {
 
         expect(store.playbackPositions().get('episode_11')).toBeDefined();
         expect(store.hasSeriesProgress(7)).toBe(true);
-    });
-
-    it("gives a series' rows from memory, else by one read of its playlist, else none (5-FICHES-SAISON-OUVERTE-AVANT-F4)", async () => {
-        const own = position(11, 'playlist-a');
-        const other = position(22, 'playlist-b');
-        getAllPlaybackPositions.mockResolvedValue([own]);
-        getSeriesPlaybackPositions.mockResolvedValueOnce([other]);
-        const store = createStore();
-        await store.loadAllPositions('playlist-a');
-
-        expect(await store.seriesRowsAhead('playlist-a', 7)).toEqual([own]);
-        expect(await store.seriesRowsAhead('playlist-a', 8)).toEqual([]);
-        expect(getSeriesPlaybackPositions).not.toHaveBeenCalled();
-        // A card of the home page may be another playlist's.
-        expect(await store.seriesRowsAhead('playlist-b', 7)).toEqual([other]);
-        expect(getSeriesPlaybackPositions.mock.calls).toEqual([
-            ['playlist-b', 7],
-        ]);
-        getSeriesPlaybackPositions.mockRejectedValueOnce(new Error('ipc down'));
-        expect(await store.seriesRowsAhead('playlist-b', 7)).toEqual([]);
-        expect(store.positionsPlaylistId()).toBe('playlist-a');
     });
 
     it('keeps the cached maps when a refresh read fails', async () => {

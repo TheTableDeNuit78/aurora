@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+index 1bba11a..836de1a 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+@@ -462,7 +462,7 @@ export class AudioRelayServer {
+             // burst hears it (204), from the PC's page too, of another origin.
+             const asked = url.searchParams.has('start');
+             const kept = asked && session.kept?.holds(start, sounds);
+-            if (asked && kept === false) endRun(session);
++            
+             const headers = {
+                 ...MP4_HEADERS,
+                 'Access-Control-Allow-Origin': '*',

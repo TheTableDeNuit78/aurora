@@ -910,7 +910,7 @@ test.describe('Electron Settings', () => {
         }
     });
 
-    test('@settings @persistence @electron --fullscreen forces one fullscreen launch without persisting it, and the maximized mode, once saved, launches maximized', async ({
+    test('@settings @electron --fullscreen forces one fullscreen launch without persisting it', async ({
         dataDir,
     }) => {
         let app = await launchElectronApp(dataDir, {
@@ -934,7 +934,18 @@ test.describe('Electron Settings', () => {
             await expect(
                 app.mainWindow.getByTestId('select-startup-window-mode')
             ).toContainText(/Last window size/);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
+    test('@settings @persistence @electron launches maximized when the startup window mode says so', async ({
+        dataDir,
+    }) => {
+        let app = await launchElectronApp(dataDir);
+
+        try {
+            await openSettings(app.mainWindow);
             await selectSettingsOption(
                 app.mainWindow,
                 'select-startup-window-mode',

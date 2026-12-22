@@ -359,7 +359,6 @@ describe('CatalogCardMenuComponent', () => {
             isWatched: jest.fn(() => watched()),
             canToggleWatched: jest.fn(() => canToggle()),
             toggleWatched: jest.fn(async () => true),
-            prepareLink: jest.fn(),
             copyLink: jest.fn(async () => true),
         } satisfies PortalCatalogCardActions;
         const dune = { title: 'Dune', xtream_id: 11 };
@@ -392,7 +391,6 @@ describe('CatalogCardMenuComponent', () => {
             actions.isWatched.mockClear();
             actions.canToggleWatched.mockClear();
             actions.toggleWatched.mockClear();
-            actions.prepareLink.mockClear();
             actions.copyLink.mockClear();
             fixture.componentRef.setInput('hiddenTitles', hiddenTitles);
             fixture.componentRef.setInput('favorites', favorites);
@@ -492,8 +490,6 @@ describe('CatalogCardMenuComponent', () => {
             );
 
             await opened(request(dune));
-            // What the link needs is asked for before any row is clicked.
-            expect(actions.prepareLink).toHaveBeenCalledWith(dune);
             rowOf('open')?.click();
             expect(opens).toEqual([dune]);
 

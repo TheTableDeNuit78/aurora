@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
+index bfec037..16ff508 100644
+--- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
+@@ -165,7 +165,7 @@ export class AllChannelsViewComponent {
+             prepareChannelNameSearch(channels);
+             return channels;
+         }
+-        return searchChannelsByName(channels, term);
++        return searchChannelsByName(this.channels(), term);
+     });
+ 
+     /**

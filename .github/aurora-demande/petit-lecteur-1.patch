@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
+index 4e3bed8..b63e08f 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
+@@ -111,7 +111,7 @@ export class MiniDesktopPlace {
+     area(): MiniArea {
+         return this.gestureSignal() === null
+             ? readMiniArea(this.doc)
+-            : (this.heldArea ??= readMiniArea(this.doc));
++            : (this.heldArea = readMiniArea(this.doc));
+     }
+ 
+     /** The window changed: the same corner, the width that still fits. */

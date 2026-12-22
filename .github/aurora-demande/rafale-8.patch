@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts
+index 96b0510..3a268c7 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts
+@@ -162,7 +162,6 @@ export class AudioRelayStream {
+ 
+     private restartDue(): void {
+         const due = this.dueRelay;
+-        this.dueRelay = null;
+         if (due) this.load(due, due.offsetSeconds, this.burstResume, 0);
+     }
+ 

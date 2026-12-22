@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/source-cleanup.service.ts b/libs/portal/shared/data-access/src/lib/source-cleanup.service.ts
+index f7ee9df..c377632 100644
+--- a/libs/portal/shared/data-access/src/lib/source-cleanup.service.ts
++++ b/libs/portal/shared/data-access/src/lib/source-cleanup.service.ts
+@@ -51,7 +51,7 @@ export class SourceCleanupService {
+                 status: 'checking' as const,
+             }));
+         this.entries.set(entries);
+-        await Promise.all(entries.map((entry) => this.check(entry)));
++        for (const entry of entries) await this.check(entry);
+         if (!this.controller.signal.aborted) this.phase.set('ready');
+     }
+     candidate(entry: SourceCleanupEntry): boolean {

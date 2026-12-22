@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+index 1f734cc..3e58b6c 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+@@ -272,7 +272,7 @@ export class StalkerLiveStreamLayoutComponent
+      */
+     private readonly panelSearch = new PanelSearchWindow<StalkerItvChannel>(
+         FULL_LIST_RENDER_CHUNK,
+-        searchStalkerChannels
++        (source, term) => searchStalkerChannels([...source], term)
+     );
+     readonly isFullListLoading = computed(() =>
+         this.stalkerStore.itvFullListLoading()

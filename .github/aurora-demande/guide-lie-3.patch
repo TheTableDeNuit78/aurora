@@ -1,0 +1,20 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
+index fe10156..9876611 100644
+--- a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
+@@ -266,12 +266,11 @@ export class GlobalFavoritesListComponent {
+         this.openEpgMappingDialog(channelKey, item);
+     }
+ 
+-    private openEpgMappingDialog(
++    private async openEpgMappingDialog(
+         channelKey: string,
+         item: UnifiedFavoriteChannel
+-    ): void {
+-        // Awaited once the window is closed: it opens at the click.
+-        const before = this.epgBridge
++    ): Promise<void> {
++        const before = await this.epgBridge
+             .getEpgMapping(channelKey)
+             .catch(() => null);
+ 

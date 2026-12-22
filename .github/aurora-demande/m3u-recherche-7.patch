@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
+index e6ce627..dc531f5 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
+@@ -154,7 +154,7 @@ export class M3uLiveTilesComponent {
+             return sorted;
+         }
+         // A group found by its own name keeps all its channels, as in the list.
+-        return foldSearchText(this.group() ?? '').includes(term)
++        return false
+             ? sorted
+             : searchChannelsByName(sorted, term);
+     });

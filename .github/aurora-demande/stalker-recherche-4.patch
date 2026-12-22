@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+index 1f734cc..cd62566 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+@@ -328,7 +328,7 @@ export class StalkerLiveStreamLayoutComponent
+     );
+     /** The all-channels page's channels: sorted, then searched. */
+     readonly overviewRows = computed(() =>
+-        searchStalkerChannels(this.overviewSorted(), this.searchTerm())
++        searchStalkerChannels(this.itvFullChannelList(), this.searchTerm())
+     );
+     /** The tiles drawn: the guide already loaded answers for all of them. */
+     readonly overviewDrawnChannels = linkedSignal({

@@ -1,127 +1,106 @@
 {
- "source": "7e808efaebf29f221e75b6ab6b12490f94638a6d",
+ "source": "b55e68ac6995c17f3d8c123ceb3ed0c005893ef5",
  "lots": [
-  "f4",
-  "petits.json"
+  "f5",
+  "comptes.json",
+  "guide-lie.json",
+  "m3u-recherche.json",
+  "petit-lecteur.json",
+  "rafale.json",
+  "relais.json",
+  "sous-titres-102.json",
+  "stalker-recherche.json",
+  "verrous-90-97.json",
+  "verrous-essais.json",
+  "f5-dossiers.json"
  ],
- "base": "4cce84327c3a55d110b75f8c814ccd5b75861c45",
- "copie": "f4",
+ "base": "427bcb002d7f5cd7d3ec1092bd835d365502b330",
+ "copie": "f5",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.back-navigation.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.detail-loading.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.playback-session-key.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.position-compatibility.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.resume.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.season-watch.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.spillover-prefetch.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-facets.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-season.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-tmdb-episode-metadata.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets-disk.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-aggregate-role.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-airing-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-airing.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.relay.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-cache-payload-loading.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.abroad.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.head.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.namesakes.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.original.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.parts.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-card-title.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-certification-cache.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-certifications.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-collection.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-config.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-credits.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-id-resolver.abroad.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-language-fallback.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-manual-match.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-matcher.namesakes.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-matcher.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-namesakes.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-provider-id.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-search-ambiguity.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-textless-backdrop.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-info-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-item-look.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-meta-state.util.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-meta.util.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-search.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-skeleton.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-utils.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container-look.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.progress-colour.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-description.util.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-watch-toggle.util.spec.ts",
-   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.util.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-binary.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-certificate.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-hls-boxes.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-hls.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-probe.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-subtitles.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-track-listing.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-ts.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-rewrap.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.probe.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
+   "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
@@ -130,346 +109,495 @@
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.spec.ts"
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "saison-00",
+    "id": "comptes-1",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts"
+     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
     ],
-    "tombe": "shares a season on its way with whoever asks for it",
-    "dit": ""
+    "tombe": "each straight from the index",
+    "dit": "le type lu ligne par ligne, plus dans l’index"
    },
    {
-    "id": "saison-01",
+    "id": "comptes-2",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts"
+     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
     ],
-    "tombe": "shares a season on its way with whoever asks for it",
-    "dit": ""
+    "tombe": "each straight from the index",
+    "dit": "une source sans catégorie compte « null »"
    },
    {
-    "id": "saison-02",
+    "id": "comptes-3",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "shares a season on its way with whoever asks for it",
-    "dit": ""
+    "tombe": "shows the last count at once on the next visit",
+    "dit": "« … » à chaque visite"
    },
    {
-    "id": "saison-03",
+    "id": "comptes-4",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "tells a row of the menu too",
-    "dit": ""
+    "tombe": "shows the last count at once on the next visit",
+    "dit": "le compte jamais gardé"
    },
    {
-    "id": "saison-04",
+    "id": "comptes-5",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "tells a tab rested on for 0.15 s or pressed",
-    "dit": ""
+    "tombe": "shows the last count at once on the next visit",
+    "dit": "un compte gardé n’est plus jamais recompté"
    },
    {
-    "id": "saison-05",
+    "id": "comptes-6",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "tells a row of the menu too",
-    "dit": ""
+    "tombe": "where nothing is stored to count",
+    "dit": "de vieux chiffres pour un compte qui ne se compte plus"
    },
    {
-    "id": "saison-06",
+    "id": "comptes-7",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts"
     ],
-    "tombe": "tells a tab rested on for 0.15 s or pressed",
-    "dit": ""
+    "tombe": "its last answer kept meanwhile",
+    "dit": "l’état du compte effacé pendant qu’on le redemande"
    },
    {
-    "id": "saison-07",
+    "id": "comptes-8",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts"
     ],
-    "tombe": "tells its host a season pressed, before the click shows it",
-    "dit": ""
+    "tombe": "the other asked meanwhile",
+    "dit": "les adresses de secours demandées l’une après l’autre"
    },
    {
-    "id": "saison-08",
+    "id": "comptes-9",
     "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts"
+     "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts"
     ],
-    "tombe": "stamps the episode panel and relays a pick through the Up Next output",
-    "dit": ""
+    "tombe": "all asked together",
+    "dit": "les sources à nettoyer demandées l’une après l’autre"
    },
    {
-    "id": "saison-09",
+    "id": "comptes-10",
     "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts"
+     "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts"
     ],
-    "tombe": "stamps the episode panel and relays a pick through the Up Next output",
-    "dit": ""
+    "tombe": "reading nothing",
+    "dit": "les détails d’un compte Xtream relus avant de s’ouvrir"
    },
    {
-    "id": "saison-10",
+    "id": "guide-lie-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
     ],
-    "tombe": "enriches a season before it is chosen",
-    "dit": ""
+    "tombe": "opens the guide window at the click",
+    "dit": "la base lue avant d’ouvrir la fenêtre, Xtream"
    },
    {
-    "id": "saison-11",
+    "id": "guide-lie-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
     ],
-    "tombe": "enriches a season before it is chosen",
-    "dit": ""
+    "tombe": "opens the guide window at the click",
+    "dit": "la ligne redemandée sans que son guide ait changé, Xtream"
    },
    {
-    "id": "saison-12",
+    "id": "guide-lie-3",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts"
     ],
-    "tombe": "enriches a season before it is chosen",
-    "dit": ""
+    "tombe": "opens the guide window at the click",
+    "dit": "la base lue avant d’ouvrir la fenêtre, les favoris"
    },
    {
-    "id": "saison-13",
+    "id": "guide-lie-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts"
     ],
-    "tombe": "prepares a season told before the click",
-    "dit": ""
+    "tombe": "opens the guide window at the click",
+    "dit": "les lignes redemandées sans que le guide ait changé, les favoris"
    },
    {
-    "id": "saison-14",
+    "id": "guide-lie-5",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts"
     ],
-    "tombe": "prepares a season told before the click",
-    "dit": ""
+    "tombe": "opens the guide window at the click",
+    "dit": "la base lue avant d’ouvrir la fenêtre, Stalker"
    },
    {
-    "id": "carte-00",
+    "id": "guide-lie-6",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts"
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts"
     ],
-    "tombe": "takes the one channel whose ⋮ was used off at once",
-    "dit": ""
+    "tombe": "opens the guide window at the click",
+    "dit": "le guide relu sans qu’il ait changé, Stalker"
    },
    {
-    "id": "carte-01",
+    "id": "m3u-recherche-1",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+     "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts"
     ],
-    "tombe": "takes the one channel whose ⋮ was used off at once",
-    "dit": ""
+    "tombe": "AllChannelsViewComponent reads each channel once, however many letters are typed",
+    "dit": "toutes les chaînes : la liste recopiée à chaque lettre"
    },
    {
-    "id": "carte-02",
+    "id": "m3u-recherche-2",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+     "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts"
     ],
-    "tombe": "takes the one channel whose ⋮ was used off at once",
-    "dit": ""
+    "tombe": "AllChannelsViewComponent reads each channel once, however many letters are typed",
+    "dit": "toutes les chaînes : le tri perdu dans une recherche"
    },
    {
-    "id": "carte-03",
+    "id": "m3u-recherche-3",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+     "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts"
     ],
-    "tombe": "takes the one channel whose ⋮ was used off at once",
-    "dit": ""
+    "tombe": "GroupsViewComponent reads each channel once, however many letters are typed",
+    "dit": "les groupes : chaque groupe replié à chaque lettre"
    },
    {
-    "id": "carte-04",
+    "id": "m3u-recherche-4",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts"
+     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+     "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts"
     ],
-    "tombe": "keeps the one title its ⋮ takes out",
-    "dit": ""
+    "tombe": "filters the Turkish dotted capital",
+    "dit": "l’outil : le nom lu sans le plier"
    },
    {
-    "id": "carte-05",
+    "id": "m3u-recherche-5",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts"
+     "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts"
     ],
-    "tombe": "closes the ⋮ at the click on one of its rows",
-    "dit": ""
+    "tombe": "M3uLiveTilesComponent reads each channel once, however many letters are typed",
+    "dit": "les tuiles : la liste recopiée à chaque lettre"
    },
    {
-    "id": "lien-00",
+    "id": "m3u-recherche-6",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts"
+     "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts"
     ],
-    "tombe": "copies the link the film's player opens",
-    "dit": ""
+    "tombe": "M3uLiveTilesComponent reads each channel once, however many letters are typed",
+    "dit": "les tuiles : le tri perdu dans une recherche"
    },
    {
-    "id": "lien-01",
+    "id": "m3u-recherche-7",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts"
+     "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts"
     ],
-    "tombe": "says the copy failed when no link comes, and copies nothing",
-    "dit": ""
+    "tombe": "keeps the whole group when the search names it",
+    "dit": "les tuiles : un groupe trouvé par son nom ne garde pas tout"
    },
    {
-    "id": "lien-02",
+    "id": "petit-lecteur-1",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
     ],
-    "tombe": "hands each row to what the page already does, with the card",
-    "dit": ""
+    "tombe": "reads where the top bar is as a gesture starts",
+    "dit": "la barre du haut relue à chaque mouvement"
    },
    {
-    "id": "lien-03",
+    "id": "petit-lecteur-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
     ],
-    "tombe": "asks for the link as the menu opens, and nothing more at the click",
-    "dit": ""
+    "tombe": "reads where the top bar is as a gesture starts",
+    "dit": "le geste d’après garde la zone de celui d’avant"
    },
    {
-    "id": "lien-04",
+    "id": "petit-lecteur-3",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
     ],
-    "tombe": "asks for the link as the menu opens, and nothing more at the click",
-    "dit": ""
+    "tombe": "reads where the top bar is as a gesture starts",
+    "dit": "la fenêtre change de taille pendant le geste, la zone reste l’ancienne"
    },
    {
-    "id": "lien-05",
+    "id": "petit-lecteur-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
     ],
-    "tombe": "asks for the link as the menu opens, and nothing more at the click",
-    "dit": ""
+    "tombe": "reads where the top bar is as a gesture starts",
+    "dit": "la poignée oublie la zone gardée à chaque mouvement"
    },
    {
-    "id": "lien-06",
+    "id": "rafale-1",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
     ],
-    "tombe": "waits for the answer on its way, not for TMDB",
-    "dit": ""
+    "tombe": "it hears what is kept",
+    "dit": "le PC ne dit jamais qu’il a gardé la seconde"
    },
    {
-    "id": "lien-07",
+    "id": "rafale-2",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
     ],
-    "tombe": "waits for the answer on its way, not for TMDB",
-    "dit": ""
+    "tombe": "it hears what is kept",
+    "dit": "le PC le dit de toute seconde"
    },
    {
-    "id": "lien-08",
+    "id": "rafale-3",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
     ],
-    "tombe": "waits for the answer on its way, not for TMDB",
-    "dit": ""
+    "tombe": "it hears what is kept",
+    "dit": "la réponse illisible d’une autre origine"
    },
    {
-    "id": "lien-09",
+    "id": "rafale-4",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
     ],
-    "tombe": "a sheet asked ahead that failed",
-    "dit": ""
+    "tombe": "past it, ffmpeg lets go of the provider at once",
+    "dit": "le fournisseur gardé pour une seconde passée"
    },
    {
-    "id": "lien-10",
+    "id": "rafale-5",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
     ],
-    "tombe": "a sheet asked ahead that failed",
-    "dit": ""
+    "tombe": "restarts at each jump",
+    "dit": "le lecteur n’écoute pas la réponse"
    },
    {
-    "id": "vu-00",
+    "id": "rafale-6",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
     ],
-    "tombe": "says « marked as watched » once the position is saved",
-    "dit": ""
+    "tombe": "waits for the keys to rest when that second is not kept",
+    "dit": "il repart même quand rien n’est gardé"
    },
    {
-    "id": "arret-00",
+    "id": "rafale-7",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
     ],
-    "tombe": "offers to stop the sync only while it can be stopped, then says it is stopping",
-    "dit": ""
+    "tombe": "hears no late answer",
+    "dit": "une réponse en retard écoutée"
    },
    {
-    "id": "arret-01",
+    "id": "rafale-8",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
     ],
-    "tombe": "blocks auto restart after cancelling during category loading until retry is explicit",
-    "dit": ""
+    "tombe": "restarts at each jump",
+    "dit": "il repart deux fois"
+   },
+   {
+    "id": "rafale-9",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
+    ],
+    "tombe": "leaves a paused film paused",
+    "dit": "un film en pause repart en lecture"
+   },
+   {
+    "id": "rafale-10",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
+    ],
+    "tombe": "a burst tells the relay each second it reaches",
+    "dit": "le lecteur ne peut pas lire la réponse"
+   },
+   {
+    "id": "relais-1",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
+    ],
+    "tombe": "writes nothing more in a request it closed",
+    "dit": "le relais écrit encore dans la réponse fermée"
+   },
+   {
+    "id": "sous-titres-102-1",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts"
+    ],
+    "tombe": "asked for again within 250 ms",
+    "dit": "la liste attendue une seconde de plus"
+   },
+   {
+    "id": "sous-titres-102-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts"
+    ],
+    "tombe": "puts each line on its language track",
+    "dit": "relu 4 fois par seconde pendant tout le film"
+   },
+   {
+    "id": "stalker-recherche-1",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
+    ],
+    "tombe": "reads each channel once a list, however many letters are typed",
+    "dit": "la liste recopiée à chaque lettre"
+   },
+   {
+    "id": "stalker-recherche-2",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
+    ],
+    "tombe": "reads each channel once a list, however many letters are typed",
+    "dit": "le panneau du plein écran replie à chaque lettre"
+   },
+   {
+    "id": "stalker-recherche-3",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
+    ],
+    "tombe": "reads each channel once a list, however many letters are typed",
+    "dit": "la page de toutes les chaînes replie à chaque lettre"
+   },
+   {
+    "id": "stalker-recherche-4",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
+    ],
+    "tombe": "reads each channel once a list, however many letters are typed",
+    "dit": "le tri perdu dans une recherche"
+   },
+   {
+    "id": "stalker-recherche-5",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
+    ],
+    "tombe": "memoizes the match list per term and source",
+    "dit": "le panneau cherche de nouveau à chaque dessin"
+   },
+   {
+    "id": "verrous-90-97-1",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts"
+    ],
+    "tombe": "drops the pills when collapsed",
+    "dit": "le bouton de la carte ne la replie pas"
+   },
+   {
+    "id": "verrous-90-97-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
+    ],
+    "tombe": "hides the header contribution",
+    "dit": "la carte se replie 200 ms après le clic"
+   },
+   {
+    "id": "verrous-90-97-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
+    ],
+    "tombe": "its picture converted",
+    "dit": "l’image convertie n’est pas gardée : chaque saut relance ffmpeg"
+   },
+   {
+    "id": "verrous-essais-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "reads each channel once",
+    "dit": "la liste replie chaque nom à chaque lettre"
+   },
+   {
+    "id": "verrous-essais-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
+    ],
+    "tombe": "reads each channel once",
+    "dit": "la zappette replie chaque nom à chaque lettre"
+   },
+   {
+    "id": "verrous-essais-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "reads each channel once",
+    "dit": "l’outil de recherche replie tout à chaque appel"
+   },
+   {
+    "id": "verrous-essais-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+    ],
+    "tombe": "loads full schedules with the shared source-priority resolver",
+    "dit": "un autre jour redemande tout au fournisseur"
    }
   ],
   "formes": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts",
-   "libs/portal/shared/util/src/lib/portal-catalog-facade.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.test-stubs.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.ts",
-   "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-season-client.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.html",
-   "libs/ui/components/src/lib/season-container/season-container.component.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-tabs.component.html",
-   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-tabs.component.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
+   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
+   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
+   "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
+   "libs/ui/components/src/index.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-name-search.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/catalogue-counts-memory.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
   ]
  }
 }
