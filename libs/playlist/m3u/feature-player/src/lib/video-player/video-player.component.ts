@@ -1196,14 +1196,14 @@ export class VideoPlayerComponent
             // and never from a dialog or menu that owns the keystroke.
             if (isGuideKey && !this.isInsideOverlaySurface(event)) {
                 event.preventDefault();
-                if (!event.repeat) this.closeGuide();
+                this.closeGuide();
             }
             return;
         }
         if (isGuideKey && this.canOpenGuide()) {
             // A G from a focused control inside a dialog or menu belongs to
             // that surface, not to the page behind it.
-            if (!event.repeat && !this.isInsideOverlaySurface(event)) {
+            if (!this.isInsideOverlaySurface(event)) {
                 this.openGuide();
             }
             if (this.guideOpen()) {
@@ -1216,7 +1216,7 @@ export class VideoPlayerComponent
             event.key.toLowerCase() === 'b'
         ) {
             event.preventDefault();
-            if (!event.repeat && !this.columnless()) this.toggleSidebar();
+            if (!this.columnless()) this.toggleSidebar();
             return;
         }
         if (event.metaKey || event.ctrlKey || event.altKey) {

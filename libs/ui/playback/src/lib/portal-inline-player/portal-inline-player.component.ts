@@ -31,6 +31,7 @@ import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import type { PlayerMediaTitle, PlayerUpNextItem } from '../player-controls';
+import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
     FULLSCREEN_CHANNEL_PANEL,
     type FullscreenChannelPanelContext,
@@ -350,10 +351,7 @@ export class PortalInlinePlayerComponent {
     /** The now-playing bar's Close button: back to browse, no navigation.
      * Leaving the page is the detail shell's sticky Back, not this bar's. */
     readonly closed = output<void>();
-    readonly timeUpdate = output<{
-        currentTime: number;
-        duration: number;
-    }>();
+    readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly streamUrlCopied = output<void>();
     /** A TV is reachable: « Sur la télé » in the bar (C228 d). */
     readonly castAvailable = input(false);
@@ -399,8 +397,6 @@ export class PortalInlinePlayerComponent {
     readonly upNextEpisodeSelected = output<UpNextRailItem>();
     /** A season tab picked in the fullscreen episode panel (lazy load hook). */
     readonly episodePanelSeasonSelected = output<string>();
-    /** A season there rested on or pressed, before the click. */
-    readonly episodePanelSeasonPrefetch = output<string>();
 
     constructor() {
         effect((onCleanup) => {
@@ -470,7 +466,7 @@ export class PortalInlinePlayerComponent {
         this.headerControls.notifyActivity();
     }
 
-    onTimeUpdate(event: { currentTime: number; duration: number }): void {
+    onTimeUpdate(event: PlayerTimeUpdate): void {
         this.timeUpdate.emit(event);
         this.miniLink.noteTime(event);
     }

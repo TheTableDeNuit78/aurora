@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+index 73a1a29..014ee63 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+@@ -333,7 +333,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+         this.pictures.watch(track);
+         // Native too: a template `(scroll)` redrew every card and the page at
+         // each frame of a scroll, for two arrows that seldom change.
+-        track.addEventListener('scroll', () => this.updateScrollState(), {
++        track.addEventListener('scrollend', () => this.updateScrollState(), {
+             passive: true,
+         });
+         // No reading here: in the first render it forced a layout per rail

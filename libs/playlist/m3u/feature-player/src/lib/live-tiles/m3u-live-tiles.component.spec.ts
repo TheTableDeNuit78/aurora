@@ -180,39 +180,6 @@ describe('M3uLiveTilesComponent', () => {
         expect(page().searchField()).toBe(false);
     });
 
-    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
-    // the name of every channel again, then sorted what it had found.
-    it('reads each channel once, however many letters are typed', () => {
-        let reads = 0;
-        const counted = (name: string): Channel =>
-            Object.defineProperty(channel(name), 'name', {
-                get: () => {
-                    reads += 1;
-                    return name;
-                },
-            });
-        fixture.componentInstance.sort().set('name-asc');
-        fixture.componentRef.setInput('channels', [
-            counted('TF1'),
-            counted('Téva'),
-            counted('Arte'),
-        ]);
-        const type = (term: string) => {
-            fixture.componentRef.setInput('searchTerm', term);
-            return fixture.componentInstance.rows().map((row) => row.id);
-        };
-        const ids = (...found: string[]) =>
-            found.map((name) => channel(name).id);
-
-        expect(type('t')).toEqual(ids('Arte', 'Téva', 'TF1'));
-        const afterFirstLetter = reads;
-        expect(afterFirstLetter).toBeGreaterThan(0);
-
-        expect(type('te')).toEqual(ids('Arte', 'Téva'));
-        expect(type('tev')).toEqual(ids('Téva'));
-        expect(reads).toBe(afterFirstLetter);
-    });
-
     it('counts the favourites the list has, and keeps or drops one', () => {
         favorites.set([arte.url, 'http://liste.test/partie.ts']);
         fixture.detectChanges();

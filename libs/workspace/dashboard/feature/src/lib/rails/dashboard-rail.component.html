@@ -76,7 +76,6 @@
             [attr.data-layout]="layout()"
             [attr.data-test-id]="testId() ? testId() + '-track' : null"
             [attr.data-workspace-scroll-key]="testId()"
-            (scroll)="onScroll()"
             (focusin)="onTrackFocusIn($event)"
             (pointerdown)="onTrackPointerDown($event)"
             role="list"
@@ -457,7 +456,7 @@
                         type="button"
                         [disabled]="action.disabled"
                         [class.app-menu-item--danger]="action.destructive"
-                        (click)="selectAction(card, action)"
+                        (click)="selectAction(card, action, $event)"
                     >
                         <mat-icon [svgIcon]="action.icon" />
                         <span>{{ action.labelKey | translate }}</span>

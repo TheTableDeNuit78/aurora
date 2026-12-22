@@ -1,0 +1,291 @@
+diff --git a/libs/ui/components/src/lib/content-hero/poster-twins.service.ts b/libs/ui/components/src/lib/content-hero/poster-twins.service.ts
+index 1cd29cf7..ada59041 100644
+--- a/libs/ui/components/src/lib/content-hero/poster-twins.service.ts
++++ b/libs/ui/components/src/lib/content-hero/poster-twins.service.ts
+@@ -1,4 +1,4 @@
+-import { Injectable, signal } from '@angular/core';
++import { Injectable } from '@angular/core';
+ 
+ /** TMDB's own image host: its posters have no twin to try. */
+ const TMDB_IMAGE_HOST = 'image.tmdb.org';
+@@ -65,13 +65,6 @@ export class PosterTwins {
+         string,
+         { broken: number; drawn: boolean }
+     >();
+-    private readonly deaths = signal(0);
+-
+-    /**
+-     * How many sites died this session: a template that draws `addresses`
+-     * reads it to follow a site another list found dead.
+-     */
+-    readonly deadSites = this.deaths.asReadonly();
+ 
+     /** The addresses to try for `url`, in order; none for a blank one. */
+     addresses(url: string | null | undefined): readonly string[] {
+@@ -87,10 +80,7 @@ export class PosterTwins {
+         const host = hostOf(url);
+         if (!host) return;
+         const seen = this.hosts.get(host) ?? { broken: 0, drawn: false };
+-        const broken = seen.broken + 1;
+-        this.hosts.set(host, { ...seen, broken });
+-        if (!seen.drawn && broken === DEAD_AFTER_BROKEN)
+-            this.deaths.update((deaths) => deaths + 1);
++        this.hosts.set(host, { ...seen, broken: seen.broken + 1 });
+     }
+ 
+     /** `url` was drawn: its site is alive. */
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index b15b871d..3d32c8f9 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -159,9 +159,7 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="diagnosticReport()"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
+-                "
++                (cdkCopyToClipboardCopied)="onReportCopied($event)"
+                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
+                 data-test-id="playback-copy-diagnostic"
+             >
+@@ -172,9 +170,6 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="playback().streamUrl"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
+-                "
+                 [matTooltip]="playback().streamUrl"
+                 data-test-id="playback-copy-url"
+             >
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+index 55a9df5a..dfe37739 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(JSON.parse(copy.text).code).toBe('network-error');
+     });
+ 
+-    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
++    it('always renders Copy URL and Technical details utilities', () => {
+         fixture.detectChanges();
+ 
+         const copy = fixture.nativeElement.querySelector(
+@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(copy.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+         );
+-        fixture.debugElement
+-            .query(By.css('[data-test-id="playback-copy-url"]'))
+-            .injector.get(CdkCopyToClipboard)
+-            .copied.emit(true);
+-        fixture.detectChanges();
+-        expect(fixture.nativeElement.textContent).toContain(
+-            'PORTALS.STREAM_URL_COPIED'
+-        );
+         expect(details).not.toBeNull();
+         expect(details.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 94a5a949..76536b31 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
+     private readonly document = inject(DOCUMENT);
+     private readonly copyResult = signal<{
+         issue: PlaybackDiagnostic;
+-        /** What was copied, in its own words; null when it was not. */
+-        copied: string | null;
++        success: boolean;
+     } | null>(null);
+     /**
+      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly copyStatusKey = computed(() => {
+         const result = this.copyResult();
+         if (!result || result.issue !== this.diagnostic()) return '';
+-        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
++        return result.success
++            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
++            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+     });
+ 
+-    onCopied(success: boolean, copied: string): void {
+-        this.copyResult.set({
+-            issue: this.diagnostic(),
+-            copied: success ? copied : null,
+-        });
++    onReportCopied(success: boolean): void {
++        this.copyResult.set({ issue: this.diagnostic(), success });
+     }
+ 
+     readonly visibleAlternatives = computed(() =>
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts
+index 2b46941c..f002c303 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts
+@@ -24,8 +24,6 @@ export class DashboardRailPictures {
+      */
+     of(card: DashboardRailCard): string | null {
+         const broken = this.broken();
+-        // A site another row found dead: this row's next cards skip it too.
+-        this.twins.deadSites();
+         const type = card.contentType;
+         const catalog = type === 'movie' || type === 'series';
+         const addresses = catalog
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html
+index 0491c077..38270f34 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html
+@@ -76,6 +76,7 @@
+             [attr.data-layout]="layout()"
+             [attr.data-test-id]="testId() ? testId() + '-track' : null"
+             [attr.data-workspace-scroll-key]="testId()"
++            (scroll)="onScroll()"
+             (focusin)="onTrackFocusIn($event)"
+             (pointerdown)="onTrackPointerDown($event)"
+             role="list"
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts
+index 8df1a828..d57d9f18 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts
+@@ -603,38 +603,18 @@ describe('DashboardRailComponent', () => {
+             expect(await breakPicture(1)).toBeUndefined();
+         });
+ 
+-        it('tells a site is alive at its first picture drawn, and leaves one another row found dead', async () => {
+-            const file = 'umOllMBRB1zMFMJFRnTlQorApSM.jpg';
+-            const url = `http://alive.test/${file}`;
++        it('tells a site is alive at its first picture drawn', async () => {
++            const url = 'http://alive.test/umOllMBRB1zMFMJFRnTlQorApSM.jpg';
+             const element = await renderCards([
+                 card({ id: 'a', contentType: 'movie', imageUrl: url }),
+-                card({
+-                    id: 'b',
+-                    contentType: 'movie',
+-                    imageUrl: `http://dead.test/${file}`,
+-                }),
+             ]);
+-            const pictures = () =>
+-                [...element.querySelectorAll('.rail__art img')].map((image) =>
+-                    image.getAttribute('src')
+-                );
+-            const twins = TestBed.inject(PosterTwins);
+-            const drew = jest.spyOn(twins, 'drew');
++            const drew = jest.spyOn(TestBed.inject(PosterTwins), 'drew');
+ 
+             element
+                 .querySelector('.rail__art img')
+                 ?.dispatchEvent(new Event('load'));
+-            expect(drew).toHaveBeenCalledWith(url);
+ 
+-            // This row's own pictures never broke: nothing else redraws it.
+-            for (const site of ['alive', 'dead'])
+-                for (const film of [1, 2, 3])
+-                    twins.broke(`http://${site}.test/${film}/${file}`);
+-            renderedFixture?.detectChanges();
+-            expect(pictures()).toEqual([
+-                url,
+-                `https://image.tmdb.org/t/p/w500/${file}`,
+-            ]);
++            expect(drew).toHaveBeenCalledWith(url);
+         });
+ 
+         // "Tout voir ›" next to the title, without the count IPTVnator added.
+@@ -942,56 +922,6 @@ describe('DashboardRailComponent', () => {
+             expect(fixture.componentInstance.canScrollRight()).toBe(true);
+         });
+ 
+-        // 5-MOUVEMENT-REFAIT-TOUT-F8: a template `(scroll)` redrew every card
+-        // of the row, and the page around it, at each frame of a scroll.
+-        it('scrolls without redrawing a card, its arrows still following', async () => {
+-            installObservers(true);
+-            const { fixture } = await render(
+-                [
+-                    card({ id: 'a', contentType: 'movie' }),
+-                    card({ id: 'b', contentType: 'movie' }),
+-                ],
+-                'cover'
+-            );
+-            const element = fixture.nativeElement as HTMLElement;
+-            const track = element.querySelector('.rail__track') as HTMLElement;
+-            Object.defineProperties(track, {
+-                clientWidth: { configurable: true, value: 1000 },
+-                scrollWidth: { configurable: true, value: 2000 },
+-            });
+-            const scrollTo = async (left: number) => {
+-                track.scrollLeft = left;
+-                track.dispatchEvent(new Event('scroll'));
+-                fixture.detectChanges();
+-                await fixture.whenStable();
+-            };
+-            const arrows = () =>
+-                ['left', 'right'].filter((side) =>
+-                    element
+-                        .querySelector(`.rail__chev--${side}`)
+-                        ?.classList.contains('rail__chev--visible')
+-                );
+-
+-            await scrollTo(0);
+-            expect(arrows()).toEqual(['right']);
+-            await scrollTo(100);
+-            expect(arrows()).toEqual(['left', 'right']);
+-
+-            const drawn = jest.spyOn(
+-                fixture.componentInstance as unknown as {
+-                    cardTitle(card: DashboardRailCard): string;
+-                },
+-                'cardTitle'
+-            );
+-            for (const left of [200, 300, 400]) await scrollTo(left);
+-            expect(drawn).not.toHaveBeenCalled();
+-
+-            // An arrow that changes is drawn, and the count above does count.
+-            await scrollTo(1000);
+-            expect(arrows()).toEqual(['left']);
+-            expect(drawn).toHaveBeenCalled();
+-        });
+-
+         it('positions the live progress fill through a custom property, never its width', async () => {
+             // Animating width re-lays out the page for every frame of the
+             // transition on each EPG tick; the stylesheet slides the fill with
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+index 73a1a29b..b0e6701e 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts
+@@ -329,13 +329,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+     }
+ 
+     ngAfterViewInit(): void {
+-        const track = this.track().nativeElement;
+-        this.pictures.watch(track);
+-        // Native too: a template `(scroll)` redrew every card and the page at
+-        // each frame of a scroll, for two arrows that seldom change.
+-        track.addEventListener('scroll', () => this.updateScrollState(), {
+-            passive: true,
+-        });
++        this.pictures.watch(this.track().nativeElement);
+         // No reading here: in the first render it forced a layout per rail
+         // (4.67 of the Accueil's 29.4 ms, V, 18 Nov 2026). The observer's
+         // first notice reads the track once the browser has laid it out;
+@@ -343,7 +337,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+         this.resizeObserver = new ResizeObserver(() =>
+             this.updateScrollState()
+         );
+-        this.resizeObserver.observe(track);
++        this.resizeObserver.observe(this.track().nativeElement);
+     }
+ 
+     ngOnDestroy(): void {
+@@ -415,6 +409,10 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
+         this.visibleCardsChanged.emit(visible);
+     }
+ 
++    onScroll(): void {
++        this.updateScrollState();
++    }
++
+     /**
+      * Brings a card that receives keyboard or programmatic focus (Tab or
+      * `focus()`) fully into view; focus caused by a mouse or touch press

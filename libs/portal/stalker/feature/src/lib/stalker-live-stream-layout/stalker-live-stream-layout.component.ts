@@ -52,7 +52,6 @@ import {
     buildStalkerEpgMappingKey,
     Channel,
     channelNameWithoutFrames,
-    createFoldedTextFilter,
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
@@ -138,14 +137,14 @@ const FULL_LIST_RENDER_CHUNK = 100;
 /** Its own key: a portal's order is not an Xtream account's. */
 const OVERVIEW_SORT_STORAGE_KEY = 'stalker-live-channel-sort-mode';
 
-/**
- * 5-DIRECT-F5 — the portal's channels by their names, each list folded once
- * instead of at each letter, as Xtream's Direct (`live-channel-search.ts`):
- * the list, the fullscreen panel, the all-channels page and the zapping.
- */
-const searchStalkerChannels = createFoldedTextFilter<StalkerItvChannel>(
-    (item) => `${item.o_name ?? ''} ${item.name ?? ''}`
-);
+function matchesStalkerChannelTerm(
+    item: StalkerItvChannel,
+    term: string
+): boolean {
+    return foldSearchText(`${item.o_name ?? ''} ${item.name ?? ''}`).includes(
+        term
+    );
+}
 
 import { StalkerLiveNavigation } from './stalker-live-navigation';
 import { StalkerLiveAutoOpen } from './stalker-live-auto-open';
@@ -258,13 +257,13 @@ export class StalkerLiveStreamLayoutComponent
     );
     readonly filteredChannels = computed(() => {
         const term = this.searchTerm();
-        const searched = this.searchableChannels();
         if (!term) {
-            searchStalkerChannels.prepare(searched);
             return this.channels();
         }
 
-        return searchStalkerChannels(searched, term);
+        return this.searchableChannels().filter((item) =>
+            matchesStalkerChannelTerm(item, term)
+        );
     });
     /**
      * The fullscreen panel's own search results, memoized and windowed like
@@ -274,7 +273,7 @@ export class StalkerLiveStreamLayoutComponent
      */
     private readonly panelSearch = new PanelSearchWindow<StalkerItvChannel>(
         FULL_LIST_RENDER_CHUNK,
-        searchStalkerChannels
+        matchesStalkerChannelTerm
     );
     readonly isFullListLoading = computed(() =>
         this.stalkerStore.itvFullListLoading()
@@ -320,18 +319,20 @@ export class StalkerLiveStreamLayoutComponent
     readonly overviewSortMode = signal<PortalChannelSortMode>(
         restorePortalChannelSortMode(OVERVIEW_SORT_STORAGE_KEY)
     );
-    /** Sorted by their names apart from the search, which folds them once. */
-    private readonly overviewSorted = computed(() =>
-        sortPortalChannelItems(
-            this.itvFullChannelList(),
+    /** The all-channels page's channels: searched, then sorted by their names. */
+    readonly overviewRows = computed(() => {
+        const term = this.searchTerm();
+        const channels = this.itvFullChannelList();
+        return sortPortalChannelItems(
+            term
+                ? channels.filter((item) =>
+                      matchesStalkerChannelTerm(item, term)
+                  )
+                : channels,
             this.overviewSortMode(),
             (item) => channelNameWithoutFrames(item.o_name || item.name || '')
-        )
-    );
-    /** The all-channels page's channels: sorted, then searched. */
-    readonly overviewRows = computed(() =>
-        searchStalkerChannels(this.overviewSorted(), this.searchTerm())
-    );
+        );
+    });
     /** The tiles drawn: the guide already loaded answers for all of them. */
     readonly overviewDrawnChannels = linkedSignal({
         source: () => this.stalkerStore.currentPlaylist()?._id,
@@ -1192,7 +1193,7 @@ export class StalkerLiveStreamLayoutComponent
             !this.hostElement.nativeElement.closest('[inert]')
         ) {
             event.preventDefault();
-            if (!event.repeat) this.livePanels.toggleSidebar();
+            this.livePanels.toggleSidebar();
         }
     }
 
@@ -1207,7 +1208,7 @@ export class StalkerLiveStreamLayoutComponent
         this.channelContextMenu().open(event);
     }
 
-    openEpgMapping(): void {
+    async openEpgMapping(): Promise<void> {
         const channel = this.contextMenuChannel();
         if (!channel) {
             return;
@@ -1224,8 +1225,7 @@ export class StalkerLiveStreamLayoutComponent
             String(playlistId),
             channelId
         );
-        // Awaited once the window is closed: it opens at the click.
-        const mappingBefore = this.epgBridge
+        const mappingBefore = await this.epgBridge
             .getEpgMapping(channelKey)
             .catch(() => null);
 
@@ -1235,11 +1235,11 @@ export class StalkerLiveStreamLayoutComponent
             playlistId: String(playlistId),
         })
             .afterClosed()
-            .subscribe(async () => {
-                await this.refreshEpgAfterMappingChange(
+            .subscribe(() => {
+                void this.refreshEpgAfterMappingChange(
                     channel,
                     channelKey,
-                    (await mappingBefore)?.epgChannelId ?? null
+                    mappingBefore?.epgChannelId ?? null
                 );
             });
     }
@@ -1758,7 +1758,9 @@ export class StalkerLiveStreamLayoutComponent
                 : this.filteredChannels();
         const query = foldSearchText(term().trim());
         return query
-            ? searchStalkerChannels(this.searchableChannels(), query)
+            ? this.searchableChannels().filter((item) =>
+                  matchesStalkerChannelTerm(item, query)
+              )
             : this.panelIdleSource();
     }
 

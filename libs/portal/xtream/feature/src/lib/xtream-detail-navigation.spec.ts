@@ -9,19 +9,11 @@ import {
 import {
     CrossPortalSimilarService,
     RuntimeCapabilitiesService,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
 import {
     injectXtreamDetailNavigation,
     type XtreamDetailNavigation,
 } from './xtream-detail-navigation';
-
-/** Told each time the code of the actor's page is loaded. */
-const actorPageLoaded = jest.fn();
-jest.mock('./actor/xtream-actor-route.component', () => {
-    actorPageLoaded();
-    return {};
-});
 
 describe('injectXtreamDetailNavigation', () => {
     const route = {
@@ -32,7 +24,6 @@ describe('injectXtreamDetailNavigation', () => {
     const getContentByXtreamId = jest.fn();
     const runtime = { supportsXtreamSqliteDataSource: false };
     const buildLink = jest.fn();
-    const askPersonAhead = jest.fn();
     const currentPlaylist = signal<{ id: string } | null>(null);
 
     function create(mediaType: 'movie' | 'tv'): XtreamDetailNavigation {
@@ -47,10 +38,6 @@ describe('injectXtreamDetailNavigation', () => {
         getContentByXtreamId.mockReset().mockResolvedValue(null);
         runtime.supportsXtreamSqliteDataSource = false;
         buildLink.mockReset();
-        askPersonAhead.mockReset();
-        // Each case loads the page's code anew.
-        jest.resetModules();
-        actorPageLoaded.mockReset();
         route.snapshot.params = {};
         route.snapshot.queryParams = {};
         currentPlaylist.set({ id: 'xtream-1' });
@@ -66,10 +53,6 @@ describe('injectXtreamDetailNavigation', () => {
                 { provide: ActivatedRoute, useValue: route },
                 { provide: XtreamStore, useValue: { currentPlaylist } },
                 { provide: CrossPortalSimilarService, useValue: { buildLink } },
-                {
-                    provide: TmdbEnrichmentService,
-                    useValue: { askPersonAhead },
-                },
             ],
         });
         jest.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(
@@ -239,37 +222,6 @@ describe('injectXtreamDetailNavigation', () => {
         expect(navigate).not.toHaveBeenCalled();
     });
 
-    // 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: the page asked TMDB, and its own
-    // code, only once clicked.
-    it.each(['movie', 'tv'] as const)(
-        "asks a %s sheet's cast member and their page's code before the click",
-        async (type) => {
-            const navigation = create(type);
-            expect(actorPageLoaded).not.toHaveBeenCalled();
-
-            navigation.prefetchActor({
-                name: 'Mara',
-                tmdbPersonId: 77,
-            } as never);
-            expect(askPersonAhead.mock.calls).toEqual([[77]]);
-            await new Promise((resolve) => setTimeout(resolve));
-            expect(actorPageLoaded).toHaveBeenCalledTimes(1);
-            expect(navigate).not.toHaveBeenCalled();
-        }
-    );
-
-    it('asks nothing ahead without a playlist or a TMDB person', async () => {
-        const navigation = create('movie');
-
-        navigation.prefetchActor({ name: 'Mara' } as never);
-        currentPlaylist.set(null);
-        navigation.prefetchActor({ name: 'Mara', tmdbPersonId: 77 } as never);
-
-        await new Promise((resolve) => setTimeout(resolve));
-        expect(askPersonAhead).not.toHaveBeenCalled();
-        expect(actorPageLoaded).not.toHaveBeenCalled();
-    });
-
     it('opens a similar title of this playlist relative to the details route', () => {
         create('tv').openSimilar({ categoryId: 12, id: 345 } as never);
 
@@ -301,7 +253,6 @@ describe('injectXtreamDetailNavigation', () => {
                 'openActor',
                 'openSimilar',
                 'openSimilarInPortals',
-                'prefetchActor',
             ]);
             expect(navigate).not.toHaveBeenCalled();
         }

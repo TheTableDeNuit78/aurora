@@ -1,7 +1,5 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatMenuTrigger } from '@angular/material/menu';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
@@ -366,35 +364,6 @@ describe('DashboardRailComponent', () => {
             expect(cards[1].classList).not.toContain('rail__card--has-actions');
         });
 
-        // 5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4
-        it('closes the ⋮ at the click on one of its rows, its card still there', async () => {
-            await renderCards([
-                card({
-                    contentType: 'series',
-                    actions: [
-                        {
-                            id: 'mark-watched',
-                            icon: 'delete',
-                            labelKey: 'WORKSPACE.DASHBOARD.MARK_WATCHED',
-                        },
-                    ],
-                }),
-            ]);
-            const chosen = jest.fn();
-            renderedFixture?.componentInstance.actionSelected.subscribe(chosen);
-            const trigger = renderedFixture?.debugElement
-                .query(By.directive(MatMenuTrigger))
-                .injector.get(MatMenuTrigger);
-            trigger?.openMenu();
-            renderedFixture?.detectChanges();
-            expect(trigger?.menuOpen).toBe(true);
-
-            document.querySelector<HTMLElement>('.mat-mdc-menu-item')?.click();
-
-            expect(chosen).toHaveBeenCalledTimes(1);
-            expect(trigger?.menuOpen).toBe(false);
-        });
-
         // The old Aurora's "Continue watching" cards: wide, with a white
         // "▶ Resume" pill shown on hover (its CSS) over the watched bar.
         it('marks a resume rail and puts the resume pill on each card', async () => {
@@ -634,18 +603,38 @@ describe('DashboardRailComponent', () => {
             expect(await breakPicture(1)).toBeUndefined();
         });
 
-        it('tells a site is alive at its first picture drawn', async () => {
-            const url = 'http://alive.test/umOllMBRB1zMFMJFRnTlQorApSM.jpg';
+        it('tells a site is alive at its first picture drawn, and leaves one another row found dead', async () => {
+            const file = 'umOllMBRB1zMFMJFRnTlQorApSM.jpg';
+            const url = `http://alive.test/${file}`;
             const element = await renderCards([
                 card({ id: 'a', contentType: 'movie', imageUrl: url }),
+                card({
+                    id: 'b',
+                    contentType: 'movie',
+                    imageUrl: `http://dead.test/${file}`,
+                }),
             ]);
-            const drew = jest.spyOn(TestBed.inject(PosterTwins), 'drew');
+            const pictures = () =>
+                [...element.querySelectorAll('.rail__art img')].map((image) =>
+                    image.getAttribute('src')
+                );
+            const twins = TestBed.inject(PosterTwins);
+            const drew = jest.spyOn(twins, 'drew');
 
             element
                 .querySelector('.rail__art img')
                 ?.dispatchEvent(new Event('load'));
-
             expect(drew).toHaveBeenCalledWith(url);
+
+            // This row's own pictures never broke: nothing else redraws it.
+            for (const site of ['alive', 'dead'])
+                for (const film of [1, 2, 3])
+                    twins.broke(`http://${site}.test/${film}/${file}`);
+            renderedFixture?.detectChanges();
+            expect(pictures()).toEqual([
+                url,
+                `https://image.tmdb.org/t/p/w500/${file}`,
+            ]);
         });
 
         // "Tout voir ›" next to the title, without the count IPTVnator added.
@@ -951,6 +940,56 @@ describe('DashboardRailComponent', () => {
             ]);
             expect(scrollTo).toHaveBeenCalledTimes(1);
             expect(fixture.componentInstance.canScrollRight()).toBe(true);
+        });
+
+        // 5-MOUVEMENT-REFAIT-TOUT-F8: a template `(scroll)` redrew every card
+        // of the row, and the page around it, at each frame of a scroll.
+        it('scrolls without redrawing a card, its arrows still following', async () => {
+            installObservers(true);
+            const { fixture } = await render(
+                [
+                    card({ id: 'a', contentType: 'movie' }),
+                    card({ id: 'b', contentType: 'movie' }),
+                ],
+                'cover'
+            );
+            const element = fixture.nativeElement as HTMLElement;
+            const track = element.querySelector('.rail__track') as HTMLElement;
+            Object.defineProperties(track, {
+                clientWidth: { configurable: true, value: 1000 },
+                scrollWidth: { configurable: true, value: 2000 },
+            });
+            const scrollTo = async (left: number) => {
+                track.scrollLeft = left;
+                track.dispatchEvent(new Event('scroll'));
+                fixture.detectChanges();
+                await fixture.whenStable();
+            };
+            const arrows = () =>
+                ['left', 'right'].filter((side) =>
+                    element
+                        .querySelector(`.rail__chev--${side}`)
+                        ?.classList.contains('rail__chev--visible')
+                );
+
+            await scrollTo(0);
+            expect(arrows()).toEqual(['right']);
+            await scrollTo(100);
+            expect(arrows()).toEqual(['left', 'right']);
+
+            const drawn = jest.spyOn(
+                fixture.componentInstance as unknown as {
+                    cardTitle(card: DashboardRailCard): string;
+                },
+                'cardTitle'
+            );
+            for (const left of [200, 300, 400]) await scrollTo(left);
+            expect(drawn).not.toHaveBeenCalled();
+
+            // An arrow that changes is drawn, and the count above does count.
+            await scrollTo(1000);
+            expect(arrows()).toEqual(['left']);
+            expect(drawn).toHaveBeenCalled();
         });
 
         it('positions the live progress fill through a custom property, never its width', async () => {
