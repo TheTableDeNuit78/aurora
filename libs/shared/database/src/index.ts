@@ -24,3 +24,4 @@ export * from './lib/heard-french-kept';
 export * from './lib/heard-french-tracks';
 export * from './lib/backup-kind-heard-link';
 export * from './lib/backup-lists';
+export * from './lib/playback-cuts-file';

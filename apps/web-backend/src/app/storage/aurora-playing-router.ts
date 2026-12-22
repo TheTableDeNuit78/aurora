@@ -9,6 +9,7 @@ import {
     AURORA_PLAYING_STOPPED_MS,
     AURORA_PLAYING_TTL_MS,
     type AuroraElsewhereStop,
+    type AuroraPlayingReport,
     type AuroraPlayingState,
 } from '@iptvnator/shared/interfaces';
 import type { ServerStorage } from './server-storage';
@@ -33,6 +34,9 @@ const MAX_DEVICES = 16;
  * 16 Dec 2026 at 16:38: « 5 oui »): and what the PC reads now (`pcPlaying`,
  * from its page with its stops), as `pc` — for its phone's « Compte plein »
  * to say « ton PC »; never to the PC (`?except=pc`).
+ * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (22 Dec 2026): a stream a device says
+ * holds no place (`lost`: cut for somebody else, or refused) gives none back
+ * when it goes — never one of the stops, which the PC takes for Hugo's.
  */
 export function createAuroraPlayingRouter(
     storage: ServerStorage,
@@ -42,7 +46,10 @@ export function createAuroraPlayingRouter(
 ): Router {
     const router = Router();
     const json = express.json({ limit: '32kb' });
-    const devices = new Map<string, { urls: string[]; until: number }>();
+    const devices = new Map<
+        string,
+        { urls: string[]; lost: string[]; until: number }
+    >();
     /**
      * What devices said they stopped, oldest first, one per stop (this
      * server's clock): the same film stopped twice held two places.
@@ -53,6 +60,7 @@ export function createAuroraPlayingRouter(
     const state = (except?: string): AuroraPlayingState => {
         const at = now();
         const urls = new Set<string>();
+        const held = new Set<string>();
         let first: number | null = null;
         for (const [device, report] of devices) {
             if (report.until <= at) {
@@ -60,7 +68,10 @@ export function createAuroraPlayingRouter(
                 continue;
             }
             if (device === except) continue;
-            for (const url of report.urls) urls.add(url);
+            for (const url of report.urls) {
+                urls.add(url);
+                if (!report.lost.includes(url)) held.add(url);
+            }
             first =
                 first === null ? report.until : Math.min(first, report.until);
         }
@@ -80,9 +91,11 @@ export function createAuroraPlayingRouter(
             except === AURORA_PLAYING_PC_DEVICE
                 ? []
                 : [...new Set(pcPlaying())];
+        const lost = [...urls].filter((url) => !held.has(url));
         return {
             urls: [...urls],
             expiresInMs: first === null ? null : first - at,
+            ...(lost.length > 0 ? { lost } : {}),
             // None: the answer an older server gave.
             ...(stops.length > 0
                 ? {
@@ -115,12 +128,14 @@ export function createAuroraPlayingRouter(
     });
 
     router.put('/aurora/playing', json, (req, res) => {
-        const { device, urls } = requireReport(req.body);
+        const { device, urls, lost } = requireReport(req.body);
         // The run-out ones leave first: their streams were never said stopped.
         state();
         const at = now();
-        for (const url of devices.get(device)?.urls ?? [])
-            if (!urls.includes(url)) stopped.push({ url, at, device });
+        const before = devices.get(device);
+        for (const url of before?.urls ?? [])
+            if (!urls.includes(url) && !before?.lost.includes(url))
+                stopped.push({ url, at, device });
         // Full: the oldest go, the newest matter.
         stopped = stopped.slice(-AURORA_PLAYING_MAX_STOPPED);
         if (!urls.length) devices.delete(device);
@@ -131,7 +146,11 @@ export function createAuroraPlayingRouter(
                     'too_many_devices',
                     'Too many devices say they play.'
                 );
-            devices.set(device, { urls, until: at + AURORA_PLAYING_TTL_MS });
+            devices.set(device, {
+                urls,
+                lost,
+                until: at + AURORA_PLAYING_TTL_MS,
+            });
         }
         res.json(state());
     });
@@ -139,14 +158,20 @@ export function createAuroraPlayingRouter(
     return router;
 }
 
-function requireReport(body: unknown): { device: string; urls: string[] } {
+interface ReportBody {
+    device?: unknown;
+    urls?: unknown;
+    lost?: unknown;
+}
+
+function requireReport(body: unknown): Required<AuroraPlayingReport> {
     const invalid = () =>
         new StorageRequestError(
             400,
             'invalid_body',
-            'Expected { device, urls: [address] }.'
+            'Expected { device, urls: [address], lost?: [one of urls] }.'
         );
-    const value = body as { device?: unknown; urls?: unknown } | undefined;
+    const value = body as ReportBody | undefined;
     const device = value?.device;
     // The PC's name is its page's alone (C407 D): no report takes it.
     if (
@@ -170,5 +195,9 @@ function requireReport(body: unknown): { device: string; urls: string[] } {
             throw invalid();
         urls.add(url);
     }
-    return { device, urls: [...urls] };
+    // An older phone says none.
+    const lost: unknown = value.lost ?? [];
+    if (!Array.isArray(lost) || !lost.every((url) => urls.has(url)))
+        throw invalid();
+    return { device, urls: [...urls], lost };
 }

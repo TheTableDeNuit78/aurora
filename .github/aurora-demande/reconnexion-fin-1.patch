@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 498de094..2adee62c 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -274,7 +274,7 @@ export class WebPlayerCutRestart {
+         // Not started once more: a slow provider may still answer, and its
+         // first picture takes the panel away.
+         this.later(CUT_RESTART_OPENING_MS, async () => {
+-            if (this.phaseState() !== 'starting') return;
++            if (issue) return;
+             this.stopTrying(issue, this.deps.offline() ? 'offline' : 'failed');
+         });
+     }

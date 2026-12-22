@@ -1,33 +1,48 @@
 {
- "source": "2273e4efbc2d2e90ec761d6b96c5fa4a022cc72a",
+ "source": "01e67c23911c4bda0ed3ba2ea7e06964f9f4e75f",
  "lots": [
-  "commit",
-  "coches-2330.json"
+  "f1",
+  "reconnexion-fin.cjs"
  ],
- "base": "eae061f6e3e6e66ba0a1838d7e61c5a2719b0195",
- "copie": null,
+ "base": "11e21be7a41d7ebf478a5fb3aed1975087beb3a0",
+ "copie": "f1",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
-   "libs/services/src/lib/downloads.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts",
-   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "reconnexion-fin-1",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "shows the failure of a film opened again without a picture for twenty seconds",
+    "dit": "« Reconnexion… » sans limite, comme avant"
+   },
+   {
+    "id": "reconnexion-fin-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "has its three tries back after thirty seconds of film",
+    "dit": "le film reparti arrêté par la limite"
+   },
+   {
+    "id": "reconnexion-fin-3",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "shows the failure of a film opened again without a picture for twenty seconds",
+    "dit": "le réseau parti pas dit dans la note du PC"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "apps/web-e2e/src/phone-relay.fixture.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ]
  }
 }

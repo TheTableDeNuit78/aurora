@@ -366,6 +366,7 @@ export class HtmlVideoElementSession {
                 : report.currentTime,
             durationSeconds: report.duration,
             positionBuffered: isBuffered(video.buffered, video.currentTime),
+            ...(this.played && video.paused ? { paused: true as const } : {}),
         };
     }
 

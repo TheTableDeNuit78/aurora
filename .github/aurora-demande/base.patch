@@ -1,75 +1,413 @@
-diff --git a/apps/electron-backend-e2e/src/material-motion.e2e.ts b/apps/electron-backend-e2e/src/material-motion.e2e.ts
-index 162866df..f9bc6e51 100644
---- a/apps/electron-backend-e2e/src/material-motion.e2e.ts
-+++ b/apps/electron-backend-e2e/src/material-motion.e2e.ts
-@@ -195,8 +195,7 @@ test.describe('Material motion without the animations module', () => {
-             await dialog.getByTestId('confirm-dialog-confirm').click();
-             await expect(dialog).toHaveCount(0);
-             // Closed, the box and its veil go together, with no fade
--            // (dialog-size.ts, styles.scss).
--            // read once: a retry would wait the fade of a veil out
-+            // (dialog-size.ts, styles.scss): not a try more for the veil.
-             expect(
-                 await page.locator('.cdk-overlay-dark-backdrop').count()
-             ).toBe(0);
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-index 7ccc0cfa..67599344 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-@@ -78,10 +78,6 @@ const categories = [
-         hidden: true,
-     },
- ];
--/** The row kept for a live channel marked as a favorite. */
--function favoriteOf({ id, xtream_id, category_id }: typeof two) {
--    return { content_id: id, xtream_id, category_id, type: 'live' as const };
--}
- function program(id: number, start = 100, stop = 200): EpgItem {
-     return {
-         id: `sample-${id}`,
-@@ -156,7 +152,12 @@ describe('XtreamEpgGuideSourceService', () => {
-                 category_id: one.category_id,
-                 type: 'movie',
-             },
--            favoriteOf(two),
-+            {
-+                content_id: two.id,
-+                xtream_id: two.xtream_id,
-+                category_id: two.category_id,
-+                type: 'live',
-+            },
-         ];
-         load.mockReset().mockResolvedValue([program(101)]);
-         answeredHere.mockReset().mockReturnValue(null);
-@@ -973,7 +974,14 @@ describe('XtreamEpgGuideSourceService', () => {
-             title: 'Synthetic Favorite Copy',
-         };
-         liveStreams.set([one, copy]);
--        favorites = [favoriteOf(one)];
-+        favorites = [
-+            {
-+                content_id: one.id,
-+                xtream_id: one.xtream_id,
-+                category_id: one.category_id,
-+                type: 'live',
-+            },
-+        ];
-         isFavorite.mockResolvedValue(true);
-         service.setScope('favorites');
-         await settleFavorites();
-@@ -1005,7 +1013,14 @@ describe('XtreamEpgGuideSourceService', () => {
-         expect(service.channels()).toEqual([]);
-         expect(getFavorites).toHaveBeenCalledWith(playlist.id, false);
+diff --git a/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts b/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
+index 07d2b9e8..6e235b38 100644
+--- a/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts
+@@ -1,7 +1,6 @@
+ import type { APIRequestContext, Browser, Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+ import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
+-import { makeSoundClip } from './phone-relay.fixture';
+ import { MOCK_SERVER } from './xtream-series-playback.fixture';
  
--        favorites = [favoriteOf(one)];
-+        favorites = [
-+            {
-+                content_id: one.id,
-+                xtream_id: one.xtream_id,
-+                category_id: one.category_id,
-+                type: 'live',
-+            },
-+        ];
-         window.dispatchEvent(new Event('iptvnator-favorites-changed'));
-         await settleFavorites();
-         expect(service.channels().map(({ id }) => id)).toEqual(['101']);
+ /**
+@@ -20,12 +19,6 @@ import { MOCK_SERVER } from './xtream-series-playback.fixture';
+  * Le faux serveur : `plein:plein`, une place sur une, prise
+  * (apps/xtream-mock-server/src/app/aurora-scenarios.ts).
+  *
+- * 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B ; Hugo, 22 déc. 2026 à 21:35 : « B. »),
+- * le 2e essai : un film coupé en pleine lecture. La place est libre, il repart
+- * seul à la même seconde ; quelqu'un l'a prise, « Compte plein » et rien n'est
+- * relancé. jest tient les règles (`web-player-view.component.cut-restart.spec.ts`) ;
+- * ici, le vrai lecteur de Chromium, sa vraie erreur, et l'image à l'écran.
+- *
+  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-compte-plein`
+  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
+  */
+@@ -128,116 +121,24 @@ async function telephone(
+     return { page, questions: () => questions };
+ }
+ 
+-/** Le téléphone joint au PC, comme par son QR. */
+-async function joindreLePc(page: Page): Promise<void> {
++/** Joint au PC, puis {@link lireLaFiche}. */
++async function lireSurLeTelephone(page: Page, fiche: string): Promise<void> {
+     await page.goto(`/#c=${CODE}`);
+     await expect.poll(() => new URL(page.url()).hash).toBe('');
++    await lireLaFiche(page, fiche);
+ }
+ 
+-/** La fiche du film ouverte (l'app relancée), « Lire » touché. */
+-async function toucherLire(page: Page, fiche: string): Promise<void> {
++/** La fiche du film ouverte (l'app relancée), « Lire » touché : la feuille. */
++async function lireLaFiche(page: Page, fiche: string): Promise<void> {
+     await page.goto(fiche);
+     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+     const lire = page.locator('[data-testid="vod-primary-action"]');
+     await expect(lire).toBeVisible({ timeout: 20_000 });
+     await lire.tap();
+-}
+-
+-/** {@link toucherLire} : la feuille. */
+-async function lireLaFiche(page: Page, fiche: string): Promise<void> {
+-    await toucherLire(page, fiche);
+     await expect(feuille(page)).toBeVisible({ timeout: 15_000 });
+     await expect(feuille(page)).toContainText('Compte plein');
+ }
+ 
+-/**
+- * Les places prises que le fournisseur dit, à chaque question de l'app ;
+- * `tenir` retient sa réponse jusqu'à `rendre`. Le film est donné en .mp4 : le
+- * lecteur de la page le lit lui-même.
+- */
+-async function compterLesPlaces(page: Page) {
+-    const compte = {
+-        prises: 0,
+-        tenir: () => undefined as void,
+-        rendre: () => undefined as void,
+-    };
+-    let reponse = Promise.resolve();
+-    compte.tenir = () => {
+-        reponse = new Promise((resolve) => (compte.rendre = resolve));
+-    };
+-    await page.route(
+-        (url) =>
+-            url.origin === AURORA_STORAGE_BACKEND_URL &&
+-            url.pathname.endsWith('/xtream'),
+-        async (route) => {
+-            const response = await route.fetch();
+-            const json = await response.json();
+-            const corps = json?.payload ?? json;
+-            if (corps?.movie_data) corps.movie_data.container_extension = 'mp4';
+-            if (corps?.user_info) {
+-                await reponse;
+-                corps.user_info.active_cons = String(compte.prises);
+-            }
+-            // L'app n'attend le compte que 2 s : elle a pu renoncer.
+-            await route.fulfill({ response, json }).catch(() => undefined);
+-        }
+-    );
+-    return compte;
+-}
+-
+-/**
+- * Le film du fournisseur, qu'on coupe en pleine lecture : sa première moitié
+- * part, la suite attend `couper`, qui la refuse. Chromium dit alors
+- * « PIPELINE_ERROR_READ », l'erreur que Hugo a copiée le 22 déc. 2026 à 21:24.
+- * Rouvert, il se coupe encore. L'index du film doit être à son début
+- * (`indexFirst`) : à la fin, le saut de la reprise l'attendrait derrière la
+- * demande retenue, Chromium n'en ouvrant pas une autre si près d'elle
+- * (`multi_buffer.cc`), et le film ne repartirait jamais.
+- */
+-async function filmQuOnCoupe(page: Page, film: Buffer) {
+-    const moitie = Math.floor(film.length / 2);
+-    let refuser = () => undefined as void;
+-    let coupure = Promise.resolve();
+-    const armer = () => {
+-        coupure = new Promise((resolve) => (refuser = resolve));
+-    };
+-    armer();
+-    let demandes = 0;
+-    await page.route(
+-        (url) =>
+-            url.origin === MOCK_SERVER && url.pathname.startsWith('/movie/'),
+-        async (route) => {
+-            demandes++;
+-            const debut = Number(
+-                /^bytes=(\d+)-/.exec(
+-                    route.request().headers()['range'] ?? ''
+-                )?.[1] ?? 0
+-            );
+-            if (debut === moitie) {
+-                await coupure;
+-                return route.fulfill({ status: 403 }).catch(() => undefined);
+-            }
+-            const fin = (debut < moitie ? moitie : film.length) - 1;
+-            return route.fulfill({
+-                status: 206,
+-                headers: {
+-                    'accept-ranges': 'bytes',
+-                    'content-type': 'video/webm',
+-                    'content-range': `bytes ${debut}-${fin}/${film.length}`,
+-                },
+-                body: film.subarray(debut, fin + 1),
+-            });
+-        }
+-    );
+-    return {
+-        couper: () => {
+-            refuser();
+-            armer();
+-        },
+-        demandes: () => demandes,
+-    };
+-}
+-
+ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte plein » nomme le PC qui tient la place', () => {
+     test.skip(
+         ({ browserName }) => browserName !== 'chromium',
+@@ -264,8 +165,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
+         const pc = [flux];
+         const { page, questions } = await telephone(browser, pc);
+         try {
+-            await joindreLePc(page);
+-            await lireLaFiche(page, fiche);
++            await lireSurLeTelephone(page, fiche);
+             // La capture d'abord : sur l'ancien code aussi (la fausse), pour
+             // poser l'avant à côté de l'après.
+             await expect(feuille(page)).toContainText(
+@@ -330,105 +230,4 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
+             await page.context().close();
+         }
+     });
+-
+-    test('un film coupé en pleine lecture : la place est libre, il repart seul à la même seconde ; elle est prise, « Compte plein » et rien ne repart (C647 B)', async ({
+-        browser,
+-        request,
+-    }, testInfo) => {
+-        test.setTimeout(120_000);
+-        const { fiche } = await premierFilm(request);
+-        const { page } = await telephone(browser, []);
+-        const compte = await compterLesPlaces(page);
+-        const film = await filmQuOnCoupe(
+-            page,
+-            makeSoundClip({ indexFirst: true })
+-        );
+-        // Pas de relais du son derrière ce serveur : le film se lit tel quel.
+-        await page.route(
+-            `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/audio-relay**`,
+-            (route) => route.fulfill({ status: 404 })
+-        );
+-        /** Ce que le téléphone a dit à son PC de chaque coupure. */
+-        const dites: { end: string; place: string; recue: boolean }[] = [];
+-        page.on('response', (response) => {
+-            const envoi = response.request();
+-            if (
+-                envoi.method() !== 'POST' ||
+-                new URL(response.url()).pathname !== '/v1/aurora/cuts'
+-            )
+-                return;
+-            const { end, place } = envoi.postDataJSON();
+-            dites.push({ end, place, recue: response.ok() });
+-        });
+-        const video = page.locator('app-portal-inline-player video').first();
+-        const seconde = () =>
+-            video.evaluate((media: HTMLVideoElement) => media.currentTime);
+-        const reconnexion = page.locator(
+-            '[data-test-id="player-reconnecting"]'
+-        );
+-        const panneau = page.locator(
+-            '[data-test-id="playback-diagnostic-banner"]'
+-        );
+-        try {
+-            await joindreLePc(page);
+-            await toucherLire(page, fiche);
+-            await expect.poll(seconde, { timeout: 30_000 }).toBeGreaterThan(4);
+-            await expect(feuille(page)).toHaveCount(0);
+-
+-            await test.step('la place est libre : il repart seul', async () => {
+-                compte.tenir();
+-                film.couper();
+-                // La capture d'abord : l'ancien code montre là son panneau
+-                // d'erreur, l'image d'avant.
+-                await expect(reconnexion.or(panneau).first()).toBeVisible({
+-                    timeout: 15_000,
+-                });
+-                await page.screenshot({
+-                    animations: 'disabled',
+-                    path: testInfo.outputPath('film-coupe-reconnexion.png'),
+-                });
+-                await expect(reconnexion).toContainText('Reconnexion…');
+-                await expect(panneau).toHaveCount(0);
+-                compte.rendre();
+-                // Avant la limite de l'app (20 s) : c'est bien le film.
+-                await expect(reconnexion).toHaveCount(0, { timeout: 15_000 });
+-                // À la même seconde : du début, il en faudrait trois de plus.
+-                expect(await seconde()).toBeGreaterThan(3);
+-                await expect(panneau).toHaveCount(0);
+-            });
+-
+-            await test.step('quelqu’un l’a prise : « Compte plein », rien ne repart', async () => {
+-                const reprise = await seconde();
+-                await expect
+-                    .poll(seconde, { timeout: 20_000 })
+-                    .toBeGreaterThan(reprise + 1);
+-                compte.prises = 1;
+-                const demandes = film.demandes();
+-                film.couper();
+-                await expect(panneau).toBeVisible({ timeout: 15_000 });
+-                await page.screenshot({
+-                    animations: 'disabled',
+-                    path: testInfo.outputPath('film-coupe-compte-plein.png'),
+-                });
+-                await expect(panneau).toContainText('Compte plein');
+-                await expect(panneau).toContainText(
+-                    'Ce compte est déjà utilisé sur un autre appareil'
+-                );
+-                await expect(panneau).toContainText('Réessayer');
+-                await expect(reconnexion).toHaveCount(0);
+-                // Rien n'a été redemandé au fournisseur : personne n'est coupé.
+-                expect(film.demandes()).toBe(demandes);
+-            });
+-
+-            // Et le PC l'a su, pour son journal des coupures.
+-            await expect
+-                .poll(() => dites)
+-                .toEqual([
+-                    { end: 'restarted', place: 'free', recue: true },
+-                    { end: 'full', place: 'full', recue: true },
+-                ]);
+-        } finally {
+-            await page.context().close();
+-        }
+-    });
+ });
+diff --git a/apps/web-e2e/src/phone-relay.fixture.ts b/apps/web-e2e/src/phone-relay.fixture.ts
+index 11d46731..e9f530b7 100644
+--- a/apps/web-e2e/src/phone-relay.fixture.ts
++++ b/apps/web-e2e/src/phone-relay.fixture.ts
+@@ -10,12 +10,8 @@ import type { Route } from '@playwright/test';
+  * decodes, served with byte ranges.
+  */
+ 
+-/**
+- * 30 s of tiny VP8 with an Opus sine: a sound this Chromium decodes, as the
+- * relay's AAC is for the phone. `indexFirst`: its index at the start of the
+- * file, where a jump reads it without asking for the end.
+- */
+-export function makeSoundClip({ indexFirst = false } = {}): Buffer {
++/** 30 s of tiny VP8 with an Opus sine: a sound this Chromium decodes, as the relay's AAC is for the phone. */
++export function makeSoundClip(): Buffer {
+     const ffmpeg = require('ffmpeg-static') as string;
+     const dir = mkdtempSync(join(tmpdir(), 'aurora-phone-relay-'));
+     const file = join(dir, 'relay.webm');
+@@ -44,7 +40,6 @@ export function makeSoundClip({ indexFirst = false } = {}): Buffer {
+                 'libopus',
+                 '-b:a',
+                 '32k',
+-                ...(indexFirst ? ['-cues_to_front', '1'] : []),
+                 file,
+             ],
+             { windowsHide: true, stdio: 'ignore' }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 498de094..0ac9201a 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -18,16 +18,6 @@ import type { PlayingStreamsService } from './playing-streams.service';
+ /** How long each try waits before it asks for the place and starts again. */
+ export const CUT_RESTART_DELAYS_MS: readonly number[] = [1_000, 2_000, 3_000];
+ 
+-/**
+- * 3R-RECONNEXION-SANS-FIN-F1: how long the film opened again may stay without
+- * a picture before its failure is shown. A provider that takes the connection
+- * and sends nothing raises no error, and the player counts a stuck film only
+- * once it played (`mayStall`): « Reconnexion… » stayed for ever, without
+- * « Réessayer ». His provider plays again in 0.15 to 0.52 s
+- * (`STALL_NOTICE_SECONDS`).
+- */
+-export const CUT_RESTART_OPENING_MS = 20_000;
+-
+ /** A film that played this long since its last start has its tries back. */
+ export const CUT_RESTART_SETTLED_MS = 30_000;
+ 
+@@ -237,46 +227,38 @@ export class WebPlayerCutRestart {
+         this.place = place;
+         if (place === 'free' || place === 'unknown') {
+             this.blind = place === 'unknown';
+-            return this.start(issue);
++            return this.start();
+         }
+         if (place === 'full') {
+             this.fullState.set(true);
+             this.stopTrying(issue, 'full');
+-            return this.watchPlace(issue, PLACE_ASKED_AGAIN_TIMES);
++            return this.watchPlace(PLACE_ASKED_AGAIN_TIMES);
+         }
+         // Nobody knows who is there: never started on a doubt.
+         if (!this.wait(issue)) this.stopTrying(issue, 'failed');
+     }
+ 
+     /** « Compte plein » is up: the place asked again, for a minute. */
+-    private watchPlace(issue: PlaybackDiagnostic, left: number): void {
++    private watchPlace(left: number): void {
+         if (left <= 0) return;
+         this.later(PLACE_ASKED_AGAIN_MS, async (ticket) => {
+             const place = this.deps.offline()
+                 ? 'unreachable'
+                 : await this.askPlace();
+             if (ticket !== this.ticket) return;
+-            if (place !== 'free') return this.watchPlace(issue, left - 1);
++            if (place !== 'free') return this.watchPlace(left - 1);
+             this.place = place;
+-            this.start(issue);
++            this.start();
+         });
+     }
+ 
+-    private start(issue: PlaybackDiagnostic): void {
++    private start(): void {
+         this.fullState.set(false);
+         this.phaseState.set('starting');
+         this.giveBack();
+-        if (!this.deps.restart()) {
+-            this.phaseState.set(null);
+-            this.finish('left');
+-            return;
+-        }
+-        // Not started once more: a slow provider may still answer, and its
+-        // first picture takes the panel away.
+-        this.later(CUT_RESTART_OPENING_MS, async () => {
+-            if (this.phaseState() !== 'starting') return;
+-            this.stopTrying(issue, this.deps.offline() ? 'offline' : 'failed');
+-        });
++        if (this.deps.restart()) return;
++        this.phaseState.set(null);
++        this.finish('left');
+     }
+ 
+     private stopTrying(
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+index 0857b4a8..6eafd762 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+@@ -179,41 +179,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+             await after(30_000);
+         }
+         expect(ends()).toEqual(Array(5).fill(['restarted', 'free', 1]));
+-        expect(failures).toEqual([]);
+-    });
+-
+-    // 3R-RECONNEXION-SANS-FIN-F1: the provider takes the connection and sends
+-    // nothing; « Reconnexion… » stayed for ever.
+-    it('shows the failure of a film opened again without a picture for twenty seconds', async () => {
+-        plays(2918);
+-        cut();
+-        await after(1_000);
+-        await after(19_999);
+-        expect(shown()).toEqual({ round: true, panel: false });
+-        await after(1);
+-        expect(shown()).toEqual({ round: false, panel: true });
+-        expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
+-        expect(component.accountFull()).toBe(false);
+-        // Never started over: the connection open may still answer.
+-        await after(60_000);
+-        expect(component.reloadToken()).toBe(1);
+-
+-        // It does: the film goes on, the panel leaves by itself.
+-        player().playbackIssue.emit(null);
+-        plays(2918);
+-        expect(shown()).toEqual({ round: false, panel: false });
+-
+-        // The same with the network gone meanwhile: the PC's note says so.
+-        cut();
+-        await after(2_000);
+-        expect(component.reloadToken()).toBe(2);
+-        jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+-        await after(20_000);
+-        expect(shown()).toEqual({ round: false, panel: true });
+-        expect(ends()).toEqual([
+-            ['failed', 'free', 1],
+-            ['offline', 'free', 1],
+-        ]);
+     });
+ 
+     it('starts nothing while somebody holds the place, and says « Compte plein »', async () => {

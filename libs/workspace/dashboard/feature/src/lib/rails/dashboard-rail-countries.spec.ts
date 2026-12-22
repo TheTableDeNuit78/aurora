@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -17,13 +17,10 @@ import {
 describe('injectDashboardTitleCountries', () => {
     const keys = new Set(['FR|love island']);
 
-    function setup(
-        bridgeKeys: ReadonlySet<string> | null = keys,
-        askWhen?: () => boolean
-    ) {
+    function setup(bridgeKeys: ReadonlySet<string> | null = keys) {
         const apart = jest.fn<
             ReadonlySet<string> | null,
-            [account: string, listing: string, type: string, ask: boolean]
+            [account: string, listing: string, type: string]
         >(() => bridgeKeys);
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
@@ -49,7 +46,7 @@ describe('injectDashboardTitleCountries', () => {
             { _id: 'm3u', importDate: 1 },
         ]);
         const countries = TestBed.runInInjectionContext(() =>
-            injectDashboardTitleCountries({ playlists }, askWhen)
+            injectDashboardTitleCountries({ playlists })
         );
         return { apart, translate, playlists, countries };
     }
@@ -61,12 +58,10 @@ describe('injectDashboardTitleCountries', () => {
             apart: keys,
             language: 'fr',
         });
-        // Without a hold (the Search's « À reprendre »), read at once.
         expect(apart).toHaveBeenLastCalledWith(
             'xt',
             expect.any(String),
-            'movie',
-            true
+            'movie'
         );
         expect(countries('xt', 'series')?.apart).toBe(keys);
 
@@ -107,27 +102,6 @@ describe('injectDashboardTitleCountries', () => {
     it('keeps the name as written where there is no index to read', () => {
         const { countries } = setup(null);
         expect(countries('xt', 'movie')).toBeNull();
-    });
-
-    // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: the home page asks the database
-    // worker once its own rows are in; a card's `computed` reads the hold as
-    // a signal, so it asks as soon as the rows are.
-    it('holds the read until the home page lets it go, then reads it at once', () => {
-        const ready = signal(false);
-        const { apart, countries } = setup(keys, ready);
-        const card = computed(() => countries('xt', 'movie'));
-
-        expect(card()?.apart).toBe(keys);
-        expect(apart).toHaveBeenLastCalledWith(
-            'xt',
-            expect.any(String),
-            'movie',
-            false
-        );
-
-        ready.set(true);
-        card();
-        expect(apart.mock.calls.map((call) => call[3])).toEqual([false, true]);
     });
 });
 

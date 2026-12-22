@@ -3,7 +3,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { UnifiedCollectionDataService } from '@iptvnator/portal/shared/data-access';
 import {
-    CATALOG_LIST_SEARCH,
     CollectionContentType,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
@@ -79,16 +78,10 @@ export function createHistoryActions(
             });
         },
         /**
-         * The page's own filter is IPTVnator's `?q=`, which the shell's
-         * search writes once the typing pauses, the rows ahead of it at
-         * each letter. Without a shell, the field writes it, in place.
+         * The page's own filter is IPTVnator's `?q=` (the one the shell's
+         * search writes): the field only writes it, in place.
          */
         filter(value: string): void {
-            const listSearch = injector.get(CATALOG_LIST_SEARCH);
-            if (listSearch) {
-                listSearch.input(value);
-                return;
-            }
             void injector.get(Router).navigate([], {
                 relativeTo: injector.get(ActivatedRoute),
                 queryParams: { q: value.trim() ? value : null },
