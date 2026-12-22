@@ -18,6 +18,10 @@ import {
 } from '../performance/journey-main-ipc-capture';
 import type { JourneyMockRequestLedger } from '../performance/journey-mock-request-ledger';
 import {
+    onJourneyRendererClock,
+    readJourneyRendererClock,
+} from '../performance/journey-renderer-clock';
+import {
     armJourneyRendererProbe,
     createOpenSourceJourneyProbeOptions,
     waitForJourneyRendererProbe,
@@ -122,6 +126,10 @@ export async function measureOpenSourceJourney(
             probeOptions.stateKey,
             timeoutMs
         );
+    // Every counter is final at the terminal: reading the clock moves none.
+    const rendererClock = await readJourneyRendererClock(() =>
+        mainWindow.evaluate(() => performance.timeOrigin + performance.now())
+    );
     const ipc = await readJourneyMainIpcCapture(
         electronApp,
         OPEN_SOURCE_JOURNEY_MAIN_IPC_STATE_KEY,
@@ -137,13 +145,16 @@ export async function measureOpenSourceJourney(
     // The journey starts at the renderer's click stamp, not when Playwright
     // began its actionability checks, so a request that arrives in between
     // stays before the click like it does for every other J2 counter. The
-    // ledger's clock is this process's wall clock and the stamp is the
-    // renderer's; both read the same host clock.
+    // ledger's clock is this process's and the stamp is the renderer's, so
+    // the arrivals are told on the renderer's.
     const clickEpochMs = renderer.start?.epochMs;
     if (clickEpochMs === undefined) {
         throw new Error('open-source-journey-click-not-started');
     }
-    const sinceSpawn = ledger.since(spawnLedgerMark);
+    const sinceSpawn = onJourneyRendererClock(
+        ledger.since(spawnLedgerMark),
+        rendererClock
+    );
     const beforeClick = sinceSpawn.filter(
         (entry) => entry.epochMs < clickEpochMs
     );
@@ -159,6 +170,7 @@ export async function measureOpenSourceJourney(
                 (entry) => entry.sequence >= settledAfterLedgerMark
             ),
             beforeClick,
+            rendererClock,
             requests: afterClick.filter(
                 (entry) => entry.sequence < settledAfterLedgerMark
             ),

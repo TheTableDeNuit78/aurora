@@ -205,8 +205,8 @@ export class UnifiedCollectionDataService {
         return this.favoritesData.clearFavorites(items);
     }
 
-    removeRecentItemsBatch(items: UnifiedCollectionItem[]): void {
-        void this.recentData.removeRecentItemsBatch(items);
+    removeRecentItemsBatch(items: UnifiedCollectionItem[]): Promise<void> {
+        return this.recentData.removeRecentItemsBatch(items);
     }
 
     /** Move a just-played item back to the head of the recent list. */

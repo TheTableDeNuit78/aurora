@@ -11,71 +11,25 @@ import { TmdbPersonDetails } from './tmdb.types';
 const BIOGRAPHY_FALLBACK_LANGUAGE = 'en-US';
 const ENGLISH = /^en(-|$)/i;
 
-/** The people asked ahead and not taken yet, kept at most. */
-const PEOPLE_AHEAD_KEPT = 5;
-
 /** Shared, opt-in person/combined-credits lookup with sanitized failures. */
 export class TmdbPersonClient {
-    /** The people asked ahead, each taken once by `getPersonDetails`. */
-    private readonly ahead = new Map<
-        string,
-        Promise<TmdbPersonDetails | null>
-    >();
-
     constructor(
         private readonly runtime: TmdbClientRuntime,
         private readonly api: TmdbApiClient,
         private readonly cache: TmdbClientCache,
         private readonly report: (message: string) => void = () => undefined
     ) {}
-
-    /**
-     * 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: a person asked before the click that
-     * opens their page. The next `getPersonDetails` takes this answer, on its
-     * way or here, biography included; one that failed is forgotten.
-     */
-    askAhead(personId: number): void {
-        if (!this.canAsk(personId)) return;
-        const language = this.runtime.language();
-        const key = `${personId}|${language}`;
-        if (this.ahead.has(key)) return;
-        const asked = this.fetchPerson(personId, language);
-        this.ahead.set(key, asked);
-        void asked.then((person) => {
-            if (!person && this.ahead.get(key) === asked)
-                this.ahead.delete(key);
-        });
-        if (this.ahead.size <= PEOPLE_AHEAD_KEPT) return;
-        const oldest = this.ahead.keys().next().value;
-        if (oldest !== undefined) this.ahead.delete(oldest);
-    }
-
     async getPersonDetails(
         personId: number
     ): Promise<TmdbPersonDetails | null> {
-        if (!this.canAsk(personId)) return null;
-        const language = this.runtime.language();
-        const key = `${personId}|${language}`;
-        const ahead = this.ahead.get(key);
-        this.ahead.delete(key);
-        // One taken on its way that fails is asked again: the click still
-        // has the request of its own it always had.
-        return (await ahead) ?? this.fetchPerson(personId, language);
-    }
-
-    private canAsk(personId: number): boolean {
-        return (
-            this.runtime.isEnabled() &&
-            Number.isInteger(personId) &&
-            personId > 0
-        );
-    }
-
-    private async fetchPerson(
-        personId: number,
-        language: string
-    ): Promise<TmdbPersonDetails | null> {
+        if (
+            !this.runtime.isEnabled() ||
+            !Number.isInteger(personId) ||
+            personId <= 0
+        )
+            return null;
         try {
+            const language = this.runtime.language();
             const lookupKey = `person:${personId}`;
             const remember = (person: TmdbPersonWithBiography) =>
                 this.cache.set({

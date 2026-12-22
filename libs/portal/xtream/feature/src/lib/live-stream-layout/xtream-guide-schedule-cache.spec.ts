@@ -60,6 +60,35 @@ describe('XtreamGuideScheduleCache', () => {
         await Promise.all([second, third]);
     });
 
+    it('waits between two provider reads, never after one the imported guide answered', async () => {
+        jest.useFakeTimers();
+        const settle = () => jest.advanceTimersByTimeAsync(0);
+        const ids = Array.from({ length: 12 }, (_, index) => String(index));
+        const read = (local: boolean) => {
+            const cache = new XtreamGuideScheduleCache(jest.fn());
+            const fetch = jest.fn(async (options: { unpaced: () => void }) => {
+                if (local) options.unpaced();
+                return [];
+            });
+            void Promise.all(
+                ids.map((id) => cache.load(id, () => undefined, fetch))
+            );
+            return fetch;
+        };
+
+        const imported = read(true);
+        await settle();
+        expect(imported).toHaveBeenCalledTimes(12);
+
+        const provider = read(false);
+        await settle();
+        expect(provider).toHaveBeenCalledTimes(2);
+        await jest.advanceTimersByTimeAsync(200);
+        expect(provider).toHaveBeenCalledTimes(4);
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(provider).toHaveBeenCalledTimes(12);
+    });
+
     it('cancels all consumers on clear but keeps slots for their unsettled transports', async () => {
         jest.useFakeTimers();
         const cancelTransport = jest.fn();
@@ -94,6 +123,67 @@ describe('XtreamGuideScheduleCache', () => {
         await expect(newSession).resolves.toEqual([]);
         expect(fresh).toHaveBeenCalledTimes(1);
         finish[1]([]);
+    });
+
+    it('keeps what it read when stopped, and forgets it when cleared', async () => {
+        const cache = new XtreamGuideScheduleCache<string>(
+            jest.fn(),
+            (value) => value !== 'empty'
+        );
+        const load = async () => {
+            const asked: string[] = [];
+            for (const id of ['full', 'empty'])
+                await cache.load(
+                    id,
+                    () => undefined,
+                    async ({ unpaced }) => {
+                        unpaced();
+                        asked.push(id);
+                        return id;
+                    }
+                );
+            return asked;
+        };
+        const first = await load();
+        const again = await load();
+        cache.stop();
+        const afterStop = await load();
+        cache.clear();
+        const afterClear = await load();
+
+        expect(first).toEqual(['full', 'empty']);
+        expect(again).toEqual([]);
+        expect(afterStop).toEqual(['empty']);
+        expect(afterClear).toEqual(['full', 'empty']);
+    });
+
+    it('holds 256 schedules, and every channel left empty beside them: a second scan skips those', async () => {
+        const cache = new XtreamGuideScheduleCache<number>(
+            jest.fn(),
+            (id) => id % 2 === 1
+        );
+        const asked: number[] = [];
+        const scan = async () => {
+            asked.length = 0;
+            for (let id = 0; id < 600; id++)
+                await cache.load(
+                    String(id),
+                    () => undefined,
+                    async ({ unpaced }) => {
+                        unpaced();
+                        asked.push(id);
+                        return id;
+                    }
+                );
+        };
+        await scan();
+        expect(asked).toHaveLength(600);
+        // 300 are worth keeping: the 44 oldest left, 87 the last of them.
+        expect(cache.peek('87')).toBeUndefined();
+        expect(cache.peek('89')).toBe(89);
+
+        await scan();
+        expect(asked.filter((id) => id % 2 === 0)).toEqual([]);
     });
 
     it('aborts transport after the last consumer leaves and frees the slot on settlement', async () => {

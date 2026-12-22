@@ -20,6 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
@@ -38,6 +39,7 @@ import {
 } from '../channel-list-sort.util';
 import { GroupChannelsSortService } from './group-channels-sort.service';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
+import { searchChannelsByName } from '../channel-name-search';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
@@ -62,7 +64,7 @@ interface GroupView {
 }
 
 interface FilteredGroupView {
-    readonly channels: Channel[];
+    readonly channels: readonly Channel[];
     readonly count: number;
     readonly key: string;
     readonly titleMatches: boolean;
@@ -85,6 +87,7 @@ interface FilteredGroupView {
         MenuItemRadioDirective,
         ResizableDirective,
         ScrollingModule,
+        OnTouchPipe,
         TranslatePipe,
     ],
 })
@@ -328,9 +331,7 @@ export class GroupsViewComponent {
             const titleMatches = foldSearchText(group.key).includes(term);
             const channels = titleMatches
                 ? group.channels
-                : group.channels.filter((channel) =>
-                      foldSearchText(`${channel.name ?? ''}`).includes(term)
-                  );
+                : searchChannelsByName(group.channels, term);
 
             if (channels.length === 0) {
                 return acc;

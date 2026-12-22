@@ -291,23 +291,66 @@ describe('SettingsComponent form', () => {
     });
 
     describe('Section outputs', () => {
-        it('stages cover size without writing to the store until Save', () => {
-            setSettingsSection('appearance');
-            fixture.detectChanges();
-            const largeCoverButton = (
-                fixture.nativeElement as HTMLElement
-            ).querySelector(
-                '[data-test-id="cover-size-large"]'
-            ) as HTMLButtonElement;
+        // 5-GESTES-F1: a choice answers within its click because it changes
+        // the form in memory only. An eager write would make each click wait
+        // for the PC, and Discard could not revert it.
+        it.each([
+            ['general', { showFrenchContentOnly: false }],
+            ['appearance', { coverSize: 'large', showCoverTitles: false }],
+            ['dashboard', { showDashboard: false }],
+            ['playback', { webPlayerSharedControls: false }],
+            ['epg', { epgViewMode: 'list', epgEnabled: false }],
+        ])(
+            'answers every choice of « %s » within its click, writing nothing until Save',
+            (section, staged) => {
+                setSettingsSection(section);
+                fixture.detectChanges();
+                const page = fixture.nativeElement as HTMLElement;
+                const all = (selector: string) =>
+                    Array.from(page.querySelectorAll<HTMLElement>(selector));
+                const values = () =>
+                    JSON.stringify(component.settingsForm.getRawValue());
+                const click = (target: HTMLElement) => {
+                    target.click();
+                    fixture.detectChanges();
+                };
+                const choose = (target: HTMLElement) => {
+                    const before = values();
+                    click(target);
+                    expect(values()).not.toBe(before);
+                };
 
-            largeCoverButton.click();
-            fixture.detectChanges();
+                for (const radio of all('[role="radio"]')) {
+                    if (radio.getAttribute('aria-checked') === 'true') continue;
+                    choose(radio);
+                    expect(radio.getAttribute('aria-checked')).toBe('true');
+                }
+                all('[data-move="down"]').slice(0, 1).forEach(choose);
+                for (const list of all('.mat-mdc-select-trigger')) {
+                    click(list);
+                    const other = document.querySelector<HTMLElement>(
+                        'mat-option:not([aria-selected="true"])'
+                    );
+                    expect(other).not.toBeNull();
+                    choose(other as HTMLElement);
+                }
+                // The last ones first: a switch can turn off those below it.
+                const switches = all('button[role="switch"]').reverse();
+                expect(switches.length).toBeGreaterThan(0);
+                for (const button of switches) {
+                    const was = button.getAttribute('aria-checked');
+                    choose(button);
+                    expect(button.getAttribute('aria-checked')).not.toBe(was);
+                }
 
-            expect(component.settingsForm.value.coverSize).toBe('large');
-            expect(component.settingsForm.dirty).toBe(true);
-            // An eager write here would make Discard unable to revert it
-            expect(settingsStore.updateSettings).not.toHaveBeenCalled();
-        });
+                expect(component.settingsForm.getRawValue()).toMatchObject(
+                    staged
+                );
+                expect(component.settingsForm.dirty).toBe(true);
+                expect(settingsStore.updateSettings).not.toHaveBeenCalled();
+                expect(window.electron.updateSettings).not.toHaveBeenCalled();
+            }
+        );
 
         // The native file picker sets the EPG control after an await, with
         // no template event in the OnPush section; its status must follow.
@@ -327,24 +370,6 @@ describe('SettingsComponent form', () => {
             await fixture.whenStable();
 
             expect(status()).not.toBeNull();
-        });
-
-        it('stages the EPG view mode without writing to the store until Save', () => {
-            setSettingsSection('epg');
-            fixture.detectChanges();
-
-            const listButton = (
-                fixture.nativeElement as HTMLElement
-            ).querySelector(
-                '[data-test-id="epg-view-mode-list"]'
-            ) as HTMLButtonElement;
-
-            listButton.click();
-            fixture.detectChanges();
-
-            expect(component.settingsForm.value.epgViewMode).toBe('list');
-            expect(component.settingsForm.dirty).toBe(true);
-            expect(settingsStore.updateSettings).not.toHaveBeenCalled();
         });
     });
 
