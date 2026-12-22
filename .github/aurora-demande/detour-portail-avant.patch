@@ -1,0 +1,17 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -243,6 +243,13 @@ export const routes: Routes = [
+                         (c) => c.DownloadsComponent
+                     ),
+             },
++            {
++                path: '',
++                loadChildren: () =>
++                    import('@iptvnator/portal/xtream/feature').then((m) =>
++                        m.createXtreamRoutes()
++                    ),
++            },
+             // Ahead of the two portals: the router tries the routes in their
+             // order, and loads the children of an empty path before it can
+             // tell they do not match. After them, the first opening of the

@@ -1,677 +1,422 @@
-diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
-index ad647329..94ded9e3 100644
---- a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
-@@ -1,6 +1,4 @@
- import type { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
--import type { SQL } from 'drizzle-orm';
--import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
- import type { AppDatabase } from '../database.types';
- import {
-     clearTmdbMetadata,
-@@ -116,23 +114,17 @@ describe('tmdb.operations', () => {
- describe('tmdb cache maintenance', () => {
-     function createStatsDb(rows: unknown[]) {
-         const all = jest.fn().mockResolvedValue(rows);
--        const run = jest.fn().mockResolvedValue({ changes: rows.length });
-+        const run = jest.fn().mockResolvedValue(undefined);
-         return { db: { all, run } as unknown as AppDatabase, all, run };
-     }
- 
-     it('reports entry count and payload bytes', async () => {
--        const { db, all } = createStatsDb([{ entries: 42, bytes: 123456 }]);
-+        const { db } = createStatsDb([{ entries: 42, bytes: 123456 }]);
- 
-         await expect(getTmdbCacheStats(db)).resolves.toEqual({
-             entries: 42,
-             bytes: 123456,
-         });
--        // 5-GESTES-F1: sized without loading 155,000 payloads. A cast, or
--        // LENGTH() on a blob, would hold the worker again.
--        const [query] = all.mock.calls[0] as [SQL];
--        const text = new SQLiteSyncDialect().sqlToQuery(query).sql;
--        expect(text).toContain('SUM(OCTET_LENGTH(payload))');
--        expect(text).not.toMatch(/CAST/i);
-     });
- 
-     it('reports zeroes for an empty table', async () => {
-@@ -154,15 +146,13 @@ describe('tmdb cache maintenance', () => {
-         });
-     });
- 
--    it('deletes every row and reports how many there were, sizing none first', async () => {
--        const { db, run, all } = createStatsDb([]);
--        run.mockResolvedValueOnce({ changes: 7 });
-+    it('deletes every row and reports how many there were', async () => {
-+        const { db, run } = createStatsDb([{ entries: 7, bytes: 900 }]);
- 
-         await expect(clearTmdbMetadata(db)).resolves.toEqual({
-             success: true,
-             deleted: 7,
-         });
-         expect(run).toHaveBeenCalledTimes(1);
--        expect(all).not.toHaveBeenCalled();
-     });
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index 16e74427..b6460fce 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -147,14 +147,7 @@ it('keeps the titles written as typed ahead of those found without their accents
+         }
+         hooks.upgradeContentTitleFtsTokenizer(sqlite);
+         filter.registerContentLanguageFunctions(sqlite);
+-        // Every query the search sends to the titles is counted.
+-        let reads = 0;
+-        let ordered = 0;
+-        const logQuery = (query) => {
+-            if (query.includes('from "content"')) reads += 1;
+-            if (query.includes('order by')) ordered += 1;
+-        };
+-        const db = drizzle(sqlite, { schema, logger: { logQuery } });
++        const db = drizzle(sqlite, { schema });
+         db.insert(schema.playlists).values([{ id: 'synthetic-x', name: 'Synthetic Source', type: 'xtream' }]).run();
+         db.insert(schema.categories).values([
+             { id: 1, playlistId: 'synthetic-x', xtreamId: 101, name: 'VOD | Films', type: 'movies' },
+@@ -167,8 +160,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+             { id: 1000, categoryId: 1, xtreamId: 1000, title: 'The Noel Diary', type: 'movie', added: '1700001000' },
+             { id: 1001, categoryId: 1, xtreamId: 1001, title: 'Joyeux Noel', type: 'movie', added: '1700001001' },
+             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
+-            { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
+-            { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
+         ]).run();
+         const search = async (term) =>
+             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
+@@ -176,43 +167,27 @@ it('keeps the titles written as typed ahead of those found without their accents
+         filter.setFrenchContentOnlyFilter(true);
+         const on = await search('noel');
+         filter.setFrenchContentOnlyFilter(false);
+-        const counted = async (term) => {
+-            reads = ordered = 0;
+-            const titles = await search(term);
+-            return { titles, reads, ordered };
+-        };
+-        const precise = await counted('diary');
+-        const many = await counted('noel');
+-        const joined = await search('a&e stories');
+-        // A word of more titles than the index pass reads (2 500).
+-        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+-        const crowded = await counted('crowded');
+-        const nothing = await counted('crowded diary');
+-        // The index as an open that could not rebuild it leaves it: the plain table, empty.
+-        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
+-        const unbuilt = await search('diary');
+-        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
++        console.log(JSON.stringify({ off, on }));
+         sqlite.close();
+     `;
+-    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
+-        JSON.parse(
+-            execFileSync(
+-                createRequire(__filename)('electron'),
+-                ['--import', 'tsx', '--eval', script],
+-                {
+-                    cwd: process.cwd(),
+-                    encoding: 'utf8',
+-                    env: {
+-                        ...process.env,
+-                        ELECTRON_RUN_AS_NODE: '1',
+-                        TSX_TSCONFIG_PATH: resolve(
+-                            process.cwd(),
+-                            'tsconfig.base.json'
+-                        ),
+-                    },
+-                }
+-            )
+-        );
++    const { off, on } = JSON.parse(
++        execFileSync(
++            createRequire(__filename)('electron'),
++            ['--import', 'tsx', '--eval', script],
++            {
++                cwd: process.cwd(),
++                encoding: 'utf8',
++                env: {
++                    ...process.env,
++                    ELECTRON_RUN_AS_NODE: '1',
++                    TSX_TSCONFIG_PATH: resolve(
++                        process.cwd(),
++                        'tsconfig.base.json'
++                    ),
++                },
++            }
++        )
++    );
+     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
+     const accentedOnly = (titles: string[]) =>
+         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
+@@ -230,26 +205,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+     // Typed with its accent, its LIKE reaches both spellings, as before.
+     expect(off.accented).toHaveLength(50);
+     expect(new Set(off.accented).size).toBe(50);
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): one query, through the index,
+-    // instead of a read of every title and then the index — with the title
+-    // written as typed still first, though it is stored last.
+-    expect(precise).toEqual({
+-        titles: ['The Noel Diary', 'Mon Diàry'],
+-        reads: 1,
+-        ordered: 1,
+-    });
+-    // Even when the index gives more titles than one answer holds.
+-    expect(many).toEqual({ titles: off.noel, reads: 1, ordered: 1 });
+-    // A joined word (« a&e »): the index does not hold all the typed pass
+-    // finds, so that pass still runs.
+-    expect(joined).toEqual(['Best of A&E Stories']);
+-    // Too many titles to read them all: the typed pass, which stops at its
+-    // places. No title in the index: none is read.
+-    expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
+-    expect(crowded.titles).toHaveLength(50);
+-    expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
+-    // An index that is not whole is not trusted: every title is read.
+-    expect(unbuilt).toEqual(['The Noel Diary']);
  });
-diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
-index 512707e0..ae0a37c4 100644
---- a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
-@@ -73,10 +73,8 @@ export async function setTmdbMetadata(
+ 
+ // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
+diff --git a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+index 325abe8a..bbc90b4e 100644
+--- a/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts
+@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
+         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
+         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
+             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
+-        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
++        out.copiesPlans = plans('json_each(?)');
+         out.categoryPlans = plans('CROSS JOIN "categories"');
+         console.log(JSON.stringify(out));
+         sqlite.close();
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+index 76de1354..e6f20599 100644
+--- a/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts
+@@ -5,15 +5,12 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
+ 
+ function createSearchDb(query: Promise<unknown[]>) {
+     const limit = jest.fn(() => query);
+-    const orderBy = jest.fn(() => ({ limit }));
+-    const where = jest.fn(() => ({ limit, orderBy }));
++    const where = jest.fn(() => ({ limit }));
+     const innerJoin = jest.fn(() => ({ where }));
+     const from = jest.fn(() => ({ innerJoin }));
+     const select = jest.fn(() => ({ from }));
+-    // The index is whole, and gives two titles.
+-    const all = jest.fn(async () => [{ id: 1, whole: 1 }, { id: 2 }]);
+     return {
+-        db: { select, all } as unknown as AppDatabase,
++        db: { select } as unknown as AppDatabase,
+         select,
+     };
  }
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index f0b8f253..5428408a 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -56,12 +56,6 @@ export { scoreSearchTextMatch } from './content-search.util';
+ 
+ /** The rows one account search reads before its ranking keeps 50. */
+ const SEARCH_CANDIDATE_LIMIT = 200;
+-/**
+- * The titles a search reads through the index alone (`selectThroughIndex`).
+- * On a 153 344-title account, 92 three-letter strings of 10 495 have more
+- * than 2 000 (22 Dec 2026): years, « the », « ing »…
+- */
+-const INDEX_SEARCH_LIMIT = 2_500;
  
  /**
-- * Row count and payload size for the settings panel. `OCTET_LENGTH()` gives
-- * bytes (`LENGTH()` on TEXT counts characters) without loading the payload:
-- * a cast to BLOB read each of them in full, and the worker, which serves one
-- * request at a time, was held meanwhile (5-GESTES-F1).
-+ * Row count and payload size for the settings panel. `LENGTH()` on TEXT
-+ * counts CHARACTERS, so the cast to BLOB is what makes this bytes.
-  * Negative-match rows have a NULL payload; SUM skips them.
+  * Per-word title conditions, AND-ed by the caller. A word's condition is the
+@@ -92,12 +86,6 @@ const INDEX_SEARCH_LIMIT = 2_500;
+  * (« l'homme » → « l’homme »), and for a short first word typed without its
+  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
+  * with any of them sets `foldsAccents` too.
+- *
+- * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
+- * joined word's intact spelling (« a&e ») is the typed pass's alone.
+- * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
+- * together (« the lion » never reads every « the »); `otherConditions`: the
+- * rest of its conditions, once those titles are known.
   */
- export async function getTmdbCacheStats(
-@@ -85,7 +83,7 @@ export async function getTmdbCacheStats(
-     const rows = (await db.all(sql`
-         SELECT
-             COUNT(*) AS entries,
--            COALESCE(SUM(OCTET_LENGTH(payload)), 0) AS bytes
-+            COALESCE(SUM(LENGTH(CAST(payload AS BLOB))), 0) AS bytes
-         FROM tmdb_metadata
-     `)) as { entries: number; bytes: number }[];
+ function buildContentTitleSearchConditions(
+     searchTerm: string,
+@@ -112,9 +100,7 @@ function buildContentTitleSearchConditions(
+         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
+             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
  
-@@ -103,6 +101,7 @@ export async function getTmdbCacheStats(
- export async function clearTmdbMetadata(
-     db: AppDatabase
- ): Promise<{ success: boolean; deleted: number }> {
--    const { changes } = await db.run(sql`DELETE FROM tmdb_metadata`);
--    return { success: true, deleted: changes };
-+    const { entries } = await getTmdbCacheStats(db);
-+    await db.run(sql`DELETE FROM tmdb_metadata`);
-+    return { success: true, deleted: entries };
- }
-diff --git a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
-index 6e11f731..812b1c1f 100644
---- a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
-@@ -228,7 +228,9 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
-                 )
-                 .first();
-             await expect(rond).toBeVisible({ timeout: 30_000 });
--            // Sa taille par son CSS : la page peut le redessiner pendant la mesure (une boîte lue alors
-+            // Sa taille par son CSS : le rond grandit de 0,9 à 1 en entrant
-+            // (`gentleFloat`, 0,6 s, une échelle qui ne change pas le CSS), et la
-+            // page peut le redessiner pendant la mesure (une boîte lue alors
-             // manquait, 1 passage sur 2) ; toHaveCSS relit jusqu'à la bonne taille.
-             await expect(rond).toHaveCSS('width', '72px');
-             await expect(rond).toHaveCSS('height', '72px');
-diff --git a/apps/web/src/app/settings/settings.component.scss b/apps/web/src/app/settings/settings.component.scss
-index 0723a1fa..683f54ed 100644
---- a/apps/web/src/app/settings/settings.component.scss
-+++ b/apps/web/src/app/settings/settings.component.scss
-@@ -263,7 +263,7 @@
-     border-radius: 12px;
-     background: var(--settings-action-bar-bg);
-     box-shadow: var(--settings-action-bar-shadow);
--    animation: unsaved-bar-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1) -16ms;
-+    animation: unsaved-bar-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-     // The settings' toast stands 8px over it, wherever it is (styles.scss).
-     anchor-name: --settings-save-bar;
- 
-diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss
-index 6da3c438..0595e5fd 100644
---- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss
-+++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss
-@@ -109,7 +109,7 @@
-     font-weight: 700;
-     letter-spacing: 0.05em;
-     text-align: center;
--    animation: scaleIn 0.15s ease-out -16ms;
-+    animation: scaleIn 0.15s ease-out;
+-    const plans = getSearchWordPlans(searchTerm);
+-    const indexedWords: string[] = [];
+-    const otherConditions = plans
++    const conditions = getSearchWordPlans(searchTerm)
+         .map((plan) => {
+             const tokenConditions = plan.tokenGroups
+                 .map((tokens) => {
+@@ -131,10 +117,6 @@ function buildContentTitleSearchConditions(
+                               : buildContentTitleFtsTokenMatchQuery(tokens);
+                     if (wordMatchQuery) {
+                         foldsAccents = true;
+-                        if (pass === 'folded' && plan.compound === null) {
+-                            indexedWords.push(wordMatchQuery);
+-                            return undefined;
+-                        }
+                         if (pass === 'folded') {
+                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
+                         }
+@@ -199,19 +181,7 @@ function buildContentTitleSearchConditions(
+                 : or(tokenArm, ...compoundConditions);
+         })
+         .filter((condition) => condition !== undefined);
+-    const wordsMatchQuery = indexedWords.join(' AND ');
+-    return {
+-        conditions: wordsMatchQuery
+-            ? [
+-                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
+-                  ...otherConditions,
+-              ]
+-            : otherConditions,
+-        otherConditions,
+-        wordsMatchQuery,
+-        foldsAccents,
+-        withinFolded: plans.every((plan) => plan.compound === null),
+-    };
++    return { conditions, foldsAccents };
  }
  
- @keyframes scaleIn {
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss
-index e02390da..67ec193b 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss
-@@ -32,11 +32,11 @@
-     align-items: center;
-     justify-content: center;
-     text-align: center;
--    // In one piece, as the app's other empty states (`_catalog-state.scss`).
--    animation: empty-state-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+    animation: fadeIn 0.6s ease-out;
- 
-     .content {
-         max-width: 480px;
-+        animation: slideUp 0.8s ease-out;
-     }
- 
-     .title {
-@@ -71,6 +71,7 @@
- 
-     .empty-icon-container {
-         margin-bottom: 20px;
-+        animation: gentleFloat 0.6s ease-out;
-     }
- 
-     .empty-icon {
-@@ -131,15 +132,41 @@
- }
- 
- @media (prefers-reduced-motion: reduce) {
--    .empty-state {
-+    .no-data-state,
-+    .no-data-state .content,
-+    .no-data-state .empty-icon-container {
-         animation: none;
-     }
- }
- 
--@keyframes empty-state-rise {
-+@keyframes fadeIn {
-     from {
-         opacity: 0;
--        transform: translateY(10px);
-+    }
-+    to {
-+        opacity: 1;
-+    }
-+}
-+
-+@keyframes slideUp {
-+    from {
-+        opacity: 0;
-+        transform: translateY(20px);
-+    }
-+    to {
-+        opacity: 1;
-+        transform: translateY(0);
-+    }
-+}
-+
-+@keyframes gentleFloat {
-+    from {
-+        opacity: 0;
-+        transform: scale(0.9);
-+    }
-+    to {
-+        opacity: 0.85;
-+        transform: scale(1);
-     }
- }
- 
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/_catalog-state.scss b/libs/portal/catalog/feature/src/lib/category-content-view/_catalog-state.scss
-index e75bb3f4..837ed449 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/_catalog-state.scss
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/_catalog-state.scss
-@@ -9,7 +9,7 @@
-     max-width: 640px;
-     margin: 56px auto 0;
-     text-align: center;
--    animation: catalog-state-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+    animation: catalog-state-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1);
- 
-     @media (prefers-reduced-motion: reduce) {
-         animation: none;
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
-index ed7f6738..cd6b0159 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
-@@ -258,7 +258,7 @@ export const CARD_MENU_EDGE_PX = 8;
-                 .mat-menu-panel-exit-animation
-             ):not(.mat-menu-panel-animations-disabled) {
-             animation: catalog-card-menu-fade-up 130ms
--                cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+                cubic-bezier(0.2, 0.7, 0.3, 1);
-         }
- 
-         /*
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.scss b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.scss
-index 07aab3bd..1c708d88 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.scss
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.scss
-@@ -41,7 +41,7 @@
-     max-width: 640px;
-     margin: 56px auto 0;
-     text-align: center;
--    animation: catalog-empty-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+    animation: catalog-empty-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1);
- 
-     h2 {
-         margin: 0;
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss
-index b45769fc..e2d6bba8 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss
-@@ -443,7 +443,7 @@ $progress: var(--app-offline-color, #4ea8f5);
-     max-width: 640px;
-     margin: 56px auto 0;
-     text-align: center;
--    animation: hist-empty-rise 380ms $ease -16ms;
-+    animation: hist-empty-rise 380ms $ease;
- }
- 
- @keyframes hist-empty-rise {
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.scss b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.scss
-index 480aae2f..70e332c0 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.scss
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.scss
-@@ -47,7 +47,7 @@ cdk-virtual-scroll-viewport.scroll-viewport-portals {
-     padding: 40px 24px;
-     text-align: center;
-     color: var(--app-muted-color);
--    animation: fade-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+    animation: fade-in 0.3s ease-out;
- 
-     .empty-state-icon {
-         width: 48px;
-diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-index 3035107a..17b89b86 100644
---- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-+++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-@@ -650,10 +650,8 @@ $title-leading: 1.1;
- // otherwise than no animation at all — 18 150 px apart, the whole head ~1 px
- // off. Which of the two a capture met depended on the load (#33, 21 Nov 2026).
- // The end state is now the reduced-motion one, whatever the timing.
--// 16 ms in, as every entrance (entrance-first-frame.spec.ts): the first frame
--// after the click already shows the head.
- .hero__content {
--    animation: fadeInUp 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms backwards;
-+    animation: fadeInUp 220ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
- }
- 
- // D604 without its flight (C150 c): opened by a film card, the sheet enters
-diff --git a/libs/ui/components/src/lib/content-hero/head-glide.spec.ts b/libs/ui/components/src/lib/content-hero/head-glide.spec.ts
-index 0639aace..9bff12fa 100644
---- a/libs/ui/components/src/lib/content-hero/head-glide.spec.ts
-+++ b/libs/ui/components/src/lib/content-hero/head-glide.spec.ts
-@@ -119,7 +119,7 @@ describe('HeadGlide (C145 d3)', () => {
- 
-         expect(summary.animate).toHaveBeenCalledWith(
-             [{ opacity: 0 }, { opacity: 1 }],
--            expect.objectContaining({ duration: HEAD_GLIDE_MS, delay: -16 })
-+            expect.objectContaining({ duration: HEAD_GLIDE_MS })
-         );
-     });
- 
-diff --git a/libs/ui/components/src/lib/content-hero/head-glide.ts b/libs/ui/components/src/lib/content-hero/head-glide.ts
-index 49bf1b53..7891d84c 100644
---- a/libs/ui/components/src/lib/content-hero/head-glide.ts
-+++ b/libs/ui/components/src/lib/content-hero/head-glide.ts
-@@ -76,8 +76,6 @@ export class HeadGlide {
-             if (before === undefined) {
-                 part.animate([{ opacity: 0 }, { opacity: 1 }], {
-                     duration: HEAD_GLIDE_MS,
--                    // 16 ms in: its first frame is never an empty one.
--                    delay: -16,
-                     easing: HEAD_GLIDE_EASING,
-                     id: HEAD_GLIDE_ID,
-                 });
-diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts b/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts
-index 9a88111c..2fcbe43f 100644
---- a/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts
-+++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts
-@@ -58,7 +58,7 @@ describe('VodMoreMenuComponent — the old list’s look', () => {
- 
-     it('rises 6 px into view in 130 ms, unless Windows asks for less motion', () => {
-         expect(rule('.more-menu')).toContain(
--            'animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;'
-+            'animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1);'
-         );
-         expect(css).toMatch(
-             /@keyframes vod-more-menu-rise \{ from \{ opacity: 0; transform: translateY\(6px\); \} to \{ opacity: 1; transform: none; \} \}/
-diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
-index 9614b456..31e05b5c 100644
---- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
-+++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
-@@ -119,7 +119,7 @@
-     background: var(--app-content-bg, #15151c);
-     color: var(--app-heading-color, #eeeef2);
-     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
--    animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+    animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
- 
-     &--sources {
-         width: 660px;
-diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
-index 50d90f25..6f59c8dd 100644
---- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
-+++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
-@@ -160,7 +160,7 @@
-     &--active {
-         // The hero folded away, the player starts under the bar (C263 a).
-         padding: calc(16px + var(--detail-under-bar)) var(--detail-gutter) 0;
--        animation: shell-fade-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
-+        animation: shell-fade-in 300ms ease 50ms both;
-     }
- }
- 
-@@ -185,7 +185,7 @@
-     padding: 0 var(--detail-gutter);
-     // Air between the last episode row and the section divider.
-     margin-top: 32px;
--    animation: shell-fade-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
-+    animation: shell-fade-in 250ms ease 100ms both;
- }
- 
- // The old sheet's rows (`.relatedRow`, fiche-film.md « Les rangées »): on the
-diff --git a/libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts b/libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts
-index 2ce36533..f5fd186a 100644
---- a/libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts
-+++ b/libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts
-@@ -20,11 +20,7 @@ const KEYFRAMES = [
-     { opacity: 0, transform: 'translateY(8px)' },
-     { opacity: 1, transform: 'none' },
- ];
--const TIMING = {
--    duration: 260,
--    delay: -16,
--    easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
--};
-+const TIMING = { duration: 260, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' };
- 
- function seasonsOf(count: number): Record<string, XtreamSerieEpisode[]> {
-     const seasons: Record<string, XtreamSerieEpisode[]> = {};
-diff --git a/libs/ui/components/src/lib/season-container/season-fade.state.ts b/libs/ui/components/src/lib/season-container/season-fade.state.ts
-index bd94087e..7c7e8a2d 100644
---- a/libs/ui/components/src/lib/season-container/season-fade.state.ts
-+++ b/libs/ui/components/src/lib/season-container/season-fade.state.ts
-@@ -19,8 +19,6 @@ const SEASON_FADE_KEYFRAMES: Keyframe[] = [
- ];
- const SEASON_FADE_TIMING: KeyframeAnimationOptions = {
-     duration: 260,
--    // 16 ms in: the new season shows in the first frame after the click.
--    delay: -16,
-     easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
- };
- const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-diff --git a/libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss b/libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss
-index 802f6763..5c94159d 100644
---- a/libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss
-+++ b/libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss
-@@ -285,7 +285,7 @@ div.g-list {
-     font: inherit;
-     text-align: left;
-     cursor: pointer;
--    animation: epg-nowstrip-in 180ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+    animation: epg-nowstrip-in 180ms ease;
- 
-     &:focus-visible {
-         @include focus-ring.focus-ring-declarations($offset: -2px);
-diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
-index 6fe20db1..13fcb4b6 100644
---- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
-+++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
-@@ -68,8 +68,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
-         overflow: hidden;
-         background: #000;
-         color: #eeeef2;
--        animation: live-player-phone-in 220ms
--            cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
-+        animation: live-player-phone-in 250ms ease both;
-     }
- 
-     #{$big} > app-web-player-view {
-diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-index cc00e084..99d57c8e 100644
---- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-+++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-@@ -121,7 +121,7 @@ describe('Direct’s player on a phone: its sheet', () => {
-             'inset: 0',
-             'z-index: 100',
-             'background: #000',
--            'animation: live-player-phone-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both',
-+            'animation: live-player-phone-in 250ms ease both',
-         ]) {
-             expect(big).toContain(line);
-         }
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-index b15b871d..3d32c8f9 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-@@ -159,9 +159,7 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="diagnosticReport()"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
--                "
-+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
-                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
-                 data-test-id="playback-copy-diagnostic"
-             >
-@@ -172,9 +170,6 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="playback().streamUrl"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
--                "
-                 [matTooltip]="playback().streamUrl"
-                 data-test-id="playback-copy-url"
-             >
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-index 55a9df5a..dfe37739 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(JSON.parse(copy.text).code).toBe('network-error');
-     });
- 
--    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
-+    it('always renders Copy URL and Technical details utilities', () => {
-         fixture.detectChanges();
- 
-         const copy = fixture.nativeElement.querySelector(
-@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(copy.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
-         );
--        fixture.debugElement
--            .query(By.css('[data-test-id="playback-copy-url"]'))
--            .injector.get(CdkCopyToClipboard)
--            .copied.emit(true);
--        fixture.detectChanges();
--        expect(fixture.nativeElement.textContent).toContain(
--            'PORTALS.STREAM_URL_COPIED'
+ export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
+@@ -755,64 +725,7 @@ export async function searchContent(
+     // then those found only without their accents, in the places left. One
+     // unordered query for both let SQLite fill all 50 places of « noel » with
+     // « Noël » and drop its 26 « Noel ».
+-    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass reads every title
+-    // of the account, the folded one only those the index gives. When the
+-    // index holds all the typed pass can find, those titles are the whole
+-    // answer: the ones written as typed first, then the others, each in the
+-    // order both passes read them (type, then row). A word of too many titles
+-    // (« the », 23 459) keeps both passes: the first finds its places at
+-    // once, where all of them would be read and sorted here.
+-    const selectThroughIndex = async () => {
+-        if (!typed.withinFolded) return null;
+-        const folded = buildContentTitleSearchConditions(
+-            searchTerm,
+-            'fts',
+-            'folded'
 -        );
-         expect(details).not.toBeNull();
-         expect(details.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-index 94a5a949..76536b31 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
-     private readonly document = inject(DOCUMENT);
-     private readonly copyResult = signal<{
-         issue: PlaybackDiagnostic;
--        /** What was copied, in its own words; null when it was not. */
--        copied: string | null;
-+        success: boolean;
-     } | null>(null);
-     /**
-      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
-@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
-     readonly copyStatusKey = computed(() => {
-         const result = this.copyResult();
-         if (!result || result.issue !== this.diagnostic()) return '';
--        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-+        return result.success
-+            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-+            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+-        if (!folded.wordsMatchQuery) return null;
+-        try {
+-            // An index that could not be rebuilt at open (a full disk) is
+-            // empty, or holds « Noël » under its accent only. The table that
+-            // folds is created and filled in one transaction (connection.ts,
+-            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
+-            const [index] = (await db.all(
+-                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
+-            )) as { whole: number }[];
+-            if (!index?.whole) return null;
+-            const found = (await db.all(
+-                sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
+-            )) as { id: number }[];
+-            if (found.length > INDEX_SEARCH_LIMIT) return null;
+-            if (found.length === 0) return [];
+-            const ids = JSON.stringify(found.map(({ id }) => id));
+-            return await db
+-                .select(selectContentFields())
+-                .from(schema.content)
+-                .innerJoin(
+-                    schema.categories,
+-                    eq(schema.content.categoryId, schema.categories.id)
+-                )
+-                .where(
+-                    and(
+-                        ...sourceConditions,
+-                        sql`${schema.content.id} IN (SELECT value FROM json_each(${ids}))`,
+-                        ...folded.otherConditions,
+-                        ...filterConditions
+-                    )
+-                )
+-                .orderBy(
+-                    desc(sql<number>`(${and(...typed.conditions)})`),
+-                    asc(schema.content.type),
+-                    asc(schema.content.id)
+-                )
+-                .limit(SEARCH_CANDIDATE_LIMIT);
+-        } catch {
+-            return null;
+-        }
+-    };
+     const selectOwnNames = async () => {
+-        const indexed = await selectThroughIndex();
+-        if (indexed) return indexed;
+         let asTyped;
+         try {
+             asTyped = await selectCandidates(
+diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
+index ddcbd8ec..a44e159c 100644
+--- a/apps/web/src/app/app.routes.spec.ts
++++ b/apps/web/src/app/app.routes.spec.ts
+@@ -1,6 +1,4 @@
+-import { Component } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import { provideRouter, Router, type Route } from '@angular/router';
+ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+ import { CATALOG_SHOWCASE } from '@iptvnator/portal/shared/util/tokens';
+ import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
+@@ -9,9 +7,6 @@ type AppRoutesModule = typeof import('./app.routes');
+ 
+ class TestCatalogHero {}
+ 
+-@Component({ template: '' })
+-class TestPage {}
+-
+ describe('app routes', () => {
+     let workspaceRoute: import('@angular/router').Route | undefined;
+     let topLevelRoutes: import('@angular/router').Route[] = [];
+@@ -363,56 +358,6 @@ describe('app routes', () => {
+         expect(catchAll?.redirectTo).toBe('/workspace');
      });
  
--    onCopied(success: boolean, copied: string): void {
--        this.copyResult.set({
--            issue: this.diagnostic(),
--            copied: success ? copied : null,
+-    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+-    // de l'application est réduit »): the app's own routes in their order,
+-    // each loader replaced by one that says it was asked.
+-    it('opens the Settings on their own code alone, neither portal’s first', async () => {
+-        const asked: string[] = [];
+-        const withStandIns = (route: Route): Route => ({
+-            ...route,
+-            canActivate: undefined,
+-            canDeactivate: undefined,
+-            children: route.children?.map(withStandIns),
+-            loadChildren: route.loadChildren
+-                ? async () => {
+-                      asked.push(`children of « ${route.path} »`);
+-                      return [];
+-                  }
+-                : undefined,
+-            loadComponent: route.loadComponent
+-                ? async () => {
+-                      asked.push(`page « ${route.path} »`);
+-                      return TestPage;
+-                  }
+-                : undefined,
 -        });
-+    onReportCopied(success: boolean): void {
-+        this.copyResult.set({ issue: this.diagnostic(), success });
-     }
- 
-     readonly visibleAlternatives = computed(() =>
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
-index 0dd91133..2d319a00 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
-@@ -71,7 +71,7 @@
-     font-variant-numeric: tabular-nums;
-     pointer-events: none;
-     z-index: 3;
--    animation: player-controls-feedback 700ms ease-out -16ms forwards;
-+    animation: player-controls-feedback 700ms ease-out forwards;
- }
- 
- .player-controls__feedback mat-icon {
-@@ -94,6 +94,7 @@
-     }
-     100% {
-         opacity: 0;
-+        transform: translate(-50%, -50%) scale(1);
-     }
- }
- 
-diff --git a/libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss b/libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss
-index 8fc02e0a..64cce0c5 100644
---- a/libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss
-@@ -22,7 +22,7 @@
-     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
-     font-size: 13px;
-     pointer-events: auto;
--    animation: player-resume-offer-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+    animation: player-resume-offer-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
- }
- 
- :host(.player-resume-offer--compact) {
-diff --git a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss
-index 3e401425..643ac2c4 100644
---- a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss
-@@ -10,8 +10,7 @@
-     z-index: 4;
-     width: 330px;
-     max-width: calc(100cqw - 32px);
--    animation: player-settings-panel-in 220ms
--        cubic-bezier(0.2, 0.8, 0.2, 1) -16ms;
-+    animation: player-settings-panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-     display: flex;
-     flex-direction: column;
-     gap: 18px;
-diff --git a/libs/ui/playback/src/lib/player-controls/player-up-next-card.component.scss b/libs/ui/playback/src/lib/player-controls/player-up-next-card.component.scss
-index 40a01ec1..ccb2d8d2 100644
---- a/libs/ui/playback/src/lib/player-controls/player-up-next-card.component.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-up-next-card.component.scss
-@@ -12,7 +12,7 @@
-     display: block;
-     max-width: calc(100cqw - 64px);
-     pointer-events: auto;
--    animation: player-up-next-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) -16ms;
-+    animation: player-up-next-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
- }
- 
- :host(.player-up-next--compact) {
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss b/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
-index e40be13b..5708f169 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
-+++ b/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
-@@ -64,7 +64,7 @@
-         text-align: center;
-         white-space: nowrap;
-         pointer-events: none;
--        animation: #{$fade-in} 150ms ease-out -16ms both;
-+        animation: #{$fade-in} 150ms ease-out both;
-     }
- 
-     .player-shell__lock-round {
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
-index cbe4ff4a..c7aff301 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
-+++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
-@@ -40,8 +40,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
-         margin: 0;
-         background: #000;
-         color: #eeeef2;
--        animation: player-shell-phone-in 220ms
--            cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
-+        animation: player-shell-phone-in 250ms ease both;
-     }
- 
-     // The PC's header: its title moves to the top row, its buttons to the
-diff --git a/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.scss b/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.scss
-index 49c75111..e567035f 100644
---- a/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.scss
-@@ -14,7 +14,7 @@
- 
- :host.is-visible {
-     display: flex;
--    animation: drop-overlay-fade 130ms ease-out -16ms;
-+    animation: drop-overlay-fade 130ms ease-out;
- }
- 
- .drop-overlay__backdrop {
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.scss
-index 6cf0727f..ee317341 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.scss
-@@ -30,7 +30,7 @@
-     font-size: 14px;
-     line-height: 1.5;
-     overflow: hidden;
--    animation: aurora-loading-in 180ms var(--al-ease) -16ms;
-+    animation: aurora-loading-in 180ms var(--al-ease);
- }
- 
- // The window still moves by its top edge; its buttons sit above (z 10000).
-@@ -335,7 +335,7 @@ button {
-     min-height: 62px;
-     padding: 0 4px;
-     border-bottom: 1px solid var(--al-line);
--    animation: aurora-loading-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) -16ms;
-+    animation: aurora-loading-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1);
- }
- 
- .aurora-loading__line-state {
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
-index 40d48784..35bb2e5c 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
-@@ -96,7 +96,7 @@
-         color 130ms,
-         border-color 130ms;
-     // Fades in instead of popping under the content.
--    animation: header-back-enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+    animation: header-back-enter 180ms ease;
- 
-     mat-icon {
-         width: 16px;
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
-index 29bab067..9a37e61a 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
-@@ -103,7 +103,7 @@ describe('the band under the bar where Back hangs (3R-LECTEUR-RETOUR-COUVRE-TITR
- 
-     it('fades in as it comes, as Back does, and not under reduced motion', () => {
-         expect(band).toMatch(
--            new RegExp(`animation: back-band-enter 220ms ${EASE} -16ms;`)
-+            new RegExp(`animation: back-band-enter 220ms ${EASE};`)
-         );
-         expect(block(rail, '@keyframes back-band-enter')).toMatch(
-             /from \{\s*opacity: 0;\s*\}/
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-index df73c455..3e8558cd 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-@@ -32,7 +32,7 @@
-         transition:
-             background-color 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
-             backdrop-filter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
--        animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-+        animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
-     }
- 
-     :host(.back-band--clear)::after {
+-        TestBed.configureTestingModule({
+-            providers: [
+-                provideRouter([
+-                    {
+-                        path: 'workspace',
+-                        children: workspaceRoute?.children?.map(withStandIns),
+-                    },
+-                ]),
+-            ],
+-        });
+-        const router = TestBed.inject(Router);
+-
+-        await router.navigateByUrl('/workspace/settings');
+-
+-        expect(router.url).toBe('/workspace/settings/overview');
+-        expect(asked).toEqual(['page « :section »']);
+-
+-        // The portals keep their own addresses, tried one after the other.
+-        await expect(
+-            router.navigateByUrl('/workspace/xtreams/1')
+-        ).rejects.toThrow();
+-        expect(asked.slice(1)).toEqual([
+-            'children of «  »',
+-            'children of «  »',
+-        ]);
+-    });
+-
+     it('uses a dynamic redirect for the default /workspace child route', async () => {
+         const workspaceDefaultRoute = workspaceChildren.find(
+             (route) => route.path === ''
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index 14d55b75..41bbfad5 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -243,11 +243,20 @@ export const routes: Routes = [
+                         (c) => c.DownloadsComponent
+                     ),
+             },
+-            // Ahead of the two portals: the router tries the routes in their
+-            // order, and loads the children of an empty path before it can
+-            // tell they do not match. After them, the first opening of the
+-            // Settings read Xtream's code, then Stalker's (676 kB), before its
+-            // own (5-REGLAGES-SANS-DETOUR-F3, 22 Dec 2026).
++            {
++                path: '',
++                loadChildren: () =>
++                    import('@iptvnator/portal/xtream/feature').then((m) =>
++                        m.createXtreamRoutes()
++                    ),
++            },
++            {
++                path: '',
++                loadChildren: () =>
++                    import('@iptvnator/portal/stalker/feature').then((m) =>
++                        m.createStalkerRoutes()
++                    ),
++            },
+             {
+                 path: 'settings',
+                 children: [
+@@ -275,21 +284,6 @@ export const routes: Routes = [
+                     },
+                 ],
+             },
+-            // The two portals last: every address above is known without them.
+-            {
+-                path: '',
+-                loadChildren: () =>
+-                    import('@iptvnator/portal/xtream/feature').then((m) =>
+-                        m.createXtreamRoutes()
+-                    ),
+-            },
+-            {
+-                path: '',
+-                loadChildren: () =>
+-                    import('@iptvnator/portal/stalker/feature').then((m) =>
+-                        m.createStalkerRoutes()
+-                    ),
+-            },
+         ],
+     },
+     // C531 (Hugo, 16 Dec 2026: « Jeton d'accès requis » → « Remplacer par
