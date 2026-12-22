@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { PortalEmptyStateComponent } from '../portal-empty-state/portal-empty-state.component';
 
 /**
@@ -13,17 +12,12 @@ import { PortalEmptyStateComponent } from '../portal-empty-state/portal-empty-st
  */
 @Component({
     selector: 'app-channel-list-hidden-state',
-    imports: [OnTouchPipe, PortalEmptyStateComponent, TranslatePipe],
+    imports: [PortalEmptyStateComponent, TranslatePipe],
     template: `
         <app-portal-empty-state
             icon="view_sidebar"
             [message]="'LAYOUT.CHANNELS_LIST_HIDDEN' | translate"
-            [hint]="
-                'LAYOUT.CHANNELS_LIST_HIDDEN_HINT'
-                    | translate
-                    | onTouch
-                        : ('LAYOUT.CHANNELS_LIST_HIDDEN_HINT_PHONE' | translate)
-            "
+            [hint]="'LAYOUT.CHANNELS_LIST_HIDDEN_HINT' | translate"
             [actionLabel]="'LAYOUT.SHOW_CHANNELS_LIST' | translate"
             actionIcon="chevron_right"
             (action)="restore.emit()"

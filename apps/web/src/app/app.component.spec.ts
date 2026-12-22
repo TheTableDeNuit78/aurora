@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
+import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import { Router } from '@angular/router';
 import { Actions } from '@ngrx/effects';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -207,38 +208,28 @@ describe('AppComponent', () => {
         }
     );
 
-    // Who gets it, the PC, the phone, a page joined to nothing (C249 b):
-    // services/tv-bar-watch.spec.ts.
-    it('carries no TV bar at the start: it comes once the TV plays (5-LANCEMENT-COMPTEURS-REMONTES-F2)', async () => {
-        const host = window as { electron?: unknown };
-        const before = host.electron;
-        let tell: (status: { state: string }) => void = () => undefined;
-        host.electron = {
-            ...(before as object | undefined),
-            castState: async () => null,
-            onCastStatus: (listener: typeof tell) => {
-                tell = listener;
-                return () => undefined;
-            },
-        };
+    it("shows the TV's bar in the desktop app and on the phone joined to the PC, never on a page joined to nothing (C249 b)", async () => {
         try {
-            const started = TestBed.createComponent(AppComponent);
-            const bar = () =>
-                (started.nativeElement as HTMLElement).querySelector(
-                    'app-tv-cast-bar'
-                );
-            started.detectChanges();
-            await started.whenStable();
-            expect(bar()).toBeNull();
+            Object.assign(runtimeCapabilities, { isElectron: true });
+            expect(component.showsTvBar).toBe(true);
 
-            tell({ state: 'playing' });
-            started.detectChanges();
-            await started.whenStable();
-            started.detectChanges();
-            expect(bar()).not.toBeNull();
-            started.destroy();
+            Object.assign(runtimeCapabilities, { isElectron: false });
+            localStorage.removeItem('iptvnator:source-server');
+            await prepareSourceConnection();
+            expect(component.showsTvBar).toBe(false);
+
+            localStorage.setItem(
+                'iptvnator:source-server',
+                JSON.stringify({
+                    apiUrl: 'http://192.168.1.28:3000/api',
+                    instanceId: 'pc-1',
+                })
+            );
+            await prepareSourceConnection();
+            expect(component.showsTvBar).toBe(true);
         } finally {
-            host.electron = before;
+            localStorage.removeItem('iptvnator:source-server');
+            await prepareSourceConnection();
         }
     });
 
@@ -334,6 +325,45 @@ describe('AppComponent', () => {
         expect(epgBridge.checkFreshness).toHaveBeenCalledWith(urls, 12);
         expect(epgService.fetchEpg).not.toHaveBeenCalled();
         expect(snackBar.open).not.toHaveBeenCalled();
+    });
+
+    it('looks at the age of the guide again while the app stays open', async () => {
+        const minute = 60_000;
+        const urls = [guideUrl, 'https://example.test/playlist.xml'];
+        jest.spyOn(TestBed.inject(SettingsStore), 'epgUrl').mockReturnValue([
+            guideUrl,
+        ]);
+        // The settings' guides and those of the M3U playlists.
+        jest.spyOn(
+            TestBed.inject(EpgSourceSettingsService),
+            'getFetchableSourceUrls'
+        ).mockReturnValue(urls);
+        const checkFreshness = jest
+            .fn()
+            .mockResolvedValue({ freshUrls: [], staleUrls: urls });
+        epgBridge.checkFreshness = checkFreshness;
+        jest.useFakeTimers();
+        try {
+            const open = TestBed.createComponent(AppComponent);
+            await jest.advanceTimersByTimeAsync(59 * minute);
+            expect(checkFreshness).not.toHaveBeenCalled();
+
+            await jest.advanceTimersByTimeAsync(5 * minute);
+            expect(checkFreshness).toHaveBeenCalledTimes(1);
+            expect(checkFreshness).toHaveBeenCalledWith(urls, 12);
+            expect(epgService.fetchEpg).toHaveBeenCalledWith(urls);
+
+            // The PC slept all night: seen soon after it wakes.
+            jest.setSystemTime(Date.now() + 8 * 60 * minute);
+            await jest.advanceTimersByTimeAsync(6 * minute);
+            expect(checkFreshness).toHaveBeenCalledTimes(2);
+
+            open.destroy();
+            await jest.advanceTimersByTimeAsync(180 * minute);
+            expect(checkFreshness).toHaveBeenCalledTimes(2);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('opens in French when the saved language is no longer shipped', () => {

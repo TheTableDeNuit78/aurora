@@ -167,30 +167,6 @@ describe('withSelection visible content', () => {
         }
     );
 
-    // 5-FILMS-F3: a sort or a category opened went through the whole account
-    // again, and the showcase tells a changed catalogue by its array.
-    it('keeps the same list through a sort, a category and a search, until its titles change', () => {
-        store.setSelectedContentType('vod');
-        const shown = () => store.getVisibleContentByType()('vod');
-        const list = shown();
-        store.setContentSortMode('name-asc');
-        store.setSelectedCategory(30);
-        store.setCategorySearchTerm('night');
-        expect(store.selectItemsFromSelectedCategory()).toEqual(list);
-        expect(shown()).toBe(list);
-
-        patchState(store, {
-            vodStreams: [
-                ...store.vodStreams(),
-                { category_id: '30', title: 'A Newer Film' },
-            ],
-        });
-        expect(shown().map((item) => item.title)).toEqual([
-            'Visible Night Film',
-            'A Newer Film',
-        ]);
-    });
-
     it('preserves uncategorized items when the SQLite source is unavailable', () => {
         // Simulate a partial/older Electron bridge that uses the PWA source.
         runtime.supportsXtreamSqliteDataSource = false;

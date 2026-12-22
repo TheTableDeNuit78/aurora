@@ -10,7 +10,6 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslateService } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import {
     WorkspaceBackPhoneSlot,
     WorkspaceBackTarget,
@@ -48,7 +47,6 @@ describe('WorkspaceShellHeaderComponent', () => {
                         MatIcon,
                         MatIconButton,
                         MatTooltip,
-                        OnTouchPipe,
                         TranslatePipe,
                     ],
                 },
@@ -440,6 +438,10 @@ describe('WorkspaceShellHeaderComponent', () => {
             return target;
         }
 
+        it('renders nothing while the page has no Back', () => {
+            expect(backButton()).toBeNull();
+        });
+
         it('leads the header and emits Back requests', () => {
             const requested = jest.fn();
             component.backRequested.subscribe(requested);
@@ -524,8 +526,7 @@ describe('WorkspaceShellHeaderComponent', () => {
             expect(requested).toHaveBeenCalledTimes(1);
         });
 
-        it('renders nothing while the page has no Back, and takes the drawer toggle slot while it offers one', () => {
-            expect(backButton()).toBeNull();
+        it('takes the drawer toggle slot while the page offers Back', () => {
             fixture.componentRef.setInput('showContextDrawerToggle', true);
             setBackTarget(null, true);
 

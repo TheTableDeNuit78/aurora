@@ -9,10 +9,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { EnvironmentInjector, inject } from '@angular/core';
 import {
-    noteCollectionWrite,
-    type CollectionWriteKind,
-} from '@iptvnator/portal/shared/util/tokens';
-import {
     xtreamDataSourceFactory,
     type IXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
@@ -20,13 +16,6 @@ import { activityEnabled } from './activity-consent';
 import type { ActivitySyncRuntime } from './activity-sync-runtime';
 
 const runtimes = new WeakMap<EnvironmentInjector, ActivitySyncRuntime>();
-const COLLECTION_WRITES: Readonly<Record<string, CollectionWriteKind>> = {
-    addFavorite: 'favorites',
-    removeFavorite: 'favorites',
-    addRecentItem: 'recent',
-    removeRecentItem: 'recent',
-    clearRecentItems: 'recent',
-};
 
 export function activityDataSourceFactory(): IXtreamDataSource {
     const injector = inject(EnvironmentInjector);
@@ -36,17 +25,6 @@ export function activityDataSourceFactory(): IXtreamDataSource {
             if (typeof value !== 'function') return value;
             const local = value.bind(target);
             const method = String(key);
-            /** Told once written, or refused: the pages kept their rows before. */
-            const noted =
-                (call: (...args: unknown[]) => Promise<unknown>) =>
-                async (...args: unknown[]) => {
-                    try {
-                        return await call(...args);
-                    } finally {
-                        const kind = COLLECTION_WRITES[method];
-                        if (kind) noteCollectionWrite(kind);
-                    }
-                };
             if (
                 [
                     'getFavorites',
@@ -55,11 +33,10 @@ export function activityDataSourceFactory(): IXtreamDataSource {
                     'isFavorite',
                 ].includes(method)
             )
-                return noted((...args) =>
+                return (...args: unknown[]) =>
                     favoritesProfileUsed()
                         ? invokeFavorites(injector, target, method, args)
-                        : local(...args)
-                );
+                        : local(...args);
             if (
                 [
                     'getRecentItems',
@@ -68,11 +45,10 @@ export function activityDataSourceFactory(): IXtreamDataSource {
                     'clearRecentItems',
                 ].includes(method)
             )
-                return noted((...args) =>
+                return (...args: unknown[]) =>
                     historyProfileUsed()
                         ? invokeHistory(injector, target, method, args)
-                        : local(...args)
-                );
+                        : local(...args);
             if (!method.includes('PlaybackPosition')) return local;
             return async (...args: unknown[]) => {
                 const existing = runtimes.get(injector);

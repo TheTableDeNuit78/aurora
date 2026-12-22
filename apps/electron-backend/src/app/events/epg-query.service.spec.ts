@@ -192,7 +192,7 @@ describe('EpgQueryService', () => {
                     (condition) =>
                         condition.includes('source_url') &&
                         condition.includes('is null')
-            )
+                )
         ).toBe(true);
     });
 
@@ -301,9 +301,9 @@ describe('EpgQueryService', () => {
         // Stored timestamps carry an offset (+03:00) while `now` is UTC (…Z);
         // a raw string compare would be off by the offset, so both sides must be
         // normalized with datetime().
-        expect(flattened.some((condition) => condition.includes('datetime'))).toBe(
-            true
-        );
+        expect(
+            flattened.some((condition) => condition.includes('datetime'))
+        ).toBe(true);
     });
 
     it('evaluates "currently airing" at the caller-supplied instant', async () => {
@@ -471,9 +471,9 @@ describe('EpgQueryService', () => {
         // The candidate lookup must include the RAW (non-lowercased) key so the
         // exact match works — a LOWER()-only query would never match 'Киноман'.
         const flattened = whereCalls.map((condition) => flattenSql(condition));
-        expect(flattened.some((condition) => condition.includes('Киноман'))).toBe(
-            true
-        );
+        expect(
+            flattened.some((condition) => condition.includes('Киноман'))
+        ).toBe(true);
     });
 
     it('chunks the candidate lookup to bound SQL parameters for large batches', async () => {
@@ -513,23 +513,23 @@ describe('EpgQueryService', () => {
 
     // GROUP BY picks a channel's row by query plan when sources overlap, so a
     // request that fits one statement must not be split. Each query binds the
-    // ids, two airing timestamps and the LIMIT, plus the source URLs (scoped)
+    // ids, four airing bounds and the LIMIT, plus the source URLs (scoped)
     // or one '' (legacy).
     it.each([
         {
             name: 'unscoped ids at the limit',
-            idCount: 32_763,
+            idCount: 32_761,
             sourceUrls: [] as string[],
-            expected: [32_763],
+            expected: [32_761],
         },
         {
             name: 'scoped and legacy queries with two source URLs',
-            idCount: 32_761,
+            idCount: 32_759,
             sourceUrls: [
                 'https://a.example.com/epg.xml',
                 'https://b.example.com/epg.xml',
             ],
-            expected: [32_761, 32_761],
+            expected: [32_759, 32_759],
         },
     ])(
         'keeps one current-programme statement for $name',
@@ -551,7 +551,7 @@ describe('EpgQueryService', () => {
 
         const result = await service.getCurrentProgramsBatch(ids);
 
-        expect(programLimits).toEqual([32_763, 7_237]);
+        expect(programLimits).toEqual([32_761, 7_239]);
         expect(Object.keys(result)).toHaveLength(40_000);
     });
 

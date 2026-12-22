@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { FINGER_PHONE_MEDIA, TOUCH_PHONE_MEDIA } from '../touch-phone';
+import { TOUCH_PHONE_MEDIA } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SETTINGS_SECTION_DEFINITIONS } from './settings-search-sections';
 import { SettingsSearchService } from './settings-search.service';
@@ -139,11 +139,8 @@ describe('SettingsSearchService', () => {
         const listeners = new Set<() => void>();
         let phone = false;
 
-        /**
-         * The device answers the phone's query, and turns when asked; its
-         * finger alone touches it, unless it has a stylus that hovers.
-         */
-        function fakeDevice(upright: boolean, stylus = false): void {
+        /** The device answers the phone's query, and turns when asked. */
+        function fakeDevice(upright: boolean): void {
             phone = upright;
             Object.defineProperty(globalThis, 'matchMedia', {
                 configurable: true,
@@ -151,11 +148,7 @@ describe('SettingsSearchService', () => {
                 value: (query: string) =>
                     ({
                         get matches() {
-                            return (
-                                phone &&
-                                (query === TOUCH_PHONE_MEDIA ||
-                                    (query === FINGER_PHONE_MEDIA && !stylus))
-                            );
+                            return phone && query === TOUCH_PHONE_MEDIA;
                         },
                         addEventListener: (
                             type: string,
@@ -278,63 +271,11 @@ describe('SettingsSearchService', () => {
             expect(server?.label).toBe('SOURCE_SYNC.TITLE');
         });
 
-        // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse.
-        it('says a row in the finger’s words on a phone, in the mouse’s on the PC', () => {
-            const words = {
-                'SETTINGS.HIDDEN_TITLES_DESCRIPTION': 'Clic droit',
-                'SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE': 'Doigt appuyé',
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION': 'La souris',
-                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE':
-                    'Touche le bord',
-            };
-            const said = (service: SettingsSearchService, query: string) =>
-                service
-                    .search(query)
-                    .map(({ entry, description }) => [entry.id, description]);
-
-            fakeDevice(true);
-            const { service } = setup({}, words);
-            expect(said(service, 'doigt')).toEqual([
-                ['hidden-titles', 'Doigt appuyé'],
-            ]);
-            expect(said(service, 'touche')).toEqual([
-                ['fullscreen-channel-panel', 'Touche le bord'],
-            ]);
-            expect(said(service, 'clic')).toEqual([]);
-            expect(said(service, 'souris')).toEqual([]);
-
-            turn(false);
-            expect(said(service, 'clic')).toEqual([
-                ['hidden-titles', 'Clic droit'],
-            ]);
-            expect(said(service, 'souris')).toEqual([
-                ['fullscreen-channel-panel', 'La souris'],
-            ]);
-            expect(said(service, 'doigt')).toEqual([]);
-        });
-
-        it('offers the titles under the covers only where a pointer hovers', () => {
-            const offered = () =>
-                ids(setup().service.search('caption')).includes('cover-titles');
-
-            fakeDevice(true);
-            expect(offered()).toBe(false);
-
-            TestBed.resetTestingModule();
-            fakeDevice(true, true);
-            expect(offered()).toBe(true);
-
-            TestBed.resetTestingModule();
-            fakeDevice(false);
-            expect(offered()).toBe(true);
-        });
-
         it('is the PC without matchMedia', () => {
             delete (globalThis as Partial<typeof globalThis>).matchMedia;
             const { service } = setup({}, FRENCH);
 
             expect(service.capabilities()['pc-layout']).toBe(true);
-            expect(service.capabilities()['hover-pointer']).toBe(true);
             expect(ids(service.search('supprimer'))).toContain(
                 'remove-all-playlists'
             );

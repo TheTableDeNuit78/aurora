@@ -1,26 +1,51 @@
 {
- "source": "adaad540d2a147e71897c38567dd53ab842aab8e",
+ "source": "be9b8cf2f4c1773dcf9e22d935f0c87f315397cd",
  "lots": [
-  "f7",
-  "styles.dialog-shell.spec.ts"
+  "f5",
+  "guide-maintenant.json",
+  "guide-ouvert.json"
  ],
- "base": "503363c90c30e3c533ea16dfe5888c9493d5eb16",
- "copie": "f7",
+ "base": "3998c0cbc3efad1c9ef94be898c6b48f531e8c03",
+ "copie": "f5",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/styles.dialog-shell.spec.ts"
+   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
+   "apps/web/src/app/app.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "guide-maintenant-1",
+    "specs": [
+     "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts"
+    ],
+    "tombe": "on air in any time zone without reading the whole history",
+    "dit": "l’heure de début cachée à la base : tout l’historique relu"
+   },
+   {
+    "id": "guide-ouvert-3",
+    "specs": [
+     "apps/web/src/app/app.component.spec.ts"
+    ],
+    "tombe": "looks at the age of the guide again while the app stays open",
+    "dit": "l’âge regardé seulement au lancement, comme avant"
+   },
+   {
+    "id": "guide-ouvert-6",
+    "specs": [
+     "apps/web/src/app/app.component.spec.ts"
+    ],
+    "tombe": "looks at the age of the guide again while the app stays open",
+    "dit": "les guides des playlists M3U oubliés"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
-   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "apps/web/src/m3-theme.scss",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts"
+   "apps/electron-backend/src/app/events/epg-guide-window.util.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.ts"
   ]
  }
 }

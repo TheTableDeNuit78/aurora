@@ -289,6 +289,28 @@ describe('EpgEvents', () => {
         expect(worker.terminate).toHaveBeenCalled();
     });
 
+    it('reuses the in-flight worker when the same EPG URL is fetched concurrently', async () => {
+        const workerService = new EpgWorkerService('[Test EPG]', 1000);
+        const url = 'https://example.com/guide.xml';
+
+        const firstPromise = workerService.fetchEpgFromUrl(url);
+        const secondPromise = workerService.fetchEpgFromUrl(url);
+
+        expect(mockWorkerInstances).toHaveLength(1);
+
+        const worker = mockWorkerInstances[0];
+        worker.emit('message', { type: 'READY' });
+        await flushPromises();
+        worker.emit('message', {
+            type: 'EPG_COMPLETE',
+            stats: { totalChannels: 1, totalPrograms: 2 },
+        });
+
+        await expect(firstPromise).resolves.toBeUndefined();
+        await expect(secondPromise).resolves.toBeUndefined();
+        expect(mockWorkerInstances).toHaveLength(1);
+    });
+
     it('hands the guide worker’s error to the damage note (4-24 c)', async () => {
         mockNoteDatabaseDamage.mockClear();
         const workerService = new EpgWorkerService('[Test EPG]', 1000);
@@ -502,6 +524,50 @@ describe('EpgEvents', () => {
             expect(mockWorkerInstances).toHaveLength(3);
         }
     );
+
+    it('reads a guide again once it is twelve hours old, the app never closed', async () => {
+        const { handleFetchEpg } = await import('./epg-fetch.service');
+        const url = 'https://example.com/open-for-days.xml';
+        const hour = 60 * 60 * 1000;
+        const updatedAt = '2026-12-21T03:00:00.000Z';
+        let now = Date.parse(updatedAt) + 11 * hour;
+        const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+        getDatabase.mockResolvedValue({
+            select: () => ({
+                from: () => ({
+                    where: () => ({ limit: async () => [{ updatedAt }] }),
+                }),
+            }),
+        });
+        const askedWorkers = async () => {
+            const known = mockWorkerInstances.length;
+            const request = handleFetchEpg([url]);
+            await flushPromises();
+            const worker = mockWorkerInstances[known];
+            worker?.emit('message', { type: 'READY' });
+            worker?.emit('message', { type: 'EPG_COMPLETE' });
+            await request;
+            return mockWorkerInstances.length;
+        };
+
+        try {
+            const atLaunch = await askedWorkers();
+            now += 2 * hour;
+            const twoHoursLater = await askedWorkers();
+            // Nothing new was written, as by a guide without a channel: the
+            // base still says thirteen hours, and it is not read in a loop.
+            now += hour;
+            const rightAfter = await askedWorkers();
+            now += 12 * hour;
+            const nextDay = await askedWorkers();
+
+            expect([atLaunch, twoHoursLater, rightAfter, nextDay]).toEqual([
+                0, 1, 1, 2,
+            ]);
+        } finally {
+            clock.mockRestore();
+        }
+    });
 
     it('force refresh bypasses persisted freshness and session cache with trust options', async () => {
         const { ipcMain } = await import('electron');

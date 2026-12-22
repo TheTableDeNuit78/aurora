@@ -23,7 +23,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import {
     applyChannelNameStrip,
@@ -77,7 +76,6 @@ import {
     take,
 } from 'rxjs';
 import {
-    CATALOG_LIST_SEARCH,
     getAdjacentChannelItem,
     getChannelItemByNumber,
     isTypingInInput,
@@ -199,7 +197,6 @@ function isInsideScrollableRegion(
         PortalEmptyStateComponent,
         ResizableDirective,
         SidebarComponent,
-        OnTouchPipe,
         TranslatePipe,
         WebPlayerViewComponent,
     ],
@@ -616,12 +613,13 @@ export class VideoPlayerComponent
             this.channelsLoading() ||
             (this.activeView() === 'groups' && !this.groupTold())
     );
-    private readonly listSearch = inject(CATALOG_LIST_SEARCH);
-    /**
-     * The bar's search, which filters the tiles as it does the list: each
-     * letter as it is typed, the address has it 0.3 s after the last one.
-     */
-    readonly barSearch = computed(() => this.listSearch?.query().trim() ?? '');
+    /** The bar's search, which filters the tiles as it does the list. */
+    readonly barSearch = toSignal(
+        this.activatedRoute.queryParams.pipe(
+            map((params): string => params['q'] ?? '')
+        ),
+        { initialValue: '' }
+    );
 
     playTile(channel: Channel): void {
         this.store.dispatch(createM3uChannelPlaybackRequest(channel));
@@ -637,8 +635,6 @@ export class VideoPlayerComponent
     readonly channelNumberInput = signal('');
     readonly showChannelNumberOverlay = signal(false);
     private channelNumberTimeout?: number;
-    /** The number on screen already started its channel. */
-    private channelNumberPlayed = false;
 
     /**
      * Volume handed to each new player instance, re-read from the shared
@@ -666,10 +662,6 @@ export class VideoPlayerComponent
     });
 
     constructor() {
-        // A number still waiting for its next digit starts nothing elsewhere.
-        inject(DestroyRef).onDestroy(() =>
-            clearTimeout(this.channelNumberTimeout)
-        );
         // The bar's « hide the list » leaves with the list.
         effect((onCleanup) => {
             if (!this.columnless()) return;
@@ -1196,14 +1188,14 @@ export class VideoPlayerComponent
             // and never from a dialog or menu that owns the keystroke.
             if (isGuideKey && !this.isInsideOverlaySurface(event)) {
                 event.preventDefault();
-                if (!event.repeat) this.closeGuide();
+                this.closeGuide();
             }
             return;
         }
         if (isGuideKey && this.canOpenGuide()) {
             // A G from a focused control inside a dialog or menu belongs to
             // that surface, not to the page behind it.
-            if (!event.repeat && !this.isInsideOverlaySurface(event)) {
+            if (!this.isInsideOverlaySurface(event)) {
                 this.openGuide();
             }
             if (this.guideOpen()) {
@@ -1216,7 +1208,7 @@ export class VideoPlayerComponent
             event.key.toLowerCase() === 'b'
         ) {
             event.preventDefault();
-            if (!event.repeat && !this.columnless()) this.toggleSidebar();
+            if (!this.columnless()) this.toggleSidebar();
             return;
         }
         if (event.metaKey || event.ctrlKey || event.altKey) {
@@ -1250,15 +1242,13 @@ export class VideoPlayerComponent
         // Only handle digit keys (0-9)
         if (event.key >= '0' && event.key <= '9') {
             event.preventDefault();
-            // Kept down, a digit counts once: it would restart its channel.
-            if (!event.repeat) this.handleChannelNumberInput(event.key);
+            this.handleChannelNumberInput(event.key);
         }
     }
 
     /**
-     * Handle channel number input from keyboard. The channel starts within
-     * the key press once no channel has a longer number; until then, 2 s
-     * without a digit settle it. The overlay stays those 2 s either way.
+     * Handle channel number input from keyboard
+     * Debounces input to allow multi-digit channel numbers
      */
     handleChannelNumberInput(digit: string): void {
         // Clear existing timeout
@@ -1266,22 +1256,15 @@ export class VideoPlayerComponent
             clearTimeout(this.channelNumberTimeout);
         }
 
-        // Add digit to current input; a number already played starts anew.
-        const input = this.channelNumberPlayed
-            ? digit
-            : this.channelNumberInput() + digit;
-        const channelNumber = parseInt(input, 10);
-        this.channelNumberInput.set(input);
+        // Add digit to current input
+        this.channelNumberInput.update((input) => input + digit);
         this.showChannelNumberOverlay.set(true);
 
-        this.channelNumberPlayed = channelNumber * 10 > this.channels().length;
-        if (this.channelNumberPlayed) {
-            this.switchToChannelByNumber(channelNumber);
-        }
+        // Set timeout to switch channel after 2 seconds of no input
         this.channelNumberTimeout = window.setTimeout(() => {
-            if (!this.channelNumberPlayed) {
-                this.switchToChannelByNumber(channelNumber);
-            }
+            this.switchToChannelByNumber(
+                parseInt(this.channelNumberInput(), 10)
+            );
             this.clearChannelNumberInput();
         }, 2000);
     }
@@ -1335,7 +1318,6 @@ export class VideoPlayerComponent
      * Clear channel number input and hide overlay
      */
     clearChannelNumberInput(): void {
-        this.channelNumberPlayed = false;
         this.channelNumberInput.set('');
         this.showChannelNumberOverlay.set(false);
         if (this.channelNumberTimeout) {

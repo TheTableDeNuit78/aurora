@@ -182,26 +182,12 @@ describe('ActorViewComponent — on a phone held upright', () => {
         expect(phone('.actor-view__pill')).toContain('height: 34px;');
     });
 
-    // 3R-TEL-ACTEUR-NOM-SOUS-AFFICHE-F6: the name was hidden from the eye, so
-    // a real poster stood without one (C265 A: under it on every page).
-    it('writes the name under the poster, on two lines at most, as the PC', () => {
+    it('names the title on its poster for the eye, under it for the screen reader only', () => {
         const title = phone('.actor-card__title');
-        expect(title).toContain('font-size: 13px;');
-        expect(title).toContain('line-height: 1.35;');
-        expect(title).toContain('white-space: normal;');
-        expect(title).toContain('-webkit-line-clamp: 2;');
-        expect(title).not.toMatch(
-            /display: none|visibility|position|clip-path|width: 1px/
-        );
-        // 6 px under the poster and over the grey line; an absent title's
-        // name as bright as the others'.
-        expect(phone('.actor-card__open')).toContain('gap: 6px;');
-        expect(phone('.actor-card__meta')).toBe(
-            'display: grid; gap: 6px; width: auto; margin-top: 0;'
-        );
-        expect(phone('.actor-card--off .actor-card__title')).toBe(
-            'color: var(--actor-ink);'
-        );
+        expect(title).toContain('position: absolute;');
+        expect(title).toContain('clip-path: inset(50%);');
+        // Never `display: none`: the card's button keeps its name.
+        expect(title).not.toContain('display: none');
         // The row « Dans ton IPTV » does not say it again on each card.
         expect(phone('.actor-view__row--iptv .actor-card__iptv')).toBe(
             'display: none;'

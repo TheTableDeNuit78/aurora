@@ -101,16 +101,6 @@ function namesWithoutMarks(
     return names;
 }
 
-/**
- * 5-LANCEMENT-F4: the names' key range, written out as the index
- * `tmdb_metadata_card_titles` has it (connection.ts): SQLite reads that partial
- * index only for a query that says its condition; `LIKE` walked the table.
- */
-const CARD_TITLE_KEYS = sql.raw(
-    `lookup_key >= '${CARD_TITLE_LOOKUP_PREFIX}' AND ` +
-        `lookup_key < '${CARD_TITLE_LOOKUP_PREFIX.slice(0, -1)};'`
-);
-
 /** Every name to wear, as [provider's name, TMDB's]; a film's wins a series'. */
 export async function getTmdbCardTitles(
     db: AppDatabase,
@@ -120,7 +110,7 @@ export async function getTmdbCardTitles(
         SELECT substr(lookup_key, ${CARD_TITLE_LOOKUP_PREFIX.length + 1}) AS title,
                payload AS name
         FROM tmdb_metadata
-        WHERE ${CARD_TITLE_KEYS}
+        WHERE lookup_key LIKE ${`${CARD_TITLE_LOOKUP_PREFIX}%`}
           AND language = ${language}
           AND payload IS NOT NULL
         ORDER BY media_type DESC

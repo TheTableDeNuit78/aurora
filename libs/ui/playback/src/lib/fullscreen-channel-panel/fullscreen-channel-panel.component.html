@@ -112,9 +112,9 @@
                 [attr.aria-label]="hideLabelKey | translate"
                 [matTooltip]="
                     (hideLabelKey | translate) +
-                        ' (' +
-                        ('WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate) +
-                        ')' | onTouch: (hideLabelKey | translate)
+                    ' (' +
+                    ('WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate) +
+                    ')'
                 "
                 (click)="state.hide()"
             >

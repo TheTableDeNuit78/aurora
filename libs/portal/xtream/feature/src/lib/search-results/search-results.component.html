@@ -1,9 +1,9 @@
 <!-- Poster results: the next chunk is asked for two rows (~303 px each) ahead. -->
 <app-search-layout
     [nearEndThresholdPx]="640"
-    [searchTerm]="shownTerm()"
+    [searchTerm]="searchTerm()"
     [resultsCount]="shownSearchResults().length + extraResultsCount()"
-    [isLoading]="isWaitShown() && extraResultsCount() === 0"
+    [isLoading]="isSearchPending() && extraResultsCount() === 0"
     [hasError]="xtreamStore.searchError()"
     (retryClick)="executeSearch()"
     [backAvailable]="true"
@@ -53,7 +53,10 @@
                         class="search-pill__check"
                         aria-hidden="true"
                         svgIcon="check"
-                    />{{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
+                    />{{
+                        'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY'
+                            | translate
+                    }}
                 </button>
             </div>
         } @else {
@@ -75,7 +78,7 @@
                 [ngModel]="excludeHidden()"
                 (ngModelChange)="toggleExcludeHidden($event)"
             >
-                {{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
+                {{ 'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY' | translate }}
             </mat-checkbox>
         }
     </ng-container>
@@ -202,16 +205,15 @@
         }
     </ng-container>
     <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
-         ngProjectAs: its bound [filters] reads as the filters' slot too.
-         A title he hid himself is there already: nothing to wait for. -->
+         ngProjectAs: its bound [filters] reads as the filters' slot too. -->
     <app-search-wait
         ngProjectAs="[empty]"
-        [term]="shownTerm()"
+        [term]="searchTerm()"
         [playlistId]="xtreamStore.playlistId()"
         [filters]="filters()"
         [excludeHidden]="excludeHidden()"
-        [results]="foundSearchResults().length + extraResultsCount()"
-        [busy]="isWaitShown() || xtreamStore.searchError()"
+        [results]="shownSearchResults().length + extraResultsCount()"
+        [busy]="isSearchPending() || xtreamStore.searchError()"
         [minLength]="minSearchLength"
     />
 </app-search-layout>

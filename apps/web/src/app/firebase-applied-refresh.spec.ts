@@ -356,7 +356,7 @@ describe('the page reads again what another PC changed (3R-FIREBASE-PAGE-PREVENU
         await wait(APPLIED_GATHER_MAX_MS);
         expect(catalog.reloadCategories).not.toHaveBeenCalled();
 
-        await publish({ ...status('ready', 1_000), lastReadBackAt: 1_000 });
+        await publish(status('ready', 1_000));
         await wait(APPLIED_GATHER_MAX_MS);
         expect(catalog.reloadCategories).toHaveBeenCalledTimes(1);
         expect(catalog.reloadCachedContent).toHaveBeenCalledTimes(1);
