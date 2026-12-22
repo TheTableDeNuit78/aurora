@@ -1,14 +1,54 @@
 {
- "source": "e84012c204c4291d44ac75e147f69fb6a8451ca1",
+ "source": "2473570eea473bf7091b69dcf0ec5e42af9546c2",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-sheet-back.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-continue-watching.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/history-provider-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/recent.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-collections.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
@@ -18,22 +58,7 @@
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
