@@ -27,7 +27,7 @@ on:
 # un à la fois, dans l'ordre (queue: max, jusqu'à 100 en file — docs.github.com, « Control the concurrency of workflows
 # and jobs », lu le 22 déc. 2026 à 00:11).
 concurrency:
-    group: ${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'Voie courte') || startsWith(github.event.head_commit.message, 'Releve')) && format('-voie-{0}', github.sha) || '' }}
+    group: ${{ github.workflow }}-${{ github.ref }}${{ (startsWith(github.event.head_commit.message, 'Voie courte') || startsWith(github.event.head_commit.message, 'Avant envoi') || startsWith(github.event.head_commit.message, 'Releve')) && format('-voie-{0}', github.sha) || '' }}
     queue: max
 
 permissions:
@@ -193,7 +193,7 @@ jobs:
     # cache par le job « temps-e2e »), une seule fois pour toutes les machines : aucun fichier perdu ni joué deux fois.
     partage-e2e:
         name: Partage des e2e
-        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Avant envoi') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:
@@ -229,6 +229,7 @@ jobs:
     verifs:
         name: Lint et types
         needs: depart
+        if: ${{ !cancelled() && needs.depart.result == 'success' }}
         runs-on: windows-latest
         timeout-minutes: 60
         steps:
@@ -290,11 +291,52 @@ jobs:
                   fi
                   exit $c
 
+    # AVANT ENVOI (3O-GITHUB-PASSAGE-AVANT-ENVOI-F2, 22 déc. 2026 ; Hugo #274 : « le but est de faire tourner un maximum de lourd sur
+    # GitHub. Même si ça prend plus de temps, je m'en fous. ») : un commit « Avant envoi … » (instantane.sh --avant-envoi) joue ce que le
+    # PC vérifiait avant d'envoyer une tâche : lint, types, jest entier, et ce job. Aucun e2e : ils jouent sur master et la nuit.
+    controles:
+        name: Contrôles d'avant envoi
+        if: ${{ startsWith(github.event.head_commit.message, 'Avant envoi') }}
+        runs-on: windows-latest
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              id: install
+              run: pnpm install --frozen-lockfile
+
+            - name: Build de production et cliquet des octets
+              if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+              shell: bash
+              run: |
+                  c=0; { pnpm exec nx run web:build --configuration=production --output-style=static && pnpm run perf:initial-bytes:check; } > verif.txt 2>&1 || c=$?
+                  cat verif.txt
+                  if [ "$c" -ne 0 ]; then
+                      l=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE 'error|ERROR|FAIL|initialBytes' || true; } | head -60 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      echo "::error title=Build et cliquet des octets::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                  fi
+                  exit $c
+
+            - name: Les contrôles d'IPTVnator
+              if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+              run: node .github/scripts/aurora-controles.mjs
+
     # Jest sur 4 machines : seul, il prenait 24 min des 31 du run n° 3. Le partage se fait par projet
     # (.github/scripts/aurora-tranche-jest.mjs dit pourquoi) ; la liste vient de nx à chaque fois : un projet neuf entre seul.
     jest:
         name: Jest (${{ matrix.shard }}/4)
         needs: depart
+        if: ${{ !cancelled() && needs.depart.result == 'success' }}
         runs-on: windows-latest
         timeout-minutes: 45
         strategy:
@@ -354,7 +396,7 @@ jobs:
     electron-e2e:
         name: Electron E2E (${{ matrix.tranche.nom }})
         needs: partage-e2e
-        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Avant envoi') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
         env:
@@ -605,7 +647,7 @@ jobs:
     web-e2e:
         name: Web E2E Chromium (${{ matrix.tranche.nom }})
         needs: partage-e2e
-        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Avant envoi') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
         strategy:
@@ -704,7 +746,7 @@ jobs:
         name: E2E du téléphone relié au PC
         # un long : 10 min 50 s ; né avec les courts, il finissait le run (n° 47 et n° 53). Un partage tombé ne le retient pas.
         needs: partage-e2e
-        if: ${{ !cancelled() && !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        if: ${{ !cancelled() && !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Avant envoi') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
         env:
@@ -757,6 +799,7 @@ jobs:
     pwa-construite-e2e:
         name: E2E de l'app construite
         needs: depart
+        if: ${{ !startsWith(github.event.head_commit.message, 'Avant envoi') }}
         runs-on: windows-latest
         timeout-minutes: 30
         steps:
