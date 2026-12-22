@@ -287,25 +287,29 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
     `,
     // On the phone only, the host becomes a column as tall as the page was
     // (the page's own 100%), so the page under the switch takes what is left
-    // instead of running below the screen.
+    // instead of running below the screen. The switch is the mock-ups'
+    // `.segments` (`appareils.css:411-413`): framed on the surface, each
+    // segment 7px 16px in 14px, the open one in the violet's veil and frame.
     styles: `
         .collection-switch {
             display: none;
             gap: 4px;
             margin: 8px 16px;
             padding: 4px;
+            border: 1px solid #2a2a36;
             border-radius: 999px;
-            background: #1f1f2a;
+            background: #16161f;
         }
 
         .collection-switch__segment {
             flex: 1;
-            padding: 8px 14px;
+            padding: 7px 16px;
             border-radius: 999px;
-            color: #a1a1ad;
-            font-size: 15px;
-            font-weight: 550;
+            color: #a3a3b3;
+            font-size: 14px;
+            line-height: 1.35;
             text-align: center;
+            white-space: nowrap;
             text-decoration: none;
             -webkit-tap-highlight-color: transparent;
         }
@@ -319,6 +323,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
         .collection-switch__segment.is-active {
             background: rgba(124, 92, 255, 0.2);
             color: #f1f1f5;
+            font-weight: 650;
             box-shadow: inset 0 0 0 1px rgba(124, 92, 255, 0.55);
         }
 

@@ -60,11 +60,11 @@ describe('XtreamCatalogFacadeService', () => {
     const positionsPlaylistId = signal<string | null>(null);
     const currentPlaylist = signal<XtreamPlaylistData | null>(PLAYLIST_ONE);
     const mergeDuplicatesState = signal({ vod: false, series: false });
-    const mutedVod = signal<{
-        playlistId: string;
-        ids: ReadonlySet<number>;
-    } | null>(null);
-    const hideMutedVod = signal(false);
+    const visibleTitles = {
+        live: [{ xtream_id: 3 }],
+        vod: [{ xtream_id: 1 }],
+        series: [{ xtream_id: 7 }],
+    };
 
     const xtreamStore = {
         selectedContentType: contentType,
@@ -72,6 +72,8 @@ describe('XtreamCatalogFacadeService', () => {
         selectedCategoryId,
         getPaginatedContent: paginatedContent,
         selectItemsFromSelectedCategory: selectedCategoryItems,
+        getVisibleContentByType: () => (type: keyof typeof visibleTitles) =>
+            visibleTitles[type],
         selectedItem,
         hasMoreContent,
         isPaginatedContentLoading,
@@ -85,6 +87,7 @@ describe('XtreamCatalogFacadeService', () => {
         ),
         loadAllPositions: jest.fn().mockResolvedValue(undefined),
         setCategorySearchTerm: jest.fn(),
+        categorySearchTerm: signal('dune'),
         setSelectedItem: jest.fn((item: Record<string, unknown> | null) => {
             selectedItem.set(item);
         }),
@@ -98,13 +101,6 @@ describe('XtreamCatalogFacadeService', () => {
                 [type]: value,
             }))
         ),
-        // The real store's muted films (C72 A), read back by initialize().
-        mutedVod,
-        hideMutedVod,
-        setMutedVod: jest.fn((playlistId: string, ids: ReadonlySet<number>) =>
-            mutedVod.set({ playlistId, ids })
-        ),
-        setHideMutedVod: jest.fn((value: boolean) => hideMutedVod.set(value)),
         loadMoreContent: jest.fn(),
         saveCatalogScrollState: jest.fn(),
         consumeCatalogScrollState: jest.fn().mockReturnValue(null),
@@ -244,6 +240,10 @@ describe('XtreamCatalogFacadeService', () => {
         );
     });
 
+    it('tells the page the term its list is filtered by', () => {
+        expect(service.searchQuery()).toBe('dune');
+    });
+
     it('exposes store-driven windowed content, hasMore, and category counts', () => {
         expect(service.paginatedContent()).toEqual([
             { xtream_id: 1, title: 'A' },
@@ -268,6 +268,14 @@ describe('XtreamCatalogFacadeService', () => {
         ]);
         expect(service.hasMore()).toBe(true);
         expect(service.categoryItemCount()).toBe(3);
+    });
+
+    // 5-FILMS-F3: the very array the store keeps, by which the showcase knows
+    // that the catalogue changed.
+    it("hands the page the account's titles of the screen shown", () => {
+        expect(service.catalogTitles()).toBe(visibleTitles.vod);
+        contentType.set('series');
+        expect(service.catalogTitles()).toBe(visibleTitles.series);
     });
 
     it('delegates loadMore and the scroll-position handoff to the store', () => {
@@ -302,24 +310,6 @@ describe('XtreamCatalogFacadeService', () => {
         } finally {
             localStorage.removeItem('aurora-catalog-merge-duplicates-vod');
             mergeDuplicatesState.set({ vod: false, series: false });
-        }
-    });
-
-    it('reads the muted films of the account shown back on each catalog entry (C72 A)', () => {
-        localStorage.setItem('aurora-muted-titles-playlist-1-vod', '[5,6]');
-        localStorage.setItem('aurora-catalog-hide-muted-vod', '1');
-        try {
-            expect(service.mutedTitles.count()).toBe(0);
-            service.initialize('11');
-            expect(service.mutedTitles.count()).toBe(2);
-            expect(service.mutedTitles.enabled()).toBe(true);
-            expect([...service.mutedTitles.ids()]).toEqual(['5', '6']);
-            expect(service.mutedTitles.supported()).toBe(true);
-        } finally {
-            localStorage.removeItem('aurora-muted-titles-playlist-1-vod');
-            localStorage.removeItem('aurora-catalog-hide-muted-vod');
-            mutedVod.set(null);
-            hideMutedVod.set(false);
         }
     });
 

@@ -20,6 +20,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import type { CoverSize } from '@iptvnator/shared/interfaces';
 import {
     GridListComponent,
     InfiniteScrollDirective,
@@ -34,6 +35,7 @@ import {
     PortalCatalogSortMode,
     withDownloadOnArrival,
 } from '@iptvnator/portal/shared/util';
+import { phoneUpright } from '@iptvnator/ui/components';
 import {
     CATALOG_SORT_OPTIONS,
     type CatalogSortOption,
@@ -46,13 +48,16 @@ import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
 import { createCatalogWatchFilter } from './catalog-watch-filter';
 import { createCatalogPositionsLoad } from './catalog-positions-load';
 import { createCatalogItemSubtitle } from './catalog-item-subtitle';
+import { createCatalogItemsWithProgress } from './catalog-items-with-progress';
 import { createCatalogPageEntrance } from './catalog-page-entrance';
 import { createCatalogReturnFocus } from './catalog-return-focus';
+import { createCatalogTopTitleReturn } from './catalog-top-title-return';
 import { createStalkerCatalogHandoff } from './stalker-catalog-handoff';
 import { createCategoryContentShowcase } from './category-content-showcase';
 import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
 import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
+import { createCatalogListPlace } from './catalog-list-place';
 
 @Component({
     selector: 'app-category-content-view',
@@ -121,7 +126,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly selectedCategory = this.catalog.selectedCategory;
     readonly paginatedContent = this.catalog.paginatedContent;
     readonly selectedCategoryTitle = this.catalog.selectedCategoryTitle;
-    readonly categoryItemCount = this.catalog.categoryItemCount;
     readonly selectedItem = this.catalog.selectedItem;
     readonly contentSortMode = this.catalog.contentSortMode;
     readonly isPaginatedContentLoading = this.catalog.isPaginatedContentLoading;
@@ -134,9 +138,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     retryContent(): void {
         this.catalog.retryContent?.();
     }
-    readonly isCatalogLoadingSubtitle = computed(() =>
-        this.isPaginatedContentLoading()
-    );
     readonly categoryItemSubtitle = createCatalogItemSubtitle(
         this.catalog,
         this.watchFilter
@@ -157,19 +158,26 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     selectLabelKey(option: CatalogSortOption): string {
         return catalogSortSelectLabelKey(option, this.contentType());
     }
-    readonly searchTerm = toSignal(
+    /** The term in the address, written once the typing pauses. */
+    private readonly routeTerm = toSignal(
         this.activatedRoute.queryParamMap.pipe(map((p) => p.get('q') ?? '')),
         { initialValue: '' }
+    );
+    /**
+     * The term the list is filtered by. Xtream's follows each letter: read
+     * from the address, the showcase stayed 0.3 s over the filtered list,
+     * then the page jumped (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4).
+     */
+    readonly searchTerm = computed(
+        () => this.catalog.searchQuery?.() ?? this.routeTerm()
     );
     readonly selectedDetailComponent = computed(() =>
         this.selectedItem() ? this.detailComponent : null
     );
     readonly detailComponentInputs = this.stalkerHandoff.detailInputs;
-    readonly contentWithProgress = computed(() =>
-        (this.paginatedContent() ?? []).map((item: CategoryContentItem) => ({
-            ...item,
-            ...this.catalog.getItemProgress(item),
-        }))
+    readonly contentWithProgress = createCatalogItemsWithProgress(
+        this.paginatedContent,
+        (item: CategoryContentItem) => this.catalog.getItemProgress(item)
     );
     /** Aurora's featured title above the grid ("Films — B"). */
     private readonly featuredTitle =
@@ -180,8 +188,25 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly titleBarMark = viewChild<ElementRef<HTMLElement>>('titleBarMark');
     /** The old Aurora's Films page, its showcase heading the grid. */
     readonly showcase = createCategoryContentShowcase(this.catalog, this);
+    /**
+     * The size pill (C123 2, Hugo, 24 Nov 2026: « deux oui »): the title at
+     * the top stays there once the cards take their new size. The size
+     * already set changes nothing, and moves nothing.
+     */
+    setCoverSize(size: CoverSize): void {
+        if (this.showcase.coverSizes.current() === size) return;
+        const change = () => this.showcase.coverSizes.set(size);
+        const grid = this.gridList();
+        if (grid) grid.topTitle.keep(change);
+        else change();
+    }
     /** The film rows of the card menu (C75 A), where the facade has them. */
     protected readonly cardActions = this.catalog.createCardActions?.() ?? null;
+    /**
+     * A phone held upright: a long press shows « VU »'s hint and opens the
+     * card's menu at once, so the hint names no right click there.
+     */
+    readonly phone = phoneUpright();
     /** Its toolbar, the old one's controls (T7a F4). */
     readonly toolbar = createCatalogShowcaseToolbar({
         subtitle: this.categoryItemSubtitle,
@@ -213,20 +238,21 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.watchFilter.value() ?? '',
         ].join('|');
     });
-    private previousGridResetKey: string | null = null;
+    /** The list on show, on its account: what outlives the page is kept by it. */
+    private readonly listKey = () =>
+        `${this.catalog.playlist()?.id ?? ''}|${this.gridResetKey()}`;
+    /** Where the list stands in the grid, a new one under the filters (4-11). */
+    private readonly listPlace = createCatalogListPlace(
+        () => this.gridList(),
+        () => this.gridResetKey(),
+        this.listKey
+    );
     private hasAttemptedScrollRestore = false;
-    /**
-     * The grid's last reported offset. On destroy the view is already
-     * detached from the document, where `scrollTop` reads 0, so the hook
-     * saves this instead. Scroll events do not bubble but can be captured.
-     */
-    private lastGridScrollTop = 0;
-    private readonly trackGridScroll = (event: Event) => {
-        const target = event.target;
-        if (target instanceof HTMLElement && target.matches('app-grid-list')) {
-            this.lastGridScrollTop = target.scrollTop;
-        }
-    };
+    /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
+    private readonly topTitles = createCatalogTopTitleReturn(
+        () => this.gridList(),
+        this.listKey
+    );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {
         category: { id: string | null };
@@ -235,17 +261,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     } | null = null;
 
     constructor() {
-        const host = this.host.nativeElement;
-        host.addEventListener('scroll', this.trackGridScroll, {
-            capture: true,
-            passive: true,
-        });
-        this.destroyRef.onDestroy(() =>
-            host.removeEventListener('scroll', this.trackGridScroll, {
-                capture: true,
-            })
-        );
-
         effect(() => {
             const category = this.routeCategory();
             if (!category || this.catalog.routeReady?.() === false) {
@@ -277,7 +292,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
                     this.catalog.clearSelectedItem();
                 } else {
                     this.catalog.initialize(category.id);
-                    this.catalog.setSearchQuery?.(this.searchTerm());
+                    this.catalog.setSearchQuery?.(this.routeTerm());
                 }
                 this.stalkerHandoff.open(
                     relatedEntry !== null,
@@ -286,16 +301,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             });
         });
 
-        effect(() => {
-            const resetKey = this.gridResetKey();
-            if (
-                this.previousGridResetKey !== null &&
-                this.previousGridResetKey !== resetKey
-            ) {
-                this.scrollGridToTop();
-            }
-            this.previousGridResetKey = resetKey;
-        });
+        effect(() => this.listPlace.show(this.gridResetKey()));
 
         // One-shot scroll restore after a detail round-trip: once the list is
         // rendered (not loading, no detail overlay), ask the facade for a
@@ -320,6 +326,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.hasAttemptedScrollRestore = true;
             const scrollTop =
                 this.catalog.consumeSavedScrollPosition?.() ?? null;
+            const unplaced = untracked(() => this.listPlace.takeUnplaced());
             if ((scrollTop ?? 0) <= 0 && !this.focus.pending()) {
                 return;
             }
@@ -328,9 +335,18 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             // window, one to apply the offset to the grown grid.
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
-                    if (scrollTop !== null)
-                        this.gridList()?.restoreScrollPosition(scrollTop);
-                    this.focus.restore();
+                    if (scrollTop !== null) {
+                        this.topTitles.restore(scrollTop);
+                        if (unplaced) this.listPlace.placeNew();
+                    }
+                    // The title at the top is kept, not the focused card.
+                    // Its focus ring drawn (back by the keyboard), that
+                    // card is brought whole into the view; back by the
+                    // mouse, no ring: the title stays at its very place.
+                    const card = this.focus.restore();
+                    if (card?.matches(':focus-visible')) {
+                        this.gridList()?.revealCard(card);
+                    }
                 });
             });
         });
@@ -356,7 +372,12 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.activatedRoute.queryParamMap
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((params) => {
-                this.catalog.setSearchQuery?.(params.get('q') ?? '');
+                // The shell gives a list with its own field its term, the
+                // address's included: `am` landing once `ame` is typed would
+                // take the last letter back.
+                if (!this.listSearch) {
+                    this.catalog.setSearchQuery?.(params.get('q') ?? '');
+                }
 
                 // A search change resets the list in the facade; only a stale
                 // `?page=` from a legacy deep link needs cleaning up here.
@@ -369,16 +390,12 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     ngOnDestroy(): void {
         // Leaving the list without opening a detail (e.g. switching portal
         // tabs) still snapshots the spot; the facade validates the selection
-        // before ever restoring it. Angular detaches the view's DOM before
-        // this hook runs, and a detached grid reports a scrollTop of 0, so
-        // the tracked offset stands in for it.
-        if (!this.selectedItem()) {
-            const grid = this.gridElement();
-            if (grid) {
-                this.catalog.saveScrollPosition?.(
-                    grid.isConnected ? grid.scrollTop : this.lastGridScrollTop
-                );
-            }
+        // before ever restoring it. A card just opened (a film's sheet
+        // selects its item only later) keeps the offset saved with it.
+        if (!this.selectedItem() && !this.topTitles.heldForDetail()) {
+            const scrollTop = this.listPlace.leave();
+            if (scrollTop !== null)
+                this.catalog.saveScrollPosition?.(scrollTop);
         }
     }
 
@@ -399,6 +416,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         const grid = this.gridElement();
         if (grid) {
             this.catalog.saveScrollPosition?.(grid.scrollTop);
+            this.topTitles.note(grid);
         }
 
         this.stalkerHandoff.reset();
@@ -429,12 +447,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         return this.host.nativeElement.querySelector(
             'app-grid-list'
         ) as HTMLElement | null;
-    }
-
-    private scrollGridToTop(): void {
-        // A grid already at the top fires no scroll event for this call.
-        this.lastGridScrollTop = 0;
-        this.gridElement()?.scrollTo?.({ top: 0 });
     }
 
     private clearPageQueryParam(): void {

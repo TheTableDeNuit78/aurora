@@ -1,6 +1,5 @@
 import { Injector } from '@angular/core';
 import { DatabaseService } from './database-electron.service';
-import { PlaylistStorageBackend } from './playlist-storage-backend';
 
 const original = window.electron;
 let injector: Injector;
@@ -36,10 +35,7 @@ it.each([
             value: { dbUpdateCategoryVisibility: write },
         });
         injector = Injector.create({
-            providers: [
-                DatabaseService,
-                { provide: PlaylistStorageBackend, useValue: {} },
-            ],
+            providers: [DatabaseService],
         });
         const service = injector.get(DatabaseService);
         await expect(

@@ -3,7 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { PlaylistsService, SettingsStore } from '@iptvnator/services';
+import {
+    PlaylistsService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import {
     PlaylistBackupImportSummary,
     PlaylistBackupService,
@@ -70,7 +74,11 @@ describe('restoreDroppedBackup', () => {
      */
     let language: Language;
 
-    function configure(existing: Playlist[], listed: PlaylistMeta[]) {
+    function configure(
+        existing: Playlist[],
+        listed: PlaylistMeta[],
+        runtime: { readonly sqlite?: boolean } = {}
+    ) {
         importBackup = jest.fn<
             ReturnType<PlaylistBackupService['importBackup']>,
             Parameters<PlaylistBackupService['importBackup']>
@@ -94,6 +102,16 @@ describe('restoreDroppedBackup', () => {
                 },
                 MockProvider(AppDateLocaleService, { use: useLanguage }),
                 { provide: PlaylistsService, useValue: { getAllData } },
+                ...(runtime.sqlite
+                    ? [
+                          {
+                              provide: RuntimeCapabilitiesService,
+                              useValue: {
+                                  supportsXtreamSqliteDataSource: true,
+                              },
+                          },
+                      ]
+                    : []),
                 provideMockStore({
                     selectors: [
                         { selector: selectAllPlaylistsMeta, value: listed },
@@ -126,6 +144,63 @@ describe('restoreDroppedBackup', () => {
         );
         // The account connects with its restored login: its catalog opens.
         expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith([
+            '/workspace',
+            'xtreams',
+            'restored-xtream',
+            'vod',
+        ]);
+    });
+
+    // C536 A (Hugo, 12 Dec 2026 at 22:17: « 536A, pardon. C'est mieux le A,
+    // non? »): on the PC a Live-only account opened on an empty Movies page.
+    it('opens a Live-only account on Live on the PC, not on an empty Movies page', async () => {
+        const liveOnly = {
+            ...xtream,
+            xtreamContentTypes: ['live'],
+        } as Playlist;
+        const injector = configure([], [liveOnly], { sqlite: true });
+        importBackup.mockResolvedValue(summaryOf({ imported: 1 }));
+
+        await restoreDroppedBackup(injector, fileOf(BACKUP));
+
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith([
+            '/workspace',
+            'xtreams',
+            'restored-xtream',
+            'live',
+        ]);
+    });
+
+    it('still opens a full account on Movies on the PC', async () => {
+        const full = {
+            ...xtream,
+            xtreamContentTypes: ['movie', 'live', 'series'],
+        } as Playlist;
+        const injector = configure([], [full], { sqlite: true });
+        importBackup.mockResolvedValue(summaryOf({ imported: 1 }));
+
+        await restoreDroppedBackup(injector, fileOf(BACKUP));
+
+        expect(navigate).toHaveBeenCalledWith([
+            '/workspace',
+            'xtreams',
+            'restored-xtream',
+            'vod',
+        ]);
+    });
+
+    it('keeps Movies where the selection does not apply (the PWA loads every type)', async () => {
+        const liveOnly = {
+            ...xtream,
+            xtreamContentTypes: ['live'],
+        } as Playlist;
+        const injector = configure([], [liveOnly]);
+        importBackup.mockResolvedValue(summaryOf({ imported: 1 }));
+
+        await restoreDroppedBackup(injector, fileOf(BACKUP));
+
         expect(navigate).toHaveBeenCalledWith([
             '/workspace',
             'xtreams',

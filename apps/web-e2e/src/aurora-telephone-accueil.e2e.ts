@@ -1,0 +1,253 @@
+// 3R-TEL-ACCUEIL-F5 — l'Accueil au téléphone tenu debout, comme sa maquette
+// (`notes/maquettes-appareils/maquettes/accueil.html`) ; le PC ne change pas.
+// Hugo, 7 déc. 2026 à 19:53 : « fait les ecrans de telephone » ; 9 déc. à 03:02 :
+// « tu termines les maquettes du telephone ». Les affiches gardent le titre
+// dessous et la langue en bas à droite, comme le PC (C265 a, 1 déc. 2026).
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { configureMockProviderBackend } from './provider-target-route';
+import {
+    addXtreamPortal,
+    interceptXtreamRequests,
+    MOCK_SERVER,
+} from './xtream-series-playback.fixture';
+
+const LANGUE = 'iptvnator:preferred-language';
+const COMPTE = { username: 'marketing', password: 'marketing' };
+const TELEPHONE = { width: 390, height: 844 };
+const PC = { width: 1280, height: 900 };
+
+type Fiche = { cle: string; type: 'movie' | 'series' | 'live'; titre: string };
+
+const FICHES: readonly Fiche[] = [
+    { cle: 'movie:99999', type: 'movie', titre: 'Film en cours' },
+    { cle: 'movie:99998', type: 'movie', titre: 'Un film gardé' },
+    { cle: 'series:99997', type: 'series', titre: 'Une série gardée' },
+    { cle: 'live:99201', type: 'live', titre: 'Chaîne gardée' },
+];
+
+/**
+ * Le compte ajouté ; un film en cours (Reprendre), deux affiches et une
+ * chaîne en favoris, la chaîne et le film vus ; l'app en français.
+ */
+async function preparer(page: Page): Promise<void> {
+    await addXtreamPortal(page, COMPTE);
+    const chemin = new URL(page.url()).pathname.replace(/\/vod.*$/, '');
+    const id = decodeURIComponent(chemin.split('/').pop() ?? '');
+    expect(id).not.toBe('');
+    await page.evaluate(
+        ({ id, fiches, langue }) => {
+            const parCle: Record<string, unknown> = {};
+            fiches.forEach((fiche, rang) => {
+                const n = Number(fiche.cle.split(':')[1]);
+                parCle[fiche.cle] = {
+                    id: n,
+                    xtream_id: n,
+                    type: fiche.type,
+                    title: fiche.titre,
+                    poster_url: '/assets/icons/icon-192x192.png',
+                    added_at: '2026-12-01',
+                    position: rang + 1,
+                    catalog_status: 'present',
+                };
+            });
+            localStorage.setItem(
+                'xtream-favorites',
+                JSON.stringify({ [id]: fiches.slice(1).map((f) => f.cle) })
+            );
+            localStorage.setItem(
+                'xtream-recent-items',
+                JSON.stringify({
+                    [id]: [
+                        { id: 'movie:99999', viewedAt: '2026-12-08' },
+                        { id: 'live:99201', viewedAt: '2026-12-08' },
+                    ],
+                })
+            );
+            localStorage.setItem(
+                'xtream-collection-items',
+                JSON.stringify({ [id]: parCle })
+            );
+            localStorage.setItem(
+                'xtream-playback-positions',
+                JSON.stringify({
+                    [id]: [
+                        {
+                            contentXtreamId: 99999,
+                            contentType: 'vod',
+                            positionSeconds: 1800,
+                            durationSeconds: 5400,
+                            playlistId: id,
+                        },
+                    ],
+                })
+            );
+            localStorage.setItem(langue, 'fr');
+        },
+        { id, fiches: FICHES, langue: LANGUE }
+    );
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+}
+
+/** Width of a row's first card, its head's font size, where its track runs. */
+async function mesurerRangee(page: Page, testId: string) {
+    const rangee = page.getByTestId(testId);
+    await expect(rangee).toBeVisible();
+    return rangee.evaluate((section) => {
+        const carte = section.querySelector('.rail__card') as HTMLElement;
+        const piste = section.querySelector('.rail__track') as HTMLElement;
+        const titre = section.querySelector('.rail__title') as HTMLElement;
+        const liens = [
+            ...section.querySelectorAll<HTMLElement>(
+                '.rail__clear-all, .rail__see-all'
+            ),
+        ];
+        const boitePiste = piste.getBoundingClientRect();
+        const dernierLien = liens.at(-1)?.getBoundingClientRect();
+        return {
+            carte: Math.round(carte.getBoundingClientRect().width),
+            titre: getComputedStyle(titre).fontSize,
+            pisteGauche: Math.round(boitePiste.left),
+            pisteDroite: Math.round(boitePiste.right),
+            // The scrollbar's room: the track's height left under its cards.
+            sousLesCartes: Math.round(
+                boitePiste.bottom - carte.getBoundingClientRect().bottom
+            ),
+            lienDroite: dernierLien ? Math.round(dernierLien.right) : null,
+            titreDroite: Math.round(titre.getBoundingClientRect().right),
+        };
+    });
+}
+
+async function ouvrirAccueil(page: Page): Promise<void> {
+    await preparer(page);
+    await page.goto('/workspace/dashboard');
+    await expect(
+        page.getByTestId('dashboard-continue-watching-rail')
+    ).toBeVisible({ timeout: 20_000 });
+}
+
+test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+
+test.beforeEach(async ({ page, request }) => {
+    await request.post(
+        `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+    );
+    await page.route('https://**', (route) => route.abort());
+    await configureMockProviderBackend(page);
+    await page.goto('/');
+    await interceptXtreamRequests(page);
+});
+
+test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
+    // eslint-disable-next-line playwright/no-skipped-test -- Touch-screen emulation (isMobile) targets Chromium.
+    test.skip(
+        ({ browserName }) => browserName !== 'chromium',
+        'Touch-screen emulation (isMobile) targets Chromium'
+    );
+    test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
+
+    test('les rangées de la maquette : 252, 152 et 112 px, jusqu’aux bords, sans barre', async ({
+        page,
+    }) => {
+        await ouvrirAccueil(page);
+        const reprendre = await mesurerRangee(
+            page,
+            'dashboard-continue-watching-rail'
+        );
+        const direct = await mesurerRangee(page, 'dashboard-recent-live-rail');
+        const favoris = await mesurerRangee(
+            page,
+            'dashboard-favorite-vod-rail'
+        );
+        console.log(
+            'téléphone',
+            JSON.stringify({ reprendre, direct, favoris })
+        );
+
+        expect(reprendre.carte).toBe(252);
+        expect(direct.carte).toBe(152);
+        expect(favoris.carte).toBe(112);
+        for (const rangee of [reprendre, direct, favoris]) {
+            expect(rangee.titre).toBe('18px');
+            // The track runs from one edge of the screen to the other.
+            expect(rangee.pisteGauche).toBe(0);
+            expect(rangee.pisteDroite).toBe(TELEPHONE.width);
+            // « Tout voir › » at the right, on the page's 16px gutter.
+            expect(rangee.lienDroite).toBe(TELEPHONE.width - 16);
+        }
+        // No scrollbar room under the cards: the mock's 2px.
+        expect(reprendre.sousLesCartes).toBe(2);
+        expect(favoris.sousLesCartes).toBe(2);
+
+        // The round ▶ is there without a hover, 34px.
+        const lire = page
+            .getByTestId('dashboard-continue-watching-rail')
+            .locator('.rail__resume-pill')
+            .first();
+        await expect(lire).toHaveCSS('opacity', '1');
+        const boite = await lire.boundingBox();
+        expect(Math.round(boite?.width ?? 0)).toBe(34);
+        expect(Math.round(boite?.height ?? 0)).toBe(34);
+
+        // 4-7: the posters' star is drawn, but hidden on a touch screen, as
+        // on Films' cards (it shows on a hover a finger never makes).
+        const etoiles = page
+            .getByTestId('dashboard-favorite-vod-rail')
+            .locator('.rail__fav-zone');
+        await expect(etoiles.first()).toBeAttached();
+        await expect(etoiles.first()).toBeHidden();
+
+        // The capture, once measured: the page scrolls in the shell, not the
+        // document, so a tall phone shows every row in one picture (the
+        // phone's query reads the width only).
+        await page.setViewportSize({ width: TELEPHONE.width, height: 2000 });
+        await page.screenshot({ path: 'dist/accueil-tel.png' });
+    });
+});
+
+test.describe('le PC', () => {
+    test.use({ viewport: PC });
+
+    test('le PC garde ses rangées : 254, 224 et 132 px, 19 px, la barre de défilement', async ({
+        page,
+    }) => {
+        await ouvrirAccueil(page);
+        const reprendre = await mesurerRangee(
+            page,
+            'dashboard-continue-watching-rail'
+        );
+        const direct = await mesurerRangee(page, 'dashboard-recent-live-rail');
+        const favoris = await mesurerRangee(
+            page,
+            'dashboard-favorite-vod-rail'
+        );
+        console.log('PC', JSON.stringify({ reprendre, direct, favoris }));
+
+        expect(reprendre.carte).toBe(254);
+        expect(direct.carte).toBe(224);
+        expect(favoris.carte).toBe(132);
+        for (const rangee of [reprendre, direct, favoris]) {
+            expect(rangee.titre).toBe('19px');
+            // « Tout voir › » right after the title, not at the far right.
+            expect(rangee.lienDroite ?? 0).toBeLessThan(
+                rangee.titreDroite + 200
+            );
+        }
+        // The 10px bleed under the cards (headless Chromium draws its
+        // scrollbars over the content: the 16px room does not show here).
+        expect(reprendre.sousLesCartes).toBe(10);
+        expect(reprendre.pisteGauche).toBeGreaterThan(0);
+        // The ▶ pill waits for the pointer.
+        await expect(
+            page
+                .getByTestId('dashboard-continue-watching-rail')
+                .locator('.rail__resume-pill')
+                .first()
+        ).toHaveCSS('opacity', '0');
+
+        await page.setViewportSize({ width: PC.width, height: 1800 });
+        await page.screenshot({ path: 'dist/accueil-pc.png' });
+    });
+});

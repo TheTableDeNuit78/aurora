@@ -167,4 +167,194 @@
     .fav-pill__count {
         font-size: 13px;
     }
+
+    // ─── Favourites with nothing in them (`favoris-vide.html`) ───
+    // The field and the pills come with the first favourite (its l. 9-11);
+    // « Ce compte / Tous les comptes » stays, or another account's
+    // favourites would be out of reach (C470).
+    :host(.is-fav-empty) .collection-header-actions,
+    :host(.is-fav-empty) .fav-pills {
+        display: none;
+    }
+
+    // `.vide`: 48px over the star, under the switch's 8px; its pieces 12px
+    // apart, 32px from the edges; then `.suite` at the gutter.
+    .fav-empty {
+        --fav-empty-float: -5px;
+        padding: 40px 0 24px;
+        line-height: 1.35;
+    }
+
+    // `.vide-ico`: 72px, the amber in its 16% veil, the star 32px.
+    .fav-empty__halo {
+        width: 72px;
+        height: 72px;
+        background: rgba(245, 185, 65, 0.16);
+
+        mat-icon {
+            width: 32px;
+            height: 32px;
+            font-size: 32px;
+            color: #f5b941;
+        }
+    }
+
+    .fav-empty__title {
+        margin: 12px 32px 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: normal;
+    }
+
+    .fav-empty__sentence {
+        max-width: 32ch;
+        margin: 12px 32px 0;
+        font-size: 14px;
+        line-height: inherit;
+        color: #a3a3b3;
+    }
+
+    // `.bouton.principal`: 46px, corners of 14px, 15px/700 on the pink.
+    .fav-empty__see-movies {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        height: 46px;
+        margin-top: 12px;
+        padding: 0 20px;
+        border: 1px solid transparent;
+        border-radius: 14px;
+        background: linear-gradient(
+            135deg,
+            #f7b0dc 0%,
+            #ec92d2 55%,
+            #d39cf7 100%
+        );
+        box-shadow: 0 8px 22px rgba(236, 146, 210, 0.22);
+        color: #1c0f1c;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    // `.section-titre`: « Par où commencer », 24px under `.vide`'s 24px.
+    .fav-empty__start {
+        display: block;
+        align-self: stretch;
+        margin: 0;
+        padding: 48px 16px 8px;
+        font-size: 14px;
+        font-weight: 650;
+        line-height: inherit;
+        text-align: left;
+        color: #a3a3b3;
+    }
+
+    // `.liste.gestes`: the three ways in one framed list, 16px from the
+    // edges; each a `.ligne` (54px at least, a line between two).
+    .fav-empty__gestures {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-self: stretch;
+        gap: 0;
+        margin: 0 16px 24px;
+        overflow: hidden;
+        border: 1px solid #2a2a36;
+        border-radius: 22px;
+        background: #16161f;
+    }
+
+    .fav-empty__gesture {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        width: auto;
+        min-height: 54px;
+        padding: 10px 14px;
+        border-top: 1px solid #2a2a36;
+        border-radius: 0;
+        background: none;
+        color: #f1f1f5;
+
+        &:first-child {
+            border-top: 0;
+        }
+
+        &:hover:not(:disabled) {
+            transform: none;
+            background: none;
+        }
+    }
+
+    .fav-empty__dot {
+        display: none;
+    }
+
+    // `.geste-ico`: 36px, corners of 8px, the way's tint in its 16% veil.
+    .fav-empty__icon {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--fav-empty-tint) 16%, transparent);
+        color: var(--fav-empty-tint);
+    }
+
+    .fav-empty__gesture--live {
+        --fav-empty-tint: #4ea8f5;
+    }
+
+    .fav-empty__gesture--movie {
+        --fav-empty-tint: #b3a1ff;
+    }
+
+    .fav-empty__gesture--series {
+        --fav-empty-tint: #f5b941;
+    }
+
+    .fav-empty__icon svg,
+    .fav-empty__chevron {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    // `.ligne-corps`: the title over its detail, 2px apart; the app's words
+    // keep their second line rather than an ellipsis (C471).
+    .fav-empty__gesture-body {
+        display: grid;
+        flex: 1;
+        min-width: 0;
+        gap: 2px;
+    }
+
+    .fav-empty__gesture-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .fav-empty__gesture-detail {
+        font-size: 13px;
+        line-height: inherit;
+        color: #a3a3b3;
+    }
+
+    // `.ligne-fin`: the chevron, 16px, the faintest ink.
+    .fav-empty__chevron {
+        display: block;
+        flex: none;
+        width: 16px;
+        height: 16px;
+        color: #6f6f7d;
+    }
 }

@@ -143,7 +143,11 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
             ['b', 7],
         ]);
         expect(shown.series).toEqual([]);
-        expect(language.mock.calls).toEqual([['a'], ['b']]);
+        // Each account's rule is told the titles it will be asked about.
+        expect(language.mock.calls).toEqual([
+            ['a', list.accounts[0]],
+            ['b', list.accounts[1]],
+        ]);
         // The rule unread: every title, never a blank page for a read.
         language.mockRejectedValueOnce(new Error('locked'));
         expect(

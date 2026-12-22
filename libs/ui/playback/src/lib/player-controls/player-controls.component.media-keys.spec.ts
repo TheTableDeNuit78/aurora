@@ -73,7 +73,6 @@ function createFakeController(initial: Partial<PlayerControlsState>) {
         capabilities,
         state,
         commands,
-        streamStats: { sample: () => null },
     };
     return { controller, state, commands };
 }

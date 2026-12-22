@@ -20,9 +20,6 @@ describe('StalkerSeriesViewComponent', () => {
         vodSeriesSeasonsResource,
         fetchVodSeriesEpisodes,
         resolveVodPlayback,
-        openResolvedPlayback,
-        openExternalPlayback,
-        isEmbeddedPlayer,
         seriesAutoplay,
         fetchLinkToPlay,
         currentPlaylist,
@@ -89,11 +86,11 @@ describe('StalkerSeriesViewComponent', () => {
             expect.any(Number),
             undefined
         );
-        expect(openResolvedPlayback).toHaveBeenCalledWith(
+        // In the app's own player: MPV/VLC are gone.
+        expect(fixture.componentInstance.inlinePlayback()).toEqual(
             expect.objectContaining({
                 streamUrl: 'http://stalker.example/episode.mpg',
-            }),
-            true
+            })
         );
     });
 
@@ -116,30 +113,36 @@ describe('StalkerSeriesViewComponent', () => {
 
         finishResolve({ streamUrl: 'http://stalker.example/episode.mpg' });
         await settleStart();
+        expect(fixture.componentInstance.startPending()).toBe(false);
+        // The player took the button's place; closed, the button is back
+        // and free again.
+        expect(fixture.componentInstance.inlinePlayback()).not.toBeNull();
+        fixture.componentInstance.closeInlinePlayer();
+        fixture.detectChanges();
         expect(button()?.disabled).toBe(false);
-        expect(openResolvedPlayback).toHaveBeenCalledTimes(1);
     });
 
-    it('plays an episode chosen during a forced launch once that launch settles', async () => {
-        let finishLaunch!: () => void;
-        openExternalPlayback.mockImplementationOnce(
-            () => new Promise<void>((resolve) => (finishLaunch = resolve))
-        );
+    it('has no MPV/VLC launch: every episode plays in the app, one after the other', async () => {
+        // 3R-LECTEURS-P18F-2-3: no forced player, no launch queue holding a
+        // choice, no « open externally » entry point left.
         await stabilize();
         const [first, second] = fixture.componentInstance.mappedSeasons()['1'];
+        expect('openQuickStartExternally' in fixture.componentInstance).toBe(
+            false
+        );
+        expect(
+            'handleExternalFallbackRequest' in fixture.componentInstance
+        ).toBe(false);
 
-        fixture.componentInstance.onEpisodeClicked(first, undefined, 'mpv');
+        fixture.componentInstance.onEpisodeClicked(first);
         await settleStart();
-        expect(openExternalPlayback).toHaveBeenCalledTimes(1);
+        expect(
+            fixture.componentInstance.inlinePlayback()?.contentInfo
+                ?.contentXtreamId
+        ).toBe(Number(first.id));
 
-        // The launch IPC cannot be cancelled: the choice waits for it instead
-        // of opening a second player next to the first.
+        // A second choice plays at once, in place of the first.
         fixture.componentInstance.onEpisodeClicked(second);
-        await settleStart();
-        expect(resolveVodPlayback).toHaveBeenCalledTimes(1);
-        expect(openResolvedPlayback).not.toHaveBeenCalled();
-
-        finishLaunch();
         await settleStart();
         expect(resolveVodPlayback).toHaveBeenCalledTimes(2);
         expect(resolveVodPlayback).toHaveBeenLastCalledWith(
@@ -150,7 +153,124 @@ describe('StalkerSeriesViewComponent', () => {
             expect.any(Number),
             undefined
         );
-        expect(openResolvedPlayback).toHaveBeenCalledTimes(1);
+        expect(
+            fixture.componentInstance.inlinePlayback()?.contentInfo
+                ?.contentXtreamId
+        ).toBe(Number(second.id));
+    });
+
+    // 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the row of the episode whose
+    // portal link is on its way spins — then on, until its first picture.
+    describe('the row that spins while the episode starts', () => {
+        const container = () =>
+            fixture.debugElement.query(
+                By.directive(StubSeasonContainerComponent)
+            ).componentInstance as StubSeasonContainerComponent;
+        const player = () =>
+            fixture.debugElement.query(
+                By.directive(StubPortalInlinePlayerComponent)
+            ).componentInstance as StubPortalInlinePlayerComponent;
+
+        it('spins from the click, through the portal link, to the first picture of that very playback', async () => {
+            let finishResolve!: (playback: unknown) => void;
+            resolveVodPlayback.mockImplementationOnce(
+                () => new Promise((resolve) => (finishResolve = resolve))
+            );
+            await stabilize();
+            const [first] = fixture.componentInstance.mappedSeasons()['1'];
+
+            fixture.componentInstance.onEpisodeClicked(first);
+            fixture.detectChanges();
+            expect(container().startingEpisodeId()).toBe(Number(first.id));
+            expect(fixture.componentInstance.inlinePlayback()).toBeNull();
+
+            finishResolve({ streamUrl: 'http://stalker.example/episode.mpg' });
+            await settleStart();
+            const playback = fixture.componentInstance.inlinePlayback();
+            expect(playback).not.toBeNull();
+            expect(container().startingEpisodeId()).toBe(Number(first.id));
+
+            // Another playback's picture (an older one, late) ends nothing.
+            player().playbackStarted.emit({ ...playback });
+            fixture.detectChanges();
+            expect(container().startingEpisodeId()).toBe(Number(first.id));
+            player().playbackStarted.emit(playback);
+            fixture.detectChanges();
+            expect(container().startingEpisodeId()).toBeNull();
+        });
+
+        it('stops when the portal gives no link', async () => {
+            resolveVodPlayback.mockRejectedValueOnce(
+                new Error('nothing_to_play')
+            );
+            await stabilize();
+            const [first] = fixture.componentInstance.mappedSeasons()['1'];
+
+            fixture.componentInstance.onEpisodeClicked(first);
+            fixture.detectChanges();
+            expect(container().startingEpisodeId()).toBe(Number(first.id));
+            await settleStart();
+            expect(container().startingEpisodeId()).toBeNull();
+            expect(fixture.componentInstance.inlinePlayback()).toBeNull();
+        });
+
+        it('stops when the player fails before its first picture, or closes', async () => {
+            await stabilize();
+            const [first, second] =
+                fixture.componentInstance.mappedSeasons()['1'];
+
+            fixture.componentInstance.onEpisodeClicked(first);
+            await settleStart();
+            expect(container().startingEpisodeId()).toBe(Number(first.id));
+            player().playbackFailed.emit('network');
+            fixture.detectChanges();
+            expect(container().startingEpisodeId()).toBeNull();
+
+            fixture.componentInstance.onEpisodeClicked(second);
+            await settleStart();
+            expect(container().startingEpisodeId()).toBe(Number(second.id));
+            fixture.componentInstance.closeInlinePlayer();
+            fixture.detectChanges();
+            expect(container().startingEpisodeId()).toBeNull();
+        });
+
+        it('gives way to a newer start: an older link, late, takes nothing back', async () => {
+            let finishFirst!: (playback: unknown) => void;
+            let finishSecond!: (playback: unknown) => void;
+            resolveVodPlayback
+                .mockImplementationOnce(
+                    () => new Promise((resolve) => (finishFirst = resolve))
+                )
+                .mockImplementationOnce(
+                    () => new Promise((resolve) => (finishSecond = resolve))
+                );
+            await stabilize();
+            const [first, second] =
+                fixture.componentInstance.mappedSeasons()['1'];
+
+            fixture.componentInstance.onEpisodeClicked(first);
+            fixture.detectChanges();
+            expect(container().startingEpisodeId()).toBe(Number(first.id));
+            fixture.componentInstance.onEpisodeClicked(second);
+            fixture.detectChanges();
+            expect(container().startingEpisodeId()).toBe(Number(second.id));
+
+            // The older link comes back while the newer one still waits:
+            // the newer row keeps spinning, nothing plays.
+            finishFirst({ streamUrl: 'http://stalker.example/first.mpg' });
+            await settleStart();
+            expect(container().startingEpisodeId()).toBe(Number(second.id));
+            expect(fixture.componentInstance.inlinePlayback()).toBeNull();
+
+            // The newer link plays — its own, not the older one — and its row
+            // spins on to its first picture.
+            finishSecond({ streamUrl: 'http://stalker.example/second.mpg' });
+            await settleStart();
+            expect(container().startingEpisodeId()).toBe(Number(second.id));
+            expect(fixture.componentInstance.inlinePlayback()?.streamUrl).toBe(
+                'http://stalker.example/second.mpg'
+            );
+        });
     });
 
     it('scopes correction identities to the current Stalker catalog', async () => {
@@ -448,14 +568,13 @@ describe('StalkerSeriesViewComponent', () => {
             expect.any(Number),
             undefined
         );
-        expect(openResolvedPlayback).toHaveBeenCalledWith(
+        expect(fixture.componentInstance.inlinePlayback()).toEqual(
             expect.objectContaining({
                 contentInfo: expect.objectContaining({
                     seasonNumber: 1,
                     episodeNumber: 1,
                 }),
-            }),
-            true
+            })
         );
     });
 
@@ -590,7 +709,6 @@ describe('StalkerSeriesViewComponent', () => {
                 name: 'Season 2',
             },
         ]);
-        isEmbeddedPlayer.mockReturnValue(true);
 
         await stabilize();
 

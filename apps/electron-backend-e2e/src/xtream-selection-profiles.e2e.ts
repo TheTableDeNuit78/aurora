@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer, request as httpRequest } from 'node:http';
 import type {
@@ -17,7 +17,6 @@ import {
     saveSourceDialog,
     test,
 } from './electron-test-fixtures';
-import { startSourceSyncServer } from './source-sync-test-server';
 import {
     catalogActions,
     recordCatalogRequests,
@@ -68,23 +67,14 @@ test('catalog request recorder pins its upstream host for absolute-form requests
     }
 });
 
-test('server-connected desktop refreshes cached re-enabled catalogs and exports only its own dormant state', async ({
+test('the desktop refreshes cached re-enabled catalogs, exports only its own dormant state, and clears it with every playlist without touching other profiles', async ({
     dataDir,
 }) => {
     test.setTimeout(120000);
-    const server = await startSourceSyncServer();
     const recorder = await recordCatalogRequests();
-    const instance = await (await fetch(`${server.apiUrl}/v1/instance`)).json();
-    writeFileSync(
-        join(dataDir, 'source-server.json'),
-        JSON.stringify({
-            apiUrl: server.apiUrl,
-            instanceId: instance.instanceId,
-        })
-    );
     const app = await launchElectronApp(dataDir);
     const page = app.mainWindow;
-    const title = 'Server cached catalogs';
+    const title = 'Cached catalogs';
     try {
         await addXtreamPortal(page, { name: title, serverUrl: recorder.url });
         await expect
@@ -162,13 +152,14 @@ test('server-connected desktop refreshes cached re-enabled catalogs and exports 
         ).not.toBeVisible();
 
         const standaloneKey = `xtream-catalog-restore-${id}`;
-        const serverKey = `iptvnator-server:${instance.instanceId}:${standaloneKey}`;
+        // The same source, in the profile of a server: never the PC's.
+        const serverKey = `iptvnator-server:another-profile:${standaloneKey}`;
         const archive = (xtreamId: number) =>
             JSON.stringify({
                 version: 1,
                 favorites: [],
                 playbackPositions: [],
-                hiddenCategories: [],
+                hiddenCategories: [{ categoryType: 'movies', xtreamId: 1 }],
                 recentlyViewed: [
                     {
                         contentType: 'movie',
@@ -207,98 +198,13 @@ test('server-connected desktop refreshes cached re-enabled catalogs and exports 
         ) as XtreamPlaylistBackupEntry;
         expect(
             exported.userState.recentlyViewed.map((row) => row.xtreamId)
-        ).toContain(99002);
+        ).toContain(99001);
         expect(
             exported.userState.recentlyViewed.map((row) => row.xtreamId)
-        ).not.toContain(99001);
-        expect(
-            await page.evaluate(
-                (key) => localStorage.getItem(key),
-                standaloneKey
-            )
-        ).toBe(archive(99001));
-        await page
-            .getByRole('button', { name: 'Delete all', exact: true })
-            .click();
-        await page
-            .getByRole('dialog')
-            .getByRole('button', { name: 'Delete everything', exact: true })
-            .click();
-        await expect(
-            page.getByText('All playlists and playlist data were removed.')
-        ).toBeVisible();
+        ).not.toContain(99002);
         expect(
             await page.evaluate((key) => localStorage.getItem(key), serverKey)
-        ).toBeNull();
-        expect(
-            await page.evaluate(
-                (key) => localStorage.getItem(key),
-                standaloneKey
-            )
-        ).toBe(archive(99001));
-    } finally {
-        await closeElectronApp(app);
-        await recorder.close();
-        await server.close();
-    }
-});
-
-test('standalone Settings bulk deletion clears dormant catalog data without touching other profiles', async ({
-    dataDir,
-}) => {
-    const recorder = await recordCatalogRequests();
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
-    try {
-        const title = 'Bulk deletion dormant state';
-        await addXtreamPortal(page, {
-            name: title,
-            serverUrl: recorder.url,
-            contentTypes: ['live'],
-        });
-        await expect(
-            page.locator(
-                '.workspace-loading-overlay, [data-test-id="aurora-loading-screen"]'
-            )
-        ).not.toBeVisible();
-        const id = await page.evaluate(
-            async (title) =>
-                (await window.electron.dbGetAppPlaylists()).find(
-                    (row) => row.title === title
-                )!._id,
-            title
-        );
-        const key = `xtream-catalog-restore-${id}`;
-        await expect
-            .poll(() =>
-                page.evaluate(
-                    (id) =>
-                        window.electron.dbGetAppState(
-                            `xtream-import-status:${id}:live`
-                        ),
-                    id
-                )
-            )
-            .toBe('completed');
-        const otherKey = `iptvnator-server:other:${key}`;
-        const state = JSON.stringify({
-            version: 1,
-            favorites: [],
-            playbackPositions: [],
-            hiddenCategories: [{ categoryType: 'movies', xtreamId: 1 }],
-            recentlyViewed: [
-                { contentType: 'movie', xtreamId: 1, viewedAt: '2026-01-01' },
-            ],
-        });
-        await page.evaluate(
-            ({ key, otherKey, state }) => {
-                localStorage.setItem(key, state);
-                localStorage.setItem(otherKey, state);
-            },
-            { key, otherKey, state }
-        );
-        await openSettings(page);
-        await openSettingsSection(page, 'backup');
+        ).toBe(archive(99002));
         await page
             .getByRole('button', { name: 'Delete all', exact: true })
             .click();
@@ -313,11 +219,14 @@ test('standalone Settings bulk deletion clears dormant catalog data without touc
             await page.evaluate(() => window.electron.dbGetAppPlaylists())
         ).toEqual([]);
         expect(
-            await page.evaluate((key) => localStorage.getItem(key), key)
+            await page.evaluate(
+                (key) => localStorage.getItem(key),
+                standaloneKey
+            )
         ).toBeNull();
         expect(
-            await page.evaluate((key) => localStorage.getItem(key), otherKey)
-        ).toBe(state);
+            await page.evaluate((key) => localStorage.getItem(key), serverKey)
+        ).toBe(archive(99002));
     } finally {
         await closeElectronApp(app);
         await recorder.close();

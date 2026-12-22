@@ -294,6 +294,37 @@
         </div>
     </section>
 
+    <!-- C546 D: Stalker hidden where an account is added until switched on
+         here; a portal already there always shows (stalkerPortalsShown). -->
+    <section class="settings-section" data-test-id="account-kinds-setting">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_ACCOUNT_KINDS' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="show-stalker-portals">
+                <div class="setting-item__meta">
+                    <h4 id="show-stalker-portals-label">
+                        {{ 'SETTINGS.SHOW_STALKER_PORTALS' | translate }}
+                    </h4>
+                    <p id="show-stalker-portals-description">
+                        {{
+                            'SETTINGS.SHOW_STALKER_PORTALS_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="showStalkerPortals"
+                        aria-labelledby="show-stalker-portals-label"
+                        aria-describedby="show-stalker-portals-description"
+                        data-test-id="show-stalker-portals-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+
     @if (supportsPortalConnectivityGuard()) {
         <section
             class="settings-section"
@@ -358,7 +389,13 @@
                         {{ 'SETTINGS.HIDDEN_TITLES' | translate }}
                     </h4>
                     <p>
-                        {{ 'SETTINGS.HIDDEN_TITLES_DESCRIPTION' | translate }}
+                        {{
+                            phone()
+                                ? ('SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE'
+                                  | translate)
+                                : ('SETTINGS.HIDDEN_TITLES_DESCRIPTION'
+                                  | translate)
+                        }}
                     </p>
                 </div>
                 <div class="setting-item__control">

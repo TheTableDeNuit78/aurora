@@ -245,7 +245,7 @@ describe('favorites delivery and consent boundaries', () => {
         }
     );
     it.each([401, 503, new Error('Synthetic network failure')])(
-        'reports an operations-only failure while retaining the durable intent (%s)',
+        'reports an operations-only failure while retaining the durable intent (%p)',
         async (failure) => {
             const f = fixture();
             f.applyFailure(failure);

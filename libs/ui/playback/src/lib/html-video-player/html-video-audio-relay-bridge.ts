@@ -1,4 +1,5 @@
 import type {
+    AudioRelayFilmTracks,
     AudioRelayOpenPayload,
     AudioRelayOpenResult,
     AudioRelaySubtitlesUpdate,
@@ -15,6 +16,13 @@ export interface AudioRelayBridge {
         token: string,
         after: number
     ) => Promise<AudioRelaySubtitlesUpdate | null>;
+    /**
+     * C416 A: the film's sound tracks, read by the PC for the phone (its
+     * Chrome lists none); missing on the PC, whose element lists them.
+     */
+    listAudioRelayTracks?: (
+        payload: AudioRelayOpenPayload
+    ) => Promise<AudioRelayFilmTracks | null>;
 }
 
 /** The Electron bridge, or null on the web build and in older preloads. */

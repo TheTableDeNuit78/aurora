@@ -11,6 +11,7 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
 import { DownloadsService, type DownloadItem } from '@iptvnator/services';
+import { MiniPlayerObstacles } from '../mini-player-keep-clear/mini-player-keep-clear.directive';
 import { SeasonContainerComponent } from './season-container.component';
 
 // Idea 23 (CHOISIES.md:108), after the old sheet (SeriesDetailPage.tsx:
@@ -137,6 +138,12 @@ describe('SeasonContainerComponent episode search', () => {
         ).toBe(true);
     });
 
+    it('keeps the PC mini-player clear of the buttons under the seasons, one by one', () => {
+        expect(TestBed.inject(MiniPlayerObstacles).rows()).toEqual([
+            host().querySelector('.season-actions'),
+        ]);
+    });
+
     it('finds a word of the title in every season, as a list', () => {
         fixture.componentInstance.setViewMode('grid');
         type('BRIDGE');
@@ -255,7 +262,7 @@ describe('SeasonContainerComponent episode search', () => {
         type('s2e4');
 
         fixture.componentInstance.openEpisodeInfo(
-            new Event('click'),
+            document.createElement('button'),
             seasons['2'][0]
         );
 

@@ -57,6 +57,14 @@ interface CountingPortal {
     readonly origin: string;
     /** Each detail asked so far, as `action:id`, in order. */
     readonly asked: readonly string[];
+    /** Each detail's name as the provider answered it, by its `action:id`. */
+    readonly titles: ReadonlyMap<string, string>;
+    /**
+     * A film's `tmdb_id` as the provider answered it, by its `action:id`:
+     * its sheet asks TMDB for that id, even when the category's own pass
+     * searched its title before and got another one.
+     */
+    readonly tmdbIds: ReadonlyMap<string, number>;
     close(): Promise<void>;
 }
 
@@ -141,6 +149,8 @@ async function startCountingPortal(
 ): Promise<CountingPortal> {
     const upstream = new URL(xtreamMockServer);
     const asked: string[] = [];
+    const titles = new Map<string, string>();
+    const tmdbIds = new Map<string, number>();
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
         const action = url.searchParams.get('action') ?? '';
@@ -149,10 +159,11 @@ async function startCountingPortal(
             ? FRENCH_LIST_ROWS[action]
             : undefined;
         const renamed = rewriteRow !== undefined;
+        const idParam = action === 'get_vod_info' ? 'vod_id' : 'series_id';
+        const key = `${action}:${url.searchParams.get(idParam)}`;
         if (detail) {
-            const idParam = action === 'get_vod_info' ? 'vod_id' : 'series_id';
-            asked.push(`${action}:${url.searchParams.get(idParam)}`);
-            trace(`provider ${asked[asked.length - 1]}`);
+            asked.push(key);
+            trace(`provider ${key}`);
         }
         const headers = { ...request.headers, host: upstream.host };
         if (detail || renamed) delete headers['accept-encoding'];
@@ -201,6 +212,9 @@ async function startCountingPortal(
                     const day = String(
                         info.releasedate ?? info.releaseDate ?? ''
                     );
+                    if (typeof info.name === 'string') {
+                        titles.set(key, info.name);
+                    }
                     if (typeof info.name === 'string' && day) {
                         providerDays.set(
                             `${film ? 'movie' : 'tv'}:${info.name}`,
@@ -214,6 +228,7 @@ async function startCountingPortal(
                     info.rating = film ? '0' : '';
                     if (!film) info.rating_5based = 0;
                     const tmdbId = Number(info.tmdb_id);
+                    if (film && tmdbId > 0) tmdbIds.set(key, tmdbId);
                     if (film && tmdbId > 0 && typeof info.name === 'string') {
                         providerTmdbIds.set(tmdbId, { title: info.name, day });
                     }
@@ -244,6 +259,8 @@ async function startCountingPortal(
     return {
         origin: `http://127.0.0.1:${port}`,
         asked,
+        titles,
+        tmdbIds,
         close: () =>
             new Promise<void>((resolve) => {
                 server.closeAllConnections();
@@ -254,6 +271,82 @@ async function startCountingPortal(
 
 /** TMDB's details asked so far, as `movie:id` or `tv:id`, searches left out. */
 const tmdbAsked: string[] = [];
+/** The title each key of `tmdbAsked` was asked for. */
+const tmdbTitles = new Map<string, string>();
+/** The keys of `tmdbAsked` TMDB has answered, in order. */
+const tmdbAnswered: string[] = [];
+
+/** A title as the app asks TMDB for it: no « FR - », no year, any case. */
+const plainTitle = (title: string): string =>
+    title
+        .replace(/^[A-Z]{2,3}\s*[-|:]\s*/, '')
+        .replace(/\s*\(?\d{4}\)?\s*$/, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+
+/**
+ * The TMDB detail (`movie:` or `tv:`) asked after `from` for the title the
+ * provider gave `sheet` (3R-E2E-AURORA-SHEET-HOVER-INSTABLE-F4): under load,
+ * the category's own TMDB pass still asks for its neighbours while a card is
+ * rested on, and the first `movie:` after the hover was one of them (G1's
+ * passage, 17 Dec 2026: a neighbour at +137 ms, « Black Harbor » at +841 ms)
+ * — the click then beat TMDB's answer for the card, whose sheet showed
+ * « pending » first. A film the provider gives a `tmdb_id` is asked by that
+ * id: its title may have been searched by the category's pass before, under
+ * another id (« Black Harbor » found as 993001, its sheet asking 62000 —
+ * sheet-hover's race made certain, 18 Dec 2026 at 00:41).
+ */
+async function nextTmdbOf(
+    portal: CountingPortal,
+    sheet: string,
+    from: number,
+    show: 'movie:' | 'tv:'
+): Promise<string> {
+    const find = () => {
+        // The provider's answer first: its name and its `tmdb_id` are kept
+        // together, so the id is known (or known absent) once the name is.
+        const title = portal.titles.get(sheet);
+        if (title === undefined) return '';
+        const id = show === 'movie:' ? portal.tmdbIds.get(sheet) : undefined;
+        if (id !== undefined) {
+            const key = `${show}${id}`;
+            return tmdbAsked.slice(from).includes(key) ? key : '';
+        }
+        return (
+            tmdbAsked
+                .slice(from)
+                .find(
+                    (key) =>
+                        key.startsWith(show) &&
+                        plainTitle(tmdbTitles.get(key) ?? '') ===
+                            plainTitle(title)
+                ) ?? ''
+        );
+    };
+    await expect.poll(find, { timeout: 5_000 }).not.toBe('');
+    return find();
+}
+
+/**
+ * Until TMDB has answered every ask of each key (an answer the Node side may
+ * send late under load), then the time the app takes to keep its merge.
+ */
+async function tmdbAnswers(page: Page, ...keys: string[]): Promise<void> {
+    await expect
+        .poll(
+            () =>
+                keys.every(
+                    (key) =>
+                        timesAsked(tmdbAnswered, key) >=
+                        timesAsked(tmdbAsked, key)
+                ),
+            { timeout: 5_000 }
+        )
+        .toBe(true);
+    // eslint-disable-next-line playwright/no-wait-for-timeout -- the merge is kept in memory while the card is rested on: nothing on the page shows it
+    await page.waitForTimeout(400);
+}
 
 /**
  * TMDB finds every title searched; its details come TMDB_DELAY_MS late.
@@ -338,7 +431,9 @@ async function routeTmdb(page: Page, findsNothing = false): Promise<void> {
         // bare call (no append_to_response: the next episode's line, idea 9)
         // is another one, kept apart.
         const bare = url.searchParams.has('append_to_response') ? '' : 'bare:';
-        tmdbAsked.push(`${bare}${match[1]}:${id}`);
+        const asked = `${bare}${match[1]}:${id}`;
+        tmdbAsked.push(asked);
+        tmdbTitles.set(asked, title);
         trace(`TMDB ${url.pathname}${url.search.replace(/api_key=[^&]*/, '')}`);
         await new Promise((resolve) => setTimeout(resolve, TMDB_DELAY_MS));
         const common = {
@@ -353,7 +448,7 @@ async function routeTmdb(page: Page, findsNothing = false): Promise<void> {
             // (tmdb-metadata-client.ts:250-262).
             textless_backdrop_path: null,
         };
-        return route.fulfill({
+        await route.fulfill({
             json:
                 match[1] === 'tv'
                     ? {
@@ -372,6 +467,7 @@ async function routeTmdb(page: Page, findsNothing = false): Promise<void> {
                           release_dates: { results: [] },
                       },
         });
+        tmdbAnswered.push(asked);
     });
     await page.route('https://image.tmdb.org/**', (route) =>
         route.fulfill({ status: 404, body: '' })
@@ -566,6 +662,13 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                     username: 'marketing',
                     password: 'marketing',
                 });
+                // The pointer stays where the dialog's button was: a card
+                // the opening space lands under it is rested on, and asked
+                // ahead (« House of Tides », the card pressed in 2, asked
+                // before any hover: 3R-E2E-SHEET-HOVER-ROUGE-MASTER-F4, the
+                // 5's diag of 12 Dec 2026, 18:53). Off the grid, only this
+                // test's own hovers and presses ask.
+                await page.mouse.move(1, 1);
                 await waitForXtreamWorkspaceReady(page);
 
                 // 1. Rested on, then clicked: the provider and TMDB were
@@ -584,7 +687,12 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                     trace(`${tab}: hover`);
                     await card.hover();
                     const sheet = await nextAsked(portal.asked, from, action);
-                    const tmdb = await nextAsked(tmdbAsked, tmdbFrom, show);
+                    const tmdb = await nextTmdbOf(
+                        portal,
+                        sheet,
+                        tmdbFrom,
+                        show
+                    );
                     // A series' next episode is asked while resting too.
                     const airing = `bare:${tmdb}`;
                     await nextAsked(
@@ -593,7 +701,10 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                         tab === 'series' ? airing : tmdb
                     );
                     // TMDB answers, and its merge is kept: asked once.
-                    await page.waitForTimeout(TMDB_DELAY_MS + 400);
+                    await tmdbAnswers(
+                        page,
+                        ...(tab === 'series' ? [tmdb, airing] : [tmdb])
+                    );
                     expect(timesAsked(tmdbAsked.slice(tmdbFrom), tmdb)).toBe(1);
                     await recordHeads(page);
                     trace(`${tab}: click`);
@@ -644,7 +755,12 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                         heads.slice(0, -1).every((head) => head.pending)
                     ).toBe(true);
                     // The opening waited for the press's TMDB answer.
-                    const tmdb = await nextAsked(tmdbAsked, tmdbFrom, 'movie:');
+                    const tmdb = await nextTmdbOf(
+                        portal,
+                        sheet,
+                        tmdbFrom,
+                        'movie:'
+                    );
                     expect(timesAsked(tmdbAsked.slice(tmdbFrom), tmdb)).toBe(1);
                     expect(timesAsked(portal.asked.slice(from), sheet)).toBe(1);
                     await page.goBack();
@@ -726,8 +842,13 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                     from,
                     'get_vod_info'
                 );
-                const tmdb = await nextAsked(tmdbAsked, tmdbFrom, 'movie:');
-                await page.waitForTimeout(TMDB_DELAY_MS + 400);
+                const tmdb = await nextTmdbOf(
+                    portal,
+                    sheet,
+                    tmdbFrom,
+                    'movie:'
+                );
+                await tmdbAnswers(page, tmdb);
                 // Still on the home page: asked from there, before any click.
                 await expect(page).toHaveURL(/\/workspace\/dashboard/);
                 expect(timesAsked(portal.asked.slice(from), sheet)).toBe(1);
@@ -784,6 +905,7 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                     await page.mouse.move(1, 1);
                     await page.waitForTimeout(500);
                     const asked = portal.asked.length;
+                    const tmdbFrom = tmdbAsked.length;
                     trace(`${label}: hover`);
                     await target.hover();
                     const key = await nextAsked(
@@ -791,7 +913,17 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                         asked,
                         'get_vod_info'
                     );
-                    await page.waitForTimeout(TMDB_DELAY_MS + 400);
+                    // This card's TMDB answer, not a fixed wait: under load
+                    // its ask leaves 0.6 to 0.8 s after the hover, and the
+                    // click beat its answer once in 100 (the essai of
+                    // 18 Dec 2026 at 01:49, « Square City Sonata » pending).
+                    const tmdb = await nextTmdbOf(
+                        portal,
+                        key,
+                        tmdbFrom,
+                        'movie:'
+                    );
+                    await tmdbAnswers(page, tmdb);
                     await expect(page).toHaveURL(stays);
                     await recordHeads(page);
                     trace(`${label}: click`);
@@ -843,12 +975,9 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
         }
     });
 
-    // H26 4-1 (Hugo, 26 Nov 2026 at 23:48; the home page's first sheet, « Un
-    // bon avocat », rested on 2 s, then opened): the app has just started and
-    // read nothing of the Xtream workspace. His provider names the detail
-    // without the list's « FR - »: the chip waited for the category, and came
-    // 357 ms after the sheet.
-    test("the home page's first sheet after a start: its « FR » chip from the first frame", async ({
+    // The first sheet, then the same film started: each on the home page an
+    // app just started shows, its card rested on 2 s, then clicked.
+    test('the home page after a start: its first sheet has its « FR » chip, a started film its resume bar, both from the first frame', async ({
         dataDir,
         request,
     }) => {
@@ -857,6 +986,23 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
         const portal = await startCountingPortal({ frenchListNames: true });
         try {
             let app = await launchElectronApp(dataDir);
+            /** Starts the app again on its home page; its first new film. */
+            const firstCardAfterStart = async () => {
+                app = await restartElectronApp(app, dataDir);
+                const page = app.mainWindow;
+                await page.setViewportSize({ width: 1600, height: 900 });
+                await expect(page).toHaveURL(/\/workspace\/dashboard$/, {
+                    timeout: 30_000,
+                });
+                const card = page
+                    .getByTestId('dashboard-xtream-recently-added-rail')
+                    .locator('.rail__card-link')
+                    .first();
+                await expect(card).toBeVisible({ timeout: 30_000 });
+                await page.mouse.move(1, 1);
+                await page.waitForTimeout(500);
+                return { page, card };
+            };
             try {
                 await app.mainWindow.setViewportSize({
                     width: 1600,
@@ -870,126 +1016,94 @@ test.describe('Aurora: a card rested on or pressed has its sheet ready (C145 d2)
                 await waitForXtreamWorkspaceReady(app.mainWindow);
                 // The home page as the last view, whatever the start shows.
                 await goToDashboard(app.mainWindow);
-                app = await restartElectronApp(app, dataDir);
-                const page = app.mainWindow;
-                await page.setViewportSize({ width: 1600, height: 900 });
-                await expect(page).toHaveURL(/\/workspace\/dashboard$/, {
-                    timeout: 30_000,
-                });
 
-                const card = page
-                    .getByTestId('dashboard-xtream-recently-added-rail')
-                    .locator('.rail__card-link')
-                    .first();
-                await expect(card).toBeVisible({ timeout: 30_000 });
-                await page.mouse.move(1, 1);
-                await page.waitForTimeout(500);
-                const from = portal.asked.length;
-                started ||= Date.now();
-                trace('home, first sheet: hover');
-                await card.hover();
-                await nextAsked(portal.asked, from, 'get_vod_info');
-                // Hugo's rest: 2 s on the card.
-                await page.waitForTimeout(2_000);
-                await recordHeads(page);
-                trace('home, first sheet: click');
-                await card.click();
-                await expect(page).toHaveURL(/\/workspace\/xtreams\/.+\/vod\//);
-                const heads = await watchedHeads(page, 'home, first sheet');
-                expect(heads.length).toBeGreaterThan(0);
-                // Every head the sheet showed wears « FR », its first one too.
-                expect(heads.map((head) => head.language)).toEqual(
-                    heads.map(() => 'FR')
-                );
-            } finally {
-                await closeElectronApp(app);
-            }
-        } finally {
-            await portal.close();
-        }
-    });
+                // H26 4-1 (Hugo, 26 Nov 2026 at 23:48; the home page's first
+                // sheet, « Un bon avocat », rested on 2 s, then opened): the
+                // app has just started and read nothing of the Xtream
+                // workspace. His provider names the detail without the list's
+                // « FR - »: the chip waited for the category, and came 357 ms
+                // after the sheet.
+                const vodId =
+                    await test.step('the first sheet: its « FR » chip', async () => {
+                        const { page, card } = await firstCardAfterStart();
+                        const from = portal.asked.length;
+                        started ||= Date.now();
+                        trace('home, first sheet: hover');
+                        await card.hover();
+                        await nextAsked(portal.asked, from, 'get_vod_info');
+                        // Hugo's rest: 2 s on the card.
+                        await page.waitForTimeout(2_000);
+                        await recordHeads(page);
+                        trace('home, first sheet: click');
+                        await card.click();
+                        await expect(page).toHaveURL(
+                            /\/workspace\/xtreams\/.+\/vod\//
+                        );
+                        const heads = await watchedHeads(
+                            page,
+                            'home, first sheet'
+                        );
+                        expect(heads.length).toBeGreaterThan(0);
+                        // Every head the sheet showed wears « FR », its first
+                        // one too.
+                        expect(heads.map((head) => head.language)).toEqual(
+                            heads.map(() => 'FR')
+                        );
 
-    // H26 4-R9 (window 1, 27 Nov 2026 at 11:47, the exe of 11:08: « Un bon
-    // avocat », started, rested on 2 s from the home page, then opened): the
-    // catalog's positions are not read for its playlist there, so the sheet
-    // drew without its resume bar, which came a frame later (56 ms against
-    // 39) and pushed the text column up about 26 px. Its hover reads the
-    // film's position now: the bar is in its first frame.
-    test('a film already started, from the home page after a start: its resume bar from the first frame', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(240_000);
-        await resetMockServers(request, ['xtream']);
-        const portal = await startCountingPortal({ frenchListNames: true });
-        try {
-            let app = await launchElectronApp(dataDir);
-            try {
-                const before = app.mainWindow;
-                await before.setViewportSize({ width: 1600, height: 900 });
-                await addXtreamPortal(before, {
-                    serverUrl: portal.origin,
-                    username: 'marketing',
-                    password: 'marketing',
-                });
-                await waitForXtreamWorkspaceReady(before);
-                await goToDashboard(before);
-                const first = before
-                    .getByTestId('dashboard-xtream-recently-added-rail')
-                    .locator('.rail__card-link')
-                    .first();
-                await expect(first).toBeVisible({ timeout: 30_000 });
-                await first.click();
-                await expect(before).toHaveURL(
-                    /\/workspace\/xtreams\/.+\/vod\//
-                );
-                // Left at 20 of its 90 minutes, as a player would have saved it.
-                const url = before.url();
-                const playlistId = xtreamPlaylistIdFromUrl(url);
-                const vodId = Number(/\/vod\/[^/?#]+\/(\d+)/.exec(url)?.[1]);
-                if (!playlistId || !vodId) throw new Error(`No film in ${url}`);
-                await before.evaluate(
-                    ({ id, vod }) =>
-                        window.electron.dbSavePlaybackPosition(id, {
-                            contentXtreamId: vod,
-                            contentType: 'vod',
-                            positionSeconds: 1_200,
-                            durationSeconds: 5_400,
-                        }),
-                    { id: playlistId, vod: vodId }
-                );
-                await goToDashboard(before);
-                app = await restartElectronApp(app, dataDir);
-                const page = app.mainWindow;
-                await page.setViewportSize({ width: 1600, height: 900 });
-                await expect(page).toHaveURL(/\/workspace\/dashboard$/, {
-                    timeout: 30_000,
-                });
+                        // Left at 20 of its 90 minutes, as a player would have
+                        // saved it.
+                        const url = page.url();
+                        const playlistId = xtreamPlaylistIdFromUrl(url);
+                        const vod = Number(
+                            /\/vod\/[^/?#]+\/(\d+)/.exec(url)?.[1]
+                        );
+                        if (!playlistId || !vod) {
+                            throw new Error(`No film in ${url}`);
+                        }
+                        await page.evaluate(
+                            ({ id, vod }) =>
+                                window.electron.dbSavePlaybackPosition(id, {
+                                    contentXtreamId: vod,
+                                    contentType: 'vod',
+                                    positionSeconds: 1_200,
+                                    durationSeconds: 5_400,
+                                }),
+                            { id: playlistId, vod }
+                        );
+                        await goToDashboard(page);
+                        return vod;
+                    });
 
-                const card = page
-                    .getByTestId('dashboard-xtream-recently-added-rail')
-                    .locator('.rail__card-link')
-                    .first();
-                await expect(card).toBeVisible({ timeout: 30_000 });
-                await page.mouse.move(1, 1);
-                await page.waitForTimeout(500);
-                started ||= Date.now();
-                trace('home, started film: hover');
-                await card.hover();
-                // Hugo's rest: 2 s on the card.
-                await page.waitForTimeout(2_000);
-                await recordHeads(page);
-                trace('home, started film: click');
-                await card.click();
-                await expect(page).toHaveURL(
-                    new RegExp(`/workspace/xtreams/.+/vod/[^/]+/${vodId}`)
-                );
-                const heads = await watchedHeads(page, 'home, started film');
-                expect(heads.length).toBeGreaterThan(0);
-                // Every head the sheet showed has its bar, its first one too.
-                expect(heads.map((head) => head.progress)).toEqual(
-                    heads.map(() => true)
-                );
+                // H26 4-R9 (window 1, 27 Nov 2026 at 11:47, the exe of 11:08:
+                // « Un bon avocat », started, rested on 2 s from the home
+                // page, then opened): the catalog's positions are not read for
+                // its playlist there, so the sheet drew without its resume
+                // bar, which came a frame later (56 ms against 39) and pushed
+                // the text column up about 26 px. Its hover reads the film's
+                // position now: the bar is in its first frame.
+                await test.step('the same film, started: its resume bar', async () => {
+                    const { page, card } = await firstCardAfterStart();
+                    trace('home, started film: hover');
+                    await card.hover();
+                    // Hugo's rest: 2 s on the card.
+                    await page.waitForTimeout(2_000);
+                    await recordHeads(page);
+                    trace('home, started film: click');
+                    await card.click();
+                    await expect(page).toHaveURL(
+                        new RegExp(`/workspace/xtreams/.+/vod/[^/]+/${vodId}`)
+                    );
+                    const heads = await watchedHeads(
+                        page,
+                        'home, started film'
+                    );
+                    expect(heads.length).toBeGreaterThan(0);
+                    // Every head the sheet showed has its bar, its first one
+                    // too.
+                    expect(heads.map((head) => head.progress)).toEqual(
+                        heads.map(() => true)
+                    );
+                });
             } finally {
                 await closeElectronApp(app);
             }

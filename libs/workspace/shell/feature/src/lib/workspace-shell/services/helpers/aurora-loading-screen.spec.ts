@@ -179,13 +179,16 @@ describe('auroraLoadingHeadServer (3R-CHARGEMENT-SERVEUR-DEUX-FOIS)', () => {
 });
 
 describe('Aurora loading screen journal', () => {
-    const steps = buildAuroraLoadingSteps({
-        ...base,
-        loadStates: { live: 'ready', vod: 'loading', series: 'loading' },
-        activeType: 'vod',
-        current: 250,
-        total: 1000,
-        received: { live: 120 },
+    let steps: ReturnType<typeof buildAuroraLoadingSteps>;
+    beforeEach(() => {
+        steps = buildAuroraLoadingSteps({
+            ...base,
+            loadStates: { live: 'ready', vod: 'loading', series: 'loading' },
+            activeType: 'vod',
+            current: 250,
+            total: 1000,
+            received: { live: 120 },
+        });
     });
 
     it('has a line per step started, the latest on top, none for a waiting one', () => {

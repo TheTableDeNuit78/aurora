@@ -23,6 +23,7 @@ import type {
     PlayerControlsState,
     PlayerTrack,
 } from './player-controls.model';
+import { trackByLabel } from './track-by-label';
 
 /** What the player view gives its controls: the title that plays. */
 export interface PlayerTitleSource {
@@ -271,6 +272,15 @@ export class ControlsTitleMemory {
                 );
                 raw.setSubtitleTrack(id);
             },
+            // 3R-TEL-SOUS-TITRES-EMBLEE-F5: a line of the film's subtitles,
+            // chosen before its relay, is remembered like any subtitle.
+            chooseFilmSubtitle: (index) => {
+                this.remember(
+                    'subtitles',
+                    labelOf(source.state().filmSubtitleLines ?? [], index)
+                );
+                raw.chooseFilmSubtitle?.(index);
+            },
             setPlaybackSpeed: (speed) => {
                 this.remember('speed', speed);
                 raw.setPlaybackSpeed(speed);
@@ -305,7 +315,6 @@ export class ControlsTitleMemory {
             capabilities: source.capabilities,
             state: source.state,
             commands,
-            streamStats: source.streamStats,
         };
     }
 
@@ -367,7 +376,7 @@ export class ControlsTitleMemory {
                 return false;
             }
             const track =
-                byLabel(state.audioTracks, title?.audio) ??
+                trackByLabel(state.audioTracks, title?.audio) ??
                 findPreferredAudioTrack(
                     state.audioTracks,
                     this.preferred.audio()
@@ -388,7 +397,7 @@ export class ControlsTitleMemory {
                 }
                 return true;
             }
-            const kept = byLabel(state.subtitleTracks, title?.subtitles);
+            const kept = trackByLabel(state.subtitleTracks, title?.subtitles);
             // The sound decides between the full and the forced track: no
             // sound listed while nothing plays yet, it may still come.
             if (!kept && state.audioTracks.length === 0 && !running) {
@@ -420,7 +429,8 @@ export class ControlsTitleMemory {
             return true;
         });
         this.once('aspect', title?.aspect, () => {
-            if (!capabilities.aspectRatio || !running) {
+            // Before the first picture, so it never shows in two sizes.
+            if (!capabilities.aspectRatio) {
                 return false;
             }
             const aspect = title?.aspect;
@@ -462,13 +472,4 @@ export class ControlsTitleMemory {
 
 function labelOf(tracks: PlayerTrack[], id: number): string | undefined {
     return tracks.find((track) => track.id === id)?.label;
-}
-
-function byLabel(
-    tracks: PlayerTrack[],
-    label: string | undefined
-): PlayerTrack | undefined {
-    return label === undefined
-        ? undefined
-        : tracks.find((track) => track.label === label);
 }

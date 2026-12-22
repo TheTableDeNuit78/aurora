@@ -5,7 +5,10 @@ import { materializePendingXtreamFavorites } from './xtream-pending-favorites';
 import { sourceProfileStorageKey } from './source-sync/source-profile-storage';
 
 describe('legacy pending restores in a source-server profile', () => {
-    const key = getXtreamPendingRestoreStorageKey('old-source');
+    let key: ReturnType<typeof getXtreamPendingRestoreStorageKey>;
+    beforeEach(() => {
+        key = getXtreamPendingRestoreStorageKey('old-source');
+    });
     const state = {
         hiddenCategories: [],
         favorites: [{ xtreamId: 42, contentType: 'movie' }],
@@ -67,28 +70,9 @@ describe('legacy pending restores in a source-server profile', () => {
             );
         }
     );
-    it('keeps native-profile restores isolated from the original desktop archive', () => {
-        localStorage.setItem('iptvnator-server:cache-owner', 'nas');
-        window.electron = {
-            sourceSyncConnection: () => ({
-                apiUrl: 'https://nas.test/api',
-                instanceId: 'nas',
-            }),
-        } as unknown as typeof window.electron;
-        expect(
-            new XtreamPendingRestoreService().getOrThrow('old-source')
-        ).toBeNull();
-        expect(localStorage.getItem(key)).toBe(JSON.stringify(state));
-    });
     it.each([undefined, 'old-source'])(
-        'keeps native pending-favorites conversion out of standalone archives (filter %s)',
+        'keeps a pending-favorites conversion out of standalone archives (filter %s)',
         async (id) => {
-            window.electron = {
-                sourceSyncConnection: () => ({
-                    apiUrl: 'https://nas.test/api',
-                    instanceId: 'nas',
-                }),
-            } as unknown as typeof window.electron;
             const bridge = {
                 dbGetPlaylist: jest
                     .fn()
@@ -106,12 +90,6 @@ describe('legacy pending restores in a source-server profile', () => {
     it.each([undefined, 'old-source'])(
         'converts only the selected profile archive (filter %s)',
         async (id) => {
-            window.electron = {
-                sourceSyncConnection: () => ({
-                    apiUrl: 'https://nas.test/api',
-                    instanceId: 'nas',
-                }),
-            } as unknown as typeof window.electron;
             const profile = {
                 ...state,
                 favorites: [{ xtreamId: 84, contentType: 'movie' }],

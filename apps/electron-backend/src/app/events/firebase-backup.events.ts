@@ -39,12 +39,14 @@ import { getDatabase } from '../database/connection';
 import {
     onAccountsRemoved,
     onCatalogImported,
+    signalCatalogChanged,
 } from '../services/catalog-imported-signal';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { backupBaseOfDrizzle } from '../services/firebase-backup/backup-base';
 import { BackupConfigStore } from '../services/firebase-backup/backup-config';
 import { FirebaseBackupServiceWithFile } from '../services/firebase-backup/backup-connection-file';
 import {
+    keepAppSettingsAtStart,
     keepAppSettingsForBackup,
     readKeptAppSettings,
 } from '../services/firebase-backup/backup-settings-mirror';
@@ -125,10 +127,14 @@ function publishHeard(): void {
 /**
  * 3R-FIREBASE-PAGE-PREVENUE: the kinds an apply wrote (another PC's change
  * heard live, a read-back), sorted, to every window: each reads again what
- * it shows of them (`firebase-applied-refresh.ts`).
+ * it shows of them (`firebase-applied-refresh.ts`). Categories hidden or
+ * shown again on another PC: the phone's copy follows too, as after a change
+ * made here (3R-TEL-CATEGORIES-FIREBASE-VERS-TEL-F5) — only then, the titles
+ * heard arrive all the time and would rebuild it each time.
  */
 function publishApplied(kinds: ReadonlySet<string>): void {
     sendToWindows(FIREBASE_BACKUP_APPLIED, [...kinds].sort());
+    if (kinds.has('category')) signalCatalogChanged();
 }
 
 /** The app's one service; `null` outside Electron. */
@@ -235,14 +241,16 @@ export function registerFirebaseBackupEvents(): void {
             backupService()?.changePassword(input) ?? offAnswer()
     );
     // 3R-FIREBASE-TOUT-PETIT: kept even with no backup yet, so one
-    // connected later finds them; never an error back to the window.
+    // connected later finds them; never an error back to the window. At the
+    // window's start (C426 B), the shared settings the base read back from
+    // the other PC meanwhile, for the window to take.
     ipcMain.handle(
         FIREBASE_BACKUP_APP_SETTINGS,
-        async (_event, settings: unknown) => {
-            await keepAppSettingsForBackup(
-                { database: getDatabase, log },
-                settings
-            );
+        async (_event, settings: unknown, atStart?: unknown) => {
+            const deps = { database: getDatabase, log };
+            if (atStart === true) return keepAppSettingsAtStart(deps, settings);
+            await keepAppSettingsForBackup(deps, settings);
+            return undefined;
         }
     );
     ipcMain.handle(FIREBASE_BACKUP_READ_SETTINGS, () =>

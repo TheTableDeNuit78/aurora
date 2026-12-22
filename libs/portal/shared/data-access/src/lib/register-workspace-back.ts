@@ -1,4 +1,4 @@
-import { effect, inject, Signal, signal } from '@angular/core';
+import { effect, ElementRef, inject, Signal, signal } from '@angular/core';
 import {
     WorkspaceBackPhoneSlot,
     WorkspaceBackTarget,
@@ -20,7 +20,9 @@ export interface WorkspaceBackRegistration {
 
 /**
  * Offers a page's Back in the workspace header instead of an arrow of its
- * own, for as long as the calling component lives and `available` holds.
+ * own, for as long as the calling component lives and `available` holds —
+ * and stays in the document: a page the router keeps aside (4b-1, its
+ * player gone on as the mini) offers none meanwhile (`element`).
  * Must be called in an injection context (a field initializer or the
  * constructor).
  */
@@ -28,11 +30,13 @@ export function registerWorkspaceBack(
     registration: WorkspaceBackRegistration
 ): void {
     const backNavigation = inject(WorkspaceBackNavigationService);
+    const host = inject<ElementRef<Element>>(ElementRef, { optional: true });
     const target: WorkspaceBackTarget = {
         label: registration.label ?? signal(null),
         escapeShortcut: registration.escapeShortcut ?? signal(false),
         phoneDrawerToggle: registration.phoneDrawerToggle,
         gesturesOnly: registration.gesturesOnly,
+        element: host?.nativeElement,
         run: () => registration.run(),
     };
     effect((onCleanup) => {

@@ -112,6 +112,124 @@ describe('UnifiedCollectionPage — the head of Favourites and the history on a 
         expect(sort).toContain('border-radius: 14px');
     });
 
+    // 3R-TEL-FAVORIS-VIDE-F5: the empty Favourites as `favoris-vide.html`.
+    it('hides the field and the pills on an empty list, never the accounts’ switch (C470)', () => {
+        for (const part of ['.collection-header-actions', '.fav-pills']) {
+            expect(declarations(css, `:host(.is-fav-empty) ${part}`)).toBe(
+                'display: none;'
+            );
+        }
+        expect(css).not.toMatch(/is-fav-empty[^{]*scope-toggle/);
+    });
+
+    it('draws the empty screen as its mock-up: star, words, « Voir les films », « Par où commencer »', () => {
+        const empty = declarations(css, '.fav-empty');
+        expect(empty).toContain('--fav-empty-float: -5px');
+        expect(empty).toContain('padding: 40px 0 24px');
+        expect(empty).toContain('line-height: 1.35');
+
+        const halo = declarations(css, '.fav-empty__halo');
+        expect(halo).toContain('width: 72px');
+        expect(halo).toContain('height: 72px');
+        expect(halo).toContain('background: rgba(245, 185, 65, 0.16)');
+        const star = declarations(css, '.fav-empty__halo mat-icon');
+        expect(star).toContain('font-size: 32px');
+        expect(star).toContain('color: #f5b941');
+
+        const title = declarations(css, '.fav-empty__title');
+        expect(title).toContain('font-size: 20px');
+        expect(title).toContain('font-weight: 700');
+        expect(title).toContain('margin: 12px 32px 0');
+        const sentence = declarations(css, '.fav-empty__sentence');
+        expect(sentence).toContain('max-width: 32ch');
+        expect(sentence).toContain('font-size: 14px');
+        expect(sentence).toContain('color: #a3a3b3');
+
+        const button = declarations(css, '.fav-empty__see-movies');
+        expect(button).toContain('display: inline-flex');
+        expect(button).toContain('height: 46px');
+        expect(button).toContain('border-radius: 14px');
+        expect(button).toContain(
+            'linear-gradient(135deg, #f7b0dc 0%, #ec92d2 55%, #d39cf7 100%)'
+        );
+        expect(button).toContain('color: #1c0f1c');
+        expect(button).toContain('font-weight: 700');
+
+        const start = declarations(css, '.fav-empty__start');
+        expect(start).toContain('display: block');
+        expect(start).toContain('padding: 48px 16px 8px');
+        expect(start).toContain('font-weight: 650');
+        expect(start).toContain('text-align: left');
+    });
+
+    it('lists the three ways in one framed list, each with its tinted icon, two lines of words and a chevron (C471)', () => {
+        const list = declarations(css, '.fav-empty__gestures');
+        expect(list).toContain('flex-direction: column');
+        expect(list).toContain('margin: 0 16px 24px');
+        expect(list).toContain('border-radius: 22px');
+        expect(list).toContain('background: #16161f');
+        expect(list).toContain('border: 1px solid #2a2a36');
+        expect(list).toContain('overflow: hidden');
+
+        const row = declarations(css, '.fav-empty__gesture');
+        expect(row).toContain('flex-direction: row');
+        expect(row).toContain('min-height: 54px');
+        expect(row).toContain('padding: 10px 14px');
+        expect(row).toContain('border-top: 1px solid #2a2a36');
+        expect(declarations(css, '.fav-empty__gesture:first-child')).toBe(
+            'border-top: 0;'
+        );
+        expect(declarations(css, '.fav-empty__dot')).toBe('display: none;');
+
+        const icon = declarations(css, '.fav-empty__icon');
+        expect(icon).toContain('width: 36px');
+        expect(icon).toContain('border-radius: 8px');
+        expect(icon).toContain(
+            'background: color-mix(in srgb, var(--fav-empty-tint) 16%, transparent)'
+        );
+        expect(declarations(css, '.fav-empty__gesture--live')).toBe(
+            '--fav-empty-tint: #4ea8f5;'
+        );
+        expect(declarations(css, '.fav-empty__gesture--movie')).toBe(
+            '--fav-empty-tint: #b3a1ff;'
+        );
+        expect(declarations(css, '.fav-empty__gesture--series')).toBe(
+            '--fav-empty-tint: #f5b941;'
+        );
+
+        expect(declarations(css, '.fav-empty__gesture-body')).toContain(
+            'display: grid'
+        );
+        const detail = declarations(css, '.fav-empty__gesture-detail');
+        expect(detail).toContain('font-size: 13px');
+        // The app's words keep their second line, never cut by « … ».
+        expect(detail).not.toMatch(/nowrap|ellipsis/);
+        const chevron = declarations(css, '.fav-empty__chevron');
+        expect(chevron).toContain('display: block');
+        expect(chevron).toContain('width: 16px');
+        expect(chevron).toContain('color: #6f6f7d');
+    });
+
+    it('keeps the PC as it was: the phone’s pieces hidden there, the star floating 6px', () => {
+        const pc = read('unified-collection-page.component.scss');
+        for (const piece of [
+            '.fav-empty__see-movies',
+            '.fav-empty__start',
+            '.fav-empty__icon',
+            '.fav-empty__chevron',
+        ]) {
+            expect(declarations(pc, piece)).toBe('display: none;');
+        }
+        expect(declarations(pc, '.fav-empty__gesture-body')).toBe(
+            'display: contents;'
+        );
+        expect(pc).toMatch(
+            /50%\s*\{\s*transform:\s*translateY\(var\(--fav-empty-float, -6px\)\);/
+        );
+        // Outside the phone's query, nothing sets the float's height.
+        expect(pc).not.toContain('--fav-empty-float:');
+    });
+
     it('gives every part of the page the mock-up’s 16px gutter', () => {
         expect(declarations(css, ':host')).toBe(
             '--app-favorites-gutter: 16px;'

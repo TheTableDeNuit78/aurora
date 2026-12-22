@@ -204,6 +204,29 @@ describe('TmdbCardTitlesService — a sheet’s French name (C419 A)', () => {
         expect(service.names().get(CRAWLERS)).toBe('Venimeuses');
     });
 
+    // The follower loads with the first sheet heard, not at the app's start
+    // (the start's bytes, 9 Dec 2026): a chunk that did not load is asked again.
+    it('a follower that did not load (its chunk): the next sheet heard loads it again', async () => {
+        let loads = 0;
+        jest.doMock('./tmdb-sheet-name-follower', () => {
+            loads++;
+            if (loads === 1) throw new Error('ChunkLoadError');
+            return jest.requireActual('./tmdb-sheet-name-follower');
+        });
+        try {
+            const { service } = await started();
+            await sheetRead();
+            expect(loads).toBe(1);
+            expect(service.names().has(CRAWLERS)).toBe(false);
+
+            await sheetRead();
+            expect(loads).toBe(2);
+            expect(service.names().get(CRAWLERS)).toBe('Venimeuses');
+        } finally {
+            jest.dontMock('./tmdb-sheet-name-follower');
+        }
+    });
+
     it('writes after a sheet’s choice told before it', async () => {
         const order: string[] = [];
         bridge.dbSetTmdbCardTitles.mockImplementation(

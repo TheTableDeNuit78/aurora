@@ -92,6 +92,11 @@ describe('WebVideoControlsAdapter', () => {
         expect(state.canSeek).toBe(false);
     });
 
+    it('C416 A: asks nobody for the film sounds when none reads them', () => {
+        adapter.attach(createVideo({ duration: 600 }));
+        expect(() => adapter.commands.listFilmTracks?.()).not.toThrow();
+    });
+
     it('prefers getDuration over the element duration (raw-TS VOD)', () => {
         // mpegts VOD: <video>.duration stays Infinity, real duration on player.
         const video = createVideo({ duration: Infinity, seekableLength: 1 });
@@ -411,14 +416,14 @@ describe('WebVideoControlsAdapter', () => {
         expect(video.currentTime).toBe(0);
     });
 
-    it('gates capabilities: no recording, aspectRatio false', () => {
+    it('gates capabilities: no recording, the picture formats offered', () => {
         adapter.attach(createVideo({ duration: 100 }), {
             isLive: () => false,
         });
         const caps = adapter.capabilities();
         // C125: the recorder is gone, so no capability names it.
         expect('recording' in caps).toBe(false);
-        expect(caps.aspectRatio).toBe(false);
+        expect(caps.aspectRatio).toBe(true);
         expect(caps.seek).toBe(true);
         expect(caps.volume).toBe(true);
         expect(caps.playbackSpeed).toBe(true);

@@ -38,6 +38,8 @@ export interface BackupRunnerStatus {
     readonly state: BackupRunnerState;
     /** The last send or read-back that worked, ms since 1970. */
     readonly lastSuccessAt: number | null;
+    /** The last read-back that worked (never a send); absent before one. */
+    readonly lastReadBackAt?: number;
     /** The last error; `null` after a success. */
     readonly lastError: BackupSendErrorCode | BackupRestoreErrorCode | null;
 }
@@ -57,7 +59,22 @@ export interface BackupRunnerDeps {
     readonly localAccountIds: () => readonly string[];
     /** A `sealed` kind's keys on this PC (`readBackupKeys`). */
     readonly localKeys?: (kind: string) => readonly string[];
-    readonly apply: (items: readonly RemoteBackupItem[]) => BackupRestoreResult;
+    /**
+     * 3R-FIREBASE-HORLOGE (C409 B): this PC's dates read as Firebase's —
+     * its clock's gap measured at each read-back, each return of the network
+     * and every 6 h (`backup-clock.ts`). The service turns it on; off, the
+     * gap stays 0 (the essays that count each request).
+     */
+    readonly clockFromFirebase?: boolean;
+    /**
+     * 3R-FIREBASE-HORLOGE: `localClockOffsetMs`, the gap of this PC's clock
+     * to Firebase's (`backup-clock.ts`), added to its marks' dates before
+     * they are compared with a remote one; absent: 0.
+     */
+    readonly apply: (
+        items: readonly RemoteBackupItem[],
+        localClockOffsetMs?: number
+    ) => BackupRestoreResult;
     /**
      * After each read-back that worked, before the first send: a `put` mark
      * for each item Firebase lacks or holds otherwise, the branches skipped

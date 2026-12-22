@@ -36,6 +36,9 @@ interface Seen {
     readonly hidden: string[];
     readonly favorites: number[];
     readonly positions: { id: number; seconds: number }[];
+    /** C426 B: B's « Français seul » and its theme, as its base keeps them. */
+    readonly french: unknown;
+    readonly theme: unknown;
 }
 
 /** Every place's value (`v`) under `node`, as Firebase holds them. */
@@ -167,6 +170,8 @@ describe('B hears what A changes, without a restart (3R-FIREBASE-ECOUTE-DIRECT)'
             const bFirst = await step<Seen & { sent: unknown }>('b', 'b-first');
             expect(bFirst.sent).toBeNull();
             expect(bFirst.positions).toEqual([{ id: 4101, seconds: 900 }]);
+            expect(bFirst.theme).toBe('b-theme');
+            expect(bFirst.french).toBe(true);
 
             // B opens, reads back once, then listens.
             const listening = run<Seen & { state: string; before: Seen }>(
@@ -203,9 +208,15 @@ describe('B hears what A changes, without a restart (3R-FIREBASE-ECOUTE-DIRECT)'
                 { id: 4101, seconds: 900 },
                 { id: 4102, seconds: 120 },
             ]);
+            // C426 B (Hugo, 9 Dec 2026 at 02:30: « les titres etrangers ne
+            // sont pas envoye vers l'autre pc »): « Français seul » follows A
+            // while B listens; B keeps its own theme (T3).
+            expect(b.before.french).toBe(true);
+            expect(b.french).toBe(false);
+            expect(b.theme).toBe('b-theme');
             // One stream per useful branch; neither a read-back nor a stream
             // opened again on B meanwhile.
-            expect(openAtReady).toBe(8);
+            expect(openAtReady).toBe(9);
             expect(relays.b.plainReads.slice(readsAtReady)).toEqual([]);
             expect(relays.b.streamPaths).toHaveLength(streamsAtReady);
             expect(relays.b.streamPaths.join(' ')).not.toMatch(

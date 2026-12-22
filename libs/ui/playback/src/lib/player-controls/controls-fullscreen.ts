@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { followPhoneOrientation } from './controls-orientation';
+import { followPhoneOrientation, standPhoneUp } from './controls-orientation';
 
 /**
  * Owns the fullscreen lifecycle for a player surface: tracks the current
@@ -55,14 +55,28 @@ export class ControlsFullscreen {
         if (!target || !this.canFullscreen()) {
             return;
         }
+        if (document.fullscreenElement === target) {
+            await this.leave();
+            return;
+        }
         try {
-            if (document.fullscreenElement === target) {
-                await document.exitFullscreen();
-            } else {
-                await target.requestFullscreen();
-            }
+            await target.requestFullscreen();
         } catch {
             return;
+        }
+    }
+
+    /**
+     * 3R-TEL-COUCHE-SORTIE-BOUTON-F5: on the phone, the screen held lying
+     * stands up before fullscreen is left (`standPhoneUp`), so the app comes
+     * back upright; a leave that fails lies it down again.
+     */
+    private async leave(): Promise<void> {
+        const lieAgain = await standPhoneUp(document.defaultView);
+        try {
+            await document.exitFullscreen();
+        } catch {
+            lieAgain();
         }
     }
 
@@ -78,9 +92,9 @@ export class ControlsFullscreen {
     }
 
     /**
-     * 3R-TEL-LECTEUR-COUCHE-SEUL-F5: entering fullscreen, the lock Chrome
-     * puts on the screen's orientation is lifted once (`controls-orientation.ts`);
-     * leaving it, the watch ends.
+     * 3R-TEL-GRAND-COUCHE-SEUL-F5 (C420 B): entering fullscreen, the phone's
+     * screen is locked lying down (`controls-orientation.ts`; refused, it
+     * follows the phone as before); leaving it, the lock is lifted.
      */
     private followOrientation(): void {
         if (this.isFullscreen() && !this.stopFollowing) {

@@ -188,6 +188,67 @@ describe('WorkspaceBackNavigationService', () => {
         expect(service.target()).toBe(second);
     });
 
+    describe('a page the router keeps aside (4b-1, its player gone on as the mini)', () => {
+        function pageElement(): HTMLElement {
+            const element = document.createElement('section');
+            document.body.appendChild(element);
+            return element;
+        }
+
+        it('offers no Back until it comes back: the page below offers its own', () => {
+            const service = createService();
+            const page = pageElement();
+            const below = createTarget();
+            const aside: WorkspaceBackTarget = {
+                ...createTarget(),
+                element: page,
+            };
+            service.register(below);
+            service.register(aside);
+            expect(service.target()).toBe(aside);
+
+            // The router leaves it for another page and keeps it aside, out
+            // of the document: Escape, the mouse's Back or the pill would
+            // close the mini's film from a page no longer shown.
+            page.remove();
+            routerNavigation();
+            expect(service.target()).toBe(below);
+            expect(service.goBack()).toBe(true);
+            expect(below.run).toHaveBeenCalledTimes(1);
+            expect(aside.run).not.toHaveBeenCalled();
+
+            // Brought back (« Agrandir », the history): its own Back again.
+            document.body.appendChild(page);
+            routerNavigation();
+            expect(service.target()).toBe(aside);
+
+            // Closed in its own page, its player small: no navigation tells.
+            page.remove();
+            service.recheck();
+            expect(service.target()).toBe(below);
+        });
+
+        it('leaves the history’s Back when it was the only page with one', () => {
+            const history = new FakeHistory();
+            const service = createService(history);
+            history.push();
+            const page = pageElement();
+            const sheet: WorkspaceBackTarget = {
+                ...createTarget(),
+                element: page,
+            };
+            service.register(sheet);
+            expect(service.target()).toBe(sheet);
+
+            page.remove();
+            routerNavigation();
+            expect(service.target()?.fromHistory).toBe(true);
+            expect(service.goBack()).toBe(true);
+            expect(back).toHaveBeenCalledTimes(1);
+            expect(sheet.run).not.toHaveBeenCalled();
+        });
+    });
+
     describe('history fallback', () => {
         it('shows nothing on the first page of the session', () => {
             const service = createService(new FakeHistory());

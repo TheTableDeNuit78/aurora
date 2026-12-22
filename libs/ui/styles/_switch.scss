@@ -1,0 +1,65 @@
+@use '@angular/material' as mat;
+
+// The app's one switch, the mock-up's (reglages.html, `.bascule`): a 46 × 26
+// track, a white 20px knob 3px from the track's edge at either end, the chosen
+// gradient when on, and no tick (`hideIcon`). Included on the
+// `mat-slide-toggle` itself by the sheets that draw one: the settings and the
+// film's sources menu, both loaded on demand.
+//
+// Material places the knob by a fixed left margin, 24px, made for its own 52px
+// track: on a shorter one the knob ran past the end (2px out of the settings'
+// 40px track, flush with the phone's). Here the margin follows the sizes, so
+// the knob cannot leave its track. A phone's settings ask for their own height
+// and knob through the two variables (settings-phone.scss).
+@mixin mockup-switch {
+    $width: 46px;
+    $gap: 3px;
+    $knob: var(--app-switch-knob, 20px);
+    $off-margin: 0 $gap;
+    $on-margin: 0 calc(#{$width} - #{$gap} - #{$knob});
+    $white: #ffffff;
+    $on: var(--app-chosen-bg, var(--app-selection-color));
+    $off: color-mix(in srgb, var(--app-heading-color) 14%, transparent);
+    // Out of use, the same switch at 40%, as the app's buttons (_app-controls).
+    $disabled: 0.4;
+
+    @include mat.slide-toggle-overrides(
+        (
+            track-width: $width,
+            track-height: var(--app-switch-height, 26px),
+            track-outline-width: 0,
+            selected-track-outline-width: 0,
+            selected-handle-size: $knob,
+            unselected-handle-size: $knob,
+            pressed-handle-size: $knob,
+            selected-handle-horizontal-margin: $on-margin,
+            selected-pressed-handle-horizontal-margin: $on-margin,
+            unselected-handle-horizontal-margin: $off-margin,
+            unselected-pressed-handle-horizontal-margin: $off-margin,
+            selected-handle-color: $white,
+            selected-hover-handle-color: $white,
+            selected-focus-handle-color: $white,
+            selected-pressed-handle-color: $white,
+            unselected-handle-color: $white,
+            unselected-hover-handle-color: $white,
+            unselected-focus-handle-color: $white,
+            unselected-pressed-handle-color: $white,
+            selected-track-color: $on,
+            selected-hover-track-color: $on,
+            selected-focus-track-color: $on,
+            selected-pressed-track-color: $on,
+            unselected-track-color: $off,
+            unselected-hover-track-color: $off,
+            unselected-focus-track-color: $off,
+            unselected-pressed-track-color: $off,
+            disabled-unselected-track-outline-width: 0,
+            disabled-track-opacity: $disabled,
+            disabled-selected-track-color: $on,
+            disabled-unselected-track-color: $off,
+            disabled-selected-handle-color: $white,
+            disabled-unselected-handle-color: $white,
+            disabled-selected-handle-opacity: $disabled,
+            disabled-unselected-handle-opacity: $disabled,
+        )
+    );
+}

@@ -62,6 +62,49 @@ describe('createParentAudioRelayLink (C329 a)', () => {
         );
     });
 
+    it("waits an ask's own time when it gives one (C510 B: a probe may pass the link's)", async () => {
+        jest.useFakeTimers();
+        try {
+            const link = createParentAudioRelayLink(() => undefined, 20);
+            let heard: unknown = 'waiting';
+            const probe = { url: 'http://provider.example/1.ts', method: 'GET' as const };
+            void link
+                .ask({ kind: 'probe', probe }, 1_000)
+                .then((answer) => (heard = answer));
+            let quick: unknown = 'waiting';
+            void link
+                .ask({ kind: 'close', token: 'a' })
+                .then((answer) => (quick = answer));
+
+            await jest.advanceTimersByTimeAsync(999);
+            // The link's own 20 ms still holds for an ask that gives none.
+            expect(quick).toBeNull();
+            expect(heard).toBe('waiting');
+            link.receive({
+                audioRelayAnswer: {
+                    id: 1,
+                    kind: 'probe',
+                    response: { status: 200 },
+                },
+            });
+            await jest.advanceTimersByTimeAsync(0);
+            expect(heard).toEqual({
+                id: 1,
+                kind: 'probe',
+                response: { status: 200 },
+            });
+
+            let late: unknown = 'waiting';
+            void link
+                .ask({ kind: 'probe', probe }, 1_000)
+                .then((answer) => (late = answer));
+            await jest.advanceTimersByTimeAsync(1_000);
+            expect(late).toBeNull();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('gives null at once when the channel is gone', async () => {
         const link = createParentAudioRelayLink(() => {
             throw new Error('channel closed');

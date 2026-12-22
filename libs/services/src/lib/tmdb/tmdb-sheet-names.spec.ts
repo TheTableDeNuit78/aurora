@@ -1,10 +1,12 @@
 import type { TmdbCardTitleVerdict } from '@iptvnator/shared/interfaces';
 import type { CardNamesLent } from './tmdb-card-title-pass';
 import {
-    onTmdbSheetName,
     sheetNameFollower,
     sheetNameVerdicts,
     sheetNameWearable,
+} from './tmdb-sheet-name-follower';
+import {
+    onTmdbSheetName,
     tellTmdbSheetName,
     type TmdbSheetNameHeard,
 } from './tmdb-sheet-names';

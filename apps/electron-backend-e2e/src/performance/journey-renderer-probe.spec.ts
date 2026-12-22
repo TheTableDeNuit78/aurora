@@ -789,8 +789,9 @@ test('a rail skeleton or the hero skeleton does not end the launch', async () =>
 
 // J2 "Open a source": the probe is armed in a loaded document and starts at
 // the click on the bar tab of the portal's first section, on the dashboard
-// where J1 ends, the portal chosen in the switcher before (since S2-6,
-// cfb651429: Sources with an account has no row to click any more).
+// where J1 ends, the portal made active on « Comptes » before (since S2-6,
+// cfb651429: Sources with an account has no row to click any more; the
+// switcher that chose it left with R3).
 
 const DASHBOARD_URL = 'http://localhost/workspace/dashboard';
 

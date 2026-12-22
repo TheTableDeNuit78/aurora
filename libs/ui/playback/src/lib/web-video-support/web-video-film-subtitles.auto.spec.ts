@@ -349,6 +349,83 @@ describe('WebVideoFilmSubtitles: « show subtitles » shows the film track of th
         expect(tracksShowing()).toEqual([french]);
     });
 
+    describe('the line ⚙ chose before the relay (3R-TEL-SOUS-TITRES-EMBLEE-F5)', () => {
+        beforeEach(() => setSounds(element.video, [soundTrack('eng')]));
+
+        it("shows at the first list, alone, instead of the setting's choice", async () => {
+            film.want(2);
+            await relayFilm();
+            const { english } = threeTracks(element);
+            expect(tracksShowing()).toEqual([english]);
+            expect(film.hasShowingTrack()).toBe(true);
+        });
+
+        it('shows with the setting off too: it was chosen', async () => {
+            setting = false;
+            film.want(0);
+            await relayFilm();
+            const { french } = threeTracks(element);
+            expect(tracksShowing()).toEqual([french]);
+        });
+
+        it('a line the relay did not list, or one forgotten: the setting chooses as before', async () => {
+            film.want(9);
+            await relayFilm();
+            const { french } = threeTracks(element);
+            expect(tracksShowing()).toEqual([french]);
+
+            film.stop(true);
+            film.want(2);
+            film.want(null);
+            await relayFilm();
+            expect(tracksShowing()).toEqual([french]);
+        });
+
+        it('is used once: the same film relayed again keeps what showed at its stop', async () => {
+            film.want(2);
+            await relayFilm();
+            const { english } = threeTracks(element);
+            // Hugo cut it; the relay breaks and comes back: still cut.
+            english.mode = 'hidden';
+            film.stop();
+            await relayFilm();
+            expect(tracksShowing()).toEqual([]);
+        });
+
+        it("is forgotten at the film's end, before any list", async () => {
+            film.want(2);
+            film.stop(true);
+            await relayFilm();
+            const { french } = threeTracks(element);
+            expect(tracksShowing()).toEqual([french]);
+        });
+
+        it('the sound known only after the list: the line chosen, then cut, stays cut — the setting never comes after it', async () => {
+            setSounds(element.video, []);
+            setReadyState(element.video, 0);
+            film.want(2);
+            await relayFilm();
+            const { english } = threeTracks(element);
+            expect(tracksShowing()).toEqual([english]);
+
+            english.mode = 'hidden';
+            setSounds(element.video, [soundTrack('eng')]);
+            await nextRead();
+            expect(tracksShowing()).toEqual([]);
+        });
+
+        it('the same film relayed again with another line chosen: only that one shows, not the one shown at the stop', async () => {
+            await relayFilm();
+            const { french, english } = threeTracks(element);
+            expect(tracksShowing()).toEqual([french]);
+
+            film.stop();
+            film.want(2);
+            await relayFilm();
+            expect(tracksShowing()).toEqual([english]);
+        });
+    });
+
     it('F. a relay stopped before its list keeps what showed at the stop before it', async () => {
         setSounds(element.video, [soundTrack('eng')]);
         await relayFilm();
@@ -600,6 +677,7 @@ describe('The setting through the relay, the bridge, the adapter and the title m
     let adapter: WebVideoControlsAdapter;
     let relay: HtmlVideoAudioRelay;
     let bridge: WebVideoSourceControlsBridge;
+    let relayBridge: ReturnType<typeof createRelayBridge>;
     const injectors: EnvironmentInjector[] = [];
 
     beforeEach(() => {
@@ -607,7 +685,7 @@ describe('The setting through the relay, the bridge, the adapter and the title m
         element = filmElement();
         setSounds(element.video, [soundTrack('eng')]);
         adapter = new WebVideoControlsAdapter();
-        const relayBridge = createRelayBridge();
+        relayBridge = createRelayBridge();
         const audioRelay = new HtmlVideoAudioRelay({
             video: element.video,
             getStartTime: () => 0,
@@ -628,6 +706,8 @@ describe('The setting through the relay, the bridge, the adapter and the title m
                 load: () => audioRelay.relayForSubtitles(),
                 setDelay: (seconds) => audioRelay.setFilmSubtitleDelay(seconds),
                 isShowing: () => audioRelay.isFilmSubtitleShowing() === true,
+                lines: () => audioRelay.filmAudio.subtitleLines(),
+                choose: (index) => audioRelay.relayForSubtitles(index),
             },
         });
         bridge.attach();
@@ -764,5 +844,50 @@ describe('The setting through the relay, the bridge, the adapter and the title m
         await playWithFilmSubtitles(`${FILM_URL}?2`);
         expect(element.made).toHaveLength(3);
         expect(french.mode).toBe('showing');
+    });
+
+    // 3R-TEL-SOUS-TITRES-EMBLEE-F5 (the e2e, 9 Dec. 2026 at 07:06): the
+    // « off » that hid the subtitle shown before the choice hid the chosen
+    // one too, once the browser reported the relay's tracks — after the list,
+    // where this fake list tells `addtrack` at once.
+    it('a line chosen in ⚙ before the relay stays shown when the browser reports the tracks, chosen in the menu; « Off » then holds', async () => {
+        relay.watch({ url: FILM_URL });
+        bridge.setSource({ kind: 'native' });
+        adapter.commands.chooseFilmSubtitle?.(2);
+        await flush();
+        await flush();
+        const { french, english } = threeTracks(element);
+        element.list.emit('addtrack');
+        element.list.emit('change');
+
+        expect(english.mode).toBe('showing');
+        expect(french.mode).toBe('hidden');
+        expect(chosenInMenu()).toEqual(['Anglais · SDH']);
+
+        adapter.commands.setSubtitleTrack(-1);
+        element.list.emit('change');
+        expect(english.mode).toBe('hidden');
+        expect(chosenInMenu()).toEqual([]);
+    });
+
+    it('the relay refused: nothing of the film is chosen, the « off » holds', async () => {
+        relay.watch({ url: FILM_URL });
+        bridge.setSource({ kind: 'native' });
+        const external = new FakeTextTrack('subtitles', 'movie.srt', '');
+        external.mode = 'showing';
+        element.onElement.push(external);
+        element.list.add(external.asTextTrack());
+        relayBridge.openAudioRelay.mockResolvedValueOnce({
+            ok: false,
+            reason: 'unavailable',
+        });
+        adapter.commands.chooseFilmSubtitle?.(2);
+        await flush();
+        await flush();
+        element.list.emit('change');
+
+        expect(external.mode).toBe('hidden');
+        expect(element.made).toHaveLength(0);
+        expect(adapter.state().filmSubtitles).toBe('failed');
     });
 });

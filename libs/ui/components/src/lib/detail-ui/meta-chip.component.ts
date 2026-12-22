@@ -8,7 +8,7 @@ export type MetaChipVariant = 'default' | 'rating' | 'status' | 'language';
  *
  * A chip the keyboard can reach (the age rating, whose tooltip explains
  * it) projects a `<button class="meta-chip__facet">`; several values in one chip
- * ("Thriller · Drama") are separated by `.meta-chip__sep`.
+ * (« Drama, Thriller ») are one run of text, `.meta-chip__list`.
  */
 @Component({
     selector: 'app-meta-chip',

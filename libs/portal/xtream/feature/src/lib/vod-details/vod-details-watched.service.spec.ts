@@ -40,8 +40,6 @@ describe('VodDetailsWatchedService', () => {
     const routePlaybackPosition = signal<PlaybackPositionData | null>(null);
     const vodPlaybackPosition = signal<PlaybackPositionData | null>(null);
     const inlinePlayback = signal<unknown>(null);
-    const matchedExternalPlayback = signal<unknown>(null);
-    const isExternalLaunchPending = signal(false);
     const playbackStartPending = signal(false);
     const positionLoaded = signal(true);
     const currentPlaylist = signal<{ id: string } | null>({ id: PLAYLIST });
@@ -57,8 +55,6 @@ describe('VodDetailsWatchedService', () => {
         routePlaybackPosition.set(null);
         vodPlaybackPosition.set(null);
         inlinePlayback.set(null);
-        matchedExternalPlayback.set(null);
-        isExternalLaunchPending.set(false);
         playbackStartPending.set(false);
         positionLoaded.set(true);
         currentPlaylist.set({ id: PLAYLIST });
@@ -77,9 +73,9 @@ describe('VodDetailsWatchedService', () => {
                     useValue: {
                         routePlaybackPosition,
                         vodPlaybackPosition,
+                        // No MPV/VLC session nor launch to read any more
+                        // (3R-LECTEURS-HTML5-SEUL-F5): only the app's player.
                         inlinePlayback,
-                        matchedExternalPlayback,
-                        isExternalLaunchPending,
                         playbackStartPending,
                         positionLoaded,
                         discardPendingPositionLoads,
@@ -217,12 +213,7 @@ describe('VodDetailsWatchedService', () => {
         inlinePlayback.set({ streamUrl: 'x' });
         expect(service.canToggle()).toBe(false);
         inlinePlayback.set(null);
-        matchedExternalPlayback.set({ id: 'mpv' });
-        expect(service.canToggle()).toBe(false);
-        matchedExternalPlayback.set(null);
-        isExternalLaunchPending.set(true);
-        expect(service.canToggle()).toBe(false);
-        isExternalLaunchPending.set(false);
+        expect(service.canToggle()).toBe(true);
         playbackStartPending.set(true);
         expect(service.canToggle()).toBe(false);
         playbackStartPending.set(false);

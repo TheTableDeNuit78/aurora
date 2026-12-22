@@ -49,7 +49,18 @@ export function formatWithIntl(
 
     let formatter = formatterCache.get(cacheKey);
     if (!formatter) {
-        formatter = new Intl.DateTimeFormat(resolvedLocale, formatOptions);
+        try {
+            formatter = new Intl.DateTimeFormat(resolvedLocale, formatOptions);
+        } catch (error) {
+            // A language code Intl does not take (« en- »): the default
+            // language rather than a screen that throws, as
+            // `toLocaleDateString()` never did. Wrong options still throw.
+            if (!(error instanceof RangeError)) throw error;
+            formatter = new Intl.DateTimeFormat(
+                DEFAULT_DATE_LOCALE,
+                formatOptions
+            );
+        }
         formatterCache.set(cacheKey, formatter);
     }
 

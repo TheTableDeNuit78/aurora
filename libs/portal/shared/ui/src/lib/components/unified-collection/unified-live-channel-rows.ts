@@ -14,8 +14,8 @@ export interface UnifiedLiveChannelRows {
     readonly all: Signal<UnifiedFavoriteChannel[]>;
     /**
      * The channel list in exactly the order the sidebar renders it
-     * (search-filtered; sorted in favorites mode) — remote-control
-     * navigation and channel numbers must follow what is on screen.
+     * (search-filtered; sorted in favorites mode): the families of the
+     * favourites follow what is on screen.
      */
     readonly visible: Signal<readonly UnifiedFavoriteChannel[]>;
     /**

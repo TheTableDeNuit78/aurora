@@ -196,6 +196,63 @@ describe('hosted web backend worker', () => {
         expect(await exited).toBe(0);
     });
 
+    it("asks the PC's probe for its phone and gives the phone the PC's answer (C510 B)", async () => {
+        await startWorker();
+        const told: HostedServerWorkerMessage[] = [];
+        parent.on('reply', (message) => told.push(message));
+        const { port } = servers[0].address() as AddressInfo;
+        const film = 'http://provider.example.test/movie/u/p/7.mkv';
+        const asked = once(parent, 'reply');
+        const answer = fetch(
+            `http://127.0.0.1:${port}/api/v1/aurora/stream-probe`,
+            {
+                method: 'POST',
+                headers: {
+                    Authorization: 'Bearer synthetic-access-code',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    url: film,
+                    method: 'GET',
+                    detectEmptyBody: true,
+                }),
+            }
+        );
+        const request = (await asked)[0] as {
+            audioRelayRequest: { id: number };
+        };
+        expect(request).toEqual({
+            audioRelayRequest: {
+                id: expect.any(Number),
+                kind: 'probe',
+                probe: {
+                    url: film,
+                    method: 'GET',
+                    userAgent: null,
+                    referer: null,
+                    origin: null,
+                    detectEmptyBody: true,
+                },
+            },
+        });
+        parent.emit('message', {
+            data: {
+                audioRelayAnswer: {
+                    id: request.audioRelayRequest.id,
+                    kind: 'probe',
+                    response: { status: 0, unreachable: true },
+                },
+            },
+        });
+        const response = await answer;
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ status: 0, unreachable: true });
+        // A probe writes nothing: the PC mirror is told nothing.
+        expect(told).toEqual([request]);
+        parent.emit('message', { data: 'stop' });
+        expect(await exited).toBe(0);
+    });
+
     it("lends the PC's TMDB key to its phone, from the PC's message only (3R-TEL-ACTEUR-TMDB-F5)", async () => {
         await startWorker();
         const { port } = servers[0].address() as AddressInfo;

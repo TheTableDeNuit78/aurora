@@ -30,7 +30,8 @@ import {
     readProviderPosters,
     readUnnamedCardTitles,
 } from './tmdb-card-title-copies';
-import { onTmdbSheetName, sheetNameFollower } from './tmdb-sheet-names';
+import type { sheetNameFollower } from './tmdb-sheet-name-follower';
+import { onTmdbSheetName } from './tmdb-sheet-names';
 import {
     followTitleChoice,
     onTmdbTitleChoice,
@@ -228,13 +229,26 @@ export class TmdbCardTitlesService {
         this.leaveChoices = onTmdbTitleChoice((saved) => {
             this.followed = this.follow(bridge, saved, this.followed);
         });
-        // C419 A: a sheet's French name, for its match's unnamed cards.
-        const fromSheet = sheetNameFollower(
-            bridge.dbGetTmdbCardTitlesOfMatch,
-            lent
-        );
+        // C419 A: a sheet's French name, for its match's unnamed cards; its
+        // follower loads with the first sheet heard, not at the app's start
+        // (a chunk that does not load: the next sheet heard tries again).
+        let fromSheet: Promise<ReturnType<typeof sheetNameFollower>> | null =
+            null;
         this.leaveSheetNames = onTmdbSheetName((heard) => {
-            this.followed = fromSheet(heard, this.followed);
+            fromSheet ??= import('./tmdb-sheet-name-follower').then((module) =>
+                module.sheetNameFollower(
+                    bridge.dbGetTmdbCardTitlesOfMatch,
+                    lent
+                )
+            );
+            const before = this.followed;
+            this.followed = fromSheet.then(
+                (follow) => follow(heard, before),
+                () => {
+                    fromSheet = null;
+                    return before;
+                }
+            );
         });
         // A value the preload read (R3: no IPC before the first card); an
         // older main, or a value that is no number: the minute.

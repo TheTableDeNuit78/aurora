@@ -8,11 +8,16 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { formatCount } from '@iptvnator/pipes';
 import {
     injectTranslationTick,
     PlaylistStorageBackend,
 } from '@iptvnator/services';
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    accountDate,
+    isXtreamAccountPlaylist,
+    type PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
 import { AccountFactsService } from './account-facts.service';
 import {
@@ -22,7 +27,6 @@ import {
     accountConnectionsLine,
     AccountFacts,
     accountServerLine,
-    accountDate,
     accountInitials,
     accountState,
     AccountState,
@@ -158,7 +162,10 @@ export class AccountPosterComponent {
         const facts = this.facts.factsOf(account);
         const left = accountTimeLeft(facts, Date.now());
         const language = this.language();
-        const timeline = accountTimeline(left);
+        const timeline = accountTimeline(
+            left,
+            isXtreamAccountPlaylist(account)
+        );
         // An account that is over plays nothing: « — », as on its card.
         const ended = left.kind === 'expired' || left.kind === 'disabled';
         const connections = ended
@@ -250,7 +257,7 @@ export class AccountPosterComponent {
                 left.days === 1 ? 'CARD_DAYS_ONE' : 'CARD_DAYS_OTHER',
                 {
                     // « 26 704 jours », never « 26704 » (an account to 2099).
-                    count: countText(left.days, language),
+                    count: formatCount(left.days, language),
                 }
             );
             daysNote = this.t(
@@ -353,11 +360,18 @@ export class AccountPosterComponent {
         if (!counts) return { value: '…', detail: '' };
         if (counts === 'unknown') return { value: '—', detail: '' };
         if (counts.movies + counts.series + counts.live === 0) {
-            return { value: '—', detail: this.t('CATALOGUE_EMPTY') };
+            return {
+                value: '—',
+                // It names the button only where the page draws it: without
+                // Préparer, the count is the PC's, and so is the re-import.
+                detail: this.t(
+                    this.canPrepare() ? 'CATALOGUE_EMPTY' : 'CATALOGUE_EMPTY_PC'
+                ),
+            };
         }
         const plural = (count: number, base: string) =>
             this.t(count === 1 ? `${base}_ONE` : `${base}_OTHER`, {
-                count: countText(count, language),
+                count: formatCount(count, language),
             });
         return {
             value: plural(counts.movies, 'CATALOGUE_MOVIES'),
@@ -367,18 +381,4 @@ export class AccountPosterComponent {
             )}`,
         };
     }
-}
-
-/**
- * A count in the app's language, its thousands grouped: « 106 174 films »,
- * « 26 704 jours ».
- * Intl's French group separator is U+202F: 1.9 px at the value's 24 px
- * and -0.48 px letter-spacing, so « 106 174 » read « 106174 » (seen in
- * the exe, 20 Nov 2026). A no-break space has the mock-up's gap and
- * still never splits the number.
- */
-function countText(count: number, language: string): string {
-    return new Intl.NumberFormat(language)
-        .format(count)
-        .replace(/\u202f/gu, '\u00a0');
 }

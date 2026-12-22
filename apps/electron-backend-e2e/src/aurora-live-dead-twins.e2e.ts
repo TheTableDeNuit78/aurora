@@ -8,50 +8,27 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { quietLiveSweep } from './live-sweep-quiet.fixture';
+import { streamsAsked } from './support/streams-asked';
 import { configureLiveFormat } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // 3R-JUMELLES-MORTES-WARN (the 5th window, 5 Dec 2026): « FR: SOCCER PPV
 // 132 » is sent twice under one name on Hugo's account, and both answer 200
-// without a byte. The app tried one, then the other, but only the last one
-// took its ⚠ — the tile, which shows the first, stayed without one, and each
-// click lost 22 s again. The `mortes` portal sends « FR - BEIN SPORTS 1 HD »
-// twice, both without a byte (10000 and 10001,
-// live-versions-fixture.spec.ts). The background sweep is left quiet: the
-// click alone asks.
+// without a byte. The app tried one, then the other, and each click lost 22 s
+// again. The `mortes` portal sends « FR - BEIN SPORTS 1 HD » twice, both
+// without a byte (10000 and 10001, live-versions-fixture.spec.ts): one click
+// tries each once, the next one the channel alone — the twin that just failed
+// is not asked again. Nothing marks the tile (3R-ENLEVER-NE-REPONDENT-PAS-F4,
+// Hugo, 18 Dec 2026 at 23:19), and no other channel is ever asked.
 // ---------------------------------------------------------------------------
 
-const tile = (page: Page, ...words: string[]) =>
+const tile = (page: Page, word: string) =>
     page.locator(
-        'app-grid-list.live-all-items-grid mat-card.grid-card--tile' +
-            words.map((word) => `[aria-label*="${word}"]`).join('')
-    );
-
-/** The channels the app keeps as muted, all accounts together, sorted. */
-const mutedIds = () =>
-    Object.keys(localStorage)
-        .filter(
-            (key) =>
-                key.startsWith('aurora-muted-titles-') && key.endsWith('-live')
-        )
-        .flatMap(
-            (key) => JSON.parse(localStorage.getItem(key) ?? '[]') as unknown[]
-        )
-        .map(Number)
-        .sort((a, b) => a - b);
-
-const asked = (page: Page, id: number) =>
-    page.waitForRequest(
-        (request) =>
-            new RegExp(`(\\/|%2F)${id}\\.(ts|m3u8)\\b`, 'i').test(
-                request.url()
-            ),
-        { timeout: 90_000 }
+        `app-grid-list.live-all-items-grid mat-card.grid-card--tile[aria-label*="${word}"]`
     );
 
 test.describe('Aurora: a channel whose versions all send nothing (3R-JUMELLES-MORTES-WARN)', () => {
-    test('tries each version, then each takes its ⚠, the tile too', async ({
+    test('tries each version once, then says it; a second click never asks the dead twin again', async ({
         dataDir,
         request,
     }, testInfo) => {
@@ -59,6 +36,11 @@ test.describe('Aurora: a channel whose versions all send nothing (3R-JUMELLES-MO
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
+        const failure = page.getByTestId('playback-diagnostic-banner');
+        const askedOf = async (id: number) =>
+            (await streamsAsked(request, 'mortes')).filter(
+                (asked) => asked === id
+            ).length;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // The built-in player, its format left on « auto », as Hugo's:
@@ -70,49 +52,45 @@ test.describe('Aurora: a channel whose versions all send nothing (3R-JUMELLES-MO
                 password: 'mortes',
             });
             await waitForXtreamWorkspaceReady(page);
-            await quietLiveSweep(page, request, {
-                username: 'mortes',
-                password: 'mortes',
-            });
             await page.getByTestId('bar-tab-live').click();
-            await expect(tile(page, 'BEIN SPORTS 1')).toBeVisible({
+            await expect(tile(page, 'BEIN SPORTS 1').first()).toBeVisible({
                 timeout: 60_000,
             });
-            await expect(
-                page.locator(
-                    'app-grid-list.live-all-items-grid [data-test-id="channel-tile-muted"]'
-                )
-            ).toHaveCount(0);
-            expect(await page.evaluate(mutedIds)).toEqual([]);
+            expect(await streamsAsked(request, 'mortes')).toEqual([]);
 
-            // One click: the first version, then the other one.
-            const first = asked(page, 10000);
-            const second = asked(page, 10001);
+            // One click: the first version, then the other one, then the
+            // player says so.
             await tile(page, 'BEIN SPORTS 1').first().click();
-            await first;
-            await second;
-
-            // Each version kept as muted, not only the last one tried.
             await expect
-                .poll(() => page.evaluate(mutedIds), { timeout: 90_000 })
-                .toEqual([10000, 10001]);
-            // Its row in the list beside the player takes its ⚠ — the row
-            // shows the first version, the one that stayed without it.
-            const rows = page
-                .locator('app-channel-list-item')
-                .filter({ hasText: 'BEIN SPORTS 1' });
-            await expect(rows).not.toHaveCount(0);
-            await expect(
-                rows.filter({
-                    hasNot: page.locator('[data-test-id="channel-list-muted"]'),
-                })
-            ).toHaveCount(0, { timeout: 30_000 });
-            // Only these two: the channels that play keep no ⚠.
-            expect(await page.evaluate(mutedIds)).toEqual([10000, 10001]);
+                .poll(() => askedOf(10001), { timeout: 90_000 })
+                .toBeGreaterThan(0);
+            await expect(failure).toBeVisible({ timeout: 60_000 });
+            expect(await askedOf(10000)).toBeGreaterThan(0);
             await page.mouse.move(0, 0);
             await page.screenshot({
                 path: testInfo.outputPath('direct-jumelles-mortes.png'),
             });
+
+            // « Précédent » gives the grid back, its tile as before.
+            await page.keyboard.press('Alt+ArrowLeft');
+            await expect(failure).toHaveCount(0);
+            await expect(tile(page, 'BEIN SPORTS 1').first()).toBeVisible({
+                timeout: 30_000,
+            });
+
+            // A second click: the channel alone, its twin known dead.
+            const first = await askedOf(10000);
+            const second = await askedOf(10001);
+            await tile(page, 'BEIN SPORTS 1').first().click();
+            await expect
+                .poll(() => askedOf(10000), { timeout: 60_000 })
+                .toBeGreaterThan(first);
+            await expect(failure).toBeVisible({ timeout: 60_000 });
+            expect(await askedOf(10001)).toBe(second);
+            // Only these two, ever: the channels that play were not asked.
+            expect(
+                [...new Set(await streamsAsked(request, 'mortes'))].sort()
+            ).toEqual([10000, 10001]);
         } finally {
             await closeElectronApp(app);
         }

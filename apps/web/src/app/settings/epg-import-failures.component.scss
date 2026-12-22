@@ -1,0 +1,77 @@
+@use '../../../../../libs/ui/styles/app-controls' as controls;
+
+:host {
+    display: block;
+}
+
+.failures {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+
+.failure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 10px 10px 16px;
+    border: 1px solid
+        color-mix(in srgb, var(--app-danger-text) 28%, transparent);
+    border-radius: 12px;
+    background: var(--app-danger-surface);
+}
+
+.failure__icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--app-danger-text);
+}
+
+// Under 220px the actions go to the next line, never the words to one letter.
+.failure__text {
+    display: flex;
+    flex: 1 1 220px;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.failure__source {
+    overflow: hidden;
+    color: var(--app-heading-color);
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.failure__cause {
+    color: var(--app-body-color);
+    font-size: 12.5px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.failure__actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.failure__trust,
+.failure__retry {
+    @include controls.secondary-button(sm);
+    white-space: nowrap;
+}
+
+.failure__close {
+    @include controls.ghost-icon-button(28px, 18px);
+}

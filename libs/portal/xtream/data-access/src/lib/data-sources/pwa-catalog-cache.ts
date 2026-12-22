@@ -10,8 +10,11 @@ import {
 import { firstValueFrom, timeout } from 'rxjs';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
+    isLeftOutPcRow,
     listsPcRow,
+    noteHeardFrenchRows,
     pcCatalogFrenchOnly,
+    pcCatalogFrenchOnlyUnder,
     pcRowUnderBox,
     type PcCatalogOwner,
 } from './pc-catalog-language';
@@ -61,6 +64,17 @@ export function pwaCatalogKey(
     return `${account}:${type}`;
 }
 
+let keptGeneration = 0;
+
+/**
+ * 3R-TEL-ACCUEIL-TMDB-F5: counts the catalogs this page wrote or removed in
+ * the device's IndexedDB — what was read from it before may be stale once it
+ * moved. Never reset: a reader compares two of its values.
+ */
+export function pwaCatalogGeneration(): number {
+    return keptGeneration;
+}
+
 export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
     private database: Promise<IDBDatabase | null> | null = null;
 
@@ -105,7 +119,10 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
                     PWA_CATALOG_OBJECT_STORE,
                     'readwrite'
                 );
-                transaction.oncomplete = () => resolve(true);
+                transaction.oncomplete = () => {
+                    keptGeneration++;
+                    resolve(true);
+                };
                 transaction.onerror = () => resolve(false);
                 transaction.onabort = () => resolve(false);
                 try {
@@ -139,7 +156,10 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
                     PWA_CATALOG_OBJECT_STORE,
                     'readwrite'
                 );
-                transaction.oncomplete = () => resolve();
+                transaction.oncomplete = () => {
+                    keptGeneration++;
+                    resolve();
+                };
                 transaction.onerror = () => resolve();
                 transaction.onabort = () => resolve();
                 try {
@@ -275,6 +295,11 @@ export interface PwaCatalogLists {
     readonly categories: XtreamCategory[];
     readonly items: XtreamContentItem[];
     /**
+     * The titles out of `items` beside their French copy, for the favorites
+     * and the history that name one; absent without any.
+     */
+    readonly leftOut?: XtreamContentItem[];
+    /**
      * 3R-TEL-CATEGORIES-GERER-F5: the PC's whole list, hidden ones too, for
      * the phone's « Gérer les catégories »; only from a PC's own rows.
      */
@@ -325,7 +350,8 @@ function toPcCategory(row: CatalogRow): XtreamPcCategory | null {
  *
  * A catalog whose rows the PC marked (`fr`) is listed under this device's
  * « French only » (`pc-catalog-language.ts`): `owner` and `playlistId` let it
- * list them again when the box changes; without them, as if ticked.
+ * list them again when the box changes; without them, as if ticked. `box`,
+ * when given, is the box itself, with no watch (the phone's title matcher).
  *
  * A category Hugo hid comes too (3R-TEL-CATEGORIES-GERER-F5), for the
  * phone's dialog only: it is never listed, nor its titles — before, they
@@ -334,9 +360,14 @@ function toPcCategory(row: CatalogRow): XtreamPcCategory | null {
 export function toPwaCatalogLists(
     catalog: AuroraCatalog,
     owner?: PcCatalogOwner,
-    playlistId?: string
+    playlistId?: string,
+    box?: boolean
 ): PwaCatalogLists {
-    const frenchOnly = pcCatalogFrenchOnly(catalog, owner, playlistId);
+    const frenchOnly =
+        box === undefined
+            ? pcCatalogFrenchOnly(catalog, owner, playlistId)
+            : pcCatalogFrenchOnlyUnder(catalog, box);
+    noteHeardFrenchRows(catalog, frenchOnly, playlistId);
     const categories: XtreamCategory[] = [];
     const providerIds = new Map<string, string>();
     const pcCategories: XtreamPcCategory[] = [];
@@ -383,14 +414,13 @@ export function toPwaCatalogLists(
     }
 
     const rows: XtreamCachedContentItem[] = [];
+    const leftOutRows: XtreamCachedContentItem[] = [];
     for (const row of catalog.items) {
-        if (
-            !isCatalogRow(row) ||
-            hiddenIds.has(String(row['category_id'])) ||
-            !listsPcRow(row, frenchOnly)
-        )
+        if (!isCatalogRow(row) || hiddenIds.has(String(row['category_id'])))
             continue;
-        rows.push(
+        const listed = listsPcRow(row, frenchOnly);
+        if (!listed && !isLeftOutPcRow(row, frenchOnly)) continue;
+        (listed ? rows : leftOutRows).push(
             toProviderRow(
                 pcRowUnderBox(row, frenchOnly, catalog.type),
                 catalog.type,
@@ -408,6 +438,9 @@ export function toPwaCatalogLists(
     const lists: PwaCatalogLists = {
         categories,
         items,
+        ...(leftOutRows.length > 0
+            ? { leftOut: normalizePwaCatalogContent(leftOutRows, catalog.type) }
+            : {}),
         ...(databaseShape ? { pcCategories } : {}),
         version: catalog.version,
     };

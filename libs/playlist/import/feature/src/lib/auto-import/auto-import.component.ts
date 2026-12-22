@@ -10,7 +10,6 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
@@ -19,20 +18,12 @@ import {
     type ProviderImportConfidence,
     type ProviderImportKind,
 } from '@iptvnator/shared/interfaces/provider-import';
-import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 
 interface CandidateSummaryRow {
     labelKey: string;
     value: string;
 }
-
-const KIND_ICONS: Record<ProviderImportKind, string> = {
-    xtream: SOURCE_TYPE_ICONS.xtream,
-    stalker: SOURCE_TYPE_ICONS.stalker,
-    'm3u-url': SOURCE_TYPE_ICONS['m3u-url'],
-    'm3u-text': SOURCE_TYPE_ICONS['m3u-text'],
-};
 
 const KIND_LABEL_KEYS: Record<ProviderImportKind, string> = {
     xtream: 'HOME.ADD_PLAYLIST.METHOD_XTREAM_LABEL',
@@ -153,7 +144,6 @@ function maskUrlQueryPasswords(url: string): string {
     imports: [
         MatButtonModule,
         MatFormFieldModule,
-        MatIcon,
         MatInputModule,
         ReactiveFormsModule,
         TranslatePipe,
@@ -202,10 +192,6 @@ export class AutoImportComponent implements OnInit {
 
     selectCandidate(candidate: ProviderImportCandidate): void {
         this.candidateSelected.emit(candidate);
-    }
-
-    kindIcon(kind: ProviderImportKind): string {
-        return KIND_ICONS[kind];
     }
 
     kindLabelKey(kind: ProviderImportKind): string {

@@ -7,6 +7,9 @@
 // loaded after it: the same weight wins here. The query is the shell's
 // `TOUCH_PHONE_MEDIA` (`libs/workspace/shell/util/src/lib/touch-phone.ts`).
 
+@use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;
+@use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
+
 // One row of pills that slides sideways (`.pastilles`), 8px apart, with no
 // scroll bar: the tools', and the categories' above them. A mixin writes no
 // rule of its own: each row writes it inside the phone's query.
@@ -52,13 +55,50 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
     display: none;
 }
 
+// The showcase's place while its code loads is the phone's: the PC keeps its
+// title under the bar until the showcase lands, as before.
+.catalog-showcase-placeholder {
+    display: none;
+}
+
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // 3R-TEL-FILMS-SAUT-IMPORT-F5: the showcase's box on a phone, before its
+    // code has loaded (the app opened on Films) — the bar's band above, as
+    // `lib-catalog-hero` keeps it, the cards and their row of bars from the
+    // same geometry, 26px under them as its section keeps. The title no
+    // longer waits under the bar: the showcase's place is above it.
+    @include shimmer.keyframes;
+
+    .catalog-showcase-lead:has(> .catalog-showcase-placeholder) {
+        padding-top: 0;
+    }
+
+    .catalog-showcase-placeholder {
+        display: block;
+        padding-top: var(--workspace-bar-band, 0px);
+        margin-bottom: 26px;
+    }
+
+    .catalog-showcase-placeholder__track {
+        @include geometry.track;
+        overflow: hidden;
+    }
+
+    .catalog-showcase-placeholder__card {
+        @include shimmer.block;
+        @include geometry.card;
+    }
+
+    .catalog-showcase-placeholder__points {
+        @include geometry.points;
+    }
+
     // The mock's `.titre-page`: 30px, 750, -0.02em, 1.1, on the page's edge.
     .catalog-page-title {
         margin: 0;
         padding: 8px 0 0;
         font-size: 30px;
-        font-weight: 750;
+        font-weight: 700;
         line-height: 1.1;
     }
 

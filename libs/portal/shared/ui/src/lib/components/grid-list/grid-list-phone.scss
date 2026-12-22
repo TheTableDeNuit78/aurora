@@ -1,12 +1,15 @@
 // ─── Films' cards on a phone held upright (T-CATALOGUE-B) ───────────────────
 // Its mock (`notes/maquettes-appareils/maquettes/films.html`, `.grille` and
 // `.affiche` of `appareils.css`): three columns at least 104px wide, 14px
-// between rows and 10px between columns; the name on the poster's foot over a
-// shade, the language top left, the rating top right and « VU » under it.
-// No hover there: neither the veil nor the lift. The quality tags and the
-// card's star are not in the mock: the film page keeps its star. Apart from
-// `grid-list-aurora.scss`, which holds the PC, and loaded after it. The query
-// is the shell's `TOUCH_PHONE_MEDIA`
+// between rows and 10px between columns; the rating top right and « VU »
+// under it. The name UNDER the poster and the language on the poster's bottom
+// right, as the PC (4-C265A; Hugo, 1 Dec 2026 at 12:29, #1496: « Le choix
+// 265A » — « comme le PC : titre dessous, langue en bas à droite, sur toutes
+// les pages des maquettes »): `grid-list-aurora.scss` draws both, nothing here
+// moves them. No hover there: neither the veil nor the lift. The quality tags
+// and the card's star are not in the mock: the film page keeps its star.
+// Apart from `grid-list-aurora.scss`, which holds the PC, and loaded after it.
+// The query is the shell's `TOUCH_PHONE_MEDIA`
 // (`libs/workspace/shell/util/src/lib/touch-phone.ts`), which this library
 // cannot import.
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
@@ -17,64 +20,15 @@
         }
 
         .grid-list__grid mat-card {
-            // A 104 to 120px column: the 2/3 poster alone.
-            contain-intrinsic-size: auto 170px;
+            // A 104 to 120px column: the 2/3 poster (156 to 180px), then the
+            // PC's name, 6px under it, two lines of 13px at 1.35.
+            contain-intrinsic-size: auto 210px;
 
             &:hover .card-thumbnail-container {
                 transform: none;
                 border-color: var(--app-separator, #24242e);
                 box-shadow: none;
             }
-
-            // The mock's shade, under the name (`.affiche::after`).
-            .card-thumbnail-container::after {
-                content: '';
-                position: absolute;
-                inset: 0;
-                z-index: 1;
-                background: linear-gradient(
-                    180deg,
-                    rgba(0, 0, 0, 0) 45%,
-                    rgba(0, 0, 0, 0.6)
-                );
-                pointer-events: none;
-            }
-
-            // The name on the poster's foot (`.affiche-titre`): 14px, 700,
-            // three lines at most, 10px inside.
-            mat-card-actions {
-                position: absolute;
-                right: 0;
-                bottom: 0;
-                left: 0;
-                z-index: 2;
-                padding: 10px;
-                pointer-events: none;
-            }
-
-            .title {
-                display: -webkit-box;
-                margin: 0;
-                overflow: hidden;
-                color: #fff;
-                font-size: 14px;
-                font-weight: 700;
-                line-height: 1.15;
-                white-space: normal;
-                overflow-wrap: anywhere;
-                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-                -webkit-box-orient: vertical;
-                -webkit-line-clamp: 3;
-                line-clamp: 3;
-            }
-        }
-
-        // The language top left (`.badge.coin-haut`).
-        .grid-card-language {
-            top: 8px;
-            right: auto;
-            bottom: auto;
-            left: 8px;
         }
 
         .rating {

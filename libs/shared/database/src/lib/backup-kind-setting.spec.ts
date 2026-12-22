@@ -193,6 +193,14 @@ interface RestoreOut {
     newerLocal: Record<string, number>;
     newerLocalValue: string | null;
     deletedNotHad: Record<string, number>;
+    shared: Record<string, number>;
+    sharedTheme: string | null;
+    sharedFrench: string | null;
+    sharedMarks: Mark[];
+    sharedNewer: Record<string, number>;
+    sharedNewerFrench: string | null;
+    sharedGone: Record<string, number>;
+    sharedGoneFrench: string | null;
 }
 
 const RESTORE = `
@@ -253,6 +261,36 @@ const RESTORE = `
     // A deleted trace of a list this PC never had: nothing to do.
     const notHad = open();
     out.deletedNotHad = counts(restore.applyBackupItems(notHad, [{ kind: 'setting', key: 'lists.homeHidden', at, deleted: true }]));
+
+    // C426 B: a PC with its settings takes the one both PCs share (the latest
+    // written wins), keeps its other ones (T3), and posts nothing back.
+    const shared = open();
+    put(shared, 'app.theme', '"light"');
+    put(shared, 'app.showFrenchContentOnly', 'true');
+    shared.exec('DELETE FROM backup_outbox');
+    out.shared = counts(restore.applyBackupItems(shared, [
+        s('app.theme', '"dark"'),
+        s('app.showFrenchContentOnly', 'false'),
+    ]));
+    out.sharedTheme = valueOf(shared, 'app.theme');
+    out.sharedFrench = valueOf(shared, 'app.showFrenchContentOnly');
+    out.sharedMarks = marks(shared);
+
+    // Its own change of it, newer and not sent yet: it stays.
+    const sharedNewer = open();
+    put(sharedNewer, 'app.theme', '"light"');
+    put(sharedNewer, 'app.showFrenchContentOnly', 'true');
+    sharedNewer.exec('DELETE FROM backup_outbox');
+    sharedNewer.prepare("INSERT INTO backup_outbox (kind, item_key, op, changed_at) VALUES ('setting', 'app.showFrenchContentOnly', 'put', ?)").run(at + 1000);
+    out.sharedNewer = counts(restore.applyBackupItems(sharedNewer, [s('app.showFrenchContentOnly', 'false')]));
+    out.sharedNewerFrench = valueOf(sharedNewer, 'app.showFrenchContentOnly');
+
+    // Removed on another PC: T3, this PC keeps its own.
+    const sharedGone = open();
+    put(sharedGone, 'app.showFrenchContentOnly', 'true');
+    sharedGone.exec('DELETE FROM backup_outbox');
+    out.sharedGone = counts(restore.applyBackupItems(sharedGone, [{ kind: 'setting', key: 'app.showFrenchContentOnly', at, deleted: true }]));
+    out.sharedGoneFrench = valueOf(sharedGone, 'app.showFrenchContentOnly');
 `;
 
 describe('the setting kind of the backup (3R-FIREBASE-TOUT-PETIT)', () => {
@@ -357,5 +395,22 @@ describe('the setting kind of the backup (3R-FIREBASE-TOUT-PETIT)', () => {
             unchanged: 1,
             applied: 0,
         });
+    });
+
+    it('takes « Français seul » from the other PC over its own, keeps its other settings, and sends nothing back (C426 B)', () => {
+        expect(restored.shared).toMatchObject({
+            applied: 1,
+            kept: 1,
+            failed: 0,
+        });
+        expect(restored.sharedTheme).toBe('"light"');
+        expect(restored.sharedFrench).toBe('false');
+        expect(restored.sharedMarks).toEqual([]);
+        // Its own change, newer and not sent yet, stays.
+        expect(restored.sharedNewer).toMatchObject({ kept: 1, applied: 0 });
+        expect(restored.sharedNewerFrench).toBe('true');
+        // A removal stays T3's: this PC keeps its own.
+        expect(restored.sharedGone).toMatchObject({ kept: 1, applied: 0 });
+        expect(restored.sharedGoneFrench).toBe('true');
     });
 });

@@ -1,5 +1,6 @@
 // ─── Shared mixin for live-stream portal layouts ──────────────────────────────
-// Used by: xtream live-stream-layout and stalker live-stream-layout.
+// Used by: xtream live-stream-layout, stalker live-stream-layout and the
+// collections' unified-live-tab (with `live-layout-phone-player`, below).
 //
 // Include this mixin in a component's SCSS to get the shared flex host+sidebar
 // skeleton, then add only the component-specific rules underneath.
@@ -37,13 +38,33 @@
         transition:
             width 0.18s ease,
             min-width 0.18s ease,
+            // Dropped at once, it gave the rows 8px more for the first image.
+            padding-inline-end 0.18s ease,
             border-color 0.18s ease;
 
         @media (min-width: 641px) {
+            // `hidden` would let a focus or a revealed row scroll what the
+            // slide hides.
+            overflow: clip;
+
             .sidebar-header {
                 // Paint over the resize gutter while keeping controls clear of it.
                 margin-inline-end: -8px;
                 padding-inline-end: 20px;
+            }
+
+            // The sidebar slides over its content, laid out from the start at
+            // the width the sidebar ends at, less its 8px of padding and 1px
+            // of border. Following the slide, the list went through each
+            // width its rows change layout at: logos and times left and came
+            // back, a group's name jumped below its buttons, each time the
+            // sidebar opened or shut (3R-M3U-COLONNE-GLISSE-ENTETE-SAUTE-F2,
+            // 3R-DIRECT-COLONNE-GLISSE-RANGEES-SAUTENT-F5).
+            > .sidebar-content {
+                --resizable-width: inherit;
+                min-width: calc(
+                    clamp(250px, var(--resizable-width), 600px) - 9px
+                );
             }
         }
 
@@ -58,13 +79,6 @@
 
         &.sidebar-collapsed .resize-handle {
             display: none;
-        }
-
-        app-category-view {
-            flex: 1;
-            overflow-y: auto;
-            overflow-x: hidden;
-            margin-right: 2px;
         }
     }
 
@@ -143,7 +157,8 @@
         // Inline (player visible): the guide is a compact panel below the
         // player, not half the screen. The responsive clamp keeps the player
         // dominant on tall screens and shrinks the panel on short ones.
-        // External player: no .epg--inline → keeps flex:1 above and fills.
+        // No player yet (Stalker before its first stream): no .epg--inline →
+        // keeps flex:1 above and fills.
         &.epg--inline {
             flex: 0 0 var(--epg-inline-height, clamp(180px, 36vh, 264px));
         }
@@ -242,6 +257,58 @@
     @media (max-width: 640px) and (min-height: 600px) {
         .content-container {
             min-height: 240px;
+        }
+    }
+}
+
+// ─── A sidebar of several blocks ────────────────────────────────────────────
+// Xtream's and Stalker's, a header over the list: their `.sidebar-content`
+// wraps the blocks, which then keep one width while the sidebar slides
+// (above). On a phone, where it never slides sideways, the wrapper is not
+// there for the layout.
+@mixin live-layout-sidebar-blocks {
+    .sidebar-content {
+        display: contents;
+
+        @media (min-width: 641px) {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            container-type: inline-size;
+        }
+    }
+}
+
+// ─── A channel playing on a phone ────────────────────────────────────────────
+// 3R-TEL-LECTEUR-DIRECT-STALKER-F5 and -FAVORIS-F5: big or the mini
+// (`LivePlayerPhoneDirective`), the player is out of the page's flow; the
+// host sets the class meanwhile. The list is the page under it
+// (mini-lecteur.html) and the player's column keeps no room of its own.
+// Folded, the column stays: it holds the list's way back.
+// Only for the hosts that set `live-layout--phone-player` (Stalker, the
+// collections), included after `live-layout`; Xtream lays its phone player
+// out in its own template (`phonePlayer`) and carries none of it
+// (3R-FEUILLE-XTREAM-CLASSE-TEL-PARTAGEE-F5: `live-stream-layout-sheet.spec`).
+@mixin live-layout-phone-player {
+    :host(.live-layout--phone-player) {
+        > .sidebar:not(.sidebar-collapsed) {
+            flex: 1 1 auto;
+            width: auto !important;
+            max-width: none;
+            max-height: none;
+            border-right: none;
+            border-bottom: none;
+
+            .resize-handle {
+                display: none;
+            }
+        }
+
+        > .sidebar:not(.sidebar-collapsed) + .content-container {
+            flex: 0 0 0;
+            min-width: 0;
+            min-height: 0;
         }
     }
 }

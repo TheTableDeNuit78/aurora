@@ -144,6 +144,10 @@ export class TmdbIdResolver {
      * carrying the provider's sheet or list poster, a tie is parted in
      * Hugo's order — the sheet, then the poster, else nothing — under a key
      * of its own; the simple key keeps the plain search's verdict.
+     *
+     * 3R-AUSSI-EN-FRANCAIS-TITRE-TMDB: once every variant missed, a title
+     * labelled in another language is searched in it too, as its card is
+     * (« DE - Gipfel der Götter »: « Le Sommet des dieux »).
      */
     async resolveBySearch(
         mediaType: TmdbMediaType,
@@ -176,6 +180,23 @@ export class TmdbIdResolver {
             }
         }
 
+        const { titleLanguagesAbroad } =
+            await import('./tmdb-card-title-abroad');
+        const abroad = titleLanguagesAbroad(
+            query.matchIdentity?.title ?? query.title
+        );
+        for (const variant of abroad ? variants : []) {
+            const resolved = await this.resolveVariant(
+                mediaType,
+                variant,
+                year,
+                parting,
+                abroad
+            );
+            if (resolved !== null) {
+                return resolved;
+            }
+        }
         return null;
     }
 
@@ -184,12 +205,16 @@ export class TmdbIdResolver {
         mediaType: TmdbMediaType,
         variant: SearchTitleVariant,
         year: number | null,
-        parting: NamesakeParting | null
+        parting: NamesakeParting | null,
+        abroad: readonly string[] | null = null
     ): Promise<number | null> {
-        const languages = tmdbSearchLanguagesForTitle(
+        const usual = tmdbSearchLanguagesForTitle(
             variant.normalized,
             this.runtime.appLanguage()
         );
+        const languages = abroad
+            ? abroad.filter((language) => !usual.includes(language))
+            : usual;
         for (const language of languages) {
             const resolved = await this.resolveVariantInLanguage(
                 mediaType,

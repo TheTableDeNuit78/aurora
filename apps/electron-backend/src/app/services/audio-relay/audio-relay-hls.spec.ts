@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import {
     createReadStream,
+    existsSync,
     mkdtempSync,
     rmSync,
     statSync,
@@ -15,7 +16,8 @@ import {
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resolveBundledFfmpeg } from './audio-relay-binary';
+import { PassThrough } from 'node:stream';
+import ffmpegPath from 'ffmpeg-static';
 import { AudioRelayHls, type AudioRelayHlsDeps } from './audio-relay-hls';
 import {
     buildAudioRelayHlsArgs,
@@ -32,7 +34,9 @@ import type { SpawnRelayProcess } from './audio-relay.server';
  * ranges, like a provider's: a picture copied as is, a sound in AC-3 to
  * convert, and keyframes only where the film below forces them.
  */
-const FFMPEG = resolveBundledFfmpeg();
+// Read from the package, not through the app's resolveBundledFfmpeg (its own
+// spec tests it): no app code runs while the file loads or in a beforeAll.
+const FFMPEG = ffmpegPath && existsSync(ffmpegPath) ? ffmpegPath : null;
 const SLOW = 60_000;
 const DURATION = 40;
 const KEYFRAMES = [0, 2.5, 7, 9.5, 16, 21, 22, 30, 37];
@@ -73,6 +77,18 @@ const spawnCounted: SpawnRelayProcess = (binary, args) => {
     child.once('error', () => live.delete(child));
     return child;
 };
+
+/** The real ffmpeg, what it writes held back for `ms`: a slow provider. */
+const spawnHeldBack =
+    (ms: number): SpawnRelayProcess =>
+    (binary, args) => {
+        const child = spawnCounted(binary, args) as ChildProcess;
+        const written = child.stdout;
+        const heard = new PassThrough();
+        Object.defineProperty(child, 'stdout', { value: heard });
+        setTimeout(() => written?.pipe(heard), ms);
+        return child;
+    };
 
 function makeRelay(deps: Partial<AudioRelayHlsDeps> = {}): AudioRelayHls {
     relay?.shutdown();
@@ -504,8 +520,12 @@ describe('AudioRelayHls with the real ffmpeg', () => {
     it(
         'stops a run nobody asks anything of, and keeps its segments',
         async () => {
-            makeRelay({ idleStopMs: 300 });
+            // The first answer takes almost twice the idle time. Counted from
+            // the request, the run stopped 100 ms after it, and the segment
+            // asked next started another one (a slow machine, 22 Dec 2026).
+            makeRelay({ idleStopMs: 1000, spawnProcess: spawnHeldBack(1900) });
             await ask('film/init.mp4');
+            await new Promise((resolve) => setTimeout(resolve, 400));
             expect((await ask('film/0.m4s')).status).toBe(200);
             const one = await ask('film/1.m4s');
             expect(one.status).toBe(200);

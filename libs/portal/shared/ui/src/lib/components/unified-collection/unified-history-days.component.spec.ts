@@ -4,21 +4,28 @@ import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { EMPTY, of } from 'rxjs';
-import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import { TmdbCardPostersService } from '@iptvnator/services';
+import {
+    PlaybackPositionData,
+    setCardTitleTranslator,
+} from '@iptvnator/shared/interfaces';
 import {
     PORTAL_PLAYBACK_POSITIONS,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
+import { ContentCardCategoryNames } from '../content-card/content-card-category-names';
 import {
     historyEmptyView,
     UnifiedHistoryDaysComponent,
 } from './unified-history-days.component';
 import {
     historyRemainingLabel,
-    historyRowProgress,
     historyRowState,
     indexHistoryPositions,
 } from './unified-history-resume';
+
+const historyRowProgress = (...args: Parameters<typeof historyRowState>) =>
+    historyRowState(...args)?.percent ?? null;
 
 function row(
     name: string,
@@ -39,6 +46,22 @@ function row(
 }
 
 const PAST = new Date(2026, 10, 17, 20, 15);
+
+/** A provider's raw name, and the one TMDB gives it in French. */
+const MASKED = 'FR - The Masked Scammer (2022)';
+const FRENCH_NAMES = new Map([[MASKED, 'Le Masque']]);
+
+/** Each title's language tag (`null`: none), and its name without it. */
+function namesAndLanguages(
+    host: HTMLElement,
+    selector: string
+): [string | null, string][] {
+    return [...host.querySelectorAll(selector)].map((title) => {
+        const tag = title.querySelector('.hist-lang')?.textContent ?? null;
+        const words = title.textContent ?? '';
+        return [tag, words.slice(tag?.length ?? 0)];
+    });
+}
 
 const router = { navigate: jest.fn().mockResolvedValue(true) };
 
@@ -102,22 +125,47 @@ describe('UnifiedHistoryDaysComponent', () => {
         );
     }
 
-    it('draws the rows day by day, each with when it was opened', () => {
+    // Named as its card: C144 A, Hugo, 25 Nov 2026 at 16:01: « tout les trucs
+    // dans RÉCEMMENT AJOUTER [FR] vont avec les titres francais ».
+    it('draws the rows day by day, each named as its card, with when it was opened', () => {
         const now = new Date();
-        const host = render({
-            items: [
-                row('Alien', 'movie', now),
-                row('Dark', 'series', now),
-                row('TF1', 'live', PAST),
-            ],
-        });
+        setCardTitleTranslator((raw) => FRENCH_NAMES.get(raw));
+        jest.spyOn(
+            TestBed.inject(ContentCardCategoryNames),
+            'name'
+        ).mockImplementation((account, kind, category) =>
+            account === 'p1' && kind === 'series' && category === 9
+                ? 'FR - Séries policières'
+                : null
+        );
+        try {
+            const host = render({
+                items: [
+                    row(MASKED, 'movie', now),
+                    row('Dark', 'series', now, { categoryId: 9 }),
+                    row('FR - TF1 FHD ◉', 'live', PAST),
+                ],
+            });
 
-        expect(texts(host, '.hist-day__title')).toEqual([
-            'WORKSPACE.HISTORY.TODAY',
-            'mardi 17 novembre',
-        ]);
-        expect(texts(host, '.hist-title')).toEqual(['Alien', 'Dark', 'TF1']);
-        expect(texts(host, '.hist-time')[2]).toBe('17 nov., 20:15');
+            expect(texts(host, '.hist-day__title')).toEqual([
+                'WORKSPACE.HISTORY.TODAY',
+                'mardi 17 novembre',
+            ]);
+            expect(namesAndLanguages(host, '.hist-title')).toEqual([
+                ['FR', 'Le Masque (2022)'],
+                ['FR', 'Dark'],
+                [null, 'FR - TF1 FHD'],
+            ]);
+            expect(texts(host, '.hist-poster')[0]).toBe('LM');
+            expect(texts(host, '.hist-time')[2]).toBe('17 nov., 20:15');
+            expect(
+                host.querySelector('.hist-remove')?.getAttribute('aria-label')
+            ).toBe(
+                'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY — Le Masque (2022)'
+            );
+        } finally {
+            setCardTitleTranslator(null);
+        }
     });
 
     it('opens a film or a series, plays a channel, and removes a row', () => {
@@ -184,18 +232,89 @@ describe('UnifiedHistoryDaysComponent', () => {
         img.dispatchEvent(new Event('load'));
         expect(img.classList).toContain('shown');
         posters[0].querySelector('img')?.dispatchEvent(new Event('error'));
-        expect(posters[0].classList).toContain('hist-poster--failed');
+        fixture.detectChanges();
+        expect(posters[0].querySelector('img')).toBeNull();
+        expect(posters[0].textContent?.trim()).toBe('T');
+    });
+
+    // Hugo, 20 Dec 2026 at 16:19: a film whose site is dead kept its
+    // initials here while Films drew its poster from TMDB.
+    it('draws a poster its site no longer serves from TMDB, then its initials', async () => {
+        const file = 'umOllMBRB1zMFMJFRnTlQorApSM.jpg';
+        const own = `http://dead.test/images/movies/${file}`;
+        TestBed.inject(TmdbCardPostersService).install({
+            enabled: () => true,
+            lookUp: async (titles, heard) =>
+                heard(titles.map((title) => [title, '/named.jpg'])),
+        });
+        const host = render({
+            items: [row('An Easy Girl', 'movie', PAST, { posterUrl: own })],
+        });
+        const poster = host.querySelector('.hist-poster') as HTMLElement;
+        const picture = () => poster.querySelector('img');
+        const breakPicture = async () => {
+            picture()?.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+            // The titles asked of TMDB once this render is over.
+            await Promise.resolve();
+            await Promise.resolve();
+            fixture.detectChanges();
+            return picture()?.getAttribute('src');
+        };
+
+        expect(picture()?.getAttribute('src')).toBe(own);
+        expect(await breakPicture()).toBe(
+            `https://image.tmdb.org/t/p/w500/${file}`
+        );
+        expect(await breakPicture()).toBe(
+            'https://image.tmdb.org/t/p/w500/named.jpg'
+        );
+        expect(await breakPicture()).toBeUndefined();
+        expect(poster.textContent?.trim()).toBe('AE');
     });
 
     it('filters by name as IPTVnator’s grid did (foldSearchText)', () => {
-        // Case folded, and « é » typed matches « e » + U+0301 stored; the
-        // fold stays accent-sensitive on purpose (search-text-fold.util.ts).
+        // Case folded, and « é » typed matches « e » + U+0301 stored.
         const host = render({
             items: [row('AMÉLIE', 'movie', PAST), row('Alien', 'movie', PAST)],
             searchTerm: ' amélie ',
         });
 
         expect(texts(host, '.hist-title')).toEqual(['AMÉLIE']);
+    });
+
+    // 3R-FILTRES-SANS-ACCENTS-F5 — Hugo, 9 Dec 2026 at 14:30: « si je mets
+    // pas d'accent ou de ' … il ne trouve pas le film ou serie ».
+    it('finds a name typed without its accents or its apostrophe', () => {
+        const items = [
+            row('AMÉLIE', 'movie', PAST),
+            row('À L’HOMME QUI RIT', 'movie', PAST),
+            row('Alien', 'movie', PAST),
+        ];
+
+        expect(
+            texts(render({ items, searchTerm: 'amelie' }), '.hist-title')
+        ).toEqual(['AMÉLIE']);
+        expect(
+            texts(render({ items, searchTerm: 'a lhomme' }), '.hist-title')
+        ).toEqual(['À L’HOMME QUI RIT']);
+
+        // By the name Films' card shows too (3R-LISTE-CHERCHE-TITRE-MONTRE-F1),
+        // never a channel of the same name.
+        setCardTitleTranslator((name) =>
+            name === 'Alien' ? 'Le Huitième Passager' : null
+        );
+        try {
+            const host = render({
+                items: [...items, row('Alien', 'live', PAST)],
+                searchTerm: 'huitieme',
+            });
+            expect(texts(host, '.hist-title')).toEqual([
+                'Le Huitième Passager',
+            ]);
+        } finally {
+            setCardTitleTranslator(null);
+        }
     });
 
     it('says the history is empty in the old app’s words, with no button', () => {
@@ -438,12 +557,20 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
     }
 
     it('draws the started titles as cards: title, bar, what is left, « Reprendre → »', async () => {
-        const host = await render({ items: [ALIEN, DARK, TF1, BLADE] });
+        const masked = row(MASKED, 'movie', at(50), { xtreamId: 1 });
+        setCardTitleTranslator((raw) => FRENCH_NAMES.get(raw));
+        const host = await render({
+            items: [masked, DARK, TF1, BLADE],
+        }).finally(() => setCardTitleTranslator(null));
 
         expect(texts(host, '.hist-resume__title')).toEqual([
             'WORKSPACE.DASHBOARD.CONTINUE_WATCHING',
         ]);
-        expect(texts(host, '.hist-resume__name')).toEqual(['Alien', 'Dark']);
+        expect(namesAndLanguages(host, '.hist-resume__name')).toEqual([
+            ['FR', 'Le Masque (2022)'],
+            [null, 'Dark'],
+        ]);
+        expect(texts(host, '.hist-resume__poster')).toEqual(['LM', 'D']);
         expect(
             [...host.querySelectorAll<HTMLElement>('.hist-resume__fill')].map(
                 (fill) => fill.style.width
@@ -465,7 +592,8 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
             host.querySelector<HTMLButtonElement>('.hist-resume__card');
         expect(card?.tagName).toBe('BUTTON');
         expect(card?.type).toBe('button');
-        expect(card?.getAttribute('title')).toBe('Alien');
+        // The provider's whole name on hover, as in the old app.
+        expect(card?.getAttribute('title')).toBe(MASKED);
     });
 
     it('shows four cards at most, the newest', async () => {
@@ -734,11 +862,14 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
 });
 
 describe('historyRowState', () => {
-    const index = indexHistoryPositions([
-        vod(1, 1500, 3000),
-        // Started, its length unknown: a bar, nothing said of what is left.
-        vod(2, 600),
-    ]);
+    let index: ReturnType<typeof indexHistoryPositions>;
+    beforeEach(() => {
+        index = indexHistoryPositions([
+            vod(1, 1500, 3000),
+            // Started, its length unknown: a bar, nothing said of what is left.
+            vod(2, 600),
+        ]);
+    });
     const heat = row('Heat', 'movie', PAST, { xtreamId: 1 });
 
     it('gives a started title its share and what is left, as its card', () => {

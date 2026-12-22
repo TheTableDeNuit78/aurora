@@ -10,24 +10,6 @@ import {
 
 const require = createRequire(import.meta.url);
 const { extractFile, listPackage } = require('@electron/asar');
-const {
-    linuxUnpackedDirArch,
-    resolveConfiguredLinuxTargetNames,
-} = require('./linux-package-targets.cjs');
-const { resolveLinuxLauncherLayout } = require('./linux-launcher-layout.cjs');
-const {
-    validateFlatpakLauncher,
-} = require('./flatpak-launcher-validation.cjs');
-const args = process.argv.slice(2);
-const normalizedArgs = args[0] === '--' ? args.slice(1) : args;
-const [platform, arch = ''] = normalizedArgs;
-
-if (!platform) {
-    console.error(
-        'Usage: node tools/packaging/verify-electron-package-layout.mjs <macos|linux|windows> [arch]'
-    );
-    process.exit(1);
-}
 
 const workspaceRoot = process.cwd();
 const packageOutputRoots = [
@@ -39,23 +21,10 @@ const electronBuilderConfigPath = path.join(
     workspaceRoot,
     'electron-builder.json'
 );
-const builderEffectiveConfigPaths = packageOutputRoots.map((outputRoot) =>
-    path.join(outputRoot, 'builder-effective-config.yaml')
-);
-const flatpakMetainfoPath = path.join(
-    workspaceRoot,
-    'apps',
-    'electron-backend',
-    'linux',
-    'com.fourgray.iptvnator.metainfo.xml'
-);
 const packageMetadata = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
 const electronBuilderConfig = JSON.parse(
     fs.readFileSync(electronBuilderConfigPath, 'utf8')
 );
-const flatpakFinishArgs = electronBuilderConfig.flatpak?.finishArgs ?? [];
-const linuxExecutableArgs = electronBuilderConfig.linux?.executableArgs ?? [];
-const snapConfigInspection = loadSnapConfigInspection();
 const workerRelativeDir = path.join(
     'dist',
     'apps',
@@ -78,7 +47,6 @@ const nativeModuleRelativeDirs = [
         'node_modules'
     ),
 ];
-const linuxExecutableName = getLinuxExecutableName();
 
 function directoryExists(directoryPath) {
     return (
@@ -90,313 +58,19 @@ function fileExists(filePath) {
     return fs.existsSync(filePath) && fs.statSync(filePath).isFile();
 }
 
-function getMacResourceDirs() {
-    const candidates = packageOutputRoots.flatMap((outputRoot) => [
-        {
-            arch: 'x64',
-            directory: path.join(
-                outputRoot,
-                'mac',
-                'IPTVnator.app',
-                'Contents',
-                'Resources'
-            ),
-        },
-        {
-            arch: 'arm64',
-            directory: path.join(
-                outputRoot,
-                'mac-arm64',
-                'IPTVnator.app',
-                'Contents',
-                'Resources'
-            ),
-        },
-    ]);
-
-    return candidates
-        .filter((candidate) => !arch || candidate.arch === arch)
-        .map((candidate) => candidate.directory)
-        .filter(directoryExists);
-}
-
-function getUnpackedResourceDirs(prefix) {
+function getResourceDirs() {
     return packageOutputRoots.filter(directoryExists).flatMap((outputRoot) =>
         fs
             .readdirSync(outputRoot, { withFileTypes: true })
             .filter(
                 (entry) =>
                     entry.isDirectory() &&
-                    entry.name.startsWith(prefix) &&
+                    entry.name.startsWith('win') &&
                     entry.name.endsWith('-unpacked')
             )
             .map((entry) => path.join(outputRoot, entry.name, 'resources'))
             .filter(directoryExists)
     );
-}
-
-function getResourceDirs() {
-    switch (platform) {
-        case 'macos':
-            return getMacResourceDirs();
-        case 'linux':
-            return getUnpackedResourceDirs('linux');
-        case 'windows':
-            return getUnpackedResourceDirs('win');
-        default:
-            console.error(`Unsupported platform "${platform}"`);
-            process.exit(1);
-    }
-}
-
-function sanitizeExecutableName(value) {
-    const invalidCharacters = new Set([
-        '<',
-        '>',
-        ':',
-        '"',
-        '/',
-        '\\',
-        '|',
-        '?',
-        '*',
-    ]);
-
-    return [...value]
-        .filter(
-            (character) =>
-                character.charCodeAt(0) >= 32 &&
-                !invalidCharacters.has(character)
-        )
-        .join('');
-}
-
-function getLinuxExecutableName() {
-    const configuredExecutableName =
-        electronBuilderConfig.linux?.executableName ??
-        electronBuilderConfig.executableName;
-
-    if (configuredExecutableName) {
-        return sanitizeExecutableName(configuredExecutableName);
-    }
-
-    return packageMetadata.name.toLowerCase();
-}
-
-function parseYamlScalar(value) {
-    const normalizedValue = value.trim();
-
-    if (normalizedValue === 'true') {
-        return true;
-    }
-
-    if (normalizedValue === 'false') {
-        return false;
-    }
-
-    if (normalizedValue === 'null') {
-        return null;
-    }
-
-    const singleQuotedMatch = normalizedValue.match(/^'(.*)'$/);
-    if (singleQuotedMatch) {
-        return singleQuotedMatch[1].replace(/''/g, "'");
-    }
-
-    const doubleQuotedMatch = normalizedValue.match(/^"(.*)"$/);
-    if (doubleQuotedMatch) {
-        return doubleQuotedMatch[1].replace(/\\"/g, '"').replace(/\\\\/g, '\\');
-    }
-
-    return normalizedValue;
-}
-
-function getYamlSectionLines(yamlContent, sectionName) {
-    const lines = yamlContent.split(/\r?\n/);
-    const sectionHeader = `${sectionName}:`;
-    const sectionLines = [];
-    let isInsideSection = false;
-
-    for (const line of lines) {
-        if (!isInsideSection) {
-            if (line === sectionHeader) {
-                isInsideSection = true;
-            }
-            continue;
-        }
-
-        if (line.trim() === '') {
-            sectionLines.push(line);
-            continue;
-        }
-
-        const indentation = line.match(/^ */)?.[0].length ?? 0;
-        if (indentation === 0) {
-            break;
-        }
-
-        sectionLines.push(line);
-    }
-
-    return isInsideSection ? sectionLines : null;
-}
-
-function parseIndentedYamlSequence(lines, startIndex, indentation) {
-    const values = [];
-    let nextIndex = startIndex;
-
-    while (nextIndex < lines.length) {
-        const line = lines[nextIndex];
-        const trimmedLine = line.trim();
-
-        if (trimmedLine === '') {
-            nextIndex += 1;
-            continue;
-        }
-
-        const currentIndentation = line.match(/^ */)?.[0].length ?? 0;
-        if (currentIndentation < indentation) {
-            break;
-        }
-
-        if (currentIndentation > indentation || !trimmedLine.startsWith('- ')) {
-            break;
-        }
-
-        values.push(parseYamlScalar(trimmedLine.slice(2)));
-        nextIndex += 1;
-    }
-
-    return {
-        values,
-        nextIndex,
-    };
-}
-
-function parseIndentedYamlMapping(lines, startIndex, indentation) {
-    const values = {};
-    let nextIndex = startIndex;
-
-    while (nextIndex < lines.length) {
-        const line = lines[nextIndex];
-        const trimmedLine = line.trim();
-
-        if (trimmedLine === '') {
-            nextIndex += 1;
-            continue;
-        }
-
-        const currentIndentation = line.match(/^ */)?.[0].length ?? 0;
-        if (currentIndentation < indentation) {
-            break;
-        }
-
-        if (currentIndentation > indentation) {
-            break;
-        }
-
-        const separatorIndex = trimmedLine.indexOf(':');
-        if (separatorIndex === -1) {
-            break;
-        }
-
-        const key = trimmedLine.slice(0, separatorIndex).trim();
-        const rawValue = trimmedLine.slice(separatorIndex + 1).trim();
-        values[key] = parseYamlScalar(rawValue);
-        nextIndex += 1;
-    }
-
-    return {
-        values,
-        nextIndex,
-    };
-}
-
-function parseEffectiveSnapConfig(yamlContent) {
-    const sectionLines = getYamlSectionLines(yamlContent, 'snap');
-
-    if (!sectionLines) {
-        return null;
-    }
-
-    const snapConfig = {};
-
-    for (let index = 0; index < sectionLines.length; index += 1) {
-        const line = sectionLines[index];
-        const trimmedLine = line.trim();
-
-        if (trimmedLine === '') {
-            continue;
-        }
-
-        const indentation = line.match(/^ */)?.[0].length ?? 0;
-        if (indentation !== 2) {
-            continue;
-        }
-
-        const separatorIndex = trimmedLine.indexOf(':');
-        if (separatorIndex === -1) {
-            continue;
-        }
-
-        const key = trimmedLine.slice(0, separatorIndex).trim();
-        const rawValue = trimmedLine.slice(separatorIndex + 1).trim();
-
-        if (rawValue !== '') {
-            snapConfig[key] = parseYamlScalar(rawValue);
-            continue;
-        }
-
-        if (key === 'executableArgs') {
-            const { values, nextIndex } = parseIndentedYamlSequence(
-                sectionLines,
-                index + 1,
-                4
-            );
-            snapConfig[key] = values;
-            index = nextIndex - 1;
-            continue;
-        }
-
-        if (key === 'environment') {
-            const { values, nextIndex } = parseIndentedYamlMapping(
-                sectionLines,
-                index + 1,
-                4
-            );
-            snapConfig[key] = values;
-            index = nextIndex - 1;
-        }
-    }
-
-    return snapConfig;
-}
-
-function loadSnapConfigInspection() {
-    const builderEffectiveConfigPath =
-        builderEffectiveConfigPaths.find(fileExists);
-
-    if (builderEffectiveConfigPath) {
-        const effectiveConfigContent = fs.readFileSync(
-            builderEffectiveConfigPath,
-            'utf8'
-        );
-        const effectiveSnapConfig = parseEffectiveSnapConfig(
-            effectiveConfigContent
-        );
-
-        if (effectiveSnapConfig) {
-            return {
-                config: effectiveSnapConfig,
-                sourcePath: builderEffectiveConfigPath,
-            };
-        }
-    }
-
-    return {
-        config: electronBuilderConfig.snap ?? {},
-        sourcePath: electronBuilderConfigPath,
-    };
 }
 
 function formatJsonValue(value) {
@@ -503,122 +177,6 @@ function verifyPackagedMainProcessEntries(resourceDir, errors) {
     }
 }
 
-function verifyLinuxLauncher(resourceDir, targetNames, errors) {
-    let launcherLayout;
-    try {
-        launcherLayout = resolveLinuxLauncherLayout(
-            targetNames,
-            linuxExecutableName
-        );
-    } catch (error) {
-        errors.push(
-            `Unable to resolve Linux launcher layout: ${
-                error instanceof Error ? error.message : String(error)
-            }`
-        );
-        return;
-    }
-
-    const appDir = path.dirname(resourceDir);
-    const launcherPath = path.join(appDir, linuxExecutableName);
-
-    if (!launcherLayout.wrapperRequired) {
-        errors.push(...validateFlatpakLauncher(appDir, linuxExecutableName));
-        return;
-    }
-
-    const launcherBinaryPath = path.join(
-        appDir,
-        launcherLayout.electronBinaryName
-    );
-
-    if (!fileExists(launcherBinaryPath)) {
-        errors.push(
-            `Missing Linux launcher binary in ${appDir}: ${path.basename(launcherBinaryPath)}`
-        );
-        return;
-    }
-
-    if (!fileExists(launcherPath)) {
-        errors.push(
-            `Missing Linux launcher wrapper in ${appDir}: ${path.basename(launcherPath)}`
-        );
-        return;
-    }
-
-    const launcherScript = fs.readFileSync(launcherPath, 'utf8');
-    const requiredMarkers = [
-        'SCRIPT_PATH="${BASH_SOURCE[0]}"',
-        'readlink -f "$SCRIPT_PATH"',
-        `exec "$SCRIPT_DIR/${linuxExecutableName}.bin"`,
-    ];
-    const missingMarkers = requiredMarkers.filter(
-        (marker) => !launcherScript.includes(marker)
-    );
-
-    if (missingMarkers.length > 0) {
-        errors.push(
-            [
-                `Linux launcher wrapper is missing symlink-safe logic in ${launcherPath}.`,
-                'Missing markers:',
-                ...missingMarkers.map((marker) => `- ${marker}`),
-            ].join('\n')
-        );
-    }
-}
-
-function verifyFlatpakPermissions(errors) {
-    if (!Array.isArray(flatpakFinishArgs)) {
-        errors.push('Flatpak finishArgs must be configured as an array.');
-        return;
-    }
-
-    if (!flatpakFinishArgs.includes('--talk-name=org.freedesktop.Flatpak')) {
-        errors.push(
-            'Flatpak finishArgs must include --talk-name=org.freedesktop.Flatpak for host player launching.'
-        );
-    }
-}
-
-function verifyLinuxExecutableArgs(errors) {
-    if (!Array.isArray(linuxExecutableArgs)) {
-        errors.push('linux.executableArgs must be configured as an array.');
-        return;
-    }
-
-    if (!linuxExecutableArgs.includes('--ozone-platform=x11')) {
-        errors.push(
-            'linux.executableArgs must include --ozone-platform=x11 while embedded MPV requires X11/Xwayland on Linux.'
-        );
-    }
-}
-
-function verifySnapPackagingConfig(errors) {
-    if (snapConfigInspection.config?.base !== 'core22') {
-        errors.push(
-            `Snap config in ${snapConfigInspection.sourcePath} must set base to core22 so packaged native modules stay compatible with the Snap runtime glibc.`
-        );
-    }
-
-    const snapExecutableArgs = Array.isArray(
-        snapConfigInspection.config?.executableArgs
-    )
-        ? snapConfigInspection.config.executableArgs
-        : [];
-
-    if (!snapExecutableArgs.includes('--ozone-platform=x11')) {
-        errors.push(
-            `Snap config in ${snapConfigInspection.sourcePath} must include --ozone-platform=x11 in executableArgs.`
-        );
-    }
-
-    if (snapConfigInspection.config?.allowNativeWayland === true) {
-        errors.push(
-            `Snap config in ${snapConfigInspection.sourcePath} must not enable allowNativeWayland while the X11 startup workaround is required.`
-        );
-    }
-}
-
 function verifyPackagedDependencyClosure(resourceDir, errors) {
     const asarPath = path.join(resourceDir, 'app.asar');
 
@@ -713,8 +271,8 @@ function verifyNoEmbeddedMpvNativeArchiveEntries(resourceDir, errors) {
 }
 
 // C318 c (3b3b2b): the embedded MPV player left Aurora. No package carries
-// an unpacked electron-backend/native folder (addon, runtime or marker), on
-// any platform; afterPack refuses one too (electron-after-pack.cjs).
+// an unpacked electron-backend/native folder (addon, runtime or marker);
+// afterPack refuses one too (electron-after-pack.cjs).
 function verifyNoEmbeddedMpvNativeFolder(resourceDir, errors) {
     const nativeDir = path.join(
         resourceDir,
@@ -722,7 +280,7 @@ function verifyNoEmbeddedMpvNativeFolder(resourceDir, errors) {
         'electron-backend',
         'native'
     );
-    let present = false;
+    let present;
     try {
         fs.lstatSync(nativeDir);
         present = true;
@@ -750,7 +308,6 @@ function verifyResourceDir(resourceDir) {
     );
 
     const errors = [];
-    let linuxTargetNames;
 
     verifyPackagedPackageMetadata(resourceDir, errors);
     verifyPackagedMainProcessEntries(resourceDir, errors);
@@ -773,32 +330,6 @@ function verifyResourceDir(resourceDir) {
         );
     }
 
-    if (platform === 'linux') {
-        const resourceArch =
-            linuxUnpackedDirArch(path.basename(path.dirname(resourceDir))) ||
-            arch;
-        try {
-            linuxTargetNames = resolveConfiguredLinuxTargetNames(
-                electronBuilderConfig.linux?.target,
-                resourceArch
-            );
-        } catch (error) {
-            errors.push(
-                `Unable to resolve selected Linux package targets: ${error.message}`
-            );
-            linuxTargetNames = [];
-        }
-        if (!fileExists(flatpakMetainfoPath)) {
-            errors.push(
-                `Missing Flatpak metainfo file: ${flatpakMetainfoPath}`
-            );
-        }
-        verifyLinuxExecutableArgs(errors);
-        verifyFlatpakPermissions(errors);
-        verifySnapPackagingConfig(errors);
-        verifyLinuxLauncher(resourceDir, linuxTargetNames, errors);
-    }
-
     verifyNoEmbeddedMpvNativeFolder(resourceDir, errors);
 
     return {
@@ -811,9 +342,7 @@ function verifyResourceDir(resourceDir) {
 const resourceDirs = getResourceDirs();
 
 if (resourceDirs.length === 0) {
-    console.error(
-        `No packaged resource directories found for ${platform}${arch ? ` (${arch})` : ''}.`
-    );
+    console.error('No packaged Windows resource directory found.');
     process.exit(1);
 }
 

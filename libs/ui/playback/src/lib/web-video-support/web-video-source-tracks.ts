@@ -32,6 +32,23 @@ export interface WebVideoSourceTracksConfig {
     vendorCaptionControls?: boolean;
     /** C291 b: the relayed film's subtitles follow the panel's delay. */
     filmSubtitles?: WebVideoFilmSubtitleDelay;
+    /**
+     * C416 A: the film's sound tracks the PC read, for a browser whose
+     * element lists none (Chrome on a phone).
+     */
+    filmAudio?: WebVideoFilmAudio;
+    /**
+     * The film's second at the element's 0 (the audio relay's start): a
+     * loaded subtitle file follows it, re-read at each `loadstart` of the
+     * element (3R-SOUS-TITRES-FICHIER-FILM-RELAYE-DECALES-F5).
+     */
+    timelineOffset?: () => number;
+}
+
+/** The film's sounds through the PC's relay (C416 A). */
+export interface WebVideoFilmAudio {
+    readonly tracks: () => PlayerTrack[];
+    readonly select: (id: number) => void;
 }
 
 /** What the subtitle delay needs of the relayed film's subtitles. */
@@ -60,6 +77,8 @@ export class WebVideoSourceTracks {
     private sourceGeneration = 0;
     private playbackStarted = false;
     private playingListener: (() => void) | null = null;
+    private loadStartListener: (() => void) | null = null;
+    private emptiedListener: (() => void) | null = null;
     private destroyed = false;
 
     constructor(config: WebVideoSourceTracksConfig) {
@@ -82,7 +101,27 @@ export class WebVideoSourceTracks {
             getVideo: () => this.config.video,
             deselectEngineSubtitles: () => this.applyEngineSubtitleTrack(-1),
             refresh,
+            timelineOffset: config.timelineOffset,
         });
+        if (config.timelineOffset) {
+            // Each new start of a relayed film goes through a load() of the
+            // element; `loadstart` comes after it, nothing active yet (no
+            // line drawn), and while a burst of jumps waits, the stream
+            // still shown keeps the start its lines were placed for.
+            const listener = () => this.externalSubtitles.syncTimeline();
+            this.loadStartListener = listener;
+            config.video.addEventListener('loadstart', listener);
+        }
+        if (typeof config.video.addEventListener === 'function') {
+            // Every reload of a played element (an engine bringing a cut
+            // channel back, a relay's restart) empties it first; a loaded
+            // file's line on screen must not outlive it
+            // (3R-SOUS-TITRES-COLLES-REPRISE-HLS-F5). A stand-in element
+            // without events has nothing to reload.
+            const listener = () => this.externalSubtitles.clearDrawnLines();
+            this.emptiedListener = listener;
+            config.video.addEventListener('emptied', listener);
+        }
         this.nativeTextTracks = new WebVideoNativeTextTracks({
             video: config.video,
             showCaptions: config.showCaptions,
@@ -175,6 +214,20 @@ export class WebVideoSourceTracks {
             );
             this.playingListener = null;
         }
+        if (this.loadStartListener) {
+            this.config.video.removeEventListener(
+                'loadstart',
+                this.loadStartListener
+            );
+            this.loadStartListener = null;
+        }
+        if (this.emptiedListener) {
+            this.config.video.removeEventListener(
+                'emptied',
+                this.emptiedListener
+            );
+            this.emptiedListener = null;
+        }
         this.destroyed = true;
     }
 
@@ -185,7 +238,10 @@ export class WebVideoSourceTracks {
         if (this.source?.kind === 'shaka') {
             return this.shakaControls.getAudioTracks();
         }
-        return this.source ? this.nativeAudioTracks.getAudioTracks() : [];
+        if (!this.source) return [];
+        const own = this.nativeAudioTracks.getAudioTracks();
+        // C416 A: the element lists none — the PC's reading, if any.
+        return own.length > 0 ? own : (this.config.filmAudio?.tracks() ?? []);
     }
 
     setAudioTrack(id: number): void {
@@ -194,7 +250,9 @@ export class WebVideoSourceTracks {
         } else if (this.source?.kind === 'shaka') {
             this.shakaControls.setAudioTrack(id);
         } else if (this.source) {
-            this.nativeAudioTracks.setAudioTrack(id);
+            if (this.nativeAudioTracks.getAudioTracks().length > 0)
+                this.nativeAudioTracks.setAudioTrack(id);
+            else this.config.filmAudio?.select(id);
         }
     }
 

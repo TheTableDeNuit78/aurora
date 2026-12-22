@@ -26,13 +26,14 @@ import {
     STORE_KEY,
     VideoPlayer,
     normalizeAppLanguage,
-    normalizeTheme,
     normalizeEpgOffsetMinutes,
     normalizeDashboardRailsSettings,
+    normalizeBarOrder,
 } from '@iptvnator/shared/interfaces';
 
 import {
     DEFAULT_SETTINGS,
+    dropRetiredSettings,
     normalizePreferredTrackLanguages,
     normalizeSettingsPatch,
     notifyTmdbKeyChange,
@@ -47,25 +48,26 @@ import { SettingsSaveRuns } from './settings-save-runs';
 
 export type { SettingsStorageFailure } from './settings-store.defaults';
 
-/** This PC's own paths: a backup from another PC never sets them here. */
-const LOCAL_ONLY_SETTINGS = [
-    'mpvPlayerPath',
-    'vlcPlayerPath',
-    'downloadFolder',
-] as const;
+/**
+ * This PC's own paths: a backup from another PC never sets them here. The
+ * MPV/VLC paths left with those players (3R-LECTEURS-P18F-2-3).
+ */
+const LOCAL_ONLY_SETTINGS = ['downloadFolder'] as const;
 
 /**
  * 3R-FIREBASE-TOUT-PETIT (Hugo, 2 Dec 2026 at 21:43: « en commençant par les
  * réglages »): each saved version handed to the backup, which keeps it in
- * the base (Electron only); never waited for, never fails a save.
+ * the base (Electron only); never fails a save. At the window's start (C426
+ * B), what it must take back: the shared settings changed on the other PC.
  */
-function keepForBackup(settings: Settings): void {
+function keepForBackup(settings: Settings, atStart?: boolean) {
     try {
-        void window.electron
-            ?.firebaseBackupMirrorSettings?.(settings)
+        return window.electron
+            ?.firebaseBackupMirrorSettings?.(settings, atStart)
             ?.catch(() => undefined);
     } catch {
         // No bridge (the web build, the tests): nothing to keep.
+        return undefined;
     }
 }
 
@@ -143,6 +145,10 @@ export const SettingsStore = signalStore(
                         // player (MPV, VLC too) at every load, the C316 b
                         // mark set or not.
                         const movePlayer = retireRemovedPlayer(storedSettings);
+                        // C514 A: a retired setting saved before is dropped
+                        // (patchState ignores it anyway, but warns about it
+                        // in development at every start).
+                        dropRetiredSettings(storedSettings);
                         patchState(store, {
                             ...DEFAULT_SETTINGS,
                             ...storedSettings,
@@ -152,7 +158,6 @@ export const SettingsStore = signalStore(
                             language: normalizeAppLanguage(
                                 storedSettings.language
                             ),
-                            theme: normalizeTheme(storedSettings.theme),
                             epgOffsetMinutes: normalizeEpgOffsetMinutes(
                                 storedSettings.epgOffsetMinutes
                             ),
@@ -161,10 +166,15 @@ export const SettingsStore = signalStore(
                             dashboardRails: normalizeDashboardRailsSettings(
                                 storedSettings.dashboardRails
                             ),
+                            barOrder: normalizeBarOrder(
+                                storedSettings.barOrder
+                            ),
                         });
                         hasOwnSettings = true;
                         savedLanguage = store.language();
-                        keepForBackup(this.getSettings());
+                        void keepForBackup(this.getSettings(), true)?.then(
+                            (taken) => (taken ? this.takeShared(taken) : false)
+                        );
                         movedPlayer = movePlayer;
                         if (!movePlayer && !moveSettled) settlePlayerMove();
                     } else {
@@ -204,7 +214,6 @@ export const SettingsStore = signalStore(
                         if (!movedPlayer) return;
                         await this.updateSettings({
                             player: VideoPlayer.Html5Player,
-                            openStreamOnDoubleClick: false,
                         });
                         settlePlayerMove();
                     })
@@ -235,7 +244,7 @@ export const SettingsStore = signalStore(
                     epgUrl: previousEpgUrls,
                     epgEnabled: previousEpgEnabled,
                 });
-                let baseEpgUrlsChanged = false;
+                let baseEpgUrlsChanged: boolean;
                 // Once no language save is running, the store's language is the base's
                 // (the one the app opened in while nothing was read from or written to
                 // the base): the screen switches only after a save, while TMDB, the age
@@ -282,7 +291,7 @@ export const SettingsStore = signalStore(
                     // the EPG, the TMDB switch), never what another save
                     // is still writing; the TMDB key is the one the base
                     // kept (apiKey, above).
-                    keepForBackup({
+                    void keepForBackup({
                         ...completeSettings,
                         tmdb: { ...completeSettings.tmdb, apiKey },
                     });
@@ -350,25 +359,6 @@ export const SettingsStore = signalStore(
                     this.applySavedTmdbKey(typeof key === 'string' ? key : '');
             },
 
-            async saveTransferredTmdbKey(
-                apiKey: string,
-                expectedKey: string,
-                isCurrent: () => boolean
-            ): Promise<boolean> {
-                const { writeTransferredTmdbKey } =
-                    await import('./settings-storage');
-                const saved = await writeTransferredTmdbKey(
-                    storage,
-                    apiKey,
-                    expectedKey,
-                    isCurrent
-                );
-                if (saved) this.applySavedTmdbKey(apiKey);
-                else if (isCurrent())
-                    await this.refreshSavedTmdbKey().catch(() => undefined);
-                return saved;
-            },
-
             getSettings() {
                 return snapshotSettings(getState(store));
             },
@@ -382,8 +372,9 @@ export const SettingsStore = signalStore(
              */
             async applyRestoredSettings(restored: unknown): Promise<boolean> {
                 await this.loadSettings();
+                // C426 B: this PC's own stay, but those both PCs share.
+                if (hasOwnSettings) return this.takeShared(restored);
                 if (
-                    hasOwnSettings ||
                     typeof restored !== 'object' ||
                     restored === null ||
                     Array.isArray(restored)
@@ -392,15 +383,25 @@ export const SettingsStore = signalStore(
                 }
                 const patch: Record<string, unknown> = { ...restored };
                 for (const name of LOCAL_ONLY_SETTINGS) delete patch[name];
-                if (Object.keys(patch).length === 0) return false;
                 // C316 b, C318 c, 3R-LECTEURS-HTML5-SEUL-F5: a backup's
-                // removed player comes back as HTML5, the double-click off.
+                // removed player comes back as HTML5; C514 A: its retired
+                // settings stay behind, and nothing left, nothing written.
                 retireRemovedPlayer(patch);
+                dropRetiredSettings(patch);
+                if (Object.keys(patch).length === 0) return false;
                 await this.updateSettings(patch as Partial<Settings>);
                 await window.electron
                     ?.updateSettings?.(this.getSettings())
                     ?.catch(() => undefined);
                 return true;
+            },
+
+            /** C426 B: the shared settings read back, taken (`settings-shared.ts`). */
+            takeShared(restored: unknown): Promise<boolean> {
+                return this.loadSettings()
+                    .then(() => import('./settings-shared'))
+                    .then((m) => m.takeSharedSettings(this, restored))
+                    .catch(() => false);
             },
 
             /** Those the base kept, asked once by a PC with none of its own. */
@@ -415,12 +416,6 @@ export const SettingsStore = signalStore(
                 return this.applyRestoredSettings(restored).catch(() => false);
             },
 
-            getDownloadFolder() {
-                return (
-                    store.downloadFolder?.() ?? DEFAULT_SETTINGS.downloadFolder
-                );
-            },
-
             getTrustOptions(): ElectronBridgeTrustOptions {
                 const settings = this.getSettings();
                 return {
@@ -429,15 +424,6 @@ export const SettingsStore = signalStore(
                     trustedInsecureTlsHosts:
                         settings.trustedInsecureTlsHosts ?? [],
                 };
-            },
-
-            getPlayer() {
-                return store.player();
-            },
-
-            /** The in-app player: since C318 c, the HTML5 one only. */
-            isEmbeddedPlayer() {
-                return store.player() === VideoPlayer.Html5Player;
             },
         };
     }),

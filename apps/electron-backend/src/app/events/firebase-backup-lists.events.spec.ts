@@ -80,10 +80,7 @@ describe('firebase-backup-lists.events', () => {
     it('hands what the window gives to the base, and answers nothing', async () => {
         load().registerFirebaseBackupListsEvents();
         mockKeep.mockResolvedValue(2);
-        const lists = {
-            muted: { 'aurora-muted-titles-1-vod': '[3]' },
-            homeHidden: '["a"]',
-        };
+        const lists = { homeHidden: '["a"]' };
         await expect(
             invoke(FIREBASE_BACKUP_KEEP_LISTS, lists)
         ).resolves.toBeUndefined();
@@ -115,7 +112,7 @@ describe('firebase-backup-lists.events', () => {
             const [deps] = mockKeep.mock.calls[0] as [Deps];
             deps.log(
                 'the lists were not kept',
-                Object.assign(new Error('aurora-muted-titles-1-vod [3]'), {
+                Object.assign(new Error('aurora:dashboard-hidden [3]'), {
                     code: 'SQLITE_BUSY',
                 })
             );
@@ -125,7 +122,7 @@ describe('firebase-backup-lists.events', () => {
                 'SQLITE_BUSY'
             );
             expect(JSON.stringify(warn.mock.calls)).not.toContain(
-                'aurora-muted-titles'
+                'aurora:dashboard-hidden'
             );
         } finally {
             warn.mockRestore();

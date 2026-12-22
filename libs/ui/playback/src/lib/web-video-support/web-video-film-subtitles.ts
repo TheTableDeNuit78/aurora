@@ -9,7 +9,11 @@ import {
     playingSoundLanguage,
     preferredFilmSubtitle,
 } from './web-video-film-subtitles.auto';
-import { languageName, languageTag } from './web-video-native-audio-tracks';
+import {
+    elementLocale,
+    filmSubtitleLabel,
+    filmSubtitleLanguage,
+} from './web-video-film-subtitle-label';
 
 /**
  * The subtitles inside a film the main process relays.
@@ -74,9 +78,24 @@ export function isRetiredFilmSubtitleTrack(track: TextTrack): boolean {
     return retiredTracks.has(track);
 }
 
-/** Titles that name no track: a muxer's handler, a numbered placeholder. */
-const GENERIC_TITLE =
-    /handler?$|^(?:subtitles?|subs?|captions?|track|piste|sous-titres?)(?: ?(?:track|piste))? ?\d*$/i;
+/**
+ * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the track ⚙ chose before its relay, shown
+ * at the relay's first list — the subtitle menu takes it as its choice, as if
+ * touched there (an « off » kept from before would hide it again).
+ */
+const chosenTracks = new WeakMap<HTMLVideoElement, TextTrack>();
+
+/** The film track ⚙ chose before its relay, until the menu takes it. */
+export function chosenFilmSubtitleTrack(
+    video: HTMLVideoElement
+): TextTrack | null {
+    return chosenTracks.get(video) ?? null;
+}
+
+/** The menu took it, or another choice came: forgotten. */
+export function forgetChosenFilmSubtitleTrack(video: HTMLVideoElement): void {
+    chosenTracks.delete(video);
+}
 
 interface FilmTrackLines {
     readonly track: TextTrack;
@@ -117,8 +136,18 @@ export class WebVideoFilmSubtitles {
     private filmChosen = false;
     /** This film's tracks that showed when its last relay stopped. */
     private shownAtStop = new Set<TextTrack>();
+    /** The film index ⚙ chose before the relay listed (want). */
+    private wanted: number | null = null;
 
     constructor(private readonly config: WebVideoFilmSubtitlesConfig) {}
+
+    /**
+     * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the next relay's first list shows this
+     * film track (`index`, `-map 0:s:N`); null forgets it (a refused relay).
+     */
+    want(index: number | null): void {
+        this.wanted = index;
+    }
 
     /** A relay took a film that started at `offsetSeconds`: reads its lines. */
     start(token: string, offsetSeconds: number, read: FilmSubtitlesRead): void {
@@ -200,6 +229,8 @@ export class WebVideoFilmSubtitles {
         if (filmEnds) {
             this.filmChosen = false;
             this.shownAtStop = new Set();
+            this.wanted = null;
+            chosenTracks.delete(this.config.video);
         }
         if (!session) return;
         if (session.timer !== null) clearTimeout(session.timer);
@@ -300,14 +331,8 @@ export class WebVideoFilmSubtitles {
             if (!described || !Number.isInteger(described.index)) continue;
             if (listed.has(described.index)) continue;
             listed.add(described.index);
-            const raw = textOf(described.language).trim();
-            const language = languageTag(raw);
-            const label = filmTrackLabel(
-                raw,
-                textOf(described.title).trim(),
-                language,
-                locale
-            );
+            const language = filmSubtitleLanguage(described);
+            const label = filmSubtitleLabel(described, locale);
             const track = this.takeTrack(label, language);
             if (!track) continue;
             const entry: FilmTrackLines = { track, placed: [] };
@@ -321,7 +346,7 @@ export class WebVideoFilmSubtitles {
             if (!listed.has(index)) session.lines.delete(index);
         });
         if (!firstListing) return;
-        this.showAgain(session);
+        if (!this.showWanted(session)) this.showAgain(session);
         // Once per film, by the setting as it is at the film's first list.
         if (!this.filmChosen) {
             session.choosing = this.config.showCaptions?.() === true;
@@ -331,6 +356,23 @@ export class WebVideoFilmSubtitles {
         this.choose(session);
         // An empty list adds no track: no `addtrack` tells the menu.
         this.config.onListed?.();
+    }
+
+    /**
+     * 3R-TEL-SOUS-TITRES-EMBLEE-F5: the line ⚙ chose before the relay (its
+     * film index) shows at the first list — over what showed before, and
+     * instead of the setting's choice. False: none wanted, or not listed.
+     */
+    private showWanted(session: FilmSession): boolean {
+        const wanted = this.wanted;
+        this.wanted = null;
+        const entry = wanted === null ? undefined : session.tracks.get(wanted);
+        if (!entry) return false;
+        this.filmChosen = true;
+        // Before it shows: the mode's `change` makes the menu read it.
+        chosenTracks.set(this.config.video, entry.track);
+        this.show(entry.track);
+        return true;
     }
 
     /** The same film's relay again: what showed at its stop shows again. */
@@ -449,21 +491,9 @@ export class WebVideoFilmSubtitles {
         entry.placed = [];
     }
 
-    /** The app keeps `<html lang>` on its interface language. */
     private readLocale(): string {
-        try {
-            return (
-                this.config.video.ownerDocument.documentElement.lang.trim() ||
-                'en'
-            );
-        } catch {
-            return 'en';
-        }
+        return elementLocale(this.config.video);
     }
-}
-
-function textOf(value: unknown): string {
-    return typeof value === 'string' ? value : '';
 }
 
 function isUsableLine(
@@ -477,46 +507,4 @@ function isUsableLine(
         line.endSeconds > line.startSeconds &&
         typeof line.text === 'string'
     );
-}
-
-/**
- * The menu line of a film track, by the audio menu's rule: its language in
- * the interface's words (« Français »), with its own title when that says
- * more (« Anglais · SDH »).
- */
-function filmTrackLabel(
-    raw: string,
-    title: string,
-    tag: string,
-    locale: string
-): string {
-    const name = tag ? languageName(tag, locale) : '';
-    const own = ownTitle(title, raw, tag, locale);
-    if (name && own) {
-        return own.toLowerCase().includes(name.toLowerCase())
-            ? own
-            : `${name} · ${own}`;
-    }
-    return name || own || (tag ? raw : '');
-}
-
-/** The track's title, unless it is generic or only names its language. */
-function ownTitle(
-    title: string,
-    raw: string,
-    tag: string,
-    locale: string
-): string {
-    if (!title || GENERIC_TITLE.test(title)) return '';
-    if (!tag) return title;
-    const lower = title.toLowerCase();
-    const base = tag.split('-')[0] ?? '';
-    const namesLanguage =
-        lower === raw.toLowerCase() ||
-        lower === tag.toLowerCase() ||
-        lower === base ||
-        [locale, 'en', base].some(
-            (names) => languageName(tag, names).toLowerCase() === lower
-        );
-    return namesLanguage ? '' : title;
 }

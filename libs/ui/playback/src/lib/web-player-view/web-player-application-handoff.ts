@@ -17,7 +17,6 @@ interface WebPlayerApplicationOwnership {
 }
 
 export class WebPlayerApplicationHandoffCoordinator {
-    private headerScopeStreamUrl: string | null = null;
     private activeOwnership: WebPlayerApplicationOwnership | null = null;
 
     constructor(
@@ -33,8 +32,7 @@ export class WebPlayerApplicationHandoffCoordinator {
         accept: (handoff: WebPlayerApplicationHandoff) => void
     ): void {
         this.activeOwnership = Object.freeze({ binding, token });
-        const headerSync = this.streamHeaders.apply(playback);
-        this.headerScopeStreamUrl = playback.streamUrl;
+        const headerSync = this.streamHeaders.apply(playback, this);
         const acceptSource = (): void => {
             accept({ channel: createWebPlayerChannel(playback) });
         };
@@ -85,14 +83,9 @@ export class WebPlayerApplicationHandoffCoordinator {
         return this.owns(binding, token) && currentToken() === token;
     }
 
-    release(): void {
-        this.invalidate();
-        this.streamHeaders.clear(this.headerScopeStreamUrl);
-        this.headerScopeStreamUrl = null;
-    }
-
     destroy(): void {
         this.recoverySession.endPlayback();
-        this.release();
+        this.invalidate();
+        this.streamHeaders.clear(this);
     }
 }

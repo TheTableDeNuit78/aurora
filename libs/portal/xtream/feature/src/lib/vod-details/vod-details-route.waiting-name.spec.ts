@@ -263,19 +263,27 @@ describe('VodDetailsRouteComponent — the waiting head named from its row (3B-F
             expect(skeleton()).not.toBeNull();
         });
 
-        it("says the failure, not the row's head, once the detail failed", async () => {
+        it("keeps the row's head and says the failure under it once the detail failed (C487 C)", async () => {
+            // 3R-FICHE-HORS-LIGNE-F5 (Hugo, 10 Dec 2026 at 20:54: « impossible
+            // de charger cette fiche. C'est quand je n'ai pas de connexion »).
             fixture.detectChanges();
             await settle(() => headName() !== null);
             expect(headName()).toBe('The Odyssey (TELESYNC)');
+            const reads = lookup.mock.calls.length;
 
             stubs.detailsError.set('HTTP Error: Not Found');
             fixture.detectChanges();
 
+            expect(host().querySelector('.error-title')).toBeNull();
+            expect(headName()).toBe('The Odyssey (TELESYNC)');
+            expect(selection().catalogPreview()).not.toBeNull();
             expect(
-                host().querySelector('.error-title')?.textContent?.trim()
+                host()
+                    .querySelector('[data-testid="vod-detail-failure-text"]')
+                    ?.textContent?.trim()
             ).toBe('PORTALS.DETAIL.LOAD_FAILED');
-            expect(headName()).toBeNull();
-            expect(selection().catalogPreview()).toBeNull();
+            // The same row, read once.
+            expect(lookup.mock.calls.length).toBe(reads);
         });
 
         it('leaves nothing behind when the sheet closes during the wait', async () => {

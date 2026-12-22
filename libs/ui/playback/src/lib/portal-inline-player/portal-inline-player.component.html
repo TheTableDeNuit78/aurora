@@ -2,7 +2,12 @@
     <section
         class="player-shell"
         [class.player-shell--phone]="phone.active()"
+        [class.player-shell--phone-diagnostic]="
+            phone.chrome().diagnostic && !miniLink.mini()
+        "
         [class.player-shell--locked]="lock.locked()"
+        [class.player-shell--lifted]="miniLink.lifted()"
+        [class.player-shell--moving]="miniLink.moving()"
         [attr.aria-label]="'PORTALS.INLINE_PLAYER' | translate"
         (mousemove)="onViewportActivity()"
         (mouseenter)="onViewportActivity()"
@@ -51,16 +56,13 @@
             <!-- The phone (T-TEL-LECTEUR, lecteur.html:347-353): ‹ makes the
                  player small (T-TEL-MINI-LECTEUR: the mini, over the app),
                  the title, then the PC header's other buttons and the lock,
-                 left of the controls' ⓘ. The row fades with the controls
+                 left of the controls' corner. The row fades with them
                  (inline-player-phone.ts). The mini shows the picture alone;
                  so does the locked screen (3R-TEL-LECTEUR-VERROU). -->
             <div
                 class="player-shell__phone-top"
                 [class.player-shell__phone-top--hidden]="
                     !phone.chrome().visible
-                "
-                [class.player-shell__phone-top--stats-open]="
-                    phone.chrome().statsOpen
                 "
                 [style.--controls-corner-buttons]="phone.chrome().cornerButtons"
             >
@@ -85,7 +87,7 @@
                 </div>
                 <div class="player-shell__phone-corner">
                     <ng-container [ngTemplateOutlet]="playerActions" />
-                    <!-- Last: right beside ⓘ (lecteur.html:366-369). In
+                    <!-- Last, at the corner's end (lecteur.html:366-369). In
                          fullscreen it is in the fullscreen element. -->
                     @if (lock.available() && !fullscreen.host()) {
                         <ng-container [ngTemplateOutlet]="lockButton" />
@@ -113,22 +115,20 @@
                 [upNext]="playerUpNext()"
                 [playback]="playback()"
                 [volume]="volume()"
-                [playerOverride]="playerOverride()"
                 [startTime]="startTime()"
                 [seriesNavigation]="seriesNavigation()"
                 [alternativeSources]="alternativeSources()"
+                [providerSilent]="providerSilent()"
                 (alternativeSourceRequested)="
                     alternativeSourceRequested.emit($event)
                 "
                 (sourceCheckRequested)="sourceCheckRequested.emit($event)"
                 (playbackFailed)="playbackFailed.emit($event)"
+                (playbackStarted)="playbackStarted.emit($event)"
                 (timeUpdate)="onTimeUpdate($event)"
                 (playbackEnded)="onPlaybackEnded()"
                 (previousEpisodeRequested)="onPreviousEpisodeRequested()"
                 (nextEpisodeRequested)="onNextEpisodeRequested()"
-                (externalFallbackRequested)="
-                    onExternalFallbackRequested($event)
-                "
             />
             @if (upNextRailVisible()) {
                 <app-up-next-rail
@@ -141,10 +141,23 @@
         @if (lock.locked() && !fullscreen.host()) {
             <ng-container [ngTemplateOutlet]="lockLayer" />
         }
-        @if (miniLink.mini()) {
+        @if (miniLink.desktopMini()) {
+            <!-- 4b-1: the PC's mini (mini.html, frame 1); under its title,
+                 the episode, or the film's year. -->
+            <app-inline-player-mini-desktop
+                [paused]="miniLink.paused()"
+                [progress]="miniLink.progress()"
+                [time]="miniLink.time()"
+                [title]="heading().title"
+                [line]="heading().episodeText || year() || null"
+                [live]="!!playback()?.isLive"
+                [showProgress]="!playback()?.isLive"
+            />
+        } @else if (miniLink.mini()) {
             <app-inline-player-mini
                 [paused]="miniLink.paused()"
                 [progress]="miniLink.progress()"
+                [failed]="phone.chrome().diagnostic"
             />
         }
     </section>
@@ -162,7 +175,6 @@
             [matchKind]="sourcesMatchKind()"
             [resumeLabel]="sourcesResumeLabel()"
             [autoFailoverEnabled]="sourcesAutoFailoverEnabled()"
-            [autoFailoverSupported]="sourcesAutoFailoverSupported()"
             [playbackLive]="sourcesPlaybackLive()"
             (playRequested)="alternativeSourceRequested.emit($event)"
             (pinRequested)="sourcePinRequested.emit($event)"

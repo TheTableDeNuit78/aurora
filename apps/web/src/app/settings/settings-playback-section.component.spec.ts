@@ -3,6 +3,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
+import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 
 const WEB_PLAYER_SHARED_CONTROLS_LABEL =
@@ -45,11 +46,10 @@ describe('SettingsPlaybackSectionComponent', () => {
     // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
     // seul, par défaut, et supprime les autres »): the player choice and
     // every MPV/VLC row leave the Player card; the shared controls stay.
+    // The MPV/VLC settings left the form too (3R-LECTEURS-P18F-2-3).
     it('offers no player choice nor MPV/VLC row, and keeps the shared controls', () => {
         const form = createForm();
-        form.controls['mpvPlayerPath'].setValue('C:\\Players\\mpv.exe');
         fixture.componentRef.setInput('form', form);
-        fixture.componentRef.setInput('isDesktop', true);
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
 
@@ -69,9 +69,8 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(
             host.querySelector('[data-setting-id="web-player-shared-controls"]')
         ).not.toBeNull();
-        // The hidden MPV/VLC values stay as saved: nothing lost, nothing staged.
+        // The hidden player value stays as saved: nothing staged.
         expect(form.getRawValue().player).toBe(VideoPlayer.Html5Player);
-        expect(form.getRawValue().mpvPlayerPath).toBe('C:\\Players\\mpv.exe');
         expect(form.dirty).toBe(false);
     });
 
@@ -90,17 +89,13 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(option?.textContent).toContain('auto');
     });
 
-    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
-        'shows shared web controls for %s',
-        (player) => {
-            fixture.componentRef.setInput('form', createForm(player));
-            fixture.detectChanges();
+    it('shows shared web controls', () => {
+        fixture.detectChanges();
 
-            expect(
-                queryByTestId('web-player-shared-controls-setting')
-            ).not.toBeNull();
-        }
-    );
+        expect(
+            queryByTestId('web-player-shared-controls-setting')
+        ).not.toBeNull();
+    });
 
     it('binds the shared web controls switch to the settings form', () => {
         const form = createForm();
@@ -170,31 +165,22 @@ describe('SettingsPlaybackSectionComponent', () => {
 
     // C318 c (Hugo: the HTML5 player is the only built-in player): the
     // embedded MPV left the app, so no build offers its engine settings.
-    it.each([VideoPlayer.Html5Player, VideoPlayer.MPV, VideoPlayer.VLC])(
-        'offers no embedded MPV setting with %s, even in desktop builds',
-        (player) => {
-            fixture.componentRef.setInput('form', createForm(player));
-            fixture.componentRef.setInput('isDesktop', true);
-            fixture.detectChanges();
-
-            expect(
-                fixture.nativeElement.querySelector(
-                    '[data-test-id^="embedded-mpv"]'
-                )
-            ).toBeNull();
-        }
-    );
-
-    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-    // supprimer »): the recordings left Aurora, so no build offers a folder
-    // for them; the desktop card keeps its external playback bar.
-    it('offers no recording folder, even in desktop builds', () => {
-        fixture.componentRef.setInput('isDesktop', true);
+    it('offers no embedded MPV setting', () => {
         fixture.detectChanges();
 
         expect(
-            queryByTestId('show-external-playback-bar-toggle')
-        ).not.toBeNull();
+            fixture.nativeElement.querySelector(
+                '[data-test-id^="embedded-mpv"]'
+            )
+        ).toBeNull();
+    });
+
+    // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+    // supprimer »): the recordings left Aurora, so no build offers a folder
+    // for them.
+    it('offers no recording folder', () => {
+        fixture.detectChanges();
+
         expect(queryByTestId('recording-folder-setting')).toBeNull();
         expect(
             fixture.nativeElement.querySelector(
@@ -206,19 +192,72 @@ describe('SettingsPlaybackSectionComponent', () => {
         );
     });
 
-    it.each([VideoPlayer.Html5Player, VideoPlayer.Html5Player])(
-        'offers the fullscreen channel panel toggle for web player %s with shared controls',
-        (player) => {
-            const form = createForm(player);
-            form.get('webPlayerSharedControls')?.setValue(true);
-            fixture.componentRef.setInput('form', form);
-            fixture.detectChanges();
+    // 3R-LECTEURS-P18F-2-3 (MPV and VLC leave the app): the « now playing
+    // footer » switch only showed the MPV/VLC status bar at the bottom of the
+    // workspace, and was the Desktop card's only row: both are gone.
+    it('offers no now-playing footer switch nor Desktop card', () => {
+        fixture.detectChanges();
 
-            expect(
-                queryByTestId('fullscreen-channel-panel-setting')
-            ).not.toBeNull();
+        expect(queryByTestId('show-external-playback-bar-toggle')).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-setting-id="show-external-playback-bar"]'
+            )
+        ).toBeNull();
+        expect(fixture.nativeElement.textContent).not.toContain(
+            'SETTINGS.CARD_DESKTOP'
+        );
+    });
+
+    it('offers the fullscreen channel panel toggle with shared controls', () => {
+        const form = createForm();
+        form.get('webPlayerSharedControls')?.setValue(true);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
+
+        expect(
+            queryByTestId('fullscreen-channel-panel-setting')
+        ).not.toBeNull();
+    });
+
+    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse nor C key.
+    it('says how the fullscreen list opens: the mouse on the PC, the finger on a phone', () => {
+        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+        const said = (phone: boolean) => {
+            Object.defineProperty(globalThis, 'matchMedia', {
+                configurable: true,
+                value: (query: string) => ({
+                    matches: phone && query === TOUCH_PHONE_MEDIA,
+                    addEventListener: jest.fn(),
+                    removeEventListener: jest.fn(),
+                }),
+            });
+            const form = createForm();
+            form.get('webPlayerSharedControls')?.setValue(true);
+            const own = TestBed.createComponent(
+                SettingsPlaybackSectionComponent
+            );
+            own.componentRef.setInput('form', form);
+            own.componentRef.setInput('streamFormatEnum', StreamFormat);
+            own.detectChanges();
+            const text = (own.nativeElement as HTMLElement)
+                .querySelector('[data-setting-id="fullscreen-channel-panel"] p')
+                ?.textContent?.trim();
+            own.destroy();
+            return text;
+        };
+        try {
+            expect(said(true)).toBe(
+                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE'
+            );
+            expect(said(false)).toBe(
+                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
+            );
+        } finally {
+            if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
+            else delete (globalThis as Partial<typeof globalThis>).matchMedia;
         }
-    );
+    });
 
     it('hides the fullscreen channel panel toggle for a web player on the legacy vendor chrome', () => {
         // The vendor chrome fullscreens the engine's own element, outside
@@ -237,7 +276,6 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
-        playerAmbientMode: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         playerUpNextRail: new FormControl(true),
@@ -245,14 +283,6 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         playerUpNextCard: new FormControl(true),
         fullscreenChannelPanel: new FormControl(true),
         streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
-        openStreamOnDoubleClick: new FormControl(false),
-        showExternalPlaybackBar: new FormControl(true),
-        mpvPlayerPath: new FormControl(''),
-        mpvPlayerArguments: new FormControl(''),
-        mpvReuseInstance: new FormControl(false),
-        vlcPlayerPath: new FormControl(''),
-        vlcPlayerArguments: new FormControl(''),
-        vlcReuseInstance: new FormControl(false),
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),

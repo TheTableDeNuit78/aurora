@@ -44,7 +44,8 @@ type Part = 'iv' | 'tag' | 'data';
 
 /** `sealed` with one bit flipped in byte `at` of `part` (< 0: from the end). */
 function flipByte(sealed: SealedValue, part: Part, at: number): SealedValue {
-    const bytes = Buffer.from(sealed[part], 'base64');
+    // A small value: its `data` is one string, never parts.
+    const bytes = Buffer.from(sealed[part] as string, 'base64');
     const index = at < 0 ? bytes.length + at : at;
     bytes[index] ^= 0x01;
     const copy: { -readonly [K in keyof SealedValue]: SealedValue[K] } = {
@@ -126,7 +127,8 @@ describe('seal and openSealed', () => {
         expect(sealed.v).toBe(1);
         expect(Buffer.from(sealed.iv, 'base64')).toHaveLength(12);
         expect(Buffer.from(sealed.tag, 'base64')).toHaveLength(16);
-        const data = Buffer.from(sealed.data, 'base64');
+        expect(typeof sealed.data).toBe('string');
+        const data = Buffer.from(sealed.data as string, 'base64');
         const stored = JSON.stringify(sealed);
         for (const secret of [ACCOUNT.username, 'p@ss', 'provider.example']) {
             expect(data.includes(secret)).toBe(false);

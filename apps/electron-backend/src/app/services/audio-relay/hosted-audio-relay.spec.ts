@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type {
+    AudioRelayFilmTracks,
     AudioRelayOpenPayload,
     AudioRelayOpenResult,
 } from '@iptvnator/shared/interfaces';
@@ -31,10 +32,22 @@ function setUp(
     };
     const server = relay as unknown as AudioRelayServer;
     const openMock = jest.fn(open);
+    const list = jest.fn<
+        Promise<AudioRelayFilmTracks | null>,
+        [AudioRelayOpenPayload, AudioRelayServer]
+    >(() =>
+        Promise.resolve({
+            audioTracks: [
+                { index: 0, language: 'fre', title: 'VFF' },
+                { index: 1, language: 'eng', title: '' },
+            ],
+        })
+    );
     return {
         relay,
         open: openMock,
-        hosted: new HostedAudioRelay({ relay: server, open: openMock }),
+        list,
+        hosted: new HostedAudioRelay({ relay: server, open: openMock, list }),
     };
 }
 
@@ -178,6 +191,70 @@ describe('HostedAudioRelay (C329 a, the phone asks the PC)', () => {
             kind: 'open',
             result: { ok: false, reason: 'unavailable' },
         });
+    });
+
+    it("lists a film's sound tracks with the PC's checks, opening no relay (C416 A)", async () => {
+        const { hosted, list, open, relay } = setUp();
+
+        await expect(
+            hosted.answer({
+                id: 11,
+                kind: 'tracks',
+                payload: {
+                    url: 'http://provider.example/movie/u/p/4.mkv',
+                    userAgent: 'VLC/3.0',
+                    referer: 'http://provider.example/',
+                    origin: 'http://provider.example',
+                },
+            })
+        ).resolves.toEqual({
+            id: 11,
+            kind: 'tracks',
+            tracks: {
+                audioTracks: [
+                    { index: 0, language: 'fre', title: 'VFF' },
+                    { index: 1, language: 'eng', title: '' },
+                ],
+            },
+        });
+        expect(list).toHaveBeenCalledWith(
+            {
+                url: 'http://provider.example/movie/u/p/4.mkv',
+                userAgent: 'VLC/3.0',
+                referer: 'http://provider.example/',
+                origin: 'http://provider.example',
+            },
+            relay
+        );
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it('answers no tracks when the listing throws: the menu keeps its one line', async () => {
+        const { hosted, list } = setUp();
+        list.mockRejectedValueOnce(new Error('dns'));
+
+        await expect(
+            hosted.answer({
+                id: 12,
+                kind: 'tracks',
+                payload: { url: 'http://provider.example/movie/u/p/4.mkv' },
+            })
+        ).resolves.toEqual({ id: 12, kind: 'tracks', tracks: null });
+    });
+
+    it('answers nothing to a track listing without an address', async () => {
+        const { hosted, list } = setUp();
+
+        await expect(
+            hosted.answer({ id: 13, kind: 'tracks', payload: { url: 3 } })
+        ).resolves.toBeNull();
+        await expect(
+            hosted.answer({ id: 14, kind: 'tracks' })
+        ).resolves.toBeNull();
+        await expect(
+            hosted.answer({ id: 15, kind: 'tracks', payload: null })
+        ).resolves.toBeNull();
+        expect(list).not.toHaveBeenCalled();
     });
 
     it("closes only the phone's own token, never a PC page's", async () => {

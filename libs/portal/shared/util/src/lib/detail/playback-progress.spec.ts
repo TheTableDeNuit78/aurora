@@ -5,29 +5,6 @@ import {
     playbackProgressPercent,
 } from './playback-progress';
 
-import { inlineProgressPosition } from './playback-progress';
-
-describe('inlineProgressPosition', () => {
-    it('writes floored seconds onto the content identity', () => {
-        expect(
-            inlineProgressPosition(
-                {
-                    playlistId: 'p1',
-                    contentXtreamId: 7,
-                    contentType: 'episode',
-                },
-                { currentTime: 61.9, duration: 1800.2 }
-            )
-        ).toEqual({
-            playlistId: 'p1',
-            contentXtreamId: 7,
-            contentType: 'episode',
-            positionSeconds: 61,
-            durationSeconds: 1800,
-        });
-    });
-});
-
 describe('playbackProgressPercent', () => {
     it('floors the watched share to an integer percent', () => {
         expect(

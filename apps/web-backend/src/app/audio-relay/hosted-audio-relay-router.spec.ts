@@ -61,7 +61,9 @@ async function fakeRelay() {
     };
 }
 
-function fakeLink(answer: (ask: AudioRelayAsk) => HostedAudioRelayAnswer | null) {
+function fakeLink(
+    answer: (ask: AudioRelayAsk) => HostedAudioRelayAnswer | null
+) {
     const asks: AudioRelayAsk[] = [];
     const link: AudioRelayLink = {
         ask: jest.fn(async (ask: AudioRelayAsk) => {
@@ -171,6 +173,30 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
         ]);
     });
 
+    it("C416 A: passes the panel's referer and origin to the PC as the phone gives them", async () => {
+        const { asks, open } = await started(() =>
+            opened({ ok: false, reason: 'no-audio' })
+        );
+
+        await open({
+            url: FILM,
+            referer: 'http://provider.example/',
+            origin: 'http://provider.example',
+        });
+
+        expect(asks).toEqual([
+            {
+                kind: 'open',
+                payload: {
+                    url: FILM,
+                    userAgent: null,
+                    referer: 'http://provider.example/',
+                    origin: 'http://provider.example',
+                },
+            },
+        ]);
+    });
+
     it('3R-RELAIS-IMAGE-TELEPHONE: passes convertVideo to the PC only when it is exactly true', async () => {
         const { asks, open } = await started(() =>
             opened({ ok: false, reason: 'no-audio' })
@@ -250,17 +276,20 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
     it.each([
         ['no PC (a server it did not start)', { link: false as const }],
         ['no answer in time', {}],
-    ])('says unavailable with %s: the phone plays the file as it is', async (_label, options) => {
-        const { open } = await started(() => null, options);
+    ])(
+        'says unavailable with %s: the phone plays the file as it is',
+        async (_label, options) => {
+            const { open } = await started(() => null, options);
 
-        const response = await open();
+            const response = await open();
 
-        expect(response.status).toBe(503);
-        expect(await response.json()).toEqual({
-            ok: false,
-            reason: 'unavailable',
-        });
-    });
+            expect(response.status).toBe(503);
+            expect(await response.json()).toEqual({
+                ok: false,
+                reason: 'unavailable',
+            });
+        }
+    );
 
     it("passes the PC's refusal on as it is", async () => {
         const { open } = await started(() =>
@@ -270,7 +299,10 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
         const response = await open();
 
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual({ ok: false, reason: 'no-audio' });
+        expect(await response.json()).toEqual({
+            ok: false,
+            reason: 'no-audio',
+        });
     });
 
     it.each([
@@ -320,6 +352,161 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
             { method: 'HEAD', url: `/audio-relay/${TOKEN}` },
         ]);
     });
+
+    it('C416 A: passes the sound track the phone chose, only when it is digits', async () => {
+        let relayUrl = '';
+        const { open, origin, relay } = await started(() =>
+            opened({ ok: true, token: TOKEN, url: relayUrl })
+        );
+        relayUrl = relay.url(TOKEN);
+        await open();
+        const stream = `${origin}/api/v1/aurora/audio-relay/stream/${TOKEN}`;
+
+        await (await fetch(`${stream}?start=40&audio=1`)).text();
+        await (await fetch(`${stream}?audio=12`)).text();
+        for (const audio of ['-1', '1.5', '100', 'en', '0:a'])
+            await (await fetch(`${stream}?audio=${audio}`)).text();
+
+        expect(relay.asked.map((asked) => asked.url)).toEqual([
+            `/audio-relay/${TOKEN}?start=40&audio=1`,
+            `/audio-relay/${TOKEN}?audio=12`,
+            `/audio-relay/${TOKEN}`,
+            `/audio-relay/${TOKEN}`,
+            `/audio-relay/${TOKEN}`,
+            `/audio-relay/${TOKEN}`,
+            `/audio-relay/${TOKEN}`,
+        ]);
+    });
+
+    it("C416 A: gives the phone the film's sounds the PC named at the opening", async () => {
+        let relayUrl = '';
+        const sounds = [
+            { index: 0, language: 'fre', title: 'VFF' },
+            { index: 1, language: 'eng', title: '' },
+        ];
+        const { open, relay } = await started(() =>
+            opened({
+                ok: true,
+                token: TOKEN,
+                url: relayUrl,
+                audioTracks: sounds,
+            })
+        );
+        relayUrl = relay.url(TOKEN);
+
+        expect(await (await open()).json()).toEqual({
+            ok: true,
+            token: TOKEN,
+            url: `/v1/aurora/audio-relay/stream/${TOKEN}`,
+            audioTracks: sounds,
+        });
+    });
+
+    it.each([
+        [
+            'two read',
+            [
+                { index: 0, language: 'fre', title: '' },
+                { index: 3, language: 'eng', title: 'SDH' },
+            ],
+        ],
+        ['none read: an empty list', []],
+    ])(
+        "3R-TEL-SOUS-TITRES-EMBLEE-F5: gives the phone the film's subtitles the PC read at the opening — %s",
+        async (_label, subtitles) => {
+            let relayUrl = '';
+            const { open, relay } = await started(() =>
+                opened({
+                    ok: true,
+                    token: TOKEN,
+                    url: relayUrl,
+                    subtitleTracks: subtitles,
+                })
+            );
+            relayUrl = relay.url(TOKEN);
+
+            expect(await (await open()).json()).toEqual({
+                ok: true,
+                token: TOKEN,
+                url: `/v1/aurora/audio-relay/stream/${TOKEN}`,
+                subtitleTracks: subtitles,
+            });
+        }
+    );
+
+    it('3R-TEL-SOUS-TITRES-EMBLEE-F5: says nothing of subtitles the PC did not read', async () => {
+        let relayUrl = '';
+        const { open, relay } = await started(() =>
+            opened({ ok: true, token: TOKEN, url: relayUrl })
+        );
+        relayUrl = relay.url(TOKEN);
+
+        expect(await (await open()).json()).not.toHaveProperty(
+            'subtitleTracks'
+        );
+    });
+
+    it("C416 A: lists a film's sounds through the PC, with the code, opening no stream", async () => {
+        const sounds = {
+            audioTracks: [
+                { index: 0, language: 'fre', title: 'VFF' },
+                { index: 1, language: 'eng', title: '' },
+            ],
+        };
+        const { asks, origin } = await started((ask) =>
+            ask.kind === 'tracks'
+                ? { id: 3, kind: 'tracks', tracks: sounds }
+                : null
+        );
+        const list = (body: unknown, headers: Record<string, string> = AUTH) =>
+            fetch(`${origin}/api/v1/aurora/audio-relay/tracks`, {
+                method: 'POST',
+                headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+
+        const listed = await list({ url: FILM, userAgent: 'VLC/3.0' });
+        expect(listed.status).toBe(200);
+        expect(listed.headers.get('cache-control')).toBe('no-store');
+        expect(await listed.json()).toEqual(sounds);
+        expect(asks).toEqual([
+            {
+                kind: 'tracks',
+                payload: {
+                    url: FILM,
+                    userAgent: 'VLC/3.0',
+                    referer: null,
+                    origin: null,
+                },
+            },
+        ]);
+
+        expect((await list({ url: FILM }, {})).status).toBe(401);
+        expect((await list({ url: 7 })).status).toBe(400);
+        expect(asks).toHaveLength(1);
+    });
+
+    it.each([
+        ['no PC (a server it did not start)', { link: false as const }],
+        ['no answer in time', {}],
+    ])(
+        'C416 A: lists nothing with %s: the menu keeps its one line',
+        async (_label, options) => {
+            const { origin } = await started(() => null, options);
+
+            const listed = await fetch(
+                `${origin}/api/v1/aurora/audio-relay/tracks`,
+                {
+                    method: 'POST',
+                    headers: { ...AUTH, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: FILM }),
+                }
+            );
+
+            expect(listed.status).toBe(200);
+            expect(await listed.json()).toBeNull();
+        }
+    );
 
     it('gives the film to the phone that opened it only, and nothing for an unknown token', async () => {
         let relayUrl = '';
@@ -384,7 +571,9 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
     it("reads the film's subtitles since `after`, with the code, for a known token only", async () => {
         const update = {
             tracks: [{ index: 0, language: 'fre', title: '' }],
-            cues: [{ track: 0, startSeconds: 1, endSeconds: 2, text: 'Bonjour' }],
+            cues: [
+                { track: 0, startSeconds: 1, endSeconds: 2, text: 'Bonjour' },
+            ],
             next: 1,
         };
         let relayUrl = '';
@@ -417,14 +606,15 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
     it('keeps the newest streams only, closing the oldest on the PC', async () => {
         let count = 0;
         let base = '';
-        const { asks, open, origin, relay } = await started((ask) =>
-            ask.kind === 'open'
-                ? opened({
-                      ok: true,
-                      token: `TokenNumber${++count}`,
-                      url: `${base}TokenNumber${count}`,
-                  })
-                : { id: 9, kind: 'close' },
+        const { asks, open, origin, relay } = await started(
+            (ask) =>
+                ask.kind === 'open'
+                    ? opened({
+                          ok: true,
+                          token: `TokenNumber${++count}`,
+                          url: `${base}TokenNumber${count}`,
+                      })
+                    : { id: 9, kind: 'close' },
             { maxStreams: 2 }
         );
         base = relay.url('');

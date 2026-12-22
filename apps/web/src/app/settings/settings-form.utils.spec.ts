@@ -20,6 +20,31 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
+    // 4-20 (idea 4): the top bar in its order of origin, then as chosen; a
+    // broken value is saved as the nearest whole order.
+    it('defaults the top bar order to the one of origin and saves a chosen one', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const origin = [
+            'home',
+            'movies',
+            'series',
+            'live',
+            'favorites',
+            'downloads',
+            'history',
+        ];
+        expect(form.get('barOrder')?.value).toEqual(origin);
+        const chosen = ['live', ...origin.filter((key) => key !== 'live')];
+        form.patchValue({ barOrder: chosen as never });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings).barOrder
+        ).toEqual(chosen);
+        form.patchValue({ barOrder: ['live', 'live', 'nope'] as never });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings).barOrder
+        ).toEqual(['home', 'movies', 'series', 'live', ...origin.slice(4)]);
+    });
+
     // Hugo, 17 Nov 2026: « Français seul, coché d'office ».
     it('defaults French-only content on and preserves an explicit opt-out', () => {
         const form = createSettingsForm(new FormBuilder(), true);
@@ -56,6 +81,20 @@ describe('settings form utils — strip country prefix', () => {
             createSettingsFromFormValue(form, {} as Settings)
                 .showLiveSectionTitles
         ).toBe(false);
+    });
+
+    // C546 D: « Portails Stalker », off unless the settings say on.
+    it('defaults the Stalker portals off and carries an opt-in', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        expect(form.get('showStalkerPortals')?.value).toBe(false);
+        const saved = () =>
+            createSettingsFromFormValue(form, {} as Settings)
+                .showStalkerPortals;
+        expect(saved()).toBe(false);
+        form.patchValue({ showStalkerPortals: true });
+        expect(saved()).toBe(true);
+        form.patchValue({ showStalkerPortals: null as unknown as boolean });
+        expect(saved()).toBe(false);
     });
 
     // 3B-GENERIQUE-SUPPRIMER (Hugo, 3 Dec 2026 at 18:00: « supprime tout ce
@@ -171,35 +210,21 @@ describe('settings form utils — preferred track languages', () => {
     });
 });
 
-describe('settings form utils — update channel', () => {
+// IPTVnator's update channel left with its updater (C531 A): no control in
+// the form, nothing in the settings it builds, even from a PC that saved one.
+describe('settings form utils — no update channel', () => {
     const formBuilder = new FormBuilder();
 
-    it('defaults the form control to the stable channel', () => {
+    it('has no update channel control and saves none', () => {
         const form = createSettingsForm(formBuilder, true);
 
-        expect(form.getRawValue().updateChannel).toBe('stable');
-    });
-
-    it('carries the chosen channel into the settings object', () => {
-        const form = createSettingsForm(formBuilder, true);
-        form.patchValue({ updateChannel: 'nightly' });
-
+        expect('updateChannel' in form.controls).toBe(false);
         expect(
-            createSettingsFromFormValue(form, {} as Settings).updateChannel
-        ).toBe('nightly');
-    });
-
-    it('collapses a missing or unknown channel to stable', () => {
-        const form = createSettingsForm(formBuilder, true);
-        form.patchValue({ updateChannel: null as unknown as 'stable' });
-        expect(
-            createSettingsFromFormValue(form, {} as Settings).updateChannel
-        ).toBe('stable');
-
-        form.patchValue({ updateChannel: 'canary' as unknown as 'stable' });
-        expect(
-            createSettingsFromFormValue(form, {} as Settings).updateChannel
-        ).toBe('stable');
+            'updateChannel' in
+                createSettingsFromFormValue(form, {
+                    updateChannel: 'nightly',
+                } as unknown as Settings)
+        ).toBe(false);
     });
 });
 

@@ -737,6 +737,33 @@ describe('UnifiedFavoritesDataService', () => {
         );
     });
 
+    it('looks an unlinked item up by its saved identity, and keeps its heart empty when no row matches', async () => {
+        const item: UnifiedCollectionItem = {
+            uid: 'xtream::xtream-1::movie:101',
+            name: 'Retained movie',
+            contentType: 'movie',
+            sourceType: 'xtream',
+            playlistId: 'xtream-1',
+            playlistName: 'Xtream One',
+            xtreamId: 101,
+            xtreamIdentity: { tmdbId: 900, releaseYear: 2020 },
+            catalogStatus: 'missing',
+        };
+        databaseService.getContentByXtreamId.mockResolvedValue(null);
+        const collection = TestBed.inject(UnifiedCollectionDataService);
+        await expect(collection.toggleFavorite(item)).rejects.toThrow(
+            'Favorite could not be saved'
+        );
+        expect(databaseService.getContentByXtreamId).toHaveBeenCalledWith(
+            101,
+            'xtream-1',
+            'movie',
+            item.xtreamIdentity
+        );
+        expect(electronApi.dbAddFavorite).not.toHaveBeenCalled();
+        expect(collection.favoriteUidSet().has(item.uid)).toBe(false);
+    });
+
     it('keeps a recent item heart empty when SQLite rejects its saved identity', async () => {
         const item: UnifiedCollectionItem = {
             uid: 'xtream::xtream-1::movie:101',
@@ -811,6 +838,42 @@ describe('UnifiedFavoritesDataService', () => {
             expect(collection.favoriteUidSet().has(item.uid)).toBe(true);
         }
     );
+
+    // 3R-HISTORIQUE-DEUX-ETOILES-F1: each click wrote back the hearts it had
+    // read, so the last write to end took the other one's away.
+    it('keeps both hearts when a second row is clicked before the first is saved', async () => {
+        const row = (xtreamId: number): UnifiedCollectionItem => ({
+            uid: `xtream::xtream-1::movie:${xtreamId}`,
+            name: `Movie ${xtreamId}`,
+            contentType: 'movie',
+            sourceType: 'xtream',
+            playlistId: 'xtream-1',
+            playlistName: 'Xtream One',
+            xtreamId,
+        });
+        const collection = TestBed.inject(UnifiedCollectionDataService);
+        const clickBoth = async (write: 'addFavorite' | 'removeFavorite') => {
+            let endFirst: () => void = () => undefined;
+            jest.spyOn(service, write)
+                .mockReturnValueOnce(
+                    new Promise<void>((resolve) => (endFirst = resolve))
+                )
+                .mockResolvedValueOnce(undefined);
+            const first = collection.toggleFavorite(row(1));
+            await collection.toggleFavorite(row(2));
+            endFirst();
+            await first;
+        };
+
+        await clickBoth('addFavorite');
+        expect([...collection.favoriteUidSet()].sort()).toEqual([
+            row(1).uid,
+            row(2).uid,
+        ]);
+
+        await clickBoth('removeFavorite');
+        expect(collection.favoriteUidSet().size).toBe(0);
+    });
 
     it('passes the rendered PWA identity to status, add and stale-heart removal', async () => {
         Object.defineProperty(window, 'electron', {

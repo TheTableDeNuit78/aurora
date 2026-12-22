@@ -21,6 +21,7 @@ import {
 } from './dashboard-e2e-flows';
 import {
     collectCompositedLayers,
+    describeBackdropFilterLayers,
     describeLayerSize,
     findOversizedClipMasks,
     measureContentArea,
@@ -68,9 +69,10 @@ test.describe('Compositing budget', () => {
                 const area = await measureContentArea(page);
                 const layers = await collectCompositedLayers(cdp, page);
                 return {
-                    backdropFilterLayers: layers.filter((layer) =>
-                        layer.reasons.includes('BackdropFilter')
-                    ).length,
+                    backdropFilterLayers: await describeBackdropFilterLayers(
+                        cdp,
+                        layers
+                    ),
                     masks: findOversizedClipMasks(layers, area).map(
                         describeLayerSize
                     ),
@@ -114,12 +116,55 @@ test.describe('Compositing budget', () => {
                 page.locator('app-content-hero .hero__backdrop-image')
             ).toBeVisible({ timeout: 20_000 });
             await addCurrentDetailToFavorites(page);
+            // A click Playwright retries scrolls the sheet: each retry forces
+            // `scrollIntoView` (end, then center, then start), and the
+            // sheet's `scroll-padding-top` makes « center » about 95px. Under
+            // load the star's first try can miss (21 Dec 2026: 3 runs of 20
+            // at 5 workers, the sheet 75-95px down). Past its mark
+            // (`.shell__bar-mark`) the sheet rightly gives the bar its veil
+            // back, and the bar never clears: the probe reads the sheet as it
+            // opens, at its top. How far it had gone is noted.
+            const sheet = page.locator('app-portal-detail-shell');
+            const scrolled = await sheet.evaluate((host) => {
+                const top = host.scrollTop;
+                host.scrollTo({ top: 0 });
+                return top;
+            });
+            test.info().annotations.push({
+                description: `${scrolled}px`,
+                type: 'movie detail scrolled before the probe',
+            });
+            // A sheet opens a frame before its image is known to be under
+            // the bar (`SheetUnderBarService`): the bar and the band where
+            // Back hangs (`:host(.back-band)::after`) are born blurred, then
+            // clear over 220ms. The star is pressed sooner than that: the
+            // probe read the band in the middle of its fade (19 Dec 2026,
+            // « 1264x38 — ::after »). Read once both are clear; a blur that
+            // stays never gets there.
+            const bar = page.locator('app-workspace-shell-rail');
+            await expect(bar).toHaveClass(/\bback-band--clear\b/);
+            await expect
+                .poll(
+                    () =>
+                        bar.evaluate((host) => {
+                            const rail = host.querySelector('.app-rail');
+                            return {
+                                band: getComputedStyle(host, '::after')
+                                    .backdropFilter,
+                                bar:
+                                    rail &&
+                                    getComputedStyle(rail).backdropFilter,
+                            };
+                        }),
+                    { message: 'movie detail: no blur left under the bar' }
+                )
+                .toEqual({ band: 'none', bar: 'none' });
             const movie = await clipMasks();
             // The old Aurora's detail actions are flat (94b0c2ede, 20 Nov
             // 2026): no blur behind them, so no backdrop-filtered layer — a
             // blur coming back would cost one per button. The dashboard
             // below still proves the probe counts such layers.
-            expect(movie.backdropFilterLayers, 'movie detail').toBe(0);
+            expect(movie.backdropFilterLayers, 'movie detail').toEqual([]);
             expect(movie.masks, 'movie detail').toEqual([]);
             await goBackFromDetail(page);
 
@@ -145,9 +190,7 @@ test.describe('Compositing budget', () => {
             // The composited effects this guards: every rail has two
             // backdrop-filtered chevrons, the hero its controls. Without this
             // the mask check would pass on a page with nothing to clip.
-            expect(dashboard.backdropFilterLayers, 'dashboard').toBeGreaterThan(
-                0
-            );
+            expect(dashboard.backdropFilterLayers, 'dashboard').not.toEqual([]);
             expect(dashboard.masks, 'dashboard').toEqual([]);
             await cdp.detach();
         } finally {

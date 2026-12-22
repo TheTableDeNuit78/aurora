@@ -2,6 +2,20 @@ import { defineConfig } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 
 /**
+ * The end-of-test screenshots with animations stopped (3O-C530-CAPTURES-
+ * ANIMATIONS-FIGEES-F4): finite ones are run to their end, infinite ones put
+ * back to their start, so two runs of the same test give the same picture
+ * instead of a fade caught half-way. Playwright passes this
+ * object as it is to page.screenshot (playwright 1.66.1, lib/index.js:638-642),
+ * but its type only names fullPage and omitBackground: a separate constant,
+ * not an object literal in `use`, so the extra key is not refused.
+ */
+const endOfTestScreenshot = {
+    mode: 'on' as const,
+    animations: 'disabled' as const,
+};
+
+/**
  * Playwright configuration for Electron e2e tests.
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -41,8 +55,8 @@ export default defineConfig({
         testIdAttribute: 'data-test-id',
         /* Collect trace when retrying the failed test */
         trace: 'on-first-retry',
-        /* Screenshots on failure */
-        screenshot: 'on',
+        /* A screenshot at the end of every test */
+        screenshot: endOfTestScreenshot,
         /* Video on failure */
         video: 'on-first-retry',
     },
@@ -66,6 +80,10 @@ export default defineConfig({
             env: {
                 NODE_ENV: 'development',
                 TSX_TSCONFIG_PATH: 'tsconfig.base.json',
+                // Films and episodes from a film made on the machine, not
+                // the public stub: the sound relay reads them outside the
+                // page's routes (3O-E2E-RELAIS-FLUX-INTERNET-F1).
+                XTREAM_MOCK_LOCAL_VOD: '1',
             },
             url: `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}/health`,
             reuseExistingServer: !process.env['CI'],

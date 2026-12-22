@@ -1,11 +1,15 @@
 export * from './lib/xtream-content-selection/xtream-content-selection.component';
-export * from './lib/import-progress/import-progress.component';
 export * from './lib/channel-list-container/channel-list-container.component';
+// The tiles of an M3U playlist read its channels as the list does.
+export { AllChannelsSortService } from './lib/channel-list-container/all-channels-view/all-channels-sort.service';
+export { GroupChannelsSortService } from './lib/channel-list-container/groups-view/group-channels-sort.service';
+export { resolveChannelLogo } from './lib/channel-list-container/channel-logo-fallback.util';
+export { sortPlaylistChannelItems } from './lib/channel-list-container/channel-list-sort.util';
+export { calculateEpgProgress } from './lib/channel-list-container/epg-enrichment.util';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
 export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
 export * from './lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component';
 export * from './lib/channel-list-container/channel-list-item/channel-list-item.component';
-export * from './lib/channel-list-container/channel-list-item/channel-initials.util';
 export * from './lib/channel-list-container/channel-list-item-skeleton/channel-list-item-skeleton.component';
 export * from './lib/channel-list-container/channel-list-skeleton/channel-list-skeleton.component';
 export * from './lib/channel-list-loading-state/channel-list-loading-state.component';
@@ -17,7 +21,6 @@ export * from './lib/content-hero/poster-initials';
 export * from './lib/content-hero/poster-twins.service';
 export * from './lib/expandable-text/expandable-text.component';
 export * from './lib/form-field-defaults/form-field-defaults';
-export * from './lib/external-playback-dock/external-playback-dock.component';
 export * from './lib/lazy-dialog/lazy-mat-dialog';
 export * from './lib/portal-detail-shell/content-about.component';
 export * from './lib/portal-detail-shell/detail-template.directives';
@@ -39,11 +42,11 @@ export * from './lib/vod-sources/vod-source-tags';
 export * from './lib/vod-sources/vod-sources-chip.component';
 export * from './lib/vod-sources/vod-sources-menu.component';
 export * from './lib/watched-badge/watched-badge.component';
-export * from './lib/window-controls/window-controls.component';
 
 export * from './lib/channel-scroll-focus/channel-scroll-focus.directive';
 export * from './lib/scroll-position/create-scroll-position-preserver';
 export * from './lib/menu-item-radio/menu-item-radio.directive';
+export * from './lib/mini-player-keep-clear/mini-player-keep-clear.directive';
 export * from './lib/sheet-prefetch/sheet-prefetch.directive';
 
 export * from './lib/detail-ui/cast-crew.util';

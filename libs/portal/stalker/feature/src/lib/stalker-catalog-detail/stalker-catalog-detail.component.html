@@ -15,7 +15,6 @@
             [playbackDurationSeconds]="selectedVodPlaybackDuration()"
             [sourceLabel]="sourceLabel()"
             [inlinePlayback]="inlinePlayback()"
-            [externalPlayback]="externalPlayback.activeSession()"
             [providerOnly]="providerOnly()"
             [isWatched]="watchedToggle.isWatched()"
             [watchedToggleBusy]="watchedToggle.busy()"
@@ -30,10 +29,6 @@
             (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
             (inlinePlaybackClosed)="closeInlinePlayer()"
             (streamUrlCopied)="vodDetailActions.notifyCopied()"
-            (inlineExternalFallbackRequested)="
-                vodDetailActions.handleExternalFallback($event)
-            "
-            (externalPlayRequested)="vodDetailActions.openExternal($event)"
             (resetProgressRequested)="vodDetailActions.resetProgress($event)"
         />
     }

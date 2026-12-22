@@ -1,8 +1,10 @@
 import type { DownloadItem } from '@iptvnator/services';
+import type { ElectronDownloadMovePlacement } from '@iptvnator/shared/interfaces';
 
 export type DownloadItemActionType =
     | 'cancel'
     | 'copy-url'
+    | 'move'
     | 'pause'
     | 'play'
     | 'remove'
@@ -17,4 +19,6 @@ export type DownloadActionResult =
 export interface DownloadItemAction {
     readonly type: DownloadItemActionType;
     readonly item: DownloadItem;
+    /** 4-22: where a `move` puts it in the queue. */
+    readonly placement?: ElectronDownloadMovePlacement;
 }

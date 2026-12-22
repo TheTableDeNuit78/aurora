@@ -79,14 +79,3 @@ export interface FavoriteList {
     entries: { address: FavoriteAddress; state: FavoriteState }[];
     cursor?: string;
 }
-export type FavoriteLocalRequest =
-    | { operation: 'read'; instanceId: string; address: FavoriteAddress }
-    | { operation: 'list'; instanceId: string; sourceId: string }
-    | { operation: 'pending'; instanceId: string }
-    | {
-          operation: 'commit';
-          instanceId: string;
-          address: FavoriteAddress;
-          expected: string | null;
-          value: FavoriteLocalRecord;
-      };

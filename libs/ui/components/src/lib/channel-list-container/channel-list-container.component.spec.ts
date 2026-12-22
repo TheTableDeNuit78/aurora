@@ -144,7 +144,6 @@ describe('ChannelListContainerComponent', () => {
                     provide: SettingsStore,
                     useValue: {
                         epgUrl: globalEpgUrls,
-                        openStreamOnDoubleClick: signal(false),
                         resolvedEpgOffsetMinutes: signal(0),
                         showFrenchContentOnly: frenchContentOnly,
                     },
@@ -250,6 +249,19 @@ describe('ChannelListContainerComponent', () => {
         fixture.destroy();
 
         expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith(
+            ChannelActions.resetActiveChannel()
+        );
+    });
+
+    it('leaves the channel that plays for the tiles', () => {
+        fixture.detectChanges();
+        expect(dispatch).not.toHaveBeenCalledWith(
+            ChannelActions.resetActiveChannel()
+        );
+
+        fixture.componentInstance.leaveChannel();
+
         expect(dispatch).toHaveBeenCalledWith(
             ChannelActions.resetActiveChannel()
         );

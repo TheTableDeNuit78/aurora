@@ -1,117 +1,153 @@
-<section class="settings-group" data-test-id="history-sync-settings">
-    <header class="settings-group__header">
-        <h2>{{ 'HISTORY_SYNC.TITLE' | translate }}</h2>
-        <p>{{ 'HISTORY_SYNC.SHARED_HINT' | translate }}</p>
-    </header>
-    <div class="settings-card favorites-fields">
+<section data-test-id="history-sync-settings">
+    <h2 class="sync-block__title">{{ 'HISTORY_SYNC.TITLE' | translate }}</h2>
+    <div class="sync-block__box">
         @if (runtime(); as history) {
-            <mat-checkbox
-                [checked]="history.enabled()"
-                [disabled]="busy() || history.busy()"
-                (change)="toggle($event)"
-                data-test-id="history-sync-enable"
-            >
-                {{ 'HISTORY_SYNC.ENABLE' | translate }}
-            </mat-checkbox>
-            <p>{{ 'HISTORY_SYNC.ENABLE_HINT' | translate }}</p>
-            <p role="status" aria-live="polite">
-                {{ history.stateKey() | translate }}
-            </p>
+            <div class="sync-block__line">
+                <span class="sync-block__body">
+                    <span class="sync-block__name" id="history-sync-name">{{
+                        'HISTORY_SYNC.ENABLE' | translate
+                    }}</span>
+                    <span class="sync-block__sub" id="history-sync-hint">{{
+                        'HISTORY_SYNC.SHARED_HINT' | translate
+                    }}</span>
+                </span>
+                <mat-slide-toggle
+                    class="setting-item__toggle"
+                    [checked]="history.enabled()"
+                    [disabled]="busy() || history.busy()"
+                    (change)="toggle($event)"
+                    aria-labelledby="history-sync-name"
+                    aria-describedby="history-sync-hint"
+                    data-test-id="history-sync-enable"
+                />
+            </div>
+            <app-settings-sync-status
+                class="sync-block__line"
+                [state]="history.state()"
+                [stateKey]="history.stateKey()"
+                testId="history-sync-state"
+            />
             @if (failed() || history.error()) {
-                <p role="alert">{{ 'HISTORY_SYNC.ERROR' | translate }}</p>
+                <p
+                    class="sync-block__line sync-block__line--error"
+                    role="alert"
+                >
+                    {{ 'HISTORY_SYNC.ERROR' | translate }}
+                </p>
             }
             @if (history.enabled()) {
-                <p>
-                    {{
-                        'HISTORY_SYNC.PENDING'
-                            | translate: { count: history.pending() }
-                    }}
-                </p>
-                <div class="favorites-actions">
-                    <button
-                        type="button"
-                        mat-button
-                        (click)="refresh()"
-                        [disabled]="busy()"
-                    >
-                        {{ 'SOURCE_SYNC.REFRESH' | translate }}
-                    </button>
-                    <button
-                        type="button"
-                        mat-button
-                        (click)="previewImport()"
-                        [disabled]="busy()"
-                        data-test-id="history-import-preview"
-                    >
-                        {{ 'HISTORY_SYNC.PREVIEW' | translate }}
-                    </button>
-                </div>
-                @if (history.parkedCount()) {
-                    <p>
+                @if (history.pending()) {
+                    <p class="sync-block__line sync-block__line--note">
                         {{
-                            'HISTORY_SYNC.PARKED'
-                                | translate: { count: history.parkedCount() }
+                            'HISTORY_SYNC.PENDING'
+                                | translate: { count: history.pending() }
                         }}
                     </p>
-                    <div class="favorites-actions">
-                        <button
-                            type="button"
-                            mat-button
-                            (click)="parked(true)"
-                            [disabled]="busy()"
-                            data-test-id="history-send-parked"
-                        >
-                            {{ 'ACTIVITY_SYNC.SEND_PENDING' | translate }}
-                        </button>
-                        <button
-                            type="button"
-                            mat-button
-                            (click)="parked(false)"
-                            [disabled]="busy()"
-                            data-test-id="history-keep-local"
-                        >
-                            {{ 'ACTIVITY_SYNC.KEEP_PENDING_LOCAL' | translate }}
-                        </button>
+                }
+                @if (history.parkedCount()) {
+                    <div class="sync-block__line sync-block__line--choice">
+                        <span class="sync-block__sub">{{
+                            'HISTORY_SYNC.PARKED'
+                                | translate: { count: history.parkedCount() }
+                        }}</span>
+                        <div class="sync-block__buttons">
+                            <button
+                                type="button"
+                                mat-stroked-button
+                                (click)="parked(true)"
+                                [disabled]="busy()"
+                                data-test-id="history-send-parked"
+                            >
+                                {{ 'ACTIVITY_SYNC.SEND_PENDING' | translate }}
+                            </button>
+                            <button
+                                type="button"
+                                mat-stroked-button
+                                (click)="parked(false)"
+                                [disabled]="busy()"
+                                data-test-id="history-keep-local"
+                            >
+                                {{
+                                    'ACTIVITY_SYNC.KEEP_PENDING_LOCAL'
+                                        | translate
+                                }}
+                            </button>
+                        </div>
                     </div>
                 }
                 @if (history.localCount()) {
-                    <p>{{ 'HISTORY_SYNC.LOCAL' | translate }}</p>
-                }
-                @if (preview(); as items) {
-                    <p>
-                        {{
-                            'HISTORY_SYNC.IMPORT_PREVIEW'
-                                | translate
-                                    : {
-                                          count: count(),
-                                          sources: items.sources.length,
-                                          unresolved: items.unresolved,
-                                      }
-                        }}
+                    <p class="sync-block__line sync-block__line--note">
+                        {{ 'HISTORY_SYNC.LOCAL' | translate }}
                     </p>
-                    <p>{{ 'HISTORY_SYNC.IMPORT_HINT' | translate }}</p>
-                    <div class="favorites-actions">
-                        <button
-                            type="button"
-                            mat-button
-                            (click)="preview.set(null)"
-                        >
-                            {{ 'CANCEL' | translate }}
-                        </button>
-                        <button
-                            type="button"
-                            mat-flat-button
-                            (click)="importHistory()"
-                            [disabled]="busy() || !count()"
-                            data-test-id="history-import-confirm"
-                        >
-                            {{ 'SETTINGS.IMPORT_DATA' | translate }}
-                        </button>
+                }
+                <button
+                    type="button"
+                    class="sync-block__line sync-block__action"
+                    (click)="refresh()"
+                    [disabled]="busy()"
+                >
+                    {{ 'SOURCE_SYNC.REFRESH' | translate }}
+                </button>
+                <button
+                    type="button"
+                    class="sync-block__line sync-block__action"
+                    (click)="previewImport()"
+                    [disabled]="busy()"
+                    data-test-id="history-import-preview"
+                >
+                    {{ 'HISTORY_SYNC.PREVIEW' | translate }}
+                </button>
+                @if (preview(); as items) {
+                    <div class="sync-block__line sync-block__line--choice">
+                        <span class="sync-block__body">
+                            <span class="sync-block__name">{{
+                                'HISTORY_SYNC.IMPORT_PREVIEW'
+                                    | translate
+                                        : {
+                                              count: count(),
+                                              sources: items.sources.length,
+                                              unresolved: items.unresolved,
+                                          }
+                            }}</span>
+                            <span class="sync-block__sub">{{
+                                'HISTORY_SYNC.IMPORT_HINT' | translate
+                            }}</span>
+                        </span>
+                        <div class="sync-block__buttons">
+                            <button
+                                type="button"
+                                mat-stroked-button
+                                (click)="preview.set(null)"
+                            >
+                                {{ 'CANCEL' | translate }}
+                            </button>
+                            <button
+                                type="button"
+                                mat-flat-button
+                                class="settings-primary-button"
+                                (click)="importHistory()"
+                                [disabled]="busy() || !count()"
+                                data-test-id="history-import-confirm"
+                            >
+                                {{ 'SETTINGS.IMPORT_DATA' | translate }}
+                            </button>
+                        </div>
                     </div>
                 }
             }
         } @else if (failed()) {
-            <p role="alert">{{ 'HISTORY_SYNC.ERROR' | translate }}</p>
+            <p class="sync-block__line sync-block__line--error" role="alert">
+                {{ 'HISTORY_SYNC.ERROR' | translate }}
+            </p>
+        } @else {
+            <p class="sync-block__line sync-block__line--note">
+                {{ 'HISTORY_SYNC.STATE_initializing' | translate }}
+            </p>
         }
     </div>
+    @if (runtime()) {
+        <p class="sync-block__note">
+            {{ 'HISTORY_SYNC.ENABLE_HINT' | translate }}
+        </p>
+    }
 </section>

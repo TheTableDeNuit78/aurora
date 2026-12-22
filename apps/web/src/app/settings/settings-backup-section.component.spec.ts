@@ -42,6 +42,40 @@ describe('SettingsBackupSectionComponent export availability', () => {
     );
 });
 
+// C546 D: « Remove all » counts Stalker portals only when there are some.
+describe('SettingsBackupSectionComponent Stalker count', () => {
+    async function stalkerPill(stalker: number) {
+        await TestBed.configureTestingModule({
+            imports: [
+                SettingsBackupSectionComponent,
+                TranslateModule.forRoot(),
+            ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(SettingsBackupSectionComponent);
+        fixture.componentRef.setInput('playlistDeleteSummary', {
+            total: 1 + stalker,
+            m3u: 0,
+            xtream: 1,
+            stalker,
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-test-id="remove-all-stalker-count"]'
+        );
+    }
+
+    it('draws no Stalker count while there is no portal', async () => {
+        const pill = await stalkerPill(0);
+        expect(pill).toBeNull();
+    });
+
+    it('counts the portals about to go', async () => {
+        const pill = await stalkerPill(2);
+        expect(pill?.textContent).toContain('2');
+    });
+});
+
 // 3R-SAUVEGARDE-DOSSIER-CHOISIR (Hugo, 7 Dec 2026 at 03:14): under the summary
 // of a restore, the backup's download folder and « Choose this folder ».
 describe('SettingsBackupSectionComponent backup download folder', () => {
@@ -373,5 +407,104 @@ describe('SettingsBackupSectionComponent backup download folder', () => {
         } finally {
             element.remove();
         }
+    });
+});
+
+// 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1 (C549 A, Hugo, 15 Dec 2026 at 10:12): the
+// Firebase card of a PC not connected yet offers this section's import —
+// the same output, greyed as « Importer », and the last restore's summary.
+describe('SettingsBackupSectionComponent — the Firebase card offers its import', () => {
+    const host = window as unknown as { electron?: unknown };
+
+    afterEach(() => {
+        delete host.electron;
+    });
+
+    async function render() {
+        host.electron = {
+            firebaseBackupStatus: jest.fn(() =>
+                Promise.resolve({
+                    configured: false,
+                    state: 'off',
+                    lastSuccessAt: null,
+                    lastError: null,
+                    apiKey: null,
+                    databaseUrl: null,
+                    email: null,
+                })
+            ),
+            firebaseBackupConnect: jest.fn(),
+            firebaseBackupDisconnect: jest.fn(),
+            firebaseBackupSendNow: jest.fn(),
+            firebaseBackupImportConnection: jest.fn(),
+        };
+        await TestBed.configureTestingModule({
+            imports: [
+                SettingsBackupSectionComponent,
+                TranslateModule.forRoot(),
+            ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(SettingsBackupSectionComponent);
+        fixture.componentRef.setInput('playlistDeleteSummary', {
+            total: 0,
+            m3u: 0,
+            xtream: 0,
+            stalker: 0,
+        });
+        const imports = jest.fn();
+        fixture.componentInstance.importData.subscribe(imports);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+        const offerButton = () =>
+            element.querySelector<HTMLButtonElement>(
+                '[data-test="import-offer-button"]'
+            );
+        const settle = async () => {
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+        };
+        return { fixture, element, imports, offerButton, settle };
+    }
+
+    it('its button asks the same import as « Importer »', async () => {
+        const { imports, offerButton, settle } = await render();
+        expect(offerButton()).not.toBeNull();
+        offerButton()?.click();
+        await settle();
+        expect(imports).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['the library not ready', 'unavailable'],
+        ['a reset under way', 'isRemovingAllPlaylists'],
+        ['another backup command', 'isBackupBusy'],
+    ])('greyed as « Importer » with %s', async (_label, input) => {
+        const { fixture, offerButton, settle } = await render();
+        fixture.componentRef.setInput(input, true);
+        await settle();
+        expect(offerButton()?.disabled).toBe(true);
+    });
+
+    it('a restore under way: busy; its summary without a connection: why, in the card', async () => {
+        const { fixture, element, offerButton, settle } = await render();
+        fixture.componentRef.setInput('isImportingData', true);
+        await settle();
+        expect(offerButton()?.getAttribute('aria-busy')).toBe('true');
+
+        fixture.componentRef.setInput('isImportingData', false);
+        fixture.componentRef.setInput('importSummary', {
+            imported: 1,
+            merged: 0,
+            skipped: 0,
+            failed: 0,
+            errors: [],
+        } satisfies PlaylistBackupImportSummary);
+        await settle();
+        expect(
+            element.querySelector('[data-test="import-note"]')?.textContent
+        ).toContain('SETTINGS.FIREBASE_BACKUP.IMPORT_NO_CONNECTION');
     });
 });

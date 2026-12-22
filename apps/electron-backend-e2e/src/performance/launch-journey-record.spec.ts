@@ -27,6 +27,7 @@ function measurement(
             longTasks: 2,
             recentInputLayoutShiftScore: 0,
         },
+        domMutationSlices: { '200': { 'app-root childList': 480 } },
         final: true,
         firstCardPaintEpochMs: 2_650,
         idle: {
@@ -55,8 +56,23 @@ function measurement(
         preStart: { domMutations: 0, lastMutationEpochMs: null },
         schemaVersion: 1,
         sentinel: { epochMs: 2_601, status: 'sent' },
-        shiftCount: 0,
-        shifts: [],
+        shiftCount: 21,
+        shifts: [
+            {
+                hadRecentInput: false,
+                sinceStartMs: 240.04,
+                sources: [
+                    {
+                        deltaHeight: 0,
+                        deltaWidth: 0,
+                        deltaX: 0,
+                        deltaY: 12,
+                        node: 'div.dashboard-hero',
+                    },
+                ],
+                value: 0.12345678,
+            },
+        ],
         settle: {
             domMutations: 37,
             epochMs: 3_180.06,
@@ -184,6 +200,27 @@ test('maps the probe, IPC capture and main counters to exact counters and spawn-
         '+getSettings',
         '-dbGetAppPlaylists',
     ]);
+    assert.deepEqual(record.evidence['domMutationSlices'], {
+        '200': { 'app-root childList': 480 },
+    });
+    assert.deepEqual(record.evidence['layoutShift'], {
+        shiftCount: 21,
+        shifts: [
+            {
+                sinceStartMs: 240,
+                sources: [
+                    {
+                        deltaHeight: 0,
+                        deltaWidth: 0,
+                        deltaX: 0,
+                        deltaY: 12,
+                        node: 'div.dashboard-hero',
+                    },
+                ],
+                value: 0.1235,
+            },
+        ],
+    });
     assert.deepEqual(record.evidence['longTaskDurationsMs'], [71.3, 120]);
     assert.equal(record.evidence['ipcCallsAfterFirstCard'], 3);
     assert.deepEqual(record.evidence['mainCountersAtRead'], {
@@ -401,4 +438,39 @@ test('never reports a measured counter as unavailable', () => {
     for (const name of Object.keys(LAUNCH_JOURNEY_UNAVAILABLE_COUNTERS)) {
         assert.equal(name in record.counters, false, name);
     }
+});
+
+test('carries the long animation frames only when the diagnosis observed them', () => {
+    const longAnimationFrames: NonNullable<
+        JourneyRendererProbeState['longAnimationFrames']
+    > = {
+        count: 1,
+        frames: [
+            {
+                blockingDurationMs: 30,
+                durationMs: 80,
+                firstUIEventSinceStartMs: null,
+                renderMs: 10,
+                scriptCount: 0,
+                scripts: [],
+                sinceStartMs: 12,
+                styleAndLayoutMs: 6,
+                workMs: 70,
+            },
+        ],
+        observed: true,
+    };
+    const base = measurement();
+    const plain = toLaunchIterationRecord(0, false, base);
+    assert.equal('longAnimationFrames' in plain.evidence, false);
+    const diagnosed = toLaunchIterationRecord(0, false, {
+        ...base,
+        renderer: { ...base.renderer, longAnimationFrames },
+    });
+    assert.deepEqual(
+        diagnosed.evidence['longAnimationFrames'],
+        longAnimationFrames
+    );
+    // Never a counter: the frames change no counted value.
+    assert.deepEqual(diagnosed.counters, plain.counters);
 });

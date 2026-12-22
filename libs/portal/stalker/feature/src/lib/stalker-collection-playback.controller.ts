@@ -3,9 +3,7 @@ import type { MatSnackBar } from '@angular/material/snack-bar';
 import type { TranslateService } from '@ngx-translate/core';
 import type {
     Logger,
-    PortalExternalPlayback,
     PortalPlaybackPositions,
-    PortalPlayer,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -13,7 +11,6 @@ import {
     StalkerStore,
 } from '@iptvnator/portal/stalker/data-access';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
-import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {
     PlaybackPositionData,
     ResolvedPortalPlayback,
@@ -33,11 +30,6 @@ interface StalkerCollectionPlaybackControllerConfig {
     item: () => UnifiedCollectionItem | null;
     stalkerStore: InstanceType<typeof StalkerStore>;
     playbackPositions: PortalPlaybackPositions;
-    portalPlayer: PortalPlayer;
-    externalPlayback: Pick<
-        PortalExternalPlayback,
-        'activeSession' | 'closeSession'
-    >;
     snackBar: MatSnackBar;
     translateService: TranslateService;
     logger: Logger;
@@ -45,8 +37,7 @@ interface StalkerCollectionPlaybackControllerConfig {
 
 /**
  * Owns inline playback for a collection detail: which item the current player
- * session belongs to, the resume position shown next to the play action, and
- * the handoff to an external player.
+ * session belongs to and the resume position shown next to the play action.
  */
 export class StalkerCollectionPlaybackController {
     readonly inlinePlayback = signal<ResolvedPortalPlayback | null>(null);
@@ -104,7 +95,6 @@ export class StalkerCollectionPlaybackController {
             inlinePlayback: this.inlinePlayback,
             selectedVodPosition: this.selectedVodPosition,
             playbackPositions: config.playbackPositions,
-            portalPlayer: config.portalPlayer,
             snackBar: config.snackBar,
             translateService: config.translateService,
             logger: config.logger,
@@ -113,23 +103,12 @@ export class StalkerCollectionPlaybackController {
         });
     }
 
-    /** The "…" menu's external launch and progress reset of the shown movie. */
+    /** The "…" menu's progress reset of the shown movie. */
     readonly vodDetailActions = createStalkerVodDetailActions({
-        resolvePlayback: (cmd, title, thumbnail, startTime) =>
-            this.config.stalkerStore.resolveVodPlayback(
-                cmd,
-                title,
-                thumbnail,
-                undefined,
-                undefined,
-                startTime
-            ),
-        portalPlayer: this.config.portalPlayer,
-        externalPlayback: this.config.externalPlayback,
         playbackPositions: this.config.playbackPositions,
         playlistId: () => this.playbackOwner()?.sourceId,
         // Movie and series ids collide: a series now on screen must not
-        // pass as the movie whose link is still resolving.
+        // pass as the movie whose reset is still landing.
         selectedVodId: () =>
             this.config.item()?.contentType === 'movie'
                 ? Number(this.playbackOwner()?.contentId) || null
@@ -138,7 +117,6 @@ export class StalkerCollectionPlaybackController {
         discardPendingPositionLoad: () =>
             this.vodPlayback.discardPendingPositionLoad(),
         beginPendingStart: () => this.vodPlayback.beginPendingStart(),
-        beforeExternalLaunch: () => this.closeInlinePlayer(),
         snackBar: this.config.snackBar,
         translate: this.config.translateService,
         logError: (message, error) => this.config.logger.error(message, error),
@@ -188,10 +166,6 @@ export class StalkerCollectionPlaybackController {
         this.vodPlayback.showCopyNotification();
     }
 
-    handleExternalFallbackRequest(request: PlaybackFallbackRequest): void {
-        this.vodPlayback.handleExternalFallbackRequest(request);
-    }
-
     async loadSelectedVodPosition(
         playlistId: string,
         vodId: number
@@ -200,10 +174,10 @@ export class StalkerCollectionPlaybackController {
     }
 
     /**
-     * Mirrors an external player's position into the row while it owns
-     * this item. Persistence already has it; without this the row shown
-     * here (and the watched toggle's direction) would stay at what the
-     * one-time read returned before MPV/VLC played.
+     * Mirrors a position the main process reports (the TV) into the row
+     * while it owns this item. Persistence already has it; without this the
+     * row shown here (and the watched toggle's direction) would stay at what
+     * the one-time read returned before the film played there.
      */
     applyRuntimePosition(data: PlaybackPositionData): void {
         const owner = this.playbackOwner();

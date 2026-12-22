@@ -15,8 +15,8 @@
  *   10 min apart; the first success starts again from 30 s. A change does
  *   not hasten a planned retry; a stop still tries at once.
  * - After a refusal that only signing in again can end (`needsSignIn`),
- *   nothing is tried until `signedIn()`. Nothing is lost meanwhile: the
- *   marks wait in the base.
+ *   nothing is tried any more: once signed in, the service starts a new
+ *   engine. Nothing is lost meanwhile: the marks wait in the base.
  */
 import { needsSignIn, type BackupSendResult } from './backup-sender';
 
@@ -132,13 +132,6 @@ export class BackupSchedule {
         if (this.stopped || this.signInNeeded || this.running) return;
         if (this.failures === 0 || !this.planned) return;
         void this.run();
-    }
-
-    /** Signed in again: the retries start over, and the queue goes now. */
-    signedIn(): Promise<BackupSendResult | null> {
-        this.signInNeeded = false;
-        this.failures = 0;
-        return this.flushNow();
     }
 
     /** Nothing more starts; a send under way ends normally. */

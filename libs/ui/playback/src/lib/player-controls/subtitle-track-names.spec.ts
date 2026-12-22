@@ -99,9 +99,8 @@ describe('nameSubtitleTracks (3R-ST-FILM-NOM-PISTE)', () => {
     it('keeps a real title, the id, the selection and the language', () => {
         const titled: PlayerTrack = {
             id: 7,
-            label: 'English CC',
+            label: 'Commentaires',
             selected: true,
-            language: 'en',
         };
         const [kept, named] = nameSubtitleTracks(
             [titled, { id: 9, label: 'fr', selected: true, language: 'fr' }],
@@ -114,6 +113,55 @@ describe('nameSubtitleTracks (3R-ST-FILM-NOM-PISTE)', () => {
             selected: true,
             language: 'fr',
         });
+    });
+
+    it('puts the language before a real title, never twice nor with its format (3R-NOMS-PISTES-REDITE-F5)', () => {
+        // Before: « English CC » and « English SDH - SRT » kept whole.
+        expect(
+            labels(
+                nameSubtitleTracks(
+                    [
+                        {
+                            id: 0,
+                            label: 'English CC',
+                            selected: false,
+                            language: 'en',
+                        },
+                        {
+                            id: 1,
+                            label: 'English SDH - SRT',
+                            selected: false,
+                            language: 'eng',
+                        },
+                        {
+                            id: 2,
+                            label: 'Français · SDH',
+                            selected: false,
+                            language: 'fre',
+                        },
+                        {
+                            id: 3,
+                            label: 'Forced',
+                            selected: false,
+                            language: 'zz',
+                        },
+                        {
+                            id: 4,
+                            label: 'English - SRT',
+                            selected: false,
+                            language: 'en',
+                        },
+                    ],
+                    french
+                )
+            )
+        ).toEqual([
+            'Anglais · CC',
+            'Anglais · SDH',
+            'Français · SDH',
+            'Forced',
+            'Anglais',
+        ]);
     });
 
     it('keeps the engine name when no translation is at hand', () => {
@@ -137,6 +185,15 @@ describe('nameSubtitleTracks (3R-ST-FILM-NOM-PISTE)', () => {
                 )
             )
         ).toEqual(['', '']);
+        // The engine name read with its spaces trimmed (3R-NOMS-PISTES-REDITE-F5).
+        expect(
+            labels(
+                nameSubtitleTracks(
+                    [{ id: 2, label: '  Subtitle 3  ', selected: false }],
+                    { locale: 'en' }
+                )
+            )
+        ).toEqual(['Subtitle 3']);
     });
 });
 

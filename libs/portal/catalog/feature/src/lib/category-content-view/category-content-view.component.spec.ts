@@ -2,6 +2,7 @@ import {
     Component,
     input,
     signal,
+    type Signal,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
@@ -36,6 +37,7 @@ import { CategoryContentViewComponent } from './category-content-view.component'
 import { registerFeaturedCases } from './testing/category-featured.cases';
 import { registerPositionsLoadCases } from './testing/category-positions-load.cases';
 import { registerInfiniteScrollCases } from './testing/category-infinite-scroll.cases';
+import { registerDetailLeaveCases } from './testing/category-detail-leave.cases';
 import { registerPageEntranceCases } from './testing/category-page-entrance.cases';
 import { SettingsStore } from '@iptvnator/services';
 import { createFakeCoverSizeSettings } from './testing/category-catalog-pills.cases';
@@ -46,7 +48,8 @@ import { MockGridListComponent } from './testing/mock-grid-list.test-stubs';
     selector: 'app-playlist-error-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: '',
+    // The host's « Réessayer » is projected into the error (C531 6/n).
+    template: '<ng-content />',
 })
 class MockPlaylistErrorViewComponent {
     readonly title = input('');
@@ -102,6 +105,7 @@ describe('CategoryContentViewComponent', () => {
         contentType: signal('vod'),
         selectedCategory: signal({ id: 1 }),
         paginatedContent: signal<unknown[]>([]),
+        catalogTitles: signal<readonly object[]>([]),
         selectedCategoryTitle: signal<string | null>('Movies'),
         categoryItemCount,
         selectedItem,
@@ -121,6 +125,7 @@ describe('CategoryContentViewComponent', () => {
         playlist,
         isPaginatedContentLoading,
         initialize: jest.fn(),
+        searchQuery: undefined as Signal<string> | undefined,
         setSearchQuery: jest.fn(),
         clearSelectedItem: jest.fn(),
         loadMore: jest.fn(),
@@ -168,6 +173,8 @@ describe('CategoryContentViewComponent', () => {
         catalog.selectItem.mockClear();
         catalog.selectItem.mockReturnValue(null);
         catalog.refreshSnapshotSelection.mockClear();
+        catalog.getItemProgress.mockReset();
+        catalog.getItemProgress.mockReturnValue({});
         router = {
             navigate: jest.fn(),
             // Where the page came from as it is built (S2-13): nowhere.
@@ -316,6 +323,41 @@ describe('CategoryContentViewComponent', () => {
         queryParamMap$,
     });
 
+    // 5-FILMS-F3: every card had a new object at each page more, and the grid,
+    // which keeps a card's labels by object, worked them all out again.
+    it('keeps the object of each card already there, unless its progress moved', () => {
+        const cards = () => {
+            fixture.detectChanges();
+            const grid = fixture.debugElement.query(By.css('app-grid-list'))
+                .componentInstance as MockGridListComponent;
+            return grid.items() ?? [];
+        };
+        const titles = [
+            { xtream_id: 1, title: 'A' },
+            { xtream_id: 2, title: 'B' },
+        ];
+        isPaginatedContentLoading.set(false);
+        catalog.paginatedContent.set(titles);
+        const [first, second] = cards();
+        expect(first).toEqual(titles[0]);
+
+        catalog.paginatedContent.set([...titles, { xtream_id: 3, title: 'C' }]);
+        const more = cards();
+        expect(more).toHaveLength(3);
+        expect(more[0]).toBe(first);
+        expect(more[1]).toBe(second);
+
+        catalog.getItemProgress.mockImplementation(
+            (item: { xtream_id: number }) =>
+                item.xtream_id === 2 ? { progress: 40 } : {}
+        );
+        catalog.paginatedContent.set([...titles]);
+        const moved = cards();
+        expect(moved[0]).toBe(first);
+        expect(moved[1]).toEqual({ ...titles[1], progress: 40 });
+        catalog.paginatedContent.set([]);
+    });
+
     it('counts items with the translated singular and plural keys', () => {
         isPaginatedContentLoading.set(false);
         categoryItemCount.set(1);
@@ -396,77 +438,6 @@ describe('CategoryContentViewComponent', () => {
         expect(document.body.textContent).not.toContain(
             'WORKSPACE.FILTER_RATING_ANY'
         );
-    });
-
-    // C246 a (Hugo, 30 Nov 2026 at 20:00): the phone has no showcase, hence no
-    // toolbar; the PC's ⚠ reach it all the same — the switch beside the lists,
-    // the muted cards faded.
-    it('offers « Masquer ceux qui ne répondent pas » outside the showcase, and fades the muted cards (C246 a)', () => {
-        const supported = signal(true);
-        const count = signal(0);
-        const ids = signal<ReadonlySet<string>>(new Set());
-        const enabled = signal(false);
-        const setEnabled = jest.fn((value: boolean) => enabled.set(value));
-        const facade = catalog as unknown as { mutedTitles?: unknown };
-        facade.mutedTitles = { supported, count, ids, enabled, setEnabled };
-        const host = fixture.nativeElement as HTMLElement;
-        const button = () =>
-            host.querySelector<HTMLButtonElement>(
-                '[data-test-id="catalog-header-controls"] [data-test-id="catalog-hide-muted"]'
-            );
-        const gridMuted = () =>
-            (
-                fixture.debugElement.query(By.css('app-grid-list'))
-                    .componentInstance as {
-                    mutedIds(): ReadonlySet<string> | null;
-                }
-            ).mutedIds();
-        try {
-            isPaginatedContentLoading.set(false);
-            categoryItemCount.set(40);
-            fixture.detectChanges();
-            // Nothing muted, no sort list: no switch, no row of controls.
-            expect(button()).toBeNull();
-            expect(
-                host.querySelector('[data-test-id="catalog-header-controls"]')
-            ).toBeNull();
-
-            count.set(1);
-            ids.set(new Set(['20000']));
-            fixture.detectChanges();
-            expect(button()?.textContent).toContain(
-                'WORKSPACE.SHOWCASE_TOOLBAR.HIDE_MUTED'
-            );
-            expect(
-                button()
-                    ?.querySelector('mat-icon')
-                    ?.getAttribute('data-mat-icon-name')
-            ).toBe('warning');
-            expect(button()?.getAttribute('aria-pressed')).toBe('false');
-            expect([...(gridMuted() ?? [])]).toEqual(['20000']);
-
-            button()?.click();
-            fixture.detectChanges();
-            expect(setEnabled).toHaveBeenCalledWith(true);
-            expect(button()?.classList).toContain('is-on');
-            expect(button()?.getAttribute('aria-pressed')).toBe('true');
-
-            // Beside the sort list, after it.
-            contentSortMode.set('date-desc');
-            fixture.detectChanges();
-            expect(
-                host.querySelector('[data-test-id="catalog-sort-select"]')
-                    ?.nextElementSibling
-            ).toBe(button());
-
-            // A screen without a muted list: neither the switch nor a fade.
-            supported.set(false);
-            fixture.detectChanges();
-            expect(button()).toBeNull();
-            expect(gridMuted()).toBeNull();
-        } finally {
-            delete facade.mutedTitles;
-        }
     });
 
     it('shows the active sort in its list and sends a new one to the store', () => {
@@ -1127,6 +1098,33 @@ describe('CategoryContentViewComponent', () => {
             expect(catalog.setSearchQuery).not.toHaveBeenCalledWith('dune');
         });
 
+        it('leaves a term landing late in the address to the shell', () => {
+            fixture.detectChanges();
+            catalog.setSearchQuery.mockClear();
+
+            // `am` was being written while `ame` was typed.
+            queryParamMap$.next(convertToParamMap({ q: 'am' }));
+            fixture.detectChanges();
+
+            expect(catalog.setSearchQuery).not.toHaveBeenCalled();
+        });
+
+        it('gives a newly opened category the term of the address', () => {
+            // The store forgot its own as the category opened.
+            catalog.searchQuery = signal('');
+            try {
+                queryParamMap$.next(convertToParamMap({ q: 'matrix' }));
+                paramMap$.next(convertToParamMap({ categoryId: '5' }));
+                fixture.detectChanges();
+
+                expect(catalog.setSearchQuery).toHaveBeenLastCalledWith(
+                    'matrix'
+                );
+            } finally {
+                catalog.searchQuery = undefined;
+            }
+        });
+
         it('has none on Stalker, where the bar still searches the list', () => {
             catalog.provider = 'stalker';
             fixture = TestBed.createComponent(CategoryContentViewComponent);
@@ -1162,6 +1160,11 @@ describe('CategoryContentViewComponent', () => {
         hasMore,
         isAppending,
         queryParamMap$,
+    });
+    registerDetailLeaveCases({
+        getFixture: () => fixture,
+        catalog,
+        isPaginatedContentLoading,
     });
     registerPositionsLoadCases({
         getFixture: () => fixture,

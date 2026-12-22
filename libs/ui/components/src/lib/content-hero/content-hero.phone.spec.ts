@@ -122,6 +122,33 @@ describe('ContentHeroComponent — on a phone held upright', () => {
         expect(phone(f, '.skeleton--icon-button')).toContain('height: 46px;');
     });
 
+    // 3R-TEL-FICHE-FILM-F5: « (2026) » as the mock's `.fiche-titre .annee`.
+    it('writes the year in the dimmest grey, semi-bold', () => {
+        const year = phone(f, '.details__heading ::ng-deep .details__year');
+        expect(year).toContain('color: #6f6f7d;');
+        expect(year).toContain('font-weight: 600;');
+        expect(outside(f, '.details__heading ::ng-deep .details__year')).toBe(
+            'color: var(--text-secondary);'
+        );
+    });
+
+    // 3R-TEL-FICHE-SERIE-F5: « En cours » as the mock's `.info.accent`.
+    it('tints a series’ state light violet on the violet veil, its line violet', () => {
+        const state = phone(
+            f,
+            '.details__tags ::ng-deep app-meta-chip.meta-chip--status'
+        );
+        expect(state).toContain('color: #b3a1ff;');
+        expect(state).toContain('background: rgba(124, 92, 255, 0.2);');
+        expect(state).toContain('border-color: rgba(124, 92, 255, 0.55);');
+        expect(
+            outside(
+                f,
+                '.details__tags ::ng-deep app-meta-chip.meta-chip--status'
+            )
+        ).toBe('');
+    });
+
     it('keeps the PC’s head as it is', () => {
         expect(outside(f, '.hero__content')).toContain(
             'grid-template-columns: var(--poster-width) minmax(0, 1fr);'

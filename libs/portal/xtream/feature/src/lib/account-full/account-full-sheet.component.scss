@@ -128,7 +128,7 @@
     gap: 9px;
     margin: 0;
     border: 0;
-    background: linear-gradient(120deg, #6a5cff, #9d5cff);
+    background: var(--app-chosen-bg, #6a5cff);
     color: #ffffff;
     font: inherit;
     font-size: 16px;
@@ -169,5 +169,23 @@
         filter: none;
         background: rgba(238, 238, 242, 0.08);
         border-color: #4a4a59;
+    }
+}
+
+// A phone held upright (3R-TEL-COMPTE-PLEIN-ANNULER-DEPASSE-F5): side by side,
+// the two pills are 354 px wide and the sheet holds 276 at 390: « Annuler » ran
+// out of the sheet and of the screen. One under the other, on the whole width.
+@media (max-width: 480px) {
+    .account-full-sheet {
+        padding: 26px 22px 22px;
+    }
+
+    .account-full-sheet__buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .account-full-sheet__pill {
+        justify-content: center;
     }
 }

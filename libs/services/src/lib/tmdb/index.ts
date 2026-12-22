@@ -15,7 +15,6 @@ export * from './tmdb-pc-relay.service';
 export * from './tmdb-id-resolver.service';
 export * from './tmdb-episode-merge';
 export { extractYear, normalizeTitle } from '@iptvnator/shared/interfaces';
-export type { SearchTitleVariant, ProviderIdVerdict } from './tmdb-matcher';
 export * from './tmdb-person';
 export * from './tmdb.types';
 export * from './tmdb-lazy-merge';

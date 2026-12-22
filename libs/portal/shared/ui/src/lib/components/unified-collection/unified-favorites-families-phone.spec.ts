@@ -5,8 +5,9 @@ import { resolve } from 'node:path';
 // Favourites' « Tout » on a phone held upright (T-TEL-FAVORIS; Hugo, 7 Dec
 // 2026 at 21:10, #2184: « termine aussi toute la maquette du téléphone »):
 // the mock's 16px gutter and family heads; the films and series on Films'
-// phone posters — three columns, the name on the foot, the language top left,
-// the lit star in a 30px round top right; the channels 2px apart. Only inside
+// phone posters — three columns, the lit star in a 30px round top right, the
+// name under the poster and the language bottom right as the PC (4-C265A);
+// the channels 2px apart. Only inside
 // the shell's phone query (`TOUCH_PHONE_MEDIA`), in a sheet of its own loaded
 // last; the PC's sheet keeps no phone block. Compiled from the real
 // stylesheets, as `grid-list-phone.spec.ts`.
@@ -77,7 +78,6 @@ const phone = blocks(css)
     .filter(inPhoneQuery)
     .map(({ body }) => body)
     .join('\n');
-const CARD = '.fav-family__covers app-content-card.content-card--aurora';
 
 describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held upright', () => {
     it('is loaded last, all of it inside the phone query', () => {
@@ -160,33 +160,39 @@ describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held uprig
         expect(covers).toContain('gap: 14px 10px;');
     });
 
-    it('writes the name on the poster’s foot, three lines at most', () => {
-        const info = declarations(phone, `${CARD} .content-card .card-info`);
-        expect(info).toContain('position: absolute;');
-        expect(info).toContain('bottom: 1px;');
-        const name = declarations(phone, '.card-info h3');
-        expect(name).toContain('-webkit-line-clamp: 3;');
-        expect(name).toContain('font-size: 14px;');
-        expect(name).toContain('font-weight: 700;');
-        const shade = declarations(phone, '.thumbnail-wrapper::after');
-        expect(shade).toContain('linear-gradient(');
-        expect(shade).toContain('45%');
-        expect(shade).toContain('position: absolute;');
-    });
-
-    it('keeps an unavailable favourite’s word readable on the poster', () => {
-        const word = declarations(phone, '.card-info .date-info');
-        expect(word).toContain('color: #fff;');
-        expect(word).toContain('opacity: 1;');
-        expect(word).toContain('background: rgba(0, 0, 0, 0.62);');
-    });
-
-    it('puts the language top left, 8px in', () => {
-        const language = declarations(phone, '.content-card__language');
-        expect(language).toContain('top: 8px;');
-        expect(language).toContain('left: 8px;');
-        expect(language).toContain('right: auto;');
-        expect(language).toContain('bottom: auto;');
+    // 4-C265A (Hugo, 1 Dec 2026 at 12:29, #1496: « Le choix 265A » — « comme
+    // le PC : titre dessous, langue en bas à droite, sur toutes les pages des
+    // maquettes »): the card's own sheets draw the name (and an unavailable
+    // favourite's word) under the poster, the language on its bottom right;
+    // the phone's moves none of them, nor shades the poster for them.
+    it('leaves the name under the poster and the language bottom right, as the PC', () => {
+        for (const tail of [
+            '.card-info',
+            '.card-info h3',
+            '.card-info .date-info',
+            '.thumbnail-wrapper::after',
+            '.content-card__language',
+        ]) {
+            expect(declarations(phone, tail)).toBe('');
+        }
+        const card = (sheet: string) =>
+            compile(
+                resolve(
+                    ROOT,
+                    'libs/portal/shared/ui/src/lib/components/content-card',
+                    sheet
+                ),
+                { loadPaths: [resolve(ROOT, 'node_modules')], quietDeps: true }
+            ).css.replace(/\/\*[\s\S]*?\*\//g, '');
+        const language = declarations(
+            card('content-card.component.scss'),
+            '.content-card__language'
+        );
+        expect(language).toContain('right: 6px;');
+        expect(language).toContain('bottom: 6px;');
+        expect(
+            declarations(card('content-card-aurora.scss'), '.card-info h3')
+        ).toContain('margin-top: 6px;');
     });
 
     it('draws the lit star in a 30px glass round, top right', () => {

@@ -1,265 +1,215 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
+import {
+    GridListComponent,
+    LiveShowcaseToolbarComponent,
+    LiveTilesPageComponent,
+} from '@iptvnator/portal/shared/ui';
 import { StalkerItvChannel } from '@iptvnator/portal/stalker/data-access';
-import { StalkerItvAllItemsComponent } from './stalker-itv-all-items.component';
-import { SettingsStore } from '@iptvnator/services';
+import {
+    StalkerItvAllItemsComponent,
+    stalkerLiveTile,
+} from './stalker-itv-all-items.component';
 
 function buildChannels(count: number): StalkerItvChannel[] {
     return Array.from({ length: count }, (_, index) => ({
         id: `ch-${index}`,
         cmd: `ffrt4://itv/${index}`,
-        name: index === count - 1 ? 'Needle TV' : `Channel ${index}`,
-        o_name: index === count - 1 ? 'Needle TV' : `Channel ${index}`,
+        name: `Channel ${index}`,
+        o_name: `Channel ${index}`,
+        number: String(index + 1),
         logo: `logo-${index}.png`,
         is_series: null,
     }));
 }
 
+const PROGRAM = {
+    start: '2026-11-02T19:00:00Z',
+    stop: '2026-11-02T20:00:00Z',
+    channel: 'ch-0',
+    title: 'Evening news',
+    desc: null,
+    category: null,
+};
+
+describe('stalkerLiveTile', () => {
+    it('gives a portal’s channel the fields Direct’s tile reads', () => {
+        const tile = stalkerLiveTile({
+            ...buildChannels(1)[0],
+            id: 42,
+            o_name: 'FR: TF1',
+            name: 'TF1',
+            number: '7',
+        });
+        expect(tile).toMatchObject({
+            xtream_id: '42',
+            title: 'FR: TF1',
+            num: '7',
+            stream_icon: 'logo-0.png',
+        });
+        expect('is_series' in tile).toBe(false);
+        expect(
+            stalkerLiveTile({ ...buildChannels(1)[0], o_name: '' }).title
+        ).toBe('Channel 0');
+    });
+});
+
 describe('StalkerItvAllItemsComponent', () => {
     let fixture: ComponentFixture<StalkerItvAllItemsComponent>;
     let component: StalkerItvAllItemsComponent;
 
-    beforeEach(async () => {
-        localStorage.removeItem('stalker-itv-overview-view');
-        await TestBed.configureTestingModule({
-            imports: [StalkerItvAllItemsComponent, TranslateModule.forRoot()],
-        }).compileComponents();
+    const set = (inputs: Record<string, unknown>) => {
+        for (const [name, value] of Object.entries(inputs))
+            fixture.componentRef.setInput(name, value);
+        fixture.detectChanges();
+    };
+    const page = (): LiveTilesPageComponent<StalkerItvChannel> =>
+        fixture.debugElement.query(By.directive(LiveTilesPageComponent))
+            .componentInstance;
+    const toolbar = (): LiveShowcaseToolbarComponent | undefined =>
+        fixture.debugElement.query(By.directive(LiveShowcaseToolbarComponent))
+            ?.componentInstance;
+    const element = (selector: string): HTMLElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector(selector);
 
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [StalkerItvAllItemsComponent, TranslateModule.forRoot()],
+        });
         fixture = TestBed.createComponent(StalkerItvAllItemsComponent);
         component = fixture.componentInstance;
     });
 
-    afterEach(() => localStorage.removeItem('stalker-itv-overview-view'));
+    it('shows the portal’s channels on Direct’s own page, in the order it is given', () => {
+        const channels = buildChannels(120);
+        const rows = [...channels].reverse();
+        set({ channels, rows });
 
-    it('keeps double-click mode in the list until explicit pointer or keyboard activation', () => {
-        jest.spyOn(
-            TestBed.inject(SettingsStore),
-            'openStreamOnDoubleClick'
-        ).mockReturnValue(true);
-        const activate = jest.fn();
-        component.channelActivated.subscribe(activate);
-        fixture.componentRef.setInput('channels', buildChannels(1));
-        component.setViewMode('list');
-        fixture.detectChanges();
-        const row = fixture.nativeElement.querySelector(
-            '.channel-list-item'
-        ) as HTMLElement;
-        row.dispatchEvent(
-            new MouseEvent('click', { bubbles: true, detail: 1 })
-        );
-        expect(activate).not.toHaveBeenCalled();
-        row.dispatchEvent(
-            new MouseEvent('dblclick', { bubbles: true, detail: 2 })
-        );
-        expect(activate).toHaveBeenCalledTimes(1);
-        (row.querySelector('.channel-content') as HTMLButtonElement).click();
-        expect(activate).toHaveBeenCalledTimes(2);
+        expect(page().channels()).toBe(channels);
+        expect(page().rows()).toBe(rows);
+        expect(page().items()[0]).toMatchObject({ xtream_id: 'ch-119' });
+        expect(element('mat-card')).not.toBeNull();
+        // IPTVnator's own view is gone, with its head and its toggle.
+        expect(element('mat-button-toggle-group')).toBeNull();
+        expect(element('.overview-restore')).toBeNull();
     });
 
-    it('switches to shared channel rows without losing the search and remembers the mode', () => {
-        fixture.componentRef.setInput('channels', buildChannels(120));
-        fixture.componentRef.setInput('searchTerm', 'needle');
-        fixture.detectChanges();
+    // C514 A (Hugo, 11 Dec 2026): one click starts a channel, and the rest of
+    // a double click starts nothing more.
+    it.each(['grid', 'list'] as const)(
+        'starts a channel on one click in the %s view',
+        (view) => {
+            const activate = jest.fn();
+            component.channelActivated.subscribe(activate);
+            const rows = buildChannels(3);
+            set({ channels: rows, rows });
+            page().liveView.set(view);
+            fixture.detectChanges();
 
-        const toggle = fixture.nativeElement.querySelector(
-            '[data-view-mode="list"] button'
-        ) as HTMLButtonElement;
-        expect(toggle).not.toBeNull();
-        toggle.click();
-        fixture.detectChanges();
+            element('mat-card')?.click();
+            expect(activate).toHaveBeenCalledTimes(1);
+            expect(activate).toHaveBeenCalledWith(rows[0]);
+            page().liveView.set('grid');
+        }
+    );
 
-        expect(
-            fixture.nativeElement.querySelectorAll('app-channel-list-item')
-        ).toHaveLength(1);
-        expect(fixture.nativeElement.textContent).toContain('Needle TV');
-        expect(localStorage.getItem('stalker-itv-overview-view')).toBe('list');
+    it('asks the portal for its channels again with the toolbar’s « Rafraîchir »', () => {
+        const refresh = jest.fn();
+        component.refreshRequested.subscribe(refresh);
+        const rows = buildChannels(2);
+        set({ channels: rows, rows });
 
-        const restored = TestBed.createComponent(StalkerItvAllItemsComponent);
-        restored.componentRef.setInput('channels', buildChannels(1));
-        restored.detectChanges();
-        expect(
-            restored.nativeElement.querySelector('app-channel-list-item')
-        ).not.toBeNull();
-        restored.destroy();
+        expect(toolbar()?.canRefresh()).toBe(true);
+        element('[data-test-id="live-refresh"]')?.click();
+        expect(refresh).toHaveBeenCalledTimes(1);
+
+        // While it runs the channels stay, and the button says so.
+        set({ loading: true });
+        expect(toolbar()?.refreshing()).toBe(true);
+        expect(toolbar()?.canRefresh()).toBe(false);
+        expect(element('mat-card')).not.toBeNull();
+        expect(element('.all-items-progress')).toBeNull();
     });
 
-    it('shows the same EPG in grid and list and hides it when disabled', () => {
-        const program = {
-            start: '2026-11-02T19:00:00Z',
-            stop: '2026-11-02T20:00:00Z',
-            channel: 'ch-0',
-            title: 'Evening news',
-            desc: null,
-            category: null,
-        };
-        fixture.componentRef.setInput('channels', buildChannels(1));
-        fixture.componentRef.setInput('showEpg', true);
-        fixture.componentRef.setInput(
-            'epgPrograms',
-            new Map([['ch-0', program]])
-        );
-        fixture.componentRef.setInput('epgProgress', new Map([['ch-0', 35]]));
-        fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelector('.grid-epg-title')?.textContent
-        ).toContain('Evening news');
+    it('offers neither the list’s field nor « Catégories »: a portal has no masks', () => {
+        const rows = buildChannels(2);
+        set({ channels: rows, rows });
 
-        fixture.nativeElement
-            .querySelector('[data-view-mode="list"] button')
-            .click();
-        fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelector('.epg-title')?.textContent
-        ).toContain('Evening news');
-        fixture.componentRef.setInput('showEpg', false);
-        fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('.epg-title')).toBeNull();
+        expect(element('app-live-list-search')).toBeNull();
+        expect(element('[data-test-id="live-manage-categories"]')).toBeNull();
+        expect(element('[data-test-id="live-sort-select"]')).not.toBeNull();
+        expect(page().guideCount()).toBeNull();
     });
 
-    it('places panel restoration in the overview header and emits the rendered window', () => {
-        const restore = jest.fn();
+    it('counts the favourites the portal still lists, and marks their tiles', () => {
+        const toggled = jest.fn();
+        component.favoriteToggled.subscribe(toggled);
+        const rows = buildChannels(3);
+        set({
+            channels: rows,
+            rows,
+            favoriteIds: new Set(['ch-1', 'gone']),
+        });
+
+        expect(component.favoriteCount()).toBe(1);
+        expect(page().favorites()).toBe(1);
+        const grid: GridListComponent = fixture.debugElement.query(
+            By.directive(GridListComponent)
+        ).componentInstance;
+        expect([...(grid.favoriteIds() ?? [])]).toContain('ch-1');
+        grid.favoriteToggled.emit(page().items()[2]);
+        expect(toggled).toHaveBeenCalledWith(rows[2]);
+    });
+
+    it('writes the programme on air on its tile, and none while the guide is off', () => {
+        const rows = buildChannels(1);
+        set({
+            channels: rows,
+            rows,
+            showEpg: true,
+            epgPrograms: new Map([['ch-0', PROGRAM]]),
+            epgProgress: new Map([['ch-0', 35]]),
+        });
+        expect(component.tilePrograms()?.get('ch-0')).toEqual({
+            program: PROGRAM,
+            progress: 35,
+        });
+        expect(element('mat-card')?.textContent).toContain('Evening news');
+
+        set({ showEpg: false });
+        expect(component.tilePrograms()).toBeNull();
+        expect(element('mat-card')?.textContent).not.toContain('Evening news');
+    });
+
+    it('tells the channels drawn, and those on screen, worth asking for', () => {
+        const drawn = jest.fn();
         const visible = jest.fn();
-        component.restorePanels.subscribe(restore);
+        component.drawnChannelsChanged.subscribe(drawn);
         component.visibleChannelsChanged.subscribe(visible);
-        fixture.componentRef.setInput('channels', buildChannels(120));
-        fixture.componentRef.setInput('sidebarCollapsed', true);
-        fixture.detectChanges();
+        const rows = buildChannels(5);
+        set({ channels: rows, rows, showEpg: true });
+        expect(drawn).toHaveBeenLastCalledWith(rows);
+        expect(visible).not.toHaveBeenCalled();
+        page().visibleRowsChange.emit(rows.slice(0, 2));
+        expect(visible).toHaveBeenCalledWith(rows.slice(0, 2));
+    });
 
-        const button = fixture.nativeElement.querySelector(
-            '.category-content-header .overview-restore'
-        ) as HTMLButtonElement;
-        expect(button).not.toBeNull();
-        button.click();
-        expect(restore).toHaveBeenCalledTimes(1);
-        expect(visible).toHaveBeenLastCalledWith(
-            buildChannels(120).slice(0, 50)
+    it('says how far the first load is, over the tiles’ skeletons', () => {
+        set({
+            channels: [],
+            rows: [],
+            loading: true,
+            progress: { loaded: 140, total: 400 },
+        });
+
+        expect(element('.grid-skeleton-card')).not.toBeNull();
+        expect(element('[role="status"]')?.textContent).toContain(
+            'PORTALS.LOADING_ALL_CHANNELS'
         );
-    });
-
-    it('shows the way back to the categories rail only while it is folded', () => {
-        const show = jest.fn();
-        component.showCategories.subscribe(show);
-        fixture.componentRef.setInput('channels', buildChannels(2));
-        fixture.detectChanges();
-        const selector =
-            '.category-content-header [data-test-id="live-show-categories"]';
-        expect(fixture.nativeElement.querySelector(selector)).toBeNull();
-
-        fixture.componentRef.setInput('categoriesFolded', true);
-        fixture.detectChanges();
-        (
-            fixture.nativeElement.querySelector(selector) as HTMLButtonElement
-        ).click();
-
-        expect(show).toHaveBeenCalledTimes(1);
-        expect(component.showCategoriesButton()).toBeDefined();
-    });
-
-    it('uses row skeletons and a labelled busy state in list mode', () => {
-        fixture.componentRef.setInput('channels', buildChannels(1));
-        fixture.detectChanges();
-        fixture.nativeElement
-            .querySelector('[data-view-mode="list"] button')
-            .click();
-        fixture.componentRef.setInput('loading', true);
-        fixture.detectChanges();
         expect(
-            fixture.nativeElement.querySelector('app-channel-list-skeleton')
-        ).not.toBeNull();
-        expect(
-            fixture.nativeElement.querySelector('[aria-busy="true"]')
-        ).not.toBeNull();
-        expect(
-            fixture.nativeElement.querySelector('[role="status"]')?.textContent
-        ).toContain('PORTALS.LOADING_ALL_CHANNELS');
-    });
-
-    it('renders the first window of channels with no paginator', () => {
-        fixture.componentRef.setInput('channels', buildChannels(120));
-        fixture.detectChanges();
-
-        expect(component.visibleGridItems()).toHaveLength(50);
-        expect(fixture.nativeElement.querySelectorAll('mat-card')).toHaveLength(
-            50
-        );
-        expect(fixture.nativeElement.querySelector('mat-paginator')).toBeNull();
-        expect(component.hasMoreItems()).toBe(true);
-        expect(
-            fixture.nativeElement
-                .querySelector('.category-subtitle')
-                ?.textContent?.trim()
-        ).toContain('120');
-    });
-
-    it('grows the render window with loadMore until everything is visible', () => {
-        fixture.componentRef.setInput('channels', buildChannels(120));
-        fixture.detectChanges();
-
-        component.loadMore();
-        expect(component.visibleGridItems()).toHaveLength(100);
-
-        component.loadMore();
-        expect(component.visibleGridItems()).toHaveLength(120);
-        expect(component.hasMoreItems()).toBe(false);
-
-        // Covered — a further loadMore is a no-op.
-        component.loadMore();
-        expect(component.renderLimit()).toBe(150);
-    });
-
-    it('filters by the search term across ALL channels and resets the window', () => {
-        fixture.componentRef.setInput('channels', buildChannels(120));
-        fixture.detectChanges();
-        component.loadMore();
-        expect(component.renderLimit()).toBe(100);
-
-        fixture.componentRef.setInput('searchTerm', 'needle');
-        fixture.detectChanges();
-
-        expect(component.renderLimit()).toBe(50);
-        expect(
-            component.visibleGridItems().map((item) => item['name'])
-        ).toEqual(['Needle TV']);
-    });
-
-    it('maps the stalker logo to stream_icon and drops null is_series for the grid', () => {
-        fixture.componentRef.setInput('channels', buildChannels(1));
-        fixture.detectChanges();
-
-        const [item] = component.visibleGridItems();
-        expect(item['stream_icon']).toBe('logo-0.png');
-        expect('is_series' in item).toBe(false);
-    });
-
-    it('emits channelActivated when a card is clicked', () => {
-        const activated = jest.fn();
-        fixture.componentRef.setInput('channels', buildChannels(3));
-        fixture.componentInstance.channelActivated.subscribe(activated);
-        fixture.detectChanges();
-
-        (
-            fixture.nativeElement.querySelector('mat-card') as HTMLElement
-        ).click();
-
-        expect(activated).toHaveBeenCalledWith(
-            expect.objectContaining({ id: 'ch-0' })
-        );
-    });
-
-    it('shows skeletons and load progress while loading', () => {
-        fixture.componentRef.setInput('channels', []);
-        fixture.componentRef.setInput('loading', true);
-        fixture.componentRef.setInput('progress', { loaded: 140, total: 400 });
-        fixture.detectChanges();
-
-        expect(
-            fixture.nativeElement.querySelector('.grid-skeleton-card')
-        ).toBeTruthy();
-        expect(
-            fixture.nativeElement
-                .querySelector('.all-items-progress')
-                ?.textContent?.replace(/\s+/g, '')
+            element('.all-items-progress')?.textContent?.replace(/\s+/g, '')
         ).toContain('140/400');
-        expect(fixture.nativeElement.querySelector('mat-paginator')).toBeNull();
+        expect(toolbar()).toBeUndefined();
     });
 });

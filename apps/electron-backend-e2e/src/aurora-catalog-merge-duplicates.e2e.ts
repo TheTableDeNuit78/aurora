@@ -83,7 +83,7 @@ test.describe('Aurora: « Sans doublons » in the Films and Series toolbar', () 
                 });
             await page.mouse.move(0, 0);
             await expect.poll(look).toEqual({
-                image: 'linear-gradient(120deg, rgb(106, 92, 255) 0%, rgb(157, 92, 255) 48%, rgb(255, 108, 171) 100%)',
+                image: 'linear-gradient(120deg, rgb(106, 92, 255) 0%, rgb(145, 79, 241) 48%, rgb(205, 61, 128) 100%)',
                 size: '160% 160%',
                 position: '0% 50%',
                 shadow: 'rgba(124, 92, 255, 0.45) 0px 10px 30px -6px',
@@ -92,7 +92,7 @@ test.describe('Aurora: « Sans doublons » in the Films and Series toolbar', () 
             });
             await merge.hover();
             await expect.poll(look).toMatchObject({
-                image: 'linear-gradient(120deg, rgb(106, 92, 255) 0%, rgb(157, 92, 255) 48%, rgb(255, 108, 171) 100%)',
+                image: 'linear-gradient(120deg, rgb(106, 92, 255) 0%, rgb(145, 79, 241) 48%, rgb(205, 61, 128) 100%)',
                 position: '100% 50%',
                 shadow: 'rgba(124, 92, 255, 0.45) 0px 12px 34px -6px',
                 line: 'rgba(0, 0, 0, 0)',

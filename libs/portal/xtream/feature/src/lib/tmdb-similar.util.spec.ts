@@ -145,11 +145,14 @@ describe('two-tier year handling', () => {
 });
 
 describe('buildCatalogTitleIndex / lookupCatalogTitle', () => {
-    const index = buildCatalogTitleIndex([
-        { stream_id: 1, name: 'Blade Runner 2049', category_id: '9' },
-        { stream_id: 2, name: 'The Matrix 1999', category_id: '9' },
-        { stream_id: 3, name: 'Heat', category_id: '9' },
-    ]);
+    let index: ReturnType<typeof buildCatalogTitleIndex>;
+    beforeEach(() => {
+        index = buildCatalogTitleIndex([
+            { stream_id: 1, name: 'Blade Runner 2049', category_id: '9' },
+            { stream_id: 2, name: 'The Matrix 1999', category_id: '9' },
+            { stream_id: 3, name: 'Heat', category_id: '9' },
+        ]);
+    });
 
     it('resolves exact titles including title-years', () => {
         expect(lookupCatalogTitle(index, 'Blade Runner 2049', 2017)?.id).toBe(
@@ -235,12 +238,15 @@ describe('bracketed release tags on the exact tier', () => {
     });
 
     describe('lookupCatalogTitle', () => {
-        const index = buildCatalogTitleIndex([
-            { stream_id: 4, name: 'Dune (1984)', category_id: '9' },
-            { stream_id: 5, name: 'EN - Dune (2021) 4K', category_id: '9' },
-            { stream_id: 7, name: 'Heat 1995', category_id: '9' },
-            { stream_id: 8, name: 'Heat 2026', category_id: '9' },
-        ]);
+        let index: ReturnType<typeof buildCatalogTitleIndex>;
+        beforeEach(() => {
+            index = buildCatalogTitleIndex([
+                { stream_id: 4, name: 'Dune (1984)', category_id: '9' },
+                { stream_id: 5, name: 'EN - Dune (2021) 4K', category_id: '9' },
+                { stream_id: 7, name: 'Heat 1995', category_id: '9' },
+                { stream_id: 8, name: 'Heat 2026', category_id: '9' },
+            ]);
+        });
 
         it('finds the row of the right year among rows of one name', () => {
             expect(lookupCatalogTitle(index, 'Dune', 2021)?.id).toBe(5);
@@ -427,9 +433,23 @@ describe('catalog title keys, normalized once per catalog', () => {
  * French one — the creator rail of Breaking Bad missed it.
  */
 describe('original title', () => {
-    const stream = { stream_id: 77, name: 'EN - El Camino: A Breaking Bad Movie', category_id: '5' };
-    const rec = { tmdbId: 559969, title: 'El Camino : Un film Breaking Bad', originalTitle: 'El Camino: A Breaking Bad Movie', year: 2019, posterUrl: null };
-    const fr = { stream_id: 78, name: 'FR - El Camino : Un film Breaking Bad', category_id: '5' };
+    const stream = {
+        stream_id: 77,
+        name: 'EN - El Camino: A Breaking Bad Movie',
+        category_id: '5',
+    };
+    const rec = {
+        tmdbId: 559969,
+        title: 'El Camino : Un film Breaking Bad',
+        originalTitle: 'El Camino: A Breaking Bad Movie',
+        year: 2019,
+        posterUrl: null,
+    };
+    const fr = {
+        stream_id: 78,
+        name: 'FR - El Camino : Un film Breaking Bad',
+        category_id: '5',
+    };
 
     const item = (
         tmdbId: number,
@@ -451,7 +471,9 @@ describe('original title', () => {
     });
 
     it('takes the row its original title names when the French title finds none', () => {
-        expect(matchRecommendationsToCatalog([rec], [stream], {}).map((i) => i.id)).toEqual([77]);
+        expect(
+            matchRecommendationsToCatalog([rec], [stream], {}).map((i) => i.id)
+        ).toEqual([77]);
     });
 
     it('fills that item like a French match, the same on every call', () => {
@@ -476,11 +498,20 @@ describe('original title', () => {
     });
 
     it('finds nothing without an original title, as before', () => {
-        expect(matchRecommendationsToCatalog([{ ...rec, originalTitle: undefined }], [stream], {})).toEqual([]);
+        expect(
+            matchRecommendationsToCatalog(
+                [{ ...rec, originalTitle: undefined }],
+                [stream],
+                {}
+            )
+        ).toEqual([]);
     });
 
     it('behaves as before when the original title is the French one once normalized', () => {
-        const catalog = [row(1, 'EN - Inception (2010) 4K'), row(2, 'FR - Heat')];
+        const catalog = [
+            row(1, 'EN - Inception (2010) 4K'),
+            row(2, 'FR - Heat'),
+        ];
         const withOriginal = [
             item(27205, 'Inception', 'INCEPTION', 2010),
             item(949, 'Heat', 'Heat', 1995),
@@ -521,7 +552,11 @@ describe('original title', () => {
 
     it('lets the French title win over the original title, in either catalog order', () => {
         // the French title wins over the original title when both match different streams
-        expect(matchRecommendationsToCatalog([rec], [stream, fr], {}).map((i) => i.id)).toEqual([78]);
+        expect(
+            matchRecommendationsToCatalog([rec], [stream, fr], {}).map(
+                (i) => i.id
+            )
+        ).toEqual([78]);
         expect(
             matchRecommendationsToCatalog([rec], [fr, stream]).map((m) => m.id)
         ).toEqual([78]);
@@ -592,7 +627,12 @@ describe('original title', () => {
     });
 
     it('finds nothing by an original title in another script, and breaks nothing', () => {
-        const chihiro = item(129, 'Le Voyage de Chihiro', '千と千尋の神隠し', 2001);
+        const chihiro = item(
+            129,
+            'Le Voyage de Chihiro',
+            '千と千尋の神隠し',
+            2001
+        );
         const catalog = [
             row(1, 'EN - Spirited Away'),
             row(2, 'FR - Le Château ambulant'),

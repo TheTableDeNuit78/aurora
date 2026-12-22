@@ -417,11 +417,14 @@ describe('providerSheetFacts', () => {
 });
 
 describe('partNamesakes', () => {
-    const ties = tiedNamesakes(
-        theThreeOdysseys,
-        { title: 'The Odyssey', year: 2026 },
-        'movie'
-    );
+    let ties: ReturnType<typeof tiedNamesakes>;
+    beforeEach(() => {
+        ties = tiedNamesakes(
+            theThreeOdysseys,
+            { title: 'The Odyssey', year: 2026 },
+            'movie'
+        );
+    });
     const nolanSheet = {
         director: 'Christopher Nolan',
         duration: '02:53:00',

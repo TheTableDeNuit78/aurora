@@ -1,23 +1,4 @@
 <div class="epg-dialog">
-    <div class="epg-dialog__hero">
-        @if (channelName) {
-            <span class="epg-dialog__chan">
-                <mat-icon svgIcon="live_tv" />
-                <span class="epg-dialog__chan-name">{{ channelName }}</span>
-            </span>
-        }
-        @if (channelLogo && !logoFailed) {
-            <img
-                class="epg-dialog__logo"
-                [src]="channelLogo"
-                [alt]="channelName ?? ''"
-                (error)="logoFailed = true"
-            />
-        } @else {
-            <mat-icon class="epg-dialog__hero-glyph" svgIcon="live_tv" />
-        }
-    </div>
-
     <div
         class="epg-dialog__body"
         tabindex="0"
@@ -25,22 +6,28 @@
         [attr.aria-label]="epgProgram.title"
         cdkFocusInitial
     >
+        <!-- `.i2-fiche .sur`: « chaîne · jour · heures · durée ». -->
         <div class="epg-dialog__meta">
+            @if (channelLogo && !logoFailed) {
+                <img
+                    class="epg-dialog__logo"
+                    [src]="channelLogo"
+                    alt=""
+                    (error)="logoFailed = true"
+                />
+            }
+            @if (channelName) {
+                <span class="epg-dialog__chan">{{ channelName }}</span>
+            }
             <span>{{
                 startMs | date: 'EEE d MMM' : '' : currentLocale()
             }}</span>
-            <span class="epg-dialog__dot"></span>
             <span
                 >{{ startMs | date: 'HH:mm' }} –
                 {{ stopMs | date: 'HH:mm' }}</span
             >
             @if (duration) {
-                <span class="epg-dialog__dot"></span>
                 <span>{{ duration }}</span>
-            }
-            @if (epgProgram.category) {
-                <span class="epg-dialog__dot"></span>
-                <span>{{ epgProgram.category }}</span>
             }
         </div>
 
@@ -48,30 +35,35 @@
             {{ epgProgram.title }}
         </h2>
 
-        @if (epgProgram.desc) {
-            <p class="epg-dialog__desc">{{ epgProgram.desc }}</p>
-        }
-
-        @if (epgProgram.episodeNum || epgProgram.rating) {
+        @if (
+            epgProgram.category || epgProgram.episodeNum || epgProgram.rating
+        ) {
             <div class="epg-dialog__tags">
+                @if (epgProgram.category) {
+                    <span class="epg-dialog__tag">{{
+                        epgProgram.category
+                    }}</span>
+                }
                 @if (epgProgram.episodeNum) {
-                    <span class="epg-dialog__tag">
-                        <small>{{
-                            'EPG.PROGRAM_DIALOG.EPISODE' | translate
-                        }}</small>
-                        {{ epgProgram.episodeNum }}
-                    </span>
+                    <span class="epg-dialog__tag"
+                        >{{ 'EPG.PROGRAM_DIALOG.EPISODE' | translate }}
+                        {{ epgProgram.episodeNum }}</span
+                    >
                 }
                 @if (epgProgram.rating) {
-                    <span class="epg-dialog__tag epg-dialog__tag--rating">
-                        <small>{{
+                    <span class="epg-dialog__tag"
+                        >{{
                             'EPG.PROGRAM_DIALOG.PARENTAL_RATING_SYSTEM'
                                 | translate
-                        }}</small>
-                        {{ epgProgram.rating }}
-                    </span>
+                        }}
+                        {{ epgProgram.rating }}</span
+                    >
                 }
             </div>
+        }
+
+        @if (epgProgram.desc) {
+            <p class="epg-dialog__desc">{{ epgProgram.desc }}</p>
         }
 
         @if (
@@ -92,7 +84,7 @@
                     @if (dialogData.archiveUrlAvailable) {
                         <button
                             type="button"
-                            class="epg-dialog__btn epg-dialog__btn--ghost"
+                            class="epg-dialog__btn"
                             data-testid="copy-catchup-url"
                             [mat-dialog-close]="'copy-catchup-url'"
                         >
@@ -106,7 +98,7 @@
                     @if (dialogData.archiveDownloadAvailable) {
                         <button
                             type="button"
-                            class="epg-dialog__btn epg-dialog__btn--ghost"
+                            class="epg-dialog__btn"
                             data-testid="download-catchup"
                             [mat-dialog-close]="'download-catchup'"
                         >
@@ -128,7 +120,7 @@
         <div class="epg-dialog__actions">
             <button
                 type="button"
-                class="epg-dialog__btn epg-dialog__btn--ghost epg-dialog__close"
+                class="epg-dialog__btn epg-dialog__close"
                 mat-dialog-close
             >
                 {{ 'HOME.PLAYLISTS.INFO_DIALOG.CLOSE' | translate }}
@@ -139,7 +131,7 @@
             @if (primaryAction === 'live' && dialogData.startOver) {
                 <button
                     type="button"
-                    class="epg-dialog__btn epg-dialog__btn--ghost"
+                    class="epg-dialog__btn"
                     data-testid="start-over"
                     [mat-dialog-close]="'start-over'"
                 >

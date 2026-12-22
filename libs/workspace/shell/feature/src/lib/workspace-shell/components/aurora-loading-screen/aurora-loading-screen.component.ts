@@ -31,7 +31,10 @@ const STEP_LABEL: Record<AuroraLoadingStepKey, string> = {
     series: 'WORKSPACE.SHELL.RAIL_SERIES',
 };
 
-/** The rail's own icons for each type (`workspace-shell-command-builders`). */
+/**
+ * The icons the command palette gave each type; the screen keeps them since
+ * the palette left the app (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+ */
 const STEP_ICON: Record<AuroraLoadingStepKey, string> = {
     prepare: 'inventory_2',
     live: 'live_tv',

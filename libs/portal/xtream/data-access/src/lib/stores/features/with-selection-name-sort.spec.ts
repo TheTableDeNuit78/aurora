@@ -158,42 +158,51 @@ describe('sortByMode — the name the card shows (C337 a)', () => {
     });
 });
 
-const NameSortStore = signalStore(
-    withState({
-        contentLoadStateByType: {
-            live: 'ready',
-            vod: 'ready',
-            series: 'ready',
-        },
-        liveCategories: [],
-        liveStreams: [],
-        vodCategories: [
-            {
-                id: 10,
-                category_id: '10',
-                category_name: 'Films',
-                type: 'vod',
+const createNameSortStore = () =>
+    signalStore(
+        withState({
+            contentLoadStateByType: {
+                live: 'ready',
+                vod: 'ready',
+                series: 'ready',
             },
-        ],
-        vodStreams: [
-            { xtream_id: 1, category_id: '10', title: '|FR| Lucy' },
-            { xtream_id: 2, category_id: '10', title: '|FR| Battle of Oslo' },
-            { xtream_id: 3, category_id: '10', title: '|FR| Kill Bill' },
-        ],
-        serialCategories: [],
-        serialStreams: [],
-    }),
-    withState<
-        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-    >({
-        playbackPositions: new Map(),
-        seriesPositions: new Map(),
-        positionsPlaylistId: 'a',
-        positionsLoadState: 'ready',
-        currentPlaylist: { id: 'a' },
-    }),
-    withSelection()
-);
+            liveCategories: [],
+            liveStreams: [],
+            vodCategories: [
+                {
+                    id: 10,
+                    category_id: '10',
+                    category_name: 'Films',
+                    type: 'vod',
+                },
+            ],
+            vodStreams: [
+                { xtream_id: 1, category_id: '10', title: '|FR| Lucy' },
+                {
+                    xtream_id: 2,
+                    category_id: '10',
+                    title: '|FR| Battle of Oslo',
+                },
+                { xtream_id: 3, category_id: '10', title: '|FR| Kill Bill' },
+            ],
+            serialCategories: [],
+            serialStreams: [],
+        }),
+        withState<
+            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+        >({
+            playbackPositions: new Map(),
+            seriesPositions: new Map(),
+            positionsPlaylistId: 'a',
+            positionsLoadState: 'ready',
+            currentPlaylist: { id: 'a' },
+        }),
+        withSelection()
+    );
+let NameSortStore: ReturnType<typeof createNameSortStore>;
+beforeEach(() => {
+    NameSortStore = createNameSortStore();
+});
 
 describe('withSelection — the grid sorts again at the tick only (C338 a)', () => {
     let store: InstanceType<typeof NameSortStore>;
@@ -254,5 +263,33 @@ describe('withSelection — the grid sorts again at the tick only (C338 a)', () 
             TestBed.inject(TmdbCardNamesTick).bump();
             expect(store.selectItemsFromSelectedCategory()).toBe(before);
         });
+
+        // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: sorted by date, the list keeps
+        // the same array, whose folded titles would keep the old names.
+        it(`finds a film by its card's name from the tick on (category ${category})`, () => {
+            store.setSelectedCategory(category);
+            store.setContentSortMode('date-desc');
+            store.setCategorySearchTerm('bataille');
+            const before = store.selectItemsFromSelectedCategory();
+            expect(before).toEqual([]);
+
+            names.set(new Map([['|FR| Battle of Oslo', "La Bataille d'Oslo"]]));
+            expect(store.selectItemsFromSelectedCategory()).toBe(before);
+
+            TestBed.inject(TmdbCardNamesTick).bump();
+            expect(titles(store.selectItemsFromSelectedCategory())).toEqual([
+                '|FR| Battle of Oslo',
+            ]);
+        });
     }
+
+    it('counts elsewhere a film found by its card’s name, from the tick on', () => {
+        store.setSelectedCategory(99);
+        store.setCategorySearchTerm('bataille');
+        expect(store.searchElsewhere()).toEqual([]);
+
+        names.set(new Map([['|FR| Battle of Oslo', "La Bataille d'Oslo"]]));
+        TestBed.inject(TmdbCardNamesTick).bump();
+        expect(store.searchElsewhere()).toEqual([{ name: 'Films', count: 1 }]);
+    });
 });

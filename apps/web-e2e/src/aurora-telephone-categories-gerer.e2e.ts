@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { expect, startInEnglish, test } from './fixtures';
-import { STORAGE_BACKEND_URL } from './server-storage-pwa.helpers';
+import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
 
 /**
@@ -24,8 +24,8 @@ const PORTAL = { id: 'phone-categories', title: 'Phone categories portal' };
 const ACCOUNT = { username: 'user1', password: 'pass1' };
 const CODE = 'phone-categories-code';
 const TELEPHONE = { width: 390, height: 844 };
-const CATALOG = `${STORAGE_BACKEND_URL}/v1/aurora/catalog/${PORTAL.id}/movie`;
-const REQUESTS = `${STORAGE_BACKEND_URL}/v1/aurora/categories/requests`;
+const CATALOG = `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/catalog/${PORTAL.id}/movie`;
+const REQUESTS = `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/categories/requests`;
 /** Les cartes de Films (aurora-telephone-films.e2e.ts). */
 const CARTES = 'app-grid-list.grid-list--aurora .grid-list__grid > mat-card';
 
@@ -94,9 +94,11 @@ async function putCatalog(
 }
 
 async function seedPortal(request: APIRequestContext): Promise<void> {
-    await request.delete(`${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`);
+    await request.delete(
+        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+    );
     const created = await request.put(
-        `${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
+        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
         {
             data: {
                 _id: PORTAL.id,
@@ -109,7 +111,7 @@ async function seedPortal(request: APIRequestContext): Promise<void> {
     expect(created.ok()).toBe(true);
 }
 
-/** Un téléphone (`newServerPage`, à la taille d'un téléphone). */
+/** Un téléphone (`newAuroraServerPage`, à la taille d'un téléphone). */
 async function newPhone(browser: Browser): Promise<Page> {
     const context = await browser.newContext({
         serviceWorkers: 'block',
@@ -122,7 +124,7 @@ async function newPhone(browser: Browser): Promise<Page> {
     await page.route('**/assets/app-config.js', (route) =>
         route.fulfill({
             contentType: 'application/javascript',
-            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(STORAGE_BACKEND_URL)} };\n`,
+            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(AURORA_STORAGE_BACKEND_URL)} };\n`,
         })
     );
     // Rien vers Internet : ni TMDB ni affiches.
@@ -215,136 +217,169 @@ async function demandeDuTelephone(
 test.use({ testIdAttribute: 'data-test-id' });
 
 test.describe('@telephone « Gérer les catégories » au téléphone, par le PC @self-hosted', () => {
-    test.describe.configure({ mode: 'serial' });
     test.skip(
         ({ browserName }) => browserName !== 'chromium',
         'One shared server database; touch emulation targets Chromium'
     );
 
-    test('cacher et montrer comme au PC : la demande part au PC, la liste suit', async ({
+    test('gérer les catégories : le PC absent, cachées sur le PC, puis au téléphone comme au PC', async ({
         browser,
         request,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(180_000);
         const { instanceId } = await (
-            await request.get(`${STORAGE_BACKEND_URL}/v1/instance`)
+            await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
         ).json();
         await seedPortal(request);
         // Le PC a caché « FR | Policier ».
         await putCatalog(request, instanceId, 'v1', [203]);
         const page = await newPhone(browser);
         try {
-            await ouvrirFilms(page);
-            // Ni la catégorie cachée, ni son titre (avant : dans « Tout »).
-            await expect
-                .poll(() => cartes(page), { timeout: 20_000 })
-                .toEqual(['Film Action', 'Film Comédie']);
+            await test.step('le PC absent : le dialogue dit l’échec et reste ouvert, rien ne change', async () => {
+                await ouvrirFilms(page);
+                const dialogue = await ouvrirGestion(page);
+                await dialogue
+                    .locator('.category-item[data-category-id="201"]')
+                    .tap();
+                await dialogue.locator('button[mat-flat-button]').tap();
 
-            const dialogue = await ouvrirGestion(page);
-            // Les cases du PC, la cachée comprise et décochée.
-            expect(await lignes(dialogue)).toEqual([
-                ['201', true],
-                ['202', true],
-                ['203', false],
-            ]);
-
-            // Action cachée, puis Policier montrée : un toucher à la fois,
-            // chacun vu avant le suivant (comme une main).
-            await dialogue
-                .locator('.category-item[data-category-id="201"]')
-                .tap();
-            await expect
-                .poll(() => lignes(dialogue))
-                .toEqual([
+                // Personne ne prend la demande : au bout de 10 s, le serveur la
+                // dit inconnue ; le téléphone le dit dans le dialogue, plus en
+                // bulle posée sur « Enregistrer ».
+                await expect(
+                    dialogue.locator('.category-save-failure[role="alert"]')
+                ).toBeVisible({ timeout: 30_000 });
+                await expect(
+                    page.locator('mat-snack-bar-container')
+                ).toHaveCount(0);
+                await expect(dialogue).toBeVisible();
+                expect(await lignes(dialogue)).toEqual([
                     ['201', false],
                     ['202', true],
                     ['203', false],
                 ]);
-            await dialogue
-                .locator('.category-item[data-category-id="203"]')
-                .tap();
-            await expect
-                .poll(() => lignes(dialogue))
-                .toEqual([
-                    ['201', false],
+                await dialogue.locator('button[mat-button]').tap();
+                await expect(dialogue).toBeHidden();
+                await expect
+                    .poll(() => pastilles(page))
+                    .toEqual(['201', '202']);
+            });
+
+            // 3R-TEL-CATEGORIES-PC-VERS-TEL-F5 (Hugo, 8 déc. 2026 à 22:16, TESTS.md :
+            // « x mais si je fais l'inverse cache sur pc rien n'est envoye au
+            // portable naormal? ») : le téléphone ne relisait le catalogue du PC
+            // qu'une fois par séance.
+            await test.step('caché ou montré sur le PC : le téléphone suit, au retour sur l’app puis seul', async () => {
+                await ouvrirFilms(page);
+
+                // Sur le PC (ou l'autre PC) : Action cachée, Policier montrée ;
+                // il repose son catalogue. Le téléphone revient sur l'app.
+                await putCatalog(request, instanceId, 'v2', [201]);
+                await expect
+                    .poll(
+                        async () => {
+                            await page.evaluate(() =>
+                                document.dispatchEvent(
+                                    new Event('visibilitychange')
+                                )
+                            );
+                            return pastilles(page);
+                        },
+                        { timeout: 5_000 }
+                    )
+                    .toEqual(['202', '203']);
+                await expect
+                    .poll(() => cartes(page))
+                    .toEqual(['Film Comédie', 'Film Policier']);
+
+                // Puis tout montré sur le PC, aucun geste au téléphone : il suit
+                // seul, en 15 s au plus.
+                await putCatalog(request, instanceId, 'v3', []);
+                await expect
+                    .poll(() => pastilles(page), { timeout: 20_000 })
+                    .toEqual(['201', '202', '203']);
+                await expect
+                    .poll(() => cartes(page))
+                    .toEqual(['Film Action', 'Film Comédie', 'Film Policier']);
+                await expect(
+                    page.locator('mat-snack-bar-container')
+                ).toHaveCount(0);
+            });
+
+            await test.step('cacher et montrer comme au PC : la demande part au PC, la liste suit', async () => {
+                // Le PC cache de nouveau « FR | Policier », et lui seul.
+                await putCatalog(request, instanceId, 'v4', [203]);
+                await ouvrirFilms(page);
+                // Ni la catégorie cachée, ni son titre (avant : dans « Tout »).
+                await expect
+                    .poll(() => cartes(page), { timeout: 20_000 })
+                    .toEqual(['Film Action', 'Film Comédie']);
+
+                const dialogue = await ouvrirGestion(page);
+                // Les cases du PC, la cachée comprise et décochée.
+                expect(await lignes(dialogue)).toEqual([
+                    ['201', true],
                     ['202', true],
-                    ['203', true],
+                    ['203', false],
                 ]);
-            await dialogue.locator('button[mat-flat-button]').tap();
 
-            // Le PC prend la demande, l'écrit, repose son catalogue, répond.
-            const demande = await demandeDuTelephone(request, instanceId);
-            expect(demande).toMatchObject({
-                account: PORTAL.id,
-                type: 'movies',
-                hide: [201],
-                show: [202, 203],
-                shownByHand: [],
+                // Action cachée, puis Policier montrée : un toucher à la fois,
+                // chacun vu avant le suivant (comme une main).
+                await dialogue
+                    .locator('.category-item[data-category-id="201"]')
+                    .tap();
+                await expect
+                    .poll(() => lignes(dialogue))
+                    .toEqual([
+                        ['201', false],
+                        ['202', true],
+                        ['203', false],
+                    ]);
+                await dialogue
+                    .locator('.category-item[data-category-id="203"]')
+                    .tap();
+                await expect
+                    .poll(() => lignes(dialogue))
+                    .toEqual([
+                        ['201', false],
+                        ['202', true],
+                        ['203', true],
+                    ]);
+                await dialogue.locator('button[mat-flat-button]').tap();
+
+                // Le PC prend la demande, l'écrit, repose son catalogue, répond.
+                const demande = await demandeDuTelephone(request, instanceId);
+                expect(demande).toMatchObject({
+                    account: PORTAL.id,
+                    type: 'movies',
+                    hide: [201],
+                    show: [202, 203],
+                    shownByHand: [],
+                });
+                // Le téléphone attend la réponse du PC : le dialogue reste ouvert.
+                await expect(dialogue).toBeVisible();
+                await putCatalog(request, instanceId, 'v5', [201]);
+                const reponse = await request.put(
+                    `${REQUESTS}/${encodeURIComponent(String(demande['id']))}`,
+                    { headers: pcHeaders(instanceId), data: { ok: true } }
+                );
+                expect(reponse.ok()).toBe(true);
+
+                await expect(dialogue).toBeHidden({ timeout: 20_000 });
+                await expect
+                    .poll(() => pastilles(page), { timeout: 20_000 })
+                    .toEqual(['202', '203']);
+                await expect
+                    .poll(() => cartes(page), { timeout: 20_000 })
+                    .toEqual(['Film Comédie', 'Film Policier']);
+                await expect(
+                    page.locator('mat-snack-bar-container')
+                ).toHaveCount(0);
             });
-            // Le téléphone attend la réponse du PC : le dialogue reste ouvert.
-            await expect(dialogue).toBeVisible();
-            await putCatalog(request, instanceId, 'v2', [201]);
-            const reponse = await request.put(
-                `${REQUESTS}/${encodeURIComponent(String(demande['id']))}`,
-                { headers: pcHeaders(instanceId), data: { ok: true } }
-            );
-            expect(reponse.ok()).toBe(true);
-
-            await expect(dialogue).toBeHidden({ timeout: 20_000 });
-            await expect
-                .poll(() => pastilles(page), { timeout: 20_000 })
-                .toEqual(['202', '203']);
-            await expect
-                .poll(() => cartes(page), { timeout: 20_000 })
-                .toEqual(['Film Comédie', 'Film Policier']);
-            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
-                0
-            );
         } finally {
             await page.context().close();
             await request.delete(
-                `${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
-            );
-        }
-    });
-
-    test('le PC absent : le dialogue dit l’échec et reste ouvert, rien ne change', async ({
-        browser,
-        request,
-    }) => {
-        test.setTimeout(120_000);
-        const { instanceId } = await (
-            await request.get(`${STORAGE_BACKEND_URL}/v1/instance`)
-        ).json();
-        await seedPortal(request);
-        await putCatalog(request, instanceId, 'v1', [203]);
-        const page = await newPhone(browser);
-        try {
-            await ouvrirFilms(page);
-            const dialogue = await ouvrirGestion(page);
-            await dialogue
-                .locator('.category-item[data-category-id="201"]')
-                .tap();
-            await dialogue.locator('button[mat-flat-button]').tap();
-
-            // Personne ne prend la demande : au bout de 10 s, le serveur la
-            // dit inconnue ; le téléphone le dit.
-            await expect(page.locator('mat-snack-bar-container')).toBeVisible({
-                timeout: 30_000,
-            });
-            await expect(dialogue).toBeVisible();
-            expect(await lignes(dialogue)).toEqual([
-                ['201', false],
-                ['202', true],
-                ['203', false],
-            ]);
-            await dialogue.locator('button[mat-button]').tap();
-            await expect(dialogue).toBeHidden();
-            await expect.poll(() => pastilles(page)).toEqual(['201', '202']);
-        } finally {
-            await page.context().close();
-            await request.delete(
-                `${STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+                `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
             );
         }
     });

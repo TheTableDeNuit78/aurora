@@ -381,15 +381,7 @@ export class SourceHealthService {
                 controller.signal.removeEventListener('abort', onAbort);
         }
     }
-    private publish(key: string, result: SourceHealthSnapshot) {
-        const previous = this.snapshots().get(key);
-        const snapshot = {
-            ...result,
-            lastSuccessAt:
-                result.state === 'active'
-                    ? result.checkedAt
-                    : previous?.lastSuccessAt,
-        };
+    private publish(key: string, snapshot: SourceHealthSnapshot) {
         this.snapshots.update((map) => new Map(map).set(key, snapshot));
         // Every playlist with these connection details shares the result.
         const ids = [...this.identities]

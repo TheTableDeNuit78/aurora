@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 
 // Films' cards on a phone held upright (T-CATALOGUE-B; Hugo, 7 Dec 2026 at
 // 21:10, #2184: « termine aussi toute la maquette du téléphone »): three
-// columns, the name on the poster's foot, the rating and « VU » top right.
+// columns, the rating and « VU » top right; the name under the poster and the
+// language bottom right, as the PC (4-C265A).
 // Only inside the shell's phone query (`TOUCH_PHONE_MEDIA`), in a sheet of its
 // own loaded last; the PC's sheets keep no phone block. Compiled from the real
 // stylesheets, as `content-hero.phone.spec.ts`.
@@ -72,19 +73,42 @@ describe('GridListComponent — Films’ cards on a phone held upright', () => {
         expect(grid).toContain('gap: 14px 10px;');
     });
 
-    it('writes the name on the poster’s foot, three lines at most', () => {
-        const actions = declarations(css, 'mat-card mat-card-actions');
-        expect(actions).toContain('position: absolute;');
-        expect(actions).toContain('bottom: 0;');
-        expect(declarations(css, 'mat-card .title')).toContain(
-            '-webkit-line-clamp: 3;'
+    // 4-C265A (Hugo, 1 Dec 2026 at 12:29, #1496: « Le choix 265A » — « comme
+    // le PC : titre dessous, langue en bas à droite, sur toutes les pages des
+    // maquettes »): the PC's sheet draws the name under the poster and the
+    // language on its bottom right; the phone's moves neither, nor shades the
+    // poster for a name no longer on it.
+    it('leaves the name under the poster and the language bottom right, as the PC', () => {
+        for (const tail of [
+            'mat-card-actions',
+            '.title',
+            '.card-thumbnail-container::after',
+            '.grid-card-language',
+        ]) {
+            expect(declarations(css, tail)).toBe('');
+        }
+        const pc = read('grid-list-aurora.scss');
+        expect(declarations(pc, '.grid-card-language')).toContain(
+            'bottom: 6px;'
+        );
+        expect(declarations(pc, '.grid-card-language')).toContain(
+            'right: 6px;'
+        );
+        expect(declarations(pc, 'mat-card mat-card-actions')).toContain(
+            'display: block;'
+        );
+        expect(declarations(pc, 'mat-card mat-card-actions')).not.toContain(
+            'position: absolute;'
         );
     });
 
-    it('puts the language top left, the rating and « VU » top right', () => {
-        expect(declarations(css, '.grid-card-language')).toContain(
-            'left: 8px;'
-        );
+    it('sizes a card left unpainted as the poster and two lines of name', () => {
+        expect(
+            declarations(css, `${AURORA} .grid-list__grid mat-card`)
+        ).toContain('contain-intrinsic-size: auto 210px;');
+    });
+
+    it('puts the rating and « VU » top right', () => {
         expect(declarations(css, '.grid-card-seen')).toContain('right: 8px;');
         expect(
             declarations(css, 'mat-card:has(> .rating) .grid-card-seen')

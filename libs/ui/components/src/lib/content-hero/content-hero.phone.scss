@@ -11,7 +11,8 @@
 // across the width and 16 px apart, the chips, the summary cut at 3 lines with
 // « Plus », the credits and the buttons. After the PC's sheet, whose
 // narrow-column rule hides the poster: the later rule wins. Turned to
-// landscape (wider than 699 px), the PC's sheet alone comes back.
+// landscape, the app asks to stand the phone up again (3R-TEL-VERTICAL-F5,
+// `app-phone-turn-back`); under it, the PC's sheet.
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     .hero {
         padding-inline: 16px;
@@ -82,8 +83,15 @@
 
     .details__heading {
         font-size: 28px;
-        font-weight: 750;
+        font-weight: 700;
         line-height: 1.08;
+    }
+
+    // « (2026) » in the mock's dimmest grey, semi-bold (`.fiche-titre
+    // .annee`; 3R-TEL-FICHE-FILM-F5).
+    .details__heading ::ng-deep .details__year {
+        color: #6f6f7d;
+        font-weight: 600;
     }
 
     // Today's chips, smaller: 26 px high (24 px of line in a 1 px border),
@@ -102,6 +110,14 @@
 
         ::ng-deep .meta-chip--language {
             color: #f1f1f5;
+        }
+
+        // A series' state (« En cours »): the mock-up's `.info.accent`, light
+        // violet on the violet veil, its line violet (3R-TEL-FICHE-SERIE-F5).
+        ::ng-deep app-meta-chip.meta-chip--status {
+            border-color: rgba(124, 92, 255, 0.55);
+            background: rgba(124, 92, 255, 0.2);
+            color: #b3a1ff;
         }
     }
 

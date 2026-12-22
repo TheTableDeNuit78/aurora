@@ -16,8 +16,14 @@ export type AudioRelayAsk = WithoutId<HostedAudioRelayRequest>;
 export const AUDIO_RELAY_ANSWER_TIMEOUT_MS = 15_000;
 
 export interface AudioRelayLink {
-    /** The PC's answer, or null: no answer in time, or the PC is gone. */
-    ask(request: AudioRelayAsk): Promise<HostedAudioRelayAnswer | null>;
+    /**
+     * The PC's answer, or null: no answer in time, or the PC is gone.
+     * `timeoutMs`: this ask's own wait (C510 B: a probe's may pass 15 s).
+     */
+    ask(
+        request: AudioRelayAsk,
+        timeoutMs?: number
+    ): Promise<HostedAudioRelayAnswer | null>;
 }
 
 export interface ParentAudioRelayLink extends AudioRelayLink {
@@ -54,14 +60,14 @@ export function createParentAudioRelayLink(
     };
 
     return {
-        ask(request) {
+        ask(request, askTimeoutMs = timeoutMs) {
             if (stopped) return Promise.resolve(null);
             const id = next++;
             return new Promise((resolve) => {
                 const timer = setTimeout(() => {
                     waiting.delete(id);
                     resolve(null);
-                }, timeoutMs);
+                }, askTimeoutMs);
                 timer.unref?.();
                 waiting.set(id, { resolve, timer });
                 if (!send({ ...request, id } as HostedAudioRelayRequest)) {

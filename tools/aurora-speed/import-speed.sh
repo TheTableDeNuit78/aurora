@@ -11,7 +11,8 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-MAIN=${AURORA_MAIN:-$(dirname "$ROOT")/nouvelle-aurora}
+. "$HERE/main-folder.sh"
+MAIN=$(aurora_main_folder "$ROOT")
 OUT=${1:-$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-import}
 ROUNDS=${2:-7}
 mkdir -p "$OUT"

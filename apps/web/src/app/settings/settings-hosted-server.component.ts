@@ -11,7 +11,6 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { SERVER_GUIDES } from './settings-server-about-dialog.component';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -49,7 +48,6 @@ export function pairingAddress(address: string, code: string): string {
     styleUrl: './settings-server-section.component.scss',
 })
 export class SettingsHostedServerComponent {
-    readonly guides = SERVER_GUIDES;
     readonly stateKeys = {
         unavailable: '',
         stopped: 'HOSTED_SERVER.STATE_stopped',

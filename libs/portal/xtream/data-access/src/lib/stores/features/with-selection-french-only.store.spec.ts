@@ -40,27 +40,32 @@ const liveCategories = [
     { category_id: '6', category_name: 'EN - General' },
 ];
 
-const TestStore = signalStore(
-    { protectedState: false },
-    withState({
-        liveStreams: channels,
-        vodStreams: films,
-        serialStreams: series,
-        liveCategories,
-        vodCategories: filmCategories,
-        serialCategories: seriesCategories,
-    }),
-    withState<
-        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-    >({
-        currentPlaylist: { id: 'a' },
-        playbackPositions: new Map(),
-        seriesPositions: new Map(),
-        positionsPlaylistId: 'a',
-        positionsLoadState: 'ready',
-    }),
-    withSelection()
-);
+const createTestStore = () =>
+    signalStore(
+        { protectedState: false },
+        withState({
+            liveStreams: channels,
+            vodStreams: films,
+            serialStreams: series,
+            liveCategories,
+            vodCategories: filmCategories,
+            serialCategories: seriesCategories,
+        }),
+        withState<
+            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+        >({
+            currentPlaylist: { id: 'a' },
+            playbackPositions: new Map(),
+            seriesPositions: new Map(),
+            positionsPlaylistId: 'a',
+            positionsLoadState: 'ready',
+        }),
+        withSelection()
+    );
+let TestStore: ReturnType<typeof createTestStore>;
+beforeEach(() => {
+    TestStore = createTestStore();
+});
 
 const titles = (rows: readonly { title?: unknown }[]) =>
     rows.map((row) => String(row.title)).sort();

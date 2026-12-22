@@ -21,16 +21,14 @@ import { registerStaticHeaderShims } from './app/services/request-header-overrid
 import WindowEvents from './app/events/window.events';
 import { bootstrapWindowCloseGuard } from './app/services/window-close-guard.service';
 import { bootstrapCloseToTray } from './app/services/close-to-tray.service';
-import { environment } from './environments/environment';
+import { applyAppUserModelId } from './app/services/app-user-model-id';
 import {
     createDeferredBootstrap,
     type DeferredBootstrap,
 } from './app/startup/deferred-bootstrap';
-import type {
-    DeferredEventsHandles,
-    DeferredEventsModule,
-} from './app/startup/deferred-events';
+import type { DeferredEventsModule } from './app/startup/deferred-events';
 import { acquireSingleInstanceLock } from './app/services/single-instance';
+import { holdQuitUntilSettled } from './app/services/quit-hold';
 import {
     createPlaylistOpenRequest,
     extractPlaylistOpenRequestsFromArgv,
@@ -44,6 +42,9 @@ import {
 } from './app/services/hosted-server.service';
 
 app.setName('iptvnator');
+// Before the first window: Windows drops a notification from an app id it
+// does not know (4-15-B, the titles he was waiting for).
+applyAppUserModelId(app);
 
 traceStartupPhase('compile-cache', () => readCompileCacheOutcome());
 // Before anything can open the shared database connection.
@@ -59,27 +60,8 @@ applyElectronNetworkDefaults((line) => {
     }
 });
 
-// Packaged Linux launchers force X11 via the .desktop entry
-// (electron-builder `executableArgs`), but direct binary/AppImage launches
-// from a terminal bypass that entry, so mirror the launcher behavior here:
-// a Linux build runs the same way however it starts. (Embedded MPV, which
-// first needed X11, left the app with C318 c; the switch stays, as nothing
-// here is tried on Wayland.) Explicit user intent wins: both an
-// --ozone-platform switch and the ELECTRON_OZONE_PLATFORM_HINT env var
-// suppress the fallback.
-if (
-    process.platform === 'linux' &&
-    !app.commandLine.hasSwitch('ozone-platform') &&
-    !process.env.ELECTRON_OZONE_PLATFORM_HINT
-) {
-    app.commandLine.appendSwitch('ozone-platform', 'x11');
-}
-
 /** Set once bootstrapAppEvents() arms the deferred group; read at quit. */
-let deferredEvents: DeferredBootstrap<
-    DeferredEventsModule,
-    DeferredEventsHandles
-> | null = null;
+let deferredEvents: DeferredBootstrap<DeferredEventsModule, void> | null = null;
 
 export default class Main {
     static initialize() {
@@ -110,13 +92,11 @@ export default class Main {
             isPerformanceCaptureEnabled()
         );
 
-        const windowCloseGuard = bootstrapWindowCloseGuard((listener) =>
+        bootstrapWindowCloseGuard((listener) =>
             App.onMainWindowCreated(listener)
         );
         // After the close guard, so its unsaved-settings dialog decides first.
-        const closeToTray = bootstrapCloseToTray((listener) =>
-            App.onMainWindowCreated(listener)
-        );
+        bootstrapCloseToTray((listener) => App.onMainWindowCreated(listener));
         App.onMainWindowCreated((window) => {
             installApplicationMenu(window);
             // After the menu: set on a window, a menu draws its bar again.
@@ -129,20 +109,12 @@ export default class Main {
         if (store.get(HOSTED_SERVER_ENABLED, false))
             await restoreHostedServer();
 
-        const deferred = createDeferredBootstrap<
-            DeferredEventsModule,
-            DeferredEventsHandles
-        >({
+        const deferred = createDeferredBootstrap<DeferredEventsModule, void>({
             load: () =>
                 import(
                     /* webpackChunkName: "deferred-events" */ './app/startup/deferred-events.js'
                 ),
-            run: (module) =>
-                module.bootstrapDeferredEvents({
-                    appVersion: environment.version,
-                    windowCloseGuard,
-                    closeToTray,
-                }),
+            run: (module) => module.bootstrapDeferredEvents(),
             onTrigger: (source) => {
                 traceStartupPhase('deferred-events:start', () => ({
                     source,
@@ -183,16 +155,6 @@ export default class Main {
         await module.finishStartupAfterFirstLoad();
 
         traceStartupPhase('bootstrap-events:done');
-
-        // Hydrate process.env.PATH from the user's login shell now — after
-        // the window has loaded and IPC handlers are live. The shell runs
-        // asynchronously, so the main thread keeps serving the renderer
-        // while it starts (about 1-2 s with a typical zsh profile). Worst
-        // case: the user clicks an external player before it completes;
-        // the spawn would still find MPV/VLC at any of the well-known paths
-        // checked by getDefault*Path before falling back to bare-name PATH
-        // lookup.
-        module.scheduleDeferredFixPath();
     }
 }
 
@@ -202,20 +164,9 @@ export default class Main {
  * left with C318 c (Hugo, 3 Dec 2026), and the switch with it.
  */
 function startApp(): void {
-    // macOS never puts the opened file in argv — Launch Services delivers it
-    // through `open-file`, which can fire before `whenReady`. Registering the
-    // listener here (and calling preventDefault, or Electron logs a warning
-    // and treats the event as unhandled) is the only way to catch a launch by
-    // double-clicking a playlist in Finder.
-    app.on('open-file', (event, filePath) => {
-        event.preventDefault();
-        playlistOpenRequests.enqueue(createPlaylistOpenRequest(filePath));
-    });
-
-    // Windows/Linux file associations and plain `iptvnator playlist.m3u`
-    // launches arrive as arguments instead — one per file, since selecting
-    // several playlists at once is a single launch. The renderer drains the
-    // queue once it is ready.
+    // File associations and plain `Aurora playlist.m3u` launches arrive as
+    // arguments, one per file when several come in a single launch. The
+    // renderer drains the queue once it is ready.
     playlistOpenRequests.enqueueAll(
         extractPlaylistOpenRequestsFromArgv(process.argv)
     );
@@ -226,7 +177,7 @@ function startApp(): void {
     // A second instance sharing this userData directory cannot take the
     // Chromium storage lock, so its renderer silently loses every settings
     // write. Focus the window that already owns the profile instead — or
-    // re-create it, since on macOS the process outlives its last window.
+    // re-create it, when that process has none left.
     if (
         !acquireSingleInstanceLock(
             app,
@@ -266,23 +217,20 @@ function startApp(): void {
     // playback and database work destroyed. 'will-quit' only fires once
     // every window close was allowed through.
     //
-    // A film playing on the TV (C228 d) holds the quit once: its last
-    // second is asked and written (3 s at most for the TV), then the quit
-    // starts again and this second 'will-quit' tears everything down.
-    let heldForTheTv = false;
-    app.on('will-quit', (event) => {
-        const waiting = heldForTheTv
-            ? null
-            : deferredEvents?.module?.beforeQuitDeferredServices();
-        if (waiting) {
-            heldForTheTv = true;
-            event.preventDefault();
-            void waiting.finally(() => app.quit());
-            return;
-        }
-        // Nothing to tear down when the deferred group never loaded.
-        stopHostedServerOnQuit();
-        deferredEvents?.module?.shutdownDeferredServices();
+    // A film playing on the TV (C228 d) holds the quit: its last second is
+    // asked and written (3 s at most for the TV), then the quit starts
+    // again and that second 'will-quit' tears everything down — unless
+    // Aurora was opened again meanwhile (`quit-hold.ts`).
+    holdQuitUntilSettled(app, {
+        beforeQuit: () =>
+            deferredEvents?.module?.beforeQuitDeferredServices() ?? null,
+        tearDown: () => {
+            // Nothing to tear down when the deferred group never loaded.
+            stopHostedServerOnQuit();
+            deferredEvents?.module?.shutdownDeferredServices();
+        },
+        onWindowCreated: (listener) =>
+            App.onMainWindowCreated(() => listener()),
     });
 }
 

@@ -1,9 +1,4 @@
-import { computed, inject, Injectable, Signal, signal } from '@angular/core';
-import { SettingsStore } from '@iptvnator/services';
-import {
-    VideoPlayer,
-    type ExternalPlayerName,
-} from '@iptvnator/shared/interfaces';
+import { computed, Injectable, Signal, signal } from '@angular/core';
 import {
     buildSeasonWatchedAction,
     buildSeriesDownloadSections,
@@ -16,12 +11,11 @@ import {
 interface StalkerSeriesMenuBindings {
     readonly seasonContainer: Signal<SeasonContainerComponent | undefined>;
     readonly hasProgress: Signal<boolean>;
-    /** An episode plays or launches: its next tick would undo a reset. */
+    /** An episode plays or starts: its next tick would undo a reset. */
     readonly playbackActive: Signal<boolean>;
     /** A start has not published its session yet: bulk watched actions would include it. */
     readonly startPending: Signal<boolean>;
     readonly resetProgress: () => Promise<void>;
-    readonly openExternal: (player: ExternalPlayerName) => Promise<void>;
 }
 
 /**
@@ -30,16 +24,11 @@ interface StalkerSeriesMenuBindings {
  */
 @Injectable()
 export class StalkerSeriesMenuService {
-    private readonly settingsStore = inject(SettingsStore);
     private readonly bindings = signal<StalkerSeriesMenuBindings | null>(null);
 
     bind(bindings: StalkerSeriesMenuBindings): void {
         this.bindings.set(bindings);
     }
-
-    readonly externalPlayer = computed<ExternalPlayerName>(() =>
-        this.settingsStore.player() === VideoPlayer.VLC ? 'vlc' : 'mpv'
-    );
 
     /** « ✓ Saison vue », beside « ⋯ » (H26 4-5). */
     readonly seasonWatched = computed(() => {
@@ -116,10 +105,6 @@ export class StalkerSeriesMenuService {
             case SERIES_MENU_ACTION.SeasonRedownload:
             case SERIES_MENU_ACTION.SeasonRemoveFromDisk:
                 await container?.downloadPresenter.disk.run(actionId);
-                return;
-            // No row since 3R-LECTEURS-HTML5-SEUL-F5: leaves with MPV/VLC.
-            case SERIES_MENU_ACTION.ExternalPlayer:
-                await this.bindings()?.openExternal(this.externalPlayer());
                 return;
         }
     }

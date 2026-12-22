@@ -11,30 +11,31 @@ import {
     launchElectronApp,
     openSettings,
     openSettingsSection,
-    openSources,
     expectActiveAccount,
     restartElectronApp,
     test,
 } from './electron-test-fixtures';
 import { enterAccountFirstSection } from './support/open-active-account';
 import { fetchXtreamVodFixture } from './portal-mock-fixtures';
-import { startSourceSyncServer } from './source-sync-test-server';
 import {
     catalogActions,
     recordCatalogRequests,
 } from './xtream-selection.e2e-support';
 
-test('Live-only backup restores a complete selected cache offline and keeps Movie state dormant', async ({
+test('Live-only backup restores a complete selected cache offline and keeps Movie state dormant; offline disabled catalog bookmarks settle category loading without importing data', async ({
     dataDir,
     request,
 }) => {
-    test.setTimeout(120000);
+    test.setTimeout(180000);
     const recorder = await recordCatalogRequests();
+    const emptySource = await recordCatalogRequests();
     const movie = await fetchXtreamVodFixture(request);
-    const app = await launchElectronApp(dataDir);
-    const page = app.mainWindow;
+    let app = await launchElectronApp(dataDir);
+    let page = app.mainWindow;
     const title = 'Offline selective backup';
+    const emptyTitle = 'Offline empty source';
     let closed = false;
+    let emptyClosed = false;
     try {
         await addXtreamPortal(page, {
             name: title,
@@ -160,196 +161,11 @@ test('Live-only backup restores a complete selected cache offline and keeps Movi
                 saved.id
             )
         ).toBe(true);
-    } finally {
-        await closeElectronApp(app);
-        if (!closed) await recorder.close();
-    }
-});
 
-test('shared-source edits retain device-local catalog choices and dormant history', async ({
-    dataDir,
-    request,
-}) => {
-    test.setTimeout(120000);
-    const server = await startSourceSyncServer();
-    const recorder = await recordCatalogRequests();
-    const movie = await fetchXtreamVodFixture(request);
-    const instance = await (await fetch(`${server.apiUrl}/v1/instance`)).json();
-    writeFileSync(
-        join(dataDir, 'source-server.json'),
-        JSON.stringify({
-            apiUrl: server.apiUrl,
-            instanceId: instance.instanceId,
-        })
-    );
-    let app = await launchElectronApp(dataDir);
-    let page = app.mainWindow;
-    const title = 'Remote catalog selection';
-    const movieId = Number(movie.items[0].stream_id);
-    try {
+        // Another account, none of its catalogs ticked, its server gone too.
         await addXtreamPortal(page, {
-            name: title,
-            serverUrl: recorder.url,
-            username: 'minimal',
-            password: 'minimal',
-            contentTypes: ['live'],
-        });
-        await expect
-            .poll(() =>
-                page.evaluate(async (title) => {
-                    const source = (
-                        await window.electron.dbGetAppPlaylists()
-                    ).find((row) => row.title === title);
-                    return (
-                        source &&
-                        (await window.electron.dbGetAppState(
-                            `xtream-import-status:${source._id}:live`
-                        ))
-                    );
-                }, title)
-            )
-            .toBe('completed');
-        const id = await page.evaluate(
-            async ({ title, instanceId, movieId, categoryId }) => {
-                const source = (await window.electron.dbGetAppPlaylists()).find(
-                    (row) => row.title === title
-                )!;
-                const [live] = await window.electron.dbGetContent(
-                    source._id,
-                    'live'
-                );
-                await window.electron.dbAddRecentItem(live.id, source._id);
-                await window.electron.dbSavePlaybackPosition(source._id, {
-                    contentType: 'vod',
-                    contentXtreamId: movieId,
-                    positionSeconds: 22,
-                });
-                localStorage.setItem(
-                    `iptvnator-server:${instanceId}:xtream-catalog-restore-${source._id}`,
-                    JSON.stringify({
-                        version: 1,
-                        favorites: [],
-                        playbackPositions: [
-                            {
-                                contentType: 'vod',
-                                contentXtreamId: movieId,
-                                positionSeconds: 9,
-                            },
-                        ],
-                        hiddenCategories: [
-                            { categoryType: 'movies', xtreamId: categoryId },
-                        ],
-                        recentlyViewed: [
-                            {
-                                contentType: 'movie',
-                                xtreamId: movieId,
-                                viewedAt: '2026-01-01',
-                            },
-                        ],
-                    })
-                );
-                return source._id;
-            },
-            {
-                title,
-                instanceId: instance.instanceId,
-                movieId,
-                categoryId: Number(movie.categoryId),
-            }
-        );
-        await openSources(page);
-        const inventory = await (
-            await fetch(`${server.apiUrl}/v1/sources`)
-        ).json();
-        const shared = inventory.entries.find(
-            (entry: { source: { id: string } }) => entry.source.id === id
-        );
-        const refused = await fetch(`${server.apiUrl}/v1/sources/${id}`, {
-            method: 'PATCH',
-            headers: {
-                'Content-Type': 'application/json',
-                'If-Match': shared.revision,
-            },
-            body: JSON.stringify({
-                ...shared.source,
-                xtreamContentTypes: ['live', 'movie'],
-            }),
-        });
-        expect(refused.status).toBe(400);
-        const updatedTitle = title + ' renamed remotely';
-        const response = await fetch(`${server.apiUrl}/v1/sources/${id}`, {
-            method: 'PATCH',
-            headers: {
-                'Content-Type': 'application/json',
-                'If-Match': shared.revision,
-            },
-            body: JSON.stringify({ ...shared.source, title: updatedTitle }),
-        });
-        expect(response.status).toBe(200);
-        recorder.actions.length = 0;
-        app = await restartElectronApp(app, dataDir);
-        page = app.mainWindow;
-        await enterAccountFirstSection(page, updatedTitle);
-        await expect(
-            page.locator('app-workspace-context-panel .category-item').first()
-        ).toBeVisible();
-        const local = await page.evaluate(
-            async (id) =>
-                (await window.electron.dbGetAppPlaylists()).find(
-                    (row) => row._id === id
-                ),
-            id
-        );
-        expect(local?.xtreamContentTypes).toEqual(['live']);
-        expect(
-            await page.evaluate(
-                (id) => window.electron.dbHasContent(id, 'movie'),
-                id
-            )
-        ).toBe(false);
-        expect(catalogActions(recorder.actions)).toEqual([]);
-        const dormant = await page.evaluate(
-            ({ id, instanceId }) =>
-                JSON.parse(
-                    localStorage.getItem(
-                        `iptvnator-server:${instanceId}:xtream-catalog-restore-${id}`
-                    )!
-                ),
-            { id, instanceId: instance.instanceId }
-        );
-        expect(dormant.recentlyViewed).toEqual([
-            { contentType: 'movie', xtreamId: movieId, viewedAt: '2026-01-01' },
-        ]);
-        expect(dormant.hiddenCategories).toEqual([
-            { categoryType: 'movies', xtreamId: Number(movie.categoryId) },
-        ]);
-        expect(
-            (
-                await page.evaluate(
-                    (id) => window.electron.dbGetAllPlaybackPositions(id),
-                    id
-                )
-            )[0].positionSeconds
-        ).toBe(22);
-    } finally {
-        await closeElectronApp(app);
-        await recorder.close();
-        await server.close();
-    }
-});
-
-test('offline disabled catalog bookmarks settle category loading without importing data', async ({
-    dataDir,
-}) => {
-    const recorder = await recordCatalogRequests();
-    let app = await launchElectronApp(dataDir);
-    let page = app.mainWindow;
-    const title = 'Offline empty source';
-    let closed = false;
-    try {
-        await addXtreamPortal(page, {
-            name: title,
-            serverUrl: recorder.url,
+            name: emptyTitle,
+            serverUrl: emptySource.url,
             contentTypes: [],
         });
         const id = await page.evaluate(
@@ -357,13 +173,13 @@ test('offline disabled catalog bookmarks settle category loading without importi
                 (await window.electron.dbGetAppPlaylists()).find(
                     (row) => row.title === title
                 )!._id,
-            title
+            emptyTitle
         );
-        await recorder.close();
-        closed = true;
+        await emptySource.close();
+        emptyClosed = true;
         app = await restartElectronApp(app, dataDir);
         page = app.mainWindow;
-        await enterAccountFirstSection(page, title);
+        await enterAccountFirstSection(page, emptyTitle);
         // A bookmark can still name a section disabled by the saved selection.
         await page.evaluate((id) => {
             const root = location.pathname.split('/workspace/')[0];
@@ -373,11 +189,11 @@ test('offline disabled catalog bookmarks settle category loading without importi
         await expect(page).toHaveURL(/\/vod$/);
         // The bookmarked source is the current one. The bar no longer names
         // it (R3 took the switcher out), so its title is read, not seen.
-        await expectActiveAccount(page, title, { exact: true });
+        await expectActiveAccount(page, emptyTitle, { exact: true });
         await expect(
             page.locator('app-workspace-context-panel .context-skeleton')
         ).toHaveCount(0);
-        expect(catalogActions(recorder.actions)).toEqual([]);
+        expect(catalogActions(emptySource.actions)).toEqual([]);
         expect(
             await page.evaluate(
                 (id) => window.electron.dbHasContent(id, 'movie'),
@@ -387,5 +203,6 @@ test('offline disabled catalog bookmarks settle category loading without importi
     } finally {
         await closeElectronApp(app);
         if (!closed) await recorder.close();
+        if (!emptyClosed) await emptySource.close();
     }
 });

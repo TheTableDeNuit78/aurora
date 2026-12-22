@@ -6,7 +6,6 @@ import {
     clickFirstGridListCard,
     closeElectronApp,
     createMutableTextServer,
-    enableRemoteControl,
     expect,
     goToDashboard,
     importM3uPlaylistFromNativeDialog,
@@ -43,39 +42,73 @@ const epgFixtureXml = `<?xml version="1.0" encoding="UTF-8"?>
 </tv>
 `;
 
+/**
+ * Once this resolves, what the page sent to the main process before it has
+ * been processed: both go through the same pipe, in order.
+ */
+async function roundTripToMain(page: Page): Promise<void> {
+    await page.evaluate(async () => {
+        await window.electron.dbGetAppPlaylists();
+    });
+}
+
 test.describe('Electron Settings', () => {
-    // Aurora has no automatic updates (Hugo, 16 Nov 2026 at 23:35: « Et sup
-    // les maj auto aussi »), no About page (17 Nov 2026 at 02:56) and shows
-    // no app version (03:51): no update control anywhere in Settings.
-    test('@settings @electron shows no About, version or app update control', async ({
+    // No About, no app version, no update control (Hugo, 16 and 17 Nov 2026):
+    // their test left with the hunt for duplicate tests
+    // (3O-CHASSE-QUASI-DOUBLONS-F1, Hugo #189, 21 Dec 2026) — none of its ids
+    // is left in apps/web or libs, startup-recovery.e2e.ts checks the same
+    // absences in Electron (and the menu with no « check for updates »), and
+    // web-e2e settings.e2e.ts the settings nav and About's old address.
+
+    // 3R-ELECTRON-FR-JSON-ADRESSE-RELATIVE-F1: the packaged `<base href="./">`
+    // followed every route, so French picked in Settings was asked for under
+    // …/workspace/settings/assets/i18n/ and the page stayed English; the
+    // templates' relative images broke the same way (pin-base-href.ts).
+    test('@settings @electron switches to French and keeps the app images after moving through the app', async ({
         dataDir,
     }) => {
         const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        const downloadsTab = page.locator(
+            'nav.rail-scroller a.bar-tab[data-rail-key="downloads"]'
+        );
 
         try {
-            await openSettings(app.mainWindow);
-            await expect(
-                app.mainWindow.getByTestId('settings-section-about')
-            ).toHaveCount(0);
-            await expect(
-                app.mainWindow.getByTestId('settings-nav-version')
-            ).toHaveCount(0);
-            await expect(app.mainWindow.getByTestId('app-version')).toHaveCount(
-                0
+            await openSettings(page);
+            await expect(page).toHaveURL(/\/workspace\/settings\//);
+            await expect(downloadsTab).toContainText('Downloads');
+            await selectSettingsOption(page, 'select-language', 'fr');
+            await saveSettings(page);
+            await expect(downloadsTab).toContainText('Téléchargements');
+            // The base still names the renderer's directory, deep in a route.
+            expect(await page.evaluate(() => document.baseURI)).toMatch(
+                /\/dist\/apps\/web\/$/
             );
-            for (const id of [
-                'app-update-status',
-                'app-update-status-chip',
-                'app-update-check',
-                'app-update-open-release',
-                'app-update-channel',
-                'app-update-download',
-            ]) {
-                await expect(app.mainWindow.getByTestId(id)).toHaveCount(0);
-            }
-            await expect(
-                app.mainWindow.getByTestId('app-update-install')
-            ).toHaveCount(0);
+            const loaded = await page.evaluate(
+                (sources) =>
+                    Promise.all(
+                        sources.map(
+                            (src) =>
+                                new Promise<number>((resolve) => {
+                                    const image = new Image();
+                                    image.onload = () =>
+                                        resolve(image.naturalWidth);
+                                    image.onerror = () => resolve(-1);
+                                    image.src = src;
+                                })
+                        )
+                    ),
+                // IPTVnator's broken TV left with C531: the two error
+                // screens draw the warning triangle in the page.
+                [
+                    './assets/images/default-poster.png',
+                    './assets/icons/icon-64.png',
+                ]
+            );
+            expect(
+                loaded.every((width) => width > 0),
+                `${loaded}`
+            ).toBe(true);
         } finally {
             await closeElectronApp(app);
         }
@@ -103,46 +136,12 @@ test.describe('Electron Settings', () => {
         } finally {
             await closeElectronApp(runningApp);
         }
-
-        // The lock is released on exit, so a later launch starts normally.
-        const relaunch = await launchElectronApp(dataDir);
-        await closeElectronApp(relaunch);
-    });
-
-    test('@settings @electron re-opens a window when a second launch arrives with none open', async ({
-        dataDir,
-    }) => {
-        // Only macOS keeps the process alive after its last window closes;
-        // elsewhere `window-all-closed` quits and the next launch is a plain
-        // cold start.
-        test.skip(
-            process.platform !== 'darwin',
-            'macOS-only windowless-process behaviour'
-        );
-        const runningApp = await launchElectronApp(dataDir);
-
-        try {
-            await runningApp.electronApp.evaluate(({ BrowserWindow }) => {
-                for (const window of BrowserWindow.getAllWindows()) {
-                    window.close();
-                }
-            });
-            await expect
-                .poll(() => runningApp.electronApp.windows().length)
-                .toBe(0);
-
-            const recreatedWindow =
-                runningApp.electronApp.waitForEvent('window');
-            const competing = await launchCompetingElectronInstance(dataDir);
-
-            expect(competing.timedOut).toBe(false);
-            expect(competing.exitCode).toBe(0);
-            // Without this the guard would quit the launch into nothing and
-            // leave the user staring at no window at all.
-            await expect((await recreatedWindow).locator('body')).toBeVisible();
-        } finally {
-            await closeElectronApp(runningApp);
-        }
+        // The lock is released on exit, so a later launch starts normally:
+        // every test that relaunches the same profile proves it (« persists
+        // changed desktop settings across app restart », below), and the
+        // refused instance quits before it could take anything
+        // (single-instance.ts). Its own relaunch left with the hunt for
+        // duplicate tests (3O-CHASSE-SETTINGS-ELECTRON-FONDUS-F1, Hugo #2446).
     });
 
     test('@settings @persistence @electron persists changed desktop settings across app restart', async ({
@@ -180,12 +179,6 @@ test.describe('Electron Settings', () => {
                 'select-stream-format',
                 'ts'
             );
-            await firstLaunch.mainWindow
-                .locator(
-                    'mat-slide-toggle[formcontrolname="showExternalPlaybackBar"] [role="switch"]'
-                )
-                .click();
-            await enableRemoteControl(firstLaunch.mainWindow, 8877);
             await openSettingsSection(firstLaunch.mainWindow, 'epg');
             await firstLaunch.mainWindow
                 .getByRole('button', { name: 'Add EPG source' })
@@ -194,6 +187,31 @@ test.describe('Electron Settings', () => {
                 .locator('.epg-source-row input')
                 .first()
                 .fill(epgServer.resourceUrl);
+            // The guide's list view and its display offset, and the TMDB
+            // rail below: each had a test of its own with two more launches,
+            // fused here (3O-CHASSE-SETTINGS-ELECTRON-FONDUS-F1, Hugo #2446).
+            const listToggle = firstLaunch.mainWindow.locator(
+                '[data-test-id="epg-view-mode-list"]'
+            );
+            await expect(listToggle).toBeVisible();
+            await listToggle.click();
+            await expect(listToggle).toHaveAttribute('aria-checked', 'true');
+            const offsetInput = firstLaunch.mainWindow.locator(
+                '[data-test-id="epg-offset-minutes"]'
+            );
+            await expect(offsetInput).toHaveValue('0');
+            await offsetInput.fill('-90');
+            // The TMDB recommendations rail itself needs the TMDB opt-in, live
+            // TMDB data and catalog matches, so its rendering is covered by
+            // unit tests rather than here. What IS deterministic — and what a
+            // form regression would silently break — is that its toggle
+            // persists.
+            await openSettingsSection(firstLaunch.mainWindow, 'dashboard');
+            const tmdbRailToggle = firstLaunch.mainWindow
+                .getByTestId('toggle-dashboard-rail-tmdb-recommendations')
+                .locator('[role="switch"]');
+            await expect(tmdbRailToggle).toBeChecked();
+            await setSwitch(tmdbRailToggle, false);
             await saveSettings(firstLaunch.mainWindow);
         } finally {
             await closeElectronApp(firstLaunch);
@@ -222,27 +240,44 @@ test.describe('Electron Settings', () => {
             await expect(
                 secondLaunch.mainWindow.getByTestId('select-stream-format')
             ).toContainText('ts');
+            // MPV and VLC are gone: no « now playing footer » switch (nor its
+            // « Desktop » section) is left to save.
             await expect(
                 secondLaunch.mainWindow.locator(
-                    'mat-slide-toggle[formcontrolname="showExternalPlaybackBar"] [role="switch"]'
+                    '[data-setting-id="show-external-playback-bar"]'
                 )
-            ).not.toBeChecked();
-            await openSettingsSection(
-                secondLaunch.mainWindow,
-                'remote-control'
-            );
+            ).toHaveCount(0);
+            // 3R-TELECOMMANDE-SUPPRIMER-F5 (Hugo #1018: « La télécommande,
+            // supprime-la »): its settings page left with it.
             await expect(
-                secondLaunch.mainWindow.locator(
-                    'mat-slide-toggle[formcontrolname="remoteControl"] [role="switch"]'
+                secondLaunch.mainWindow.getByTestId(
+                    'settings-section-remote-control'
                 )
-            ).toBeChecked();
-            await expect(
-                secondLaunch.mainWindow.locator('#remoteControlPort')
-            ).toHaveValue('8877');
+            ).toHaveCount(0);
+            // The row of section tabs without it, to set beside an older one.
+            await secondLaunch.mainWindow.screenshot({
+                path: test.info().outputPath('reglages-sans-telecommande.png'),
+            });
             await openSettingsSection(secondLaunch.mainWindow, 'epg');
             await expect(
                 secondLaunch.mainWindow.locator('.epg-source-row input').first()
             ).toHaveValue(epgServer.resourceUrl);
+            await expect(
+                secondLaunch.mainWindow.locator(
+                    '[data-test-id="epg-view-mode-list"]'
+                )
+            ).toHaveAttribute('aria-checked', 'true');
+            await expect(
+                secondLaunch.mainWindow.locator(
+                    '[data-test-id="epg-offset-minutes"]'
+                )
+            ).toHaveValue('-90');
+            await openSettingsSection(secondLaunch.mainWindow, 'dashboard');
+            await expect(
+                secondLaunch.mainWindow
+                    .getByTestId('toggle-dashboard-rail-tmdb-recommendations')
+                    .locator('[role="switch"]')
+            ).not.toBeChecked();
         } finally {
             await closeElectronApp(secondLaunch);
             await epgServer.close();
@@ -425,9 +460,7 @@ test.describe('Electron Settings', () => {
             ).toBeVisible();
             // Round-trip on the same renderer->main IPC pipe: once this
             // resolves, the earlier close-guard arming has been processed.
-            await app.mainWindow.evaluate(() =>
-                window.electron.getWindowState()
-            );
+            await roundTripToMain(app.mainWindow);
 
             const requestWindowClose = () =>
                 app.electronApp.evaluate(({ BrowserWindow }) => {
@@ -466,30 +499,26 @@ test.describe('Electron Settings', () => {
 
         // The save the dialog promised actually landed before the close.
         const relaunch = await launchElectronApp(dataDir);
-
-        try {
-            await openSettings(relaunch.mainWindow);
-            await expect(
-                relaunch.mainWindow.getByTestId('select-language')
-            ).toContainText('Français');
-        } finally {
-            await closeElectronApp(relaunch);
-        }
-    });
-
-    test('@settings @electron shares one unsaved-settings decision between navigation and window close', async ({
-        dataDir,
-    }) => {
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
+        const page = relaunch.mainWindow;
 
         try {
             await openSettings(page);
-            await selectSettingsOption(page, 'select-language', 'fr');
+            await expect(page.getByTestId('select-language')).toContainText(
+                'Français'
+            );
+
+            // « shares one unsaved-settings decision between navigation and
+            // window close » was a test of its own, two more launches; it goes
+            // on in this one (3O-CHASSE-SETTINGS-ELECTRON-FONDUS-F1, Hugo
+            // #2446), on another setting: once French is saved, English is no
+            // longer offered (offeredAppLanguages keeps the default and the
+            // languages already seen).
+            await openSettingsSection(page, 'playback');
+            await selectSettingsOption(page, 'select-stream-format', 'ts');
             await expect(
                 page.getByTestId('settings-unsaved-bar')
             ).toBeVisible();
-            await page.evaluate(() => window.electron.getWindowState());
+            await roundTripToMain(page);
 
             const stay = page.getByTestId('unsaved-dialog-stay');
             for (const choice of ['stay', 'save']) {
@@ -507,7 +536,7 @@ test.describe('Electron Settings', () => {
                         }
                     );
                 });
-                await app.electronApp.evaluate(({ BrowserWindow }) => {
+                await relaunch.electronApp.evaluate(({ BrowserWindow }) => {
                     BrowserWindow.getAllWindows()[0].close();
                 });
                 await expect(
@@ -523,86 +552,20 @@ test.describe('Electron Settings', () => {
                     ).toBeVisible();
                 }
             }
-            await expect.poll(() => noVisibleWindow(app)).toBe(true);
-        } finally {
-            await closeElectronApp(app);
-        }
-
-        const relaunch = await launchElectronApp(dataDir);
-        try {
-            await openSettings(relaunch.mainWindow);
-            await expect(
-                relaunch.mainWindow.getByTestId('select-language')
-            ).toContainText('Français');
+            await expect.poll(() => noVisibleWindow(relaunch)).toBe(true);
         } finally {
             await closeElectronApp(relaunch);
         }
-    });
 
-    test('@settings @persistence @electron persists the EPG view mode across app restart', async ({
-        dataDir,
-    }) => {
-        const firstLaunch = await launchElectronApp(dataDir);
-
+        const lastLaunch = await launchElectronApp(dataDir);
         try {
-            await openSettings(firstLaunch.mainWindow);
-            await openSettingsSection(firstLaunch.mainWindow, 'epg');
-            const listToggle = firstLaunch.mainWindow.locator(
-                '[data-test-id="epg-view-mode-list"]'
-            );
-            await expect(listToggle).toBeVisible();
-            await listToggle.click();
-            await expect(listToggle).toHaveAttribute('aria-checked', 'true');
-            await saveSettings(firstLaunch.mainWindow);
-        } finally {
-            await closeElectronApp(firstLaunch);
-        }
-
-        const secondLaunch = await launchElectronApp(dataDir);
-
-        try {
-            await openSettings(secondLaunch.mainWindow);
-            await openSettingsSection(secondLaunch.mainWindow, 'epg');
+            await openSettings(lastLaunch.mainWindow);
+            await openSettingsSection(lastLaunch.mainWindow, 'playback');
             await expect(
-                secondLaunch.mainWindow.locator(
-                    '[data-test-id="epg-view-mode-list"]'
-                )
-            ).toHaveAttribute('aria-checked', 'true');
+                lastLaunch.mainWindow.getByTestId('select-stream-format')
+            ).toContainText('ts');
         } finally {
-            await closeElectronApp(secondLaunch);
-        }
-    });
-
-    test('@settings @persistence @electron persists the EPG display offset across app restart', async ({
-        dataDir,
-    }) => {
-        const firstLaunch = await launchElectronApp(dataDir);
-
-        try {
-            await openSettings(firstLaunch.mainWindow);
-            await openSettingsSection(firstLaunch.mainWindow, 'epg');
-            const offsetInput = firstLaunch.mainWindow.locator(
-                '[data-test-id="epg-offset-minutes"]'
-            );
-            await expect(offsetInput).toHaveValue('0');
-            await offsetInput.fill('-90');
-            await saveSettings(firstLaunch.mainWindow);
-        } finally {
-            await closeElectronApp(firstLaunch);
-        }
-
-        const secondLaunch = await launchElectronApp(dataDir);
-
-        try {
-            await openSettings(secondLaunch.mainWindow);
-            await openSettingsSection(secondLaunch.mainWindow, 'epg');
-            await expect(
-                secondLaunch.mainWindow.locator(
-                    '[data-test-id="epg-offset-minutes"]'
-                )
-            ).toHaveValue('-90');
-        } finally {
-            await closeElectronApp(secondLaunch);
+            await closeElectronApp(lastLaunch);
         }
     });
 
@@ -761,69 +724,13 @@ test.describe('Electron Settings', () => {
         }
     });
 
-    // The TMDB recommendations rail itself needs the TMDB opt-in, live
-    // TMDB data and catalog matches, so its rendering is covered by unit
-    // tests rather than here. What IS deterministic — and what a form
-    // regression would silently break — is that its toggle persists.
-    test('@settings @dashboard @electron persists the TMDB recommendations rail toggle across a restart', async ({
-        dataDir,
-    }) => {
-        let app = await launchElectronApp(dataDir);
-
-        try {
-            await openSettings(app.mainWindow);
-            await openSettingsSection(app.mainWindow, 'dashboard');
-
-            const toggle = app.mainWindow
-                .getByTestId('toggle-dashboard-rail-tmdb-recommendations')
-                .locator('[role="switch"]');
-            await expect(toggle).toBeChecked();
-            await setSwitch(toggle, false);
-            await saveSettings(app.mainWindow);
-        } finally {
-            app = await restartElectronApp(app, dataDir);
-        }
-
-        try {
-            await openSettings(app.mainWindow);
-            await openSettingsSection(app.mainWindow, 'dashboard');
-            await expect(
-                app.mainWindow
-                    .getByTestId('toggle-dashboard-rail-tmdb-recommendations')
-                    .locator('[role="switch"]')
-            ).not.toBeChecked();
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('restores the last section-level view across restart when configured', async ({
-        dataDir,
-    }) => {
-        let app = await launchElectronApp(dataDir);
-
-        try {
-            await openSettings(app.mainWindow);
-            await selectSettingsOption(
-                app.mainWindow,
-                'select-startup-behavior',
-                'restore-last-view'
-            );
-            await saveSettings(app.mainWindow);
-
-            await openGlobalRecent(app.mainWindow);
-        } finally {
-            app = await restartElectronApp(app, dataDir);
-        }
-
-        try {
-            await app.mainWindow.waitForURL(/\/workspace\/global-recent$/);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('ignores settings and restores only the section root after a detail route', async ({
+    // « restores the last section-level view across restart when configured »
+    // and « ignores settings and restores only the section root after a
+    // detail route » were two tests, two launches each; chained here, the
+    // second restart brings back the section-level view opened after the
+    // first one: three launches (3O-CHASSE-SETTINGS-ELECTRON-FONDUS-F1,
+    // Hugo #2446).
+    test('ignores settings and restores only the section root after a detail route, then the last section-level view', async ({
         dataDir,
         request,
     }) => {
@@ -865,6 +772,14 @@ test.describe('Electron Settings', () => {
             await app.mainWindow.waitForURL(
                 /\/workspace\/xtreams\/[^/]+\/vod$/
             );
+
+            await openGlobalRecent(app.mainWindow);
+        } finally {
+            app = await restartElectronApp(app, dataDir);
+        }
+
+        try {
+            await app.mainWindow.waitForURL(/\/workspace\/global-recent$/);
         } finally {
             await closeElectronApp(app);
         }
@@ -901,7 +816,33 @@ test.describe('Electron Settings', () => {
 
             const clearButton = app.mainWindow.getByTestId('tmdb-clear-cache');
             await expect(clearButton).toBeEnabled();
+
+            // 4-18: it asks first, and « Cancel » keeps every entry.
+            const question = app.mainWindow.getByRole('dialog');
             await clearButton.click();
+            await expect(
+                question.getByRole('heading', {
+                    name: 'Clear the metadata cache',
+                })
+            ).toBeVisible();
+            await question.getByTestId('confirm-dialog-cancel').click();
+            await expect(question).toHaveCount(0);
+            await expect(clearButton).toBeEnabled();
+            await expect(
+                app.mainWindow.getByTestId('tmdb-cache-size')
+            ).toHaveText(/\b1 entries/);
+            expect(
+                await app.mainWindow.evaluate(() =>
+                    window.electron.dbGetTmdbMetadata(
+                        'movie',
+                        'id:603|v2',
+                        'en-US'
+                    )
+                )
+            ).not.toBeNull();
+
+            await clearButton.click();
+            await question.getByTestId('confirm-dialog-confirm').click();
 
             // Re-read reports an empty cache, so there is nothing to clear
             await expect(clearButton).toBeDisabled();
@@ -963,12 +904,13 @@ test.describe('Electron Settings', () => {
             await expect
                 .poll(() => isMainWindowFullScreen(app), { timeout: 10_000 })
                 .toBe(true);
+            await expectPageToFillScreen(app.mainWindow);
         } finally {
             await closeElectronApp(app);
         }
     });
 
-    test('@settings @electron --fullscreen forces one fullscreen launch without persisting it', async ({
+    test('@settings @persistence @electron --fullscreen forces one fullscreen launch without persisting it, and the maximized mode, once saved, launches maximized', async ({
         dataDir,
     }) => {
         let app = await launchElectronApp(dataDir, {
@@ -979,6 +921,7 @@ test.describe('Electron Settings', () => {
             await expect
                 .poll(() => isMainWindowFullScreen(app), { timeout: 10_000 })
                 .toBe(true);
+            await expectPageToFillScreen(app.mainWindow);
         } finally {
             app = await restartElectronApp(app, dataDir);
         }
@@ -991,22 +934,7 @@ test.describe('Electron Settings', () => {
             await expect(
                 app.mainWindow.getByTestId('select-startup-window-mode')
             ).toContainText(/Last window size/);
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('@settings @persistence @electron launches maximized when the startup window mode says so', async ({
-        dataDir,
-    }) => {
-        test.skip(
-            process.platform === 'linux' && !!process.env['CI'],
-            'xvfb on Linux CI has no window manager, so maximize never takes effect'
-        );
-        let app = await launchElectronApp(dataDir);
-
-        try {
-            await openSettings(app.mainWindow);
             await selectSettingsOption(
                 app.mainWindow,
                 'select-startup-window-mode',
@@ -1045,14 +973,29 @@ function isMainWindowFullScreen(app: LaunchedElectronApp): Promise<boolean> {
 }
 
 /**
- * True once no window is left on screen. Elsewhere the close really closes
- * (and the app may exit, so nothing can be evaluated in it any more); on
- * Windows Aurora hides the window next to the clock instead.
+ * `isFullScreen()` turns true before the window's last resize, so a test that
+ * stopped there closed on a page still at its old size, or halfway: what it
+ * left on screen depended on timing (C530, 12 Dec 2026). Fullscreen is
+ * reached once the page itself covers the screen.
+ */
+async function expectPageToFillScreen(page: Page): Promise<void> {
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() => ({
+                    width: window.innerWidth - window.screen.width,
+                    height: window.innerHeight - window.screen.height,
+                })),
+            { timeout: 10_000 }
+        )
+        .toEqual({ width: 0, height: 0 });
+}
+
+/**
+ * True once no window is left on screen: a close hides Aurora's window next
+ * to the clock.
  */
 async function noVisibleWindow(app: LaunchedElectronApp): Promise<boolean> {
-    if (process.platform !== 'win32') {
-        return app.electronApp.windows().length === 0;
-    }
     return app.electronApp.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows().every(
             (window) => window.isDestroyed() || !window.isVisible()
@@ -1067,4 +1010,12 @@ async function selectSettingsOption(
 ): Promise<void> {
     await page.getByTestId(selectTestId).click();
     await page.getByTestId(optionTestId).click();
+    // The panel closes with an animation, and its transparent backdrop keeps
+    // covering the page until then: the next click would be intercepted, and
+    // Playwright's retries scroll the page to its bottom (C530, 12 Dec 2026).
+    await expect(
+        page.locator(
+            '.cdk-overlay-transparent-backdrop.cdk-overlay-backdrop-showing'
+        )
+    ).toHaveCount(0);
 }

@@ -26,8 +26,6 @@ import { inlineTemplates } from './inline-templates.mjs';
 const SCANNED_PATHSPECS = [
     'apps/web/*.html',
     'apps/web/*.ts',
-    'apps/remote-control-web/*.html',
-    'apps/remote-control-web/*.ts',
     'libs/*.html',
     'libs/*.ts',
 ];

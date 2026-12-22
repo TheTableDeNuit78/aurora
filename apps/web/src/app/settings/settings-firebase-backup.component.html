@@ -7,6 +7,70 @@
             {{ 'SETTINGS.FIREBASE_BACKUP.DESCRIPTION' | translate }}
         </p>
         <div class="settings-card">
+            <!-- 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1 (C549 A): first on a PC not
+                 connected yet, the other PC's backup file — the connection
+                 and every setting come with it; under the button, why this
+                 PC is still not connected after the last file. -->
+            @if (showImportOffer()) {
+                <div
+                    class="setting-item__sub firebase-backup__offer"
+                    data-test="import-offer"
+                >
+                    <div class="settings-callout">
+                        <mat-icon svgIcon="info" aria-hidden="true" />
+                        <div>
+                            <span id="firebase-import-offer-text">{{
+                                'SETTINGS.FIREBASE_BACKUP.IMPORT_OFFER'
+                                    | translate
+                            }}</span>
+                            <div class="settings-callout__actions">
+                                <button
+                                    mat-flat-button
+                                    type="button"
+                                    class="inline-actions__button"
+                                    data-test="import-offer-button"
+                                    aria-describedby="firebase-import-offer-text"
+                                    [attr.aria-busy]="importing()"
+                                    [disabled]="
+                                        importDisabled() ||
+                                        importing() ||
+                                        busy()
+                                    "
+                                    (click)="askImport()"
+                                >
+                                    @if (importing()) {
+                                        <mat-progress-spinner
+                                            class="button-spinner"
+                                            diameter="16"
+                                            mode="indeterminate"
+                                            aria-hidden="true"
+                                        />
+                                    }
+                                    <span class="inline-actions__label">{{
+                                        'SETTINGS.FIREBASE_BACKUP.IMPORT_OFFER_BUTTON'
+                                            | translate
+                                    }}</span>
+                                </button>
+                            </div>
+                            <div
+                                role="status"
+                                aria-live="polite"
+                                aria-atomic="true"
+                                data-test="import-note-live"
+                            >
+                                @if (importNoteKey(); as key) {
+                                    <p
+                                        class="firebase-backup__message"
+                                        data-test="import-note"
+                                    >
+                                        {{ key | translate }}
+                                    </p>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
             <!-- C375 B: the state, the account, the last send and the message
                  on the left; the card's buttons on the right, level with
                  « À jour »; when the card is too narrow for both, the buttons

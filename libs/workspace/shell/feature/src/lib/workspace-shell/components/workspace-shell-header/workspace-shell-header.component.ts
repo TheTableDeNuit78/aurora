@@ -16,7 +16,10 @@ import {
     WorkspaceHeaderAction,
     WorkspacePhoneBarAction,
 } from '@iptvnator/portal/shared/util';
-import { WorkspaceHeaderSidebarToggle } from '../../services/helpers/workspace-shell-constants';
+import {
+    GUIDE_ACTION_IDS,
+    WorkspaceHeaderSidebarToggle,
+} from '../../services/helpers/workspace-shell-constants';
 import { touchPhone } from '../../services/helpers/touch-phone';
 import { LayoutSlideDirective } from '../../layout-slide.directive';
 
@@ -47,9 +50,7 @@ export class WorkspaceShellHeaderComponent {
     readonly searchQuery = input('');
     readonly canUseSearch = input(false);
     readonly searchPlaceholder = input('');
-    readonly searchScopeLabel = input('');
     readonly searchStatusLabel = input('');
-    readonly canClearCategoryScope = input(false);
     readonly headerShortcut = input<WorkspaceHeaderAction | null>(null);
     readonly headerSidebarToggle = input<WorkspaceHeaderSidebarToggle | null>(
         null
@@ -88,7 +89,7 @@ export class WorkspaceShellHeaderComponent {
     /**
      * The search page on a phone held upright: it has no field of its own and
      * takes its query from this one, so the field lies open across the bar
-     * there, its palette button inside.
+     * there.
      */
     readonly phoneSearchScreen = input(false);
     /**
@@ -100,21 +101,22 @@ export class WorkspaceShellHeaderComponent {
      */
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
-    /**
-     * Variant-aware labels: the drawer holds categories on portal routes,
-     * type filters on sources/collection routes, and section navigation on
-     * the settings route — a fixed "Categories & filters" label would
-     * misdescribe two of the three.
-     */
-    readonly contextDrawerToggleAriaKey = input(
-        'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOGGLE'
-    );
-    readonly contextDrawerTooltipKey = input(
-        'WORKSPACE.SHELL.CONTEXT_DRAWER_CATEGORIES_TOOLTIP'
-    );
 
     /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
     private readonly phone = touchPhone();
+
+    /**
+     * The page's button as the bar draws it: a phone has no guide (Hugo,
+     * 8 Dec 2026 at 02:31: « Je veux toujours pas de guide sur le
+     * téléphone »). Only the drawing goes: the bottom bar still reads the
+     * page's action, so that « Direct » never reloads a playing channel.
+     */
+    readonly shownShortcut = computed(() => {
+        const action = this.headerShortcut();
+        return action && this.phone() && GUIDE_ACTION_IDS.has(action.id)
+            ? null
+            : action;
+    });
 
     /**
      * The bar's search: not on a titled screen (its mock-up draws none),
@@ -159,7 +161,7 @@ export class WorkspaceShellHeaderComponent {
     /** Everything else that moves the controls; recorded, not slid. */
     readonly controlsLayoutKey = computed(
         () =>
-            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.headerShortcut() !== null}`
+            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}`
     );
 
     readonly backRequested = output<void>();
@@ -167,18 +169,9 @@ export class WorkspaceShellHeaderComponent {
     readonly searchSubmitted = output<string>();
     /** The phone's magnifier: open the page Enter would open, no term. */
     readonly searchPageRequested = output<void>();
-    readonly commandPaletteRequested = output<void>();
     readonly headerShortcutRequested = output<void>();
     readonly headerSidebarToggleRequested = output<void>();
     readonly contextDrawerToggleRequested = output<void>();
-    readonly clearCategoryScopeRequested = output<void>();
-
-    onClearCategoryScope(event: MouseEvent): void {
-        event.preventDefault();
-        event.stopPropagation();
-        this.clearCategoryScopeRequested.emit();
-        this.searchInput()?.nativeElement.focus();
-    }
 
     focusSearchInput(options: { select?: boolean } = {}): void {
         const inputElement = this.searchInput()?.nativeElement;
@@ -226,10 +219,6 @@ export class WorkspaceShellHeaderComponent {
         }
         keyboard.preventDefault();
         this.backRequested.emit();
-    }
-
-    onCommandPaletteRequested(): void {
-        this.commandPaletteRequested.emit();
     }
 
     onSearchPageRequested(): void {

@@ -19,7 +19,7 @@
         [contentKey]="
             'xtream-series:' + currentPlaylistId() + ':' + shown.series_id
         "
-        [pending]="!item"
+        [pending]="!item && !detailFailure.cause()"
         skeleton="series"
         [playbackActive]="!!inlinePlayback()"
         (backClicked)="goBack()"
@@ -137,6 +137,9 @@
                 [seriesEpisodes]="shown.episodes"
                 [seasonPosters]="seasonPosters()"
                 [episodePlaybackPositions]="episodePlaybackPositions()"
+                [providerSilent]="titleFailure.providerSilent()"
+                (playbackFailed)="handleInlinePlaybackFailed()"
+                (playbackStarted)="handleInlinePlaybackStarted($event)"
                 (timeUpdate)="handleInlineTimeUpdate($event)"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
@@ -148,9 +151,6 @@
                 (nextEpisodeRequested)="playNextEpisode()"
                 (upNextEpisodeSelected)="playUpNextEpisode($event)"
                 (episodePanelSeasonSelected)="onSeasonSelected($event)"
-                (externalFallbackRequested)="
-                    handleExternalFallbackRequest($event)
-                "
             />
         }
 
@@ -171,11 +171,10 @@
                     [playbackPositions]="episodePlaybackPositions()"
                     [downloadAdapter]="episodeDownloadAdapter()"
                     [downloadsEnabled]="!providerOnly()"
-                    [openingEpisodeId]="openingEpisodeId()"
-                    [activeEpisodeId]="activeEpisodeId()"
                     [playingEpisodeId]="
                         inlinePlayback()?.contentInfo?.contentXtreamId ?? null
                     "
+                    [startingEpisodeId]="startingEpisodeId()"
                     [seasonDescriptions]="seasonDescriptions()"
                     [seasonPosters]="seasonPosters()"
                     [seasonWatchBatchRunning]="seasonWatchBatchRunning()"
@@ -315,6 +314,32 @@
                         }
                     </ng-container>
                 </app-season-container>
+            } @else if (detailFailure.key(); as failureKey) {
+                <!-- C487 C (Hugo, 10 Dec 2026 at 20:54: « impossible de
+                     charger cette fiche. C'est quand je n'ai pas de
+                     connexion »): the detail did not come — the head the
+                     list knows stays, and where the episodes go, the film
+                     sheet's line says why, with « Réessayer » at its end. -->
+                <p
+                    detail-episodes
+                    class="details__fallback-note"
+                    role="status"
+                    data-testid="series-detail-failure"
+                >
+                    <mat-icon svgIcon="warning" aria-hidden="true" />
+                    <span data-testid="series-detail-failure-text">{{
+                        failureKey | translate
+                    }}</span>
+                    <button
+                        type="button"
+                        class="details__fallback-retry"
+                        data-testid="series-detail-failure-retry"
+                        [disabled]="detailRetry.pending()"
+                        (click)="detailRetry.retry()"
+                    >
+                        {{ 'RETRY' | translate }}
+                    </button>
+                </p>
             } @else {
                 <ng-container [ngTemplateOutlet]="episodesSkeleton" />
             }
@@ -359,11 +384,26 @@
     </app-portal-detail-shell>
 } @else if (detailsError()) {
     <!-- Same rule as the movie page: the engine's message stays in the log,
-         the page says Aurora's own sentence. -->
+         the page says Aurora's own sentence — and why, with « Réessayer »,
+         when nothing of the series is known to show (C487 C). -->
     <app-portal-detail-shell
-        [errorMessage]="'PORTALS.DETAIL.LOAD_FAILED' | translate"
+        [errorMessage]="
+            detailFailure.key() ?? 'PORTALS.DETAIL.LOAD_FAILED' | translate
+        "
         (backClicked)="goBack()"
-    />
+    >
+        <div hero-error-actions>
+            <button
+                type="button"
+                class="details__fallback-retry"
+                data-testid="series-detail-failure-retry"
+                [disabled]="detailRetry.pending()"
+                (click)="detailRetry.retry()"
+            >
+                {{ 'RETRY' | translate }}
+            </button>
+        </div>
+    </app-portal-detail-shell>
 } @else {
     <app-portal-detail-shell
         [isLoading]="true"

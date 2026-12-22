@@ -199,7 +199,8 @@ test('@electron @aurora frames the language of a similar title like the old shee
             await expect(similar).toHaveCount(1, { timeout: 20_000 });
         } catch (error) {
             throw new Error(
-                `${(error as Error).message}\nTMDB asked for: ${asked.join(' | ') || 'nothing'}`
+                `${(error as Error).message}\nTMDB asked for: ${asked.join(' | ') || 'nothing'}`,
+                { cause: error }
             );
         }
         const tag = similar.locator('.similar-card__language');
@@ -215,7 +216,8 @@ test('@electron @aurora frames the language of a similar title like the old shee
         );
         await expect(tag).toHaveCSS('color', 'rgb(255, 255, 255)');
         await expect(tag).toHaveCSS('font-size', '11px');
-        await expect(tag).toHaveCSS('font-weight', '800');
+        // 700 since C444 a (the theme's face stops at 700: same drawing).
+        await expect(tag).toHaveCSS('font-weight', '700');
         await expect(tag).toHaveCSS('letter-spacing', '0.44px');
         await expect(tag).toHaveCSS('line-height', '11px');
         await expect(tag).toHaveCSS('border-radius', '4px');

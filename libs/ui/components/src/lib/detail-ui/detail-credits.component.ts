@@ -28,6 +28,12 @@ export class DetailCreditsComponent {
     /** "and more" was activated: the host scrolls to the Cast & crew row. */
     readonly moreRequested = output<void>();
 
+    /**
+     * Stands for the names in a translated line, which is cut around it: its
+     * words become the line's label (3R-TEL-FICHE-FILM-F5).
+     */
+    protected readonly NAMES = '{names}';
+
     readonly leadCast = computed(() =>
         this.cast().slice(0, LEAD_CAST_LIMIT).join(', ')
     );

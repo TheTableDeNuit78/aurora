@@ -41,11 +41,7 @@ function createHero(
         isWatched: signal(false),
         playbackStartPending: signal(false),
         isOfflinePrimary: signal(false),
-        externalLabel: signal(null),
-        externalIcon: signal('play_arrow'),
-        externalState: signal('idle'),
         similarInPortals: signal([]),
-        configuredPlayer: signal(null),
         translate,
         language,
     });
@@ -163,5 +159,19 @@ describe('createVodDetailsHeroState', () => {
 
         expect(hero.kindLabel()).toBe('Movie · Portal');
         expect(hero.primaryAction().label).toBe('Play');
+    });
+
+    it('keeps no MPV/VLC choice: the primary button is the HTML5 « Lire »', () => {
+        // 3R-LECTEURS-HTML5-SEUL-F5: the hero used to pick MPV or VLC from
+        // the player setting for the « … » menu's external row.
+        const { hero } = createHero({
+            getTranslation: () => of(EN),
+        });
+
+        expect('externalPlayer' in hero).toBe(false);
+        expect(hero.primaryAction()).toMatchObject({
+            icon: 'play_arrow',
+            state: 'idle',
+        });
     });
 });

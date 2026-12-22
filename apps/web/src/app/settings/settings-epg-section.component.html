@@ -183,6 +183,7 @@
                 <p class="settings-section__desc">
                     {{ 'SETTINGS.EPG_SOURCE_FORMATS_HINT' | translate }}
                 </p>
+                <app-epg-import-failures />
                 <div class="settings-card">
                     <div
                         class="setting-item setting-item--list"
@@ -235,7 +236,6 @@
                                             <mat-form-field
                                                 appearance="outline"
                                                 subscriptSizing="dynamic"
-                                                class="w-full"
                                             >
                                                 <input
                                                     matInput
@@ -260,81 +260,93 @@
                                                         | translate
                                                 }}</mat-error>
                                             </mat-form-field>
-                                            @if (epgField.value) {
-                                                <app-epg-source-status
-                                                    [url]="epgField.value"
-                                                />
-                                            }
-                                            @if (canBrowseFiles()) {
+                                            <div class="epg-source-row__state">
+                                                @if (epgField.value) {
+                                                    <app-epg-source-status
+                                                        [url]="epgField.value"
+                                                    />
+                                                }
+                                            </div>
+                                            <div
+                                                class="epg-source-row__actions"
+                                            >
+                                                @if (canBrowseFiles()) {
+                                                    <button
+                                                        mat-icon-button
+                                                        [matTooltip]="
+                                                            'SETTINGS.BROWSE_EPG_FILE'
+                                                                | translate
+                                                        "
+                                                        [attr.aria-label]="
+                                                            'SETTINGS.BROWSE_EPG_FILE'
+                                                                | translate
+                                                        "
+                                                        type="button"
+                                                        data-test-id="epg-source-browse"
+                                                        [disabled]="
+                                                            sourceActionsUnavailable()
+                                                        "
+                                                        (click)="
+                                                            browseEpgSource.emit(
+                                                                i
+                                                            )
+                                                        "
+                                                    >
+                                                        <mat-icon
+                                                            svgIcon="folder_open"
+                                                        />
+                                                    </button>
+                                                }
                                                 <button
                                                     mat-icon-button
                                                     [matTooltip]="
-                                                        'SETTINGS.BROWSE_EPG_FILE'
+                                                        'SETTINGS.REFRESH_EPG'
                                                             | translate
                                                     "
                                                     [attr.aria-label]="
-                                                        'SETTINGS.BROWSE_EPG_FILE'
+                                                        'SETTINGS.REFRESH_EPG'
                                                             | translate
                                                     "
                                                     type="button"
-                                                    data-test-id="epg-source-browse"
+                                                    data-test-id="epg-source-refresh"
+                                                    [disabled]="
+                                                        sourceActionsUnavailable() ||
+                                                        epgField.value === ''
+                                                    "
+                                                    (click)="
+                                                        refreshEpg.emit(
+                                                            epgUrl().value[i]
+                                                        )
+                                                    "
+                                                >
+                                                    <mat-icon
+                                                        svgIcon="refresh"
+                                                    />
+                                                </button>
+                                                <button
+                                                    mat-icon-button
+                                                    [matTooltip]="
+                                                        'SETTINGS.REMOVE_EPG_SOURCE'
+                                                            | translate
+                                                    "
+                                                    [attr.aria-label]="
+                                                        'SETTINGS.REMOVE_EPG_SOURCE'
+                                                            | translate
+                                                    "
+                                                    type="button"
+                                                    data-test-id="epg-source-remove"
                                                     [disabled]="
                                                         sourceActionsUnavailable()
                                                     "
                                                     (click)="
-                                                        browseEpgSource.emit(i)
+                                                        removeEpgSource.emit(i)
                                                     "
                                                 >
                                                     <mat-icon
-                                                        svgIcon="folder_open"
+                                                        svgIcon="delete"
                                                     />
                                                 </button>
-                                            }
-                                            <button
-                                                mat-icon-button
-                                                [matTooltip]="
-                                                    'SETTINGS.REFRESH_EPG'
-                                                        | translate
-                                                "
-                                                [attr.aria-label]="
-                                                    'SETTINGS.REFRESH_EPG'
-                                                        | translate
-                                                "
-                                                type="button"
-                                                data-test-id="epg-source-refresh"
-                                                [disabled]="
-                                                    sourceActionsUnavailable() ||
-                                                    epgField.value === ''
-                                                "
-                                                (click)="
-                                                    refreshEpg.emit(
-                                                        epgUrl().value[i]
-                                                    )
-                                                "
-                                            >
-                                                <mat-icon svgIcon="refresh" />
-                                            </button>
-                                            <button
-                                                mat-icon-button
-                                                [matTooltip]="
-                                                    'SETTINGS.REMOVE_EPG_SOURCE'
-                                                        | translate
-                                                "
-                                                [attr.aria-label]="
-                                                    'SETTINGS.REMOVE_EPG_SOURCE'
-                                                        | translate
-                                                "
-                                                type="button"
-                                                data-test-id="epg-source-remove"
-                                                [disabled]="
-                                                    sourceActionsUnavailable()
-                                                "
-                                                (click)="
-                                                    removeEpgSource.emit(i)
-                                                "
-                                            >
-                                                <mat-icon svgIcon="remove" />
-                                            </button>
+                                            </div>
                                         </div>
                                     }
                                 </div>

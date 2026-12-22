@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
+import { SOURCE_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
 import { SettingsServerSectionComponent } from './settings-server-section.component';
 
@@ -29,7 +30,9 @@ describe('the code field of the server page', () => {
     beforeEach(async () => {
         jest.clearAllMocks();
         sync.state.set('locked');
-        // No real network from the page's other sections on the phone.
+        // The phone: the page the PC serves, no Electron bridge.
+        delete win.electron;
+        // No real network from the page's other sections.
         globalThis.fetch = jest.fn().mockRejectedValue(new Error('offline'));
         await TestBed.configureTestingModule({
             imports: [
@@ -43,13 +46,12 @@ describe('the code field of the server page', () => {
     afterEach(() => {
         win.electron = originalElectron;
         globalThis.fetch = originalFetch;
+        localStorage.clear();
         TestBed.resetTestingModule();
     });
 
-    /** The page opened on the PC (`electron` given) or on the phone. */
-    const open = (electron?: unknown) => {
-        if (electron) win.electron = electron;
-        else delete win.electron;
+    /** The page opened on the phone. */
+    const open = () => {
         const fixture = TestBed.createComponent(SettingsServerSectionComponent);
         fixture.detectChanges();
         fixture.detectChanges();
@@ -67,23 +69,43 @@ describe('the code field of the server page', () => {
         ['a1b2c3d4e5f6a7b8c9d0', 'a1b2c3d4e5f6a7b8c9d0'],
         ['12 34 56 7', '12 34 56 7'],
     ])('sends the code typed %p as %p', async (typed, sent) => {
-        const configure = jest.fn().mockResolvedValue(undefined);
-        const { fixture } = open({ sourceSyncConfigure: configure });
+        const { fixture } = open();
         const page = fixture.componentInstance;
+        const asked = jest.fn(async (url: string, _init?: RequestInit) => ({
+            ok: true,
+            status: 200,
+            json: async () =>
+                url.endsWith('/v1/instance')
+                    ? {
+                          service: 'iptvnator',
+                          apiVersion: 1,
+                          storage: 'server',
+                          instanceId: 'pc',
+                          capabilities: [SOURCE_SYNC_CAPABILITY],
+                      }
+                    : [],
+        }));
+        globalThis.fetch = asked as unknown as typeof fetch;
         page.urlControl.setValue('http://192.168.40.5:4334');
         page.token = typed;
         await page.connect();
-        expect(configure).toHaveBeenCalledTimes(1);
-        expect(configure.mock.calls[0][1]).toBe(sent);
+        const codes = asked.mock.calls
+            .filter(([url]) => url.endsWith('/v1/sources'))
+            .map(([, init]) => new Headers(init?.headers).get('Authorization'));
+        expect(codes).toEqual([`Bearer ${sent}`]);
         expect(page.token).toBe('');
     });
 
-    it('waits for a click on the PC, even refused', () => {
-        const { field, root } = open({});
-        expect(field).not.toBeNull();
-        expect(document.activeElement).not.toBe(field);
-        expect(root.textContent).toContain('SOURCE_SYNC.TOKEN_HINT');
-        expect(root.textContent).not.toContain('SOURCE_SYNC.TOKEN_HINT_PHONE');
+    // C531 (Hugo, 16 Dec 2026: « Jeton d'accès requis » → « Remplacer par la
+    // case du code »): the field is the access code the PC shows.
+    it('calls the field the access code', () => {
+        const label = (root: HTMLElement) =>
+            root
+                .querySelector('[data-test-id="source-server-token"]')
+                ?.closest('mat-form-field')
+                ?.querySelector('mat-label')
+                ?.textContent?.trim();
+        expect(label(open().root)).toBe('SOURCE_SYNC.TOKEN_PHONE');
     });
 
     it('takes the field at once on a phone its server refuses, with a hint for the phone', () => {

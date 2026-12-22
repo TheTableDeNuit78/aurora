@@ -337,6 +337,60 @@ describe('CatalogHeroSources', () => {
             expect(titles(sources.sources())).toEqual(['Film 1']);
         });
 
+        // 3R-TEL-FILMS-SAUT-IMPORT-F5 (10 Dec 2026): while the account is
+        // imported its store is empty — the showcase showed nothing, then its
+        // whole height at once (90 px, then 480 px, every row pushed down).
+        // It keeps its skeleton instead, until the cards the import brought
+        // are read: never « nothing » in between.
+        it('keeps loading while the account imports, until the cards it brought are read', async () => {
+            const sources = create();
+            sources.importing.set(true);
+            sources.playlistId.set('p1');
+            await settleRead();
+            expect(sources.sources()).toEqual([]);
+            expect(sources.loading()).toBe(true);
+
+            // The import ends and its cards arrive in the same tick, before
+            // the showcase has read them.
+            vodStreams.set([storeFilm(1, '100')]);
+            vodStreamsPlaylistId.set('p1');
+            sources.importing.set(false);
+            sources.revision.set(1);
+            expect(sources.loading()).toBe(true);
+
+            await settleRead();
+            expect(sources.loading()).toBe(false);
+            expect(titles(sources.sources())).toEqual(['Film 1']);
+        });
+
+        it('stops loading once an import ends with nothing to feature', async () => {
+            const sources = create();
+            sources.importing.set(true);
+            sources.playlistId.set('p1');
+            await settleRead();
+            expect(sources.loading()).toBe(true);
+
+            sources.importing.set(false);
+            sources.revision.set(1);
+            await settleRead();
+            expect(sources.loading()).toBe(false);
+            expect(sources.sources()).toEqual([]);
+        });
+
+        it('never loads again over the titles it shows, whatever the page loads', async () => {
+            vodStreams.set([storeFilm(1, '100')]);
+            vodStreamsPlaylistId.set('p1');
+            const sources = create();
+            sources.playlistId.set('p1');
+            await settleRead();
+            expect(sources.loading()).toBe(false);
+
+            // The account refreshed, the grid's next page on its way.
+            sources.importing.set(true);
+            sources.revision.set(1);
+            expect(sources.loading()).toBe(false);
+        });
+
         it("takes Series' titles from the store's series", async () => {
             vodStreams.set([storeFilm(1, '900')]);
             vodStreamsPlaylistId.set('p1');
@@ -384,6 +438,31 @@ describe('CatalogHeroSources', () => {
 
         expect(sources.loading()).toBe(false);
         expect(titles(sources.sources())).toEqual(['Film 2']);
+    });
+
+    // 3R-TEL-FILMS-SAUT-IMPORT-F5: the desktop app's database is read empty
+    // while the account imports, too — loading until the read after it.
+    it('keeps loading while the account imports, until the read after it answers', async () => {
+        let answer: (items: PortalAddedItem[]) => void = () => undefined;
+        read.mockResolvedValueOnce([]).mockReturnValueOnce(
+            new Promise<PortalAddedItem[]>((resolve) => (answer = resolve))
+        );
+        const sources = create();
+        sources.importing.set(true);
+        sources.playlistId.set('p1');
+        await settleRead();
+        expect(sources.loading()).toBe(true);
+
+        sources.importing.set(false);
+        sources.revision.set(1);
+        await settleRead();
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(sources.loading()).toBe(true);
+
+        answer([film(1, 'p1')]);
+        await settleRead();
+        expect(sources.loading()).toBe(false);
+        expect(titles(sources.sources())).toEqual(['Film 1']);
     });
 
     it("keeps away from the titles the home page's showcase features", async () => {
@@ -457,6 +536,32 @@ describe('CatalogHeroSources', () => {
         await Promise.resolve();
         await Promise.resolve();
 
+        expect(titles(sources.sources())).toEqual(['Film 3']);
+    });
+
+    // 3R-TEL-FILMS-SAUT-IMPORT-F5 (Stryker, 10 Dec 2026): another account
+    // with the same `revision` — the read the first one answered says nothing
+    // of the second: its skeleton until its own titles are read.
+    it('loads again for another account until its own read answers', async () => {
+        let answerSecond: (items: PortalAddedItem[]) => void = () => undefined;
+        read.mockResolvedValueOnce([film(1, 'p1')]).mockReturnValueOnce(
+            new Promise<PortalAddedItem[]>(
+                (resolve) => (answerSecond = resolve)
+            )
+        );
+        const sources = create();
+        sources.playlistId.set('p1');
+        await settleRead();
+        expect(sources.loading()).toBe(false);
+
+        sources.playlistId.set('p2');
+        await settleRead();
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(sources.loading()).toBe(true);
+
+        answerSecond([film(3, 'p2')]);
+        await settleRead();
+        expect(sources.loading()).toBe(false);
         expect(titles(sources.sources())).toEqual(['Film 3']);
     });
 

@@ -1,17 +1,38 @@
-<span class="player-resume-offer__text">
-    {{ 'EMBEDDED_MPV.PLAYER.RESUMED_AT' | translate }}
-    <strong data-test-id="player-resume-offer-time">{{
-        resume().label()
-    }}</strong>
-</span>
-<button
-    type="button"
-    class="player-resume-offer__restart"
-    data-test-id="player-resume-restart"
-    (click)="resume().restart()"
->
-    {{ 'EMBEDDED_MPV.PLAYER.RESTART_FROM_START' | translate }}
-</button>
+@switch (resume().kind()) {
+    @case ('resume-refused') {
+        <span
+            class="player-resume-offer__text"
+            data-test-id="player-resume-refused"
+            >{{
+                'EMBEDDED_MPV.PLAYER.RESUME_REFUSED'
+                    | translate: { time: resume().label() }
+            }}</span
+        >
+    }
+    @case ('jumps-refused') {
+        <span
+            class="player-resume-offer__text"
+            data-test-id="player-jumps-refused"
+            >{{ 'EMBEDDED_MPV.PLAYER.JUMPS_REFUSED' | translate }}</span
+        >
+    }
+    @case ('offer') {
+        <span class="player-resume-offer__text">
+            {{ 'EMBEDDED_MPV.PLAYER.RESUMED_AT' | translate }}
+            <strong data-test-id="player-resume-offer-time">{{
+                resume().label()
+            }}</strong>
+        </span>
+        <button
+            type="button"
+            class="player-resume-offer__restart"
+            data-test-id="player-resume-restart"
+            (click)="resume().restart()"
+        >
+            {{ 'EMBEDDED_MPV.PLAYER.RESTART_FROM_START' | translate }}
+        </button>
+    }
+}
 <button
     type="button"
     class="player-resume-offer__close"

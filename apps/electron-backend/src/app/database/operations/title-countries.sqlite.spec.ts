@@ -44,7 +44,15 @@ it('reads, per type, the titles of one account that a closing country tells apar
             { categoryId: 5, xtreamId: 40, title: 'FR - Shameless (US)', type: 'series' },
             { categoryId: 5, xtreamId: 41, title: 'FR - Shameless', type: 'series' },
         ]).run();
+        // #7: one category a page here; between two, another read runs.
+        const between = [];
+        const pause = async () => {
+            between.push(sqlite.prepare('SELECT count(*) AS n FROM content').get().n);
+        };
+        const paged = await titlesToldApartByCountryInPlaylist(db, 'synthetic-a', 1, pause);
         console.log(JSON.stringify({
+            paged,
+            between,
             a: await titlesToldApartByCountryInPlaylist(db, 'synthetic-a'),
             b: await titlesToldApartByCountryInPlaylist(db, 'synthetic-b'),
             filmsOnly: await titlesToldApartByCountryInPlaylist(db, 'synthetic-films'),
@@ -85,4 +93,11 @@ it('reads, per type, the titles of one account that a closing country tells apar
     // An account that does not import its series compares none of them.
     expect(results.filmsOnly).toEqual({ movie: [], series: [] });
     expect(results.none).toEqual({ movie: [], series: [] });
+    // #7 (21 Dec 2026): read at once, the account held the worker's only
+    // thread 218 to 231 ms at launch, and the favorites, then the newest
+    // titles the showcase waits for, waited behind it. Read in pages, the
+    // worker answers another read between two — its three categories, three
+    // pages, two pauses — and the keys are the same.
+    expect(results.between).toEqual([10, 10]);
+    expect(results.paged).toEqual(results.expected);
 });

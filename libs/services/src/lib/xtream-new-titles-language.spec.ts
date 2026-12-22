@@ -62,7 +62,9 @@ function database(heard: string | null = null, all = ALL_MOVIES) {
         getAllXtreamCategories: jest.fn(async (_id: string, type: string) =>
             type === 'movies' ? all : []
         ),
-        getAppState: jest.fn(async () => heard),
+        getAppState: jest.fn(async (key: string): Promise<string | null> =>
+            key === 'aurora:heard-french:a' ? heard : null
+        ),
         getContentByXtreamId: jest.fn(async (id: number) => ROWS[id] ?? null),
     };
 }
@@ -164,6 +166,66 @@ describe('xtreamNewTitlesLanguageRule (C372)', () => {
         )) as XtreamNewTitleShown;
         expect(shown('movie', film(2))).toBe(true);
         expect(shown('movie', film(3))).toBe(false);
+    });
+});
+
+// Hugo, 20 Dec 2026 at 01:25: « NL - Heat » heard in French beside « FR -
+// Heat » is the same film twice; the new titles follow the catalog.
+describe('a new title heard in French that has its French copy', () => {
+    function withCopy(xtreamId: number, title: string) {
+        const db = database(HEARD);
+        const rows: Record<string, string> = {
+            'aurora:heard-french:a': HEARD,
+            'aurora:heard-french-copies:a': JSON.stringify({
+                'movie:6': { n: 'EN - Heard Again', c: [[xtreamId, title]] },
+            }),
+        };
+        db.getAppState.mockImplementation(async (key) => rows[key] ?? null);
+        return db;
+    }
+    const keeps = async (
+        db: ReturnType<typeof database>,
+        among?: { movies: number[]; series: number[] }
+    ) =>
+        (await xtreamNewTitlesLanguageRule(db, 'a', true, among))?.(
+            'movie',
+            ROWS[6]
+        );
+
+    it('is left out while the copy is there and shown', async () => {
+        expect(await keeps(database(HEARD))).toBe(true);
+        expect(await keeps(withCopy(1, 'Allen (2026)'))).toBe(false);
+    });
+
+    it('is back once the copy is renamed, gone, or in a category he hid', async () => {
+        expect(await keeps(withCopy(1, 'Allen (1990)'))).toBe(true);
+        expect(await keeps(withCopy(99, 'Allen (2026)'))).toBe(true);
+        expect(await keeps(withCopy(4, 'Le Dîner de cons'))).toBe(true);
+    });
+
+    it('looks up the copies of the titles asked about only, and the message counts without it', async () => {
+        const db = withCopy(1, 'Allen (2026)');
+        await keeps(db, { movies: [1], series: [6] });
+        expect(db.getContentByXtreamId).not.toHaveBeenCalled();
+        expect(await keeps(db, { movies: [6], series: [] })).toBe(false);
+        expect(db.getContentByXtreamId).toHaveBeenCalledTimes(1);
+
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: DatabaseService, useValue: db },
+                {
+                    provide: SettingsStore,
+                    useValue: { showFrenchContentOnly: signal(true) },
+                },
+            ],
+        });
+        expect(
+            await TestBed.inject(XtreamNewTitlesLanguage).count(
+                'a',
+                outcome([1, 6])
+            )
+        ).toEqual({ movies: 1, series: 0 });
+        TestBed.resetTestingModule();
     });
 });
 

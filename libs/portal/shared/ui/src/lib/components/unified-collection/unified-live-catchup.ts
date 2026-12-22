@@ -2,14 +2,8 @@ import { computed, inject, Signal, WritableSignal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { resolveM3uCatchupUrl } from '@iptvnator/shared/m3u-utils';
-import {
-    ResolvedLiveCollectionDetail,
-    StreamResolverService,
-} from '@iptvnator/portal/shared/data-access';
-import {
-    PORTAL_PLAYER,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import {
     EpgArchiveCopyService,
     EpgProgramActivationEvent,
@@ -43,16 +37,13 @@ export interface UnifiedLiveCatchup {
 export function createUnifiedLiveCatchup(options: {
     activeTimeshift: WritableSignal<UnifiedLiveTimeshift | null>;
     activeItem: Signal<UnifiedCollectionItem | null>;
-    activeDetail: Signal<ResolvedLiveCollectionDetail | null>;
     isM3uSelection: Signal<boolean>;
     currentM3uChannel: Signal<Channel | null>;
-    shouldUseInlinePlayer: Signal<boolean>;
     /** Drops a portal resolution that landed after a channel switch. */
     generation: UnifiedLiveSelectionGeneration;
 }): UnifiedLiveCatchup {
     const archiveCopy = inject(EpgArchiveCopyService);
     const streamResolver = inject(StreamResolverService);
-    const portalPlayer = inject(PORTAL_PLAYER);
     const snackBar = inject(MatSnackBar);
     const translate = inject(TranslateService);
 
@@ -64,18 +55,9 @@ export function createUnifiedLiveCatchup(options: {
         );
     };
 
-    /** Hand the resolved archive URL to whichever surface is playing. */
+    /** Hand the resolved archive URL to the inline player. */
     const playArchive = (url: string, program: EpgProgram): void => {
         options.activeTimeshift.set({ url, program });
-
-        const playback = options.activeDetail()?.playback;
-        if (!options.shouldUseInlinePlayer() && playback) {
-            void portalPlayer.openResolvedPlayback({
-                ...playback,
-                streamUrl: url,
-                isLive: false,
-            });
-        }
     };
 
     /** M3U catch-up: resolve via the M3U timeshift URL resolver. */
@@ -144,17 +126,10 @@ export function createUnifiedLiveCatchup(options: {
         });
     };
 
+    // The inline player is back on the live stream once the timeshift
+    // override is cleared.
     const returnToLive = (): void => {
         options.activeTimeshift.set(null);
-
-        // Inline player is already (back) on the live stream once the
-        // timeshift override is cleared. With an external player configured,
-        // "Watch live" must open it even when no archive was active — e.g.
-        // openStreamOnDoubleClick shows the guide without launching playback.
-        const playback = options.activeDetail()?.playback;
-        if (!options.shouldUseInlinePlayer() && playback) {
-            void portalPlayer.openResolvedPlayback(playback);
-        }
     };
 
     return {

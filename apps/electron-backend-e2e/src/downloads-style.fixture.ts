@@ -48,7 +48,10 @@ export const styleDownloads: ElectronDownloadItem[] = [
         ...base,
         id: 5 + episodeNumber,
         xtreamId: 5 + episodeNumber,
-        title: `The Glass Coast — Episode ${episodeNumber}`,
+        // The title the app gives a downloaded episode
+        // (xtream-series-download.adapter.ts: « <series> - S01E01 - <episode> »),
+        // from which « Sur le disque » names its series row.
+        title: `The Glass Coast - S01E0${episodeNumber} - Episode ${episodeNumber}`,
         contentType: 'episode',
         seriesXtreamId: 90,
         seasonNumber: 1,

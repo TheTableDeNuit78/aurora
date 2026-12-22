@@ -7,13 +7,9 @@ import {
     untracked,
 } from '@angular/core';
 import {
-    getPlaylistSourceIcon,
-    isStalkerAccountPlaylist,
-    isXtreamAccountPlaylist,
     normalizeDashboardRailsSettings,
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
-import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
@@ -21,27 +17,20 @@ import {
     isPortalPlaybackWatched,
     OpenedSheetsService,
 } from '@iptvnator/portal/shared/util';
-import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import {
-    EmptyStateComponent,
-    PlaylistInfoComponent,
-    playlistInfoDialogConfig,
-    PlaylistRefreshActionService,
-} from '@iptvnator/playlist/shared/ui';
+import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
 import {
     WORKSPACE_SHELL_ACTIONS,
     WorkspacePlaylistType,
 } from '@iptvnator/workspace/shell/util';
 import { DialogService } from '@iptvnator/ui/components';
-import { PlaylistActions } from '@iptvnator/m3u-state';
 import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
     dashboardBrowseMoviesLink,
     isDashboardHomeEmpty,
 } from './dashboard-home-empty';
 import {
-    PlaylistDeleteActionService,
+    NetworkStatusService,
     SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
@@ -52,11 +41,10 @@ import {
     buildDashboardPortalLiveEpgKey,
     DashboardRecommendationItem,
     DashboardRecommendationsService,
-    DashboardSourceExpiryService,
     DashboardTrendingItem,
     DashboardTrendingService,
+    dashboardXtreamFavoriteTarget,
     GlobalRecentItem,
-    resolveSourceExpiryBadge,
 } from '@iptvnator/workspace/dashboard/data-access';
 import {
     dashboardPosterUrl,
@@ -79,20 +67,21 @@ import {
 } from './dashboard-tmdb-rails';
 import { connectDashboardRecentlyAdded } from './dashboard-recently-added-reload';
 import { injectNewTitlesLink } from './dashboard-new-titles-link';
+import { connectDashboardSeenPositions } from './dashboard-rail-seen';
+import { keepDashboardPictures } from './dashboard-pictures-kept';
 import { DashboardRailComponent } from './dashboard-rail.component';
-import { injectDashboardLiveMuted } from './dashboard-live-muted';
 import { DashboardRailSkeletonComponent } from './dashboard-rail-skeleton.component';
 import type {
     DashboardRailCard,
     DashboardRailActionSelection,
 } from './dashboard-rail.component';
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.presenter';
 import { DashboardHeroComponent } from './dashboard-hero.component';
+import { DashboardProviderNoticeComponent } from './dashboard-provider-notice.component';
+import { DashboardOfflineRailComponent } from './dashboard-offline-rail.component';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';
-import { createSourceExpiryClock } from './dashboard-source-expiry-clock';
 import {
     buildDashboardEpisodeBadge,
     buildPlaybackPositionReloadKey,
@@ -104,7 +93,6 @@ import {
     buildDashboardCollectionViewState,
     buildDashboardContinueWatchingActions,
     buildDashboardRailSeeAllState,
-    buildDashboardSourceActions,
     CONTINUE_WATCHING_RAIL_LIMIT,
     liveRailTitleKeyForSource,
     RAIL_ITEM_LIMIT,
@@ -112,12 +100,8 @@ import {
     recentlyAddedSeeAllLink,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
-    SKELETON_RAILS,
 } from './dashboard-rail.utils';
-import type {
-    DashboardContinueWatchingActionId,
-    DashboardSourceActionId,
-} from './dashboard-rail.utils';
+import type { DashboardContinueWatchingActionId } from './dashboard-rail.utils';
 import {
     DashboardClearedToastComponent,
     type DashboardClearedToastData,
@@ -133,6 +117,8 @@ export const CLEAR_RECENT_UNDO_MS = 10_000;
     selector: 'lib-workspace-dashboard-rails',
     imports: [
         DashboardHeroComponent,
+        DashboardOfflineRailComponent,
+        DashboardProviderNoticeComponent,
         DashboardRailComponent,
         DashboardRailSkeletonComponent,
         EmptyStateComponent,
@@ -158,47 +144,26 @@ export class WorkspaceDashboardRailsComponent {
     readonly data = inject(DashboardDataService);
     /** One facade for both live-EPG sources: uploaded XMLTV and the portal. */
     readonly liveEpg = inject(DashboardLiveEpgPresenter);
-    /**
-     * R4 (C208 b): the Xtream channels of the rails shown, asked in the
-     * background, one account at a time; their ⚠ is Direct's list.
-     */
-    private readonly liveMuted = injectDashboardLiveMuted(
-        () => {
-            const rails = this.dashboardRails();
-            return [
-                ...(rails.recentlyWatchedLive
-                    ? this.data
-                          .globalRecentLiveItems()
-                          .slice(0, RAIL_ITEM_LIMIT)
-                    : []),
-                ...(rails.liveFavorites
-                    ? this.data
-                          .globalFavoriteLiveItems()
-                          .slice(0, RAIL_ITEM_LIMIT)
-                    : []),
-            ];
-        },
-        () => this.data.playlists()
-    );
-    private readonly dialog = inject(MatDialog);
     private readonly dialogService = inject(DialogService);
-    private readonly playlistDeleteAction = inject(PlaylistDeleteActionService);
-    private readonly playlistRefreshAction = inject(
-        PlaylistRefreshActionService
-    );
     private readonly router = inject(Router);
     private readonly snackBar = inject(MatSnackBar);
-    private readonly store = inject(Store);
+    /** 4-26: without a network, the showcase and the provider's strip go. */
+    readonly network = inject(NetworkStatusService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly settingsStore = inject(SettingsStore);
-    private readonly sourceExpiry = inject(DashboardSourceExpiryService);
     readonly trendingService = inject(DashboardTrendingService);
     readonly recommendationsService = inject(DashboardRecommendationsService);
     private readonly openedSheets = inject(OpenedSheetsService);
-    /** D798: a film's or a series' account, for its closing country. */
-    private readonly titleCountries = injectDashboardTitleCountries(this.data);
+    /**
+     * D798: a film's or a series' account, for its closing country — read
+     * once the home page's own rows are in (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1).
+     */
+    private readonly titleCountries = injectDashboardTitleCountries(
+        this.data,
+        this.data.dashboardReady
+    );
     /** D1202: a film's or a series' category, for the language it names. */
     private readonly categoryName = injectDashboardCategoryNames(this.data);
 
@@ -206,18 +171,10 @@ export class WorkspaceDashboardRailsComponent {
     readonly ready = this.data.dashboardReady;
     readonly xtreamPlaylistCount = this.data.xtreamPlaylistCount;
 
-    readonly skeletonRails = SKELETON_RAILS;
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;
-    readonly dashboardRails = computed(() => ({
-        ...normalizeDashboardRailsSettings(
-            this.settingsStore.dashboardRails?.()
-        ),
-        // Never on the Home page, whatever the saved setting (Hugo, 17 Nov
-        // 2026 at 21:13: « dans accueil ne jamais montre les sources
-        // recement »): its rail, skeleton and expiry checks all stay off. The
-        // accounts keep their own page, « Comptes ».
-        recentSources: false,
-    }));
+    readonly dashboardRails = computed(() =>
+        normalizeDashboardRailsSettings(this.settingsStore.dashboardRails?.())
+    );
 
     readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
         this.languageTick();
@@ -410,37 +367,6 @@ export class WorkspaceDashboardRailsComponent {
             : this.t('WORKSPACE.DASHBOARD.TMDB_RECOMMENDED');
     });
 
-    // resolveSourceExpiryBadge reads the wall clock, so a dashboard left
-    // open needs a reactive clock to cross a day-countdown or expiration
-    // boundary. It moves only at those boundaries, not on a polling tick.
-    private readonly sourceExpiryNow = createSourceExpiryClock(
-        this.sourceExpiry.facts,
-        computed(() => this.dashboardRails().recentSources)
-    );
-
-    readonly sourceCards = computed<DashboardRailCard[]>(() => {
-        // Explicit language dependency for the translate.instant() calls
-        // below (title fallback, expiry-badge labels). getPlaylistProvider
-        // also reads the data service's language tick, but the labels must
-        // not rely on that indirection surviving refactors.
-        this.languageTick();
-        return this.data.recentPlaylists().map((playlist) => ({
-            id: playlist._id,
-            title:
-                playlist.title ||
-                playlist.filename ||
-                this.t('WORKSPACE.DASHBOARD.UNTITLED_SOURCE'),
-            subtitle: this.data.getPlaylistProvider(playlist),
-            icon: getPlaylistSourceIcon(playlist),
-            link: this.data.getPlaylistLink(playlist),
-            actions: buildDashboardSourceActions(
-                playlist,
-                this.playlistRefreshAction.canRefresh(playlist)
-            ),
-            expiryBadge: this.buildSourceExpiryBadge(playlist._id),
-        }));
-    });
-
     /** Per-rail skeleton gates; see createDashboardRailSkeletons. */
     readonly railSkeletons = createDashboardRailSkeletons(this);
 
@@ -467,7 +393,6 @@ export class WorkspaceDashboardRailsComponent {
                 () =>
                     rails.xtreamRecentlyAdded &&
                     this.xtreamRecentlyAddedCards().length > 0,
-                () => rails.recentSources && this.sourceCards().length > 0,
                 () =>
                     rails.tmdbRecommendations &&
                     this.recommendationCards().length > 0,
@@ -496,6 +421,10 @@ export class WorkspaceDashboardRailsComponent {
         void this.data.reloadGlobalRecentItems();
         void this.data.reloadGlobalFavorites();
 
+        // Its pictures stay loaded once he leaves: back here, they draw in
+        // the first frame (3R-ACCUEIL-SERIES-LENTEUR-HORS-VITRINE-F2).
+        keepDashboardPictures();
+
         this.liveEpg.connect(this.enabledLiveCards);
 
         // The newest titles: on a new provider, and on "Show French content
@@ -509,18 +438,13 @@ export class WorkspaceDashboardRailsComponent {
             untracked(() => void this.data.reloadPlaybackPositions());
         });
 
-        // Subscription-expiry badges for the source cards. Xtream rides the
-        // shared PortalStatusService cache; Stalker reads the import-time
-        // snapshot (memoized per playlist), so this stays cheap on re-entry.
-        // Gated on the sources rail being enabled — with the rail hidden no
-        // badge can render, so the status checks would be pure waste.
-        effect(() => {
-            if (!this.dashboardRails().recentSources) {
-                return;
-            }
-            const playlists = this.data.recentPlaylists();
-            untracked(() => void this.sourceExpiry.refresh(playlists));
-        });
+        // 4-8: the film posters' « VU » reads their accounts' positions.
+        connectDashboardSeenPositions(this, () => [
+            this.favoriteMoviesAndSeriesCards(),
+            this.xtreamRecentMovieCards(),
+            this.trendingCards(),
+            this.recommendationCards(),
+        ]);
 
         // Trending and recommendations: after the favorites and Continue
         // Watching, so their title match never holds the DB worker while
@@ -536,34 +460,6 @@ export class WorkspaceDashboardRailsComponent {
 
     onAddPlaylist(type?: WorkspacePlaylistType): void {
         this.shellActions.openAddPlaylistDialog(type);
-    }
-
-    onSourceActionSelected(selection: DashboardRailActionSelection): void {
-        const playlist = this.data
-            .playlists()
-            .find((item) => item._id === selection.card.id);
-
-        if (!playlist) {
-            return;
-        }
-
-        switch (selection.action.id as DashboardSourceActionId) {
-            case 'refresh':
-                this.playlistRefreshAction.refresh(playlist);
-                break;
-            case 'playlist-info':
-                this.dialog.open(
-                    PlaylistInfoComponent,
-                    playlistInfoDialogConfig(playlist)
-                );
-                break;
-            case 'account-info':
-                this.openAccountInfo(playlist);
-                break;
-            case 'remove':
-                this.confirmRemovePlaylist(playlist);
-                break;
-        }
     }
 
     onContinueWatchingActionSelected(
@@ -620,6 +516,18 @@ export class WorkspaceDashboardRailsComponent {
     }
 
     /**
+     * 4-7: a poster's star, written as the showcase's star writes
+     * (`toggleXtreamFavorite`: the toast on a failure, every open view
+     * told); the favorites read again light it, and a title taken off
+     * leaves the favourites' row, as the old one did.
+     */
+    onRailFavoriteToggled(card: DashboardRailCard): void {
+        if (card.favorite) {
+            void this.data.toggleXtreamFavorite(card.favorite.item);
+        }
+    }
+
+    /**
      * « Tout retirer » of « Reprendre » (every film and series it holds,
      * beyond the cards shown) or of « En direct » (every channel watched
      * last). Asks first, as the old Aurora's « Vider » did; the titles leave
@@ -653,7 +561,12 @@ export class WorkspaceDashboardRailsComponent {
                 'WORKSPACE.DASHBOARD.CLEAR_ROW_CONFIRM'
             ),
             tone: 'destructive',
-            onConfirm: () => this.clearRecentRail(items, isLive),
+            onConfirm: () =>
+                this.clearRecentRail(
+                    items,
+                    this.data.languageHiddenRecentRailItems(rail),
+                    isLive
+                ),
         });
     }
 
@@ -685,18 +598,24 @@ export class WorkspaceDashboardRailsComponent {
      * seconds, no more after the 10 s —, until watched again; « Annuler »
      * gives them back, there too (`undoHiddenGlobalRecentItems`), and their
      * seeds. A mark that cannot be saved gives them back, and says so.
+     * C426 A: the row's titles "Show French content only" hides here
+     * (`languageHidden`) go with it — the other device shows them —, the
+     * toast still counts what the row showed.
      */
     private clearRecentRail(
         items: readonly GlobalRecentItem[],
+        languageHidden: readonly GlobalRecentItem[],
         isLive: boolean
     ): void {
+        const marked =
+            languageHidden.length === 0 ? items : [...items, ...languageHidden];
         // Out of « Reprendre », still seeds of « Parce que tu as regardé… »
         // (Hugo, 18 Nov 2026 at 02:23), before the row loses them.
         const giveSeedsBack = isLive
             ? null
-            : this.recommendationsService.keepAsSeeds(items);
-        this.data.holdGlobalRecentItems(items);
-        const hidden = this.data.hideHeldGlobalRecentItems(items);
+            : this.recommendationsService.keepAsSeeds(marked);
+        this.data.holdGlobalRecentItems(marked);
+        const hidden = this.data.hideHeldGlobalRecentItems(marked);
         const failed = () =>
             this.snackBar.open(
                 this.t('WORKSPACE.DASHBOARD.ACTION_FAILED'),
@@ -788,7 +707,6 @@ export class WorkspaceDashboardRailsComponent {
         );
         return {
             id: this.recentCardId(item),
-            muted: this.isLiveMuted(item),
             catalogStatus: item.catalogStatus,
             title: item.title,
             imageUrl: dashboardPosterUrl(item.poster_url),
@@ -832,20 +750,6 @@ export class WorkspaceDashboardRailsComponent {
         };
     }
 
-    /** Only a channel reads the list: the film and series rails never wait on it. */
-    private isLiveMuted(item: {
-        readonly type: string;
-        readonly playlist_id: string;
-        readonly xtream_id?: string | number;
-    }): boolean {
-        return (
-            item.type === 'live' &&
-            this.liveMuted
-                .muted()
-                .has(`${item.playlist_id}::${Number(item.xtream_id)}`)
-        );
-    }
-
     private recentCardId(item: GlobalRecentItem): string {
         return `recent-${item.id}-${item.playlist_id}-${item.viewed_at}`;
     }
@@ -853,7 +757,6 @@ export class WorkspaceDashboardRailsComponent {
     private toFavoriteCard(item: DashboardFavoriteItem): DashboardRailCard {
         return {
             id: `fav-${item.id}-${item.playlist_id}-${item.added_at}`,
-            muted: this.isLiveMuted(item),
             catalogStatus: item.catalogStatus,
             subtitle:
                 item.catalogStatus && item.catalogStatus !== 'present'
@@ -874,6 +777,7 @@ export class WorkspaceDashboardRailsComponent {
             liveEpgSourceKey: buildDashboardPortalLiveEpgKey(item),
             link: this.data.getGlobalFavoriteLink(item),
             state: this.data.getGlobalFavoriteNavigationState(item),
+            favorite: dashboardXtreamFavoriteTarget(item),
         };
     }
 
@@ -916,6 +820,7 @@ export class WorkspaceDashboardRailsComponent {
             categoryName: this.categoryName(item),
             link: this.data.getRecentlyAddedLink(item),
             state: this.data.getRecentlyAddedNavigationState(item),
+            favorite: dashboardXtreamFavoriteTarget(item),
         };
     }
 
@@ -932,41 +837,27 @@ export class WorkspaceDashboardRailsComponent {
         );
     }
 
+    /** Every trending card is a library title (C486 B): its sheet opens. */
     private toTrendingCard(item: DashboardTrendingItem): DashboardRailCard {
-        return {
-            id: `trending-${item.mediaType}-${item.tmdbId}`,
-            ...dashboardTmdbCardCatalog(item.title, item.match, {
-                titleCountries: this.titleCountries,
-                categoryName: this.categoryName,
-            }),
-            subtitle: dashboardTmdbCardSubtitle(
-                item.match?.playlistName,
-                this.recentlyAddedShowsAccount()
-            ),
-            imageUrl: item.posterUrl ?? undefined,
-            icon: item.mediaType === 'movie' ? 'movie' : 'video_library',
-            contentType: item.mediaType === 'movie' ? 'movie' : 'series',
-            // No match: R3, C215 a — the global search page left the app;
-            // this address now leads to the open account's search, the title
-            // kept (app.routes.ts, resolveGlobalSearchAddress).
-            link: item.match
-                ? [
-                      '/workspace/xtreams',
-                      item.match.playlistId,
-                      item.match.type === 'movie' ? 'vod' : 'series',
-                      String(item.match.categoryId),
-                      String(item.match.xtreamId),
-                  ]
-                : ['/workspace/search'],
-            ...(item.match ? {} : { queryParams: { q: item.title } }),
-        };
+        return this.toTmdbCard(
+            `trending-${item.mediaType}-${item.tmdbId}`,
+            item
+        );
     }
 
     private toRecommendationCard(
         item: DashboardRecommendationItem
     ): DashboardRailCard {
+        return this.toTmdbCard(`rec-${item.mediaType}-${item.tmdbId}`, item);
+    }
+
+    /** A TMDB title found in the library, opening its sheet there. */
+    private toTmdbCard(
+        id: string,
+        item: DashboardTrendingItem | DashboardRecommendationItem
+    ): DashboardRailCard {
         return {
-            id: `rec-${item.mediaType}-${item.tmdbId}`,
+            id,
             ...dashboardTmdbCardCatalog(item.title, item.match, {
                 titleCountries: this.titleCountries,
                 categoryName: this.categoryName,
@@ -985,100 +876,25 @@ export class WorkspaceDashboardRailsComponent {
                 String(item.match.categoryId),
                 String(item.match.xtreamId),
             ],
+            // 4-7: the library title its card opens, starred as itself.
+            favorite: dashboardXtreamFavoriteTarget({
+                id: item.match.xtreamId,
+                title: item.match.catalogTitle ?? item.title,
+                type: item.match.type,
+                playlist_id: item.match.playlistId,
+                playlist_name: item.match.playlistName,
+                category_id: item.match.categoryId,
+                xtream_id: item.match.xtreamId,
+                poster_url: item.posterUrl ?? undefined,
+                source: 'xtream',
+            }),
         };
-    }
-
-    private buildSourceExpiryBadge(
-        playlistId: string
-    ): DashboardRailCard['expiryBadge'] {
-        // Reactive read: ties the evaluation below to the expiry clock (this
-        // method only runs inside the sourceCards computed). Date.now() keeps
-        // a recompute for any other reason on the real time.
-        const badge = resolveSourceExpiryBadge(
-            this.sourceExpiry.facts().get(playlistId),
-            Math.max(this.sourceExpiryNow(), Date.now())
-        );
-        if (!badge) {
-            return null;
-        }
-        return badge.kind === 'expired'
-            ? {
-                  kind: 'expired',
-                  label: this.t('WORKSPACE.DASHBOARD.SOURCE_EXPIRED'),
-              }
-            : {
-                  kind: 'expiring',
-                  label: this.translate.instant(
-                      'WORKSPACE.DASHBOARD.SOURCE_EXPIRES_IN_DAYS',
-                      { days: badge.daysLeft }
-                  ),
-              };
     }
 
     private typeIcon(type: 'live' | 'movie' | 'series'): string {
         if (type === 'live') return 'live_tv';
         if (type === 'movie') return 'movie';
         return 'video_library';
-    }
-
-    private openAccountInfo(playlist: PlaylistMeta): void {
-        if (isXtreamAccountPlaylist(playlist)) {
-            const title =
-                playlist.title ||
-                playlist.filename ||
-                this.t('WORKSPACE.DASHBOARD.UNTITLED_SOURCE');
-
-            this.shellActions.openAccountInfo({
-                playlist: {
-                    id: playlist._id,
-                    name: title,
-                    title,
-                    serverUrl: playlist.serverUrl,
-                    username: playlist.username,
-                    password: playlist.password,
-                    userAgent: playlist.userAgent?.trim() || undefined,
-                },
-            });
-            return;
-        }
-
-        if (isStalkerAccountPlaylist(playlist)) {
-            this.shellActions.openStalkerAccountInfo({ playlist });
-        }
-    }
-
-    private confirmRemovePlaylist(playlist: PlaylistMeta): void {
-        this.dialogService.openConfirmDialog({
-            title: this.translate.instant('HOME.PLAYLISTS.REMOVE_DIALOG.TITLE'),
-            message: this.translate.instant(
-                'HOME.PLAYLISTS.REMOVE_DIALOG.MESSAGE'
-            ),
-            confirmLabel: this.translate.instant('HOME.PLAYLISTS.REMOVE'),
-            tone: 'destructive',
-            onConfirm: () => {
-                void this.removePlaylist(playlist);
-            },
-        });
-    }
-
-    private async removePlaylist(playlist: PlaylistMeta): Promise<void> {
-        const deleted =
-            await this.playlistDeleteAction.deletePlaylist(playlist);
-
-        if (!deleted) {
-            return;
-        }
-
-        this.store.dispatch(
-            PlaylistActions.playlistRemovalCommitted({
-                playlistId: playlist._id,
-            })
-        );
-        this.snackBar.open(
-            this.translate.instant('HOME.PLAYLISTS.REMOVE_DIALOG.SUCCESS'),
-            undefined,
-            { duration: 2000 }
-        );
     }
 
     private t(key: string): string {

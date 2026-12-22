@@ -92,11 +92,15 @@
             pointer-events: none;
         }
 
+        // 650 in the mocks' text ink, the mock-up's `.episode-titre` (the
+        // typeface is variable up to 700: a weight of its own;
+        // 3R-TEL-FICHE-SERIE-F5).
         .episode-item__title {
             grid-area: title;
             align-self: end;
+            color: #f1f1f5;
             font-size: 15px;
-            font-weight: 700;
+            font-weight: 650;
             line-height: 20px;
         }
 
@@ -131,7 +135,7 @@
         .episode-item__description {
             display: -webkit-box;
             grid-area: desc;
-            margin-top: 10px;
+            margin-top: 8px;
             color: #a3a3b3;
             font-size: 13px;
             line-height: 1.45;
@@ -150,11 +154,12 @@
             }
         }
 
-        // The buttons as rounds, 40 px, as the sheet's: « ⋯ » (and ⬇ where
-        // downloads exist).
+        // The buttons as rounds, 40 px, 4 px apart, as the mock-up's
+        // `.episode-boutons`: « ⋯ » (and ⬇ where downloads exist), their line
+        // without a surface (3R-TEL-FICHE-SERIE-F5).
         .episode-item__actions {
             grid-area: actions;
-            gap: 8px;
+            gap: 4px;
             margin-left: 8px;
         }
 
@@ -164,7 +169,7 @@
             padding: 0;
             border: 1px solid #2a2a36;
             border-radius: 50%;
-            background: #16161f;
+            background: none;
 
             mat-icon {
                 width: 18px;

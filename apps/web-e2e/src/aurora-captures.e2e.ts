@@ -148,10 +148,15 @@ async function photographier(page: Page, nom: string): Promise<void> {
         // l'affiche des Comptes (T19) : le temps qui reste, le trait de la frise et la latence du serveur.
         mask: [
             page.locator(
-                '.channel-tile-bar, .grid-epg-progress-track, [data-test-id="account-big"], .timeline__mark, [data-test-id="account-server"] .box__value'
+                '.channel-tile-bar, [data-test-id="account-big"], .timeline__mark, [data-test-id="account-server"] .box__value'
             ),
         ],
-        maxDiffPixelRatio: 0.002,
+        // 3O-CAPTURES-TOLERANCE-COULEUR-F5 (14 déc. 2026) : le seuil de couleur par pixel de Playwright (0,2 par défaut)
+        // laissait passer une barre d'une couleur voisine, et la part de 2 ‰ un onglet retiré de la barre (901 pixels).
+        // Mesuré sur 3 passages du même code : au seuil 0,005, 6 pixels au plus diffèrent (0 au-dessus) ; 0,005 ignore
+        // l'arrondi d'un niveau de couleur et compte tout écart de 2 niveaux et plus ; 0,0001 = 144 pixels, 24 fois le bruit.
+        threshold: 0.005,
+        maxDiffPixelRatio: 0.0001,
         timeout: 20_000,
     });
     const defauts = await defautsAxe(page);

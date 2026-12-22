@@ -86,6 +86,84 @@ describe('SeasonContainerComponent — on a phone held upright', () => {
         );
     });
 
+    // 3R-TEL-FICHE-SERIE-F5: fiche-serie.html and appareils.css, measured.
+    it('draws the search as the mock-up’s field, 32 px under the buttons', () => {
+        expect(declarations(phone, '.season-actions')).toContain(
+            'margin: 0 0 32px;'
+        );
+        const field = declarations(phone, '.episode-search input');
+        for (const rule of [
+            'height: 46px;',
+            'padding: 0 14px 0 46px;',
+            'border-color: #2a2a36;',
+            'border-radius: 14px;',
+            'background: #16161f;',
+            'color: #f1f1f5;',
+            'font-size: 15px;',
+        ]) {
+            expect(field).toContain(rule);
+        }
+        expect(
+            declarations(phone, '.episode-search input::placeholder')
+        ).toContain('color: #6f6f7d;');
+        expect(declarations(phone, '.episode-search input:focus')).toContain(
+            'border-color: #7c5cff;'
+        );
+        const icon = declarations(
+            phone,
+            '.episode-search .episode-search__icon'
+        );
+        expect(icon).toContain('left: 15px;');
+        expect(icon).toContain('width: 22px;');
+        expect(icon).toContain('color: #a3a3b3;');
+        // The PC's field stays the toolbar's.
+        expect(declarations(outside, '.episode-search input')).toContain(
+            'border-radius: 9px;'
+        );
+    });
+
+    it('puts the first episode 24 px under the seasons, the episodes 24 px apart', () => {
+        expect(declarations(phone, '.episodes-header')).toContain(
+            'margin-bottom: 4px;'
+        );
+        expect(declarations(phone, '.episodes-header__tabs')).toContain(
+            'flex: 1 1 100%;'
+        );
+        expect(declarations(phone, '.content-container')).toContain(
+            'padding-top: 20px;'
+        );
+        expect(declarations(phone, '.season-description')).toContain(
+            'margin: 8px 0 0;'
+        );
+        expect(declarations(phone, '.season-description')).toContain(
+            'padding-left: 0;'
+        );
+        expect(
+            declarations(phone, '.season-description + .content-container')
+        ).toContain('padding-top: 24px;');
+        // Its « Plus » as the head's: light violet, 13 px bold, no arrow.
+        const more = declarations(
+            phone,
+            '.season-description ::ng-deep button.expandable-text__toggle'
+        );
+        expect(more).toContain('color: #b3a1ff;');
+        expect(more).toContain('text-transform: none;');
+        expect(
+            declarations(
+                phone,
+                '.season-description ::ng-deep button.expandable-text__toggle mat-icon'
+            )
+        ).toContain('display: none;');
+        expect(
+            declarations(phone, '.episodes-list:not(.episodes-list--bare)')
+        ).toContain('gap: 24px;');
+        // The PC's synopsis and list as they were.
+        expect(declarations(outside, '.season-description')).toContain(
+            'margin: 4px 0 24px;'
+        );
+        expect(declarations(outside, '.content-container')).toBe('');
+    });
+
     it('keeps the PC’s order and row of buttons', () => {
         expect(declarations(outside, '.season-actions')).toContain(
             'display: flex;'

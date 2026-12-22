@@ -7,6 +7,7 @@ import { noteLanguageExceptionsWrite } from '../content-language-filter';
 import {
     chooseCandidates,
     FRENCH_AUDIO_SAMPLE_SIZE,
+    SPOKEN_LANGUAGES_PER_PASS,
 } from './french-audio-candidates.operations';
 
 // C142 a (Hugo, 25 Nov 2026 at 16:22: « je ne veux pas cacher un film en
@@ -185,6 +186,58 @@ describe('chooseCandidates (C142 a)', () => {
         expect(
             chooseCandidates('p', [a, b, c, d, e], heard).map((x) => x.title)
         ).toEqual(['NL - B (2026)', 'NL - D', 'NL - E (2025)']);
+    });
+
+    // Hugo, 20 Dec 2026 at 01:55: « voir tous les films et séries qu'il y a
+    // dans mon compte […] ils ont un audio français ».
+    it('reads the silent films of before once more, after all the new ones, so many by pass', () => {
+        const category = 'VOD - DOCUMENTAIRE [NL]';
+        const t = NOW - 1;
+        const heard: Record<string, HeardFrenchEntry> = {};
+        const silent = (title: string, type: 'movie' | 'series' = 'movie') => {
+            const added = row(title, category, 1, type);
+            heard[`${type}:${added.xtreamId}`] = {
+                f: false,
+                v: 'unknown',
+                n: title,
+                t,
+            };
+            return added;
+        };
+        const older = silent('NL - Older (2001)');
+        const copy = silent('AR - Older (2001)');
+        const series = silent('NL - Saga', 'series');
+        const twin = silent('NL - Les Choristes (2004)');
+        const since = silent('NL - Since (2002)');
+        heard[`movie:${since.xtreamId}`] = {
+            ...heard[`movie:${since.xtreamId}`],
+            t: NOW,
+        };
+        const french = row('FR - Les Choristes (2004)', 'VOD - FILMS [FR]', 2);
+        const fresh = row('NL - Fresh (2026)', category, 1);
+
+        const list = chooseCandidates(
+            'p',
+            [older, copy, series, twin, since, french, fresh],
+            heard,
+            NOW
+        );
+
+        // Each copy: one of them may hold the French track. Neither the
+        // series (no country in their sheets), nor the one shown in French.
+        expect(keys(list)).toEqual([
+            `3:movie:${fresh.xtreamId}`,
+            `5:movie:${copy.xtreamId}`,
+            `5:movie:${older.xtreamId}`,
+        ]);
+
+        const many = Array.from(
+            { length: SPOKEN_LANGUAGES_PER_PASS + 5 },
+            (_, index) => silent(`NL - Film ${index}`)
+        );
+        const pass = chooseCandidates('p', many, heard, NOW);
+        expect(pass).toHaveLength(SPOKEN_LANGUAGES_PER_PASS);
+        expect(pass[0].xtreamId).toBe(many[many.length - 1].xtreamId);
     });
 
     it('leaves a category Hugo showed by hand alone (C40 B): it is shown', () => {

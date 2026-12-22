@@ -11,7 +11,12 @@ function rowOf(document: Record<string, unknown>): NewPlaylist {
     return row;
 }
 
-/** Every optional column of a document that only has an id, title and URL. */
+/**
+ * Every optional column of a document that only has an id, title and URL.
+ * Its EPG lists are cleared too, written empty as they are read back
+ * (3R-FIREBASE-M3U-1ER-FAVORI-RENVOIE-COMPTE-F2): NULL at the add and `[]`
+ * at the first rewrite sent the whole list to the backup again.
+ */
 const CLEARED_COLUMNS = {
     serverUrl: null,
     username: null,
@@ -21,10 +26,10 @@ const CLEARED_COLUMNS = {
     origin: null,
     referrer: null,
     filePath: null,
-    epgUrls: null,
-    detectedEpgUrls: null,
-    manualEpgUrls: null,
-    disabledEpgUrls: null,
+    epgUrls: '[]',
+    detectedEpgUrls: '[]',
+    manualEpgUrls: '[]',
+    disabledEpgUrls: '[]',
     autoImportEpg: null,
     macAddress: null,
     portalUrl: null,

@@ -36,6 +36,7 @@ const NEW = 'Nouveau-Secret-42';
 const UID = 'u-1';
 /** Each live sealed place of the backup (`<branch>/<segment>`). */
 const LIVE = [
+    'account-lists/%hA1',
     'accounts/acc-1',
     'accounts/acc-2',
     'epg-links/%hE1',
@@ -203,13 +204,17 @@ describe('changeBackupPassword (3R-FIREBASE-CHANGER-MDP)', () => {
     /** Every key the change derived, old and new, in order. */
     let derived: Buffer[];
 
-    /** The five cuts (CUT_CODES and an error of this PC): never a refusal. */
-    const CUTS: Array<[string, unknown]> = [
-        ['offline', new FirebaseBackupError('offline')],
-        ['timeout', new FirebaseBackupError('timeout')],
-        ['server', new FirebaseBackupError('server', 503)],
-        ['bad-response', new FirebaseBackupError('bad-response', 200)],
-        ['an error of this PC', new TypeError('fetch failed')],
+    /**
+     * The five cuts (CUT_CODES and an error of this PC): never a refusal. Each
+     * row builds its error inside the test (C441 A: built at load, the error
+     * class runs outside any test and Stryker cannot tie it to one).
+     */
+    const CUTS: Array<[string, () => unknown]> = [
+        ['offline', () => new FirebaseBackupError('offline')],
+        ['timeout', () => new FirebaseBackupError('timeout')],
+        ['server', () => new FirebaseBackupError('server', 503)],
+        ['bad-response', () => new FirebaseBackupError('bad-response', 200)],
+        ['an error of this PC', () => new TypeError('fetch failed')],
     ];
 
     const run = (oldPassword = OLD, newPassword = NEW) =>
@@ -365,6 +370,7 @@ describe('changeBackupPassword (3R-FIREBASE-CHANGER-MDP)', () => {
         expect(branches[0]).toBe('backupKey');
         expect(branches[1]).toBe('accounts');
         expect(branches.slice(2).sort()).toEqual([
+            'account-lists',
             'epg-links',
             'heard-links',
             'pins',
@@ -551,9 +557,10 @@ describe('changeBackupPassword (3R-FIREBASE-CHANGER-MDP)', () => {
         }
     );
 
-    it.each<[string, unknown]>(CUTS)(
+    it.each<[string, () => unknown]>(CUTS)(
         'the account change cut (%s): « password-half », no data written',
-        async (_what, error) => {
+        async (_what, cut) => {
+            const error = cut();
             client.changePassword.mockRejectedValueOnce(error);
             await expect(run()).rejects.toMatchObject({
                 code: 'password-half',
@@ -675,9 +682,10 @@ describe('changeBackupPassword (3R-FIREBASE-CHANGER-MDP)', () => {
         expect(world.tree).toEqual(before);
     });
 
-    it.each<[string, unknown]>(CUTS)(
+    it.each<[string, () => unknown]>(CUTS)(
         'the data refused, then putting the old password back cut (%s): « password-half »',
-        async (_what, error) => {
+        async (_what, cut) => {
+            const error = cut();
             client.update.mockRejectedValueOnce(
                 new FirebaseBackupError('denied', 401)
             );
@@ -743,9 +751,10 @@ describe('changeBackupPassword (3R-FIREBASE-CHANGER-MDP)', () => {
         expect(log).not.toHaveBeenCalled();
     });
 
-    it.each<[string, unknown]>(CUTS)(
+    it.each<[string, () => unknown]>(CUTS)(
         'the data write cut (%s): « password-half », the account left on the new password',
-        async (_what, error) => {
+        async (_what, cut) => {
+            const error = cut();
             client.update.mockRejectedValueOnce(error);
             await expect(run()).rejects.toMatchObject({
                 code: 'password-half',

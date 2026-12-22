@@ -73,19 +73,14 @@ export const withFavorites = function () {
                         type,
                         ...(sqlite() && identity ? [identity] : [])
                     );
-                    const portable =
-                        await dataSource.supportsPortableFavorites?.(playlist);
-                    const contentId =
-                        content?.id ?? (!sqlite() || portable ? id : null);
+                    const contentId = content?.id ?? (sqlite() ? null : id);
                     return contentId == null
                         ? null
                         : {
                               id: contentId,
                               providerId: id,
                               type,
-                              ...((!sqlite() || portable) && identity
-                                  ? { identity }
-                                  : {}),
+                              ...(!sqlite() && identity ? { identity } : {}),
                           };
                 };
                 const methods = {

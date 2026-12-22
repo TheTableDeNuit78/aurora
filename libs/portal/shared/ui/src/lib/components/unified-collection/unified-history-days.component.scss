@@ -13,7 +13,7 @@ $line: var(
 $line-strong: var(--app-downloads-line-strong, $line);
 $elev: var(--app-favorites-pills-bg, var(--mat-sys-surface-container-low));
 $elev2: var(--app-favorites-card-bg, var(--mat-sys-surface-container));
-$hover: var(--app-downloads-hover, var(--app-hover-bg));
+$hover: var(--app-downloads-hover);
 $accent: var(--app-favorites-focus, var(--mat-sys-primary));
 $danger: var(--app-downloads-danger, var(--mat-sys-error));
 $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
@@ -139,10 +139,6 @@ $progress: var(--app-offline-color, #4ea8f5);
     object-fit: contain;
 }
 
-.hist-poster--failed img {
-    display: none;
-}
-
 // Initials where there is no picture, hidden once one is read.
 .hist-fallback {
     font-size: 18px;
@@ -167,6 +163,24 @@ $progress: var(--app-offline-color, #4ea8f5);
     white-space: nowrap;
     text-overflow: ellipsis;
     font-weight: 700;
+}
+
+// The language set apart from a title, before it (`.titrePrefixe`,
+// `styles.css:2867-2881`).
+.hist-lang {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 0 5px;
+    border: 1px solid $line-strong;
+    border-radius: 4px;
+    background-color: $hover;
+    color: $dim;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 15px;
+    vertical-align: 1px;
+    white-space: nowrap;
 }
 
 .hist-time {

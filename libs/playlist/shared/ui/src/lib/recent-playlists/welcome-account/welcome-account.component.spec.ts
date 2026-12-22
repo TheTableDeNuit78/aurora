@@ -2,7 +2,10 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
-import { PlaylistActions } from '@iptvnator/m3u-state';
+import {
+    PlaylistActions,
+    StalkerPortalsShownService,
+} from '@iptvnator/m3u-state';
 import { DataService, SettingsStore } from '@iptvnator/services';
 import { Playlist } from '@iptvnator/shared/interfaces';
 import { WelcomeAccountComponent } from './welcome-account.component';
@@ -33,6 +36,8 @@ describe('WelcomeAccountComponent', () => {
     let updateSettings: jest.Mock;
     let xtreamReply: (payload: IpcPayload) => Promise<unknown>;
     let emitted: string[];
+    // « Portails Stalker » (C546 D): shown here unless a test hides it.
+    const stalkerShown = signal(true);
 
     const el = (id: string) =>
         fixture.nativeElement.querySelector(
@@ -76,6 +81,7 @@ describe('WelcomeAccountComponent', () => {
         fetchDef = jest.fn();
         dispatch = jest.fn();
         updateSettings = jest.fn().mockResolvedValue(undefined);
+        stalkerShown.set(true);
         TestBed.configureTestingModule({
             imports: [WelcomeAccountComponent, TranslateModule.forRoot()],
             providers: [
@@ -95,6 +101,10 @@ describe('WelcomeAccountComponent', () => {
                         updateSettings,
                         getSettings: () => ({}),
                     },
+                },
+                {
+                    provide: StalkerPortalsShownService,
+                    useValue: { shown: stalkerShown },
                 },
             ],
         });
@@ -151,7 +161,7 @@ describe('WelcomeAccountComponent', () => {
     it('says the server does not answer when nothing answers', async () => {
         xtreamReply = () =>
             Promise.resolve({
-                connectionFailure: { kind: 'connection', canTryHttp: false },
+                connectionFailure: { kind: 'connection' },
             });
         type('welcome-server', 'http://demo.example:8080');
         await advance(600);
@@ -323,6 +333,49 @@ describe('WelcomeAccountComponent', () => {
         expect(input('welcome-server').value).toBe('http://demo.example:8080');
     });
 
+    // 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5: the same screen in the box of
+    // « Comptes », which brings its own title and closes on `accountAdded`.
+    it('leaves the title to the box that carries it', () => {
+        const title = () =>
+            fixture.nativeElement.querySelector('.welcome-account__title');
+        expect(title()).not.toBeNull();
+        fixture.componentRef.setInput('inDialog', true);
+        fixture.detectChanges();
+        expect(title()).toBeNull();
+        expect(
+            fixture.nativeElement.classList.contains('welcome-account--dialog')
+        ).toBe(true);
+        expect(el('welcome-server')).not.toBeNull();
+    });
+
+    it('says the account is added once it is sent, never before', () => {
+        const order: string[] = [];
+        dispatch.mockImplementation(() => order.push('sent'));
+        fixture.componentInstance.accountAdded.subscribe(() =>
+            order.push('added')
+        );
+        fixture.componentInstance.connectXtream();
+        expect(order).toEqual([]);
+        fillAccount();
+        click('welcome-connect');
+        expect(order).toEqual(['sent', 'added']);
+    });
+
+    // C546 D: « Portails Stalker » off, and no portal yet — no Stalker link.
+    it('offers Stalker only while « Portails Stalker » shows it', () => {
+        expect(el('welcome-stalker')).not.toBeNull();
+
+        stalkerShown.set(false);
+        fixture.detectChanges();
+        expect(el('welcome-stalker')).toBeNull();
+        expect(el('welcome-kind-m3u')).not.toBeNull();
+
+        stalkerShown.set(true);
+        fixture.detectChanges();
+        click('welcome-stalker');
+        expect(emitted).toEqual(['stalker']);
+    });
+
     // (10)
     it('shows only French by default, and the box turns it off', () => {
         const box = input('welcome-french-only');
@@ -466,7 +519,33 @@ describe('WelcomeAccountComponent', () => {
             );
         });
 
+        it('says the list is added once it is sent', async () => {
+            const added = jest.fn();
+            fixture.componentInstance.accountAdded.subscribe(added);
+            let deliver: (playlist: Playlist) => void = () => undefined;
+            fetchDef.mockImplementation(
+                () =>
+                    new Promise<Playlist>((resolve) => {
+                        deliver = resolve;
+                    })
+            );
+            type('welcome-m3u-url', LIST);
+            click('welcome-m3u-connect');
+            await advance(0);
+            expect(added).not.toHaveBeenCalled();
+            deliver({
+                _id: 'tv',
+                title: 'tv',
+                items: [],
+            } as unknown as Playlist);
+            await advance(0);
+            expect(dispatch).toHaveBeenCalledTimes(1);
+            expect(added).toHaveBeenCalledTimes(1);
+        });
+
         it('says why the list was not added', async () => {
+            const added = jest.fn();
+            fixture.componentInstance.accountAdded.subscribe(added);
             fetchDef.mockRejectedValue({ status: 404 });
             type('welcome-m3u-url', LIST);
             click('welcome-m3u-connect');
@@ -476,6 +555,7 @@ describe('WelcomeAccountComponent', () => {
                 'HOME.URL_UPLOAD.ERROR_404'
             );
             expect(dispatch).not.toHaveBeenCalled();
+            expect(added).not.toHaveBeenCalled();
         });
 
         // (22)

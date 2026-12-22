@@ -10,7 +10,6 @@ import { DataService, PlaylistsService } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     getStalkerPortalIdentityFromPlaylist,
-    LEGACY_DEFAULT_STALKER_SERIAL,
     normalizeStalkerPortalIdentity,
     stalkerIdentityFingerprint,
     type StalkerPortalIdentity,
@@ -54,8 +53,6 @@ export type {
     StalkerProfileResponse,
 };
 
-export const STALKER_SERIAL_NUMBER = LEGACY_DEFAULT_STALKER_SERIAL;
-
 /**
  * Service to manage Stalker portal session tokens.
  *
@@ -82,11 +79,6 @@ export class StalkerSessionService {
         this.dataService,
         this.logger
     );
-    readonly performHandshake = this.authApi.performHandshake.bind(
-        this.authApi
-    );
-    readonly getProfile = this.authApi.getProfile.bind(this.authApi);
-    readonly doAuth = this.authApi.doAuth.bind(this.authApi);
     readonly authenticate = this.authApi.authenticate.bind(this.authApi);
     private readonly sessionStore = new StalkerSessionStore(
         () => this.injector.get(PlaylistsService),
@@ -431,126 +423,6 @@ export class StalkerSessionService {
         });
 
         return authPromise;
-    }
-
-    /**
-     * Re-runs handshake + get_profile to read the portal's current account
-     * block, sharing `ensureToken()`'s per-playlist serialization.
-     *
-     * A handshake invalidates the previous token on strict portals, so two
-     * overlapping ones leave whichever finishes first holding a dead token.
-     * Waiting for any in-flight authentication (and registering this one so
-     * later callers wait for it) keeps handshakes sequential; the resulting
-     * token replaces the cached one, so catalog and playback requests keep
-     * working afterwards.
-     */
-    async refreshAccountProfile(
-        playlist: Playlist
-    ): Promise<StalkerProfileResponse['js']['account_info']> {
-        if (!playlist.portalUrl || !playlist.macAddress) {
-            throw new Error('Portal URL and MAC address are required');
-        }
-
-        const pendingRepair = this.portalRepairDiscoveries.waitIfPending(
-            playlist._id
-        );
-        if (pendingRepair) {
-            await pendingRepair;
-        }
-        const portalUrl = playlist.portalUrl;
-        const macAddress = playlist.macAddress;
-        const identity = getStalkerPortalIdentityFromPlaylist(playlist);
-        // One key for both caches: endpoint + identity + credentials. An
-        // identity-only in-run key would hand the cached bearer token to a
-        // freshly edited endpoint before the persisted check ever ran.
-        const fingerprint = await this.editedSessions.guard(playlist);
-        this.portalRepairDiscoveries.assertAvailable(playlist._id);
-
-        // Claim the per-playlist slot. Re-check after every await: one
-        // settled promise releases every waiter at once, so a single
-        // pre-check would let them all start competing handshakes.
-        for (
-            let inFlight = this.tokens.getPending(playlist._id);
-            inFlight;
-            inFlight = this.tokens.getPending(playlist._id)
-        ) {
-            this.logger.debug('Waiting for pending authentication...');
-            // A failed pending auth must not abort the refresh; this call
-            // performs its own handshake either way.
-            await inFlight.promise.catch(() => undefined);
-        }
-        this.portalRepairDiscoveries.assertAvailable(playlist._id);
-        this.editedSessions.assertCurrent(playlist, fingerprint);
-
-        // Publish the slot before the first await so no other waiter can
-        // observe it as free while this handshake is starting.
-        // No-op defaults: the executor runs synchronously and overwrites
-        // both, but the compiler cannot prove that (TS2454).
-        let settleSlot: (value: {
-            token: string;
-            serialNumber?: string;
-        }) => void = () => undefined;
-        let failSlot: (reason: unknown) => void = () => undefined;
-        const slot = new Promise<{ token: string; serialNumber?: string }>(
-            (resolve, reject) => {
-                settleSlot = resolve;
-                failSlot = reject;
-            }
-        );
-        // Waiters attach their own handlers; this one only keeps a
-        // rejected slot from surfacing as an unhandled rejection.
-        void slot.catch(() => undefined);
-        const slotEntry = { promise: slot, identityFingerprint: fingerprint };
-        this.tokens.setPending(playlist._id, slotEntry);
-
-        // ensureToken() reads tokenCache before pendingAuth, so leaving the
-        // old token there would hand a token this handshake is about to
-        // invalidate to catalog and watchdog requests. Retiring it first
-        // makes them queue on the slot instead.
-        this.clearCachedToken(playlist._id);
-
-        try {
-            const result = await this.authenticate(
-                portalUrl,
-                macAddress,
-                identity,
-                {
-                    credentials: {
-                        username: playlist.username,
-                        password: playlist.password,
-                    },
-                }
-            );
-            this.portalRepairDiscoveries.assertAvailable(playlist._id);
-            this.editedSessions.assertCurrent(playlist, fingerprint);
-            this.setCachedToken(playlist._id, result.token, playlist);
-            // This path always ran a real get_profile, so the decoded cadence
-            // is authoritative; the previous values are only the write-back
-            // comparison baseline.
-            this.applySessionOutcome(
-                playlist._id,
-                result,
-                {
-                    token: playlist.stalkerToken,
-                    identityFingerprint: playlist.stalkerSessionIdentity,
-                    watchdogTimeoutSeconds: playlist.stalkerWatchdogTimeout,
-                    timeslotSeconds: playlist.stalkerTimeslot,
-                },
-                fingerprint
-            );
-            settleSlot({
-                token: result.token,
-                serialNumber: identity.serialNumber,
-            });
-            return result.accountInfo;
-        } catch (error) {
-            failSlot(error);
-            throw error;
-        } finally {
-            // Only retire our own entry: a caller that started a later
-            // authentication owns the map slot from then on.
-            this.tokens.clearPendingIf(playlist._id, slotEntry);
-        }
     }
 
     /** Delegates the watchdog + write-back half of an authentication. */

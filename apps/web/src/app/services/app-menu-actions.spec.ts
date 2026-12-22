@@ -18,8 +18,6 @@ describe('desktop menu actions', () => {
             ],
         });
         window.electron = {
-            checkForAppUpdate: jest.fn().mockResolvedValue({}),
-            getAppUpdateStatus: jest.fn().mockResolvedValue({ status: 'idle' }),
             onAppMenuAction: jest.fn((callback) => {
                 action = callback;
                 return unsubscribe;
@@ -39,25 +37,26 @@ describe('desktop menu actions', () => {
         ).not.toThrow();
     });
 
-    it('registers immediately, routes Settings and loads the update handler on demand', async () => {
+    it('registers immediately, routes Settings and detaches with its owner', async () => {
         TestBed.runInInjectionContext(startAppMenuActions);
         await action('settings');
-        await action('check-for-updates');
-        expect(navigate.mock.calls).toEqual([
-            ['/workspace/settings'],
-            ['/workspace/settings/about'],
-        ]);
-        expect(window.electron.checkForAppUpdate).toHaveBeenCalledTimes(1);
+        expect(navigate.mock.calls).toEqual([['/workspace/settings']]);
         TestBed.resetTestingModule();
         expect(unsubscribe).toHaveBeenCalledTimes(1);
     });
 
-    it('ignores a command still loading when its owner is destroyed', async () => {
+    // IPTVnator's menu also sent « check-for-updates »; its updater left
+    // (C531 A): an old or unknown action opens nothing, About included.
+    it('ignores any action but Settings', async () => {
         TestBed.runInInjectionContext(startAppMenuActions);
-        const pending = action('check-for-updates');
-        TestBed.resetTestingModule();
-        await pending;
+        await action('check-for-updates' as ElectronBridgeAppMenuAction);
         expect(navigate).not.toHaveBeenCalled();
-        expect(window.electron.checkForAppUpdate).not.toHaveBeenCalled();
+    });
+
+    it('ignores Settings once its owner is destroyed', async () => {
+        TestBed.runInInjectionContext(startAppMenuActions);
+        TestBed.resetTestingModule();
+        await action('settings');
+        expect(navigate).not.toHaveBeenCalled();
     });
 });

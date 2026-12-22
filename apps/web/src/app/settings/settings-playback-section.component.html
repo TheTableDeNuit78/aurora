@@ -13,38 +13,32 @@
             <h3>{{ 'SETTINGS.CARD_PLAYER' | translate }}</h3>
         </div>
         <div class="settings-card">
-            @if (isWebPlayerSelected()) {
-                <div
-                    class="setting-item"
-                    data-setting-id="web-player-shared-controls"
-                    data-test-id="web-player-shared-controls-setting"
-                >
-                    <div class="setting-item__meta">
-                        <h4>
-                            {{
-                                'SETTINGS.WEB_PLAYER_SHARED_CONTROLS'
-                                    | translate
-                            }}
-                        </h4>
-                        <p>
-                            {{
-                                'SETTINGS.WEB_PLAYER_SHARED_CONTROLS_DESCRIPTION'
-                                    | translate
-                            }}
-                        </p>
-                    </div>
-                    <div class="setting-item__control setting-item__toggle">
-                        <mat-slide-toggle
-                            [aria-label]="
-                                'SETTINGS.WEB_PLAYER_SHARED_CONTROLS'
-                                    | translate
-                            "
-                            formControlName="webPlayerSharedControls"
-                            data-test-id="web-player-shared-controls-toggle"
-                        ></mat-slide-toggle>
-                    </div>
+            <div
+                class="setting-item"
+                data-setting-id="web-player-shared-controls"
+                data-test-id="web-player-shared-controls-setting"
+            >
+                <div class="setting-item__meta">
+                    <h4>
+                        {{ 'SETTINGS.WEB_PLAYER_SHARED_CONTROLS' | translate }}
+                    </h4>
+                    <p>
+                        {{
+                            'SETTINGS.WEB_PLAYER_SHARED_CONTROLS_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
                 </div>
-            }
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        [aria-label]="
+                            'SETTINGS.WEB_PLAYER_SHARED_CONTROLS' | translate
+                        "
+                        formControlName="webPlayerSharedControls"
+                        data-test-id="web-player-shared-controls-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
         </div>
     </section>
 
@@ -114,34 +108,32 @@
                 </div>
             </div>
 
-            @if (isWebPlayerSelected()) {
-                <div
-                    class="setting-item"
-                    data-setting-id="player-up-next-rail"
-                    data-test-id="player-up-next-rail-setting"
-                >
-                    <div class="setting-item__meta">
-                        <h4>
-                            {{ 'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate }}
-                        </h4>
-                        <p>
-                            {{
-                                'SETTINGS.PLAYER_UP_NEXT_RAIL_DESCRIPTION'
-                                    | translate
-                            }}
-                        </p>
-                    </div>
-                    <div class="setting-item__control setting-item__toggle">
-                        <mat-slide-toggle
-                            [aria-label]="
-                                'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate
-                            "
-                            formControlName="playerUpNextRail"
-                            data-test-id="player-up-next-rail-toggle"
-                        ></mat-slide-toggle>
-                    </div>
+            <div
+                class="setting-item"
+                data-setting-id="player-up-next-rail"
+                data-test-id="player-up-next-rail-setting"
+            >
+                <div class="setting-item__meta">
+                    <h4>
+                        {{ 'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate }}
+                    </h4>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_UP_NEXT_RAIL_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
                 </div>
-            }
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        [aria-label]="
+                            'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate
+                        "
+                        formControlName="playerUpNextRail"
+                        data-test-id="player-up-next-rail-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
 
             @if (supportsUpNextCard()) {
                 <div
@@ -186,8 +178,11 @@
                         </h4>
                         <p>
                             {{
-                                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
-                                    | translate
+                                phone()
+                                    ? ('SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE'
+                                      | translate)
+                                    : ('SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
+                                      | translate)
                             }}
                         </p>
                     </div>
@@ -203,9 +198,7 @@
                 </div>
             }
 
-            <!-- Only the web player raises a playback diagnostic, so under MPV
-                 or VLC nothing would ever trigger a failover. -->
-            @if (supportsVodMultiSource() && isWebPlayerSelected()) {
+            @if (supportsVodMultiSource()) {
                 <div
                     class="setting-item"
                     data-setting-id="vod-auto-failover"
@@ -373,40 +366,4 @@
             </div>
         </div>
     </section>
-
-    @if (isDesktop()) {
-        <section class="settings-section">
-            <div class="settings-section__header">
-                <h3>{{ 'SETTINGS.CARD_DESKTOP' | translate }}</h3>
-            </div>
-            <div class="settings-card">
-                <div
-                    class="setting-item"
-                    data-setting-id="show-external-playback-bar"
-                >
-                    <div class="setting-item__meta">
-                        <h4 id="show-external-playback-bar-label">
-                            {{
-                                'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR'
-                                    | translate
-                            }}
-                        </h4>
-                        <p>
-                            {{
-                                'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION'
-                                    | translate
-                            }}
-                        </p>
-                    </div>
-                    <div class="setting-item__control setting-item__toggle">
-                        <mat-slide-toggle
-                            formControlName="showExternalPlaybackBar"
-                            aria-labelledby="show-external-playback-bar-label"
-                            data-test-id="show-external-playback-bar-toggle"
-                        ></mat-slide-toggle>
-                    </div>
-                </div>
-            </div>
-        </section>
-    }
 </section>

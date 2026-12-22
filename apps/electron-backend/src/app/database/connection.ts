@@ -4,11 +4,9 @@
  */
 
 export {
-  getDatabase,
-  initDatabase,
-  getDatabasePath,
-  closeDatabase,
-  type DatabaseInstance,
-  type DatabaseOptions,
+    getDatabase,
+    initDatabase,
+    isDatabaseOpen,
+    getDatabasePath,
+    closeDatabase,
 } from '@iptvnator/shared/database';
-

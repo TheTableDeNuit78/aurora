@@ -6,6 +6,7 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
+    cancelSpeedTest,
     measureDownloadSpeed,
     SPEED_TEST_MAX_BYTES,
     speedTestRequest,
@@ -233,9 +234,79 @@ describe('download speed test', () => {
             await new Promise((resolve) => setTimeout(resolve, 0));
             finish(measure);
 
-            await expect(first).resolves.toEqual({ ok: true, ...measure });
+            // With the address read: « Compte plein » knows it for ours.
+            await expect(first).resolves.toEqual({
+                ok: true,
+                url: 'http://synthetic.invalid/movie.mkv',
+                ...measure,
+            });
             expect(second).toBe(first);
             expect(measureSpy).toHaveBeenCalledTimes(1);
+        });
+
+        // 4-19 « Santé des serveurs »: one account's rate is never given for
+        // another's, and two accounts are never read at once.
+        it('makes a test of another source wait for the one under way', async () => {
+            const finish: ((value: SpeedTestMeasure) => void)[] = [];
+            const measureSpy = jest.fn(
+                () =>
+                    new Promise<SpeedTestMeasure>((resolve) =>
+                        finish.push(resolve)
+                    )
+            );
+            const db = databaseWith([
+                {
+                    url: 'http://synthetic.invalid/movie.mkv',
+                    playlistId: 'playlist-1',
+                    requestHeaders: null,
+                },
+            ]);
+            const settle = () =>
+                new Promise((resolve) => setTimeout(resolve, 0));
+
+            const first = speedTestRequest(
+                async () => db,
+                'playlist-1',
+                measureSpy
+            );
+            const other = speedTestRequest(
+                async () => db,
+                'playlist-2',
+                measureSpy
+            );
+            expect(other).not.toBe(first);
+            await settle();
+            expect(measureSpy).toHaveBeenCalledTimes(1);
+            finish[0](measure);
+            await first;
+            await settle();
+            expect(measureSpy).toHaveBeenCalledTimes(2);
+            finish[1]({ ...measure, bytes: 99 });
+            await expect(other).resolves.toMatchObject({ bytes: 99 });
+        });
+
+        it('frees the place at once when he leaves the page: what came is the measure', async () => {
+            handler = (_req, res) => {
+                res.writeHead(200);
+                res.write('partial');
+            };
+            const db = databaseWith([
+                { url, playlistId: 'playlist-1', requestHeaders: null },
+            ]);
+            let closed = false;
+            server.on('request', (_req, res) =>
+                res.on('close', () => (closed = true))
+            );
+
+            // Nothing under way: nothing to cut.
+            cancelSpeedTest();
+            const done = speedTestRequest(async () => db, 'playlist-1');
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            cancelSpeedTest();
+
+            await expect(done).resolves.toMatchObject({ ok: true, bytes: 7 });
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            expect(closed).toBe(true);
         });
 
         it('reports a failed test without throwing to the page', async () => {

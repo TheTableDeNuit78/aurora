@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces/source-definition';
 import {
     PlaylistWriteConflict,
+    type BrowserPlaylistStore,
     type PlaylistDocumentStore,
 } from '../playlist-storage-backend';
 import { retainSourceProjection } from './retain-source-projection';
@@ -33,7 +34,7 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
     collectionRevision?: string;
     readonly pendingSources = new Set<string>();
     constructor(
-        readonly local: PlaylistDocumentStore,
+        readonly local: BrowserPlaylistStore,
         private readonly request: SourceRequest,
         private readonly materialize: (
             source: SourceDefinition,
@@ -92,11 +93,10 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
             this.retireChangedSource(latest, source);
             return latest ? retainSourceProjection(next, latest) : next;
         };
-        const projected = this.local.dbMutateAppPlaylist
-            ? await this.local.dbMutateAppPlaylist(source.id, merge)
-            : merge(await this.local.dbGetAppPlaylist(source.id));
-        if (!this.local.dbMutateAppPlaylist)
-            await this.local.dbUpsertAppPlaylist(projected);
+        const projected = await this.local.dbMutateAppPlaylist(
+            source.id,
+            merge
+        );
         if (projected.sourceSyncPending) this.pendingSources.add(source.id);
         else this.pendingSources.delete(source.id);
         return projected;
@@ -108,8 +108,6 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
     };
     dbGetAppPlaylistMetas = async () => {
         if (!this.ready) throw new Error('SOURCE_SYNC.OFFLINE');
-        if (this.local.dbGetAppPlaylistMetas)
-            return this.local.dbGetAppPlaylistMetas();
         return (await this.local.dbGetAppPlaylists()).map((row) => {
             const meta = { ...row };
             delete meta.playlist;
@@ -154,25 +152,21 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
                         revision!,
                         applySourceDefinition(accepted, playlist)
                     );
-                    const merge = (latest: Playlist | null) => ({
-                        ...(latest ?? canonical),
-                        favorites: mergeActivity(
-                            latest?.favorites ?? canonical.favorites,
-                            playlist.favorites
-                        ),
-                        recentlyViewed: mergeActivity(
-                            latest?.recentlyViewed ?? canonical.recentlyViewed,
-                            playlist.recentlyViewed
-                        ),
-                    });
-                    const merged = this.local.dbMutateAppPlaylist
-                        ? await this.local.dbMutateAppPlaylist(
-                              accepted.id,
-                              merge
-                          )
-                        : merge(await this.local.dbGetAppPlaylist(accepted.id));
-                    if (!this.local.dbMutateAppPlaylist)
-                        await this.local.dbUpsertAppPlaylist(merged);
+                    const merged = await this.local.dbMutateAppPlaylist(
+                        accepted.id,
+                        (latest) => ({
+                            ...(latest ?? canonical),
+                            favorites: mergeActivity(
+                                latest?.favorites ?? canonical.favorites,
+                                playlist.favorites
+                            ),
+                            recentlyViewed: mergeActivity(
+                                latest?.recentlyViewed ??
+                                    canonical.recentlyViewed,
+                                playlist.recentlyViewed
+                            ),
+                        })
+                    );
                     return { success: true, playlist: merged };
                 }
             }
@@ -217,15 +211,7 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
                 );
                 return projected;
             };
-            if (this.local.dbMutateAppPlaylist)
-                next = await this.local.dbMutateAppPlaylist(
-                    playlist._id,
-                    merge
-                );
-            else {
-                next = merge(await this.local.dbGetAppPlaylist(playlist._id));
-                await this.local.dbUpsertAppPlaylist(next);
-            }
+            next = await this.local.dbMutateAppPlaylist(playlist._id, merge);
             if (next.sourceSyncPending) this.pendingSources.add(playlist._id);
             else this.pendingSources.delete(playlist._id);
             return { success: true, playlist: next };
@@ -250,8 +236,7 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
         });
     dbDeleteAllPlaylists = () =>
         this.exclusive(async () => {
-            const observed = await (this.local.dbGetAppPlaylistMetas?.() ??
-                this.local.dbGetAppPlaylists());
+            const observed = await this.local.dbGetAppPlaylists();
             await this.request({
                 operation: 'clear',
                 revision: this.collectionRevision,
@@ -278,14 +263,7 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
 
     private async pruneObserved(id: string, revision: string | undefined) {
         if (this.pruneSource) return this.pruneSource(id, revision);
-        if (this.local.dbPruneAppPlaylist)
-            return this.local.dbPruneAppPlaylist(id, revision, () => undefined);
-        // Native stores have a single exclusive owner; browser stores prune
-        // inside their IndexedDB transaction through the callback above.
-        const current = await this.local.dbGetAppPlaylist(id);
-        if (!current || current.sourceSyncRevision !== revision) return false;
-        await this.local.dbDeletePlaylist(id);
-        return true;
+        return this.local.dbPruneAppPlaylist(id, revision, () => undefined);
     }
 }
 

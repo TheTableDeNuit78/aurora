@@ -8,7 +8,6 @@ import {
     Settings,
     StartupBehavior,
     StreamFormat,
-    Theme,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { EpgPreferencesService } from './epg-preferences.service';
@@ -25,15 +24,20 @@ import { DEFAULT_SETTINGS } from './settings-store.defaults';
  */
 
 type Store = InstanceType<typeof SettingsStore>;
-type PlayerCheck = { mpv: boolean | null; vlc: boolean | null };
 type FolderCheck = NonNullable<
     NonNullable<typeof window.electron>['downloadsFolderExists']
 >;
-type PlayersCheck = NonNullable<
-    NonNullable<typeof window.electron>['getExternalPlayerAvailability']
->;
 
 const TMDB_KEY = 'tmdb-cle-de-l-essai';
+/** 3R-LECTEURS-P18F-2-3: the MPV/VLC settings left with those players. */
+const REMOVED_PLAYER_SETTINGS = [
+    'mpvPlayerPath',
+    'mpvPlayerArguments',
+    'mpvReuseInstance',
+    'vlcPlayerPath',
+    'vlcPlayerArguments',
+    'vlcReuseInstance',
+];
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -60,18 +64,21 @@ const handPicked: Partial<Settings> = {
     startupBehavior: StartupBehavior.RestoreLastView,
     startupWindowMode: 'maximized',
     xtreamUpdatePeriod: '6h',
-    updateChannel: 'nightly',
-    theme: Theme.DarkTheme,
-    mpvPlayerPath: 'C:\\Outils\\mpv\\mpv.exe',
-    mpvPlayerArguments: '--volume=80',
-    vlcPlayerPath: 'C:\\Outils\\VLC\\vlc.exe',
-    vlcPlayerArguments: '--no-video-title-show',
     downloadFolder: 'D:\\Films',
     coverSize: 'large',
     epgViewMode: 'list',
     ageRatingCountry: 'gb',
     tmdb: { enabled: true, apiKey: TMDB_KEY },
-    playerKeyBindings: { 'play-pause': 'KeyK' },
+    // 4-20: an order of the seven screens other than the one of origin.
+    barOrder: [
+        'live',
+        'home',
+        'movies',
+        'series',
+        'favorites',
+        'downloads',
+        'history',
+    ],
 };
 
 function sourcePcSettings(): Settings {
@@ -99,10 +106,7 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
     let originalBridge: typeof window.electron;
     let injectors: DestroyableInjector[];
     let mirror: jest.Mock;
-    let checkPlayers: jest.Mock<
-        ReturnType<PlayersCheck>,
-        Parameters<PlayersCheck>
-    >;
+    let checkPlayers: jest.Mock;
     let folderExists: jest.Mock<
         ReturnType<FolderCheck>,
         Parameters<FolderCheck>
@@ -112,14 +116,11 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
      * `folder`: Electron's answer on the download folder; `null`: a bridge
      * without `downloadsFolderExists` (an older Electron).
      */
-    function bridge(
-        check: PlayersCheck,
-        folder: FolderCheck | null = async () => true
-    ): void {
-        checkPlayers = jest.fn<
-            ReturnType<PlayersCheck>,
-            Parameters<PlayersCheck>
-        >(check);
+    function bridge(folder: FolderCheck | null = async () => true): void {
+        // The MPV/VLC check, on an older bridge (P18f E2: the preload no
+        // longer offers it, nor does the bridge type): a restore that asked
+        // it would be seen (3R-LECTEURS-P18F-2-3: none may).
+        checkPlayers = jest.fn(async () => ({ mpv: true, vlc: true }));
         // Never wired when `folder` is `null`: nothing can call it then.
         folderExists = jest.fn<
             ReturnType<FolderCheck>,
@@ -131,7 +132,7 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
             updateSettings: mirror,
             getExternalPlayerAvailability: checkPlayers,
             downloadsFolderExists: folder ? folderExists : undefined,
-        };
+        } as typeof window.electron;
     }
 
     async function createStore(
@@ -173,7 +174,7 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
         injectors = [];
         originalBridge = window.electron;
         mirror = jest.fn(() => Promise.resolve());
-        bridge(async () => ({ mpv: true, vlc: true }));
+        bridge();
     });
 
     afterEach(() => {
@@ -188,10 +189,9 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
         const exported: Record<string, unknown> = exportedSettings;
         const defaultValues: Record<string, unknown> = DEFAULT_SETTINGS;
         // Each setting differs from its default, or a forgotten one would pass;
-        // but the theme, which always opens in Aurora (C99 A, `normalizeTheme`),
-        // and the player, HTML5 the only one (3R-LECTEURS-HTML5-SEUL-F5).
+        // but the player, HTML5 the only one (3R-LECTEURS-HTML5-SEUL-F5).
         for (const key of Object.keys(DEFAULT_SETTINGS)) {
-            if (key === 'theme' || key === 'player') continue;
+            if (key === 'player') continue;
             expect({ [key]: exported[key] }).not.toEqual({
                 [key]: defaultValues[key],
             });
@@ -215,18 +215,14 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
         );
 
         expect(summary.errors).toEqual([]);
-        // The player paths and the download folder are checked, found here.
+        // The download folder is checked, found here.
         expect(restoredStore.getSettings()).toEqual({
             ...defaults,
             ...exportedSettings,
         });
         expect(restoredStore.getSettings().tmdb?.apiKey).toBe(TMDB_KEY);
         expect(updateSettings).toHaveBeenCalledTimes(1);
-        expect(checkPlayers).toHaveBeenCalledTimes(1);
-        expect(checkPlayers).toHaveBeenCalledWith({
-            mpv: exportedSettings.mpvPlayerPath,
-            vlc: exportedSettings.vlcPlayerPath,
-        });
+        expect(checkPlayers).not.toHaveBeenCalled();
         expect(folderExists).toHaveBeenCalledTimes(1);
         expect(folderExists).toHaveBeenCalledWith(
             exportedSettings.downloadFolder
@@ -238,7 +234,7 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
 
     it('restores an old file (EPG addresses only) as before: only the EPG changes', async () => {
         const restoredStore = await createStore({
-            theme: Theme.LightTheme,
+            coverSize: 'small',
             epgUrl: ['https://ici.example/epg.xml'],
         });
         const before = restoredStore.getSettings();
@@ -261,11 +257,29 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
         expect(mirror).not.toHaveBeenCalled();
     });
 
+    // « Tes touches » left the app (3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4).
+    it('restores a file that holds chosen player keys, without them', async () => {
+        const store = await createStore(null);
+
+        await restoreInto(
+            store,
+            backupJson({
+                epgUrls: [],
+                values: {
+                    playerKeyBindings: { 'mute-audio': 'N' },
+                    coverSize: 'large',
+                },
+            })
+        );
+
+        expect(store.getSettings().coverSize).toBe('large');
+        expect(store.getSettings()).not.toHaveProperty('playerKeyBindings');
+    });
+
     it('ignores an unknown setting and a value of the wrong type, keeping the current one', async () => {
         const restoredStore = await createStore({
-            theme: Theme.LightTheme,
+            coverSize: 'small',
             showCaptions: true,
-            remoteControlPort: 9000,
             trustedInsecureTlsHosts: ['ici.example'],
             tmdb: { enabled: true, apiKey: 'cle-actuelle' },
         });
@@ -276,9 +290,13 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
                 epgUrls: [],
                 values: {
                     aSettingFromANewerVersion: true,
-                    theme: 42,
+                    // The theme, which left the settings
+                    // (3R-THEMES-RESTE-MORT-F4), in an older backup.
+                    theme: 'DARK_THEME',
                     showCaptions: 'yes',
-                    remoteControlPort: null,
+                    // The remote control's port, which left Aurora
+                    // (3R-TELECOMMANDE-SUPPRIMER-F5), in an older backup.
+                    remoteControlPort: 9000,
                     trustedInsecureTlsHosts: [1, 2],
                     epgUrl: 'not-a-list',
                     coverSize: 'large',
@@ -303,6 +321,7 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
             },
         });
         expect(restoredStore.getSettings().tmdb?.apiKey).toBe('cle-actuelle');
+        expect(restoredStore.getSettings()).not.toHaveProperty('theme');
         expect(
             Object.keys(restoredStore.getSettings()).includes(
                 'aSettingFromANewerVersion'
@@ -328,71 +347,39 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
         });
     });
 
-    it('keeps the paths of this PC that the file names but this PC lacks', async () => {
-        bridge(
-            async () => ({ mpv: false, vlc: null }),
-            async () => false
-        );
-        const here = {
-            mpvPlayerPath: 'C:\\Ici\\mpv.exe',
-            vlcPlayerPath: 'C:\\Ici\\vlc.exe',
-            downloadFolder: 'C:\\Ici\\Films',
-        };
-        const restoredStore = await createStore(here);
-        await restoreInto(
-            restoredStore,
-            backupJson({
-                epgUrls: [],
-                values: {
-                    mpvPlayerPath: 'C:\\Ailleurs\\mpv.exe',
-                    vlcPlayerPath: 'C:\\Ailleurs\\vlc.exe',
-                    downloadFolder: 'D:\\Ailleurs',
-                    showCaptions: true,
-                },
-            })
-        );
-
-        expect(checkPlayers.mock.calls).toEqual([
-            [{ mpv: 'C:\\Ailleurs\\mpv.exe', vlc: 'C:\\Ailleurs\\vlc.exe' }],
-        ]);
-        expect(folderExists.mock.calls).toEqual([['D:\\Ailleurs']]);
-        expect(restoredStore.getSettings()).toEqual(
-            expect.objectContaining({ ...here, showCaptions: true })
-        );
-    });
-
-    it('keeps the player paths, and restores the rest (the found download folder too), when the player check fails', async () => {
-        bridge(() => Promise.reject(new Error('IPC down')));
+    // 3R-LECTEURS-P18F-2-3: a file written before holds the MPV/VLC settings.
+    it('sets none of the MPV/VLC settings an older file holds, asks Electron nothing about them, and restores the rest', async () => {
         const restoredStore = await createStore({
-            mpvPlayerPath: 'C:\\Ici\\mpv.exe',
             downloadFolder: 'C:\\Ici\\Films',
         });
-        const { summary } = await restoreInto(
+        const { updateSettings, summary } = await restoreInto(
             restoredStore,
             backupJson({
                 epgUrls: [],
                 values: {
                     mpvPlayerPath: 'C:\\Ailleurs\\mpv.exe',
-                    downloadFolder: 'D:\\Ailleurs',
-                    coverSize: 'small',
+                    mpvPlayerArguments: '--volume=80',
+                    mpvReuseInstance: true,
+                    vlcPlayerPath: 'C:\\Ailleurs\\vlc.exe',
+                    vlcPlayerArguments: '--no-video-title-show',
+                    vlcReuseInstance: true,
+                    coverSize: 'large',
                 },
             })
         );
 
         expect(summary.errors).toEqual([]);
-        // The player check did run, and its failure kept this PC's path.
-        expect(checkPlayers.mock.calls).toEqual([
-            [{ mpv: 'C:\\Ailleurs\\mpv.exe' }],
-        ]);
-        // The download folder has its own check: found, it is restored.
-        expect(folderExists.mock.calls).toEqual([['D:\\Ailleurs']]);
-        expect(restoredStore.getSettings()).toEqual(
-            expect.objectContaining({
-                mpvPlayerPath: 'C:\\Ici\\mpv.exe',
-                downloadFolder: 'D:\\Ailleurs',
-                coverSize: 'small',
-            })
-        );
+        expect(checkPlayers).not.toHaveBeenCalled();
+        expect(folderExists).not.toHaveBeenCalled();
+        expect(updateSettings).toHaveBeenCalledTimes(1);
+        const patch = updateSettings.mock.calls[0][0];
+        const settings = restoredStore.getSettings();
+        for (const key of REMOVED_PLAYER_SETTINGS) {
+            expect(patch).not.toHaveProperty(key);
+            expect(settings).not.toHaveProperty(key);
+        }
+        expect(settings.coverSize).toBe('large');
+        expect(settings.downloadFolder).toBe('C:\\Ici\\Films');
     });
 
     // 3R-SAUVEGARDE-DOSSIER-TELECHARGEMENT (Hugo, 7 Dec 2026 at 03:14).
@@ -411,8 +398,6 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
         expect(summary.errors).toEqual([]);
         expect(patch.downloadFolder).toBe('D:/Films');
         expect(restoredStore.getSettings().downloadFolder).toBe('D:/Films');
-        // No player path in the file: Electron is not asked about players.
-        expect(checkPlayers).not.toHaveBeenCalled();
     });
 
     it.each<[string, FolderCheck | null, string[][]]>([
@@ -423,7 +408,7 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
     ])(
         'keeps the download folder of this PC when the bridge %s, and restores the rest',
         async (_case, folder, asked) => {
-            bridge(async () => ({ mpv: true, vlc: true }), folder);
+            bridge(folder);
             const restoredStore = await createStore({
                 downloadFolder: 'C:/Ici/Films',
             });
@@ -525,7 +510,6 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
     it('writes nothing while the download folder is still checked, then everything at once', async () => {
         let answer: (found: boolean) => void = () => undefined;
         bridge(
-            async () => ({ mpv: true, vlc: true }),
             () =>
                 new Promise<boolean>((resolve) => {
                     answer = resolve;
@@ -540,7 +524,7 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
             settingsStore: restoredStore,
         }).importBackup(
             backupJson({
-                epgUrls: [],
+                epgUrls: ['https://fichier.example/epg.xml'],
                 values: { downloadFolder: 'D:/Films', coverSize: 'large' },
             })
         );
@@ -553,99 +537,12 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
         answer(true);
         const summary = await importing;
         expect(summary.errors).toEqual([]);
+        // The EPG addresses come in the same single write.
         expect(updateSettings).toHaveBeenCalledTimes(1);
         expect(restoredStore.getSettings()).toEqual(
             expect.objectContaining({
                 downloadFolder: 'D:/Films',
                 coverSize: 'large',
-            })
-        );
-    });
-
-    it('asks for the download folder and the players at the same time', async () => {
-        let answerFolder: (found: boolean) => void = () => undefined;
-        let answerPlayers: (found: PlayerCheck) => void = () => undefined;
-        bridge(
-            () =>
-                new Promise<PlayerCheck>((resolve) => {
-                    answerPlayers = resolve;
-                }),
-            () =>
-                new Promise<boolean>((resolve) => {
-                    answerFolder = resolve;
-                })
-        );
-        const restoredStore = await createStore({
-            downloadFolder: 'C:/Ici/Films',
-        });
-        const importing = createPlaylistBackupService({
-            settingsStore: restoredStore,
-        }).importBackup(
-            backupJson({
-                epgUrls: [],
-                values: {
-                    downloadFolder: 'D:/Films',
-                    mpvPlayerPath: 'C:\\Ailleurs\\mpv.exe',
-                },
-            })
-        );
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        // Neither has answered yet: both were asked at once.
-        expect(folderExists).toHaveBeenCalledTimes(1);
-        expect(checkPlayers).toHaveBeenCalledTimes(1);
-        expect(folderExists).toHaveBeenCalledWith('D:/Films');
-        expect(checkPlayers).toHaveBeenCalledWith({
-            mpv: 'C:\\Ailleurs\\mpv.exe',
-        });
-
-        answerPlayers({ mpv: true, vlc: true });
-        answerFolder(true);
-        const summary = await importing;
-        expect(summary.errors).toEqual([]);
-        expect(restoredStore.getSettings()).toEqual(
-            expect.objectContaining({
-                downloadFolder: 'D:/Films',
-                mpvPlayerPath: 'C:\\Ailleurs\\mpv.exe',
-            })
-        );
-    });
-
-    it('writes nothing while the restore is still checking, then everything at once', async () => {
-        let answer: (found: PlayerCheck) => void = () => undefined;
-        bridge(
-            () =>
-                new Promise<PlayerCheck>((resolve) => {
-                    answer = resolve;
-                })
-        );
-        const restoredStore = await createStore(null);
-        const before = restoredStore.getSettings();
-        const updateSettings = jest.spyOn(restoredStore, 'updateSettings');
-        const importing = createPlaylistBackupService({
-            settingsStore: restoredStore,
-        }).importBackup(
-            backupJson({
-                epgUrls: ['https://fichier.example/epg.xml'],
-                values: {
-                    coverSize: 'large',
-                    mpvPlayerPath: 'C:\\Ailleurs\\mpv.exe',
-                },
-            })
-        );
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        expect(checkPlayers).toHaveBeenCalledTimes(1);
-        expect(updateSettings).not.toHaveBeenCalled();
-        expect(restoredStore.getSettings()).toEqual(before);
-
-        answer({ mpv: true, vlc: null });
-        await importing;
-        expect(updateSettings).toHaveBeenCalledTimes(1);
-        expect(restoredStore.getSettings()).toEqual(
-            expect.objectContaining({
-                coverSize: 'large',
-                mpvPlayerPath: 'C:\\Ailleurs\\mpv.exe',
                 epgUrl: ['https://fichier.example/epg.xml'],
             })
         );
@@ -671,7 +568,9 @@ describe('PlaylistBackupService — every setting in the backup file', () => {
     });
 
     it('turns a removed player into the HTML5 one', async () => {
-        const restoredStore = await createStore({ player: VideoPlayer.VLC });
+        const restoredStore = await createStore({
+            player: 'vlc' as unknown as VideoPlayer,
+        });
         await restoreInto(
             restoredStore,
             backupJson({ epgUrls: [], values: { player: 'embedded-mpv' } })

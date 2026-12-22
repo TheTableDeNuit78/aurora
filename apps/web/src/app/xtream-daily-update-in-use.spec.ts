@@ -8,7 +8,6 @@ import { NavigationEnd, Router, type Event } from '@angular/router';
 import { provideStore, Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistActions, playlistReducer } from '@iptvnator/m3u-state';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util/tokens';
 import {
     DatabaseService,
     LazySnackBar,
@@ -18,10 +17,7 @@ import {
     type XtreamAccountUpdate,
     XtreamDailyRefreshService,
 } from '@iptvnator/services/xtream-daily-refresh';
-import type {
-    ExternalPlayerSession,
-    PlaylistMeta,
-} from '@iptvnator/shared/interfaces';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
 import { isNewTitlesScreen } from './xtream-daily-update-in-use';
 import {
@@ -142,14 +138,6 @@ describe('the new titles every hour while Hugo uses the app (3R-NOUVEAUTES-1H-US
                     useValue: { instant: (key: string) => key },
                 },
                 { provide: playingToken, useValue: playing },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: {
-                        activeSession: signal<ExternalPlayerSession | null>(
-                            null
-                        ),
-                    },
-                },
             ],
         });
         TestBed.inject(Store).dispatch(

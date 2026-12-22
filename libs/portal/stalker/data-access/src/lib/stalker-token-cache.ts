@@ -81,11 +81,4 @@ export class StalkerTokenCache {
     clearPending(playlistId: string): void {
         this.pending.delete(playlistId);
     }
-
-    /** Retires the pending slot only when it is still the caller's own. */
-    clearPendingIf(playlistId: string, entry: StalkerPendingAuth): void {
-        if (this.pending.get(playlistId) === entry) {
-            this.pending.delete(playlistId);
-        }
-    }
 }

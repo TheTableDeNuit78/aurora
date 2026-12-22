@@ -9,16 +9,22 @@ import {
 import type { AddressInfo } from 'node:net';
 import type { Readable, Writable } from 'node:stream';
 import type {
+    AudioRelayAudioTrack,
     AudioRelaySubtitlesUpdate,
     AudioRelaySubtitleTrack,
 } from '@iptvnator/shared/interfaces';
 import {
     type AudioRelaySource,
-    buildAudioRelayArgs,
     buildAudioRelayProbeArgs,
     normalizeRelayStart,
 } from './audio-relay-args';
+import {
+    MP4_HEADERS,
+    type RelayElementRunner,
+    serveRelayElement,
+} from './audio-relay-element';
 import { AudioRelayHls } from './audio-relay-hls';
+import type { RelayReach } from './audio-relay-reach';
 import {
     type AudioRelayVerdict,
     audioRelayVerdict,
@@ -30,6 +36,7 @@ import {
     AudioRelaySessionSubtitles,
     listedSubtitles,
 } from './audio-relay-subtitles';
+import { listedAudioTracks, relaySounds } from './audio-relay-track-listing';
 import { RELAY_TS_PATH, type RelayTsPlan } from './audio-relay-ts';
 import { type RelayRunner, serveRelayTs } from './audio-relay-ts-serve';
 
@@ -43,6 +50,8 @@ export interface AudioRelayInspection {
     readonly video?: string | null;
     /** Its text subtitle tracks (`filmSubtitles` only), once read. */
     readonly subtitles?: readonly AudioRelaySubtitleTrack[];
+    /** C416 A: its sound tracks, once read (the phone's menu « Langue »). */
+    readonly audioTracks?: readonly AudioRelayAudioTrack[];
 }
 
 /** What the server needs of a spawned ffmpeg; `ChildProcess` fits it. */
@@ -88,6 +97,13 @@ export interface AudioRelayServerDeps {
      * which reads it over the home network.
      */
     readonly host?: string;
+    /**
+     * 3R-SAUT-BLOQUE-RELAIS-F4: whether the source's server lets a connection
+     * in (`reachSource`), asked alongside each ffmpeg of the player. `never`
+     * answers the element's request 502 at once — ffmpeg would see a refusal
+     * only after 5.5 s under Windows. Left off, nothing changes (the TV's).
+     */
+    readonly reach?: (url: string) => Promise<RelayReach>;
 }
 
 export interface AudioRelayOpenOptions {
@@ -134,7 +150,9 @@ export const RELAY_HLS_DIR = 'hls/';
 
 /** A length an HLS list can be made of: finite and over 0. */
 function hlsLength(seconds: number | null | undefined): number | null {
-    return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0
+    return typeof seconds === 'number' &&
+        Number.isFinite(seconds) &&
+        seconds > 0
         ? seconds
         : null;
 }
@@ -145,13 +163,6 @@ function plainAddress(address: string | undefined): string {
 }
 
 const PATH_PREFIX = '/audio-relay/';
-
-/** The stream is written as it is read: no length, no byte ranges. */
-const MP4_HEADERS = {
-    'Content-Type': 'video/mp4',
-    'Cache-Control': 'no-store',
-    'Accept-Ranges': 'none',
-};
 
 const defaultSpawn: SpawnRelayProcess = (binary, args, extraPipes = 0) =>
     spawn(binary, args, {
@@ -179,6 +190,8 @@ export class AudioRelayServer {
     private readonly maxSessions: number;
     /** The DLNA TV's MPEG-TS and the Cast TV's HLS list run ffmpeg so. */
     private readonly runner: RelayRunner;
+    /** The player's ffmpeg (`serveRelayElement`). */
+    private readonly element: RelayElementRunner;
     private readonly hls: AudioRelayHls;
 
     constructor(private readonly deps: AudioRelayServerDeps) {
@@ -189,6 +202,7 @@ export class AudioRelayServer {
             spawnProcess: this.spawnProcess,
             warn: deps.warn,
         };
+        this.element = { ...this.runner, reach: deps.reach };
         this.hls = new AudioRelayHls(this.runner);
     }
 
@@ -221,7 +235,9 @@ export class AudioRelayServer {
                 const read = verdict !== 'unknown';
                 resolve({
                     verdict,
-                    durationSeconds: read ? parseAudioRelayDuration(stderr) : null,
+                    durationSeconds: read
+                        ? parseAudioRelayDuration(stderr)
+                        : null,
                     bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
                     video: read
                         ? (parseAudioRelayProbe(stderr)?.video ?? null)
@@ -229,6 +245,7 @@ export class AudioRelayServer {
                     ...(read && this.deps.filmSubtitles === true
                         ? listedSubtitles(stderr)
                         : {}),
+                    ...(read ? listedAudioTracks(stderr) : {}),
                 });
             };
             let child: RelayProcess;
@@ -429,7 +446,17 @@ export class AudioRelayServer {
         // The TV fell back from the HLS list: its ffmpeg stops first.
         this.hls.close(token);
         const start = normalizeRelayStart(url.searchParams.get('start'));
-        const run = () => this.relay(session, start, binary, response);
+        // C416 A: the phone asks for one sound track (`?audio=1`).
+        const sounds = relaySounds(url.searchParams, this.deps.everyAudioTrack);
+        const run = () =>
+            serveRelayElement(
+                this.element,
+                session,
+                start,
+                sounds,
+                binary,
+                response
+            );
         if (session.subtitles?.tracks !== null) {
             run();
             return;
@@ -441,68 +468,5 @@ export class AudioRelayServer {
             () => this.sessions.get(token) === session,
             run
         );
-    }
-
-    /** One ffmpeg for the element, from `start`; a newer one replaces it. */
-    private relay(
-        session: RelaySession,
-        start: number,
-        binary: string,
-        response: ServerResponse
-    ): void {
-        const tracks = session.subtitles?.tracks ?? [];
-        const args = buildAudioRelayArgs(
-            session.source,
-            start,
-            this.deps.everyAudioTrack === true,
-            tracks
-        );
-        // Without subtitles, the call of before: two pipes, no more.
-        const child =
-            tracks.length > 0
-                ? this.spawnProcess(binary, args, tracks.length)
-                : this.spawnProcess(binary, args);
-        session.process = child;
-        session.subtitles?.readPipes(child);
-
-        let stderr = '';
-        child.stderr?.on('data', (chunk: Buffer) => {
-            stderr = (stderr + chunk.toString()).slice(-2000);
-        });
-        // No status before ffmpeg's first byte: a 200 that then ends empty
-        // left the element waiting at 0:00 forever, without an error; a 502
-        // raises one, and the player gives the film back as it was.
-        const fail = () => {
-            if (response.destroyed) return;
-            if (!response.headersSent) response.writeHead(502);
-            response.end();
-        };
-        child.once('error', (error) => {
-            this.deps.warn?.(
-                `Audio relay could not start ffmpeg: ${error.message}`
-            );
-            fail();
-        });
-        child.once('close', (code) => {
-            if (session.process === child) session.process = null;
-            if (code && !response.destroyed) {
-                this.deps.warn?.(
-                    `Audio relay ffmpeg stopped (${code}): ${stderr.trim()}`
-                );
-            }
-            fail();
-        });
-        response.once('close', () => {
-            // The element let go (a jump, a new film, the player closed).
-            if (session.process === child) session.process = null;
-            child.kill();
-        });
-
-        child.stdout?.once('data', (first: Buffer) => {
-            if (response.destroyed) return;
-            response.writeHead(200, MP4_HEADERS);
-            response.write(first);
-            child.stdout?.pipe(response);
-        });
     }
 }

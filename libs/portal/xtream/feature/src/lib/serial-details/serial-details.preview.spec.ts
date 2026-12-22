@@ -147,13 +147,50 @@ describe('SerialDetailsComponent — the head drawn from the list (C141 a)', () 
         ).not.toBeNull();
     });
 
-    it("says the failure, not the list's head, once the detail failed", () => {
+    it("keeps the list's head once the detail failed, the failure's line where the episodes go (C487 C)", () => {
+        // 3R-FICHE-HORS-LIGNE-F5 (Hugo, 10 Dec 2026 at 20:54: « impossible de
+        // charger cette fiche. C'est quand je n'ai pas de connexion »).
+        fixture.detectChanges();
         stubs.detailsError.set('HTTP Error: Not Found');
         fixture.detectChanges();
 
-        expect(host().querySelector('.error-title')?.textContent?.trim()).toBe(
-            'PORTALS.DETAIL.LOAD_FAILED'
-        );
-        expect(host().querySelector('.details__title')).toBeNull();
+        expect(host().querySelector('.error-title')).toBeNull();
+        expect(host().querySelector('.details__title')).not.toBeNull();
+        expect(
+            host()
+                .querySelector('[data-testid="series-detail-failure-text"]')
+                ?.textContent?.trim()
+        ).toBe('PORTALS.DETAIL.LOAD_FAILED');
+        expect(
+            host().querySelector('[data-test-id="episodes-skeleton-section"]')
+        ).toBeNull();
+        expect(
+            host().querySelector('[data-test-id="hero-pending-chip"]')
+        ).toBeNull();
+    });
+
+    it('says « Ton PC ne répond pas » when the PC was silent, and « Réessayer » asks the series again in place', () => {
+        fixture.detectChanges();
+        stubs.detailsError.set('Failed to fetch');
+        stubs.detailsErrorStatus.set(0);
+        fixture.detectChanges();
+
+        expect(
+            host()
+                .querySelector('[data-testid="series-detail-failure-text"]')
+                ?.textContent?.trim()
+        ).toBe('PORTALS.DETAIL.FAILED_PC');
+        stubs.fetchSerialDetailsWithMetadata.mockClear();
+        host()
+            .querySelector<HTMLButtonElement>(
+                '[data-testid="series-detail-failure-retry"]'
+            )
+            ?.click();
+
+        expect(stubs.fetchSerialDetailsWithMetadata).toHaveBeenCalledWith({
+            serialId: '103',
+            categoryId: 3,
+            refresh: true,
+        });
     });
 });

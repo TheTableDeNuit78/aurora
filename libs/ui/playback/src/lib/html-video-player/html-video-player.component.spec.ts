@@ -462,6 +462,30 @@ describe('HtmlVideoPlayerComponent', () => {
                 expect(toggle).toHaveBeenCalledTimes(1);
                 expect(component.controlsAdapter.state().status).toBe('paused');
             });
+
+            // 3R-SAUT-RELAIS-FERME-AUSSITOT: the element's own events may
+            // never come (the next key reloads it first): a jump through the
+            // controls tells the film's new second at once, as a seek.
+            it('a jump through the controls tells the new second at once', async () => {
+                relayWithoutLength();
+                fixture.componentRef.setInput('knownDurationSeconds', 10690);
+                fixture.componentRef.setInput('startTime', 14);
+                playEpisode('eac3');
+                await flush();
+                const heard: unknown[] = [];
+                const subscription = component.timeUpdate.subscribe((value) =>
+                    heard.push(value)
+                );
+
+                component.controlsAdapter.commands.seekTo(100);
+                component.controlsAdapter.commands.seekBy(5);
+
+                expect(heard).toEqual([
+                    { currentTime: 100, duration: 10690, playing: false },
+                    { currentTime: 105, duration: 10690, playing: false },
+                ]);
+                subscription.unsubscribe();
+            });
         });
 
         it('loads the file as before when the provider announces a sound the browser plays', () => {
@@ -524,6 +548,66 @@ describe('HtmlVideoPlayerComponent', () => {
                 await prepareSourceConnection();
             }
         });
+
+        // 3R-SAUT-BLOQUE-RELAIS-F4: the relay failed and the film's server
+        // lets no connection in — said at once, never the film given back mute.
+        it.each([
+            [true, { status: 0, latencyMs: 3, unreachable: true }],
+            [false, { status: 200, latencyMs: 3 }],
+        ])(
+            'its relay failing, says « Ton fournisseur ne répond pas » when its server is unreachable (%p)',
+            async (unreachable, probed) => {
+                const probeStreamUrl = jest.fn().mockResolvedValue(probed);
+                Object.defineProperty(window, 'electron', {
+                    configurable: true,
+                    value: {
+                        ...electronApi,
+                        probeStreamUrl,
+                        openAudioRelay: jest.fn().mockResolvedValue({
+                            ok: true,
+                            token: 'tok',
+                            url: 'http://127.0.0.1:5000/audio-relay/tok',
+                        }),
+                        closeAudioRelay: jest.fn().mockResolvedValue(undefined),
+                    },
+                });
+                const issues: unknown[] = [];
+                component.playbackIssue.subscribe((issue) =>
+                    issues.push(issue)
+                );
+                const { video } = playEpisode('eac3');
+                await flush();
+
+                video
+                    .querySelector('source')
+                    ?.dispatchEvent(new Event('error'));
+                await flush();
+                await flush();
+
+                expect(probeStreamUrl).toHaveBeenCalledWith(
+                    'https://stream.example/',
+                    'HEAD',
+                    undefined
+                );
+                const said = issues.filter((issue) => issue !== null);
+                expect(said).toEqual(
+                    unreachable
+                        ? [
+                              expect.objectContaining({
+                                  code: 'network-error',
+                                  sourceReadBefore: true,
+                                  sourceUrl: EPISODE,
+                              }),
+                          ]
+                        : []
+                );
+                expect(video.querySelector('source')?.getAttribute('src')).toBe(
+                    unreachable
+                        ? 'http://127.0.0.1:5000/audio-relay/tok?start=0'
+                        : EPISODE
+                );
+            }
+        );
     });
 
     it('emits a playback issue when the native video element reports an unsupported source', () => {
@@ -546,6 +630,48 @@ describe('HtmlVideoPlayerComponent', () => {
                 code: 'unsupported-container',
                 source: 'native',
                 sourceUrl: 'http://test.ts',
+            }),
+        ]);
+    });
+
+    // 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07): his copied
+    // diagnostic said neither the jump nor where.
+    it('sends each failure, whatever engine found it, with what the player was doing and where', () => {
+        const issues: unknown[] = [];
+        const video = component.videoPlayer.nativeElement;
+        component.channel = TEST_CHANNEL;
+        component.startTime = 1601;
+        component.playbackIssue.subscribe((issue) => issues.push(issue));
+        Object.defineProperty(video, 'error', {
+            configurable: true,
+            value: { code: 4, message: 'MEDIA_ELEMENT_ERROR: Format error' },
+        });
+
+        video.dispatchEvent(new Event('error'));
+        video.dispatchEvent(new Event('playing'));
+        (
+            component as unknown as {
+                handleHlsError: (url: string, data: ErrorData) => void;
+            }
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
+            type: ErrorTypes.NETWORK_ERROR,
+            details: ErrorDetails.MANIFEST_LOAD_ERROR,
+            fatal: true,
+            error: new Error('manifest'),
+        });
+
+        expect(issues).toEqual([
+            expect.objectContaining({
+                code: 'unsupported-container',
+                moment: expect.objectContaining({
+                    phase: 'load',
+                    positionSeconds: 1601,
+                }),
+            }),
+            null,
+            expect.objectContaining({
+                source: 'hls',
+                moment: expect.objectContaining({ phase: 'play' }),
             }),
         ]);
     });

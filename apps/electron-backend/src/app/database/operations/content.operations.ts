@@ -5,6 +5,8 @@ import {
     selectContentNamedInFrench,
 } from './tmdb-card-titles.operations';
 import { setAppState } from './playlist.operations';
+import { hasCatalogTitles } from './titles-of-his';
+import { isHistoryJournaled } from './xtream-history-recovery';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 import {
     frenchContentCondition,
@@ -27,6 +29,8 @@ import {
 import {
     buildCompoundLikePatterns,
     buildContentTitleFtsTokenMatchQuery,
+    buildFoldedWordFtsMatchQuery,
+    buildGluedCompoundFtsMatchQuery,
     buildLabelledTitleFtsMatchQuery,
     buildLabelledTitleLikePatterns,
     buildLikePatterns,
@@ -74,6 +78,14 @@ const SEARCH_CANDIDATE_LIMIT = 200;
  * pass: such a word is looked up in the index alone (a superset of its LIKE
  * patterns, without their scan), the others as in the `typed` pass, which
  * is the search as it was before. `foldsAccents`: the term has such a word.
+ *
+ * 3R-RECHERCHE-SANS-ACCENTS-F5 (Hugo, 9 Dec 2026: « si je mets pas d'accent
+ * ou de ' … il ne trouve pas le film »): the folded pass also asks the index
+ * for a word typed without its apostrophe or hyphen (« lhomme » →
+ * "l'homme", "l’homme"…), for a joined word with the other apostrophe
+ * (« l'homme » → « l’homme »), and for a short first word typed without its
+ * accent at the start of a name (« a l'homme » → « À l'homme »): a term
+ * with any of them sets `foldsAccents` too.
  */
 function buildContentTitleSearchConditions(
     searchTerm: string,
@@ -81,9 +93,12 @@ function buildContentTitleSearchConditions(
     pass: 'typed' | 'folded' = 'typed'
 ) {
     let groupIndex = 0;
-    let foldsAccents = false;
     const labelledMatchQuery =
-        arm === 'fts' ? buildLabelledTitleFtsMatchQuery(searchTerm) : '';
+        arm === 'fts' ? buildLabelledTitleFtsMatchQuery(searchTerm, pass) : '';
+    let foldsAccents =
+        arm === 'fts' &&
+        buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
+            buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
 
     const conditions = getSearchWordPlans(searchTerm)
         .map((plan) => {
@@ -95,9 +110,11 @@ function buildContentTitleSearchConditions(
                             : 'contains';
                     groupIndex += 1;
                     const wordMatchQuery =
-                        arm === 'fts' && mode === 'contains'
-                            ? buildContentTitleFtsTokenMatchQuery(tokens)
-                            : '';
+                        arm !== 'fts' || mode !== 'contains'
+                            ? ''
+                            : pass === 'folded' && plan.compound === null
+                              ? buildFoldedWordFtsMatchQuery(tokens)
+                              : buildContentTitleFtsTokenMatchQuery(tokens);
                     if (wordMatchQuery) {
                         foldsAccents = true;
                         if (pass === 'folded') {
@@ -130,13 +147,27 @@ function buildContentTitleSearchConditions(
                 tokenConditions.length > 0
                     ? and(...tokenConditions)
                     : undefined;
-            // The compound arm's LIKE cannot fold a title's accents: the
-            // typed pass already found all it can.
-            if (
-                plan.compound === null ||
-                (pass === 'folded' && tokenArm !== undefined)
-            ) {
+            if (plan.compound === null) {
                 return tokenArm;
+            }
+            const gluedMatchQuery =
+                arm === 'fts'
+                    ? buildGluedCompoundFtsMatchQuery(plan.compound)
+                    : '';
+            if (gluedMatchQuery) {
+                foldsAccents = true;
+            }
+            // The compound arm's LIKE cannot fold a title's accents: the
+            // typed pass already found all it can. The folded pass asks the
+            // index for its glued spellings instead (« l’homme »).
+            const foldedArms = [
+                tokenArm,
+                gluedMatchQuery
+                    ? sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${gluedMatchQuery})`
+                    : undefined,
+            ].filter((condition) => condition !== undefined);
+            if (pass === 'folded' && foldedArms.length > 0) {
+                return or(...foldedArms);
             }
 
             const compoundConditions = buildCompoundLikePatterns(
@@ -188,7 +219,10 @@ export async function hasContent(
             )
         );
 
-    return result[0].count > 0;
+    // Titles kept for him alone are not a saved catalog to fall back on.
+    return (
+        result[0].count > 0 && (await hasCatalogTitles(db, playlistId, type))
+    );
 }
 
 /** What one playlist holds, by type (T19d, the « Catalogue » box of Comptes). */
@@ -499,7 +533,12 @@ export async function saveContent(
             )
         );
 
-    if ((existingContent[0]?.count ?? 0) > 0) {
+    // Titles kept for him alone are not an import: the rest is written
+    // around them, their ids — and his history with them — unchanged.
+    if (
+        (existingContent[0]?.count ?? 0) > 0 &&
+        (await hasCatalogTitles(db, playlistId, type))
+    ) {
         return { success: true, count: existingContent[0].count };
     }
 
@@ -607,18 +646,24 @@ export async function clearXtreamImportCache(
         db,
         inArray(schema.categories.id, categoryIds)
     );
+    // Journaled, his history comes back with the next catalog: this one goes
+    // whole. After a changed address, a title left here would be the former
+    // provider's, under a number the new one gives to another.
+    const keepWatched = !isHistoryJournaled(db, playlistId, type);
+    const deleteRows = () =>
+        deleteXtreamCacheRows(db, contentRowCounts, categoryIds, keepWatched);
 
     return capturePhase
         ? capturePhase.captureAsync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_XTREAM_CACHE_CLEAR_WRITE_TRANSACTIONS,
-              () => deleteXtreamCacheRows(db, contentRowCounts, categoryIds),
+              deleteRows,
               () => ({
                   itemCount:
                       sumCategoryRowCounts(contentRowCounts) +
                       categoryIds.length,
               })
           )
-        : deleteXtreamCacheRows(db, contentRowCounts, categoryIds);
+        : deleteRows();
 }
 
 export async function searchContent(

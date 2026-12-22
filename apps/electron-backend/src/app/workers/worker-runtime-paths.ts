@@ -22,10 +22,6 @@ type NodeModuleApi = {
     _initPaths?: () => void;
 };
 
-export interface WorkerBootstrapData {
-    nativeModuleSearchPaths?: string[];
-}
-
 export interface ResolveWorkerRuntimeBootstrapOptions {
     isPackaged: boolean;
     workerFilename: string;
@@ -51,7 +47,9 @@ export interface LoadNativeModuleOptions<TModule> {
 }
 
 function dedupePaths(paths: Array<string | undefined>): string[] {
-    return [...new Set(paths.filter((value): value is string => Boolean(value)))];
+    return [
+        ...new Set(paths.filter((value): value is string => Boolean(value))),
+    ];
 }
 
 export function registerNativeModuleSearchPaths(
@@ -63,8 +61,7 @@ export function registerNativeModuleSearchPaths(
 ): string[] {
     const env = options?.env ?? process.env;
     const moduleApi =
-        options?.moduleApi ??
-        (require('module') as NodeModuleApi);
+        options?.moduleApi ?? (require('module') as NodeModuleApi);
 
     const mergedPaths = dedupePaths([
         ...searchPaths,
@@ -81,7 +78,11 @@ export function registerNativeModuleSearchPaths(
     if (typeof moduleApi._initPaths === 'function') {
         moduleApi._initPaths();
     } else {
-        moduleApi.globalPaths.splice(0, moduleApi.globalPaths.length, ...mergedPaths);
+        moduleApi.globalPaths.splice(
+            0,
+            moduleApi.globalPaths.length,
+            ...mergedPaths
+        );
     }
 
     for (let index = mergedPaths.length - 1; index >= 0; index -= 1) {
@@ -186,9 +187,7 @@ export function resolveWorkerRuntimeBootstrap(
     };
 }
 
-export function getWorkerDataNativeModuleSearchPaths(
-    value: unknown
-): string[] {
+export function getWorkerDataNativeModuleSearchPaths(value: unknown): string[] {
     if (!value || typeof value !== 'object') {
         return [];
     }
@@ -252,7 +251,9 @@ export function loadNativeModuleFromSearchPaths<TModule>(
             `${options.loggerLabel} Unable to load native module "${options.moduleName}".`,
             'Tried:',
             ...attemptedPaths.map((searchPath) => `- ${searchPath}`),
-            ...(failedPaths.length > 0 ? ['Failures:', ...failedPaths.map((failure) => `- ${failure}`)] : []),
+            ...(failedPaths.length > 0
+                ? ['Failures:', ...failedPaths.map((failure) => `- ${failure}`)]
+                : []),
         ].join('\n')
     );
     error.name = 'NativeModuleResolutionError';

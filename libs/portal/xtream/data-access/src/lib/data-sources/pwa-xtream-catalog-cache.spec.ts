@@ -447,9 +447,11 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
         await settle();
 
         expect(fake.records.get(KEY)).toEqual(pcCatalog('v2', ['Film C']));
-        await expect(dataSource.hasContent(ACCOUNT, 'movie')).resolves.toBe(
-            false
-        );
+        // The session's own lists, read without opening the kept catalog
+        // (`hasContent` opens it since 3R-DIRECT-VIDE-PORTAIL-INDISPO-F5).
+        await expect(
+            dataSource.getCachedContent(ACCOUNT, 'movie')
+        ).resolves.toEqual([]);
         expect(mine.reloadCategories).not.toHaveBeenCalled();
     });
 
@@ -831,5 +833,155 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
         expect(check.request.headers.get('If-None-Match')).toBe('"m1"');
         check.flush(null, { status: 304, statusText: 'Not Modified' });
         expect(apiService.getStreams).not.toHaveBeenCalled();
+    });
+
+    it('a title left out beside its French copy is neither listed nor searched, yet a favorite of it is never « gone from the catalog » (Hugo, 20 Dec 2026 at 01:25)', async () => {
+        load(
+            new IndexedDbPwaCatalogStore(() => fake.factory),
+            undefined,
+            signal(true)
+        );
+        const base = pcCatalog('l1', ['FR - Heat', 'NL - Heat']);
+        const first = dataSource.getContent(ACCOUNT, credentials, 'movie');
+        (await nextRequest(http, catalogUrl('movie'))).flush(
+            {
+                ...base,
+                categories: [{ ...(base.categories[0] as object), fr: 1 }],
+                items: base.items.map((item, index) => ({
+                    ...(item as object),
+                    fr: [1, 3][index],
+                })),
+            },
+            { headers: { ETag: '"l1"' } }
+        );
+        expect(titles(await first)).toEqual(['FR - Heat']);
+        expect(
+            titles(await dataSource.searchContent(ACCOUNT, 'heat', ['movie']))
+        ).toEqual(['FR - Heat']);
+        expect(
+            await dataSource.getContentByXtreamId(51, ACCOUNT, 'movie')
+        ).toMatchObject({ title: 'NL - Heat', category_id: '2000000001' });
+        await dataSource.addFavorite({ id: 51, type: 'movie' }, ACCOUNT);
+        expect(titles(await dataSource.getFavorites(ACCOUNT))).toEqual([
+            'NL - Heat',
+        ]);
+        await settle();
+    });
+
+    // 3R-TEL-CATEGORIES-PC-VERS-TEL-F5 (Hugo, 8 Dec 2026 at 22:16, TESTS.md:
+    // « x mais si je fais l'inverse cache sur pc rien n'est envoye au
+    // portable naormal? »): before, the PC's catalog was asked once a session.
+    describe('the catalogs opened, asked again (pwa-catalog-follow)', () => {
+        let added: jest.SpyInstance;
+
+        beforeEach(() => {
+            added = jest.spyOn(window, 'addEventListener');
+        });
+
+        afterEach(() => added.mockRestore());
+
+        const focusListeners = () =>
+            added.mock.calls.filter(([type]) => type === 'focus').length;
+
+        it('back on the app: each type opened asked with the version shown; a new one is read by the open lists', async () => {
+            fake.records.set(KEY, pcCatalog('v1'));
+            fake.records.set(`${ACCOUNT}:series`, {
+                ...pcCatalog('s1', []),
+                type: 'series',
+                categories: [],
+            });
+            const mine = openCatalog(ACCOUNT);
+            TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
+
+            await dataSource.getContent(ACCOUNT, credentials, 'movie');
+            await dataSource.getCategories(ACCOUNT, credentials, 'series');
+            for (const type of ['movie', 'series']) {
+                (await nextRequest(http, catalogUrl(type))).flush(null, {
+                    status: 304,
+                    statusText: 'Not Modified',
+                });
+            }
+            await settle();
+            // Followed from the first catalog opened, once for the session.
+            expect(focusListeners()).toBe(1);
+
+            document.dispatchEvent(new Event('visibilitychange'));
+            const movies = await nextRequest(http, catalogUrl('movie'));
+            expect(movies.request.headers.get('If-None-Match')).toBe('"v1"');
+            movies.flush(pcCatalog('v2', ['Film C']));
+            const series = await nextRequest(http, catalogUrl('series'));
+            expect(series.request.headers.get('If-None-Match')).toBe('"s1"');
+            series.flush(null, { status: 304, statusText: 'Not Modified' });
+            await settle();
+
+            expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+            expect(
+                titles(
+                    await dataSource.getContent(ACCOUNT, credentials, 'movie')
+                )
+            ).toEqual(['Film C']);
+            expect(fake.records.get(KEY)).toEqual(pcCatalog('v2', ['Film C']));
+            expect(focusListeners()).toBe(1);
+        });
+
+        it('an account the session forgot is no longer asked', async () => {
+            fake.records.set(KEY, pcCatalog('v1'));
+            await dataSource.getContent(ACCOUNT, credentials, 'movie');
+            (await nextRequest(http, catalogUrl('movie'))).flush(null, {
+                status: 304,
+                statusText: 'Not Modified',
+            });
+            await settle();
+
+            dataSource.clearSessionCache(ACCOUNT);
+            window.dispatchEvent(new Event('focus'));
+            await settle();
+            expect(http.match(catalogUrl('movie'))).toHaveLength(0);
+        });
+
+        it('a follow that did not load (its chunk, offline): the next catalog opened tries again', async () => {
+            let loads = 0;
+            jest.doMock('./pwa-catalog-follow', () => {
+                loads++;
+                if (loads === 1) throw new Error('ChunkLoadError');
+                return jest.requireActual('./pwa-catalog-follow');
+            });
+            try {
+                fake.records.set(KEY, pcCatalog('v1'));
+                fake.records.set(`${ACCOUNT}:series`, {
+                    ...pcCatalog('s1', []),
+                    type: 'series',
+                    categories: [],
+                });
+                await dataSource.getContent(ACCOUNT, credentials, 'movie');
+                (await nextRequest(http, catalogUrl('movie'))).flush(null, {
+                    status: 304,
+                    statusText: 'Not Modified',
+                });
+                await settle();
+                expect(loads).toBe(1);
+                expect(focusListeners()).toBe(0);
+
+                await dataSource.getCategories(ACCOUNT, credentials, 'series');
+                (await nextRequest(http, catalogUrl('series'))).flush(null, {
+                    status: 304,
+                    statusText: 'Not Modified',
+                });
+                await settle();
+                expect(loads).toBe(2);
+                expect(focusListeners()).toBe(1);
+            } finally {
+                jest.dontMock('./pwa-catalog-follow');
+            }
+        });
+
+        it('without the PC’s server, nothing is followed', async () => {
+            localStorage.clear();
+            await prepareSourceConnection();
+            apiService.getCategories.mockResolvedValue([]);
+            await dataSource.getCategories(ACCOUNT, credentials, 'vod');
+            await settle();
+            expect(focusListeners()).toBe(0);
+        });
     });
 });

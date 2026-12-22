@@ -1,0 +1,101 @@
+@use '../../../../../libs/ui/styles/focus-ring';
+
+// The boxes of « Connexion au PC », drawn on the phone's mock-up
+// (notes/maquettes-appareils/maquettes/reglages.html:165-177;
+// appareils.css:186 `.section-titre`, :415-444 `.bouton.petit`, `.liste`,
+// `.ligne`; reglages.html:17 `.point`), in the app's colours: « Ton PC »
+// (settings-server-section, C474 A) and what is shared with it under it
+// (settings-sync-block.scss).
+
+@mixin title {
+    margin: 0;
+    padding: 0 0 8px;
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--settings-tile-meta);
+}
+
+@mixin box {
+    overflow: hidden;
+    border: 1px solid var(--settings-item-border);
+    border-radius: 22px;
+    background: var(--settings-tile-bg);
+}
+
+@mixin line {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 54px;
+    padding: 10px 14px;
+    border: 0;
+    border-top: 1px solid var(--settings-item-border);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: left;
+
+    &:first-child {
+        border-top: 0;
+    }
+}
+
+// A line that is a button: the box cuts what leaves it, so its focus ring is
+// drawn inside.
+@mixin action {
+    cursor: pointer;
+
+    &:disabled {
+        color: var(--settings-tile-meta);
+        cursor: default;
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+        border-radius: 22px;
+    }
+}
+
+@mixin dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin: 0 4px;
+    border-radius: 50%;
+    background: var(--settings-tile-meta);
+}
+
+@mixin body {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+}
+
+@mixin sub {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--settings-tile-meta);
+    overflow-wrap: anywhere;
+}
+
+@mixin buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    .mat-mdc-button-base {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 14px;
+        font-size: 14px;
+        font-weight: 700;
+    }
+}

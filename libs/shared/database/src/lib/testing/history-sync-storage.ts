@@ -3,12 +3,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
+import { SqliteHistoryServerStore } from '../../history-sync';
 import {
-    SqliteHistoryLocalStore,
-    SqliteHistoryServerStore,
-} from '../../history-sync';
-import {
-    emptyHistoryRecord,
     visibleHistory,
     historyScopeKey,
     type HistoryScope,
@@ -70,7 +66,6 @@ async function main() {
             assert.equal(s.sourceIncarnation, 'first');
         };
         let server = new SqliteHistoryServerStore(db, authorize);
-        let local = new SqliteHistoryLocalStore(db, 'nas');
         const add = operation('touch', 'watch');
         const first = server.apply(scope, add);
         assert.equal(first.applied, true);
@@ -262,21 +257,6 @@ async function main() {
         const asyncAuth = new SqliteHistoryServerStore(db, (() =>
             Promise.resolve()) as never);
         assert.throws(() => asyncAuth.read(scope), /synchronous/);
-        await local.mutate(scope, () => ({
-            ...emptyHistoryRecord(),
-            pending: [{ operation: add, consent: 'first' }],
-        }));
-        const saved = await local.read(scope);
-        await assert.rejects(() =>
-            local.mutate(scope, (record) => {
-                record!.pending = [];
-                throw new Error('synthetic rollback');
-            })
-        );
-        assert.deepEqual(await local.read(scope), saved);
-        await assert.rejects(() =>
-            local.read({ ...scope, instanceId: 'another' })
-        );
         // Server state and its receipt must roll back together if receipt persistence fails.
         db.exec(
             "CREATE TRIGGER history_receipt_failure BEFORE INSERT ON history_server_receipts BEGIN SELECT RAISE(ABORT,'synthetic receipt failure'); END"
@@ -303,9 +283,7 @@ async function main() {
         db.close();
         db = new Database(file);
         server = new SqliteHistoryServerStore(db, authorize);
-        local = new SqliteHistoryLocalStore(db, 'nas');
         assert.deepEqual(server.read(scope), before);
-        assert.deepEqual(await local.read(scope), saved);
         try {
             Date.now = () => 900;
             const reopened = new SqliteHistoryServerStore(db, () => undefined);

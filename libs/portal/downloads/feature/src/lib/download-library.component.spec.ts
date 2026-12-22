@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -9,6 +10,16 @@ import type {
     DownloadSeriesCardViewModel,
 } from './download-library.viewmodel';
 import { DownloadLibraryComponent } from './download-library.component';
+
+const ROOT = process.cwd();
+const { compile } = createRequire(
+    join(ROOT, 'node_modules/@angular/build/package.json')
+)('sass') as {
+    compile(
+        path: string,
+        options: { loadPaths: string[]; quietDeps: boolean }
+    ): { css: string };
+};
 
 const TRANSLATIONS = {
     DOWNLOADS: {
@@ -24,7 +35,6 @@ const TRANSLATIONS = {
         OPEN_DETAILS: 'Open details',
         OPEN_EPISODES: 'Open downloaded episodes',
         PLAY: 'Play',
-        READY_TO_WATCH: 'Ready to watch',
         REMOVE_FROM_DISK: 'Remove from disk',
         REMOVE_FROM_MANAGER: 'Remove from manager',
         REVEAL: 'Show in folder',
@@ -32,15 +42,7 @@ const TRANSLATIONS = {
         SEASON_RANGE: 'Seasons {{first}}–{{last}}',
         SERIES: 'Series',
         LIBRARY: {
-            FILTER: 'Filter',
-            FILTER_LABEL: 'Filter what is ready to watch',
-            NO_MATCH: 'Nothing called “{{query}}” here.',
-            SPACE_ONE: '{{size}} on disk · 1 file',
-            SPACE_OTHER: '{{size}} on disk · {{count}} files',
             CELLS: 'Season {{season}}: episodes {{list}} on disk',
-            RESCAN: 'Rescan',
-            RESCANNING: 'Checking…',
-            RESCANNED: 'Files checked',
             GROUP: {
                 SERIES: 'Series',
                 MOVIES: 'Movies',
@@ -246,12 +248,10 @@ describe('DownloadLibraryComponent', () => {
 
     it('renders movie, grouped-series, and fallback-episode identities', () => {
         const section = byTestId('downloads-library-section');
+        // Named by its tab, in the page's head.
         expect(section.getAttribute('aria-labelledby')).toBe(
-            'downloads-library-heading'
+            'downloads-tab-disk'
         );
-        expect(
-            section.querySelector('#downloads-library-heading')?.textContent
-        ).toContain('Ready to watch');
         const movieCard = byTestId('download-library-movie-9');
         const seriesCard = byTestId('download-library-series-playlist-a-77');
         const fallbackEpisodeCard = byTestId('download-library-episode-21');
@@ -302,15 +302,19 @@ describe('DownloadLibraryComponent', () => {
         ).toBeUndefined();
     });
 
-    it('renders the section heading with a presentational count badge', () => {
-        const heading = fixture.nativeElement.querySelector(
-            '#downloads-library-heading'
-        ) as HTMLElement;
-        const badge = heading.querySelector('.app-count-badge');
+    it('has no head of its own: the tab holds the title, the total, the filter and « Rescan »', () => {
+        const root = fixture.nativeElement as HTMLElement;
 
-        expect(heading.textContent).toContain('Ready to watch');
-        expect(badge?.textContent?.trim()).toBe('3');
-        expect(badge?.getAttribute('aria-hidden')).toBe('true');
+        expect(root.querySelector('header, h1, h2, input')).toBeNull();
+        expect(root.textContent).not.toContain('5 files');
+        expect(testIds('[data-test-id^="downloads-library-"]')).toEqual([
+            'downloads-library-section',
+            'downloads-library-space',
+            'downloads-library-space-movies',
+            'downloads-library-space-series',
+            'downloads-library-group-series',
+            'downloads-library-group-movies',
+        ]);
     });
 
     it('puts the movie source ahead of its ordered overflow commands', async () => {
@@ -475,7 +479,7 @@ describe('DownloadLibraryComponent', () => {
         expect(opened).toEqual([SERIES.representative, SERIES.representative]);
     });
 
-    it('disables pending grouped-series navigation without blocking local episodes', async () => {
+    it('disables pending grouped-series navigation, its count control still opening the downloaded episodes', async () => {
         fixture.componentRef.setInput(
             'pendingIds',
             new Set([SERIES.representative.id])
@@ -533,20 +537,6 @@ describe('DownloadLibraryComponent', () => {
         await click(artwork);
         await click(title);
         expect(opened).toEqual([SERIES.representative, SERIES.representative]);
-    });
-
-    it('opens the downloaded episode group from its count control', async () => {
-        const opened: DownloadSeriesCardViewModel[] = [];
-        component.episodesOpened.subscribe((group) => opened.push(group));
-
-        await click(
-            button(
-                byTestId('download-library-series-playlist-a-77'),
-                'Open downloaded episodes: Northwind'
-            )
-        );
-
-        expect(opened).toEqual([SERIES]);
     });
 
     it('opens a fallback-episode detail from artwork and title, playing only via the menu', async () => {
@@ -629,6 +619,55 @@ describe('DownloadLibraryComponent', () => {
         );
     });
 
+    it('draws « On disk » as frame 2 of the mock-up: the legend beside the bar, a series in 14 and 12.5 px, its episodes in the ink of their line', () => {
+        const { css } = compile(
+            join(__dirname, 'download-library.component.scss'),
+            { loadPaths: [join(ROOT, 'node_modules')], quietDeps: true }
+        );
+        const rule = (selector: string) =>
+            css
+                .split('}')
+                .map((part) => part.split('{'))
+                .filter(([head]) => head.trim() === selector)
+                .map(([, body]) => body)
+                .join(' ')
+                .replace(/\s+/g, ' ');
+        const row = '.download-library__card--row .download-library__';
+
+        expect(rule('.download-library__space')).toContain('display: flex');
+        expect(rule('.download-library__space')).toContain('gap: 9px 18px');
+        expect(rule('.download-library__space-bar')).toContain('420px');
+        expect(rule('.download-library__legend')).not.toContain('grid-column');
+        expect(rule(row + 'body')).toContain('gap: 3px');
+        expect(rule(row + 'title-button')).toContain('font-weight: 600');
+        expect(rule(row + 'facts')).toContain('font-size: 0.78125rem');
+        // « Series (N) » 20 px under the bar, 12 px over its rows: the groups
+        // hold their air, the section adds none.
+        expect(rule('.download-library')).not.toContain('gap');
+        expect(rule('.download-library__group')).toContain('margin-top: 20px');
+        expect(rule('.download-library__group')).toContain('gap: 12px');
+        // A film's poster: its corner, its size, its ⋮ in a 24 px round.
+        expect(rule('.download-library__artwork')).toContain(
+            'border-radius: 12px'
+        );
+        expect(rule('.download-library__size')).toContain('padding: 2px 7px');
+        expect(rule('.download-library__size')).toContain(
+            'font-size: 0.65625rem; font-weight: 600'
+        );
+        expect(rule('.download-library__more')).toContain(
+            'top: 3px; right: 3px; width: 32px; height: 32px'
+        );
+        expect(rule('.download-library__more::before')).toContain('inset: 4px');
+        expect(rule('.download-library__more mat-icon')).toContain(
+            'width: 13px'
+        );
+        expect(rule(row + 'more mat-icon')).toContain('width: 15px');
+        // At rest, the button has no colour nor weight of its own.
+        expect(rule('.download-library__episodes-button')).not.toMatch(
+            /(^|[ ;])(color|font-weight):/
+        );
+    });
+
     it('uses native disabled states for ready-card action styling', () => {
         const styles = readFileSync(
             join(__dirname, 'download-library.component.scss'),
@@ -702,15 +741,12 @@ describe('DownloadLibraryComponent', () => {
         expect(row.querySelectorAll('.download-library__more')).toHaveLength(1);
     });
 
-    it('shows the space taken per kind, films first, every file counted', () => {
+    it('shows the space taken per kind, films first', () => {
         const space = byTestId('downloads-library-space');
         const parts = Array.from(
             space.querySelectorAll('.download-library__space-part')
         ) as HTMLElement[];
 
-        expect(
-            byTestId('downloads-library-space-total').textContent?.trim()
-        ).toBe('11.9 MB on disk · 5 files');
         expect(
             parts.map((part) => [
                 part.getAttribute('data-kind'),
@@ -733,13 +769,7 @@ describe('DownloadLibraryComponent', () => {
         ).toBe('true');
     });
 
-    it('says « 1 file » alone, and hides the bar and badges without a known size', async () => {
-        fixture.componentRef.setInput('entities', [ENTITIES[0]]);
-        await fixture.whenStable();
-        expect(
-            byTestId('downloads-library-space-total').textContent?.trim()
-        ).toBe('2.4 MB on disk · 1 file');
-
+    it('hides the bar and badges without a known size', async () => {
         fixture.componentRef.setInput('entities', [
             { ...ENTITIES[0], trackedBytes: 0 },
         ]);
@@ -781,81 +811,11 @@ describe('DownloadLibraryComponent', () => {
         expect(gaps.querySelector('.download-library__cells-more')).toBeNull();
     });
 
-    it('filters by title without accents, keeping the count and the bar', async () => {
-        const input = byTestId('downloads-library-filter') as HTMLInputElement;
-        const type = async (value: string) => {
-            input.value = value;
-            input.dispatchEvent(new Event('input'));
-            await fixture.whenStable();
-        };
-
-        expect(input.getAttribute('aria-label')).toBe(
-            'Filter what is ready to watch'
-        );
-        expect(input.getAttribute('placeholder')).toBe('Filter');
-
-        await type(' MOÖN ');
-        expect(testIds('article')).toEqual(['download-library-movie-9']);
-        expect(testIds('.download-library__group')).toEqual([
-            'downloads-library-group-movies',
-        ]);
-        expect(
-            flat(fixture.nativeElement.querySelector('.app-count-badge'))
-        ).toBe('3');
-        expect(byTestId('downloads-library-space-total').textContent).toContain(
-            '5 files'
-        );
-
-        await type(' zzz ');
-        expect(testIds('article')).toEqual([]);
-        expect(flat(byTestId('downloads-library-no-match'))).toBe(
-            'Nothing called “zzz” here.'
-        );
-
-        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-        await fixture.whenStable();
-        expect(testIds('article')).toHaveLength(3);
-        expect(input.value).toBe('');
-    });
-
-    it('asks for a rescan, waits while it runs, then says the files were checked', async () => {
-        const asked = jest.fn();
-        component.rescanRequested.subscribe(asked);
-        const rescan = byTestId(
-            'downloads-library-rescan'
-        ) as HTMLButtonElement;
-        const status = byTestId('downloads-library-rescanned');
-
-        expect(flat(rescan)).toContain('Rescan');
-        expect(status.getAttribute('role')).toBe('status');
-        expect(flat(status)).toBe('');
-        rescan.click();
-        expect(asked).toHaveBeenCalledTimes(1);
-
-        fixture.componentRef.setInput('rescanState', 'busy');
-        await fixture.whenStable();
-        expect(rescan.disabled).toBe(true);
-        expect(rescan.getAttribute('aria-busy')).toBe('true');
-        expect(flat(rescan)).toContain('Checking…');
-        (component as unknown as { requestRescan(): void }).requestRescan();
-        expect(asked).toHaveBeenCalledTimes(1);
-
-        fixture.componentRef.setInput('rescanState', 'done');
-        await fixture.whenStable();
-        expect(flat(status)).toBe('Files checked');
-        expect(rescan.disabled).toBe(false);
-        expect(rescan.getAttribute('aria-busy')).toBe('false');
-    });
-
     it('writes the sizes the French way when the app speaks French', async () => {
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('fr', {
             DOWNLOADS: {
                 ...TRANSLATIONS.DOWNLOADS,
-                LIBRARY: {
-                    ...TRANSLATIONS.DOWNLOADS.LIBRARY,
-                    SPACE_OTHER: '{{size}} sur le disque · {{count}} fichiers',
-                },
                 THROUGHPUT: {
                     UNIT: { B: 'o', KB: 'Ko', MB: 'Mo', GB: 'Go', TB: 'To' },
                 },
@@ -869,8 +829,8 @@ describe('DownloadLibraryComponent', () => {
                 .querySelector('[data-test-id="download-library-size"]')
                 ?.textContent?.trim()
         ).toBe('2,4 Mo');
-        expect(
-            byTestId('downloads-library-space-total').textContent?.trim()
-        ).toBe('11,9 Mo sur le disque · 5 fichiers');
+        expect(flat(byTestId('downloads-library-space-series'))).toBe(
+            'Series 9,5 Mo'
+        );
     });
 });

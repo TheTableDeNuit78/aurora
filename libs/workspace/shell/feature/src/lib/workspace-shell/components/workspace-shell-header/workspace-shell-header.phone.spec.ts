@@ -6,7 +6,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { LayoutSlideDirective } from '../../layout-slide.directive';
 import { TOUCH_PHONE_MEDIA } from '../../services/helpers/touch-phone';
 import { WorkspaceShellHeaderComponent } from './workspace-shell-header.component';
@@ -139,8 +139,9 @@ describe('the top bar on a phone held upright', () => {
     });
 
     // The search page takes its query from the bar's field (it has none of
-    // its own): there the field is open across the bar, its palette inside.
-    it("opens the field across the search page's bar, with its palette", () => {
+    // its own): there the field is open across the bar — its palette
+    // button gone with the command palette (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
+    it("opens the field across the search page's bar, without a palette button", () => {
         const screen = '.search-field.search-field--screen';
         expect(declarations(header.phone, screen)).toContain('flex: 1 1 0;');
         const box = declarations(header.phone, `${screen} .search-box`);
@@ -151,9 +152,7 @@ describe('the top bar on a phone held upright', () => {
         expect(declarations(header.phone, `${screen} .search-loupe`)).toContain(
             'display: none;'
         );
-        expect(
-            declarations(header.phone, `${screen} .search-box .command-trigger`)
-        ).toContain('display: inline-flex;');
+        expect(header.phone + header.rest).not.toContain('command-trigger');
     });
 
     it('puts Back first, as a round, the history one included', () => {
@@ -232,9 +231,9 @@ describe('the magnifier on a phone held upright', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: of(null),
-                        onTranslationChange: of(null),
-                        onDefaultLangChange: of(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         currentLang: 'fr',
                         defaultLang: 'fr',
                     },
@@ -310,13 +309,12 @@ describe('the magnifier on a phone held upright', () => {
         expect(follows(loupe as Element, actions as Element)).toBe(true);
 
         const opened = jest.fn();
-        const palette = jest.fn();
+        const typed = jest.fn();
         fixture.componentInstance.searchPageRequested.subscribe(opened);
-        fixture.componentInstance.commandPaletteRequested.subscribe(palette);
-        fixture.componentInstance.searchChanged.subscribe(palette);
+        fixture.componentInstance.searchChanged.subscribe(typed);
         loupe?.click();
         expect(opened).toHaveBeenCalledTimes(1);
-        expect(palette).not.toHaveBeenCalled();
+        expect(typed).not.toHaveBeenCalled();
     });
 
     it('keeps the field in its magnifier where no page searches (an M3U list)', async () => {
@@ -378,7 +376,43 @@ describe('the magnifier on a phone held upright', () => {
         expect(host.querySelector('.search-loupe')).toBeNull();
     });
 
-    it("opens the field on the search page's bar, the palette inside", async () => {
+    // 3R-TEL-DIRECT-BOUTON-GUIDE-F6 (Hugo, 8 Dec 2026 at 02:31: « Je veux
+    // toujours pas de guide sur le téléphone »): the live page's guide button,
+    // an account's as a playlist's, is the PC's.
+    it.each(['xtream-epg-guide', 'm3u-epg-guide'])(
+        'draws no guide button (%s) on the phone, and gives it back off it',
+        async (id) => {
+            onDevice(true);
+            const action = {
+                id,
+                icon: 'grid_view',
+                tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
+                ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
+                run: jest.fn(),
+            };
+            const host = await render({ headerShortcut: action });
+            const button = () => host.querySelector('.header-shortcut');
+            expect(button()).toBeNull();
+
+            // Any other page's button stays on the phone.
+            fixture.componentRef.setInput('headerShortcut', {
+                ...action,
+                id: 'another-action',
+            });
+            fixture.detectChanges();
+            expect(button()).not.toBeNull();
+
+            fixture.componentRef.setInput('headerShortcut', action);
+            phoneQuery.matches = false;
+            phoneQuery.dispatchEvent(new Event('change'));
+            fixture.detectChanges();
+            expect(button()?.getAttribute('data-test-id')).toBe(id);
+        }
+    );
+
+    // Its ⚡ opened the command palette, gone from the app
+    // (3R-PALETTE-CTRL-K-SUPPRIMER-F1): the field holds its input alone.
+    it("opens the field on the search page's bar, with no button inside", async () => {
         onDevice(true);
         const host = await render({ phoneSearchScreen: true });
 
@@ -388,16 +422,7 @@ describe('the magnifier on a phone held upright', () => {
             field?.querySelector('#workspace-shell-search-input')
         ).not.toBeNull();
         expect(host.querySelector('button.search-loupe')).toBeNull();
-        const bolt = field?.querySelector<HTMLButtonElement>(
-            'button.command-trigger'
-        );
-        expect(bolt?.getAttribute('aria-label')).toBe(
-            'WORKSPACE.SHELL.OPEN_COMMAND_PALETTE'
-        );
-
-        const palette = jest.fn();
-        fixture.componentInstance.commandPaletteRequested.subscribe(palette);
-        bolt?.click();
-        expect(palette).toHaveBeenCalledTimes(1);
+        expect(field?.querySelectorAll('button')).toHaveLength(0);
+        expect(host.querySelector('.command-trigger')).toBeNull();
     });
 });

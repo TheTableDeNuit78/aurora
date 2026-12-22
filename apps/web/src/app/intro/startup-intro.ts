@@ -50,7 +50,6 @@ export const GROW_S = 0.78;
 export const FONT_WAIT_MS = 700;
 /** D764: the instant where everything drawn before the lighting is there. */
 export const WARM_AT_S = 1.64;
-export { WARM_MAX_MS } from './intro-scene';
 /** Keyframes of the growth (the window follows a curve). */
 const GROW_FRAMES = 30;
 const RISE = 'cubic-bezier(.2,.8,.2,1)';

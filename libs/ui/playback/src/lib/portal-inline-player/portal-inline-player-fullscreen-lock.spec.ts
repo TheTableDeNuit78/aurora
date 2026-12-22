@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
+import { historySettled } from './history.spec-helpers';
 import { INLINE_PLAYER_PHONE_MEDIA } from './inline-player-phone';
 import { MiniPlayerService } from './mini-player.service';
 
@@ -52,10 +53,10 @@ class StubWebPlayerViewComponent {
     readonly upNext = input<unknown>();
     readonly playback = input<unknown>();
     readonly volume = input<unknown>();
-    readonly playerOverride = input<unknown>();
     readonly startTime = input<unknown>();
     readonly seriesNavigation = input<unknown>();
     readonly alternativeSources = input<unknown>();
+    readonly providerSilent = input(false);
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();
@@ -63,7 +64,6 @@ class StubWebPlayerViewComponent {
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
-    readonly externalFallbackRequested = output<unknown>();
 }
 
 const PLAYBACK: ResolvedPortalPlayback = {
@@ -153,21 +153,6 @@ describe('the phone’s lock in fullscreen and against back', () => {
         );
         fixture.detectChanges();
     }
-
-    /**
-     * jsdom's traversals (ours and the mini's) land on two nested 0 ms timers
-     * (SessionHistory.js:19-25, 49-62). Three nested ones queued after them
-     * land after them whatever the load (same-delay timers run in order),
-     * then 20 ms more for what they set off.
-     */
-    const historySettled = () =>
-        new Promise<void>((resolve) =>
-            window.setTimeout(() =>
-                window.setTimeout(() =>
-                    window.setTimeout(() => window.setTimeout(resolve, 20), 0)
-                )
-            )
-        );
 
     async function back(): Promise<void> {
         window.history.back();

@@ -20,7 +20,7 @@ import { readActivityConsent } from './activity-consent-state';
 
 const consentKey = 'iptvnator-server:synthetic-nas:activity-consent-v1';
 
-function fixture(mode: 'native' | 'browser', watched = false) {
+function fixture(watched = false) {
     const position: PlaybackPositionData = {
         contentType: 'vod',
         contentXtreamId: 42,
@@ -117,19 +117,12 @@ function fixture(mode: 'native' | 'browser', watched = false) {
             changed: () => undefined,
             status: () => undefined,
         });
-        const adapter = new ActivityPositionAdapter(
-            client,
-            mode === 'native'
-                ? { save, clear: raw.clearPlaybackPosition.bind(raw) }
-                : undefined,
-            localOnly
-        );
+        const adapter = new ActivityPositionAdapter(client, localOnly);
         Object.assign(runtime, {
             client,
             adapter,
             raw,
             deliveryPaused: paused,
-            capabilities: { supportsActivityStorage: true },
             sourceIds: async () => [address.sourceId],
             enabled: signal(activityEnabled()),
             busy: signal(false),
@@ -186,7 +179,7 @@ describe('retryable activity disable transition', () => {
     it.each([false, true])(
         'keeps a delayed reset local after sibling opt-out (newer local write: %s)',
         async (newerLocal) => {
-            const f = fixture('native');
+            const f = fixture();
             f.recover();
             const first = f.makeRuntime();
             const sibling = f.makeRuntime();
@@ -229,7 +222,7 @@ describe('retryable activity disable transition', () => {
     it.each(['checkpoint', 'reset'] as const)(
         'preserves a sibling %s that persists before a stale opt-out mirror',
         async (action) => {
-            const f = fixture('native');
+            const f = fixture();
             f.recover();
             const origin = f.makeRuntime();
             const sibling = f.makeRuntime();
@@ -275,7 +268,7 @@ describe('retryable activity disable transition', () => {
     );
 
     it('retries a failed repair without replaying completed history over later local data', async () => {
-        const f = fixture('native');
+        const f = fixture();
         f.recover();
         const origin = f.makeRuntime();
         const sibling = f.makeRuntime();
@@ -319,7 +312,7 @@ describe('retryable activity disable transition', () => {
     });
 
     it('reconciles a superseded pause after consent reads recover', async () => {
-        const f = fixture('native');
+        const f = fixture();
         f.recover();
         const { runtime, client } = f.makeRuntime();
         let blocked = false;
@@ -366,7 +359,7 @@ describe('retryable activity disable transition', () => {
     ] as const)(
         'keeps a newer local checkpoint after a delayed shared commit (%s)',
         async (mode) => {
-            const f = fixture('native');
+            const f = fixture();
             f.recover();
             const { runtime, client, adapter, localOnly } = f.makeRuntime();
             let release!: () => void;
@@ -457,7 +450,7 @@ describe('retryable activity disable transition', () => {
     )(
         'preserves newer local actions while an older launch finishes during opt-out (%o)',
         async ({ reset, failedBegin, failedWrite, beforeCommit }) => {
-            const f = fixture('native');
+            const f = fixture();
             f.recover();
             const { runtime, client, localOnly } = f.makeRuntime();
             let release!: () => void;
@@ -536,7 +529,7 @@ describe('retryable activity disable transition', () => {
     it.each(['origin', 'sibling'] as const)(
         'preserves an already-started %s checkpoint across disable',
         async (writer) => {
-            const f = fixture('native');
+            const f = fixture();
             f.recover();
             const owner = f.makeRuntime();
             const { runtime } = owner;
@@ -575,15 +568,10 @@ describe('retryable activity disable transition', () => {
             expect(f.rows()[0].positionSeconds).toBe(65);
         }
     );
-    it.each([
-        ['native', false],
-        ['native', true],
-        ['browser', false],
-        ['browser', true],
-    ] as const)(
-        'keeps shared views on a failed %s mirror and retries after restart (watched: %s)',
-        async (mode, watched) => {
-            const f = fixture(mode, watched);
+    it.each([false, true])(
+        'keeps shared views on a failed mirror and retries after restart (watched: %s)',
+        async (watched) => {
+            const f = fixture(watched);
             const { runtime, client } = f.makeRuntime();
             await runtime.setEnabled(false);
             expect(runtime.error()).toBe(true);
@@ -618,7 +606,7 @@ describe('retryable activity disable transition', () => {
         }
     );
     it('keeps a new local checkpoint durable when its raw write fails, then copies it after restart', async () => {
-        const f = fixture('native');
+        const f = fixture();
         const { runtime } = f.makeRuntime();
         await runtime.setEnabled(false);
         await expect(
@@ -647,87 +635,81 @@ describe('retryable activity disable transition', () => {
         expect(f.rows()[0].positionSeconds).toBe(65);
         expect(f.request).not.toHaveBeenCalled();
     });
-    it.each(['native', 'browser'] as const)(
-        'retries a failed %s local clear after restart',
-        async (mode) => {
-            const f = fixture(mode);
-            const { runtime } = f.makeRuntime();
-            await runtime.setEnabled(false);
-            jest.spyOn(f.raw, 'clearPlaybackPosition').mockRejectedValueOnce(
-                new Error('Synthetic clear failure')
-            );
-            await expect(
-                runtime.invoke(f.raw, 'clearPlaybackPosition', [
-                    f.sourceId,
-                    42,
-                    'vod',
-                ])
-            ).rejects.toThrow('Synthetic clear failure');
-            expect(
-                await runtime.invoke(f.raw, 'getPlaybackPosition', [
-                    f.sourceId,
-                    42,
-                    'vod',
-                ])
-            ).toBeNull();
-            expect(f.rows()).toHaveLength(1);
-            jest.clearAllTimers();
-            f.recover();
-            const reopened = f.makeRuntime().runtime;
-            await reopened.start();
-            expect(reopened.enabled()).toBe(false);
-            expect(f.rows()).toEqual([]);
-            expect(f.request).not.toHaveBeenCalled();
-        }
-    );
-
-    it.each(['native', 'browser'] as const)(
-        'orders a %s clear after an older pending local save',
-        async (mode) => {
-            const f = fixture(mode);
-            const { runtime } = f.makeRuntime();
-            await runtime.setEnabled(false);
-            f.recover();
-            let release!: () => void;
-            let started!: () => void;
-            const held = new Promise<void>((resolve) => {
-                release = resolve;
-            });
-            const entered = new Promise<void>((resolve) => {
-                started = resolve;
-            });
-            const save = f.save.getMockImplementation()!;
-            f.save.mockImplementationOnce(async (...args) => {
-                started();
-                await held;
-                await save(...args);
-            });
-            const writing = runtime.invoke(f.raw, 'savePlaybackPosition', [
-                f.sourceId,
-                {
-                    ...f.position,
-                    positionSeconds: 65,
-                    activitySessionId: 'synthetic-local-session',
-                },
-            ]);
-            await entered;
-            const clearing = runtime.invoke(f.raw, 'clearPlaybackPosition', [
+    it('retries a failed local clear after restart', async () => {
+        const f = fixture();
+        const { runtime } = f.makeRuntime();
+        await runtime.setEnabled(false);
+        jest.spyOn(f.raw, 'clearPlaybackPosition').mockRejectedValueOnce(
+            new Error('Synthetic clear failure')
+        );
+        await expect(
+            runtime.invoke(f.raw, 'clearPlaybackPosition', [
                 f.sourceId,
                 42,
                 'vod',
-            ]);
-            for (let i = 0; i < 30; i++) await Promise.resolve();
-            release();
-            await Promise.all([writing, clearing]);
-            await runtime.setEnabled(false);
-            expect(runtime.enabled()).toBe(false);
-            expect(f.rows()).toEqual([]);
-            expect(f.request).not.toHaveBeenCalled();
-        }
-    );
+            ])
+        ).rejects.toThrow('Synthetic clear failure');
+        expect(
+            await runtime.invoke(f.raw, 'getPlaybackPosition', [
+                f.sourceId,
+                42,
+                'vod',
+            ])
+        ).toBeNull();
+        expect(f.rows()).toHaveLength(1);
+        jest.clearAllTimers();
+        f.recover();
+        const reopened = f.makeRuntime().runtime;
+        await reopened.start();
+        expect(reopened.enabled()).toBe(false);
+        expect(f.rows()).toEqual([]);
+        expect(f.request).not.toHaveBeenCalled();
+    });
+
+    it('orders a clear after an older pending local save', async () => {
+        const f = fixture();
+        const { runtime } = f.makeRuntime();
+        await runtime.setEnabled(false);
+        f.recover();
+        let release!: () => void;
+        let started!: () => void;
+        const held = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        const entered = new Promise<void>((resolve) => {
+            started = resolve;
+        });
+        const save = f.save.getMockImplementation()!;
+        f.save.mockImplementationOnce(async (...args) => {
+            started();
+            await held;
+            await save(...args);
+        });
+        const writing = runtime.invoke(f.raw, 'savePlaybackPosition', [
+            f.sourceId,
+            {
+                ...f.position,
+                positionSeconds: 65,
+                activitySessionId: 'synthetic-local-session',
+            },
+        ]);
+        await entered;
+        const clearing = runtime.invoke(f.raw, 'clearPlaybackPosition', [
+            f.sourceId,
+            42,
+            'vod',
+        ]);
+        for (let i = 0; i < 30; i++) await Promise.resolve();
+        release();
+        await Promise.all([writing, clearing]);
+        await runtime.setEnabled(false);
+        expect(runtime.enabled()).toBe(false);
+        expect(f.rows()).toEqual([]);
+        expect(f.request).not.toHaveBeenCalled();
+    });
 
     it('waits for in-flight local writes before completing opt-out', async () => {
-        const f = fixture('native');
+        const f = fixture();
         const { runtime } = f.makeRuntime();
         await runtime.setEnabled(false);
         f.recover();
@@ -758,7 +740,7 @@ describe('retryable activity disable transition', () => {
         expect(f.rows()[0].positionSeconds).toBe(65);
     });
     it('retries final consent persistence without hiding the shared projection', async () => {
-        const f = fixture('native');
+        const f = fixture();
         f.recover();
         const original = Storage.prototype.setItem;
         let blocked = true;
@@ -788,7 +770,7 @@ describe('retryable activity disable transition', () => {
         expect(f.request).not.toHaveBeenCalled();
     });
     it('pauses in memory if even the consent write fails and retries when storage recovers', async () => {
-        const f = fixture('native');
+        const f = fixture();
         f.recover();
         const original = Storage.prototype.setItem;
         let blocked = true;
@@ -814,7 +796,7 @@ describe('retryable activity disable transition', () => {
         expect(f.request).not.toHaveBeenCalled();
     });
     it('keeps actions during a paused transition local and preserves them on retry', async () => {
-        const f = fixture('browser');
+        const f = fixture();
         const { runtime } = f.makeRuntime();
         await runtime.setEnabled(false);
         f.recover();

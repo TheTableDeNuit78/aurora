@@ -1,23 +1,22 @@
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
-import {
-    sameXtreamLiveOwner,
-    type XtreamLiveOwner,
-} from './xtream-external-live-sessions.service';
 import type { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
-import { XtreamGuideExternalPlayback } from './xtream-guide-external-playback.service';
 import {
     sameXtreamChannelCopy,
     type XtreamLiveChannelItem,
 } from './xtream-live-channel-navigation.service';
+import {
+    captureXtreamLiveOwner,
+    sameXtreamLiveOwner,
+    type XtreamLiveOwner,
+} from './xtream-live-owner';
 
 type TuneRequest = { generation: number; owner?: XtreamLiveOwner };
 
 interface GuideTuneView {
-    usesInlinePlayer(): boolean;
     playingLiveChannel(): XtreamLiveChannelItem | null;
     selectInlineCopy(item: XtreamLiveChannelItem): void;
-    clearPreview(): void;
     confirmInline(onConfirmed?: () => void): void;
     tune(
         item: XtreamLiveChannelItem,
@@ -34,61 +33,28 @@ interface GuideTuneView {
 /** Retires work when another tune, Stop or a playlist change supersedes it. */
 @Injectable()
 export class XtreamTuneRequests {
-    private readonly external = inject(XtreamGuideExternalPlayback);
+    private readonly store = inject(XtreamStore);
+    /** The account Direct plays from: a request made for another is stale. */
+    readonly owner = computed(() =>
+        captureXtreamLiveOwner(this.store.currentPlaylist())
+    );
     private generation = 0;
     private inlineConfirmation?: () => void;
 
     bindGuide(source: XtreamEpgGuideSourceService, view: GuideTuneView): void {
         source.bind(
-            (item, channels, retry, onConfirmed) => {
-                const inline = view.usesInlinePlayer();
+            (item, channels, onConfirmed) => {
                 const playing = view.playingLiveChannel();
-                const alreadyLive =
-                    playing?.xtream_id === item.xtream_id &&
-                    (inline || !this.external.isStopping());
-                const cancelled =
-                    !inline &&
-                    alreadyLive &&
-                    this.external.cancelPendingSwitch(item);
-                if (
-                    !inline &&
-                    !retry &&
-                    this.external.replacePendingCopy(
-                        item,
-                        channels,
-                        onConfirmed
-                    )
-                )
-                    return;
-                const tune = () => view.tune(item, channels, onConfirmed);
-                if (!alreadyLive || (retry && !cancelled)) return tune();
-
+                if (playing?.xtream_id !== item.xtream_id)
+                    return view.tune(item, channels, onConfirmed);
+                // The channel already plays in Direct's player: its other
+                // copy (another group, another guide id) only takes the panel.
                 this.invalidate();
-                if (!sameXtreamChannelCopy(playing, item)) {
-                    if (inline) view.selectInlineCopy(item);
-                    else this.external.replaceConfirmedCopy(item);
-                }
-                if (inline) return view.confirmInline(onConfirmed);
-                if (onConfirmed) {
-                    view.clearPreview();
-                    this.external.restoreConfirmedPanel(true);
-                }
-                if (cancelled)
-                    this.afterCancellation(
-                        cancelled,
-                        item.xtream_id,
-                        tune,
-                        onConfirmed,
-                        retry
-                    );
-                else onConfirmed?.();
+                if (!sameXtreamChannelCopy(playing, item))
+                    view.selectInlineCopy(item);
+                view.confirmInline(onConfirmed);
             },
-            () =>
-                !view.usesInlinePlayer() &&
-                this.external.canRetryUnverifiedStream(),
-            (watchLive) =>
-                watchLive ||
-                (!view.usesInlinePlayer() && this.external.isStopping()),
+            (watchLive) => watchLive === true,
             view.playArchive
         );
     }
@@ -106,13 +72,8 @@ export class XtreamTuneRequests {
     isCurrent(request: TuneRequest): boolean {
         return (
             request.generation === this.generation &&
-            sameXtreamLiveOwner(request.owner, this.external.owner())
+            sameXtreamLiveOwner(request.owner, this.owner())
         );
-    }
-
-    dispatchGuard(): () => boolean {
-        const request = this.current();
-        return () => this.isCurrent(request);
     }
 
     confirmInlineWhenReady(
@@ -129,29 +90,7 @@ export class XtreamTuneRequests {
         callback?.();
     }
 
-    afterCancellation(
-        cancelled: Promise<void>,
-        channelId: number,
-        retune: () => void,
-        onConfirmed?: () => void,
-        retryUnverified = false
-    ): void {
-        const request = this.current();
-        void cancelled.then(() => {
-            if (!this.isCurrent(request)) return;
-            const playing = this.external.confirmed();
-            if (
-                playing?.item.xtream_id === channelId &&
-                !playing.archive &&
-                !this.external.isStopping() &&
-                !(retryUnverified && this.external.canRetryUnverifiedStream())
-            )
-                onConfirmed?.();
-            else retune();
-        });
-    }
-
     private current(): TuneRequest {
-        return { generation: this.generation, owner: this.external.owner() };
+        return { generation: this.generation, owner: this.owner() };
     }
 }

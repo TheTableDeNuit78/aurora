@@ -30,10 +30,13 @@ const byAccount = (items: readonly RemoteBackupItem[]) =>
         }))
         .sort((x, y) => x.account.localeCompare(y.account));
 
-const PROVIDER = providerOfAccount({
-    serverUrl: 'http://provider.test:8080',
-    username: 'hugo-user',
-}) as string;
+let PROVIDER: string;
+beforeEach(() => {
+    PROVIDER = providerOfAccount({
+        serverUrl: 'http://provider.test:8080',
+        username: 'hugo-user',
+    }) as string;
+});
 
 describe('shareCategoryPlaces (3R-FIREBASE-CATEGORIE-CACHEE-PAS-RECUE)', () => {
     it('reads a provider as the heard titles do: no scheme, no last slash, any case', () => {
@@ -181,10 +184,13 @@ const byPlace = (items: readonly RemoteBackupItem[]) =>
  * category's.
  */
 describe('shareCategoryPlaces: the order, the ties, the groups', () => {
-    const providers = new Map([
-        ['a', PROVIDER],
-        ['b', PROVIDER],
-    ]);
+    let providers: Map<string, string>;
+    beforeEach(() => {
+        providers = new Map([
+            ['a', PROVIDER],
+            ['b', PROVIDER],
+        ]);
+    });
 
     it('the newest place wins even when it is read second', () => {
         expect(

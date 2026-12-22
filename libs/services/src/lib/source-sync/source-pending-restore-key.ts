@@ -14,7 +14,6 @@ export function sourcePendingRestoreStorageKey(playlistId: string): string {
         if (
             localStorage.getItem(scoped) === null &&
             connection &&
-            !window.electron?.sourceSyncConnection &&
             wasLegacySourceClient(connection.instanceId)
         ) {
             const legacy = localStorage.getItem(original);

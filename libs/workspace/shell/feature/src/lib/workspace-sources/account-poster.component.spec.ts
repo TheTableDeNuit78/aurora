@@ -319,6 +319,20 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
         }
     });
 
+    it('promises no warning for a Stalker portal: the home page never asks it', () => {
+        const portal = {
+            _id: 'open',
+            title: 'Portail',
+            portalUrl: 'http://portal.example.test',
+            macAddress: '00:1A:79:00:00:01',
+        } as PlaylistMeta;
+        const { element } = render({ account: portal });
+        expect(element.querySelector('.timeline__mark')).toBeNull();
+        expect(
+            [...element.querySelectorAll('.timeline__labels span')].map(read)
+        ).toEqual(['Aujourd’hui', '1er février 2027']);
+    });
+
     it('says a server that does not answer, and waits while the account is held', () => {
         const { element } = render({
             account: DOWN,
@@ -493,6 +507,7 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
             [
                 ...render({
                     account: OPEN,
+                    canPrepare: true,
                     catalogue,
                 }).element.querySelectorAll('.box')[2].children,
             ].map(read);

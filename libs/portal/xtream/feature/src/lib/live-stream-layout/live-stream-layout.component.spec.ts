@@ -15,7 +15,6 @@ import {
     LIVE_EPG_PANEL_STATE_STORAGE_KEY,
     liveSidebarStateStorageKey,
     LiveLayoutSidebarStateService,
-    PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
@@ -28,20 +27,15 @@ import {
     EpgListViewComponent,
     EpgTimelineComponent,
 } from '@iptvnator/ui/epg';
+import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
+import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
 import {
-    type PlaybackFallbackRequest,
-    WebPlayerViewComponent,
-} from '@iptvnator/ui/playback';
-import {
-    EpgItem,
-    EpgProgram,
-    ResolvedPortalPlayback,
-} from '@iptvnator/shared/interfaces';
-import { GridListComponent } from '@iptvnator/portal/shared/ui';
+    GridListComponent,
+    LivePageHeaderComponent,
+} from '@iptvnator/portal/shared/ui';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
-import { LivePageHeaderComponent } from './live-page-header.component';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { liveHistoryTestCases } from './live-stream-layout-history.spec-data';
@@ -101,7 +95,6 @@ describe('LiveStreamLayoutComponent', () => {
             sampleChannel,
         ]),
         constructStreamUrl: jest.fn(() => 'https://example.com/live.ts'),
-        openPlayer: jest.fn(),
         addRecentItem: jest.fn(),
         setSelectedItem: jest.fn(),
         setSelectedCategory: jest.fn(),
@@ -109,8 +102,6 @@ describe('LiveStreamLayoutComponent', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
-        // C336 a: the ⚠ Direct shows, for its switch to hide.
-        setMutedLiveShown: jest.fn<void, [string, ReadonlySet<number>]>(),
     };
 
     let routerEvents: Subject<unknown>;
@@ -124,12 +115,7 @@ describe('LiveStreamLayoutComponent', () => {
             .fn()
             .mockResolvedValue('https://example.com/timeshift.ts'),
     };
-    const portalPlayer = {
-        isEmbeddedPlayer: jest.fn().mockReturnValue(true),
-        openExternalPlayback: jest.fn(),
-    };
     const settingsStore = {
-        openStreamOnDoubleClick: signal(false),
         // Reset in beforeEach: the store is module-scoped, so a test failure
         // before an in-test restore must not leak 'list' into siblings.
         resolvedEpgViewMode: signal<'timeline' | 'list'>('timeline'),
@@ -146,19 +132,13 @@ describe('LiveStreamLayoutComponent', () => {
         localStorage.removeItem(LIVE_CHANNEL_SORT_STORAGE_KEY);
         localStorage.removeItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY);
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
-        settingsStore.openStreamOnDoubleClick.set(false);
         xtreamStore.liveRootContent.mockReturnValue([]);
 
-        window.electron = {
-            updateRemoteControlStatus: jest.fn(),
-            onChannelChange: jest.fn(() => jest.fn()),
-            onRemoteControlCommand: jest.fn(() => jest.fn()),
-        } as unknown as typeof window.electron;
+        window.electron = {} as unknown as typeof window.electron;
 
         routerEvents = new Subject();
         router = { events: routerEvents, navigate: jest.fn() };
         xtreamStore.constructStreamUrl.mockClear();
-        xtreamStore.openPlayer.mockClear();
         xtreamStore.addRecentItem.mockClear();
         xtreamStore.setSelectedItem.mockClear();
         xtreamStore.setSelectedCategory.mockClear();
@@ -171,9 +151,6 @@ describe('LiveStreamLayoutComponent', () => {
         hasMoreContent.set(false);
         favoritesService.getFavorites.mockClear();
         xtreamUrlService.resolveCatchupUrl.mockClear();
-        portalPlayer.isEmbeddedPlayer.mockReset();
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
-        portalPlayer.openExternalPlayback.mockClear();
 
         epgItems.set([]);
         currentEpgItem.set(null);
@@ -251,17 +228,9 @@ describe('LiveStreamLayoutComponent', () => {
                         get isElectron() {
                             return Boolean(window.electron);
                         },
-                        get supportsRemoteControl() {
-                            return Boolean(
-                                window.electron?.updateRemoteControlStatus &&
-                                window.electron.onChannelChange &&
-                                window.electron.onRemoteControlCommand
-                            );
-                        },
                     },
                 },
                 { provide: SettingsStore, useValue: settingsStore },
-                { provide: PORTAL_PLAYER, useValue: portalPlayer },
             ],
         })
             .overrideComponent(LiveStreamLayoutComponent, {
@@ -363,7 +332,7 @@ describe('LiveStreamLayoutComponent', () => {
         settingsStore.resolvedEpgViewMode.set('timeline'); // restore for sibling tests
     });
 
-    liveHistoryTestCases(() => ({ component, xtreamStore, portalPlayer }));
+    liveHistoryTestCases(() => ({ component, xtreamStore }));
 
     it('renders the provider EPG panel in browser/PWA playback', () => {
         fixture.destroy();
@@ -375,7 +344,6 @@ describe('LiveStreamLayoutComponent', () => {
         component.playLive(sampleChannel);
         fixture.detectChanges();
 
-        expect(component.isElectron).toBe(false);
         expect(
             fixture.nativeElement.querySelector('app-web-player-view')
         ).not.toBeNull();
@@ -428,9 +396,12 @@ describe('LiveStreamLayoutComponent', () => {
         );
     });
 
-    it('keeps the EPG timeline expanded for external playback', () => {
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
+    it('keeps the saved collapsed panel, the guide inline (3R-LECTEURS-P18F-2-3)', () => {
+        fixture.destroy();
+        localStorage.setItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY, 'collapsed');
 
+        fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+        component = fixture.componentInstance;
         component.playLive(sampleChannel);
         fixture.detectChanges();
 
@@ -438,12 +409,10 @@ describe('LiveStreamLayoutComponent', () => {
             By.directive(StubEpgTimelineComponent)
         );
         expect(timeline).not.toBeNull();
-        expect(timeline.componentInstance.collapsed()).toBe(false);
-        expect(
-            fixture.nativeElement
-                .querySelector('.epg')
-                .classList.contains('epg-collapsed')
-        ).toBe(false);
+        expect(timeline.componentInstance.collapsed()).toBe(true);
+        const epg = fixture.nativeElement.querySelector('.epg') as HTMLElement;
+        expect(epg.classList.contains('epg-collapsed')).toBe(true);
+        expect(epg.classList.contains('epg--inline')).toBe(true);
     });
 
     it('shows the channel loading skeleton surface while live content loads without a selected category', () => {
@@ -532,7 +501,6 @@ describe('LiveStreamLayoutComponent', () => {
     // `live-stream-layout.tile-epg.spec.ts` (this file is at its line cap).
 
     it('keeps the host-owned live key across URL replacement and changes it with the channel', () => {
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(true);
         currentPlaylist.set({ ...playlist, id: 'playlist|one' });
         const first = { ...sampleChannel, xtream_id: 101 };
         component.playLive(first);
@@ -558,27 +526,6 @@ describe('LiveStreamLayoutComponent', () => {
         component.playLive({ ...first, xtream_id: 102 });
         fixture.detectChanges();
         expect(webPlayer.playbackSessionKey()).not.toBe(expected);
-    });
-
-    it('forwards the exact resolved live playback to external fallback', () => {
-        const playback: ResolvedPortalPlayback = {
-            streamUrl: 'https://example.com/fallback.m3u8',
-            title: 'Channel 101',
-            isLive: true,
-            headers: { Authorization: 'Bearer token' },
-        };
-        // Partial double: the diagnostic that triggered the fallback is not
-        // needed to verify that the playback and player are forwarded as-is.
-        component.handleExternalFallbackRequest({
-            player: 'mpv',
-            playback,
-            trackLaunch: jest.fn(),
-        } as unknown as PlaybackFallbackRequest);
-
-        const [forwardedPlayback, forwardedPlayer] =
-            portalPlayer.openExternalPlayback.mock.calls[0];
-        expect(forwardedPlayback).toBe(playback);
-        expect(forwardedPlayer).toBe('mpv');
     });
 
     it('delegates live root loadMore to the store window', () => {
@@ -714,47 +661,17 @@ describe('LiveStreamLayoutComponent', () => {
         ]);
         currentEpgItem.set(epgItems()[1]);
 
+        component.playLive(sampleChannel);
         fixture.detectChanges();
 
-        expect(window.electron?.updateRemoteControlStatus).toHaveBeenCalledWith(
-            expect.objectContaining({
-                epgTitle: 'Current Show',
-            })
-        );
+        const summary = fixture.nativeElement.querySelector(
+            '.live-epg-panel-summary'
+        ).textContent;
+        expect(summary).toContain('Current Show');
+        expect(summary).not.toContain('Past Show');
     });
 
-    it('does not publish remote-control status when the bridge is incomplete', () => {
-        fixture.destroy();
-        const updateRemoteControlStatus = jest.fn();
-        window.electron = {
-            updateRemoteControlStatus,
-        } as unknown as typeof window.electron;
-
-        fixture = TestBed.createComponent(LiveStreamLayoutComponent);
-        component = fixture.componentInstance;
-        fixture.detectChanges();
-
-        expect(updateRemoteControlStatus).not.toHaveBeenCalled();
-    });
-
-    it('publishes a remote status reset when the live view is destroyed', () => {
-        const updateRemoteControlStatus = window.electron
-            ?.updateRemoteControlStatus as jest.Mock;
-        fixture.detectChanges();
-        updateRemoteControlStatus.mockClear();
-
-        fixture.destroy();
-
-        expect(updateRemoteControlStatus).toHaveBeenCalledWith({
-            portal: 'unknown',
-            isLiveView: false,
-            supportsVolume: false,
-        });
-    });
-
-    it('resolves a catchup url for archived program activation', async () => {
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
-
+    it('resolves a catchup url for archived program activation, and plays it in the app', async () => {
         await component.onProgramActivated({
             type: 'timeshift',
             program: {
@@ -782,16 +699,14 @@ describe('LiveStreamLayoutComponent', () => {
             1775300400,
             undefined
         );
-        expect(xtreamStore.openPlayer.mock.lastCall?.slice(0, 3)).toEqual([
-            'https://example.com/timeshift.ts',
-            'Channel 101 - Archived Show',
-            'channel-101.png',
-        ]);
         expect(component.activePlayback()).toEqual(
             expect.objectContaining({
                 streamUrl: 'https://example.com/timeshift.ts',
                 isLive: false,
             })
+        );
+        expect(component.activeStreamUrl()).toBe(
+            'https://example.com/timeshift.ts'
         );
     });
 
@@ -833,7 +748,6 @@ describe('LiveStreamLayoutComponent', () => {
 
     it('copies the programme URL without changing playback or channel selection', async () => {
         const before = component.activePlayback();
-        xtreamStore.openPlayer.mockClear();
         xtreamStore.setSelectedItem.mockClear();
         await component.onProgramActivated({
             type: 'copy-catchup-url',
@@ -856,7 +770,6 @@ describe('LiveStreamLayoutComponent', () => {
             undefined
         );
         expect(component.activePlayback()).toBe(before);
-        expect(xtreamStore.openPlayer).not.toHaveBeenCalled();
         expect(xtreamStore.setSelectedItem).not.toHaveBeenCalled();
     });
 
@@ -986,38 +899,6 @@ describe('LiveStreamLayoutComponent', () => {
         expect(timeline.componentInstance.isLivePlayback()).toBe(true);
     });
 
-    it('publishes the active archive program in remote-control status', async () => {
-        const archivedProgram = buildArchivedProgram();
-        currentEpgItem.set(
-            buildEpgItem(
-                'current',
-                'Current Show',
-                '2026-04-05T11:30:00.000Z',
-                '2026-04-05T12:30:00.000Z'
-            )
-        );
-        const updateRemoteControlStatus = window.electron
-            ?.updateRemoteControlStatus as jest.Mock;
-
-        component.playLive(sampleChannel);
-        fixture.detectChanges();
-        updateRemoteControlStatus.mockClear();
-
-        await component.onProgramActivated({
-            type: 'timeshift',
-            program: archivedProgram,
-        });
-        fixture.detectChanges();
-
-        expect(updateRemoteControlStatus).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                epgTitle: 'Archived Show',
-                epgStart: '2026-04-04T10:00:00.000Z',
-                epgEnd: '2026-04-04T11:00:00.000Z',
-            })
-        );
-    });
-
     it('passes the active catchup program to the EPG list until live playback resumes', async () => {
         const archivedProgram = buildArchivedProgram();
         epgItems.set([
@@ -1053,7 +934,7 @@ describe('LiveStreamLayoutComponent', () => {
 
     // C64 A (Hugo, 18 Nov 2026 at 12:55): one sort for Direct's grid and its
     // list — the one kept from last time, from the grid's first frame.
-    it('keeps remote order after browsing another category and changing sort', () => {
+    it('keeps the zap order after browsing another category and changing sort', () => {
         const first = { ...sampleChannel, category_id: '1', name: 'Zulu' };
         const next = { ...first, xtream_id: 102, name: 'Alpha' };
         liveStreams.set([first, next]);
@@ -1067,20 +948,18 @@ describe('LiveStreamLayoutComponent', () => {
         selectedCategoryId.set(2);
         xtreamStore.selectItemsFromSelectedCategory.mockReturnValue([]);
         component.setLiveChannelSortMode('name-desc');
-        component['handleRemoteChannelChange']('down');
+        expect(component.zapChannel('next')).toBe(true);
         expect(xtreamStore.constructStreamUrl).toHaveBeenLastCalledWith(next);
         expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalled();
     });
 
-    it('starts external playback from remote channel navigation when double-click opening is enabled', () => {
+    it('plays the next channel in the app from the keyboard’s « suivant » (3R-LECTEURS-P18F-2-3)', () => {
         const firstChannel = { ...sampleChannel, category_id: '1' };
         const nextChannel = {
             ...firstChannel,
             xtream_id: 102,
             name: 'Channel 102',
         };
-        settingsStore.openStreamOnDoubleClick.set(true);
-        portalPlayer.isEmbeddedPlayer.mockReturnValue(false);
         selectedItem.set(firstChannel);
         xtreamStore.selectItemsFromSelectedCategory.mockReturnValue([
             firstChannel,
@@ -1089,18 +968,17 @@ describe('LiveStreamLayoutComponent', () => {
 
         liveStreams.set([firstChannel, nextChannel]);
         component.playLive(firstChannel);
-        xtreamStore.openPlayer.mockClear();
-        (
-            component as unknown as {
-                handleRemoteChannelChange(direction: 'up' | 'down'): void;
-            }
-        ).handleRemoteChannelChange('down');
+        expect(component.zapChannel('next')).toBe(true);
 
-        expect(xtreamStore.openPlayer.mock.lastCall?.slice(0, 3)).toEqual([
-            'https://example.com/live.ts',
-            'Channel 102',
-            'channel-101.png',
-        ]);
+        expect(xtreamStore.constructStreamUrl).toHaveBeenLastCalledWith(
+            nextChannel
+        );
+        expect(component.activePlayback()).toEqual(
+            expect.objectContaining({
+                streamUrl: 'https://example.com/live.ts',
+                title: 'Channel 102',
+            })
+        );
     });
 
     it('shows an archive-unavailable notice when past programs exist but archive playback is unavailable', () => {

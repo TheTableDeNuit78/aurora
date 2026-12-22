@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
     SHEET_BAR_BAND,
     SHEET_UNDER_BAR_MEDIA,
@@ -14,10 +16,14 @@ function stubWindow(wide: boolean) {
     const query = {
         matches: wide,
         media: '',
-        addEventListener: (_: string, listener: () => void) =>
-            listeners.add(listener),
-        removeEventListener: (_: string, listener: () => void) =>
-            listeners.delete(listener),
+        // Only `change` is the query's own event: any other name would
+        // never be heard, nor taken back.
+        addEventListener: (type: string, listener: () => void) => {
+            if (type === 'change') listeners.add(listener);
+        },
+        removeEventListener: (type: string, listener: () => void) => {
+            if (type === 'change') listeners.delete(listener);
+        },
     };
     const observers: {
         callback: IntersectionObserverCallback;
@@ -98,6 +104,23 @@ function stubWindow(wide: boolean) {
     };
 }
 
+// 3R-TEL-ENTETE-2-F5: the phone's half of the query is the shell's own
+// (`TOUCH_PHONE_MEDIA`), which this library cannot import (Nx boundaries).
+describe('SHEET_UNDER_BAR_MEDIA', () => {
+    it('ends with the shell’s TOUCH_PHONE_MEDIA, word for word', () => {
+        const shell = readFileSync(
+            resolve(
+                process.cwd(),
+                'libs/workspace/shell/util/src/lib/touch-phone.ts'
+            ),
+            'utf8'
+        );
+        const phone = /TOUCH_PHONE_MEDIA =\s*'([^']+)'/.exec(shell)?.[1];
+        expect(phone).toBeTruthy();
+        expect(SHEET_UNDER_BAR_MEDIA).toBe(`(min-width: 641px), ${phone}`);
+    });
+});
+
 describe('SheetUnderBarService (C263 a)', () => {
     let service: SheetUnderBarService;
     let win: ReturnType<typeof stubWindow> | null = null;
@@ -121,7 +144,10 @@ describe('SheetUnderBarService (C263 a)', () => {
         const stop = service.watch({}, mark);
 
         expect(win.asked).toEqual([SHEET_UNDER_BAR_MEDIA]);
-        expect(SHEET_UNDER_BAR_MEDIA).toBe('(min-width: 641px)');
+        // A wide window, or a phone held upright (3R-TEL-ENTETE-2-F5).
+        expect(SHEET_UNDER_BAR_MEDIA).toBe(
+            '(min-width: 641px), (hover: none) and (pointer: coarse) and (max-width: 699px)'
+        );
         // The bar's own band, not the home page's 144px: the mark is the top
         // of the text, which must never run under a transparent bar.
         expect(SHEET_BAR_BAND).toBe(90);
@@ -147,7 +173,7 @@ describe('SheetUnderBarService (C263 a)', () => {
         expect(win.listeners.size).toBe(0);
     });
 
-    it('stays below the bar on a phone, and follows the window when it widens or narrows', () => {
+    it('stays below the bar where the query fails (a narrow window with a mouse), and follows the window when it widens or narrows', () => {
         win = stubWindow(false);
         const stop = service.watch({}, document.createElement('div'));
         win.imageLeft(true);

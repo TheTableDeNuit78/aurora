@@ -99,8 +99,14 @@ describe('TmdbMatchDialogComponent', () => {
                 MODE_MANUAL: 'Choose in TMDB',
                 MODE_PROVIDER: 'Provider data',
                 EMPTY: 'No titles found',
+                EMPTY_HELP: 'Try the original title',
                 SEARCH_HINT: 'Enter at least two characters',
                 SEARCH_ERROR: 'Search unavailable',
+                SAVE_ERROR: 'Not saved',
+                AUTO_HELP: 'Aurora finds it',
+                PROVIDER_HELP: 'As the provider sends it',
+                CHOOSE: 'Choose',
+                CHOSEN: 'Chosen',
                 RETRY: 'Retry',
                 CANCEL: 'Cancel',
                 SAVE: 'Save',
@@ -157,6 +163,67 @@ describe('TmdbMatchDialogComponent', () => {
             title: result.name,
         });
         expect(close).toHaveBeenCalledWith(true);
+    });
+
+    it('offers « Choose » on every title, « Chosen » on the one taken', async () => {
+        search.mockResolvedValue([result, { id: 900002, name: 'Other' }]);
+        const view = await create();
+        const marks = () =>
+            Array.from(
+                view.nativeElement.querySelectorAll(
+                    '.match-choose'
+                ) as NodeListOf<HTMLElement>
+            );
+        const words = () => marks().map((mark) => mark.textContent?.trim());
+        expect(words()).toEqual(['Choose', 'Choose']);
+        marks()[1].click();
+        view.detectChanges();
+        expect(words()).toEqual(['Choose', 'Chosen']);
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    it('says in a sentence what « Automatic » and the provider’s data do', async () => {
+        const view = await create();
+        const said = () =>
+            view.nativeElement.querySelector('.match-panel').textContent.trim();
+        view.componentInstance.setMode('auto');
+        view.detectChanges();
+        expect(said()).toBe('Aurora finds it');
+        view.componentInstance.setMode('provider');
+        view.detectChanges();
+        expect(said()).toBe('As the provider sends it');
+    });
+
+    it('asks for two letters without saying what to do about no result', async () => {
+        const view = await create();
+        view.componentInstance.setQuery('a');
+        view.detectChanges();
+        expect(
+            view.nativeElement.querySelector('.match-empty').textContent.trim()
+        ).toBe('Enter at least two characters');
+    });
+
+    it('says a failed search where the titles go, a failed save under them', async () => {
+        enabled = false;
+        const view = await create();
+        const alert = () => {
+            const said = view.nativeElement.querySelectorAll('[role="alert"]');
+            expect(said).toHaveLength(1);
+            return said[0] as HTMLElement;
+        };
+        expect(alert().closest('.match-results')).not.toBeNull();
+
+        enabled = true;
+        await view.componentInstance.search();
+        view.componentInstance.select(result);
+        save.mockRejectedValueOnce(new Error('full'));
+        await view.componentInstance.save();
+        view.detectChanges();
+        expect(alert().textContent).toContain('Not saved');
+        expect(alert().closest('.match-panel')).toBeNull();
+        expect(
+            view.nativeElement.querySelectorAll('.match-result')
+        ).toHaveLength(1);
     });
 
     // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche

@@ -258,14 +258,6 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
         this.positions.applyPosition(position);
     }
 
-    async createLinkToPlayVod(
-        cmd?: string,
-        title?: string,
-        thumbnail?: string
-    ): Promise<void> {
-        await this.stalkerStore.createLinkToPlayVod(cmd, title, thumbnail);
-    }
-
     addToFavorites(item: Record<string, unknown>, onDone?: () => void): void {
         this.stalkerStore.addToFavorites(item, onDone);
     }

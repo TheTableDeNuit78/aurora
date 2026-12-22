@@ -248,8 +248,15 @@ describe('« Marquer comme vu » in an episode’s « ⋯ »', () => {
         fixture.componentInstance.played.subscribe(played);
 
         expect(menuItem()?.textContent).toContain('XTREAM.MARK_WATCHED');
+        const more = fixture.nativeElement.querySelector(
+            '[data-testid="episode-more-button"]'
+        ) as HTMLButtonElement;
+        expect(more.getAttribute('aria-expanded')).toBe('true');
         menuItem()?.click();
+        fixture.detectChanges();
 
+        // Chosen, the menu closes.
+        expect(more.getAttribute('aria-expanded')).not.toBe('true');
         expect(toggled).toHaveBeenCalledTimes(1);
         expect(played).not.toHaveBeenCalled();
     });
@@ -296,6 +303,23 @@ describe('the phone’s sheet of an episode’s row', () => {
         expect(phoneCss).toContain('width: 128px; height: 72px;');
         expect(phoneCss).toContain('-webkit-line-clamp: 2;');
         expect(phoneCss).toMatch(/content: "·";/);
+    });
+
+    // 3R-TEL-FICHE-SERIE-F5: the mock-up's `.episode-titre` 650, its
+    // `.episode-boutons` 4 px apart without a surface, the plot 8 px under.
+    it('weighs the title 650, draws « ⋯ » as a line without a surface, the plot 8 px under', () => {
+        expect(phoneCss).toMatch(
+            /\.episode-item__title \{ grid-area: title; align-self: end; color: #f1f1f5; font-size: 15px; font-weight: 650;/
+        );
+        expect(phoneCss).toMatch(
+            /\.episode-item__actions \{ grid-area: actions; gap: 4px;/
+        );
+        expect(phoneCss).toMatch(
+            /\.episode-item__action \{ width: 40px; height: 40px; padding: 0; border: 1px solid #2a2a36; border-radius: 50%; background: none;/
+        );
+        expect(phoneCss).toMatch(
+            /\.episode-item__description \{ display: -webkit-box; grid-area: desc; margin-top: 8px;/
+        );
     });
 
     it('leaves bare rows and the PC’s sheet as they were', () => {

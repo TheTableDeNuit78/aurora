@@ -35,10 +35,12 @@ class FakeStorage implements Storage {
 }
 
 /** A root store with the feature, as `XtreamStore` has it. */
-const RootStore = signalStore(
-    { providedIn: 'root' },
-    withRetiredHideWatchedKeys()
-);
+const createRootStore = () =>
+    signalStore({ providedIn: 'root' }, withRetiredHideWatchedKeys());
+let RootStore: ReturnType<typeof createRootStore>;
+beforeEach(() => {
+    RootStore = createRootStore();
+});
 
 describe('forgetHideWatchedChoices', () => {
     it('names the two keys « Masquer les vus » kept', () => {

@@ -85,9 +85,22 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         // then C125 took out the recording dot and the stop square
         // (fiber_manual_record, stop), whose drawings other names keep;
         // then devices, the phone's « Connexion au PC » (a PC and a phone,
-        // lucide MonitorSmartphone).
-        expect(AURORA_ICON_NAMES).toHaveLength(204);
-        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(167);
+        // lucide MonitorSmartphone); then C531 took out IPTVnator's two
+        // account dialogs and the 3 names only they drew (router, timer,
+        // signal_wifi_connected_no_internet_4), with the router and timer
+        // drawings (wifi_off keeps wifi-off); then lock and its drawing, which
+        // only the bar's server round drew, gone with the server mode; then
+        // keyboard and laptop_mac, with their drawings, which only the
+        // keyboard list and its « ⋯ » entry drew
+        // (3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4); then filter_alt_off and
+        // layers, which only IPTVnator's Sources filters drew, with the
+        // first one's drawing (queue keeps layers'); then hourglass_top and
+        // its drawing, which only the channels not checked yet wore
+        // (3R-ENLEVER-NE-REPONDENT-PAS-F4); then link_off, push_pin and
+        // radio_button_unchecked, with their drawings, which only
+        // IPTVnator's TMDB match dialog and sources list drew.
+        expect(AURORA_ICON_NAMES).toHaveLength(192);
+        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(157);
         expect(MATERIAL_TO_LUCIDE['autorenew']).toBe(
             MATERIAL_TO_LUCIDE['refresh']
         );
@@ -110,7 +123,7 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         // icons.tsx:81-82 of the former Aurora: movies → clapperboard,
         // series → videotape. IPTVnator draws a series with video_library
         // (the hero's « Voir les épisodes », the rails, the loading screen,
-        // the command palette, the downloads, the empty seasons).
+        // the downloads, the empty seasons).
         expect(MATERIAL_TO_LUCIDE['movie']).toBe('clapperboard');
         expect(MATERIAL_TO_LUCIDE['video_library']).toBe('videotape');
         // The cassette: its frame, the band at the top, two reels and the
@@ -163,8 +176,7 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
                 false,
             ]);
         }
-        // The drawings stay for the names that still use them.
-        expect(MATERIAL_TO_LUCIDE['radio_button_unchecked']).toBe('circle');
+        // The square's drawing stays for the name that still uses it.
         expect(MATERIAL_TO_LUCIDE['check_box_outline_blank']).toBe('square');
     });
 
@@ -349,7 +361,7 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
             expect(() => assertNoRefusedIcons()).not.toThrow();
         });
 
-        it('keeps the registry for a spec that resets the TestBed itself', () => {
+        it('keeps the registry for a spec that resets the TestBed itself, and still catches an unknown name', () => {
             TestBed.resetTestingModule();
             const fixture = TestBed.createComponent(TwoIconsHost);
             fixture.detectChanges();
@@ -357,12 +369,8 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
             const root = fixture.nativeElement as HTMLElement;
             expect(root.querySelectorAll('mat-icon svg')).toHaveLength(2);
             expect(takeRefusedIconNames()).toEqual([]);
-        });
 
-        it('still catches an unknown name after such a reset', () => {
-            TestBed.resetTestingModule();
             TestBed.createComponent(UnknownIconHost).detectChanges();
-
             expect(takeRefusedIconNames()).toEqual(['not_an_icon']);
         });
 

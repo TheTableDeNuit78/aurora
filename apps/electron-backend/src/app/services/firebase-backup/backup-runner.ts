@@ -12,12 +12,14 @@
  */
 import { AccountRereads } from './backup-account-reread';
 import type { BackupReadBack } from './backup-account-reread';
+import { BackupClock } from './backup-clock';
 import type { BackupConfig } from './backup-config';
 import { BackupKeyGuard } from './backup-key';
 import { BackupListening, guardedClient } from './backup-listen-runner';
 import { BackupNetwork } from './backup-network';
 import { BackupManualSends } from './backup-manual-send';
 import { needsBackupKey } from './backup-restore';
+import { BackupRestoreRetry } from './backup-restore-retry';
 import type {
     BackupClient,
     BackupRunnerDeps,
@@ -40,9 +42,6 @@ export type {
 /** How long the app's closing waits for the last send, by default. */
 export const BACKUP_FLUSH_LIMIT_MS = 5_000;
 
-const DEFAULT_RETRY_FIRST_MS = 30_000;
-const DEFAULT_RETRY_MAX_MS = 600_000;
-
 const NOT_CONFIGURED: BackupConfig = {
     settings: null,
     session: null,
@@ -64,9 +63,14 @@ export class FirebaseBackupRunner {
     private keyGuard: BackupKeyGuard | null = null;
     private deviceId = '';
     private schedule: BackupSchedule | null = null;
-    private retryTimer: unknown = null;
-    private retryPlanned = false;
-    private restoreFailures = 0;
+    /** The start's read-back again after a failure, later and later. */
+    private readonly retry = new BackupRestoreRetry({
+        run: () => void this.restoreThenSchedule(),
+        setTimer: (run, ms) => this.setTimer(run, ms),
+        clearTimer: (timer) => this.clearTimer(timer),
+        firstMs: () => this.deps.retryFirstMs,
+        maxMs: () => this.deps.retryMaxMs,
+    });
     /**
      * Each send's stop, `flushNow()`, and « Envoyer maintenant » with its
      * « Annuler » for the service (`backup-manual-send.ts`).
@@ -85,6 +89,7 @@ export class FirebaseBackupRunner {
 
     private state: BackupRunnerState = 'off';
     private lastSuccessAt: number | null = null;
+    private lastReadBackAt?: number;
     private lastError: BackupRunnerStatus['lastError'] = null;
 
     /** 3R-FIREBASE-RELIRE-COMPTE-NEUF: the accounts read back; one added, read. */
@@ -99,11 +104,24 @@ export class FirebaseBackupRunner {
         log: (message, error) => this.log(message, error),
     });
 
+    /** 3R-FIREBASE-HORLOGE (C409 B): this PC's dates read as Firebase's. */
+    private readonly clock = new BackupClock({
+        now: () => this.now(),
+        log: (message, error) => this.log(message, error),
+        // Stopped, or off (the essays that count each request): none.
+        client: () =>
+            this.stopped || !this.deps.clockFromFirebase ? null : this.client,
+        session: () => this.currentSession(),
+        onSession: (session) => this.keepSession(session),
+        deviceId: () => this.deviceId,
+    });
+
     /** 3R-FIREBASE-ECOUTE-DIRECT: another PC's changes, heard while `ready`. */
     private readonly listening = new BackupListening({
         deps: () => this.deps,
         session: () => this.currentSession(),
         keepSession: (session) => this.keepSession(session),
+        clockOffset: () => this.clock.offsetMs,
         rereads: this.rereads,
         refused: (error) =>
             this.onResult({ sent: 0, skipped: 0, left: true, error }),
@@ -147,6 +165,7 @@ export class FirebaseBackupRunner {
         return {
             state,
             lastSuccessAt: this.lastSuccessAt,
+            lastReadBackAt: this.lastReadBackAt,
             lastError: offline ? 'offline' : this.lastError,
         };
     }
@@ -173,29 +192,6 @@ export class FirebaseBackupRunner {
     }
 
     /**
-     * Hugo signed in again (the Settings page saved the new session): the
-     * engine reads its settings again and starts over where it stopped.
-     */
-    async signedIn(): Promise<void> {
-        if (this.stopped) return;
-        await this.booting;
-        if (this.stopped) return;
-        const config = this.readConfig();
-        if (config.settings === null || config.session === null) return;
-        this.session = config.session;
-        if (this.schedule !== null && this.state === 'needs-sign-in') {
-            this.lastError = null;
-            this.setState('ready');
-            await this.schedule.signedIn();
-            return;
-        }
-        if (this.schedule === null) {
-            this.booting = this.boot();
-            await this.booting;
-        }
-    }
-
-    /**
      * 3R-FIREBASE-RELIRE-COMPTE-NEUF: a catalog was saved. An account new
      * since the last read-back has the branches kept under an account read
      * now (`backup-account-reread.ts`); none: nothing is asked of Firebase.
@@ -214,7 +210,7 @@ export class FirebaseBackupRunner {
         if (this.stopped) return;
         this.stopped = true;
         this.network?.stop();
-        this.cancelRetry();
+        this.retry.cancel();
         // A send under way writes nothing more (the app closing too).
         this.sends.cancel();
         this.schedule?.stop();
@@ -262,7 +258,7 @@ export class FirebaseBackupRunner {
 
     /** The read-back first; only then the sends (never an old value over a newer one). */
     private async restoreThenSchedule(): Promise<void> {
-        this.retryPlanned = false;
+        this.retry.cancel();
         const client = this.client;
         const key = this.key;
         if (this.stopped || client === null || key === null) return;
@@ -273,16 +269,18 @@ export class FirebaseBackupRunner {
         } catch (failure) {
             this.log('the branches due could not be read on this PC', failure);
         }
+        // The clock's gap, beside the reads: waited for before applying.
+        void this.clock.measure();
         const read = await this.readBack(skipped);
         // Read back: the key tested too (3R-FIREBASE-ANCIENNE-CLE-ECRIT).
         const error = read.error ?? (await this.keyAtStart());
         if (this.stopped) return;
         if (error === null) {
-            this.restoreFailures = 0;
+            this.retry.succeeded();
             this.verify(read.places, skipped);
             this.rereads.tookAll(read.accounts);
             // One status only: « ready » (startSchedule), never a 2nd « restoring ».
-            this.lastSuccessAt = this.now();
+            this.lastSuccessAt = this.lastReadBackAt = this.now();
             this.lastError = null;
             this.offline = false;
             this.startSchedule();
@@ -301,9 +299,8 @@ export class FirebaseBackupRunner {
         }
         // No network, Firebase busy, the base busy: read back again later;
         // the marks wait in the base meanwhile.
-        this.restoreFailures++;
         this.setState('restoring');
-        this.planRestore();
+        this.retry.failed();
     }
 
     /**
@@ -335,7 +332,9 @@ export class FirebaseBackupRunner {
             localAccountIds: this.deps.localAccountIds,
             localKeys: this.deps.localKeys,
             skipKinds: skipped,
-            apply: (items) => this.deps.apply(items),
+            // 3R-FIREBASE-HORLOGE: a measure under way ends first.
+            beforeApply: () => this.clock.settled(),
+            apply: (items) => this.deps.apply(items, this.clock.offsetMs),
             stopped: () => this.stopped,
             log: (message, error) => this.log(message, error),
         });
@@ -387,6 +386,8 @@ export class FirebaseBackupRunner {
             return { sent: 0, skipped: 0, left: true, error: 'offline' };
         const turn = this.sends.begin();
         this.publish();
+        // A gap measured hours ago: measured again beside this send.
+        if (this.clock.stale()) void this.clock.measure();
         try {
             return await sendBackupMarks({
                 client,
@@ -398,6 +399,7 @@ export class FirebaseBackupRunner {
                 stopped: () => turn.stopped() || this.stopped,
                 key,
                 deviceId: this.deviceId,
+                clockOffsetMs: this.clock.offsetMs,
                 readMarks: this.deps.readMarks,
                 readItem: this.deps.readItem,
                 clearMark: this.deps.clearMark,
@@ -427,24 +429,6 @@ export class FirebaseBackupRunner {
         else this.publish();
     }
 
-    private planRestore(): void {
-        this.cancelRetry();
-        const first = this.deps.retryFirstMs ?? DEFAULT_RETRY_FIRST_MS;
-        const max = this.deps.retryMaxMs ?? DEFAULT_RETRY_MAX_MS;
-        const delay = Math.min(first * 2 ** (this.restoreFailures - 1), max);
-        this.retryPlanned = true;
-        this.retryTimer = this.setTimer(() => {
-            this.retryPlanned = false;
-            void this.restoreThenSchedule();
-        }, delay);
-    }
-
-    private cancelRetry(): void {
-        if (this.retryPlanned) this.clearTimer(this.retryTimer);
-        this.retryPlanned = false;
-        this.retryTimer = null;
-    }
-
     /**
      * 3R-FIREBASE-HORS-LIGNE-ETAT: the network seen lost or back
      * (`backup-network.ts`). Lost: the status says it now; nothing is sent
@@ -456,11 +440,10 @@ export class FirebaseBackupRunner {
         this.offline = !online;
         this.publish();
         this.listening.network(online);
-        if (!online) return;
-        if (this.retryPlanned) {
-            this.cancelRetry();
-            void this.restoreThenSchedule();
-        } else this.schedule?.retryNow();
+        if (!online || this.retry.now()) return;
+        // 3R-FIREBASE-HORLOGE: back (a PC woken up, its clock reset), measured.
+        if (this.state === 'ready') void this.clock.measure();
+        this.schedule?.retryNow();
     }
 
     private currentSession(): FirebaseSession {

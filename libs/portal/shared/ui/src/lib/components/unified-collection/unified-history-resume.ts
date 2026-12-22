@@ -138,14 +138,6 @@ export function historyRowPosition(
     );
 }
 
-/** A started row's watched share (0–100), `null` when not started or done. */
-export function historyRowProgress(
-    item: UnifiedCollectionItem,
-    index: HistoryPositionIndex | undefined
-): number | null {
-    return historyRowState(item, index)?.percent ?? null;
-}
-
 /** « il reste … », silent under 30 s and without a known duration. */
 export function historyRemainingLabel(
     position: PlaybackPositionData

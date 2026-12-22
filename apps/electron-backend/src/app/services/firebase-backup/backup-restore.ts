@@ -65,6 +65,11 @@ export interface BackupRestoreDeps {
      * request, nothing of theirs applied, no place of theirs given.
      */
     readonly skipKinds?: readonly string[];
+    /**
+     * 3R-FIREBASE-HORLOGE: waited for once all is read, before `apply` (the
+     * clock's gap measured beside the reads); it never rejects.
+     */
+    readonly beforeApply?: () => Promise<void>;
     /** `applyBackupItems` on the app's base. */
     readonly apply: (items: readonly RemoteBackupItem[]) => BackupRestoreResult;
     /** Any error that is not Firebase's, for the app's log. */
@@ -426,6 +431,7 @@ export async function restoreBackup(
 
     let applied: BackupRestoreResult;
     try {
+        await deps.beforeApply?.();
         // A category hidden under one account reaches its provider's others.
         applied = deps.apply(shareCategoryPlaces(items, providerById));
     } catch (error) {

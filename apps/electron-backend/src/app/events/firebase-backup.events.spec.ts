@@ -144,6 +144,15 @@ jest.mock('../services/firebase-backup/backup-base', () => ({
 /** The base's worker, as the main process asks it. */
 const mockWorkerRequest = jest.fn();
 
+/** C426 B: what the base would hand back at the window's start. */
+const mockAtStart = jest.fn(async (..._args: unknown[]) => ({
+    showFrenchContentOnly: false,
+}));
+jest.mock('../services/firebase-backup/backup-settings-mirror', () => ({
+    ...jest.requireActual('../services/firebase-backup/backup-settings-mirror'),
+    keepAppSettingsAtStart: (...args: unknown[]) => mockAtStart(...args),
+}));
+
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
         request: (...args: unknown[]) => mockWorkerRequest(...args),
@@ -357,6 +366,25 @@ describe('firebase-backup.events', () => {
                 FIREBASE_BACKUP_IMPORT_CONNECTION,
             ].sort()
         );
+    });
+
+    // C426 B: only at the window's start does the settings command answer
+    // what the window must take.
+    it('the settings command answers what to take only at the window start', async () => {
+        mockAtStart.mockClear();
+        const settings = { theme: 'dark' };
+        await expect(
+            invoke(FIREBASE_BACKUP_APP_SETTINGS, settings)
+        ).resolves.toBeUndefined();
+        await expect(
+            invoke(FIREBASE_BACKUP_APP_SETTINGS, settings, 'yes')
+        ).resolves.toBeUndefined();
+        expect(mockAtStart).not.toHaveBeenCalled();
+        await expect(
+            invoke(FIREBASE_BACKUP_APP_SETTINGS, settings, true)
+        ).resolves.toEqual({ showFrenchContentOnly: false });
+        expect(mockAtStart).toHaveBeenCalledTimes(1);
+        expect(mockAtStart.mock.calls[0][1]).toBe(settings);
     });
 
     // 3R-FIREBASE-ANNULER-ENVOI-F5 (Hugo, 8 Dec 2026: « impossible

@@ -14,7 +14,6 @@ import { TranslateService } from '@ngx-translate/core';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -26,7 +25,6 @@ import {
 } from '@iptvnator/services';
 import {
     PlaybackPositionData,
-    VideoPlayer,
     XtreamCategory,
     XtreamVodDetails,
     XtreamVodStream,
@@ -53,10 +51,10 @@ class StubPortalInlinePlayerComponent {
     // Multi-source wiring: the real player takes these, so the stub has to
     // accept them or the template binding fails to compile.
     readonly alternativeSources = input<unknown>([]);
+    readonly providerSilent = input(false);
     readonly allSources = input<unknown>([]);
     readonly sourcesMatchKind = input<unknown>(null);
     readonly sourcesAutoFailoverEnabled = input(false);
-    readonly sourcesAutoFailoverSupported = input(true);
     readonly sourcesPlaybackLive = input(false);
     readonly sourcesAutoFailoverToggled = output<boolean>();
     readonly alternativeSourceRequested = output<string>();
@@ -67,7 +65,6 @@ class StubPortalInlinePlayerComponent {
     readonly closed = output<void>();
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
-    readonly externalFallbackRequested = output<unknown>();
     // « Sur la télé » in the player (Hugo, 1 Dec. 2026 at 14:09).
     readonly castAvailable = input(false);
     readonly castBusy = input(false);
@@ -112,8 +109,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     const constructVodStreamUrl = jest
         .fn()
         .mockReturnValue('http://example.com/movie/650020.mp4');
-    const isEmbeddedPlayer = jest.fn().mockReturnValue(true);
-    const openResolvedPlayback = jest.fn();
     const startDownload = jest.fn().mockResolvedValue(undefined);
     const isDownloaded = jest.fn().mockReturnValue(false);
     const getDownloadedFilePath = jest.fn();
@@ -171,8 +166,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         vodStreamsPlaylistId.set('playlist-1');
         vodCategoriesPlaylistId.set('playlist-1');
         constructVodStreamUrl.mockClear();
-        isEmbeddedPlayer.mockReset().mockReturnValue(true);
-        openResolvedPlayback.mockClear();
         startDownload.mockClear();
         isDownloaded
             .mockReset()
@@ -258,6 +251,8 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                         selectedItem,
                         isLoadingDetails: signal(false),
                         detailsError: signal(null),
+                        detailsErrorStatus: signal(null),
+                        detailsErrorCode: signal(null),
                         isFavorite,
                         currentPlaylist,
                         vodStreams,
@@ -300,14 +295,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                     },
                 },
                 {
-                    provide: PORTAL_PLAYER,
-                    useValue: {
-                        isEmbeddedPlayer,
-                        openResolvedPlayback,
-                        openExternalPlayback: jest.fn(),
-                    },
-                },
-                {
                     provide: PORTAL_EXTERNAL_PLAYBACK,
                     useValue: {
                         activeSession,
@@ -343,10 +330,8 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        theme: signal('dark'),
                         language: signal('en'),
                         ageRatingCountry: signal('auto'),
-                        player: signal(VideoPlayer.Html5Player),
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
@@ -618,7 +603,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         // copy's row, while `vodPlaybackPosition` follows whichever copy last
         // reported — multi-source can put those on different streams.
         fixture.componentInstance.vodPlaybackPosition.set(storedPosition);
-        fixture.componentInstance.routePlaybackPosition.set(storedPosition);
+        fixture.componentInstance['playback'].routePlaybackPosition.set(
+            storedPosition
+        );
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
         host.querySelector<HTMLButtonElement>(
@@ -662,7 +649,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         );
     });
 
-    it('passes a resolved direct address to external playback and downloads', async () => {
+    it('passes a resolved direct address to the app player and downloads', async () => {
         const url = 'https://media.example/film?token=demo';
         const item = {
             ...richItem(),
@@ -674,11 +661,10 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         } as unknown as XtreamVodDetails;
         selectedItem.set(item);
         downloadsAvailable.set(true);
-        isEmbeddedPlayer.mockReturnValue(false);
         fixture.detectChanges();
         constructVodStreamUrl.mockReturnValueOnce(url);
         await fixture.componentInstance.playVod(item);
-        expect(openResolvedPlayback).toHaveBeenCalledWith(
+        expect(fixture.componentInstance.inlinePlayback()).toEqual(
             expect.objectContaining({
                 streamUrl: url,
                 contentInfo: {
@@ -686,8 +672,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                     contentXtreamId: 650020,
                     contentType: 'vod',
                 },
-            }),
-            true
+            })
         );
         constructVodStreamUrl.mockReturnValueOnce(url);
         await fixture.componentInstance.downloadVod(item);
@@ -709,37 +694,8 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         await fixture.componentInstance.playVod(item);
         constructVodStreamUrl.mockReturnValueOnce('');
         await fixture.componentInstance.downloadVod(item);
-        expect(openResolvedPlayback).not.toHaveBeenCalled();
         expect(startDownload).not.toHaveBeenCalled();
         expect(fixture.componentInstance.inlinePlayback()).toBeNull();
-    });
-
-    it('keeps external playback in the browse shell', async () => {
-        const item = sparseItem();
-        selectedItem.set(item);
-        isEmbeddedPlayer.mockReturnValue(false);
-        fixture.detectChanges();
-
-        const host = fixture.nativeElement as HTMLElement;
-        host.querySelector<HTMLButtonElement>('button.play-btn')?.click();
-        await settle();
-        fixture.detectChanges();
-
-        expect(openResolvedPlayback).toHaveBeenCalledWith(
-            expect.objectContaining({
-                title: 'Catalog movie',
-                thumbnail: 'https://example.com/catalog-poster.jpg',
-            }),
-            true
-        );
-        expect(
-            fixture.debugElement.query(
-                By.directive(StubPortalInlinePlayerComponent)
-            )
-        ).toBeNull();
-        expect(
-            host.querySelector('app-portal-detail-shell')?.classList
-        ).not.toContain('shell-host--watch');
     });
 
     it('renders Offline and offline-first actions for sparse downloaded details', async () => {
@@ -930,7 +886,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             expect(savePlaybackPositionOrThrow).toHaveBeenCalled();
             expect(constructVodStreamUrl).not.toHaveBeenCalled();
             expect(startDownload).not.toHaveBeenCalled();
-            expect(openResolvedPlayback).not.toHaveBeenCalled();
         }
     );
 
@@ -959,7 +914,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             '/downloads/metadata-movie.mp4'
         );
         expect(constructVodStreamUrl).not.toHaveBeenCalled();
-        expect(openResolvedPlayback).not.toHaveBeenCalled();
     });
 
     it('still offers provider playback for a downloaded movie with no alternatives', async () => {
@@ -1012,7 +966,10 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(constructVodStreamUrl).not.toHaveBeenCalled();
     });
 
-    it('hides Restart and provider playback while a downloaded movie is opening externally', async () => {
+    // An MPV session of this film (one left running before the update) no
+    // longer holds the sheet: nothing on it can stop or follow it any more,
+    // so « Lire en local » and « Lire depuis la source » stay offered.
+    it('keeps local and provider playback offered beside an MPV session of the film', async () => {
         selectedItem.set(sparseItem());
         downloadsAvailable.set(true);
         isDownloaded.mockReturnValue(true);
@@ -1035,7 +992,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
 
         fixture.detectChanges();
         fixture.componentInstance.vodPlaybackPosition.set(position);
-        fixture.componentInstance.routePlaybackPosition.set(position);
+        fixture.componentInstance['playback'].routePlaybackPosition.set(
+            position
+        );
         fixture.detectChanges();
         await fixture.whenStable();
 
@@ -1043,19 +1002,12 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         const primary = host.querySelector<HTMLButtonElement>(
             '[data-testid="vod-primary-action"]'
         );
-        expect(primary?.disabled).toBe(true);
-        expect(primary?.textContent).toContain('EXTERNAL_PLAYER.OPENING_IN');
-        expect(
-            Array.from(host.querySelectorAll('button')).some((button) =>
-                button.textContent?.includes('XTREAM.RESTART')
-            )
-        ).toBe(false);
-        expect(
-            Array.from(host.querySelectorAll('button')).some((button) =>
-                button.textContent?.includes(
-                    'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE'
-                )
-            )
-        ).toBe(false);
+        expect(primary?.disabled).toBe(false);
+        expect(primary?.textContent).toContain('DOWNLOADS.PLAY_LOCAL');
+        const provider = host.querySelector<HTMLButtonElement>(
+            '[data-testid="vod-play-provider"]'
+        );
+        expect(provider).not.toBeNull();
+        expect(provider?.disabled).toBe(false);
     });
 });

@@ -6,6 +6,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Language } from '@iptvnator/shared/interfaces';
+import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import {
     offeredAppLanguages,
     SettingsGeneralSectionComponent,
@@ -36,6 +37,7 @@ describe('SettingsGeneralSectionComponent language select', () => {
             stripCountryPrefix: new FormControl(false),
             showFrenchContentOnly: new FormControl(true),
             showLiveSectionTitles: new FormControl(false),
+            showStalkerPortals: new FormControl(false),
             ...extra,
         });
         const fixture = TestBed.createComponent(
@@ -121,6 +123,38 @@ describe('SettingsGeneralSectionComponent language select', () => {
         expect(form.value.showLiveSectionTitles).toBe(true);
     });
 
+    // C546 D (Hugo, 14 Dec 2026 at 13:28: « juste le désactiver […] dans un
+    // paramètre », 13:35: « Je valide pour Stalker »): its own card, off.
+    it('shows the Stalker portals switch off in its own card, under its search anchor, and turns it on in the form', async () => {
+        const { fixture, form } = await render(Language.FRENCH);
+        const toggle = await TestbedHarnessEnvironment.loader(
+            fixture
+        ).getHarness(
+            MatSlideToggleHarness.with({
+                selector: '[data-test-id="show-stalker-portals-toggle"]',
+            })
+        );
+        const host = fixture.nativeElement as HTMLElement;
+        const card = host.querySelector(
+            '[data-test-id="account-kinds-setting"]'
+        );
+        const row = card?.querySelector(
+            '[data-setting-id="show-stalker-portals"]'
+        );
+
+        expect(card?.querySelector('h3')?.textContent?.trim()).toBe(
+            'SETTINGS.CARD_ACCOUNT_KINDS'
+        );
+        expect(row?.querySelector('h4')?.id).toBe('show-stalker-portals-label');
+        expect(
+            row?.querySelector('[data-test-id="show-stalker-portals-toggle"]')
+        ).not.toBeNull();
+        // read once: the harness waits for the fixture to settle first
+        expect(await toggle.isChecked()).toBe(false);
+        await toggle.toggle();
+        expect(form.value.showStalkerPortals).toBe(true);
+    });
+
     // C73 B 3/3: the list of the titles hidden one by one closes the section,
     // where the toast's « Réglages ▸ Général » sends.
     it('ends with the « Titres masqués » group, its list under its search anchor', async () => {
@@ -139,6 +173,37 @@ describe('SettingsGeneralSectionComponent language select', () => {
                 ?.querySelector('app-settings-hidden-titles')
                 ?.getAttribute('aria-labelledby')
         ).toBe('hidden-titles-label');
+    });
+
+    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no right click.
+    it('says how to hide a title: the right click on the PC, the finger on a phone', async () => {
+        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+        const said = async (phone: boolean) => {
+            Object.defineProperty(globalThis, 'matchMedia', {
+                configurable: true,
+                value: (query: string) => ({
+                    matches: phone && query === TOUCH_PHONE_MEDIA,
+                    addEventListener: jest.fn(),
+                    removeEventListener: jest.fn(),
+                }),
+            });
+            TestBed.resetTestingModule();
+            const { fixture } = await render(Language.FRENCH);
+            return (fixture.nativeElement as HTMLElement)
+                .querySelector('[data-setting-id="hidden-titles"] p')
+                ?.textContent?.trim();
+        };
+        try {
+            expect(await said(true)).toBe(
+                'SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE'
+            );
+            expect(await said(false)).toBe(
+                'SETTINGS.HIDDEN_TITLES_DESCRIPTION'
+            );
+        } finally {
+            if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
+            else delete (globalThis as Partial<typeof globalThis>).matchMedia;
+        }
     });
 
     // 3R-NOUVEAUTES-REGLAGE (Hugo, 7 Dec 2026 at 02:20): the « Nouveautés »

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { pathToFileURL } from 'url';
@@ -18,16 +18,21 @@ import {
     waitForXtreamWorkspaceReady,
     workspaceRoot,
 } from './electron-test-fixtures';
+import {
+    expectRendererReloadedOnRoute,
+    reloadFromRenderer,
+} from './renderer-reload.support';
 
 // ---------------------------------------------------------------------------
 // C125 (Hugo, 24 Nov 2026 at 18:32: « l'option enregistrement, en vrai, je
 // m'en fous. Donc si on peut totalement la supprimer »): recordings left the
 // app. Only the desktop app ever had them (the web had no recordings bridge),
 // so this walks every door they had, in the real Electron app, and finds each
-// one shut: the bar and its « ⋯ » panel, the old addresses, the command
-// palette, the settings search, the TV guide and a programme's sheet, and the
-// player's controls on a channel that plays. The MPV engines' controls are
-// checked where MPV runs (player-theme.e2e.ts).
+// one shut: the bar and its « ⋯ » panel, the old addresses, the settings
+// search, the TV guide and a programme's sheet, and the player's controls on
+// a channel that plays (the command palette, a door once, left the app:
+// 3R-PALETTE-CTRL-K-SUPPRIMER-F1). The MPV engines' controls are checked
+// where MPV runs (player-theme.e2e.ts).
 // ---------------------------------------------------------------------------
 
 /** Any word a recording door used, in English or French: a button, link or
@@ -56,22 +61,12 @@ async function expectNoRecordingDoor(
     ).toHaveCount(0);
 }
 
-async function openCommandPalette(page: Page): Promise<Locator> {
-    await page.locator('body').focus();
-    await page.keyboard.press(
-        `${process.platform === 'darwin' ? 'Meta' : 'Control'}+K`
-    );
-    const palette = page.locator('app-workspace-command-palette');
-    await expect(palette).toBeVisible();
-    return palette;
-}
-
 test.describe('Aurora records nothing: no door to recordings is left (C125)', () => {
-    test('@electron the bar, « ⋯ », old addresses, the palette, the settings search and the TV guide offer no recording', async ({
+    test('@electron @playback the bar, « ⋯ », old addresses, the settings search and the TV guide offer no recording; a channel that plays shows no record button, no REC line', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
@@ -110,21 +105,6 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
                 await expectNoRecordingDoor(downloads, old);
             }
 
-            // The command palette finds nothing to record with.
-            const palette = await openCommandPalette(page);
-            const field = palette.locator('.palette-search input');
-            for (const word of ['record', 'recording', 'enregistr', 'REC']) {
-                await field.fill(word);
-                await expect(
-                    palette.locator('.palette-command', {
-                        hasText: RECORDING_WORDS,
-                    }),
-                    word
-                ).toHaveCount(0);
-            }
-            await page.keyboard.press('Escape');
-            await expect(palette).toBeHidden();
-
             // The settings search: no recording folder, no recording row.
             await openSettings(page);
             const search = page.locator(
@@ -161,12 +141,20 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
             await expect(shortcut).toBeEnabled({ timeout: 30_000 });
             await shortcut.click();
             const guide = page.locator('app-epg-guide');
-            const later = guide
-                .locator('.epg-guide-row__block.is-future')
-                .first();
-            await expect(later).toBeAttached({ timeout: 30_000 });
-            const laterTitle = (await later.getAttribute('aria-label')) ?? '';
+            const future = guide.locator('.epg-guide-row__block.is-future');
+            await expect(future.first()).toBeAttached({ timeout: 30_000 });
+            const laterTitle =
+                (await future.first().getAttribute('aria-label')) ?? '';
             expect(laterTitle).not.toBe('');
+            // Each Xtream row loads its own programmes (one request per
+            // channel), in any order: once a row above arrives, `.first()`
+            // names another block than the one read. The click goes to the
+            // block whose title was read.
+            const later = future
+                .and(
+                    guide.getByRole('button', { name: laterTitle, exact: true })
+                )
+                .first();
             await later.scrollIntoViewIfNeeded();
             await later.click();
             const sheet = page.locator('app-epg-guide-now-playing');
@@ -177,18 +165,11 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
                 sheet.locator('.now-playing__actions button')
             ).toHaveText([/^\s*Close details\s*Esc$/]);
             await expectNoRecordingDoor(page.locator('body'), 'the TV guide');
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
 
-    test('@electron @playback a channel that plays shows no record button, no REC line', async ({
-        dataDir,
-    }) => {
-        test.setTimeout(120_000);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
+            // A channel that plays. The page loads anew first: the live
+            // channel above would go on small, with controls of its own.
+            await reloadFromRenderer(app);
+            await expectRendererReloadedOnRoute(page, /\/workspace\//);
             await goToDashboard(page);
             // The channel's name holds none of the words looked for below.
             const playlist = join(dataDir, 'plain-channel.m3u');

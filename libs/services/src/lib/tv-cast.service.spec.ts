@@ -75,7 +75,9 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
     ): TvCastService {
         devices = [freebox];
         castDiscover = jest.fn(async () => devices);
-        castStart = jest.fn(async () => ({ ok: true }) as const);
+        castStart = jest.fn<Promise<CastStartResult>, [CastStartPayload]>(
+            async () => ({ ok: true })
+        );
         castControl = jest.fn(async () => undefined);
         castState = jest.fn(async () => tvState);
         statusListener = null;

@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { SHARED_APP_SETTINGS } from '@iptvnator/shared/interfaces';
 
 /**
  * 3R-FIREBASE-TOUT-PETIT (Hugo, 2 Dec 2026 at 21:43: « Tout ce qui prend peu
@@ -10,18 +11,16 @@ import type Database from 'better-sqlite3';
  * changed — one place per setting in the backup, never the whole object again
  * for one toggle.
  *
- * Left out: what belongs to this PC alone (its players' and downloads'
- * folders) — a path of this PC means nothing on another one.
+ * Left out: what belongs to this PC alone (its downloads' folder) — a path
+ * of this PC means nothing on another one. The MPV/VLC paths left with those
+ * players (3R-LECTEURS-P18F-2-3): the window no longer has them, and no base
+ * ever kept one.
  */
 export const BACKUP_SETTING_PREFIX = 'aurora:settings:';
 /** The window's settings, under `BACKUP_SETTING_PREFIX`. */
 export const APP_SETTING_SCOPE = 'app.';
 /** This PC's own paths: never kept for the backup, never read back. */
-export const LOCAL_ONLY_SETTINGS: readonly string[] = [
-    'mpvPlayerPath',
-    'vlcPlayerPath',
-    'downloadFolder',
-];
+export const LOCAL_ONLY_SETTINGS: readonly string[] = ['downloadFolder'];
 
 const APP_PREFIX = BACKUP_SETTING_PREFIX + APP_SETTING_SCOPE;
 /** `LIKE` has no wildcard in the prefix: `_` and `%` are absent from it. */
@@ -57,9 +56,7 @@ export function mirrorAppSettings(
     const texts = settingTexts(settings);
     if (texts.size === 0) return 0;
     const upsert = sqliteDb.prepare(UPSERT_SQL);
-    const kept = sqliteDb.prepare(
-        'SELECT key FROM app_state WHERE key LIKE ?'
-    );
+    const kept = sqliteDb.prepare('SELECT key FROM app_state WHERE key LIKE ?');
     const remove = sqliteDb.prepare('DELETE FROM app_state WHERE key = ?');
     return sqliteDb.transaction(() => {
         let changed = 0;
@@ -74,13 +71,32 @@ export function mirrorAppSettings(
     })();
 }
 
-/** Whether this PC ever kept its settings for the backup. */
-export function hasMirroredAppSettings(sqliteDb: Database.Database): boolean {
-    return (
-        sqliteDb
-            .prepare('SELECT 1 FROM app_state WHERE key LIKE ? LIMIT 1')
-            .get(APP_LIKE) !== undefined
-    );
+/**
+ * C426 B: the window's settings at its start. A setting both PCs share
+ * (`SHARED_APP_SETTINGS`) that the base holds with another value of the same
+ * type — read back from the other PC while the window was closed — is taken
+ * from the base; the rest is kept as the window gives it. One transaction: no
+ * read-back between the comparison and the write. What was taken, for the
+ * window to take too (`{}` when nothing).
+ */
+export function mirrorAppSettingsAtStart(
+    sqliteDb: Database.Database,
+    settings: unknown
+): Record<string, unknown> {
+    const taken: Record<string, unknown> = {};
+    if (typeof settings !== 'object' || settings === null) return taken;
+    const mine = settings as Record<string, unknown>;
+    return sqliteDb.transaction(() => {
+        const kept = readMirroredAppSettings(sqliteDb);
+        for (const name of SHARED_APP_SETTINGS) {
+            if (!Object.prototype.hasOwnProperty.call(kept, name)) continue;
+            if (typeof kept[name] !== typeof mine[name]) continue;
+            if (JSON.stringify(kept[name]) !== JSON.stringify(mine[name]))
+                taken[name] = kept[name];
+        }
+        mirrorAppSettings(sqliteDb, { ...mine, ...taken });
+        return taken;
+    })();
 }
 
 /** The kept settings, as the window gave them; a row it cannot read is left out. */

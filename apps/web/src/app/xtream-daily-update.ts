@@ -4,6 +4,7 @@ import {
     provideAppInitializer,
     type EnvironmentProviders,
 } from '@angular/core';
+import type { WaitedSearchesAfterUpdate } from '@iptvnator/portal/shared/util/tokens';
 
 /**
  * 3R-TEL-CATALOGUE: the gate of `PWA_CATALOG_RELOAD_GATE` (given in
@@ -18,6 +19,27 @@ export function catalogReloadGate(): () => Promise<void> {
         import('./xtream-daily-update-runtime').then((runtime) =>
             runtime.whenNothingPlays(injector)
         );
+}
+
+/**
+ * Idea 15 (4-15): what « Préparer » calls once an account is up to date
+ * (`WAITED_SEARCHES_AFTER_UPDATE`, given in `app.config.ts`) — its waited
+ * searches run again from the arrivals' chunk, loaded with the first update
+ * by hand (never at the launch). Made in an injection context.
+ */
+export function waitedSearchesAfterUpdate(): WaitedSearchesAfterUpdate {
+    const injector = inject(EnvironmentInjector);
+    return (playlistId, outcome, shown) =>
+        void import('./xtream-waited-arrivals')
+            .then((arrivals) =>
+                arrivals.sayArrivalsAfterPrepare(
+                    injector,
+                    playlistId,
+                    outcome,
+                    shown
+                )
+            )
+            .catch(() => undefined);
 }
 
 /**
@@ -46,6 +68,12 @@ export function provideXtreamDailyUpdate(): EnvironmentProviders {
             // the background (a backup's, the phone's).
             void import('./xtream-first-import-runtime').then(
                 (runtime) => runtime.startXtreamFirstImport(injector),
+                () => undefined
+            );
+            // Hugo, 20 Dec 2026 at 01:25: the sound tracks of the titles of
+            // another language kept for their French, checked in their files.
+            void import('./sound-tracks-reading-runtime').then(
+                (runtime) => runtime.startSoundTracksReading(injector),
                 () => undefined
             );
         }, delay);

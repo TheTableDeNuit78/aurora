@@ -16,6 +16,7 @@ import type {
     FirebaseBackupAnswer,
     FirebaseBackupPasswordChange,
 } from '@iptvnator/shared/interfaces';
+import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 
 /** What the box refuses itself, before anything is sent. */
 export type FirebasePasswordRefusal =
@@ -55,6 +56,9 @@ export function asChangeAnswer(
 @Component({
     selector: 'app-settings-firebase-password',
     templateUrl: './settings-firebase-password.component.html',
+    // C446 (a), Hugo, 9 Dec 2026 at 18:51: the app's form-field defaults,
+    // per component like every other field (`ui:form-field-defaults`).
+    providers: [provideFormFieldDefaults()],
     styles: `
         .firebase-password__help {
             margin: 0;

@@ -8,99 +8,38 @@ import {
     ElementRef,
     inject,
     Injector,
+    input,
     OnInit,
+    output,
     signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import type { PlaylistBackupImportSummary } from '@iptvnator/services/playlist-backup';
 import type {
-    ElectronBridgeApi,
     FirebaseBackupAnswer,
     FirebaseBackupPasswordChange,
     FirebaseBackupStatus,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
+import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import {
     asChangeAnswer,
     SettingsFirebasePasswordComponent,
 } from './settings-firebase-password.component';
-
-/** The error codes the card names; any other reads as « unknown ». */
-const KNOWN_ERRORS = [
-    'missing-fields',
-    'wrong-credentials',
-    'email-exists',
-    'weak-password',
-    'too-many-attempts',
-    'not-configured',
-    'sign-in-disabled',
-    'offline',
-    'timeout',
-    'unreadable',
-    'bad-params',
-    'no-secure-storage',
-    'busy',
-    'denied',
-    'quota',
-    'server',
-    'signed-out',
-    'not-ready',
-    'sending',
-    'restoring',
-    'needs-sign-in',
-    'needs-backup-key',
-    // « Changer le mot de passe » (the box and asChangeAnswer).
-    'same-password',
-    'password-mismatch',
-    'password-half',
-    'password-wrong-credentials',
-    'password-unreadable',
-    'password-offline',
-    'password-timeout',
-];
-
-/** « Envoi annulé » (3R-FIREBASE-ANNULER-ENVOI-F5). */
-const CANCELLED_KEY = 'SETTINGS.FIREBASE_BACKUP.SEND_CANCELLED';
-
-type Bridge = Required<
-    Pick<
-        ElectronBridgeApi,
-        | 'firebaseBackupStatus'
-        | 'firebaseBackupConnect'
-        | 'firebaseBackupDisconnect'
-        | 'firebaseBackupSendNow'
-    >
-> &
-    // Optional: an older main has no « Changer le mot de passe ».
-    Pick<
-        ElectronBridgeApi,
-        'onFirebaseBackupStatus' | 'firebaseBackupChangePassword'
-    > & {
-        // 3R-FIREBASE-ANNULER-ENVOI-F5: « Annuler » during the send; an
-        // older main has none (the button then never shows).
-        firebaseBackupCancelSend?: () => Promise<FirebaseBackupAnswer>;
-    };
-
-/**
- * The PC app's bridge; `null` on the phone (no `window.electron`). The
- * read-back command is not asked for: the card has no « Restaurer depuis
- * Firebase » any more, so a main without it still shows the card.
- */
-function bridgeOf(): Bridge | null {
-    const electron =
-        typeof window === 'undefined' ? undefined : window.electron;
-    if (
-        !electron?.firebaseBackupStatus ||
-        !electron.firebaseBackupConnect ||
-        !electron.firebaseBackupDisconnect ||
-        !electron.firebaseBackupSendNow
-    )
-        return null;
-    return electron as Bridge;
-}
+import {
+    type FirebaseCardBridge,
+    firebaseCardBridge,
+} from './settings-firebase-backup.bridge';
+import {
+    CANCELLED_KEY,
+    importNoteKeyOf,
+    KNOWN_ERRORS,
+} from './settings-firebase-backup.words';
 
 /**
  * Settings → Backup: Hugo's Firebase backup (3R-FIREBASE), on the PC only.
@@ -112,10 +51,19 @@ function bridgeOf(): Bridge | null {
  * Hugo, 6 Dec 2026 at 23:40): the main process reads Firebase back by itself.
  * The password only travels for the sign-in; the main process never gives
  * it back.
+ * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1 (C549 A, Hugo, 15 Dec 2026 at 10:12;
+ * #2322, 14 Dec at 13:28: « pas besoin de mettre la clé sur chaque
+ * appareil. Pareil pour le compte Firebase »): on a PC not connected yet,
+ * the card first offers the backup file of the other PC — its connection
+ * and every setting come with it, nothing to type — and says why this PC is
+ * still not connected after a file that could not do it.
  */
 @Component({
     selector: 'app-settings-firebase-backup',
     templateUrl: './settings-firebase-backup.component.html',
+    // C446 (a), Hugo, 9 Dec 2026 at 18:51: the app's form-field defaults,
+    // per component like every other field (`ui:form-field-defaults`).
+    providers: [provideFormFieldDefaults()],
     // C375 B (Hugo, 6 Dec 2026 at 23:34): one compact card, 760px at most
     // like mock-up B, so its buttons sit at the card's right, never at the
     // page's edge; they stay level with « À jour » and wrap under the whole
@@ -172,6 +120,7 @@ function bridgeOf(): Bridge | null {
         MatFormFieldModule,
         MatIconModule,
         MatInputModule,
+        MatProgressSpinnerModule,
         SettingsFirebasePasswordComponent,
         TranslateModule,
     ],
@@ -182,7 +131,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     private readonly injector = inject(Injector);
     private readonly dialogs = inject(DialogService);
     private readonly translate = inject(TranslateService);
-    private readonly bridge = bridgeOf();
+    private readonly bridge = firebaseCardBridge();
 
     readonly available = this.bridge !== null;
     readonly status = signal<FirebaseBackupStatus | null>(null);
@@ -206,6 +155,57 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     readonly sendingNow = signal(false);
     /** « Annuler » asked, its answer not back: a 2nd click is dropped. */
     readonly cancelling = signal(false);
+
+    /**
+     * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1: the file import of the section above
+     * — greyed as its « Importer » (library not ready, a reset or another
+     * backup command under way), busy while a file is restored, and the
+     * summary of the last restore.
+     */
+    readonly importDisabled = input(false);
+    readonly importing = input(false);
+    readonly importSummary = input<PlaylistBackupImportSummary | null>(null);
+    /** « Importer le fichier de sauvegarde »: the section's own import. */
+    readonly importBackup = output<void>();
+    /**
+     * The summary whose note is over: the one known when this PC got
+     * connected (by the file or the fields) — its note never comes back.
+     */
+    private readonly importNoteGone =
+        signal<PlaylistBackupImportSummary | null>(null);
+    /** The import was asked from this card: connected, the focus follows. */
+    private importAsked = false;
+
+    /**
+     * A PC not connected yet — no Firebase setting at all, so `off` (one
+     * waiting for its password is connected, its fields say what is
+     * missing) — on a main that takes the file's connection.
+     */
+    readonly showImportOffer = computed(() => {
+        const status = this.status();
+        return (
+            this.bridge?.firebaseBackupImportConnection !== undefined &&
+            status !== null &&
+            !status.configured &&
+            status.state === 'off'
+        );
+    });
+
+    /**
+     * Why this PC is still not connected after the last restore: its file
+     * had no connection, a broken one, or it could not be written here.
+     * `restored` says nothing here: the status pushed shows the account.
+     */
+    readonly importNoteKey = computed(() => {
+        const summary = this.importSummary();
+        if (
+            !this.showImportOffer() ||
+            summary === null ||
+            summary === this.importNoteGone()
+        )
+            return null;
+        return importNoteKeyOf(summary.firebase);
+    });
 
     /**
      * 3R-FIREBASE-ANNULER-ENVOI-F5: « Annuler » shows while a send goes
@@ -420,6 +420,16 @@ export class SettingsFirebaseBackupComponent implements OnInit {
         );
     }
 
+    /**
+     * « Importer le fichier de sauvegarde »: the section's import (its
+     * file picker); dropped while greyed or a command of the card runs.
+     */
+    askImport(): void {
+        if (this.importDisabled() || this.importing() || this.busy()) return;
+        this.importAsked = true;
+        this.importBackup.emit();
+    }
+
     typed(
         field: 'apiKey' | 'databaseUrl' | 'email' | 'password',
         event: Event
@@ -429,7 +439,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     }
 
     private async run(
-        command: (bridge: Bridge) => Promise<FirebaseBackupAnswer>,
+        command: (bridge: FirebaseCardBridge) => Promise<FirebaseBackupAnswer>,
         doneKey: string,
         onSuccess?: () => void
     ): Promise<void> {
@@ -514,6 +524,17 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     /** The status; the empty fields filled from it (never the password). */
     private show(status: FirebaseBackupStatus): void {
         this.status.set(status);
+        if (status.configured) {
+            // Connected: the last restore's note is over for good.
+            this.importNoteGone.set(this.importSummary());
+            // Connected by the file asked here: its button left with the
+            // offer; the focus, if it fell on the page, on « Envoyer
+            // maintenant ». A status pushed alone never takes it.
+            if (this.importAsked) {
+                this.importAsked = false;
+                this.focusUnlessElsewhere('send-now');
+            }
+        }
         // Signed out meanwhile: the box goes with its button.
         if (!this.canChangePassword()) this.changingPassword.set(false);
         if (!this.apiKey() && status.apiKey) this.apiKey.set(status.apiKey);

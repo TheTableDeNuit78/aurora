@@ -24,30 +24,35 @@ const channels = [
     { xtream_id: 7, category_id: '2', title: 'CAFR - LCN HD ◉' },
     { xtream_id: 8, category_id: '2', title: 'CAFR - LCN HD' },
 ];
-const TestStore = signalStore(
-    { protectedState: false },
-    withState({
-        liveStreams: channels,
-        vodStreams: [
-            { xtream_id: 20, category_id: '5', title: '##### FILMS #####' },
-        ],
-        liveCategories: [
-            { category_id: '1', category_name: 'GÉNÉRAL' },
-            { category_id: '2', category_name: 'SPORT' },
-        ],
-        vodCategories: [{ category_id: '5', category_name: 'Films' }],
-    }),
-    withState<
-        PlaybackPositionsState & { currentPlaylist: { id: string } | null }
-    >({
-        currentPlaylist: { id: 'a' },
-        playbackPositions: new Map(),
-        seriesPositions: new Map(),
-        positionsPlaylistId: 'a',
-        positionsLoadState: 'ready',
-    }),
-    withSelection()
-);
+const createTestStore = () =>
+    signalStore(
+        { protectedState: false },
+        withState({
+            liveStreams: channels,
+            vodStreams: [
+                { xtream_id: 20, category_id: '5', title: '##### FILMS #####' },
+            ],
+            liveCategories: [
+                { category_id: '1', category_name: 'GÉNÉRAL' },
+                { category_id: '2', category_name: 'SPORT' },
+            ],
+            vodCategories: [{ category_id: '5', category_name: 'Films' }],
+        }),
+        withState<
+            PlaybackPositionsState & { currentPlaylist: { id: string } | null }
+        >({
+            currentPlaylist: { id: 'a' },
+            playbackPositions: new Map(),
+            seriesPositions: new Map(),
+            positionsPlaylistId: 'a',
+            positionsLoadState: 'ready',
+        }),
+        withSelection()
+    );
+let TestStore: ReturnType<typeof createTestStore>;
+beforeEach(() => {
+    TestStore = createTestStore();
+});
 
 describe('Direct hides the section titles filed among its channels (idea 7)', () => {
     let store: InstanceType<typeof TestStore>;

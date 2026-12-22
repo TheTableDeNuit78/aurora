@@ -4,14 +4,11 @@ import {
     expect,
     fillWorkspaceSearch,
     launchElectronApp,
-    openGlobalFavorites,
     resetMockServers,
-    switchUnifiedCollectionContent,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import type { Page } from '@playwright/test';
-import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 /** Enter in the bar's loupe with nothing typed: the account's search. */
 async function openAccountSearch(page: Page): Promise<void> {
@@ -95,112 +92,6 @@ test.describe('Aurora: a search result is named as Films names it', () => {
             await page.mouse.move(0, 0);
             await page.screenshot({
                 path: test.info().outputPath('recherche-noms-et-langue.png'),
-            });
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    // Seen by the 5 on 22 Nov 2026 at 01:40, « Dune »: « Dans l'ombre des
-    // dunes (2022) », of « VOD - RÉCEMMENT AJOUTER [FR] », framed « FR » on
-    // Films and nothing in the search or the favourites. As Films does
-    // (D1202), a name that tells no language wears its category's. The
-    // `prefixes` account names its categories as providers do and its titles
-    // carry no prefix.
-    test('frames the language a title’s category names, in the search and the favourites', async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(240_000);
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await page.setViewportSize({ width: 1600, height: 900 });
-            await addXtreamPortal(page, {
-                username: 'prefixes',
-                password: 'prefixes',
-            });
-            await waitForXtreamWorkspaceReady(page);
-            const playlistId = xtreamPlaylistIdFromUrl(page.url());
-            if (!playlistId)
-                throw new Error('Xtream playlist route is missing');
-
-            // A title's `category_id` is its category's row id.
-            const [french, plain] = await page.evaluate(async (id) => {
-                const [films, categories] = await Promise.all([
-                    window.electron.dbGetContent(id, 'movie'),
-                    window.electron.dbGetAllCategories(id, 'movies'),
-                ]);
-                const pick = (name: string) => {
-                    const category = categories.find(
-                        (row) => row.name === name
-                    );
-                    const film =
-                        category &&
-                        films.find((row) => row.category_id === category.id);
-                    if (!film) throw new Error(`No film in ${name}`);
-                    return film;
-                };
-                const chosen = [pick('FR - Policier'), pick('VOD | Drame')];
-                for (const film of chosen) {
-                    await window.electron.dbAddFavorite(film.id, id);
-                }
-                return chosen.map((film) => film.title);
-            }, playlistId);
-            expect(french).not.toBe(plain);
-            for (const name of [french, plain]) {
-                expect(name).not.toMatch(/^[A-Z]{2,3}\s*[-|:]/);
-            }
-
-            const exactly = (name: string) =>
-                new RegExp(
-                    `^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`,
-                    'u'
-                );
-            const found = (name: string) =>
-                page
-                    .locator(
-                        'app-search-results .results-grid app-content-card'
-                    )
-                    .filter({
-                        has: page.locator('h3', { hasText: exactly(name) }),
-                    });
-
-            // The account's own search (R3, C215 a; C218 a).
-            await openAccountSearch(page);
-            await fillWorkspaceSearch(page, french);
-            await expect(found(french)).toHaveCount(1, { timeout: 30_000 });
-            await expect(
-                found(french).getByTestId('content-card-language')
-            ).toHaveText('FR', { timeout: 20_000 });
-            await page.mouse.move(0, 0);
-            await page.screenshot({
-                path: test.info().outputPath('recherche-langue-categorie.png'),
-            });
-
-            // « VOD » names no language: nothing framed.
-            await fillWorkspaceSearch(page, plain);
-            await expect(found(plain)).toHaveCount(1, { timeout: 30_000 });
-            await expect(
-                found(plain).getByTestId('content-card-language')
-            ).toHaveCount(0);
-
-            await openGlobalFavorites(page);
-            await switchUnifiedCollectionContent(page, 'Movies');
-            const favorite = (name: string) =>
-                page.locator('app-content-card').filter({ hasText: name });
-            await expect(favorite(french)).toHaveCount(1, { timeout: 20_000 });
-            await expect(
-                favorite(french).getByTestId('content-card-language')
-            ).toHaveText('FR', { timeout: 20_000 });
-            await expect(favorite(plain)).toHaveCount(1);
-            await expect(
-                favorite(plain).getByTestId('content-card-language')
-            ).toHaveCount(0);
-            await page.mouse.move(0, 0);
-            await page.screenshot({
-                path: test.info().outputPath('favoris-langue-categorie.png'),
             });
         } finally {
             await closeElectronApp(app);

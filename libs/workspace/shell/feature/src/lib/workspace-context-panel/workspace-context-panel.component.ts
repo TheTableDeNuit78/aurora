@@ -43,6 +43,7 @@ import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
 } from '@iptvnator/ui/components';
+import { ContextForeignHiddenChipComponent } from './components/context-foreign-hidden-chip.component';
 import { ContextFrenchHiddenNoticeComponent } from './components/context-french-hidden-notice.component';
 import { WorkspaceContextCategoryViewComponent } from './components/workspace-context-category-view.component';
 import { WorkspaceContextErrorViewComponent } from './components/workspace-context-error-view.component';
@@ -85,6 +86,7 @@ interface WorkspaceCategoryLike {
 @Component({
     selector: 'app-workspace-context-panel',
     imports: [
+        ContextForeignHiddenChipComponent,
         ContextFrenchHiddenNoticeComponent,
         MatIconButton,
         MatIcon,
@@ -541,16 +543,6 @@ export class WorkspaceContextPanelComponent {
         return 'WORKSPACE.CONTEXT.CATEGORIES';
     });
 
-    readonly subtitle = computed(() => {
-        if (this.isXtreamCategories()) {
-            return 'WORKSPACE.CONTEXT.XTREAM_SOURCE';
-        }
-        if (this.isStalkerCategories()) {
-            return 'WORKSPACE.CONTEXT.STALKER_PORTAL';
-        }
-        return '';
-    });
-
     constructor() {
         // Read again whenever what shows changes (the manage dialog saved,
         // a refresh brought new categories); the last total stays meanwhile,
@@ -805,8 +797,10 @@ export class WorkspaceContextPanelComponent {
             return;
         }
 
+        // A new category already restarts at page 0 inside the store. The
+        // category on screen keeps its loaded pages: re-clicking "All
+        // categories" used to refetch page 1 and rebuild the whole grid.
         this.stalkerStore.setSelectedCategory(categoryId);
-        this.stalkerStore.setPage(0);
 
         if (section === 'itv') {
             // Live TV: the category only re-filters the channel

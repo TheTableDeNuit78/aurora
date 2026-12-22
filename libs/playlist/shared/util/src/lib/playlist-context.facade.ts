@@ -25,7 +25,6 @@ import {
     RuntimeCapabilitiesService,
     SourceActivityService,
 } from '@iptvnator/services';
-import { PlaylistRecentHistoryService } from './playlist-recent-history.service';
 
 export interface PlaylistRouteContext {
     inWorkspace: boolean;
@@ -46,6 +45,8 @@ type PlaylistSectionMemory = {
     >;
 };
 
+// Named after IPTVnator's account switcher, gone since C215 a: the names stay,
+// so the active account and its last sections survive the update.
 const LAST_SECTION_STORAGE_KEY = 'playlist-switcher:last-sections:v2';
 const LEGACY_LAST_SECTION_STORAGE_KEY = 'playlist-switcher:last-sections';
 const LAST_ACTIVE_PLAYLIST_STORAGE_KEY =
@@ -76,7 +77,6 @@ export class PlaylistContextFacade {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly router = inject(Router);
     private readonly store = inject(Store);
-    private readonly recentHistory = inject(PlaylistRecentHistoryService);
     private readonly activity = inject(SourceActivityService);
     /** The first accounts read: a browser without a remembered one is served. */
     private startupSettled = false;
@@ -93,7 +93,6 @@ export class PlaylistContextFacade {
     );
     readonly routeProvider = computed(() => this.routeContext().provider);
     readonly routePlaylistId = computed(() => this.routeContext().playlistId);
-    readonly routeSection = computed(() => this.routeContext().section);
     readonly resolvedPlaylistId = computed(() => {
         const playlistId =
             this.routePlaylistId() || this.activePlaylistId() || null;
@@ -576,7 +575,6 @@ export class PlaylistContextFacade {
     }
 
     private writePersistedActivePlaylistId(playlistId: string): void {
-        this.recentHistory.record(playlistId);
         try {
             localStorage.setItem(LAST_ACTIVE_PLAYLIST_STORAGE_KEY, playlistId);
         } catch {

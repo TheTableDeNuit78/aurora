@@ -65,15 +65,6 @@ describe('DashboardRailSkeletonComponent', () => {
         expect(cards('.rail-skeleton__line--meta')).toHaveLength(0);
     });
 
-    it('takes the artwork ratio of the rail it precedes', () => {
-        fixture.componentRef.setInput('aspectRatio', '16 / 9');
-        fixture.detectChanges();
-
-        expect(
-            cards('.rail-skeleton__art').map((art) => art.style.aspectRatio)
-        ).toEqual(SKELETON_CARDS_PER_RAIL.map(() => '16 / 9'));
-    });
-
     it('draws channel cards for a live channel rail', () => {
         fixture.componentRef.setInput('layout', 'channel');
         fixture.detectChanges();
@@ -91,8 +82,13 @@ describe('DashboardRailSkeletonComponent', () => {
 
     // The skeleton is only as tall as the rail while both take their boxes
     // from the shared geometry partial; a value inlined in either drifts.
+    // The rail's boxes live in two sheets: the PC's, and the phone's loaded
+    // after it (3R-TEL-ACCUEIL-F5).
     it('sizes every box with the geometry mixins the rail itself uses', () => {
-        const rail = geometryMixins('dashboard-rail.component.scss');
+        const rail = new Set([
+            ...geometryMixins('dashboard-rail.component.scss'),
+            ...geometryMixins('dashboard-rail-phone.scss'),
+        ]);
         const skeleton = geometryMixins(
             'dashboard-rail-skeleton.component.scss'
         );

@@ -93,6 +93,25 @@ describe('buildAudioRelayArgs', () => {
         );
     });
 
+    it('C416 A: for the phone, the one sound track it chose (0:a:N?); the rest of the command unchanged', () => {
+        for (const start of [0, 300]) {
+            const first = buildAudioRelayArgs({ url: URL }, start);
+            const second = buildAudioRelayArgs({ url: URL }, start, 1);
+            expect(second).toEqual(
+                expect.arrayContaining(['-map', '0:v:0?', '-map', '0:a:1?'])
+            );
+            expect(second).not.toContain('0:a?');
+            expect(second).not.toContain('0:a:0?');
+            expect(
+                second.map((arg) => (arg === '0:a:1?' ? '0:a:0?' : arg))
+            ).toEqual(first);
+        }
+        // The track 0 is the first, as without a choice.
+        expect(buildAudioRelayArgs({ url: URL }, 0, 0)).toEqual(
+            buildAudioRelayArgs({ url: URL }, 0)
+        );
+    });
+
     it('writes an edit list (delay_moov), which makes Chromium start exactly at the jump', () => {
         const flags = after(buildAudioRelayArgs({ url: URL }, 13), '-movflags');
 
@@ -304,5 +323,52 @@ describe('buildAudioRelayArgs with subtitle tracks (C291 b)', () => {
         expect(args.filter((arg) => arg === 'webvtt')).toHaveLength(32);
         expect(args[args.length - 1]).toBe('pipe:18');
         expect(args).not.toContain('pipe:19');
+    });
+});
+
+// 3R-FFMPEG-6-1-1-AUTRE-SOURCE-F5: ffmpeg 9.1 checks an https certificate by
+// itself, where the 6.1.1 took any. The way out the playlists have is its too.
+describe('the certificate of an https source', () => {
+    const before = process.env.IPTVNATOR_ALLOW_INSECURE_TLS;
+    const HTTPS = 'https://panel.example/movie/u/p/42.mkv';
+    const commands = (url: string) => [
+        buildAudioRelayArgs({ url, userAgent: 'VLC/3.0' }, 300, true),
+        buildAudioRelayTsArgs({ url, userAgent: 'VLC/3.0' }, 300),
+        buildAudioRelayProbeArgs({ url, userAgent: 'VLC/3.0' }),
+    ];
+
+    afterEach(() => {
+        if (before === undefined) {
+            delete process.env.IPTVNATOR_ALLOW_INSECURE_TLS;
+        } else {
+            process.env.IPTVNATOR_ALLOW_INSECURE_TLS = before;
+        }
+    });
+
+    it('is checked: nothing tells ffmpeg to take any', () => {
+        delete process.env.IPTVNATOR_ALLOW_INSECURE_TLS;
+        for (const args of [...commands(HTTPS), ...commands(URL)]) {
+            expect(args).not.toContain('-tls_verify');
+        }
+    });
+
+    it('is not, once IPTVNATOR_ALLOW_INSECURE_TLS says so: told before -i, in every command', () => {
+        process.env.IPTVNATOR_ALLOW_INSECURE_TLS = '1';
+        for (const url of [HTTPS, HTTPS.replace('https', 'HTTPS')]) {
+            for (const args of commands(url)) {
+                expect(after(args, '-tls_verify')).toBe('0');
+                expect(args.indexOf('-tls_verify')).toBeLessThan(
+                    args.indexOf('-i')
+                );
+                expect(after(args, '-user_agent')).toBe('VLC/3.0');
+            }
+        }
+    });
+
+    it('is never spoken of before an http address: ffmpeg would stop on an option it does not find', () => {
+        process.env.IPTVNATOR_ALLOW_INSECURE_TLS = '1';
+        for (const args of commands(URL)) {
+            expect(args).not.toContain('-tls_verify');
+        }
     });
 });

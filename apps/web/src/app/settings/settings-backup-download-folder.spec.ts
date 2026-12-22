@@ -9,7 +9,6 @@ import { DownloadsService, SettingsStore } from '@iptvnator/services';
 import { Language } from '@iptvnator/shared/interfaces';
 import {
     selectAllPlaylistsMeta,
-    selectIsEpgAvailable,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -111,7 +110,6 @@ describe('SettingsBackupFacade: the backup download folder', () => {
                 provideMockStore({
                     selectors: [
                         { selector: selectAllPlaylistsMeta, value: [] },
-                        { selector: selectIsEpgAvailable, value: false },
                         { selector: selectPlaylistsLoadingFlag, value: true },
                     ],
                 }),

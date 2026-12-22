@@ -1,3 +1,5 @@
+import type { DecodedByteCounters } from './html-video-audio-relay.types';
+
 /**
  * Which films go to the audio relay before their file loads: the ones whose
  * provider announces a sound this browser drops (C329 a), and the ones the
@@ -21,6 +23,18 @@ const RELAYED_SOUNDS: Readonly<Record<string, string>> = {
     dts: 'audio/mp4; codecs="dtsc"',
     truehd: 'audio/mp4; codecs="mlpa"',
 };
+
+/**
+ * Picture decoded, not a byte of sound (a host without Blink's
+ * `AudioVideoTracks`): the browser dropped the film's sound.
+ */
+export function decodedPictureWithoutSound(video: HTMLVideoElement): boolean {
+    const counters = video as DecodedByteCounters;
+    return (
+        counters.webkitAudioDecodedByteCount === 0 &&
+        (counters.webkitVideoDecodedByteCount ?? 0) > 0
+    );
+}
 
 /** True when the announced sound is one this browser cannot play. */
 export function announcedSoundIsDropped(

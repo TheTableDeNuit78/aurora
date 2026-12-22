@@ -5,9 +5,12 @@
 // #6f6f7d —, 24px above a family (`.groupe`) and 12px under its head; the
 // films and series on Films' phone grid (`grid-list-phone.scss`: three
 // columns at least 104px wide, 14px by 10px), each as the mock's poster
-// (`.fav-affiche`, `.affiche`): the name on its foot over a shade, the
-// language top left (`.badge.coin-haut`), the lit star in a 30px glass round
-// top right (`.rond.mini.verre.actif`). No hover there: neither the veil nor
+// (`.fav-affiche`, `.affiche`) with the lit star in a 30px glass round top
+// right (`.rond.mini.verre.actif`); the name UNDER the poster and the
+// language on its bottom right, as the PC (4-C265A; Hugo, 1 Dec 2026 at
+// 12:29, #1496: « Le choix 265A » — « comme le PC : titre dessous, langue en
+// bas à droite, sur toutes les pages des maquettes »): the card's own sheets
+// draw both, nothing here moves them. No hover there: neither the veil nor
 // the lift. The channels: Direct's rows (`grid-list-channels-phone.scss`),
 // without its line between two rows.
 // Apart from the PC's sheet and loaded after it. The query is the shell's
@@ -105,77 +108,6 @@
             display: none;
         }
 
-        // The name on the poster's foot (`.affiche-titre`): 14px, 700, white,
-        // three lines at most, 10px inside the poster's 1px frame, as the
-        // language's 8px. Out of the flow, it leaves the card the poster's
-        // height, so the foot is the card's.
-        .content-card .card-info {
-            position: absolute;
-            right: 1px;
-            bottom: 1px;
-            left: 1px;
-            z-index: 2;
-            box-sizing: border-box;
-            padding: 10px;
-        }
-
-        .content-card .card-info h3 {
-            display: -webkit-box;
-            margin: 0;
-            overflow: hidden;
-            color: #fff;
-            font-size: 14px;
-            font-weight: 700;
-            line-height: 1.15;
-            white-space: normal;
-            overflow-wrap: anywhere;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 3;
-            line-clamp: 3;
-        }
-
-        // An unavailable favourite's word (« Absent du catalogue actuel »),
-        // under its name: a dark plate as the mock's `.badge`, readable over
-        // any picture.
-        .content-card .card-info .date-info {
-            box-sizing: border-box;
-            width: fit-content;
-            max-width: 100%;
-            margin: 6px 0 0;
-            padding: 2px 6px;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: 6px;
-            background: rgba(0, 0, 0, 0.62);
-            color: #fff;
-            font-size: 11px;
-            font-weight: 600;
-            line-height: 1.25;
-            opacity: 1;
-        }
-
-        // The language top left, 8px in, as the mock's `.badge.coin-haut`.
-        .content-card
-            .content-card__activation
-            .thumbnail-wrapper
-            .content-card__language {
-            top: 8px;
-            right: auto;
-            bottom: auto;
-            left: 8px;
-            display: flex;
-            align-items: center;
-            box-sizing: border-box;
-            height: 20px;
-            padding: 0 6px;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: 6px;
-            background: rgba(0, 0, 0, 0.62);
-            font-size: 11px;
-            font-weight: 700;
-            line-height: 1;
-        }
-
         // The lit star top right, in a 30px glass round (`.rond.mini.verre
         // .actif`): 6px from the poster's edge (`.fav-affiche .rond`), the
         // zone's 1px frame included, as the PC's 5px.
@@ -200,25 +132,5 @@
             line-height: 14px;
             color: #f5b941;
         }
-    }
-
-    // The shade under the name (`.affiche::after`), not on the posters-only
-    // wall, which writes no name there.
-    :host
-        ::ng-deep
-        .fav-family__covers
-        app-content-card.content-card--aurora:not(.content-card--posters-only)
-        .content-card
-        .thumbnail-wrapper::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        background: linear-gradient(
-            180deg,
-            rgba(0, 0, 0, 0) 45%,
-            rgba(0, 0, 0, 0.6)
-        );
-        pointer-events: none;
     }
 }

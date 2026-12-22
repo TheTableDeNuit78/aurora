@@ -152,8 +152,8 @@ export class XtreamNewTitlesPageComponent {
             run: () => this.backNavigation.back(() => '/workspace/dashboard'),
         });
         const language = inject(XtreamNewTitlesLanguage);
-        void loadXtreamNewTitles(this.db, this.list, (playlistId) =>
-            language.rule(playlistId)
+        void loadXtreamNewTitles(this.db, this.list, (playlistId, titles) =>
+            language.rule(playlistId, titles)
         ).then(
             (shown) => this.shown.set(shown),
             () =>

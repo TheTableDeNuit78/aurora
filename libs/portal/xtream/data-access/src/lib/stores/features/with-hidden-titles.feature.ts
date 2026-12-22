@@ -7,10 +7,6 @@ import {
     XtreamHiddenTitlesService,
 } from '../../services/xtream-hidden-titles.service';
 import type { ContentType } from '../../xtream-state';
-import {
-    type ShownListStore,
-    withoutMutedTitles,
-} from './with-muted-titles.feature';
 import { mergeWhenOn } from './with-selection-content.util';
 import type {
     XtreamMergeDuplicates,
@@ -62,6 +58,22 @@ type HiddenListStore = {
     readonly hiddenTitleKeys?: Signal<HiddenTitleKeys>;
 };
 
+/** Each row's folded name, worked out once: rows are kept objects. */
+const hiddenKeys = new WeakMap<XtreamSelectionItem, string>();
+
+/**
+ * One title hidden, and each sort, category or letter folded the name of
+ * every title of the account again (5-FILMS-F3).
+ */
+const hiddenKeyOf = (item: XtreamSelectionItem): string => {
+    let key = hiddenKeys.get(item);
+    if (key === undefined) {
+        key = hiddenTitleKey(hiddenTitleNameOf(item));
+        hiddenKeys.set(item, key);
+    }
+    return key;
+};
+
 /** The list shown without the titles hidden by hand on its screen. */
 export function withoutHiddenTitles(
     store: HiddenListStore,
@@ -73,15 +85,13 @@ export function withoutHiddenTitles(
             ? store.hiddenTitleKeys?.()[type]
             : undefined;
     return keys?.size
-        ? items.filter(
-              (item) => !keys.has(hiddenTitleKey(hiddenTitleNameOf(item)))
-          )
+        ? items.filter((item) => !keys.has(hiddenKeyOf(item)))
         : items;
 }
 
-/** {@link withoutSetAsideTitles}, then « Sans doublons » where it is on. */
+/** {@link withoutHiddenTitles}, then « Sans doublons » where it is on. */
 export function shownTitles(
-    store: Parameters<typeof withoutSetAsideTitles>[0] & {
+    store: HiddenListStore & {
         readonly mergeDuplicates: Signal<XtreamMergeDuplicates>;
     },
     items: XtreamSelectionItem[]
@@ -89,17 +99,6 @@ export function shownTitles(
     return mergeWhenOn(
         store.selectedContentType(),
         store.mergeDuplicates(),
-        withoutSetAsideTitles(store, items)
+        withoutHiddenTitles(store, items)
     );
-}
-
-/**
- * The list without what the user set aside: the titles hidden by hand, then
- * the muted ones when their switch is on — all before « Sans doublons ».
- */
-export function withoutSetAsideTitles(
-    store: ShownListStore & HiddenListStore,
-    items: XtreamSelectionItem[]
-): XtreamSelectionItem[] {
-    return withoutMutedTitles(store, withoutHiddenTitles(store, items));
 }

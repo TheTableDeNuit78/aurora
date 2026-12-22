@@ -1,5 +1,5 @@
 import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
-import { loadRelayStream } from './html-video-audio-relay-element';
+import { loadElement, loadRelayStream } from './html-video-audio-relay-element';
 
 /**
  * The audio relay's stream on the <video> element: each load, the new tries
@@ -38,6 +38,21 @@ export interface AudioRelayStreamConfig {
 export interface AudioRelayStreamTarget {
     readonly url: string;
     readonly offsetSeconds: number;
+    /**
+     * C416 A: the one sound track the phone chose (`-map 0:a:N`); none: the
+     * relay's own choice. Read when a stream leaves, as the second.
+     */
+    readonly audioTrack?: number;
+}
+
+/** The relay's stream address from `start`, with the sound chosen. */
+export function relayStreamUrl(
+    relay: AudioRelayStreamTarget,
+    start: number
+): string {
+    const audio =
+        relay.audioTrack === undefined ? '' : `&audio=${relay.audioTrack}`;
+    return `${relay.url}?start=${encodeURIComponent(String(start))}${audio}`;
 }
 
 export class AudioRelayStream {
@@ -68,6 +83,9 @@ export class AudioRelayStream {
     /**
      * The relay's stream from `start`. `attempt`: the try of a jump (0 for
      * the jump itself); none for the relay's opening, which never retries.
+     * Not playing is asked too: each load() lets the element's `autoplay`
+     * start the film again, and only pause() takes that back, even on an
+     * element already paused (3R-SAUT-EN-PAUSE-RELANCE-FILM-RELAYE-F4).
      */
     load(
         relay: AudioRelayStreamTarget,
@@ -76,7 +94,7 @@ export class AudioRelayStream {
         attempt?: number
     ): void {
         const loadId = ++this.loadId;
-        const url = `${relay.url}?start=${encodeURIComponent(String(start))}`;
+        const url = relayStreamUrl(relay, start);
         loadRelayStream(this.config.video, url, () => {
             // A newer load, a burst letting go or the relay closing made
             // this <source> stale: its failure is not the film's.
@@ -85,6 +103,7 @@ export class AudioRelayStream {
                 this.onFail();
         });
         if (play) this.config.play();
+        else this.config.video.pause();
     }
 
     /**
@@ -198,7 +217,7 @@ export class AudioRelayStream {
         // load() puts the rate back to its default.
         const rate = video.playbackRate;
         clearNativeVideoSources(video);
-        video.load();
+        loadElement(video);
         video.playbackRate = rate;
     }
 }

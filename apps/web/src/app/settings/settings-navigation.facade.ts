@@ -5,10 +5,7 @@ import {
     registerWorkspaceBack,
     WorkspaceBackNavigationService,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    RuntimeCapabilitiesService,
-    ServerStorageStatusService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     touchPhone,
     WorkspaceStartupPreferencesService,
@@ -51,8 +48,6 @@ export class SettingsNavigationFacade {
      */
     readonly sectionNavItems: SettingsSection[] = buildSettingsSectionNavItems({
         supportsEpg: inject(SettingsFormFacade).supportsEpgDisplay,
-        supportsRemoteControl: this.runtime.supportsRemoteControl,
-        supportsServerStorage: inject(ServerStorageStatusService).isActive(),
         supportsPcLayout: !touchPhone()(),
     });
 

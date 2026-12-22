@@ -11,7 +11,7 @@ import {
 import { FormControl, FormGroup } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistsService } from '../playlists.service';
-import type { PlaylistDocumentStore } from '../playlist-storage-backend';
+import { memoryPlaylistStore } from './memory-playlist-store.test-helpers';
 import { SyncedPlaylistStore } from './synced-playlist-store';
 import { PlaylistWriteConflict } from '../playlist-storage-backend';
 import type { DataService } from '../data.service';
@@ -34,27 +34,11 @@ const cached = (): Playlist => ({
 
 function setup(retire?: (id: string) => void) {
     const rows = new Map<string, Playlist>([['a', cached()]]);
-    const local: PlaylistDocumentStore = {
+    const local = memoryPlaylistStore(rows, {
         dbGetAppPlaylist: jest.fn(async (id) =>
             structuredClone(rows.get(id) ?? null)
         ),
-        dbGetAppPlaylists: jest.fn(async () => [...rows.values()]),
-        dbUpsertAppPlaylist: jest.fn(async (row) => {
-            rows.set(row._id, structuredClone(row));
-            return { success: true };
-        }),
-        dbUpsertAppPlaylists: jest.fn(),
-        dbDeletePlaylist: jest.fn(async (id) => {
-            rows.delete(id);
-            return { success: true };
-        }),
-        dbDeleteAllPlaylists: jest.fn(async () => {
-            rows.clear();
-            return { success: true };
-        }),
-        dbGetAppState: jest.fn(),
-        dbSetAppState: jest.fn(),
-    };
+    });
     const request = jest.fn(async (_command: SourceServerRequest) => ({
         status: 200,
         body: source,
@@ -319,18 +303,6 @@ describe('source synchronization with local activity', () => {
             });
         }
     );
-    it('uses native lightweight metadata without reading complete playlist documents', async () => {
-        const { store, local } = setup();
-        local.dbGetAppPlaylistMetas = jest.fn(async () => [
-            { _id: 'a', title: 'Shared', count: 50000 } as Playlist,
-        ]);
-        expect(await store.dbGetAppPlaylistMetas()).toEqual([
-            { _id: 'a', title: 'Shared', count: 50000 },
-        ]);
-        expect(local.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(1);
-        expect(local.dbGetAppPlaylists).not.toHaveBeenCalled();
-        expect(local.dbGetAppPlaylist).not.toHaveBeenCalled();
-    });
     it('omits uploaded bodies and source baselines from browser metadata without changing full documents', async () => {
         const { store, rows } = setup();
         const full: Playlist = {
@@ -425,17 +397,6 @@ describe('source synchronization with local activity', () => {
     });
     it("atomically preserves another tab's activity during materialization without Web Locks", async () => {
         const { rows, local, request } = setup();
-        const atomic = {
-            ...local,
-            dbMutateAppPlaylist: async (
-                id: string,
-                mutate: (row: Playlist | null) => Playlist
-            ) => {
-                const next = mutate(structuredClone(rows.get(id) ?? null));
-                rows.set(id, structuredClone(next));
-                return next;
-            },
-        };
         let resume!: () => void;
         const downloaded = new Promise<void>((resolve) => {
             resume = resolve;
@@ -445,7 +406,7 @@ describe('source synchronization with local activity', () => {
             started = resolve;
         });
         const first = new SyncedPlaylistStore(
-            atomic,
+            local,
             request,
             async (value, current) => {
                 started();
@@ -457,7 +418,7 @@ describe('source synchronization with local activity', () => {
             }
         );
         const second = new SyncedPlaylistStore(
-            atomic,
+            local,
             request,
             async (value, current) => applySourceDefinition(value, current)
         );

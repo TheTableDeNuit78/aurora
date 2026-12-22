@@ -1,6 +1,7 @@
 import { EpgPreferencesService } from './epg-preferences.service';
 import { EpgSourceSettingsService } from './epg-source-settings.service';
 import { type DestroyableInjector, Injector } from '@angular/core';
+import { getState } from '@ngrx/signals';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { of } from 'rxjs';
 import { Settings, STORE_KEY, VideoPlayer } from '@iptvnator/shared/interfaces';
@@ -14,10 +15,12 @@ import { restorableSettings } from './playlist-backup-settings';
 /**
  * 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5 seul,
  * par défaut, et supprime les autres »): a PC, or a backup, that kept MPV or
- * VLC plays everything in the HTML5 player; the double-click, shown with
- * them only, turns off so a live channel starts on one click.
+ * VLC plays everything in the HTML5 player. C514 A (Hugo, 11 Dec 2026 at
+ * 18:26: « 514A »): IPTVnator's hidden double-click to start a channel left
+ * the app — a value saved before, here, in a restore or in a backup file,
+ * is dropped, so a live channel starts on one click everywhere.
  */
-describe('SettingsStore — a kept MPV or VLC', () => {
+describe('SettingsStore — a kept MPV or VLC, a kept double-click', () => {
     let storedSettings: Partial<Settings> | null;
     let injector: DestroyableInjector;
     let storage: {
@@ -27,6 +30,10 @@ describe('SettingsStore — a kept MPV or VLC', () => {
     let originalBridge: typeof window.electron;
     let mirror: jest.Mock;
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const RETIRED = 'openStreamOnDoubleClick';
+    /** A setting saved before C514 A, which `Settings` no longer has. */
+    const saved = (values: Record<string, unknown>) =>
+        values as Partial<Settings>;
 
     beforeEach(() => {
         localStorage.removeItem(HTML5_PLAYER_MOVE_MARK);
@@ -53,6 +60,7 @@ describe('SettingsStore — a kept MPV or VLC', () => {
 
     afterEach(() => {
         injector.destroy();
+        jest.restoreAllMocks();
         window.electron = originalBridge;
         localStorage.removeItem(HTML5_PLAYER_MOVE_MARK);
     });
@@ -63,82 +71,133 @@ describe('SettingsStore — a kept MPV or VLC', () => {
         ['MPV', 'mpv', null],
         ['MPV', 'mpv', '1'],
     ] as const)(
-        'a saved %s loads as HTML5, the double-click off, saved once (%s, mark %s)',
-        async (_label, saved, markBefore) => {
+        'a saved %s loads as HTML5, its double-click dropped, saved once (%s, mark %s)',
+        async (_label, player, markBefore) => {
             if (markBefore)
                 localStorage.setItem(HTML5_PLAYER_MOVE_MARK, markBefore);
-            storedSettings = {
-                player: saved as unknown as VideoPlayer,
-                openStreamOnDoubleClick: true,
+            storedSettings = saved({
+                player,
+                [RETIRED]: true,
                 seriesAutoplay: false,
-            };
+            });
             const store = injector.get(SettingsStore);
             await store.loadSettings();
             await settle();
 
             expect(store.player()).toBe(VideoPlayer.Html5Player);
-            expect(store.openStreamOnDoubleClick()).toBe(false);
+            expect(store.getSettings()).not.toHaveProperty(RETIRED);
             expect(storage.set).toHaveBeenCalledTimes(1);
             expect(storage.set).toHaveBeenLastCalledWith(
                 STORE_KEY.Settings,
                 expect.objectContaining({
                     player: VideoPlayer.Html5Player,
-                    openStreamOnDoubleClick: false,
                     seriesAutoplay: false,
                 })
             );
+            expect(storage.set.mock.calls[0][1]).not.toHaveProperty(RETIRED);
             expect(localStorage.getItem(HTML5_PLAYER_MOVE_MARK)).toBe('1');
-            // Already so at load, before the save writes both again: the
-            // first copy handed to the Firebase backup.
+            // Already so at load, before the save writes it again: the first
+            // copy handed to the Firebase backup.
             expect(mirror.mock.calls[0][0]).toMatchObject({
                 player: VideoPlayer.Html5Player,
-                openStreamOnDoubleClick: false,
             });
+            expect(mirror.mock.calls[0][0]).not.toHaveProperty(RETIRED);
         }
     );
 
-    it('a restored MPV comes back as HTML5, the double-click off', async () => {
+    it('a restored MPV comes back as HTML5, its double-click left behind', async () => {
         const store = injector.get(SettingsStore);
         await expect(
             store.applyRestoredSettings({
                 player: 'mpv',
-                openStreamOnDoubleClick: true,
+                [RETIRED]: true,
             })
         ).resolves.toBe(true);
 
         expect(store.getSettings()).toEqual(
-            expect.objectContaining({
-                player: VideoPlayer.Html5Player,
-                openStreamOnDoubleClick: false,
-            })
+            expect.objectContaining({ player: VideoPlayer.Html5Player })
         );
+        expect(store.getSettings()).not.toHaveProperty(RETIRED);
     });
 
-    it('a backup file that kept VLC comes back as HTML5, the double-click off', async () => {
+    it('a restore that holds only the double-click changes and writes nothing', async () => {
+        const store = injector.get(SettingsStore);
+        const before = store.getSettings();
+        await expect(
+            store.applyRestoredSettings({ [RETIRED]: true })
+        ).resolves.toBe(false);
+
+        expect(store.getSettings()).toEqual(before);
+        expect(store.getSettings()).not.toHaveProperty(RETIRED);
+        expect(storage.set).not.toHaveBeenCalled();
+    });
+
+    // 3R-THEMES-RESTE-MORT-F4: the theme (Aurora alone, C99 A) and the fill
+    // behind the player (C181 a) left the app as the double-click did.
+    it('a restore that holds only a theme and an ambient fill writes nothing', async () => {
+        const store = injector.get(SettingsStore);
+        const before = store.getSettings();
+        await expect(
+            store.applyRestoredSettings({
+                theme: 'LIGHT_THEME',
+                playerAmbientMode: true,
+            })
+        ).resolves.toBe(false);
+
+        expect(store.getSettings()).toEqual(before);
+        expect(storage.set).not.toHaveBeenCalled();
+    });
+
+    it('a backup file that kept VLC and the double-click comes back as HTML5 alone', async () => {
         const patch = await restorableSettings(
-            { player: 'vlc', openStreamOnDoubleClick: true },
+            { player: 'vlc', [RETIRED]: true },
             DEFAULT_SETTINGS
         );
 
-        expect(patch).toEqual(
-            expect.objectContaining({
-                player: VideoPlayer.Html5Player,
-                openStreamOnDoubleClick: false,
-            })
-        );
+        expect(patch).toEqual({ player: VideoPlayer.Html5Player });
     });
 
-    it('a saved HTML5 player keeps its double-click, nothing written', async () => {
-        storedSettings = {
+    it('a saved HTML5 player loses its double-click at load, nothing written', async () => {
+        storedSettings = saved({
             player: VideoPlayer.Html5Player,
-            openStreamOnDoubleClick: true,
-        };
+            [RETIRED]: true,
+        });
+        // @ngrx/signals' patchState already ignores a field the state does
+        // not declare, but warns about it in development at every start:
+        // the load drops the old value before, so nothing is said.
+        const warn = jest
+            .spyOn(console, 'warn')
+            .mockImplementation(() => undefined);
         const store = injector.get(SettingsStore);
         await store.loadSettings();
         await settle();
 
         expect(store.player()).toBe(VideoPlayer.Html5Player);
-        expect(store.openStreamOnDoubleClick()).toBe(true);
+        expect(store.getSettings()).not.toHaveProperty(RETIRED);
+        expect(getState(store)).not.toHaveProperty(RETIRED);
+        expect(RETIRED in store).toBe(false);
+        expect(
+            warn.mock.calls.filter((call) =>
+                String(call[0]).includes(`unknown state slice '${RETIRED}'`)
+            )
+        ).toEqual([]);
         expect(storage.set).not.toHaveBeenCalled();
+    });
+
+    it('the next save writes the settings without the double-click', async () => {
+        storedSettings = saved({
+            player: VideoPlayer.Html5Player,
+            [RETIRED]: true,
+        });
+        const store = injector.get(SettingsStore);
+        await store.loadSettings();
+        await settle();
+        await store.updateSettings({ seriesAutoplay: false });
+
+        expect(storage.set).toHaveBeenLastCalledWith(
+            STORE_KEY.Settings,
+            expect.objectContaining({ seriesAutoplay: false })
+        );
+        expect(storage.set.mock.lastCall?.[1]).not.toHaveProperty(RETIRED);
     });
 });

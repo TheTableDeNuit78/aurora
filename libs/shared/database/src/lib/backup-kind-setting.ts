@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { SHARED_APP_SETTINGS } from '@iptvnator/shared/interfaces';
 import type {
     BackupApplyOutcome,
     BackupKindModule,
@@ -22,7 +23,10 @@ import {
  * Read back (T3): a PC keeps its own. Its settings (`app.*`) stay all of them
  * as soon as it had one before the read-back — never a mix of two PCs, never
  * a setting of the other PC that the window would remove again; any other
- * row stays when this PC had it before.
+ * row stays when this PC had it before. But for the settings both PCs share
+ * (C426 B, `SHARED_APP_SETTINGS`): the latest written wins — taken over this
+ * PC's own, unless its own change is newer and not sent yet (`decide`); a
+ * removal of one stays T3's.
  */
 const PREFIX_LENGTH = BACKUP_SETTING_PREFIX.length;
 
@@ -82,7 +86,10 @@ export function applyBackupSetting(
         LOCAL_ONLY_SETTINGS.indexOf(name.slice(APP_SETTING_SCOPE.length)) >= 0
     )
         return 'unchanged';
-    if (app ? before.app : before.names.has(name)) return 'kept';
+    const shared =
+        item.deleted !== true &&
+        SHARED_APP_SETTINGS.indexOf(name.slice(APP_SETTING_SCOPE.length)) >= 0;
+    if (app ? before.app && !shared : before.names.has(name)) return 'kept';
     const key = BACKUP_SETTING_PREFIX + name;
     if (item.deleted === true) {
         const gone = sqliteDb

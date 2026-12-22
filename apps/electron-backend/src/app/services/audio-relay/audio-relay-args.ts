@@ -32,6 +32,7 @@
  */
 
 import type { AudioRelaySubtitleTrack } from '@iptvnator/shared/interfaces';
+import { isInsecureTlsAllowed } from '../../util/secure-https';
 import { subtitleOutputArgs } from './audio-relay-subtitles';
 
 export interface AudioRelaySource {
@@ -66,9 +67,26 @@ export function normalizeRelayStart(seconds: unknown): number {
     return Math.round(value * 1000) / 1000;
 }
 
-/** The playlist's User-Agent, Referer and Origin, as the panel wants them. */
-function sourceHeaderArgs(source: AudioRelaySource): string[] {
-    const args: string[] = [];
+/**
+ * The certificate of an https source: checked, as ffmpeg does by itself since
+ * 9.1 (the 6.1.1 took any), unless `IPTVNATOR_ALLOW_INSECURE_TLS` says
+ * otherwise, as for the playlists. Never before an http address: ffmpeg then
+ * stops on « Option tls_verify not found » without reading the film (read on
+ * 20 Dec 2026, `notes/fenetre-5-travail/ffmpeg-source/tls-http.txt`).
+ */
+function certificateArgs(source: AudioRelaySource): string[] {
+    return /^https:/i.test(source.url) && isInsecureTlsAllowed()
+        ? ['-tls_verify', '0']
+        : [];
+}
+
+/**
+ * What ffmpeg needs to open the source, before `-i`: the playlist's
+ * User-Agent, Referer and Origin, as the panel wants them, and
+ * {@link certificateArgs}.
+ */
+function sourceInputArgs(source: AudioRelaySource): string[] {
+    const args = certificateArgs(source);
     const userAgent = headerValue(source.userAgent);
     if (userAgent) args.push('-user_agent', userAgent);
     const headers = [
@@ -92,7 +110,7 @@ export function buildAudioRelayProbeArgs(source: AudioRelaySource): string[] {
     return [
         '-hide_banner',
         '-nostdin',
-        ...sourceHeaderArgs(source),
+        ...sourceInputArgs(source),
         '-probesize',
         '1000000',
         '-analyzeduration',
@@ -170,14 +188,27 @@ function videoArgs(video: 'copy' | 'rewrap' | 'convert'): readonly string[] {
 }
 
 /**
+ * The sounds a relay gives: `true` every one (C288), `false` the first, a
+ * number that one only — the N of `-map 0:a:N` (C416 A: the phone, whose
+ * browser plays the first track of a stream and lists none, asks for one).
+ */
+export type AudioRelaySounds = boolean | number;
+
+/** `-map`'s sound: one track, every one, or the first. */
+function soundMap(sounds: AudioRelaySounds): string {
+    if (typeof sounds === 'number') return `0:a:${sounds}?`;
+    return sounds ? '0:a?' : '0:a:0?';
+}
+
+/**
  * Everything up to the output: the source read from `start`, its picture
  * copied — re-wrapped, `rewrapVideo`, or converted, `convertVideo` —, its
- * first sound — or every sound, `everyAudioTrack` — in AAC stereo.
+ * sounds ({@link AudioRelaySounds}) in AAC stereo.
  */
 function relayInputArgs(
     source: AudioRelaySource,
     start: number,
-    everyAudioTrack = false,
+    sounds: AudioRelaySounds = false,
     video: 'copy' | 'rewrap' | 'convert' = 'copy'
 ): string[] {
     const args = [
@@ -185,7 +216,7 @@ function relayInputArgs(
         '-loglevel',
         'error',
         '-nostdin',
-        ...sourceHeaderArgs(source),
+        ...sourceInputArgs(source),
     ];
 
     // A dropped connection resumes where it stopped instead of ending the
@@ -210,7 +241,7 @@ function relayInputArgs(
         '-map',
         '0:v:0?',
         '-map',
-        everyAudioTrack ? '0:a?' : '0:a:0?',
+        soundMap(sounds),
         ...videoArgs(video),
         '-c:a',
         'aac',
@@ -226,12 +257,12 @@ function relayInputArgs(
 }
 
 /**
- * The relay as fragmented MP4. `everyAudioTrack` (C288, Hugo, 2 Dec. 2026
+ * The relay as fragmented MP4. `sounds` true (C288, Hugo, 2 Dec. 2026
  * at 21:43: « tout les pistes sont convertit non quelle soit 1er ou 10eme »):
  * every sound track in AAC, for the PC's player, whose `<video>` lists them
  * (`audioTracks`) and switches between them without a pause — measured in
  * Electron 43.8.7, `notes/fenetre-1-2dec/c288/`. The TV's runs (MPEG-TS,
- * HLS) keep the first only.
+ * HLS) keep the first only. A number: that track only (C416 A, the phone).
  *
  * `subtitleTracks` (C291 b): after the MP4, untouched, one WebVTT output
  * per text subtitle track, on `pipe:3`, `pipe:4`… (`audio-relay-subtitles`).
@@ -242,7 +273,7 @@ function relayInputArgs(
 export function buildAudioRelayArgs(
     source: AudioRelaySource,
     startSeconds = 0,
-    everyAudioTrack = false,
+    sounds: AudioRelaySounds = false,
     subtitleTracks: readonly AudioRelaySubtitleTrack[] = []
 ): string[] {
     const start = normalizeRelayStart(startSeconds);
@@ -253,7 +284,7 @@ export function buildAudioRelayArgs(
               ? 'rewrap'
               : 'copy';
     return [
-        ...relayInputArgs(source, start, everyAudioTrack, video),
+        ...relayInputArgs(source, start, sounds, video),
         // A fragment at each keyframe AND at least every 0.25 s of film.
         '-frag_duration',
         String(AUDIO_RELAY_FRAGMENT_MICROSECONDS),

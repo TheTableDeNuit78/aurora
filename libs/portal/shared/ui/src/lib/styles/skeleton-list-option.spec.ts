@@ -62,7 +62,7 @@ describe('the shared skeleton: rows only where rows are drawn', () => {
                 '.list-skeleton-avatar{width:40px;height:40px;border-radius:6px;flex-shrink:0;'
             );
             expect(sheet).toContain(
-                '.grid-skeleton-thumb,.grid-skeleton-badge,.grid-skeleton-line,.list-skeleton-handle,.list-skeleton-avatar,.list-skeleton-star,.list-skeleton-text .grid-skeleton-line{position:relative;overflow:hidden}'
+                '.grid-skeleton-thumb,.grid-skeleton-badge,.grid-skeleton-line,.list-skeleton-avatar,.list-skeleton-star{position:relative;overflow:hidden}'
             );
         }
     );

@@ -1,8 +1,10 @@
 import type Database from 'better-sqlite3';
 import {
+    HEARD_FRENCH_COPIES_PREFIX,
     HEARD_FRENCH_PREFIX,
     heardAsFrench,
     parseHeardFrench,
+    type HeardFrenchCopies,
     type HeardFrenchEntry,
 } from '@iptvnator/shared/interfaces';
 
@@ -125,8 +127,19 @@ export function refreshShownHeardFrench(
     db: Pick<Database.Database, 'prepare'>,
     playlistId: string
 ): string | null {
-    const key = `${HEARD_FRENCH_PREFIX}${playlistId}`;
-    const value = shownHeardFrenchValue(db, playlistId);
+    return writeWhenChanged(
+        db,
+        `${HEARD_FRENCH_PREFIX}${playlistId}`,
+        shownHeardFrenchValue(db, playlistId)
+    );
+}
+
+/** The row written, its new text; `null` when it holds it already. */
+function writeWhenChanged(
+    db: Pick<Database.Database, 'prepare'>,
+    key: string,
+    value: string
+): string | null {
     const current = db
         .prepare('SELECT value FROM app_state WHERE key = ?')
         .get(key) as { value: unknown } | undefined;
@@ -135,6 +148,27 @@ export function refreshShownHeardFrench(
         'INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
     ).run(key, value, new Date().toISOString());
     return value;
+}
+
+/**
+ * The French copies of the titles heard (`heardFrenchCopies`), in their own
+ * app-state row: the new text when it changed (the caller tells the worker's
+ * filter, `noteHeardFrenchCopies`), else `null`. No row for an account
+ * without one.
+ */
+export function writeHeardFrenchCopies(
+    db: Pick<Database.Database, 'prepare'>,
+    playlistId: string,
+    copies: Readonly<Record<string, HeardFrenchCopies>>
+): string | null {
+    const key = `${HEARD_FRENCH_COPIES_PREFIX}${playlistId}`;
+    if (
+        Object.keys(copies).length === 0 &&
+        db.prepare('SELECT 1 FROM app_state WHERE key = ?').get(key) ===
+            undefined
+    )
+        return null;
+    return writeWhenChanged(db, key, JSON.stringify(copies));
 }
 
 const accountExists = (

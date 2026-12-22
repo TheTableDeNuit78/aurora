@@ -32,9 +32,9 @@ export type DialogBodyLayout = 'block' | 'column';
  *
  * Slots: the body is the default content; an element with
  * `appDialogFooter` wraps the decision buttons, `appDialogFooterStart` the
- * content at the footer's start, `appDialogHeaderEnd` the content before the
- * close button. Conditional buttons go inside the wrapper: a control-flow
- * block at the top level of the content is projected into the body.
+ * content at the footer's start. Conditional buttons go inside the wrapper:
+ * a control-flow block at the top level of the content is projected into the
+ * body.
  *
  * The close button is the last element in the DOM and positioned into the
  * header, so Material's `first-tabbable` autofocus lands in the body and Tab
@@ -46,9 +46,8 @@ export type DialogBodyLayout = 'block' | 'column';
     imports: [MatButtonModule, MatDialogModule, MatIconModule, TranslatePipe],
     templateUrl: './dialog-shell.component.html',
     styleUrl: './dialog-shell.component.scss',
-    // The footer buttons and the header-end content are projected from the
-    // dialog's own template; the rules below reach them through the
-    // `app-dialog__*` classes.
+    // The footer buttons are projected from the dialog's own template; the
+    // rules below reach them through the `app-dialog__*` classes.
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     // A footer-less dialog keeps its body as the scroll owner in a short
@@ -72,8 +71,6 @@ export class DialogShellComponent {
      */
     readonly showClose = input(true);
     readonly bodyLayout = input<DialogBodyLayout>('block');
-    /** Read-only, scrolling content needs a keyboard stop of its own. */
-    readonly bodyFocusable = input(false);
 
     private readonly footer = contentChild(DialogFooterDirective);
     private readonly footerStart = contentChild(DialogFooterStartDirective);

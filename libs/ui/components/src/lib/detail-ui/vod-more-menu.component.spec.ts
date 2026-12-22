@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { TmdbRuntimeService } from '@iptvnator/services';
 import {
     CdkConnectedOverlay,
@@ -175,7 +177,7 @@ describe('VodMoreMenuComponent', () => {
         expect(openDialog).toHaveBeenCalledWith(
             component.TmdbMatchDialogComponent,
             {
-                ...dialogSize('lg'),
+                ...dialogSize('md'),
                 data: context,
                 autoFocus: 'input',
             }
@@ -335,11 +337,35 @@ describe('VodMoreMenuComponent', () => {
         expect(tip('menu-plain').disabled).toBe(true);
     });
 
-    it('disables the trigger when there are no rows', () => {
+    // C475 B (taken at night, 10 Dec 2026 at 09:27): a « ⋯ » that does
+    // nothing is not drawn, rather than greyed (IPTVnator's rule); a row that
+    // arrives brings it back.
+    it('hides the whole « ⋯ » when there are no rows, back with one', () => {
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.hidden).toBe(false);
         fixture.componentRef.setInput('sections', [{ items: [] }]);
         fixture.detectChanges();
-        expect(trigger().disabled).toBe(true);
         expect(fixture.componentInstance.menuSections()).toEqual([]);
+        expect(host.hidden).toBe(true);
+        // Still disabled under it: nothing opens it from the keyboard.
+        expect(trigger().disabled).toBe(true);
+        fixture.componentRef.setInput('sections', SECTIONS);
+        fixture.detectChanges();
+        expect(host.hidden).toBe(false);
+        expect(trigger().disabled).toBe(false);
+    });
+
+    it('lets `hidden` win over its inline-flex host in its sheet', () => {
+        const sheet = readFileSync(
+            resolve(
+                process.cwd(),
+                'libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss'
+            ),
+            'utf8'
+        );
+        expect(sheet).toMatch(
+            /:host\(\[hidden\]\)\s*\{\s*display:\s*none;\s*\}/
+        );
     });
 
     // The old `.menuActionsListe` (styles.css:4813-4822), the bare « ⋯ » and

@@ -6,11 +6,7 @@ import {
     GridListItem,
     GridTileProgram,
 } from './grid-list.component';
-import {
-    GRID_AHEAD_ITEMS,
-    GRID_VISIBLE_SETTLE_MS,
-    gridAheadCount,
-} from './grid-visible-items';
+import { GRID_VISIBLE_SETTLE_MS } from './grid-visible-items';
 
 /**
  * C88 A (Hugo, 19 Nov 2026 at 19:12, « C88 A »): Direct's tiles show the
@@ -82,7 +78,6 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
     let fixture: ComponentFixture<GridListComponent>;
     let host: HTMLElement;
     let reported: (readonly GridListItem[])[];
-    let aheads: (readonly GridListItem[])[];
 
     const render = async () => {
         for (let pass = 0; pass < 3; pass++) {
@@ -115,12 +110,8 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
         host = fixture.nativeElement;
         installLayout(host);
         reported = [];
-        aheads = [];
         fixture.componentInstance.visibleItemsChange.subscribe((visible) =>
             reported.push(visible)
-        );
-        fixture.componentInstance.aheadItemsChange.subscribe((ahead) =>
-            aheads.push(ahead)
         );
         fixture.componentRef.setInput('items', items);
         fixture.componentRef.setInput('type', 'live');
@@ -317,68 +308,27 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
         expect(ids(reported.at(-1))).toHaveLength(12);
         fixture.destroy();
         expect(reported.at(-1)).toEqual([]);
-        expect(aheads.at(-1)).toEqual([]);
     });
 
-    // 3R-T1, C232 a′ (Hugo, 30 Nov 2026 at 17:50: « quand c'est fait les 50
-    // prochains et si je descend la liste elle verifie la liste »), then
-    // C248 b (20:04: « 248b »): one screen of tiles after those on screen —
-    // here 3 columns × the 3 rows seen —, told with them, follows the scroll.
-    it('tells one screen of tiles after those on screen with them, and follows the scroll (C232 a′, C248 b)', async () => {
-        await create(channels(100), new Map());
-        expect(aheads).toHaveLength(reported.length);
-        expect(ids(aheads.at(-1))).toEqual(
-            Array.from({ length: 9 }, (_, i) => 112 + i)
-        );
-        host.scrollTop = 500;
-        host.dispatchEvent(new Event('scroll'));
-        await settle();
-        expect(ids(reported.at(-1))[14]).toBe(123);
-        expect(ids(aheads.at(-1))).toEqual(
-            Array.from({ length: 9 }, (_, i) => 124 + i)
-        );
-    });
-
-    it('counts one screen ahead from the size of the tiles and of the window, at most 50 (C248 b)', () => {
-        const geometry = {
-            columns: 4,
-            rowPitch: 100,
-            gridOffset: 0,
-            viewportHeight: 350,
-        };
-        // Rows 0 to 3 seen: 16 tiles, as in his window.
-        expect(gridAheadCount(1000, geometry, 0)).toBe(16);
-        expect(gridAheadCount(1000, { ...geometry, columns: 20 }, 0)).toBe(
-            GRID_AHEAD_ITEMS
-        );
-        expect(GRID_AHEAD_ITEMS).toBe(50);
-    });
-
-    it('tells as many tiles ahead as one screen shows, a list view (one per row) fewer (C248 b)', async () => {
-        await create(channels(100), new Map());
+    it('follows a list view, one channel a row: fewer on screen', async () => {
+        await create(channels(30), new Map());
         fixture.componentRef.setInput('listRows', true);
         await render();
         await settle();
-        // One channel a row: rows 0 to 2 seen, row 3 around, 3 ahead.
+        // One channel a row: rows 0 to 2 seen, row 3 around.
         expect(ids(reported.at(-1))).toEqual([100, 101, 102, 103]);
-        expect(ids(aheads.at(-1))).toEqual([104, 105, 106]);
     });
 
-    it('tells the first tiles of a next page laid under the screen, the same ones on screen (C232 a′)', async () => {
+    it('says nothing new when a next page is laid under the screen', async () => {
         await create(channels(15), new Map());
         await settle();
-        expect(ids(aheads.at(-1))).toEqual([112, 113, 114]);
         const before = reported.length;
         fixture.componentRef.setInput('items', [
             ...fixture.componentInstance.items(),
-            ...channels(90).slice(15),
+            ...channels(30).slice(15),
         ]);
         await render();
         await settle();
-        expect(reported).toHaveLength(before + 1);
-        expect(ids(reported.at(-1))).toEqual(ids(reported.at(-2)));
-        expect(ids(aheads.at(-1))).toEqual(
-            Array.from({ length: 9 }, (_, i) => 112 + i)
-        );
+        expect(reported).toHaveLength(before);
     });
 });

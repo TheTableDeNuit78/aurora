@@ -3,9 +3,13 @@
  * each run in its own process on its own base (`runTwoPcsStep`). B listens
  * (`TWO_PCS_LISTEN=1`) while A hides a category, adds a favorite and sends
  * an old position: B takes them without a restart nor a read-back, and its
- * newer position stays.
+ * newer position stays. And (C426 B) A turns « Français seul » off and
+ * changes its theme: B follows the first, keeps its own theme.
  */
-import { BACKUP_OUTBOX_TABLE } from '@iptvnator/shared/database';
+import {
+    BACKUP_OUTBOX_TABLE,
+    readMirroredAppSettings,
+} from '@iptvnator/shared/database';
 import { updateCategoryVisibility } from '../../../database/operations/category.operations';
 import { addFavorite } from '../../../database/operations/favorites.operations';
 import { savePlaybackPosition } from '../../../database/operations/playback-position.operations';
@@ -16,7 +20,9 @@ import {
 } from '../../../database/operations/testing/xtream-catalog-sync-fixtures';
 import { syncXtreamCatalog } from '../../../database/operations/xtream-catalog-sync';
 import { signalCatalogImported } from '../../catalog-imported-signal';
+import { keepAppSettingsForBackup } from '../backup-settings-mirror';
 import {
+    mirror,
     pause,
     runTwoPcsStep,
     settled,
@@ -82,10 +88,13 @@ function view(pc: Pc) {
             'SELECT content_xtream_id AS id, position_seconds AS seconds FROM playback_positions WHERE playlist_id = ? ORDER BY content_xtream_id'
         )
         .all(ACCOUNT) as { id: number; seconds: number }[];
+    const settings = readMirroredAppSettings(pc.sqlite);
     return {
         hidden: hidden.map((row) => row.name),
         favorites: favorites.map((row) => row.id),
         positions,
+        french: settings['showFrenchContentOnly'] ?? null,
+        theme: settings['theme'] ?? null,
     };
 }
 
@@ -102,6 +111,10 @@ const STEPS: Record<string, (pc: Pc) => Promise<unknown>> = {
     'a-first': async (pc) => {
         await createPlaylist(pc.db, { id: ACCOUNT, ...PROVIDER });
         await syncLists(pc);
+        await keepAppSettingsForBackup(mirror, {
+            theme: 'a-theme',
+            showFrenchContentOnly: true,
+        });
         const connect = await pc.service.connect(signIn(true));
         await settled(pc);
         const sent = await pc.service.sendNow();
@@ -115,6 +128,11 @@ const STEPS: Record<string, (pc: Pc) => Promise<unknown>> = {
         signalCatalogImported();
         await settled(pc);
         await position(pc, BOTH_WATCH, 900);
+        // B's window saves its own settings (its own theme).
+        await keepAppSettingsForBackup(mirror, {
+            theme: 'b-theme',
+            showFrenchContentOnly: true,
+        });
         const sent = await pc.service.sendNow();
         return { connect: connect.error, sent: sent.error, ...view(pc) };
     },
@@ -131,7 +149,8 @@ const STEPS: Record<string, (pc: Pc) => Promise<unknown>> = {
             const came =
                 now.hidden.indexOf(HIDDEN) >= 0 &&
                 now.favorites.indexOf(FAVORITE) >= 0 &&
-                now.positions.some((row) => row.id === WITNESS);
+                now.positions.some((row) => row.id === WITNESS) &&
+                now.french === false;
             if (came) break;
             await pause(100);
         }
@@ -157,6 +176,11 @@ const STEPS: Record<string, (pc: Pc) => Promise<unknown>> = {
             )
             .run();
         await position(pc, WITNESS, 120);
+        // C426 B: « Français seul » off, and another theme.
+        await keepAppSettingsForBackup(mirror, {
+            theme: 'a-new-theme',
+            showFrenchContentOnly: false,
+        });
         const sent = await pc.service.sendNow();
         return { sent: sent.error };
     },

@@ -14,6 +14,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
+    waitForNextFrame,
 } from '@iptvnator/services';
 import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
 import {
@@ -387,17 +388,9 @@ export class PlaylistRefreshActionService {
 
         // Give Angular a paint opportunity before small cached playlists can
         // finish cleanup and clear the preparation state.
-        const resolveAfterDelay = (resolve: () => void): void => {
-            setTimeout(resolve, minimumVisibleDelayMs);
-        };
-
-        if (typeof requestAnimationFrame !== 'function') {
-            await new Promise<void>(resolveAfterDelay);
-            return;
-        }
-
+        await waitForNextFrame();
         await new Promise<void>((resolve) => {
-            requestAnimationFrame(() => resolveAfterDelay(resolve));
+            setTimeout(resolve, minimumVisibleDelayMs);
         });
     }
 }

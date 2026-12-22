@@ -291,7 +291,7 @@ app.get('/stream/issue1844/:show/:episode.mp4', (_req, res) => {
 });
 
 app.get('/stream/gated/:file', (req: Request, res: Response) => {
-    const fixture = GATED_STREAM_FIXTURES[req.params['file'] ?? ''];
+    const fixture = GATED_STREAM_FIXTURES[String(req.params['file'] ?? '')];
     if (!fixture) {
         res.status(404).type('text/plain').send('Not found');
         return;

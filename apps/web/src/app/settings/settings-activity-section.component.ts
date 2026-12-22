@@ -6,11 +6,11 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
+import { formatTime } from '@iptvnator/playback/util';
 import { activityConsentKey } from '../services/activity-consent';
 import { loadActivityRuntime } from '../services/activity-sync.providers';
 import {
@@ -24,13 +24,12 @@ import type { ActivitySyncRuntime } from '../services/activity-sync-runtime';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         SettingsSyncStatusComponent,
-        MatIconModule,
         MatButtonModule,
-        MatCheckboxModule,
+        MatSlideToggleModule,
         TranslateModule,
     ],
     templateUrl: './settings-activity-section.component.html',
-    styleUrl: './settings-activity-section.component.scss',
+    styleUrl: './settings-sync-block.scss',
 })
 export class SettingsActivitySectionComponent {
     readonly addressKey = activityAddressKey;
@@ -46,6 +45,20 @@ export class SettingsActivitySectionComponent {
             (count, source) => count + source.items.length,
             0
         ) ?? 0;
+    /**
+     * One side of a conflict, as the player writes a time: « 20:34 », « Vu »
+     * for a title marked as watched, both when it was started again since.
+     */
+    whereLeft(
+        watched: boolean | undefined,
+        seconds: number | undefined,
+        watchedLabel: string
+    ): string {
+        if (!watched) return formatTime(seconds);
+        return seconds
+            ? `${watchedLabel}, ${formatTime(seconds)}`
+            : watchedLabel;
+    }
     constructor() {
         if (!activityConsentKey()) return;
         void loadActivityRuntime(inject(EnvironmentInjector))

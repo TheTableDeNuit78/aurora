@@ -33,7 +33,6 @@ import {
 } from './xtream-grid-favorites';
 import { createXtreamHiddenTitles } from './xtream-hidden-titles';
 import { createXtreamMergeDuplicates } from './xtream-merge-duplicates';
-import { XtreamMutedTitlesService } from './xtream-muted-titles';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
 
@@ -98,11 +97,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     /** The old « Sans doublons » on Films and Series (C61 2 B). */
     readonly mergeDuplicates = createXtreamMergeDuplicates(this.xtreamStore);
 
-    /**
-     * « Masquer ceux qui ne répondent pas » on Films (C72 A), Series and
-     * Live (C103 A): each screen its own list and switch.
-     */
-    readonly mutedTitles = inject(XtreamMutedTitlesService);
     /** Where else an empty search in a category finds its words (D635). */
     readonly searchElsewhere = this.xtreamStore.searchElsewhere;
 
@@ -141,6 +135,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly appendError = computed(() => false);
     readonly isPaginatedContentLoading =
         this.xtreamStore.isPaginatedContentLoading;
+    readonly searchQuery = this.xtreamStore.categorySearchTerm;
     readonly selectedCategoryTitle = computed(() => {
         if (!this.xtreamStore.selectedCategoryId()) {
             return null;
@@ -155,6 +150,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     });
     readonly categoryItemCount = computed(
         () => this.xtreamStore.selectItemsFromSelectedCategory().length
+    );
+    readonly catalogTitles = computed<readonly object[]>(() =>
+        this.xtreamStore.getVisibleContentByType()(this.contentType())
     );
     readonly contentSortMode = computed<PortalCatalogSortMode>(() => {
         const mode = this.xtreamStore.contentSortMode();
@@ -212,8 +210,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         // refreshes persisted progress. Filtering and append remain memory-only.
         this.refreshPositions();
         this.mergeDuplicates.restore();
-        // Before the first render: no card vanishes once the grid is shown.
-        this.mutedTitles.restore(this.xtreamStore.currentPlaylist()?.id);
 
         this.clearSelectedItem();
 

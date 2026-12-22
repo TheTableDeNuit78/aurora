@@ -27,14 +27,11 @@ type MockIpcRenderer = {
     on: jest.Mock;
     off: jest.Mock;
     send: jest.Mock;
-    sendSync: jest.Mock;
 };
 
 let mockExposedApi: ExposedElectronApi | null;
 let mockIpcRenderer: MockIpcRenderer;
 let mockGetPathForFile: jest.Mock;
-let mockWebFrame: { getZoomLevel: jest.Mock; setZoomLevel: jest.Mock };
-let mockDocumentListeners: Map<string, () => void>;
 
 function getExposedApi(): ExposedElectronApi {
     if (!mockExposedApi) {
@@ -63,19 +60,6 @@ describe('main preload DB IPC contract', () => {
             on: jest.fn(),
             off: jest.fn(),
             send: jest.fn(),
-            sendSync: jest.fn().mockReturnValue(1.5),
-        };
-        mockWebFrame = {
-            getZoomLevel: jest.fn().mockReturnValue(0),
-            setZoomLevel: jest.fn(),
-        };
-        // The preload defers webFrame.setZoomLevel to DOMContentLoaded; the
-        // jest environment is node, so stand in for the parsing document.
-        mockDocumentListeners = new Map();
-        (globalThis as { document?: unknown }).document = {
-            readyState: 'loading',
-            addEventListener: (event: string, listener: () => void) =>
-                mockDocumentListeners.set(event, listener),
         };
 
         jest.doMock('electron', () => ({
@@ -87,7 +71,6 @@ describe('main preload DB IPC contract', () => {
                 ),
             },
             ipcRenderer: mockIpcRenderer,
-            webFrame: mockWebFrame,
             webUtils: {
                 getPathForFile: mockGetPathForFile,
             },
@@ -98,77 +81,6 @@ describe('main preload DB IPC contract', () => {
 
     afterEach(() => {
         jest.dontMock('electron');
-        delete (globalThis as { document?: unknown }).document;
-    });
-
-    it('requests the persisted zoom level synchronously and applies it at DOMContentLoaded', () => {
-        // Through webFrame (temporary zoom) so the app's pushState routing
-        // under file:// cannot reset it, and only once the document is parsed:
-        // an earlier webFrame.setZoomLevel leaves a hidden Linux/Windows
-        // window without ready-to-show (issue #1109).
-        expect(mockIpcRenderer.sendSync).toHaveBeenCalledWith(
-            'WINDOW:GET_ZOOM_LEVEL'
-        );
-        expect(mockWebFrame.setZoomLevel).not.toHaveBeenCalled();
-        expect(mockExposedApi).not.toBeNull();
-
-        mockDocumentListeners.get('DOMContentLoaded')?.();
-
-        expect(mockWebFrame.setZoomLevel).toHaveBeenCalledWith(1.5);
-        expect(mockIpcRenderer.send).toHaveBeenCalledWith(
-            'WINDOW:ZOOM_LEVEL_APPLIED'
-        );
-    });
-
-    it('steps the zoom shortcuts through webFrame without any IPC', () => {
-        // Same frame-bound temporary zoom as the restore: a main-process
-        // setZoomLevel would write the per-URL entry the app's file://
-        // routing resets (issue #1109).
-        mockWebFrame.getZoomLevel.mockReturnValue(1);
-        mockIpcRenderer.invoke.mockClear();
-        mockIpcRenderer.send.mockClear();
-
-        expect(mockExposedApi?.adjustZoomLevel('in')).toBe(1.5);
-        expect(mockWebFrame.setZoomLevel).toHaveBeenCalledWith(1.5);
-
-        expect(mockExposedApi?.adjustZoomLevel('reset')).toBe(0);
-        expect(mockWebFrame.setZoomLevel).toHaveBeenCalledWith(0);
-
-        expect(mockIpcRenderer.invoke).not.toHaveBeenCalled();
-        expect(mockIpcRenderer.send).not.toHaveBeenCalled();
-    });
-
-    it('uses the saved connection IPC contract for reading, reconnecting and forgetting', async () => {
-        const api = getExposedApi();
-        const saved = {
-            apiUrl: 'https://nas.test/api',
-            instanceId: 'saved-instance',
-            hasToken: true,
-        };
-        mockIpcRenderer.sendSync.mockReturnValueOnce(saved);
-        expect(api.sourceSyncSavedConnection?.()).toEqual(saved);
-        expect(mockIpcRenderer.sendSync).toHaveBeenLastCalledWith(
-            'SOURCE_SYNC:SAVED_CONNECTION'
-        );
-
-        await api.sourceSyncConfigure?.(
-            saved.apiUrl,
-            '',
-            true,
-            saved.instanceId
-        );
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'SOURCE_SYNC:CONFIGURE',
-            saved.apiUrl,
-            '',
-            true,
-            saved.instanceId
-        );
-
-        await api.sourceSyncForget?.();
-        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
-            'SOURCE_SYNC:FORGET'
-        );
     });
 
     it('covers every worker-backed DB operation exposed by the preload bridge', () => {
@@ -385,6 +297,18 @@ describe('main preload DB IPC contract', () => {
         ).toEqual([]);
     });
 
+    // Aurora shows no app version (Hugo, 17 Nov 2026 at 03:51: « La version
+    // de l'app, je m'en fous, tu supprimes »; 3R-CODE-MORT-VERSION-APP-F1):
+    // the bridge offers no way to ask for it.
+    it('exposes no app version command', () => {
+        const api = getExposedApi() as unknown as Record<string, unknown>;
+
+        expect(api['getAppVersion']).toBeUndefined();
+        expect(
+            Object.keys(api).filter((name) => /version/i.test(name))
+        ).toEqual([]);
+    });
+
     // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19): the
     // renderer can no longer switch the worker filter or write category locks.
     it('exposes no parental lock or category lock command', () => {
@@ -430,7 +354,7 @@ describe('main preload DB IPC contract', () => {
         expect(mockIpcRenderer.off).toHaveBeenCalledWith(OPEN_FILE, handler);
     });
 
-    it('forwards only the known window Back gesture sources', () => {
+    it('forwards only the known window Back gesture source', () => {
         const api = getExposedApi();
         const callback = jest.fn();
 
@@ -438,16 +362,15 @@ describe('main preload DB IPC contract', () => {
         const handler = mockIpcRenderer.on.mock.calls.at(-1)?.[1];
 
         handler({}, 'app-command');
-        handler({}, 'swipe');
         handler({}, 'browser-forward');
-        handler({}, { source: 'swipe' });
+        handler({}, { source: 'app-command' });
         unsubscribe();
 
         expect(mockIpcRenderer.on).toHaveBeenCalledWith(
             WINDOW_BACK_REQUESTED,
             expect.any(Function)
         );
-        expect(callback.mock.calls).toEqual([['app-command'], ['swipe']]);
+        expect(callback.mock.calls).toEqual([['app-command']]);
         expect(mockIpcRenderer.off).toHaveBeenCalledWith(
             WINDOW_BACK_REQUESTED,
             handler

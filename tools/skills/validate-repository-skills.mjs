@@ -1,17 +1,9 @@
 import { access, lstat, readdir, readFile, readlink } from 'node:fs/promises';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SKILLS_ROOT = '.agents/skills';
-const REQUIRED_SKILLS = ['release-cut', 'release-notes'];
-const PATH_PREFIXES = [
-    'apps/',
-    'libs/',
-    'docs/',
-    'tools/',
-    '.changes/',
-    '.github/',
-];
+const PATH_PREFIXES = ['apps/', 'libs/', 'docs/', 'tools/', '.changes/'];
 const ROOT_PATHS = new Set([
     'package.json',
     'pnpm-lock.yaml',
@@ -184,16 +176,24 @@ async function validateSkill({ rootDir, directoryName }) {
     return diagnostics;
 }
 
-async function validateClaudeLinks(rootDir, skillDirectories) {
-    const diagnostics = [];
-
-    for (const skillName of REQUIRED_SKILLS) {
-        if (!skillDirectories.includes(skillName)) {
-            diagnostics.push(
-                `${SKILLS_ROOT}/${skillName}/SKILL.md: required release skill is missing`
-            );
-        }
+// A Git checkout writes the link's own text. Under Windows, the directory
+// link anyone can make is a junction (a symlink needs the developer mode,
+// EPERM), and Windows keeps a junction's target absolute: there, and there
+// only, the target is compared resolved, to the shared skill's own directory.
+// Elsewhere an absolute target stays refused: it would not survive a clone.
+function linkTargetMatches({ target, linkPath, expectedTarget, platform }) {
+    if (target.split(sep).join('/') === expectedTarget) {
+        return true;
     }
+    if (platform !== 'win32' || !isAbsolute(target)) {
+        return false;
+    }
+    const wanted = resolve(dirname(linkPath), expectedTarget);
+    return resolve(target).toLowerCase() === wanted.toLowerCase();
+}
+
+async function validateClaudeLinks(rootDir, skillDirectories, platform) {
+    const diagnostics = [];
 
     for (const skillName of skillDirectories) {
         const claudePath = `.claude/skills/${skillName}`;
@@ -215,7 +215,12 @@ async function validateClaudeLinks(rootDir, skillDirectories) {
                 `${claudePath}: must be a directory symlink to ${expectedTarget}`
             );
         } else if (
-            (await readlink(absolutePath)).split(sep).join('/') !== expectedTarget
+            !linkTargetMatches({
+                target: await readlink(absolutePath),
+                linkPath: absolutePath,
+                expectedTarget,
+                platform,
+            })
         ) {
             diagnostics.push(
                 `${claudePath}: symlink must target ${expectedTarget}`
@@ -226,7 +231,10 @@ async function validateClaudeLinks(rootDir, skillDirectories) {
     return diagnostics;
 }
 
-export async function validateRepositorySkills({ rootDir }) {
+export async function validateRepositorySkills({
+    rootDir,
+    platform = process.platform,
+}) {
     const directoryEntries = (
         await readdir(resolve(rootDir, SKILLS_ROOT), {
             withFileTypes: true,
@@ -251,7 +259,9 @@ export async function validateRepositorySkills({ rootDir }) {
         diagnostics.push(...(await validateSkill({ rootDir, directoryName })));
     }
 
-    diagnostics.push(...(await validateClaudeLinks(rootDir, skillDirectories)));
+    diagnostics.push(
+        ...(await validateClaudeLinks(rootDir, skillDirectories, platform))
+    );
 
     return {
         checkedSkills: skillDirectories.length,

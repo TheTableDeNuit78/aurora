@@ -1,15 +1,32 @@
-import { effect, signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import {
+    HttpTestingController,
+    provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { effect, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
-import { StreamProbeService, TvCastService } from '@iptvnator/services';
+import {
+    DownloadsService,
+    StreamProbeService,
+    TvCastService,
+} from '@iptvnator/services';
+import {
+    CONNECTION_KEY,
+    prepareSourceConnection,
+} from '@iptvnator/services/source-sync/connection';
 import {
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-    type ExternalPlayerSession,
+    AURORA_ELSEWHERE_STOPPED_GLOBAL,
+    AURORA_PLAYING_DEVICE_KEY,
+    AURORA_PLAYING_MAX_STOPPED,
+    AURORA_PLAYING_STOPPED_MS,
 } from '@iptvnator/shared/interfaces';
 import {
     notePlayingStream,
+    PC_STOPS_READ_TIMEOUT_MS,
+    PC_STOPS_SEND_MS,
     PlayingAnywhereService,
     PlayingStreamsService,
 } from './playing-streams.service';
@@ -49,56 +66,6 @@ describe('PlayingStreamsService (compte plein)', () => {
             'http://x/live/u/p/2.ts',
         ]);
         expect(streams.stoppedWithin(60_000, 90_000)).toEqual([]);
-    });
-
-    it('follows the external player from its launch to its close, and a switch in place', () => {
-        const activeSession = signal<ExternalPlayerSession | null>(null);
-        TestBed.configureTestingModule({
-            providers: [
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: { activeSession },
-                },
-            ],
-        });
-        const streams = TestBed.inject(PlayingStreamsService);
-        const session = (
-            id: string,
-            streamUrl: string,
-            status: ExternalPlayerSession['status']
-        ) => ({ id, streamUrl, status }) as ExternalPlayerSession;
-
-        activeSession.set(
-            session('s1', 'http://x/movie/u/p/1.mp4', 'launching')
-        );
-        TestBed.tick();
-        expect(streams.playingUrls()).toEqual(['http://x/movie/u/p/1.mp4']);
-
-        activeSession.set(session('s1', 'http://x/movie/u/p/1.mp4', 'playing'));
-        TestBed.tick();
-        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([]);
-
-        // The native player switches media in place: the old stream is given back.
-        activeSession.set(session('s1', 'http://x/movie/u/p/2.mp4', 'playing'));
-        TestBed.tick();
-        expect(streams.playingUrls()).toEqual(['http://x/movie/u/p/2.mp4']);
-        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([
-            'http://x/movie/u/p/1.mp4',
-        ]);
-
-        activeSession.set(session('s1', 'http://x/movie/u/p/2.mp4', 'closed'));
-        TestBed.tick();
-        expect(streams.playingUrls()).toEqual([]);
-        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([
-            'http://x/movie/u/p/1.mp4',
-            'http://x/movie/u/p/2.mp4',
-        ]);
-
-        // A launch that fails reads nothing.
-        activeSession.set(session('s2', 'http://x/live/u/p/3.ts', 'error'));
-        TestBed.tick();
-        expect(streams.playingUrls()).toEqual([]);
-        TestBed.resetTestingModule();
     });
 
     // C228 d: a film or an episode on the TV goes through this PC's relay —
@@ -169,6 +136,41 @@ describe('PlayingStreamsService (compte plein)', () => {
         TestBed.resetTestingModule();
     });
 
+    // C407 D, the other way: what the PC tells its server, for the phone.
+    it('gives each stop with its time, the probes’ included, oldest first, forgetting none', () => {
+        const probed = { url: 'http://x/live/u/p/7.ts', at: 5_000 };
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: StreamProbeService,
+                    useValue: {
+                        openedSince: (withinMs: number, nowMs: number) =>
+                            [probed].filter(
+                                (stream) => nowMs - stream.at < withinMs
+                            ),
+                    },
+                },
+            ],
+        });
+        const streams = TestBed.inject(PlayingStreamsService);
+        streams.begin('http://x/movie/u/p/1.mp4', () => 6_000)();
+        streams.begin('http://x/live/u/p/2.ts', () => 2_000)();
+        const all = [
+            { url: 'http://x/live/u/p/2.ts', at: 2_000 },
+            probed,
+            { url: 'http://x/movie/u/p/1.mp4', at: 6_000 },
+        ];
+        const given = streams.stopsWithin(60_000, 7_000);
+        expect(given).toEqual(all);
+        // A stop exactly the window's age is out, as in stoppedWithin.
+        expect(streams.stopsWithin(5_000, 7_000)).toEqual(all.slice(1));
+        expect(streams.stopsWithin(1_000, 7_000)).toEqual([]);
+        // Copies: what the caller does changes nothing, and none was forgotten.
+        given[0].at = 0;
+        expect(streams.stopsWithin(60_000, 7_000)).toEqual(all);
+        TestBed.resetTestingModule();
+    });
+
     it('counts the same address once per view and once per stop', () => {
         const streams = TestBed.inject(PlayingStreamsService);
         const first = streams.begin('http://x/live/u/p/2.ts', () => 0);
@@ -209,7 +211,10 @@ describe('PlayingStreamsService (compte plein)', () => {
         TestBed.runInInjectionContext(() =>
             notePlayingStream(url, diagnostic, started)
         );
-        const fail = (httpStatus?: number) => {
+        const fail = (
+            httpStatus?: number,
+            extra: Partial<PlaybackDiagnostic> = {}
+        ) => {
             diagnostic.set({
                 code: 'network-error',
                 source: 'native',
@@ -218,6 +223,7 @@ describe('PlayingStreamsService (compte plein)', () => {
                 audioCodecs: [],
                 videoCodecs: [],
                 ...(httpStatus === undefined ? {} : { httpStatus }),
+                ...extra,
             });
             TestBed.tick();
         };
@@ -238,6 +244,178 @@ describe('PlayingStreamsService (compte plein)', () => {
         expect(noted()).toEqual([
             'http://x/live/u/p/2.ts',
             'http://x/live/u/p/3.ts',
+        ]);
+
+        // 3R-VERSIONS-CHAINE-VIDE-TS-F4: closed without a picture, its 2xx
+        // unknown to the page.
+        url.set('http://x/live/u/p/4.ts');
+        started.set(false);
+        fail();
+        expect(noted()).not.toContain('http://x/live/u/p/4.ts');
+        fail(undefined, { sourceAnsweredEmpty: true });
+        expect(noted()).toContain('http://x/live/u/p/4.ts');
+    });
+
+    // 3R-C179-M3U8-F4 (the 4th window, 10 Dec 2026): a player refused by its
+    // server opened no place — counted neither while open nor after its stop.
+    it('counts no place for a player its server refused, open or stopped, and a new player on the address afresh', () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const refusedUrl = 'http://x/live/u/p/2.m3u8';
+        const stopFirst = streams.begin(refusedUrl, () => 1_000);
+        const stopOther = streams.begin('http://x/live/u/p/3.ts', () => 1_000);
+        streams.refused(refusedUrl);
+        expect(streams.refusedUrls()).toEqual([refusedUrl]);
+        // Refused without a code; the other one refused nothing.
+        expect(streams.refusalStatus(refusedUrl)).toBeNull();
+        expect(streams.refusalStatus('http://x/live/u/p/3.ts')).toBeUndefined();
+        // Still open: the failure stays on screen.
+        expect(streams.playingUrls()).toContain(refusedUrl);
+        // Not kept for the next run either (C319 b).
+        expect(
+            JSON.stringify(Object.values({ ...localStorage }))
+        ).not.toContain('2.m3u8');
+        // Nothing new to note (an address no player reads, one already
+        // noted): nothing written (Stryker, 10 Dec 2026).
+        const setItem = jest.spyOn(Storage.prototype, 'setItem');
+        streams.refused('http://x/live/u/p/none.ts');
+        streams.refused(refusedUrl);
+        expect(setItem).not.toHaveBeenCalled();
+        setItem.mockRestore();
+
+        stopFirst();
+        expect(streams.refusedUrls()).toEqual([]);
+        expect(streams.refusalStatus(refusedUrl)).toBeUndefined();
+        expect(streams.stoppedWithin(60_000, 2_000)).toEqual([]);
+
+        // Another player on it, which plays: its stop counts.
+        const stopAgain = streams.begin(refusedUrl, () => 3_000);
+        expect(streams.refusedUrls()).toEqual([]);
+        stopAgain();
+        stopOther();
+        expect(streams.stoppedWithin(60_000, 4_000)).toEqual([
+            refusedUrl,
+            'http://x/live/u/p/3.ts',
+        ]);
+    });
+
+    it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const url = signal('http://x/live/u/p/2.m3u8');
+        const diagnostic = signal<PlaybackDiagnostic | null>(null);
+        const started = signal(false);
+        TestBed.runInInjectionContext(() =>
+            notePlayingStream(url, diagnostic, started)
+        );
+        TestBed.tick();
+        const fail = (
+            httpStatus: number | undefined,
+            extra: Partial<PlaybackDiagnostic> = {}
+        ) => {
+            diagnostic.set({
+                code: 'network-error',
+                source: 'native',
+                sourceUrl: url(),
+                container: 'm3u8',
+                audioCodecs: [],
+                videoCodecs: [],
+                ...(httpStatus === undefined ? {} : { httpStatus }),
+                ...extra,
+            });
+            TestBed.tick();
+        };
+        const hls = (
+            stage: 'manifest' | 'segment',
+            engineDetails = 'manifestLoadError'
+        ) => ({
+            hls: {
+                engineType: 'networkError',
+                engineDetails,
+                disposition: 'fatal',
+                stage,
+                failure: 'http',
+            } as unknown as PlaybackDiagnostic['hls'],
+        });
+        const shaka = (stage: 'manifest' | 'segment') => ({
+            shaka: {
+                engineType: 'NETWORK',
+                engineDetails: 'BAD_HTTP_STATUS',
+                disposition: 'terminal',
+                stage,
+                failure: 'network',
+            } as unknown as PlaybackDiagnostic['shaka'],
+        });
+        const mpegTs = (engineDetails: string) => ({
+            mpegTs: {
+                engineType: 'NetworkError',
+                engineDetails,
+                disposition: 'terminal',
+                stage: 'loader',
+                failure: 'network',
+            } as unknown as PlaybackDiagnostic['mpegTs'],
+        });
+        // No answer the native player can tell, a segment after its
+        // playlist, a source read before, a playlist that came too late or
+        // unreadable, a ts stream cut or come too late: the provider may
+        // count a place.
+        fail(undefined);
+        fail(404, hls('segment'));
+        fail(407, { sourceReadBefore: true });
+        fail(undefined, { sourceReadBefore: true, ...hls('manifest') });
+        fail(undefined, hls('manifest', 'manifestLoadTimeOut'));
+        fail(undefined, hls('manifest', 'manifestParsingError'));
+        fail(undefined, hls('segment', 'fragLoadError'));
+        fail(undefined, mpegTs('ConnectingTimeout'));
+        fail(undefined, mpegTs('UnrecoverableEarlyEof'));
+        // An answer that is no refusal (a 3xx the player could not follow —
+        // a 2xx is an answer, noted before —, a status past the HTTP range),
+        // a DASH segment after its manifest (Stryker, 10 Dec 2026: none of
+        // them was tried).
+        fail(302);
+        fail(399);
+        fail(600);
+        fail(404, shaka('segment'));
+        expect(streams.refusedUrls()).toEqual([]);
+
+        fail(407, hls('manifest'));
+        expect(streams.refusedUrls()).toEqual(['http://x/live/u/p/2.m3u8']);
+        // With what its server answered, null once it answered nothing.
+        expect(streams.refusalStatus(url())).toBe(407);
+
+        // The first refusal status, and a DASH stream refused at its own
+        // manifest.
+        url.set('http://x/live/u/p/7.ts');
+        TestBed.tick();
+        fail(400);
+        expect(streams.refusedUrls()).toEqual(['http://x/live/u/p/7.ts']);
+        url.set('http://x/live/u/p/8.mpd');
+        TestBed.tick();
+        fail(403, shaka('manifest'));
+        expect(streams.refusedUrls()).toEqual(['http://x/live/u/p/8.mpd']);
+
+        // A ts address refused, then one whose picture came.
+        url.set('http://x/live/u/p/3.ts');
+        TestBed.tick();
+        fail(512);
+        expect(streams.refusedUrls()).toEqual(['http://x/live/u/p/3.ts']);
+        // A 407 met without a proxy: Chromium gives the page no answer at
+        // all (`net::ERR_UNEXPECTED_PROXY_AUTH`) — the playlist not loaded,
+        // the ts request failed, with no status.
+        url.set('http://x/live/u/p/5.m3u8');
+        TestBed.tick();
+        fail(undefined, hls('manifest'));
+        expect(streams.refusedUrls()).toEqual(['http://x/live/u/p/5.m3u8']);
+        expect(streams.refusalStatus(url())).toBeNull();
+        url.set('http://x/live/u/p/6.ts');
+        TestBed.tick();
+        fail(undefined, mpegTs('Exception'));
+        expect(streams.refusedUrls()).toEqual(['http://x/live/u/p/6.ts']);
+        url.set('http://x/live/u/p/4.ts');
+        TestBed.tick();
+        started.set(true);
+        fail(407);
+        expect(streams.refusedUrls()).toEqual([]);
+        expect(streams.answeredWithin(60_000, Date.now())).toEqual([
+            'http://x/live/u/p/4.ts',
         ]);
     });
 
@@ -412,36 +590,266 @@ describe('PlayingStreamsService after a restart (C319 b)', () => {
         }
     });
 
-    it("remembers the TV's and the external player's streams too: both go through begin", () => {
+    it("remembers the TV's streams too: they go through begin", () => {
         const tv = 'http://x/series/u/p/9.mkv';
-        const external = 'http://x/movie/u/p/10.mp4';
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: TvCastService,
                     useValue: { available: true, playingUrl: signal(tv) },
                 },
-                {
-                    provide: PORTAL_EXTERNAL_PLAYBACK,
-                    useValue: {
-                        activeSession: signal({
-                            id: 's1',
-                            streamUrl: external,
-                            status: 'playing',
-                        } as ExternalPlayerSession),
-                    },
-                },
             ],
         });
         const first = TestBed.inject(PlayingStreamsService);
         TestBed.tick();
-        expect([...first.playingUrls()].sort()).toEqual([external, tv]);
+        expect(first.playingUrls()).toEqual([tv]);
         const second = restart();
-        expect(second.stoppedWithin(GRACE, Date.now()).sort()).toEqual([
-            external,
-            tv,
-        ]);
+        expect(second.stoppedWithin(GRACE, Date.now())).toEqual([tv]);
         expect(second.playingUrls()).toEqual([]);
+    });
+});
+
+// C407 D, the other way (Hugo, 8 Dec 2026 at 13:04: « tu fais le D »): the
+// PC's stops go to its server, for the phone's « Compte plein ».
+describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () => {
+    const T = 10_000_000;
+    const FILM = 'http://x/movie/u/p/1.mp4';
+    const PROBED = 'http://x/live/u/p/7.ts';
+    const host = window as unknown as { electron?: unknown };
+    let send: jest.Mock;
+    let opened: { url: string; at: number }[];
+    let streamsOpened: WritableSignal<number>;
+    let downloads: WritableSignal<
+        { url: string; status: string; progress?: number }[]
+    >;
+    const start = () => {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TvCastService, useValue: { available: false } },
+                {
+                    provide: StreamProbeService,
+                    useValue: {
+                        streamsOpened,
+                        openedSince: (withinMs: number, nowMs: number) =>
+                            opened.filter(
+                                (stream) => nowMs - stream.at < withinMs
+                            ),
+                    },
+                },
+                { provide: DownloadsService, useValue: { downloads } },
+            ],
+        });
+        const streams = TestBed.inject(PlayingStreamsService);
+        TestBed.tick();
+        return streams;
+    };
+    const probe = (url: string) => {
+        opened.push({ url, at: Date.now() });
+        streamsOpened.update((count) => count + 1);
+    };
+    beforeEach(() => {
+        jest.useFakeTimers({ now: T });
+        send = jest.fn(() => Promise.resolve());
+        host.electron = { hostedServerPcStops: send };
+        opened = [];
+        streamsOpened = signal(0);
+        downloads = signal([]);
+    });
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        delete host.electron;
+        jest.useRealTimers();
+    });
+
+    it('gives the last run’s stops a second after it starts, then the changes of each second at once', () => {
+        localStorage.setItem(
+            'aurora-stopped-streams',
+            JSON.stringify([{ url: FILM, at: T - 60_000 }])
+        );
+        const streams = start();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS - 1);
+        expect(send).not.toHaveBeenCalled();
+        jest.advanceTimersByTime(1);
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(send).toHaveBeenLastCalledWith([{ url: FILM, at: T - 60_000 }]);
+
+        // A stop and a probe sweep in the same second: one send, all of them.
+        const channel = 'http://x/live/u/p/2.ts';
+        streams.begin(channel)();
+        TestBed.tick();
+        probe(PROBED);
+        probe(PROBED);
+        TestBed.tick();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS - 1);
+        expect(send).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(1);
+        expect(send).toHaveBeenCalledTimes(2);
+        const at = T + PC_STOPS_SEND_MS;
+        expect(send).toHaveBeenLastCalledWith([
+            { url: FILM, at: T - 60_000 },
+            { url: channel, at },
+            { url: PROBED, at },
+            { url: PROBED, at },
+        ]);
+
+        // Nothing new: nothing sent, however long.
+        jest.advanceTimersByTime(10 * 60_000);
+        expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends the stops of the last six minutes, the 64 most recent', () => {
+        const streams = start();
+        const edge = T + PC_STOPS_SEND_MS - AURORA_PLAYING_STOPPED_MS;
+        streams.begin('http://x/movie/u/p/0.mp4', () => edge)();
+        streams.begin('http://x/movie/u/p/9.mp4', () => edge + 1)();
+        streams.begin(FILM, () => T)();
+        TestBed.tick();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenCalledTimes(1);
+        // Exactly six minutes old at the send: gone, as the server would.
+        expect(send).toHaveBeenLastCalledWith([
+            { url: 'http://x/movie/u/p/9.mp4', at: edge + 1 },
+            { url: FILM, at: T },
+        ]);
+
+        const recent = Array.from(
+            { length: AURORA_PLAYING_MAX_STOPPED },
+            (_, i) => `http://x/live/u/p/${i}.ts`
+        );
+        recent.forEach((url, i) => streams.begin(url, () => T + 1 + i)());
+        TestBed.tick();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenCalledTimes(2);
+        // 65 within the six minutes: the oldest, the film, left out.
+        expect(send).toHaveBeenLastCalledWith(
+            recent.map((url, i) => ({ url, at: T + 1 + i }))
+        );
+    });
+
+    it('wakes for no stop of a refused player, and sends nothing once the app is gone', async () => {
+        send.mockImplementation(() => Promise.reject(new Error('gone')));
+        const streams = start();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(send).toHaveBeenLastCalledWith([]);
+        await Promise.resolve();
+
+        const refused = 'http://x/live/u/p/2.m3u8';
+        const stop = streams.begin(refused);
+        streams.refused(refused);
+        stop();
+        TestBed.tick();
+        jest.advanceTimersByTime(5 * PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenCalledTimes(1);
+
+        streams.begin(FILM)();
+        TestBed.tick();
+        TestBed.resetTestingModule();
+        jest.advanceTimersByTime(5 * PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives what its players read with the stops, a refused one left out — the stops alone once they read nothing (4-IDEE-13 2/2)', () => {
+        const streams = start();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        // Nothing read: the one argument it always had.
+        expect(send.mock.calls).toEqual([[[]]]);
+
+        const channel = 'http://x/live/u/p/2.ts';
+        const refused = 'http://x/live/u/p/3.m3u8';
+        const stop = streams.begin(channel);
+        const stopRefused = streams.begin(refused);
+        streams.refused(refused);
+        TestBed.tick();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS - 1);
+        expect(send).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(1);
+        // A start alone wakes it now: the phone hears « ton PC ».
+        expect(send.mock.calls[1]).toEqual([[], [channel]]);
+
+        stopRefused();
+        stop();
+        TestBed.tick();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        expect(send.mock.calls[2]).toEqual([
+            [{ url: channel, at: T + 2 * PC_STOPS_SEND_MS }],
+        ]);
+        expect(send).toHaveBeenCalledTimes(3);
+    });
+
+    it('gives its downloads running with what its players read, each address once — none queued, paused or done, their progress waking nothing (4-IDEE-13 téléchargements)', () => {
+        const streams = start();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        expect(send.mock.calls).toEqual([[[]]]);
+
+        const pulled = 'http://x/movie/u/p/5.mkv';
+        const others = [
+            { url: 'http://x/movie/u/p/6.mkv', status: 'queued' },
+            { url: 'http://x/movie/u/p/7.mkv', status: 'paused' },
+            { url: 'http://x/movie/u/p/8.mkv', status: 'completed' },
+            { url: 'http://x/movie/u/p/9.mkv', status: 'failed' },
+        ];
+        downloads.set([
+            { url: pulled, status: 'downloading', progress: 1 },
+            ...others,
+        ]);
+        TestBed.tick();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        // A download alone wakes it: the phone hears « ton PC » for it too.
+        expect(send.mock.calls[1]).toEqual([[], [pulled]]);
+
+        // Its progress: a new list, the same addresses — nothing sent.
+        downloads.set([
+            { url: pulled, status: 'downloading', progress: 2 },
+            ...others,
+        ]);
+        TestBed.tick();
+        jest.advanceTimersByTime(5 * PC_STOPS_SEND_MS);
+        expect(send).toHaveBeenCalledTimes(2);
+
+        // A player on its address and another: each address once.
+        const stopPulled = streams.begin(pulled);
+        const stopFilm = streams.begin(FILM);
+        TestBed.tick();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        expect(send.mock.calls[2]).toEqual([[], [pulled, FILM]]);
+
+        // The players stopped, the download done: the stops alone.
+        stopPulled();
+        stopFilm();
+        downloads.set([{ url: pulled, status: 'completed' }, ...others]);
+        TestBed.tick();
+        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
+        const at = T + 8 * PC_STOPS_SEND_MS;
+        expect(send.mock.calls[3]).toEqual([
+            [
+                { url: pulled, at },
+                { url: FILM, at },
+            ],
+        ]);
+        expect(send).toHaveBeenCalledTimes(4);
+    });
+
+    it('sends nothing, and waits on no probe, on the phone or without the bridge', () => {
+        for (const electron of [undefined, {}]) {
+            if (electron) host.electron = electron;
+            else delete host.electron;
+            const streamsOpenedRead = jest.fn(() => 0);
+            TestBed.configureTestingModule({
+                providers: [
+                    { provide: TvCastService, useValue: { available: false } },
+                    {
+                        provide: StreamProbeService,
+                        useValue: { streamsOpened: streamsOpenedRead },
+                    },
+                ],
+            });
+            TestBed.inject(PlayingStreamsService).begin(FILM)();
+            TestBed.tick();
+            expect(jest.getTimerCount()).toBe(0);
+            expect(streamsOpenedRead).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+        }
     });
 });
 
@@ -457,9 +865,12 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
         delete (window as unknown as Record<string, unknown>)[
             AURORA_ELSEWHERE_PLAYING_GLOBAL
         ];
+        delete (window as unknown as Record<string, unknown>)[
+            AURORA_ELSEWHERE_STOPPED_GLOBAL
+        ];
     });
 
-    it('adds what the phone reads to what this app reads, for the checker', () => {
+    it('adds what the phone reads to what this app reads, for the downloads’ pause', () => {
         const streams = TestBed.inject(PlayingStreamsService);
         const anywhere = TestBed.inject(PlayingAnywhereService);
         expect(anywhere.playingNow()).toEqual([]);
@@ -473,7 +884,7 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
             'http://x/movie/u/p/1.mp4',
             PHONE,
         ]);
-        // « Compte plein » and the downloads' pause still see this app alone.
+        // « Compte plein » still sees this app alone.
         expect(streams.playingUrls()).toEqual(['http://x/movie/u/p/1.mp4']);
         expect(streams.playingNow()).toEqual(['http://x/movie/u/p/1.mp4']);
         stop();
@@ -486,9 +897,10 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
         const anywhere = TestBed.inject(PlayingAnywhereService);
         tell([PHONE]);
         tell([]);
-        expect(anywhere.stoppedWithin(60_000, Date.now())).toEqual([]);
+        expect(anywhere.playingNow()).toEqual([]);
+        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([]);
         streams.begin('http://x/movie/u/p/1.mp4')();
-        expect(anywhere.stoppedWithin(60_000, Date.now())).toEqual([
+        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([
             'http://x/movie/u/p/1.mp4',
         ]);
     });
@@ -523,5 +935,245 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
         tell([]);
         TestBed.tick();
         expect(seen).toEqual([0, 1, 0]);
+    });
+
+    describe('what the phone said it stopped (C407 D)', () => {
+        const FILM = 'http://x/movie/u/p/2.mp4';
+        const tellStops = (stops: unknown) => {
+            (window as unknown as Record<string, unknown>)[
+                AURORA_ELSEWHERE_STOPPED_GLOBAL
+            ] = stops;
+            window.dispatchEvent(
+                new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT)
+            );
+        };
+
+        it('gives each stop younger than the window, apart from this app’s', () => {
+            const streams = TestBed.inject(PlayingStreamsService);
+            const anywhere = TestBed.inject(PlayingAnywhereService);
+            const now = 10_000_000;
+            tellStops([
+                { url: FILM, at: now - 60_000 },
+                { url: FILM, at: now - 1_000 },
+                { url: PHONE, at: now - 60_001 },
+            ]);
+            // One per stop: the same film let go twice held two places.
+            expect(anywhere.elsewhereStoppedWithin(60_001, now)).toEqual([
+                FILM,
+                FILM,
+            ]);
+            expect(anywhere.elsewhereStoppedWithin(60_000, now)).toEqual([
+                FILM,
+            ]);
+            // Read again on the phone: its stop stays, as this app's do.
+            tell([FILM]);
+            expect(anywhere.elsewhereStoppedWithin(60_000, now)).toEqual([
+                FILM,
+            ]);
+            // Never in this app's stops: a 407 does not see them.
+            expect(streams.stoppedWithin(600_000, now)).toEqual([]);
+            tellStops([]);
+            expect(anywhere.elsewhereStoppedWithin(600_000, now)).toEqual([]);
+        });
+
+        it('takes what the main process set before it was made, and nothing else', () => {
+            (window as unknown as Record<string, unknown>)[
+                AURORA_ELSEWHERE_STOPPED_GLOBAL
+            ] = [
+                { url: FILM, at: 5 },
+                { url: 'file:///C:/x.mkv', at: 5 },
+                { url: FILM, at: -1 },
+                FILM,
+            ];
+            const anywhere = TestBed.inject(PlayingAnywhereService);
+            expect(anywhere.elsewhereStoppedWithin(10, 6)).toEqual([FILM]);
+            tellStops('not a list');
+            expect(anywhere.elsewhereStoppedWithin(10, 6)).toEqual([]);
+        });
+    });
+
+    // C407 D, the other way: the phone served by the PC asks it, right
+    // before « Compte plein » would show, for the stops it keeps.
+    describe('what the PC said it stopped, read by the phone (C407 D)', () => {
+        const API = 'http://192.168.1.20:4334/api';
+        const ROUTE = `${API}/v1/aurora/playing`;
+        const FILM = 'http://x/movie/u/p/2.mp4';
+        const NOTHING = { urls: [], expiresInMs: 45_000 };
+        let http: HttpTestingController | undefined;
+        const phone = async () => {
+            localStorage.setItem(
+                CONNECTION_KEY,
+                JSON.stringify({ apiUrl: API, instanceId: 'pc-1' })
+            );
+            await prepareSourceConnection();
+            TestBed.configureTestingModule({
+                providers: [provideHttpClient(), provideHttpClientTesting()],
+            });
+            http = TestBed.inject(HttpTestingController);
+            return TestBed.inject(PlayingAnywhereService);
+        };
+        afterEach(async () => {
+            http?.verify();
+            http = undefined;
+            TestBed.resetTestingModule();
+            localStorage.clear();
+            await prepareSourceConnection();
+        });
+
+        it('asks its PC for the others’ stops, its own left out, and ages them from the answer', async () => {
+            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel-1');
+            const anywhere = await phone();
+            const read = anywhere.refreshElsewhereStops(() => 100_000);
+            const request = http!.expectOne(`${ROUTE}?except=tel-1`);
+            expect(request.request.method).toBe('GET');
+            request.flush({
+                ...NOTHING,
+                stopped: [
+                    { url: FILM, agoMs: 60_000 },
+                    { url: FILM, agoMs: 1_000 },
+                    { url: 'file:///C:/x.mkv', agoMs: 5 },
+                ],
+            });
+            await read;
+            // One per stop, as this app counts its own.
+            expect(anywhere.elsewhereStoppedWithin(60_001, 100_000)).toEqual([
+                FILM,
+                FILM,
+            ]);
+            expect(anywhere.elsewhereStoppedWithin(60_000, 100_000)).toEqual([
+                FILM,
+            ]);
+            // For « Compte plein » alone: never a 407's.
+            expect(
+                TestBed.inject(PlayingStreamsService).stoppedWithin(
+                    600_000,
+                    100_000
+                )
+            ).toEqual([]);
+
+            // An answer with none: none left.
+            const again = anywhere.refreshElsewhereStops(() => 100_000);
+            http!.expectOne(`${ROUTE}?except=tel-1`).flush(null);
+            await again;
+            expect(anywhere.elsewhereStoppedWithin(600_000, 100_000)).toEqual(
+                []
+            );
+        });
+
+        it('asks without a name when the phone has none, a wrong one, or no storage', async () => {
+            const anywhere = await phone();
+            const ask = async () => {
+                const read = anywhere.refreshElsewhereStops();
+                http!.expectOne(ROUTE).flush(NOTHING);
+                await read;
+            };
+            await ask();
+            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel 1&except=pc');
+            await ask();
+            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel-1');
+            const getItem = jest
+                .spyOn(Storage.prototype, 'getItem')
+                .mockImplementation(() => {
+                    throw new Error('refused');
+                });
+            try {
+                await ask();
+            } finally {
+                getItem.mockRestore();
+            }
+        });
+
+        it('asks nothing on the PC, nor with no PC’s server', async () => {
+            const anywhere = await phone();
+            const host = window as unknown as { electron?: unknown };
+            // Seen at once: a request would be open right after the call.
+            const asks = async () => {
+                const read = anywhere.refreshElsewhereStops();
+                expect(http!.match(() => true)).toEqual([]);
+                await read;
+            };
+            host.electron = {};
+            try {
+                await asks();
+            } finally {
+                delete host.electron;
+            }
+            localStorage.clear();
+            await prepareSourceConnection();
+            await asks();
+        });
+
+        it('keeps what it read when its PC fails or answers too late', async () => {
+            const anywhere = await phone();
+            const first = anywhere.refreshElsewhereStops(() => 100_000);
+            http!
+                .expectOne(ROUTE)
+                .flush({ ...NOTHING, stopped: [{ url: FILM, agoMs: 0 }] });
+            await first;
+
+            const failed = anywhere.refreshElsewhereStops();
+            http!
+                .expectOne(ROUTE)
+                .flush('down', { status: 500, statusText: 'Server Error' });
+            await failed;
+            expect(anywhere.elsewhereStoppedWithin(60_000, 100_000)).toEqual([
+                FILM,
+            ]);
+
+            jest.useFakeTimers();
+            try {
+                let done = false;
+                void anywhere.refreshElsewhereStops().then(() => (done = true));
+                const late = http!.expectOne(ROUTE);
+                jest.advanceTimersByTime(PC_STOPS_READ_TIMEOUT_MS - 1);
+                for (let i = 0; i < 5; i++) await Promise.resolve();
+                expect(done).toBe(false);
+                expect(late.cancelled).toBe(false);
+                jest.advanceTimersByTime(1);
+                for (let i = 0; i < 5; i++) await Promise.resolve();
+                expect(done).toBe(true);
+                expect(late.cancelled).toBe(true);
+            } finally {
+                jest.useRealTimers();
+            }
+            expect(anywhere.elsewhereStoppedWithin(60_000, 100_000)).toEqual([
+                FILM,
+            ]);
+        });
+
+        it('reads what its PC reads in the same answer — and names nothing when its PC is not heard (4-IDEE-13 2/2)', async () => {
+            localStorage.setItem(AURORA_PLAYING_DEVICE_KEY, 'tel-1');
+            const anywhere = await phone();
+            const server = http as HttpTestingController;
+            expect(anywhere.pcReadingNow()).toEqual([]);
+            const read = anywhere.refreshElsewhereStops();
+            server
+                .expectOne(`${ROUTE}?except=tel-1`)
+                .flush({ ...NOTHING, pc: [FILM, FILM, 'file:///C:/x.mkv'] });
+            await read;
+            expect(anywhere.pcReadingNow()).toEqual([FILM]);
+            // Never mixed with what the phone itself reads, nor its stops.
+            expect(anywhere.playingNow()).toEqual([]);
+            expect(
+                anywhere.elsewhereStoppedWithin(600_000, Date.now())
+            ).toEqual([]);
+
+            // The PC reads nothing more: an answer without it.
+            const again = anywhere.refreshElsewhereStops();
+            server.expectOne(`${ROUTE}?except=tel-1`).flush(NOTHING);
+            await again;
+            expect(anywhere.pcReadingNow()).toEqual([]);
+
+            // A PC that fails: its reading is never guessed from before.
+            const first = anywhere.refreshElsewhereStops();
+            server.expectOne(`${ROUTE}?except=tel-1`).flush({ pc: [FILM] });
+            await first;
+            const failed = anywhere.refreshElsewhereStops();
+            server
+                .expectOne(`${ROUTE}?except=tel-1`)
+                .flush('down', { status: 500, statusText: 'Server Error' });
+            await failed;
+            expect(anywhere.pcReadingNow()).toEqual([]);
+        });
     });
 });

@@ -6,6 +6,7 @@ import {
     classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
     classifyNativePlaybackIssue,
+    classifyNativePlaybackStall,
     classifyUnsupportedHlsManifestCodecs,
     createMpegTsPlaybackEvidence,
     createPlaybackSourceMetadata,
@@ -127,6 +128,116 @@ describe('playback diagnostics', () => {
         );
     });
 
+    // 3R-DIAG-CONTENEUR-PAR-EXTENSION-F5 (Hugo, 10 Dec 2026 at 02:01, Prison
+    // Break S01E11 after 26 minutes: « conteneur pas pris en charge »): a
+    // refused connection gives the same 4 as an unreadable container
+    // (measured in Aurora's Electron). A source already read is no container
+    // problem: what failed is fetching it.
+    it('says a 4 on a source already read is the network, never its container', () => {
+        const mkv = createPlaybackSourceMetadata({
+            url: 'https://example.com/series/u/p/921625.mkv',
+            player: 'html5',
+        });
+        const error = { code: 4, message: 'MEDIA_ELEMENT_ERROR: Format error' };
+
+        const readBefore = classifyNativePlaybackIssue(error, mkv, {
+            sourceReadBefore: true,
+        });
+        expect(readBefore.code).toBe(PlaybackDiagnosticCode.NetworkError);
+        expect(readBefore.sourceReadBefore).toBe(true);
+        expect(readBefore.nativeErrorCode).toBe(4);
+
+        // Never read: the extension's guess stays, and no flag is set.
+        for (const context of [undefined, {}, { sourceReadBefore: false }]) {
+            const first = classifyNativePlaybackIssue(error, mkv, context);
+            expect(first.code).toBe(
+                PlaybackDiagnosticCode.UnsupportedContainer
+            );
+            expect(first).not.toHaveProperty('sourceReadBefore');
+        }
+        // Without a container guess either: still the network once read.
+        const stream = createPlaybackSourceMetadata({
+            url: 'https://example.com/live/stream',
+            mimeType: 'video/mp2t',
+            player: 'html5',
+        });
+        expect(
+            classifyNativePlaybackIssue(error, stream, {
+                sourceReadBefore: true,
+            }).code
+        ).toBe(PlaybackDiagnosticCode.NetworkError);
+        // Only the 4 and the 2 are about fetching it: a decode (3) stays a
+        // decode.
+        const decode = classifyNativePlaybackIssue({ code: 3 }, mkv, {
+            sourceReadBefore: true,
+        });
+        expect(decode.code).toBe(PlaybackDiagnosticCode.MediaDecodeError);
+        expect(decode).not.toHaveProperty('sourceReadBefore');
+    });
+
+    // 3R-SAUT-BLOQUE-SANS-MESSAGE-F4: a jump in a film already read, its
+    // provider answering 403 or 502 — or cutting each connection, until
+    // Chromium gives up after 31 s (measured: `resultat-4.json`) — fails with
+    // a 2: the film stopped coming, as for a 4.
+    it('says a 2 on a source already read stopped coming, but never a browser refusal', () => {
+        const mkv = createPlaybackSourceMetadata({
+            url: 'https://example.com/series/u/p/921625.mkv',
+            player: 'html5',
+        });
+        const read = classifyNativePlaybackIssue(
+            {
+                code: 2,
+                message:
+                    'PipelineStatus::PIPELINE_ERROR_READ: FFmpegDemuxer: data source error',
+            },
+            mkv,
+            { sourceReadBefore: true }
+        );
+        expect(read.code).toBe(PlaybackDiagnosticCode.NetworkError);
+        expect(read.sourceReadBefore).toBe(true);
+        expect(read.nativeErrorCode).toBe(2);
+
+        for (const context of [undefined, {}, { sourceReadBefore: false }]) {
+            const never = classifyNativePlaybackIssue(
+                { code: 2 },
+                mkv,
+                context
+            );
+            expect(never.code).toBe(PlaybackDiagnosticCode.NetworkError);
+            expect(never).not.toHaveProperty('sourceReadBefore');
+        }
+        // A browser that refuses it (CORS) is no provider stopping.
+        const refused = classifyNativePlaybackIssue(
+            { code: 2, message: 'Blocked by CORS policy' },
+            mkv,
+            { sourceReadBefore: true }
+        );
+        expect(refused.code).toBe(PlaybackDiagnosticCode.BrowserAccessError);
+        expect(refused).not.toHaveProperty('sourceReadBefore');
+    });
+
+    it('says a film stuck without a byte stopped coming, how long, with no native error', () => {
+        const mkv = createPlaybackSourceMetadata({
+            url: 'https://example.com/series/u/p/921625.mkv',
+            player: 'html5',
+        });
+        const stuck = classifyNativePlaybackStall(mkv, 10);
+
+        expect(stuck).toEqual(
+            expect.objectContaining({
+                code: PlaybackDiagnosticCode.NetworkError,
+                source: 'native',
+                sourceUrl: 'https://example.com/series/u/p/921625.mkv',
+                player: 'html5',
+                container: 'mkv',
+                sourceReadBefore: true,
+                stalledSeconds: 10,
+            })
+        );
+        expect(stuck.nativeErrorCode).toBeUndefined();
+        expect(stuck.nativeErrorMessage).toBeUndefined();
+    });
+
     it('classifies MIME-only unsupported containers as container diagnostics', () => {
         const issue = classifyNativePlaybackIssue(
             { code: 4, message: 'source not supported' },
@@ -155,23 +266,30 @@ describe('playback diagnostics', () => {
         expect(issue.container).toBe('mp2t');
     });
 
-    it('classifies native HTTP source failures from a safe status and error type', () => {
+    // 3R-DIAG-NATIF-STATUT-VIDEOJS-MORT-F4 (Hugo, 18 Dec 2026 at 02:09): a
+    // `MediaError` carries a code and a message, nothing else. The status and
+    // the error type came from Video.js alone, gone with it (C318 c): the
+    // native classifier must not read them again.
+    it('reads only the code and the message of a native failure', () => {
+        const error = {
+            code: 4,
+            message: 'source not supported',
+            status: 404,
+            metadata: { errorType: 'networkrequestfailed' },
+        };
         const issue = classifyNativePlaybackIssue(
-            {
-                code: 4,
-                message: 'source not supported',
-                status: 404,
-                metadata: { errorType: 'networkrequestfailed' },
-            },
+            error,
             createPlaybackSourceMetadata({
                 url: 'https://example.com/live/missing.m3u8',
                 player: 'html5',
             })
         );
 
-        expect(issue.code).toBe(PlaybackDiagnosticCode.NetworkError);
-        expect(issue.httpStatus).toBe(404);
-        expect(issue.nativeErrorType).toBe('networkrequestfailed');
+        expect(issue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
+        expect(issue.nativeErrorCode).toBe(4);
+        expect(issue.nativeErrorMessage).toBe('source not supported');
+        expect(issue.httpStatus).toBeUndefined();
+        expect(issue).not.toHaveProperty('nativeErrorType');
     });
 
     // 3R-LECTEURS-VIDEOJS-2B (the 5th window, 4 Dec 2026): Video.js left the
@@ -186,7 +304,7 @@ describe('playback diagnostics', () => {
         expect(Object.values(PlaybackDiagnosticSource)).not.toContain('vhs');
     });
 
-    it('keeps native code four HLS source failures unknown without status or container evidence', () => {
+    it('keeps native code four HLS source failures unknown without container evidence', () => {
         const issue = classifyNativePlaybackIssue(
             { code: 4, message: 'source not supported' },
             createPlaybackSourceMetadata({
@@ -198,75 +316,6 @@ describe('playback diagnostics', () => {
         expect(issue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
         expect(issue.httpStatus).toBeUndefined();
     });
-
-    it('does not retain unsafe native status or metadata error types', () => {
-        const issue = classifyNativePlaybackIssue(
-            {
-                code: 4,
-                message: 'source not supported',
-                status: 0,
-                metadata: { errorType: 'request failed: token=secret value' },
-            },
-            createPlaybackSourceMetadata({
-                url: 'https://example.com/live/missing.m3u8',
-                player: 'html5',
-            })
-        );
-
-        expect(issue.code).toBe(PlaybackDiagnosticCode.UnknownPlaybackError);
-        expect(issue.httpStatus).toBeUndefined();
-        expect(issue.nativeErrorType).toBeUndefined();
-    });
-
-    it.each([
-        { status: 399, accepted: false },
-        { status: 400, accepted: true },
-        { status: 599, accepted: true },
-        { status: 600, accepted: false },
-        { status: 404.5, accepted: false },
-    ])(
-        'accepts native HTTP status $status only when it is a 4xx or 5xx integer',
-        ({ status, accepted }) => {
-            const issue = classifyNativePlaybackIssue(
-                { code: 4, status },
-                createPlaybackSourceMetadata({
-                    url: 'https://example.com/live/missing.m3u8',
-                    player: 'html5',
-                })
-            );
-
-            expect(issue.code).toBe(
-                accepted
-                    ? PlaybackDiagnosticCode.NetworkError
-                    : PlaybackDiagnosticCode.UnknownPlaybackError
-            );
-            expect(issue.httpStatus).toBe(accepted ? status : undefined);
-        }
-    );
-
-    it.each([
-        { length: 128, accepted: true },
-        { length: 129, accepted: false },
-    ])(
-        'retains native error type identifiers up to $length characters',
-        ({ length, accepted }) => {
-            const errorType = 'a'.repeat(length);
-            const issue = classifyNativePlaybackIssue(
-                { code: 4, metadata: { errorType } },
-                createPlaybackSourceMetadata({
-                    url: 'https://example.com/live/missing.m3u8',
-                    player: 'html5',
-                })
-            );
-
-            expect(issue.code).toBe(
-                PlaybackDiagnosticCode.UnknownPlaybackError
-            );
-            expect(issue.nativeErrorType).toBe(
-                accepted ? errorType : undefined
-            );
-        }
-    );
 
     it('classifies HLS network errors without claiming codec incompatibility', () => {
         const issue = classifyStructuredHlsPlaybackIssue(

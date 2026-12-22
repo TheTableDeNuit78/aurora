@@ -25,8 +25,6 @@ import { normalizeStalkerDate } from './stalker-item.normalizer';
 // `aurora-sync`, off the startup path (3R-OCTETS-DEMARRAGE-DEPASSE).
 /** The most marks a device keeps (the Home page's), the latest ones. */
 export const AURORA_HOME_HIDDEN_CAP = 2000;
-export const AURORA_HOME_HIDDEN_KINDS = ['live', 'movie', 'series'] as const;
-export type AuroraHomeHiddenKind = (typeof AURORA_HOME_HIDDEN_KINDS)[number];
 
 /** The first item of a shared mark: never a source of the marks of before. */
 const SHARED = 'shared';

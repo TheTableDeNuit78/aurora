@@ -21,6 +21,12 @@ import {
     RecentSearchesService,
 } from '@iptvnator/portal/shared/util';
 import {
+    checkWaitedSearches,
+    type WaitedSearch,
+    WaitedSearchesService,
+} from '@iptvnator/portal/shared/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import {
     DownloadsService,
     injectTranslationTick,
     RuntimeCapabilitiesService,
@@ -58,6 +64,7 @@ import {
     tonightChannelId,
     TonightOnFavoritesService,
 } from './tonight-on-favorites.service';
+import { WAIT_KEYS, waitedSearchRun } from '../xtream-waited-arrivals';
 
 /** « dans 2 h » moves on while the page stays open. */
 const MINUTE_MS = 60_000;
@@ -253,6 +260,37 @@ export class SearchBeforeTypingComponent {
         return this.phone() ? doors.map(phoneDoor) : doors;
     });
 
+    /**
+     * Idea 15 « Tu attends » (the old app's, `recherche.md:89-98`): the
+     * account's waited searches, the newest first; one that arrived wears
+     * « Arrivé » and the title found.
+     */
+    protected readonly waitKeys = WAIT_KEYS;
+    protected readonly waited = inject(WaitedSearchesService);
+    protected readonly waitedLines = computed(() => {
+        const id = this.playlistContext.activePlaylist()?._id;
+        return id
+            ? this.waited.searches().filter((item) => item.playlistId === id)
+            : [];
+    });
+
+    /** « depuis le 17 nov. »: the day in the app's language, short. */
+    protected waitedSince(search: WaitedSearch): string {
+        this.languageTick();
+        const language =
+            this.translate.currentLang || this.translate.defaultLang || 'fr';
+        return new Intl.DateTimeFormat(language, {
+            day: 'numeric',
+            month: 'short',
+        }).format(search.since);
+    }
+
+    /** A waited line clicked: its search again; an arrival is then seen. */
+    protected openWaited(search: WaitedSearch): void {
+        if (search.arrived) this.waited.markSeen([search]);
+        this.relaunchSearch(search.term);
+    }
+
     /** A last search clicked: typed again, in the page's field or the bar's. */
     protected relaunchSearch(term: string): void {
         if (this.typesInBar() && this.listSearch) {
@@ -296,5 +334,23 @@ export class SearchBeforeTypingComponent {
         });
         const clock = setInterval(() => this.now.set(Date.now()), MINUTE_MS);
         inject(DestroyRef).onDestroy(() => clearInterval(clock));
+
+        // Idea 15: the search opened, the account's waited searches run
+        // again (the old app's « ouverture de la Recherche ») — on the PC,
+        // where the catalog lives in its database.
+        const source = inject(XTREAM_DATA_SOURCE, { optional: true });
+        if (source && this.runtime.supportsXtreamSqliteDataSource) {
+            const run = waitedSearchRun(source);
+            effect(() => {
+                const id = this.playlistContext.activePlaylist()?._id;
+                if (!id) return;
+                untracked(
+                    () =>
+                        void checkWaitedSearches(this.waited, id, run).catch(
+                            () => undefined
+                        )
+                );
+            });
+        }
     }
 }

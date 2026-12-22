@@ -37,6 +37,21 @@ export function getDiagnosticTitleKey(issue: PlaybackDiagnostic): string {
  */
 export const ACCOUNT_IN_USE = 'PLAYBACK_DIAGNOSTICS.ACCOUNT_IN_USE';
 
+/**
+ * C425 B (Hugo, 9 Dec 2026 at 02:10: « le film ne marche pas »): the host's
+ * provider answers this film or episode without a byte — the cause, said
+ * instead of the engine's guess (« conteneur… ouvre-le dans VLC »).
+ */
+export const PROVIDER_SILENT = 'PLAYBACK_DIAGNOSTICS.PROVIDER_SILENT';
+
+/**
+ * 3R-PC-REPRENDRE-CONTENEUR-F5 (Hugo, 10 Dec 2026 at 02:24: « j'ai le meme
+ * probleme sur pc quand je fais juste reprendre »): the host asked the
+ * provider's server after the failure, and it let no connection in — the
+ * cause, said, never the file's container.
+ */
+export const PROVIDER_UNREACHABLE = 'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE';
+
 export function namesAccountInUse(
     issue: PlaybackDiagnostic,
     accountInUse: boolean
@@ -46,7 +61,7 @@ export function namesAccountInUse(
 
 export function getDiagnosticDescriptionKey(
     issue: PlaybackDiagnostic,
-    supportsManagedExternalPlayers: boolean,
+    isDesktop: boolean,
     playbackExternallyTransferable: boolean
 ): string {
     const summary = getDiagnosticSummaryKey(issue);
@@ -60,25 +75,12 @@ export function getDiagnosticDescriptionKey(
 
     if (
         issue.code === PlaybackDiagnosticCode.BrowserAccessError &&
-        !supportsManagedExternalPlayers
+        !isDesktop
     ) {
         return 'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.PWA_DESCRIPTION';
     }
 
     return `${getDiagnosticTranslationBase(issue)}.DESCRIPTION`;
-}
-
-export function getDiagnosticMeta(issue: PlaybackDiagnostic): string {
-    if (issue.httpStatus !== undefined) {
-        return `HTTP ${issue.httpStatus}`;
-    }
-
-    const codecs = [...issue.videoCodecs, ...issue.audioCodecs].join(', ');
-    if (codecs) {
-        return codecs;
-    }
-
-    return issue.container || issue.mimeType || '';
 }
 
 export function getDiagnosticCodecHint(issue: PlaybackDiagnostic): string {
@@ -100,6 +102,7 @@ export function getDiagnosticDetails(
         {
             labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_SOURCE',
             value: formatDiagnosticSource(issue.source),
+            ...diagnosticSourceValueKey(issue.source),
         },
         ...getDiagnosticEvidenceDetails(issue),
         {
@@ -183,13 +186,7 @@ function formatDiagnosticErrorDetails(issue: PlaybackDiagnostic): string {
             .join(' · ');
     }
 
-    return [
-        issue.httpStatus !== undefined ? `HTTP ${issue.httpStatus}` : '',
-        issue.nativeErrorType ?? '',
-        issue.details ?? '',
-    ]
-        .filter((value) => value.trim().length > 0)
-        .join(' · ');
+    return issue.details ?? '';
 }
 
 function getDiagnosticTranslationBase(issue: PlaybackDiagnostic): string {
@@ -201,8 +198,12 @@ function getDiagnosticTranslationBase(issue: PlaybackDiagnostic): string {
         case PlaybackDiagnosticCode.MediaDecodeError:
             return 'PLAYBACK_DIAGNOSTICS.MEDIA_DECODE_ERROR';
         case PlaybackDiagnosticCode.NetworkError:
-            return isServerBusyDiagnostic(issue)
-                ? 'PLAYBACK_DIAGNOSTICS.SERVER_BUSY'
+            if (isServerBusyDiagnostic(issue))
+                return 'PLAYBACK_DIAGNOSTICS.SERVER_BUSY';
+            // 3R-DIAG-CONTENEUR-PAR-EXTENSION-F5: a film this app already
+            // read, its provider no longer sending it — the cause, said.
+            return issue.sourceReadBefore
+                ? 'PLAYBACK_DIAGNOSTICS.SOURCE_STOPPED'
                 : 'PLAYBACK_DIAGNOSTICS.NETWORK_ERROR';
         case PlaybackDiagnosticCode.BrowserAccessError:
             return 'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR';
@@ -221,6 +222,26 @@ function formatPlayer(player: PlaybackDiagnostic['player']): string {
         default:
             return '';
     }
+}
+
+/**
+ * 3R-DETAILS-TECHNIQUES-ANGLAIS-F4: the two origins written as English
+ * phrases (« Native media element », « Stream metadata ») are shown in the
+ * app's language, like the failure stage; the engines' own names (HLS.js,
+ * mpegts.js, Shaka Player) stay as they are. The copied report reads the
+ * diagnostic itself, never this: it keeps the raw source.
+ */
+const SOURCE_VALUE_KEYS: Partial<Record<PlaybackDiagnostic['source'], string>> =
+    {
+        native: 'PLAYBACK_DIAGNOSTICS.ORIGIN_NATIVE',
+        source: 'PLAYBACK_DIAGNOSTICS.ORIGIN_STREAM_INFO',
+    };
+
+function diagnosticSourceValueKey(source: PlaybackDiagnostic['source']): {
+    readonly valueKey?: string;
+} {
+    const valueKey = SOURCE_VALUE_KEYS[source];
+    return valueKey ? { valueKey } : {};
 }
 
 function formatDiagnosticSource(source: PlaybackDiagnostic['source']): string {

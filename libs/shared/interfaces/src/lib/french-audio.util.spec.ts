@@ -4,12 +4,17 @@ import {
     heardFrenchKey,
     isAfricaOrMaghrebCategory,
     isFrenchAudioLanguage,
+    isFrenchAudioTrack,
     nameSaysFrenchAudio,
     needsListening,
     parseHeardFrench,
+    readBeforeSpokenLanguages,
     sheetAudio,
+    sheetSaysFrenchSpoken,
+    sheetTmdbIdWithoutCountry,
     shownAsFrench,
     titleTwinKey,
+    type HeardFrenchEntry,
 } from './french-audio.util';
 
 // C142 a (Hugo, 25 Nov 2026 at 16:22): the names and sheets of the 200-sheet
@@ -26,6 +31,14 @@ describe('french-audio.util (C142 a)', () => {
             'DE - Dune TRUEFRENCH',
             'IT - La Vita [VF]',
             'EN - Heat VFF',
+            // Hugo, 20 Dec 2026 at 01:31: « pas que francais mais aussi
+            // quebecois on le met dans fr ».
+            'EN - Heat VFQ (1995)',
+            'EN - Heat (1995) (QC)',
+            'EN - Heat [Québécois]',
+            'EN - Heat (QUEBEC)',
+            'EN - Heat [FR-CA] (1995)',
+            'EN - Heat (French Canadian)',
         ])('« %s » says a French sound', (title) => {
             expect(nameSaysFrenchAudio(title)).toBe(true);
         });
@@ -39,6 +52,9 @@ describe('french-audio.util (C142 a)', () => {
             'EN - Frozen (2013)',
             'DE - Borgia (2011)',
             'Francis Ha',
+            // A place in a title, not a tag.
+            'EN - Quebec Nordiques Story (2012)',
+            'EN - Heat (1995) (CA)',
             '',
             null,
         ])('« %s » says none', (title) => {
@@ -93,6 +109,55 @@ describe('french-audio.util (C142 a)', () => {
             expect(isFrenchAudioLanguage(code)).toBe(false);
     });
 
+    // Hugo, 20 Dec 2026 at 01:31: « si aurora voit une piste francophone pas
+    // que francais mais aussi quebecois on le met dans fr ».
+    it.each([
+        'Québécois',
+        'quebecois',
+        'Québec',
+        'VFQ',
+        'French Canadian',
+        'Canadian French',
+        'Français (Canada)',
+        'français canadien',
+        'French (Belgium)',
+        'fr_CA',
+    ])('knows « %s » as a French track language', (code) => {
+        expect(isFrenchAudioLanguage(code)).toBe(true);
+    });
+
+    it.each([
+        'Canadian',
+        'en-CA',
+        'English (Canada)',
+        'French subtitles',
+        '()',
+    ])('does not take « %s » for a French track language', (code) => {
+        expect(isFrenchAudioLanguage(code)).toBe(false);
+    });
+
+    it.each([
+        ['', 'VFQ'],
+        ['und', 'Québécois 5.1'],
+        ['eng', 'AC3 - Français'],
+        [null, 'TRUEFRENCH'],
+        ['fre', ''],
+    ])('hears French in a track « %s » titled « %s »', (language, title) => {
+        expect(isFrenchAudioTrack(language, title)).toBe(true);
+    });
+
+    it.each([
+        ['eng', 'VOSTFR'],
+        ['eng', 'English (French subtitles)'],
+        ['', 'Version sous-titrée français'],
+        ['', 'Commentaires en français'],
+        ['', 'Francis'],
+        ['eng', 'Surround 5.1'],
+        ['', null],
+    ])('hears none in a track « %s » titled « %s »', (language, title) => {
+        expect(isFrenchAudioTrack(language, title)).toBe(false);
+    });
+
     describe('sheetAudio', () => {
         it("reads a film: ffprobe's single object, its index the track count", () => {
             expect(
@@ -128,6 +193,23 @@ describe('french-audio.util (C142 a)', () => {
                     'movie'
                 )
             ).toEqual({ languages: ['eng', 'fra'], tracks: 3 });
+        });
+
+        it('reads « fr » from a track title when its language says nothing French', () => {
+            const sheet = (...audio: unknown[]) =>
+                sheetAudio({ info: { audio } }, 'movie').languages;
+            expect(sheet({ tags: { language: 'und', title: 'VFQ' } })).toEqual([
+                'fr',
+            ]);
+            expect(
+                sheet(
+                    { tags: { language: 'eng', title: 'Québécois' } },
+                    { tags: { language: 'eng', title: 'Stereo' } }
+                )
+            ).toEqual(['fr', 'eng']);
+            expect(sheet({ tags: { language: 'fre', title: 'VFF' } })).toEqual([
+                'fre',
+            ]);
         });
 
         it('reads a series through its episodes, the most tracks of one', () => {
@@ -263,6 +345,80 @@ describe('french-audio.util (C142 a)', () => {
             expect(needsListening(silent, 'A (VOSTFR)')).toBe(true);
             // A name only (t = 0), its sheet never read: read at once.
             expect(needsListening({ ...silent, t: 0 }, 'A')).toBe(true);
+        });
+
+        // Hugo, 20 Dec 2026 at 01:55: « Faudrait voir tous les films et
+        // séries qu'il y a dans mon compte ».
+        it('reads once more a film read before its spoken languages were kept', () => {
+            const since = 1_000;
+            const silent = {
+                f: false,
+                v: 'unknown',
+                n: 'NL - A',
+                t: since - 1,
+            } as const;
+            const again = (
+                entry: HeardFrenchEntry | undefined,
+                title = 'NL - A'
+            ) => readBeforeSpokenLanguages(entry, title, since);
+            expect(again(silent)).toBe(true);
+            // Read since: what its sheet says is kept.
+            expect(again({ ...silent, t: since })).toBe(false);
+            // Never read, renamed: the listening reads it already.
+            expect(again(undefined)).toBe(false);
+            expect(again({ ...silent, t: 0 })).toBe(false);
+            expect(again(silent, 'NL - B')).toBe(false);
+            // Its sheet said its track, or its name shows it.
+            expect(again({ ...silent, v: 'other' })).toBe(false);
+            expect(again({ ...silent, n: 'NL - A (VF)' }, 'NL - A (VF)')).toBe(
+                false
+            );
+        });
+
+        it.each([
+            ['Français', true],
+            ['English, Français', true],
+            ['France', true],
+            ['french', true],
+            ['Francia', true],
+            ['Frankreich', true],
+            ['English', false],
+            ['Canada', false],
+            ['', false],
+            [undefined, false],
+            [['Français'], false],
+        ])('its sheet names « %s »: French spoken, %s', (country, says) => {
+            expect(sheetSaysFrenchSpoken({ info: { country } })).toBe(says);
+        });
+
+        it('a sheet without its information says nothing', () => {
+            expect(sheetSaysFrenchSpoken(null)).toBe(false);
+            expect(sheetSaysFrenchSpoken({ info: [] })).toBe(false);
+            expect(sheetSaysFrenchSpoken({ info: null })).toBe(false);
+        });
+
+        it.each([
+            [{ tmdb_id: '671039' }, 671039],
+            [{ tmdb_id: 671039, country: null }, 671039],
+            [{ tmdb: '671039', country: ' ' }, 671039],
+            // Some panels leave one field empty and fill the other.
+            [{ tmdb_id: '', tmdb: 671039, country: '' }, 671039],
+            [{ tmdb_id: 0, tmdb: '671039' }, 671039],
+            [{ tmdb_id: '671039', country: 'English' }, null],
+            [{ tmdb_id: '671039', country: 'Français' }, null],
+            [{ tmdb_id: 'tt0113277' }, null],
+            [{ tmdb_id: '671039/credits' }, null],
+            [{ tmdb_id: -5 }, null],
+            [{ tmdb_id: 1.5 }, null],
+            [{}, null],
+        ])('a sheet %j gives TMDB the number %s', (info, id) => {
+            expect(sheetTmdbIdWithoutCountry({ info })).toBe(id);
+        });
+
+        it('a sheet without its information gives TMDB no number', () => {
+            expect(sheetTmdbIdWithoutCountry(null)).toBeNull();
+            expect(sheetTmdbIdWithoutCountry({ info: [] })).toBeNull();
+            expect(sheetTmdbIdWithoutCountry({ info: null })).toBeNull();
         });
 
         it('shows what is heard in French, and a French name unless one other track', () => {

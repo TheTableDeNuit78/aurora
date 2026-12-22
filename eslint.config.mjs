@@ -16,7 +16,6 @@ const legacyBareAliases = [
     'services',
     'shared-interfaces',
     'shared-portals',
-    'remote-control',
     'database',
     'database-schema',
     'database-path-utils',
@@ -302,7 +301,7 @@ export default [
                         {
                             name: '@iptvnator/ui/playback',
                             message:
-                                'The workspace shell loads at every start: import @iptvnator/ui/playback/embedded-mpv-player; the barrel adds the web players.',
+                                'The workspace shell loads at every start: import @iptvnator/ui/playback/playing-streams; the barrel adds the web players.',
                         },
                         {
                             name: '@iptvnator/portal/shared/ui',

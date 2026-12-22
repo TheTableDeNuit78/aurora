@@ -1,20 +1,9 @@
 import { Conf } from 'electron-conf/main';
 import { getElectronConfigDirectory } from '@iptvnator/shared/database';
-import type {
-    AppUpdateChannel,
-    StartupWindowMode,
-} from '@iptvnator/shared/interfaces';
+import type { StartupWindowMode } from '@iptvnator/shared/interfaces';
 import type { NativeThemeMode } from './native-title-bar';
 
 export const WINDOW_BOUNDS = 'WINDOW_BOUNDS';
-/** App-wide zoom, as the raw Electron zoom level (0 is default). */
-export const ZOOM_LEVEL = 'ZOOM_LEVEL';
-export const MPV_PLAYER_PATH = 'MPV_PLAYER_PATH';
-export const MPV_PLAYER_ARGUMENTS = 'MPV_PLAYER_ARGUMENTS';
-export const VLC_PLAYER_PATH = 'VLC_PLAYER_PATH';
-export const VLC_PLAYER_ARGUMENTS = 'VLC_PLAYER_ARGUMENTS';
-export const MPV_REUSE_INSTANCE = 'MPV_REUSE_INSTANCE';
-export const VLC_REUSE_INSTANCE = 'VLC_REUSE_INSTANCE';
 
 /**
  * Window presentation at launch (`normal` / `maximized` / `fullscreen`).
@@ -41,14 +30,6 @@ export const FRENCH_CONTENT_ONLY = 'FRENCH_CONTENT_ONLY';
  * Aurora's own theme.
  */
 export const NATIVE_THEME_MODE = 'NATIVE_THEME_MODE';
-
-/**
- * Update channel (`stable` / `nightly`). Mirrored here from the renderer's
- * settings by the SETTINGS_UPDATE handler because the startup update check
- * runs before the renderer's IndexedDB settings are reachable; absent means
- * `stable`. Read and written only through `app-update-channel.ts`.
- */
-export const APP_UPDATE_CHANNEL = 'APP_UPDATE_CHANNEL';
 
 /**
  * Local XMLTV files the EPG importer may read: every path the native picker
@@ -83,8 +64,6 @@ export const HOSTED_MIRROR_LINKS = 'HOSTED_MIRROR_LINKS';
  */
 export const HOSTED_MIRROR_ACTIVITY = 'HOSTED_MIRROR_ACTIVITY';
 export const HOSTED_MIRROR_DEVICE = 'HOSTED_MIRROR_DEVICE';
-/** C246 a: what the PC and its server last agreed on for the ⚠ titles. */
-export const HOSTED_MIRROR_MUTED = 'HOSTED_MIRROR_MUTED';
 /** C277 b1: what the PC and its server last agreed on for « Retirer de ton accueil ». */
 export const HOSTED_MIRROR_HOME_HIDDEN = 'HOSTED_MIRROR_HOME_HIDDEN';
 
@@ -94,22 +73,13 @@ export type StoreType = {
     [HOSTED_MIRROR_LINKS]: Record<string, { remoteId: string; digest: string }>;
     [HOSTED_MIRROR_ACTIVITY]: import('./hosted-server-activity-mirror').ActivityMirrorState;
     [HOSTED_MIRROR_DEVICE]: string;
-    [HOSTED_MIRROR_MUTED]: import('./hosted-mirror-muted').MutedMirrorMemory;
     [HOSTED_MIRROR_HOME_HIDDEN]: import('./hosted-mirror-home-hidden').HomeHiddenMirrorMemory;
     [HOSTED_SERVER_ENABLED]: boolean;
     [WINDOW_BOUNDS]: Electron.Rectangle;
-    [ZOOM_LEVEL]: number;
-    [MPV_PLAYER_PATH]: string;
-    [MPV_PLAYER_ARGUMENTS]: string;
-    [VLC_PLAYER_PATH]: string;
-    [VLC_PLAYER_ARGUMENTS]: string;
-    [MPV_REUSE_INSTANCE]: boolean;
-    [VLC_REUSE_INSTANCE]: boolean;
     [STARTUP_WINDOW_MODE]: StartupWindowMode;
     [PORTAL_CONNECTIVITY_GUARD]: boolean;
     [FRENCH_CONTENT_ONLY]: boolean;
     [NATIVE_THEME_MODE]: NativeThemeMode;
-    [APP_UPDATE_CHANNEL]: AppUpdateChannel;
     [TRUSTED_LOCAL_EPG_SOURCES]: string[];
 };
 

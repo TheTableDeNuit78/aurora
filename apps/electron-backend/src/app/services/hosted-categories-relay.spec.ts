@@ -39,7 +39,10 @@ const SESSION = {
     instanceId: 'server-1',
 };
 const REQUESTS_URL = `${SESSION.apiUrl}${AURORA_CATEGORY_REQUESTS_PATH}`;
-const KEY = xtreamCategoryLanguageExceptionsKey('pc-1');
+let KEY: ReturnType<typeof xtreamCategoryLanguageExceptionsKey>;
+beforeEach(() => {
+    KEY = xtreamCategoryLanguageExceptionsKey('pc-1');
+});
 
 /** Three live categories: provider ids 101-103, the PC's 11-13. */
 const ROWS = [
