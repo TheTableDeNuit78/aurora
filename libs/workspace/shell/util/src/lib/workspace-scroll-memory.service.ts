@@ -24,9 +24,9 @@ export const WORKSPACE_SCROLL_KEY_ATTRIBUTE = 'data-workspace-scroll-key';
 export const WORKSPACE_SCROLL_RESTORE_MS = 5000;
 
 /**
- * Once every part is back, how long it is held after the last correction:
- * a page's own first scroll (a rail brings its track back to the start two
- * frames after it renders) must not undo the Back.
+ * Once every part is back, how long it is held after the last correction: a
+ * page that still fills up (a rail whose cards change goes to its start) must
+ * not undo the Back.
  */
 export const WORKSPACE_SCROLL_HOLD_MS = 1000;
 
@@ -41,6 +41,12 @@ export type WorkspaceScrollPosition = {
     sideways: Readonly<Record<string, number>>;
 };
 
+/** A Back under way. */
+interface Restore {
+    stop(): void;
+    holdsRail(key: string): boolean;
+}
+
 /**
  * The shell's scroller (`.workspace-content`) stays from one page to the
  * next: opening a detail page, whose own panel scrolls, brings it back to 0,
@@ -48,12 +54,11 @@ export type WorkspaceScrollPosition = {
  * start. As Angular's `RouterScroller` does for the window, each history
  * entry keeps the place it was left at (saved on `NavigationStart`, under the
  * id of the navigation that showed it), and a popstate navigation to a
- * flagged page puts it back. The rails load after the page, and bring their
- * track back to the start once rendered: the place is put back frame by
- * frame, each part as soon as the page can hold it, then held 1 s after the
- * last correction, for 5 s at most, and never against the user — a wheel, a
- * touch, a key or a press ends it. A new navigation to a flagged page opens
- * it at the top.
+ * flagged page puts it back. The rails load after the page: the place is put
+ * back frame by frame, each part as soon as the page can hold it, then held
+ * 1 s after the last correction, for 5 s at most, and never against the user
+ * — a wheel, a touch, a key or a press ends it. A new navigation to a flagged
+ * page opens it at the top.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceScrollMemoryService {
@@ -62,7 +67,7 @@ export class WorkspaceScrollMemoryService {
     private lastId = 0;
     private popstate = false;
     private restoredId = 0;
-    private stopRestore: () => void = () => undefined;
+    private restoring: Restore | null = null;
 
     /**
      * Called once by the shell. `container` is read at each navigation: the
@@ -71,7 +76,7 @@ export class WorkspaceScrollMemoryService {
     attach(container: () => HTMLElement | null, destroyRef: DestroyRef): void {
         const subscription = this.router.events.subscribe((event) => {
             if (event instanceof NavigationStart) {
-                this.stopRestore();
+                this.restoring?.stop();
                 const element = container();
                 if (element) this.remember(this.lastId, snapshot(element));
                 this.popstate = event.navigationTrigger === 'popstate';
@@ -86,7 +91,7 @@ export class WorkspaceScrollMemoryService {
                 const element = container();
                 if (!element || !this.keepsScrollOnBack()) return;
                 if (saved) {
-                    this.stopRestore = restore(element, saved);
+                    this.restoring = restore(element, saved);
                 } else if (!this.popstate) {
                     // A new visit opens at the top, as the window's own
                     // restoration does: never where another page left the
@@ -96,9 +101,19 @@ export class WorkspaceScrollMemoryService {
             }
         });
         destroyRef.onDestroy(() => {
-            this.stopRestore();
+            this.restoring?.stop();
             subscription.unsubscribe();
         });
+    }
+
+    /**
+     * Whether a Back holds this rail at the place it was left; if so, for 1 s
+     * more. A rail whose cards changed asks before it goes to its start: put
+     * back at the next frame only, it showed its first cards for one (30 ms,
+     * the packaged app, 22 Dec 2026).
+     */
+    holdsRail(key: string | null): boolean {
+        return key !== null && (this.restoring?.holdsRail(key) ?? false);
     }
 
     private remember(id: number, position: WorkspaceScrollPosition): void {
@@ -134,13 +149,13 @@ function snapshot(container: HTMLElement): WorkspaceScrollPosition {
     return { top: container.scrollTop, sideways };
 }
 
-/** Puts `position` back, frame by frame; returns what stops it. */
+/** Puts `position` back, frame by frame. */
 function restore(
     container: HTMLElement,
     position: WorkspaceScrollPosition
-): () => void {
+): Restore | null {
     const view = container.ownerDocument.defaultView;
-    if (!view) return () => undefined;
+    if (!view) return null;
     const until = view.performance.now() + WORKSPACE_SCROLL_RESTORE_MS;
     let holdUntil = 0;
     const sideways = Object.entries(position.sideways);
@@ -194,5 +209,12 @@ function restore(
         frame = view.requestAnimationFrame(step);
     };
     frame = view.requestAnimationFrame(step);
-    return stop;
+    return {
+        stop,
+        holdsRail: (key) => {
+            if (stopped || !(key in position.sideways)) return false;
+            holdUntil = view.performance.now() + WORKSPACE_SCROLL_HOLD_MS;
+            return true;
+        },
+    };
 }

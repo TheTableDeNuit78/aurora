@@ -10,7 +10,6 @@ import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
     AURORA_LOADING_SCREEN_DELAY_MS,
     AURORA_LOADING_SCREEN_MIN_VISIBLE_MS,
-    AURORA_LOADING_SCREEN_READY_PAUSE_MS,
 } from './helpers/aurora-loading-screen';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
@@ -193,10 +192,11 @@ describe('WorkspaceShellXtreamImportService', () => {
         it('keeps the screen up 1 400 ms at least, ending on "ready"', () => {
             remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
             // Up for 50 ms only: "ready" holds the rest of the 1 400 ms.
+            const rest = 1_400 - 50;
             expect(service.isAuroraLoadingReady()).toBe(true);
             expect(service.showAuroraLoadingScreen()).toBe(true);
 
-            advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS - 50 - 1);
+            advance(rest - 1);
             expect(service.showAuroraLoadingScreen()).toBe(true);
             advance(1);
             expect(service.showAuroraLoadingScreen()).toBe(false);
@@ -217,11 +217,12 @@ describe('WorkspaceShellXtreamImportService', () => {
             expect(service.showAuroraLoadingScreen()).toBe(true);
         });
 
-        it('holds "ready" 900 ms after a long load', () => {
+        // Hugo, 22 Dec 2026 (C628 B): 900 ms were a wait at each new account.
+        it('holds "ready" 300 ms after a long load', () => {
             remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 5_000);
             expect(service.isAuroraLoadingReady()).toBe(true);
 
-            advance(AURORA_LOADING_SCREEN_READY_PAUSE_MS - 1);
+            advance(300 - 1);
             expect(service.showAuroraLoadingScreen()).toBe(true);
             advance(1);
             expect(service.showAuroraLoadingScreen()).toBe(false);
@@ -286,6 +287,23 @@ describe('WorkspaceShellXtreamImportService', () => {
             advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
             remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
             expect(service.showAuroraLoadingScreen()).toBe(true);
+        });
+
+        // The store drops the session at the click; the provider's requests
+        // may still take their time to stop.
+        it('"Arrêter la synchronisation" closes it at the click, and nothing comes back when the import ends', () => {
+            activeImportSessionId.set('session-1');
+            isImporting.set(true);
+            advance(AURORA_LOADING_SCREEN_DELAY_MS);
+            expect(service.showAuroraLoadingScreen()).toBe(true);
+
+            activeImportSessionId.set(null);
+            advance(0);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
+
+            isImporting.set(false);
+            advance(0);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
         it('"Ouvrir Aurora" closes the ready screen at once', () => {

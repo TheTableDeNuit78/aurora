@@ -33,6 +33,7 @@ import {
     buildCollectionUid,
     buildXtreamCollectionUid,
     CollectionScope,
+    noteCollectionWrite,
     UnifiedCollectionItem,
     xtreamContentType,
 } from '@iptvnator/portal/shared/util';
@@ -44,6 +45,11 @@ import {
 type PlaylistWithChannels = Omit<Playlist, 'playlist'> & {
     readonly playlist?: { readonly items?: Channel[] };
 };
+
+/** The PC's database answers a refused write with `false`. */
+function savedOrThrow(saved: boolean): void {
+    if (!saved) throw new Error('The history could not be saved');
+}
 
 @Injectable({ providedIn: 'root' })
 export class UnifiedRecentDataService {
@@ -80,9 +86,11 @@ export class UnifiedRecentDataService {
             }
 
             if (this.hasPortalActivityStorage) {
-                await this.dbService.removeRecentItem(
-                    contentId,
-                    item.playlistId
+                savedOrThrow(
+                    await this.dbService.removeRecentItem(
+                        contentId,
+                        item.playlistId
+                    )
                 );
                 return;
             }
@@ -175,12 +183,14 @@ export class UnifiedRecentDataService {
         if (xtreamBatch.length > 0) {
             if (this.hasPortalActivityStorage) {
                 tasks.push(
-                    this.dbService.removeRecentItemsBatch(
-                        xtreamBatch.map(({ contentId, playlistId }) => ({
-                            contentId,
-                            playlistId,
-                        }))
-                    )
+                    this.dbService
+                        .removeRecentItemsBatch(
+                            xtreamBatch.map(({ contentId, playlistId }) => ({
+                                contentId,
+                                playlistId,
+                            }))
+                        )
+                        .then(savedOrThrow)
                 );
             } else {
                 tasks.push(
@@ -320,6 +330,7 @@ export class UnifiedRecentDataService {
                         contentId,
                         item.playlistId
                     );
+                    noteCollectionWrite('recent');
                 } else {
                     await this.xtreamDataSource.addRecentItem(
                         {

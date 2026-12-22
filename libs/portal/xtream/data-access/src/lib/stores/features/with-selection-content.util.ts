@@ -1,4 +1,4 @@
-import { untracked } from '@angular/core';
+import { computed, untracked } from '@angular/core';
 import {
     cardTitleTranslation,
     channelNameWithoutFrames,
@@ -213,6 +213,21 @@ export const categoriesOfType = (
           ? store.vodCategories?.()
           : store.serialCategories?.()) || [];
 
+/** The parent store's category of this id, whatever its content type. */
+export const categoryById = (
+    store: ParentSelectionStoreLike,
+    categoryId: number
+): XtreamSelectionCategory | undefined =>
+    [
+        ...categoriesOfType(store, 'vod'),
+        ...categoriesOfType(store, 'live'),
+        ...categoriesOfType(store, 'series'),
+    ].find(
+        (category) =>
+            category.id === categoryId ||
+            category.category_id === String(categoryId)
+    );
+
 /**
  * The streams of one type whose category is visible. API-backed data sources
  * do not support category visibility: they keep every stream, those with a
@@ -235,6 +250,22 @@ export const visibleStreamsOfType = (
     return content.filter((item) =>
         visibleCategoryIds.has(Number(item.category_id))
     );
+};
+
+/**
+ * One list a type, kept until its titles or its categories change
+ * (5-FILMS-F3): each sort and each category opened went through the whole
+ * account again, and the showcase tells a changed catalogue by its array.
+ */
+export const keptByType = (
+    listOf: (type: ContentType) => XtreamSelectionItem[]
+): ((type: ContentType) => XtreamSelectionItem[]) => {
+    const kept = {
+        live: computed(() => listOf('live')),
+        vod: computed(() => listOf('vod')),
+        series: computed(() => listOf('series')),
+    };
+    return (type) => kept[type]();
 };
 
 const titleOf = (item: XtreamSelectionItem): string =>

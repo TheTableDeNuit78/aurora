@@ -1,5 +1,6 @@
 import { startAppMenuActions } from './services/app-menu-actions';
 import { startHiddenToTrayPause } from './services/hidden-to-tray-pause';
+import { startTvBarWatch } from './services/tv-bar-watch';
 import {
     Component,
     effect,
@@ -27,6 +28,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     EpgSourceSettingsService,
+    TvBarGate,
 } from '@iptvnator/services';
 import {
     AUTO_UPDATE_PLAYLISTS,
@@ -48,7 +50,6 @@ import { syncDocumentLanguage } from './services/document-language';
 import { startGuideAgeChecks } from './services/guide-age-checks';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
 import { TvCastBarComponent } from './tv-cast-bar.component';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 
 const debugAppComponent = createDevLogger('AppComponent');
 
@@ -84,13 +85,8 @@ export class AppComponent implements OnInit {
     get isElectron() {
         return this.runtime.isElectron;
     }
-    /**
-     * The TV's bar: in the desktop app, and on the phone joined to the PC,
-     * which reaches the TV through the PC (C249 b). Known before the start.
-     */
-    get showsTvBar() {
-        return this.runtime.isElectron || !!sourceConnection()?.instanceId;
-    }
+    /** Whether the TV's bar has something to show: its code comes then. */
+    readonly tvBar = inject(TvBarGate);
     /**
      * 3R-TEL-VERTICAL-F5: a phone, upright or on its side, read once: only a
      * phone fetches the veil that asks to stand it up again.
@@ -121,6 +117,7 @@ export class AppComponent implements OnInit {
     constructor() {
         startAppMenuActions();
         startHiddenToTrayPause();
+        startTvBarWatch();
         syncDocumentLanguage();
         startGuideAgeChecks(
             () =>

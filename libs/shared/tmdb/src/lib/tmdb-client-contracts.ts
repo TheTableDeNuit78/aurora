@@ -19,3 +19,16 @@ export interface TmdbClientCache {
     set(entry: TmdbCacheEntry): Promise<void>;
     isFresh(entry: TmdbCacheEntry | null, ttl: number): boolean;
 }
+
+/**
+ * 5-FICHES-TMDB-SANS-ATTENDRE-LA-BASE-F4: TMDB's answer is shown as soon as it
+ * is here, its row written behind it. A base busy with an import or a search
+ * held the answer back as long, and a write it refused lost the answer. The
+ * host's `get` gives back a row it is still writing.
+ */
+export function keepTmdbRow(
+    cache: TmdbClientCache,
+    entry: TmdbCacheEntry
+): void {
+    void Promise.resolve(cache.set(entry)).catch(() => undefined);
+}

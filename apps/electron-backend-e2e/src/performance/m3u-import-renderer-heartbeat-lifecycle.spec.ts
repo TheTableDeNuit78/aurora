@@ -194,6 +194,8 @@ function createFakePage(
         getByRole: () => control,
         keyboard: { press: async () => undefined },
         locator: () => control,
+        // No loading screen over the page to leave (openAuroraOnceReady).
+        waitForFunction: async () => undefined,
     };
 }
 

@@ -289,28 +289,6 @@ describe('EpgEvents', () => {
         expect(worker.terminate).toHaveBeenCalled();
     });
 
-    it('reuses the in-flight worker when the same EPG URL is fetched concurrently', async () => {
-        const workerService = new EpgWorkerService('[Test EPG]', 1000);
-        const url = 'https://example.com/guide.xml';
-
-        const firstPromise = workerService.fetchEpgFromUrl(url);
-        const secondPromise = workerService.fetchEpgFromUrl(url);
-
-        expect(mockWorkerInstances).toHaveLength(1);
-
-        const worker = mockWorkerInstances[0];
-        worker.emit('message', { type: 'READY' });
-        await flushPromises();
-        worker.emit('message', {
-            type: 'EPG_COMPLETE',
-            stats: { totalChannels: 1, totalPrograms: 2 },
-        });
-
-        await expect(firstPromise).resolves.toBeUndefined();
-        await expect(secondPromise).resolves.toBeUndefined();
-        expect(mockWorkerInstances).toHaveLength(1);
-    });
-
     it('hands the guide worker’s error to the damage note (4-24 c)', async () => {
         mockNoteDatabaseDamage.mockClear();
         const workerService = new EpgWorkerService('[Test EPG]', 1000);

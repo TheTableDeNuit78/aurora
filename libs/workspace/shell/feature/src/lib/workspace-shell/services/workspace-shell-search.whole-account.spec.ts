@@ -136,14 +136,9 @@ describe('WorkspaceShellSearchService — the bar searches the whole account', (
         expect(searchQuery()).toBe('matrix');
     });
 
-    it('never shows the list term in the bar', () => {
+    it('never shows the list term in the bar, and opens the account search on Enter, leaving that term alone', () => {
         searchQuery.set('matrix');
-
         expect(service.barQuery()).toBe('');
-    });
-
-    it('opens the account search on Enter, leaving the list term alone', () => {
-        searchQuery.set('matrix');
         service.onSearchInput(' dune ');
 
         service.onSearchEnter(' dune ');

@@ -151,6 +151,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly categoryItemCount = computed(
         () => this.xtreamStore.selectItemsFromSelectedCategory().length
     );
+    readonly catalogTitles = computed<readonly object[]>(() =>
+        this.xtreamStore.getVisibleContentByType()(this.contentType())
+    );
     readonly contentSortMode = computed<PortalCatalogSortMode>(() => {
         const mode = this.xtreamStore.contentSortMode();
 
@@ -178,7 +181,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
                 this.xtreamStore.currentPlaylist()?.id
         )
             return 'idle';
-        return this.xtreamStore.positionsLoadState();
+        const state = this.xtreamStore.positionsLoadState();
+        // Read again, the rows stay: the page keeps its grid and its place.
+        return state === 'refreshing' ? 'ready' : state;
     });
 
     readonly playlist = computed<PortalCatalogPlaylistMeta | null>(() => {

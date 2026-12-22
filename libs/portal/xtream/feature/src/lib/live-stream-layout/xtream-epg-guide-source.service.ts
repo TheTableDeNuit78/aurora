@@ -23,7 +23,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { EpgProgram, foldSearchText } from '@iptvnator/shared/interfaces';
+import { EpgProgram } from '@iptvnator/shared/interfaces';
 import type {
     EpgGuideChannel,
     EpgGuideScope,
@@ -41,6 +41,7 @@ import {
     injectXtreamGuideSchedules,
     scheduleKey,
     isNewGuideSearchMatch,
+    searchGuideProgrammes,
 } from './xtream-guide-schedules';
 import {
     xtreamCategoryKey as categoryKey,
@@ -368,7 +369,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         report?: (update: EpgGuideSearchUpdate) => void
     ): Promise<EpgGuideSearchHit[]> {
         const { order, read, checkCurrent } = this.schedules.reader(signal);
-        const term = foldSearchText(query);
         const catalog = new Map<string, XtreamLiveChannelItem>();
         // What is looked at stays ahead of the rest: the search ends at its
         // limit. In each, this PC's channels first.
@@ -392,9 +392,8 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 return [];
             });
             const channelId = String(channel.xtream_id);
-            for (const program of programs) {
-                if (!isNewGuideSearchMatch(channelId, program, term, hits))
-                    continue;
+            for (const program of searchGuideProgrammes(programs, query)) {
+                if (!isNewGuideSearchMatch(channelId, program, hits)) continue;
                 hits.push({
                     channelId,
                     channelEpgKey: channelEpgKey(channel),
