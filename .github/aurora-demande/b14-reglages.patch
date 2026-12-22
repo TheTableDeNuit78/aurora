@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-phone-app.ts b/libs/ui/playback/src/lib/player-controls/controls-phone-app.ts
+index 7127529..8e0df49 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-phone-app.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-phone-app.ts
+@@ -33,7 +33,6 @@ export function followPhoneApp(
+     }
+     effect((onCleanup) => {
+         if (controls.menus.anyOpen()) {
+-            onCleanup(takePhoneBack(closeMenus));
+         }
+     });
+     effect((onCleanup) => {

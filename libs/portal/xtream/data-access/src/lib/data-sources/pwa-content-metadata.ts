@@ -9,17 +9,18 @@ import {
     itemCollectionKey,
     mergeCollectionItem,
     normalizeCollectionIdentity,
-    typedCollectionRef,
     type CollectionKey,
 } from './pwa-collection-identity';
 import type { PwaCollectionStorage } from './pwa-collection-storage';
-import type { XtreamContentItem } from './xtream-data-source.interface';
+import {
+    XTREAM_CONTENT_TYPES,
+    type XtreamContentItem,
+} from './xtream-data-source.interface';
 import {
     leftOutCacheKey,
     type XtreamCachedContentItem,
 } from './pwa-cached-content';
 import { rememberColdFavoriteMetadata } from './pwa-cold-favorite';
-import { followTitles } from './pwa-title-search';
 
 /** Catalog-only lookup keeps the original type order and prefers fully confirmed duplicates. */
 export function findPwaCachedContent(
@@ -90,53 +91,37 @@ export function normalizePwaCatalogContent(
     });
 }
 
-/**
- * Cache enrichment loads alongside detail metadata and explicit Favorite writes.
- * Only the lists of the title's type are read, and a list none of whose rows
- * changes stays the same array: what is kept by list (its folded titles, its
- * index of the favorites) stays with it. A row is never changed in place, the
- * store holds the same list.
- */
+/** Cache enrichment loads alongside detail metadata and explicit Favorite writes. */
 export function enrichPwaCatalogCache(
     cache: Map<string, XtreamCachedContentItem[]>,
     playlistId: string,
     key: CollectionKey,
     patch: ContentMetadataPatch
 ): void {
-    const target = typedCollectionRef(key);
-    if (!target) return;
-    const { id, type } = target;
-    for (const cacheKey of [
-        `${playlistId}-${type}-content`,
-        leftOutCacheKey(playlistId, type),
-    ]) {
-        const content = cache.get(cacheKey);
-        if (!content) continue;
-        let enriched: XtreamCachedContentItem[] | undefined;
-        for (let row = 0; row < content.length; row += 1) {
-            if (cachedContentIdentity(content[row], type) !== id) continue;
-            const current = content[row] as XtreamContentItem;
-            const next = enrichPwaCatalogMetadata(current, patch);
-            if (sameMetadata(current, next)) continue;
-            enriched ??= [...content];
-            enriched[row] = next;
+    for (const type of XTREAM_CONTENT_TYPES) {
+        for (const cacheKey of [
+            `${playlistId}-${type}-content`,
+            leftOutCacheKey(playlistId, type),
+        ]) {
+            const content = cache.get(cacheKey);
+            if (!content) continue;
+            cache.set(
+                cacheKey,
+                content.map((item) =>
+                    collectionKey({
+                        id: cachedContentIdentity(item, type),
+                        type,
+                    }) === key
+                        ? enrichPwaCatalogMetadata(
+                              item as XtreamContentItem,
+                              patch
+                          )
+                        : item
+                )
+            );
         }
-        if (!enriched) continue;
-        cache.set(cacheKey, enriched);
-        // The enrichment writes no name: the titles folded once still serve.
-        followTitles(content, enriched);
     }
 }
-
-/** The four fields `enrichPwaCatalogMetadata` fills, unchanged. */
-const sameMetadata = (
-    current: XtreamContentItem,
-    next: XtreamContentItem
-): boolean =>
-    current.tmdb_id === next.tmdb_id &&
-    current.release_year === next.release_year &&
-    current.original_title === next.original_title &&
-    current.backdrop_url === next.backdrop_url;
 
 /** Detail-only module: catalog evidence and each saved identity retain separate ownership. */
 export function enrichPwaContentMetadata(

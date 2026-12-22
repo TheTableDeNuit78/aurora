@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
+index 37a51b3..2d0172d 100644
+--- a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
++++ b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
+@@ -178,7 +178,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
+         // The phone app's Back closes the panel, not the full screen.
+         effect((onCleanup) => {
+             if (this.active() && this.state.open()) {
+-                onCleanup(takePhoneBack(() => this.state.hide()));
+             }
+         });
+         // The edge hint follows pointer activity over the stage, the element

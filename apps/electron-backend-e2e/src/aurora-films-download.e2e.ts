@@ -39,12 +39,7 @@ test.describe("Films' showcase download round", () => {
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
-            // The default catalogue, its films real ones: the default account
-            // answers a film with an HLS list, which the app refuses to keep.
-            await addXtreamPortal(page, {
-                username: 'vraisfilms',
-                password: 'vraisfilms',
-            });
+            await addXtreamPortal(page);
             await waitForXtreamWorkspaceReady(page);
 
             // This test's folder, before anything downloads.

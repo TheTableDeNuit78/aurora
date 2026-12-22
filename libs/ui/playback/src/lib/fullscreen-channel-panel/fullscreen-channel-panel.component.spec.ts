@@ -613,33 +613,12 @@ describe('FullscreenChannelPanelComponent', () => {
         expect(isOpen()).toBe(true);
 
         jest.advanceTimersByTime(0);
-        const search = query('fullscreen-channel-panel-search');
-        expect(document.activeElement).toBe(search);
-
-        // The key kept down (3R-TOUCHE-TENUE-DIRECT-F7): the rest of the
-        // press that opened the panel is not typed into its search...
-        const press = (target: EventTarget | null, repeat: boolean) => {
-            const event = new KeyboardEvent('keydown', {
-                key: 'c',
-                bubbles: true,
-                cancelable: true,
-                repeat,
-            });
-            target?.dispatchEvent(event);
-            fixture.detectChanges();
-            return event.defaultPrevented;
-        };
-        expect(press(search, true)).toBe(true);
-        expect(isOpen()).toBe(true);
-        // ...a new press is, kept down or not.
-        expect(press(search, false)).toBe(false);
-        expect(press(search, true)).toBe(false);
+        expect(document.activeElement).toBe(
+            query('fullscreen-channel-panel-search')
+        );
 
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'C' }));
         fixture.detectChanges();
-        expect(isOpen()).toBe(false);
-        // And the press that closed it does not open it again.
-        expect(press(document, true)).toBe(true);
         expect(isOpen()).toBe(false);
     });
 
@@ -664,6 +643,31 @@ describe('FullscreenChannelPanelComponent', () => {
         );
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
+    });
+
+    it('in the phone app, closes on Android’s Back, the full screen kept', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        page.AuroraPhone = { tell: jest.fn() };
+        /** True: the page took it; `phone.js` leaves the full screen otherwise. */
+        const back = () => {
+            const free = window.dispatchEvent(
+                new CustomEvent('aurora:app', {
+                    cancelable: true,
+                    detail: { order: 'takeBack', args: [] },
+                })
+            );
+            fixture.detectChanges();
+            return !free;
+        };
+        setFullscreen(stage);
+        expect(back()).toBe(false);
+
+        openByHover();
+        expect(isOpen()).toBe(true);
+        expect(back()).toBe(true);
+        expect(isOpen()).toBe(false);
+        expect(back()).toBe(false);
+        delete page.AuroraPhone;
     });
 
     it('stays closed after Escape until the resting mouse actually moves', () => {

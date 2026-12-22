@@ -78,10 +78,6 @@ const categories = [
         hidden: true,
     },
 ];
-/** The row kept for a live channel marked as a favorite. */
-function favoriteOf({ id, xtream_id, category_id }: typeof two) {
-    return { content_id: id, xtream_id, category_id, type: 'live' as const };
-}
 function program(id: number, start = 100, stop = 200): EpgItem {
     return {
         id: `sample-${id}`,
@@ -156,7 +152,12 @@ describe('XtreamEpgGuideSourceService', () => {
                 category_id: one.category_id,
                 type: 'movie',
             },
-            favoriteOf(two),
+            {
+                content_id: two.id,
+                xtream_id: two.xtream_id,
+                category_id: two.category_id,
+                type: 'live',
+            },
         ];
         load.mockReset().mockResolvedValue([program(101)]);
         answeredHere.mockReset().mockReturnValue(null);
@@ -973,7 +974,14 @@ describe('XtreamEpgGuideSourceService', () => {
             title: 'Synthetic Favorite Copy',
         };
         liveStreams.set([one, copy]);
-        favorites = [favoriteOf(one)];
+        favorites = [
+            {
+                content_id: one.id,
+                xtream_id: one.xtream_id,
+                category_id: one.category_id,
+                type: 'live',
+            },
+        ];
         isFavorite.mockResolvedValue(true);
         service.setScope('favorites');
         await settleFavorites();
@@ -1005,7 +1013,14 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(service.channels()).toEqual([]);
         expect(getFavorites).toHaveBeenCalledWith(playlist.id, false);
 
-        favorites = [favoriteOf(one)];
+        favorites = [
+            {
+                content_id: one.id,
+                xtream_id: one.xtream_id,
+                category_id: one.category_id,
+                type: 'live',
+            },
+        ];
         window.dispatchEvent(new Event('iptvnator-favorites-changed'));
         await settleFavorites();
         expect(service.channels().map(({ id }) => id)).toEqual(['101']);
@@ -1074,16 +1089,6 @@ describe('XtreamEpgGuideSourceService', () => {
         );
         expect([...coverage]).toEqual(['101']);
         expect(report).toHaveBeenCalledWith('101', result.get('101'));
-        expect(load).toHaveBeenCalledTimes(1);
-
-        // Another day comes from what was read: the provider is not asked.
-        const nextDay = await service.loadPrograms({
-            channels: service.channels(),
-            fromMs: 200000,
-            toMs: 300000,
-        });
-        expect(nextDay.get('101')).toHaveLength(1);
-        expect(nextDay.get('101')).not.toEqual(result.get('101'));
         expect(load).toHaveBeenCalledTimes(1);
     });
 

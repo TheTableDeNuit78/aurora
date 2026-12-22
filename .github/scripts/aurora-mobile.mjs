@@ -52,33 +52,43 @@ export function cause(sortie) {
 const lignes = (motif) => (s) => s.split('\n').filter((l) => motif.test(l)).join('\n');
 const BILAN_NODE = lignes(/^(#|ℹ) (tests|pass|fail|skipped)/);
 
+/** Gradle n'a pas pu prendre une bibliothèque : le serveur refuse, est en panne, ou ne répond pas. Une bibliothèque qui n'existe pas (404) n'en est pas une. */
+export const panneDeReseau = (sortie) => /Received status code (429|5\d\d) from server|> (Read timed out|Connection reset|Connect timed out|Remote host terminated the handshake)/.test(sortie);
+
 let tombes = 0;
 /** Une étape : la commande jouée, son temps, son annotation. Rend sa sortie ; une étape « vitale » ratée arrête tout. */
 async function etape(titre, commande, { env = {}, cwd, vitale = true, dit, muet = false } = {}) {
     const t = Date.now();
-    const morceaux = [];
-    const status = await new Promise((fini) => {
-        const p = spawn('bash', ['-c', `set -o pipefail; ${commande}`], { cwd, env: { ...process.env, ...env } });
-        p.stdout.on('data', (d) => morceaux.push(d));
-        p.stderr.on('data', (d) => morceaux.push(d));
-        p.on('error', (e) => {
-            morceaux.push(Buffer.from(String(e)));
-            fini(-1);
+    let status, sortie;
+    let fois = 0;
+    do {
+        // un serveur de bibliothèques qui refuse (429, run 51178864152 du 22 déc.) n'est pas un essai tombé : on attend, et on rejoue
+        if (fois) await attendre(fois * 45e3);
+        fois++;
+        const morceaux = [];
+        status = await new Promise((fini) => {
+            const p = spawn('bash', ['-c', `set -o pipefail; ${commande}`], { cwd, env: { ...process.env, ...env } });
+            p.stdout.on('data', (d) => morceaux.push(d));
+            p.stderr.on('data', (d) => morceaux.push(d));
+            p.on('error', (e) => {
+                morceaux.push(Buffer.from(String(e)));
+                fini(-1);
+            });
+            p.on('close', (c) => fini(c ?? -1));
         });
-        p.on('close', (c) => fini(c ?? -1));
-    });
-    const sortie = Buffer.concat(morceaux).toString('utf8');
-    // le groupe s'écrit d'un bloc : deux étapes à la fois ne se mêlent pas
-    console.log(`##[group]${titre} : ${commande}`);
-    console.log(sortie.slice(-200000));
-    console.log('##[endgroup]');
-    const s = ((Date.now() - t) / 1000).toFixed(0);
+        sortie = Buffer.concat(morceaux).toString('utf8');
+        // le groupe s'écrit d'un bloc : deux étapes à la fois ne se mêlent pas
+        console.log(`##[group]${titre} : ${commande}${fois > 1 ? ` (fois ${fois})` : ''}`);
+        console.log(sortie.slice(-200000));
+        console.log('##[endgroup]');
+    } while (status !== 0 && fois < 3 && panneDeReseau(sortie));
+    const s = `${((Date.now() - t) / 1000).toFixed(0)} s${fois > 1 ? `, ${fois} fois, le réseau` : ''}`;
     if (status === 0) {
-        if (!muet) dire('notice', `Mobile ${titre} : JUSTE (${s} s)`, dit ? dit(sortie) : commande);
+        if (!muet) dire('notice', `Mobile ${titre} : JUSTE (${s})`, dit ? dit(sortie) : commande);
         return sortie;
     }
     tombes++;
-    dire('error', `Mobile ${titre} : TOMBÉ (code ${status}, ${s} s)`, cause(sortie));
+    dire('error', `Mobile ${titre} : TOMBÉ (code ${status}, ${s})`, cause(sortie));
     if (vitale) process.exit(2);
     return null;
 }

@@ -774,6 +774,9 @@ jobs:
             # garde les bibliothèques d'un run à l'autre, et vérifie gradle-wrapper.jar contre les sommes publiées par Gradle
             - name: Gradle
               uses: gradle/actions/setup-gradle@v6
+              with:
+                  # d'office, seule la branche par défaut garde quelque chose : f2 reprenait tout à Maven à chaque run, jusqu'au refus (429, 22 déc.)
+                  cache-read-only: false
 
             - name: La page, les suites Java, trois versions de l'app
               run: node .github/scripts/aurora-mobile.mjs batir

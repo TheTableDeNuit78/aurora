@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/phone-app-back.ts b/libs/shared/interfaces/src/lib/phone-app-back.ts
+index 1bd8383..7cdc414 100644
+--- a/libs/shared/interfaces/src/lib/phone-app-back.ts
++++ b/libs/shared/interfaces/src/lib/phone-app-back.ts
+@@ -69,7 +69,6 @@ function tellSoon(): void {
+         const takes = takers.length > 0;
+         if (takes !== told) {
+             told = takes;
+-            phoneApp()?.tell('takesBack', takes);
+         }
+     });
+ }

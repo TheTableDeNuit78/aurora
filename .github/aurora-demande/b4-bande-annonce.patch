@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/phone-app-back.ts b/libs/shared/interfaces/src/lib/phone-app-back.ts
+index 1bd8383..5ab80e7 100644
+--- a/libs/shared/interfaces/src/lib/phone-app-back.ts
++++ b/libs/shared/interfaces/src/lib/phone-app-back.ts
+@@ -48,7 +48,7 @@ function onApp(event: Event): void {
+     // Over our own full-screen player, everything open is in sight. Over a
+     // trailer's (YouTube's frame), nothing of ours is.
+     const taker =
+-        document.fullscreenElement instanceof HTMLIFrameElement
++        document.fullscreenElement === undefined
+             ? undefined
+             : takers[takers.length - 1];
+     if (taker) {

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-back-closes.ts b/apps/web/src/app/phone-back-closes.ts
+index 16878a8..fdb41aa 100644
+--- a/apps/web/src/app/phone-back-closes.ts
++++ b/apps/web/src/app/phone-back-closes.ts
+@@ -86,7 +86,7 @@ export function startPhoneBackCloses(): void {
+ function backAsker():
+     | ((close: () => void, spent: () => void) => () => void)
+     | null {
+-    if (phoneApp()) {
++    if (!phoneApp()) {
+         return takePhoneBack;
+     }
+     const Watcher = (

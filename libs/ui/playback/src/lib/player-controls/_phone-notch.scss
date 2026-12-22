@@ -1,0 +1,7 @@
+// The big player of a phone on its side, out of the camera's hole and of the
+// screen's round corners: a side keeps its own room `$own`, or the one the
+// phone asks for when it is larger. Zero is asked wherever the page does not
+// reach the hole (Chrome keeps it out by itself): `$own`, as before.
+@function clear($side, $own) {
+    @return max(#{$own}, env(safe-area-inset-#{$side}, 0px));
+}

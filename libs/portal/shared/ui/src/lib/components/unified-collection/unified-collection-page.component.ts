@@ -357,7 +357,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             isCollectionSidebarShortcut(event, this.hostElement.nativeElement)
         ) {
             event.preventDefault();
-            if (!event.repeat) this.toggleSidebar();
+            this.toggleSidebar();
         }
     }
 

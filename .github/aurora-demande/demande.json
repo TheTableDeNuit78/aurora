@@ -1,175 +1,261 @@
 {
- "source": "1cf5b73d57c7006014266d730d57821fa3b195af",
+ "source": "658b4a2ed43f92e7725e252419c9c17d76d1d1ba",
  "lots": [
-  "commit",
-  "tel-recherche.json"
+  "f6",
+  "petits.json"
  ],
- "base": "0900ddbc36905b3d922357b7d50f2cd034652194",
- "copie": null,
+ "base": "6fe6bab57369a355b2e866c4e31de03bb21b27c2",
+ "copie": "f6",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-rating.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
-   "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts",
-   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
+   "apps/web/src/app/escape-past-tooltips.spec.ts",
+   "apps/web/src/app/phone-back-closes.spec.ts",
+   "apps/web/src/app/phone-turn-back.component.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app-back.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
+   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel-state.spec.ts",
+   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-panel-look.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
   ],
   "fausses": [
    {
-    "id": "tel-recherche-1",
+    "id": "b1-pas-dit",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+     "libs/shared/interfaces/src/lib/phone-app-back.spec.ts"
     ],
-    "tombe": "a second search reads no title again",
-    "dit": "chaque titre replié à chaque recherche, comme avant"
+    "tombe": "tells the app before the gesture",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-2",
+    "id": "b2-premier-venu",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+     "libs/shared/interfaces/src/lib/phone-app-back.spec.ts"
     ],
-    "tombe": "nor does a search after a sheet told more about a title",
-    "dit": "une fiche ouverte jette les titres pliés"
+    "tombe": "hands Back to the last that asked",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-3",
+    "id": "b3-pas-pris",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+     "libs/shared/interfaces/src/lib/phone-app-back.spec.ts"
     ],
-    "tombe": "nor does a search after a sheet told more about a title",
-    "dit": "la même fiche refait la liste"
+    "tombe": "hands Back to the last that asked",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-4",
+    "id": "b4-bande-annonce",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+     "libs/shared/interfaces/src/lib/phone-app-back.spec.ts"
     ],
-    "tombe": "nor does a search after a sheet told more about a title",
-    "dit": "la liste du magasin changée sur place"
+    "tombe": "never over a trailer’s frame",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-5",
+    "id": "b5-guetteur-du-navigateur",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
+     "apps/web/src/app/phone-back-closes.spec.ts"
     ],
-    "tombe": "finds the titles of the rule itself, in the same order",
-    "dit": "le terme à deux formes pas revérifié"
+    "tombe": "in the phone app, is asked of the app alone, until nothing is open",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-6",
+    "id": "b6-clignote",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
+     "apps/web/src/app/phone-back-closes.spec.ts"
     ],
-    "tombe": "finds the titles of the rule itself, in the same order",
-    "dit": "le terme plié deux fois"
+    "tombe": "in the phone app, is asked of the app alone, until nothing is open",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-7",
+    "id": "b7-guetteur-use",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
+     "apps/web/src/app/phone-back-closes.spec.ts"
     ],
-    "tombe": "finds the titles of the rule itself, in the same order",
-    "dit": "une seule forme du titre"
+    "tombe": "closes one at a time, the topmost first",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-8",
+    "id": "b8-lecteur-parti",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts"
     ],
-    "tombe": "the three lists are folded ahead, the page idle, before a search",
-    "dit": "une des trois listes jamais pliée en avance"
+    "tombe": "locked, gives Back to the lock alone, until it opens or its player goes",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-9",
+    "id": "b9-rouvert",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts"
     ],
-    "tombe": "searches once when the catalog is already loaded",
-    "dit": "la page ne prépare jamais la recherche"
+    "tombe": "locked, gives Back to the lock alone, until it opens or its player goes",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-10",
+    "id": "b10-cadenas-muet",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts"
     ],
-    "tombe": "runs a prefilled search again once the catalog has loaded",
-    "dit": "la page prépare avant que les listes soient lues"
+    "tombe": "locked, gives Back to the lock alone, until it opens or its player goes",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-11",
+    "id": "b11-autre-adresse",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts"
     ],
-    "tombe": "readies the search of its account where the source can",
-    "dit": "le magasin prépare un autre compte"
+    "tombe": "locked, a back that lands on another address goes as before",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-12",
+    "id": "b12-bords-gardes",
     "specs": [
-     "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts"
     ],
-    "tombe": "follow gives a list what was folded of the one it replaces",
-    "dit": "une liste pliée à moitié recommence"
+    "tombe": "keeps the seek bar both its ends while the controls show",
+    "dit": ""
    },
    {
-    "id": "tel-recherche-13",
+    "id": "b13-bords-du-direct",
     "specs": [
-     "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts"
     ],
-    "tombe": "follow gives a list what was folded of the one it replaces",
-    "dit": "une liste qui attendait est oubliée"
+    "tombe": "leaves the edges to Android when there is nowhere to seek",
+    "dit": ""
+   },
+   {
+    "id": "b14-reglages",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts"
+    ],
+    "tombe": "closes the settings on Android’s Back",
+    "dit": ""
+   },
+   {
+    "id": "b15-liste-des-chaines",
+    "specs": [
+     "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts"
+    ],
+    "tombe": "in the phone app, closes on Android’s Back",
+    "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts",
-   "libs/shared/interfaces/src/lib/folded-text-filter.util.ts",
-   "libs/shared/interfaces/src/lib/search-text-fold.util.ts"
+   "apps/web/src/app/phone-back-closes.spec.ts",
+   "apps/web/src/app/phone-back-closes.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/phone-app-back.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app-back.ts",
+   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-back-hold.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts"
   ]
  }
 }

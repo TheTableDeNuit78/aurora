@@ -200,15 +200,6 @@ export function withSearch() {
                     }
                 },
 
-                /** The lists are read: the source may ready their search. */
-                prepareSearch(): void {
-                    const parent = store as ParentSearchStoreLike;
-                    const playlistId = parent.playlistId?.();
-                    if (playlistId) {
-                        dataSource.prepareSearch?.(playlistId);
-                    }
-                },
-
                 /**
                  * Empty the results and keep the term and the filters: the
                  * term became too short to search. A search still in flight

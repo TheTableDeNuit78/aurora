@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-phone-app.ts b/libs/ui/playback/src/lib/player-controls/controls-phone-app.ts
+index 7127529..51a0ba2 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-phone-app.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-phone-app.ts
+@@ -38,7 +38,7 @@ export function followPhoneApp(
+     });
+     effect((onCleanup) => {
+         const dock = controls.dock()?.nativeElement;
+-        if (!dock || !controls.controlsAreVisible() || !controls.canSeek()) {
++        if (!dock || !controls.controlsAreVisible()) {
+             return;
+         }
+         // Says its size once at the start, then as the phone turns.

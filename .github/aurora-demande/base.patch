@@ -1,667 +1,383 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
-index 6ad58cf0..05ffe721 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
-@@ -9,17 +9,18 @@ import {
-     itemCollectionKey,
-     mergeCollectionItem,
-     normalizeCollectionIdentity,
--    typedCollectionRef,
-     type CollectionKey,
- } from './pwa-collection-identity';
- import type { PwaCollectionStorage } from './pwa-collection-storage';
--import type { XtreamContentItem } from './xtream-data-source.interface';
-+import {
-+    XTREAM_CONTENT_TYPES,
-+    type XtreamContentItem,
-+} from './xtream-data-source.interface';
- import {
-     leftOutCacheKey,
-     type XtreamCachedContentItem,
- } from './pwa-cached-content';
- import { rememberColdFavoriteMetadata } from './pwa-cold-favorite';
--import { followTitles } from './pwa-title-search';
+diff --git a/apps/web/src/app/phone-back-closes.spec.ts b/apps/web/src/app/phone-back-closes.spec.ts
+index f88e1e64..2aca0f4f 100644
+--- a/apps/web/src/app/phone-back-closes.spec.ts
++++ b/apps/web/src/app/phone-back-closes.spec.ts
+@@ -64,10 +64,7 @@ async function back(): Promise<'closes' | 'leaves the page'> {
+ }
  
- /** Catalog-only lookup keeps the original type order and prefers fully confirmed duplicates. */
- export function findPwaCachedContent(
-@@ -90,54 +91,38 @@ export function normalizePwaCatalogContent(
+ describe('Android’s back on a phone (3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8)', () => {
+-    const scope = globalThis as {
+-        CloseWatcher?: unknown;
+-        AuroraPhone?: unknown;
+-    };
++    const scope = globalThis as { CloseWatcher?: unknown };
+     let page: ComponentFixture<PageComponent>;
+ 
+     const start = async (): Promise<void> => {
+@@ -110,7 +107,6 @@ describe('Android’s back on a phone (3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8)'
+     afterEach(() => {
+         TestBed.inject(MatDialog).closeAll();
+         delete scope.CloseWatcher;
+-        delete scope.AuroraPhone;
+     });
+ 
+     it('closes the sheet, then is the page’s again', async () => {
+@@ -197,39 +193,6 @@ describe('Android’s back on a phone (3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8)'
+         expect(await back()).toBe('leaves the page');
+     });
+ 
+-    it('in the phone app, is asked of the app alone, until nothing is open', async () => {
+-        const tell = jest.fn();
+-        scope.AuroraPhone = { tell };
+-        /** The app's own back (`phone.js`); true: the page took it. */
+-        const appBack = async () => {
+-            const free = window.dispatchEvent(
+-                new CustomEvent('aurora:app', {
+-                    cancelable: true,
+-                    detail: { order: 'takeBack', args: [] },
+-                })
+-            );
+-            await wait(LEAVES);
+-            return !free;
+-        };
+-        await start();
+-        expect(tell).not.toHaveBeenCalled();
+-
+-        const under = await openSheet();
+-        await openSheet();
+-        expect(waiting()).toBe(0);
+-        expect(tell.mock.calls).toEqual([['takesBack', true]]);
+-
+-        // One closes, one stays: Android is not told « nothing » in between.
+-        expect(await appBack()).toBe(true);
+-        expect(TestBed.inject(MatDialog).openDialogs).toEqual([under]);
+-        expect(tell).toHaveBeenCalledTimes(1);
+-
+-        expect(await appBack()).toBe(true);
+-        expect(TestBed.inject(MatDialog).openDialogs).toEqual([]);
+-        expect(tell.mock.calls.slice(1)).toEqual([['takesBack', false]]);
+-        expect(await appBack()).toBe(false);
+-    });
+-
+     it('does as before in a browser without CloseWatcher', async () => {
+         delete scope.CloseWatcher;
+         await start();
+diff --git a/apps/web/src/app/phone-back-closes.ts b/apps/web/src/app/phone-back-closes.ts
+index 16878a8c..d72bd07d 100644
+--- a/apps/web/src/app/phone-back-closes.ts
++++ b/apps/web/src/app/phone-back-closes.ts
+@@ -1,6 +1,5 @@
+ import { OverlayKeyboardDispatcher } from '@angular/cdk/overlay';
+ import { DestroyRef, effect, inject } from '@angular/core';
+-import { phoneApp, takePhoneBack } from '@iptvnator/shared/interfaces';
+ import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+ import { EscapePastTooltipsDispatcher } from './escape-past-tooltips';
+ 
+@@ -26,37 +25,38 @@ interface CloseRequestWatcher {
+  * browser always grants the first, and a dialog that refuses to close (it is
+  * saving) gets a new one, so back still does not leave the page under it.
+  *
+- * Without `CloseWatcher` (Chrome before 126), back does as before. In the
+- * phone app no watcher ever hears of it: the app asks the page itself
+- * (`takePhoneBack`). Call from an injection context; a phone alone does
+- * (`PhoneTurnBackComponent`).
++ * Without `CloseWatcher` (Chrome before 126), back does as before. Call from
++ * an injection context; a phone alone does (`PhoneTurnBackComponent`).
+  */
+ export function startPhoneBackCloses(): void {
+-    const askBack = backAsker();
++    const Watcher = (
++        globalThis as { CloseWatcher?: new () => CloseRequestWatcher }
++    ).CloseWatcher;
+     const overlays = inject(OverlayKeyboardDispatcher);
+-    if (!askBack || !(overlays instanceof EscapePastTooltipsDispatcher)) {
++    if (!Watcher || !(overlays instanceof EscapePastTooltipsDispatcher)) {
+         return;
+     }
+     const drawer = inject(WorkspaceShellContextDrawerService);
+-    let stop: (() => void) | null = null;
++    let watcher: CloseRequestWatcher | null = null;
+     let due = false;
+ 
+-    const close = (): void => {
+-        if (overlays.closesOnEscape()) {
+-            document.body.dispatchEvent(escapeKey());
+-        } else {
+-            drawer.close();
+-        }
+-        // What stays open asks for the next back.
+-        followSoon();
+-    };
+     const follow = (): void => {
+         due = false;
+-        if (drawer.isOpen() || overlays.closesOnEscape()) {
+-            stop ??= askBack(close, () => (stop = null));
+-        } else {
+-            stop?.();
+-            stop = null;
++        const open = drawer.isOpen() || overlays.closesOnEscape();
++        if (!open) {
++            watcher?.destroy();
++            watcher = null;
++        } else if (!watcher) {
++            watcher = new Watcher();
++            watcher.onclose = () => {
++                watcher = null;
++                if (overlays.closesOnEscape()) {
++                    document.body.dispatchEvent(escapeKey());
++                } else {
++                    drawer.close();
++                }
++                followSoon();
++            };
+         }
+     };
+     // Once the overlay that comes has its listeners, or the one that goes left.
+@@ -74,37 +74,11 @@ export function startPhoneBackCloses(): void {
+     });
+     inject(DestroyRef).onDestroy(() => {
+         overlays.changed = null;
+-        stop?.();
+-        stop = null;
++        watcher?.destroy();
++        watcher = null;
      });
  }
  
 -/**
-- * Cache enrichment loads alongside detail metadata and explicit Favorite writes.
-- * Only the lists of the title's type are read, and a list none of whose rows
-- * changes stays the same array: what is kept by list (its folded titles, its
-- * index of the favorites) stays with it. A row is never changed in place, the
-- * store holds the same list.
+- * How this phone hands its back over, until the returned stop; null: never.
+- * The app does at each back, a watcher only once: `spent` says it is over.
 - */
-+/** Cache enrichment loads alongside detail metadata and explicit Favorite writes. */
- export function enrichPwaCatalogCache(
-     cache: Map<string, XtreamCachedContentItem[]>,
-     playlistId: string,
-     key: CollectionKey,
-     patch: ContentMetadataPatch
- ): void {
--    const target = typedCollectionRef(key);
--    if (!target) return;
--    const { id, type } = target;
--    for (const cacheKey of [
--        `${playlistId}-${type}-content`,
--        leftOutCacheKey(playlistId, type),
--    ]) {
--        const content = cache.get(cacheKey);
--        if (!content) continue;
--        let enriched: XtreamCachedContentItem[] | undefined;
--        for (let row = 0; row < content.length; row += 1) {
--            if (cachedContentIdentity(content[row], type) !== id) continue;
--            const current = content[row] as XtreamContentItem;
--            const next = enrichPwaCatalogMetadata(current, patch);
--            if (sameMetadata(current, next)) continue;
--            enriched ??= [...content];
--            enriched[row] = next;
-+    for (const type of XTREAM_CONTENT_TYPES) {
-+        for (const cacheKey of [
-+            `${playlistId}-${type}-content`,
-+            leftOutCacheKey(playlistId, type),
-+        ]) {
-+            const content = cache.get(cacheKey);
-+            if (!content) continue;
-+            cache.set(
-+                cacheKey,
-+                content.map((item) =>
-+                    collectionKey({
-+                        id: cachedContentIdentity(item, type),
-+                        type,
-+                    }) === key
-+                        ? enrichPwaCatalogMetadata(
-+                              item as XtreamContentItem,
-+                              patch
-+                          )
-+                        : item
-+                )
-+            );
-         }
--        if (!enriched) continue;
--        cache.set(cacheKey, enriched);
--        // The enrichment writes no name: the titles folded once still serve.
--        followTitles(content, enriched);
-     }
- }
- 
--/** The four fields `enrichPwaCatalogMetadata` fills, unchanged. */
--const sameMetadata = (
--    current: XtreamContentItem,
--    next: XtreamContentItem
--): boolean =>
--    current.tmdb_id === next.tmdb_id &&
--    current.release_year === next.release_year &&
--    current.original_title === next.original_title &&
--    current.backdrop_url === next.backdrop_url;
--
- /** Detail-only module: catalog evidence and each saved identity retain separate ownership. */
- export function enrichPwaContentMetadata(
-     storage: PwaCollectionStorage,
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
-index 7313cc70..0d6cc8e2 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
-@@ -323,126 +323,6 @@ describe('PwaXtreamDataSource', () => {
-         expect(await names('   ')).toEqual([]);
-     });
- 
--    // 5-TEL-RECHERCHE-REPLIE-TOUT-F8 — every title was folded again at every
--    // search. The lock of the cause: a title is read once for as long as its
--    // list is kept, a sheet opened in between included.
--    describe('each title folded once', () => {
--        let cache: Map<string, XtreamContentItem[]>;
--        let reads: number;
--
--        /** Each read of a listed title, counted from here on. */
--        const countReads = (type: string) => {
--            for (const row of cache.get(`p-${type}-content`) ?? []) {
--                const name = row.name;
--                Object.defineProperty(row, 'name', {
--                    configurable: true,
--                    enumerable: true,
--                    get: () => {
--                        reads += 1;
--                        return name;
--                    },
--                });
--            }
--        };
--
--        beforeEach(async () => {
--            reads = 0;
--            cache = (dataSource as unknown as { contentCache: typeof cache })
--                .contentCache;
--            apiService.getStreams.mockImplementation(
--                async (_credentials: XtreamCredentials, type: string) =>
--                    [1, 2, 3].map((id) => ({
--                        ...(type === 'series'
--                            ? { series_id: id }
--                            : { stream_id: id }),
--                        name: `Été ${type} ${id}`,
--                    }))
--            );
--            for (const type of ['live', 'movie', 'series'] as const) {
--                await dataSource.getContent('p', credentials, type);
--                countReads(type);
--            }
--        });
--
--        afterEach(() => {
--            delete (globalThis as { requestIdleCallback?: unknown })
--                .requestIdleCallback;
--        });
--
--        it('a second search reads no title again', async () => {
--            expect(
--                await dataSource.searchContent('p', 'ete movie', ['movie'])
--            ).toHaveLength(3);
--            expect(reads).toBe(3);
--            const found = await dataSource.searchContent('p', 'movie 2', [
--                'movie',
--            ]);
--            expect(reads).toBe(3);
--            expect(found).toHaveLength(1);
--            expect(found[0]).toBe(cache.get('p-movie-content')?.[1]);
--        });
--
--        it('nor does a search after a sheet told more about a title', async () => {
--            await dataSource.searchContent('p', 'ete', ['movie', 'series']);
--            const movies = cache.get('p-movie-content');
--            const series = cache.get('p-series-content');
--            const patch = { tmdbId: 100, backdropUrl: 'https://e.com/b.png' };
--            await dataSource.setContentMetadataIfMissing(
--                { id: 2, type: 'movie' },
--                'p',
--                patch
--            );
--
--            // The store holds the old list: it is replaced, never changed.
--            const enriched = cache.get('p-movie-content');
--            expect(enriched).not.toBe(movies);
--            expect(movies?.[1].tmdb_id).toBeUndefined();
--            expect(enriched?.[1].tmdb_id).toBe(100);
--            expect(cache.get('p-series-content')).toBe(series);
--
--            reads = 0;
--            const [found] = await dataSource.searchContent('p', 'movie 2', [
--                'movie',
--            ]);
--            expect(found).toBe(enriched?.[1]);
--            expect(reads).toBe(0);
--
--            // The same sheet again tells nothing new: the list stays.
--            await dataSource.setContentMetadataIfMissing(
--                { id: 2, type: 'movie' },
--                'p',
--                patch
--            );
--            expect(cache.get('p-movie-content')).toBe(enriched);
--        });
--
--        it('the three lists are folded ahead, the page idle, before a search', async () => {
--            const idle: ((deadline: unknown) => void)[] = [];
--            Object.assign(globalThis, {
--                requestIdleCallback: (run: (typeof idle)[0]) => idle.push(run),
--            });
--            dataSource.prepareSearch('p');
--            await new Promise((done) => setTimeout(done));
--            expect(idle).toHaveLength(1);
--            expect(reads).toBe(0);
--            idle[0]({ timeRemaining: () => 50 });
--            expect(reads).toBe(9);
--
--            reads = 0;
--            const found = await dataSource.searchContent('p', 'ete', [
--                'live',
--                'movie',
--                'series',
--            ]);
--            expect(reads).toBe(0);
--            expect(found.map(({ type }) => type)).toEqual([
--                ...Array(3).fill('live'),
--                ...Array(3).fill('movie'),
--                ...Array(3).fill('series'),
--            ]);
--        });
--    });
--
-     it('reports remote loading phases for API fetches but stays silent on cache hits', async () => {
-         apiService.getStreams.mockResolvedValue([
-             { stream_id: 1, name: 'News' },
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index 35c02c2e..aa88c341 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -11,6 +11,7 @@ import {
-     type AuroraCatalogType,
-     type AuroraRecentLists,
-     type CatalogTitleMatch,
-+    createSearchTitleMatcher,
-     ContentMetadataPatch,
-     Playlist,
-     PlaybackPositionData,
-@@ -674,30 +675,26 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-         excludeHidden?: boolean
-     ): Promise<XtreamContentItem[]> {
-         void excludeHidden;
--        const { searchTitles } = await import('./pwa-title-search');
--        const found = types.map((type) =>
--            searchTitles(
--                this.contentCache.get(`${playlistId}-${type}-content`) ?? [],
--                searchTerm
--            )
--        );
--        return new Array<XtreamCachedContentItem>().concat(
--            ...found
--        ) as XtreamContentItem[];
+-function backAsker():
+-    | ((close: () => void, spent: () => void) => () => void)
+-    | null {
+-    if (phoneApp()) {
+-        return takePhoneBack;
 -    }
--
--    /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */
--    prepareSearch(playlistId: string): void {
--        void import('./pwa-title-search').then(
--            ({ prepareTitles }) =>
--                XTREAM_CONTENT_TYPES.forEach((type) =>
--                    prepareTitles(
--                        this.contentCache.get(`${playlistId}-${type}-content`)
--                    )
--                ),
--            // The search asks for the module again, and tells its failure.
--            () => undefined
--        );
-+        const results: XtreamCachedContentItem[] = [];
-+        // 3R-RECHERCHE-SANS-ACCENTS-F5: without its accents, its apostrophe
-+        // or its hyphen, a title is found as on the PC (the fold it used,
-+        // now `foldSearchCase`, kept them: « amelie » never met « Amélie »).
-+        const matches = createSearchTitleMatcher(searchTerm);
-+
-+        for (const type of types) {
-+            const cacheKey = `${playlistId}-${type}-content`;
-+            const content = this.contentCache.get(cacheKey) || [];
-+
-+            const filtered = content.filter((item) => {
-+                const title =
-+                    item.name || item.title || item.stream_display_name || '';
-+                return matches(title);
-+            });
-+
-+            results.push(...filtered);
-+        }
-+
-+        return results as XtreamContentItem[];
-     }
- 
-     // =========================================================================
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-index 48207a08..66ec33a7 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-@@ -374,12 +374,6 @@ export interface IXtreamDataSource {
-         excludeHidden?: boolean
-     ): Promise<XtreamContentItem[]>;
- 
--    /**
--     * The search page is open on lists already read: the phone folds their
--     * titles ahead. Absent on the PC, whose database has its own index.
--     */
--    prepareSearch?(playlistId: string): void;
--
-     // =========================================================================
-     // Favorites Operations
-     // =========================================================================
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
-index 1e7056ac..5ed33c47 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
-@@ -273,18 +273,6 @@ describe('withSearch results and errors', () => {
-         }
-     );
- 
--    // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the phone folds its titles ahead; the
--    // PC's source has nothing to ready (its database has its index).
--    it('readies the search of its account where the source can', () => {
--        expect(() => store.prepareSearch()).not.toThrow();
--
--        const prepareSearch = jest.fn();
--        Object.assign(TestBed.inject(XTREAM_DATA_SOURCE), { prepareSearch });
--        store.prepareSearch();
--        expect(prepareSearch.mock.calls).toEqual([['playlist-1']]);
--        expect(searchContent).not.toHaveBeenCalled();
--    });
--
-     it('clears a previous error when the query is cleared', async () => {
-         searchContent.mockRejectedValueOnce(new Error('offline'));
-         await store.searchContent('news', ['live']);
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
-index f667857a..450aac33 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
-@@ -200,15 +200,6 @@ export function withSearch() {
-                     }
-                 },
- 
--                /** The lists are read: the source may ready their search. */
--                prepareSearch(): void {
--                    const parent = store as ParentSearchStoreLike;
--                    const playlistId = parent.playlistId?.();
--                    if (playlistId) {
--                        dataSource.prepareSearch?.(playlistId);
--                    }
--                },
--
-                 /**
-                  * Empty the results and keep the term and the filters: the
-                  * term became too short to search. A search still in flight
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
-index 133bd269..408074a4 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
-@@ -234,7 +234,6 @@ class MockXtreamStore {
-     clearSearchResults = jest.fn();
-     forgetSearchAnswer = jest.fn();
-     searchContent = jest.fn();
--    prepareSearch = jest.fn();
-     setSelectedContentType = jest.fn();
- }
- 
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-index 9e023cbd..c362c7fb 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-@@ -56,7 +56,6 @@ class MockXtreamStore {
-     clearSearchResults = jest.fn(() => this.searchResultsTerm.set(''));
-     forgetSearchAnswer = jest.fn();
-     searchContent = jest.fn();
--    prepareSearch = jest.fn();
-     setSelectedContentType = jest.fn();
- }
- 
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
-index 66df0eeb..be26e8e0 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
-@@ -86,7 +86,6 @@ class MockXtreamStore {
-         this.searchResultsTerm.set(null);
-     });
-     searchContent = jest.fn();
--    prepareSearch = jest.fn();
-     setSelectedContentType = jest.fn();
- }
- 
-@@ -585,8 +584,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
-         );
-         TestBed.flushEffects();
-         expect(searchedTerms(store)).toEqual(['matrix']);
--        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: nothing to ready before the lists.
--        expect(store.prepareSearch).not.toHaveBeenCalled();
- 
-         // Nothing found yet, and nothing said of it: the page waits, never
-         // « Aucun résultat » for a title about to come.
-@@ -604,7 +601,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
- 
-         expect(searchedTerms(store)).toEqual(['matrix', 'matrix']);
-         expect(component.isWaitShown()).toBe(true);
--        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
-     });
- 
-     it('searches once when a new term and the loaded catalog arrive together', () => {
-@@ -627,7 +623,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
-         TestBed.flushEffects();
- 
-         expect(searchedTerms(store)).toEqual(['matrix']);
--        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
-     });
- });
- 
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
-index fdaab051..3c347f96 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
-@@ -524,14 +524,6 @@ export class SearchResultsComponent implements AfterViewInit {
-             untracked(() => this.layout()?.restoreResultsScrollTop(0));
-         });
- 
--        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the lists are read, so their
--        // titles get ready while the page is idle, before the first letter.
--        effect(() => {
--            if (this.isCatalogReady()) {
--                untracked(() => this.xtreamStore.prepareSearch());
--            }
--        });
--
-         // "Show French content only" changed: the results on screen were
-         // read under the other value, so the same search runs again (Hugo,
-         // 17 Nov 2026 at 20:30: « totu les trucs etrangers se cache direct » ;
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts
-index 3f2162fa..555ad75f 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts
-@@ -59,7 +59,6 @@ class MockXtreamStore {
-     clearSearchResults = jest.fn();
-     forgetSearchAnswer = jest.fn();
-     searchContent = jest.fn();
--    prepareSearch = jest.fn();
-     setSelectedContentType = jest.fn();
- }
- 
-diff --git a/libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts b/libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts
-index 7021762d..8b486352 100644
---- a/libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts
-+++ b/libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts
-@@ -179,64 +179,4 @@ describe('createFoldedTextFilter', () => {
-         expect(filter(first, 'a 2')).toEqual(['A 2']);
-         expect(textOf).toHaveBeenCalledTimes(4 + 5 + 3);
-     });
--
--    // 5-TEL-RECHERCHE-REPLIE-TOUT-F8 — the phone's search: its own fold, its
--    // terms folded already, its three lists folded ahead.
--    it('folds the rows and the term as told, and keeps as many lists waiting', () => {
--        const { run } = fakeIdle();
--        const textOf = jest.fn((title: string) => title);
--        const filter = createFoldedTextFilter<string>(textOf, {
--            fold: (text) => `<${text}>`,
--            foldTerm: (term) => term,
--            waiting: 3,
--        });
--        const lists = [['a', 'b'], ['c'], ['d']];
--        lists.forEach((list) => filter.prepare(list));
--        run(1000);
--        expect(textOf).toHaveBeenCalledTimes(4);
--
--        expect(filter(lists[0], '<b')).toEqual(['b']);
--        expect(filter(lists[0], 'A')).toEqual([]);
--        expect(textOf).toHaveBeenCalledTimes(4);
--
--        // Without a fold of its own, a term is folded as the rows.
--        const both = createFoldedTextFilter<string>((title) => title, {
--            fold: (text) => text.replace('x', 'y'),
--        });
--        expect(both(['axe', 'bol'], 'ax')).toEqual(['axe']);
--    });
--
--    // A row replaced by the same title with more told about it: the list is
--    // another array, its titles are not another text.
--    it('follow gives a list what was folded of the one it replaces', () => {
--        const { idle, run } = fakeIdle();
--        const textOf = jest.fn(({ title }: { title: string }) => title);
--        const filter = createFoldedTextFilter<{ title: string }>(textOf);
--        const list = rows(1200, (row) => `Film ${row}`).map((title) => ({
--            title,
--        }));
--
--        // Not begun: the waiting list gives its place.
--        filter.prepare(list);
--        const second = [...list];
--        filter.follow(list, second);
--        run(0);
--        expect(textOf).toHaveBeenCalledTimes(512);
--
--        // Begun: the other goes on from there.
--        const third = [...second];
--        filter.follow(second, third);
--        run(1000);
--        expect(textOf).toHaveBeenCalledTimes(1200);
--        expect(idle).toHaveLength(0);
--
--        // Done: a letter reads no row again, and finds the new list's rows.
--        const last = [...third];
--        last[1199] = { title: 'Film 1199' };
--        filter.follow(third, last);
--        const found = filter(last, 'film 1199');
--        expect(found).toHaveLength(1);
--        expect(found[0]).toBe(last[1199]);
--        expect(textOf).toHaveBeenCalledTimes(1200);
--    });
- });
-diff --git a/libs/shared/interfaces/src/lib/folded-text-filter.util.ts b/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
-index db75bc9b..20d696e5 100644
---- a/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
-+++ b/libs/shared/interfaces/src/lib/folded-text-filter.util.ts
-@@ -41,19 +41,16 @@ const startBuild = (count: number): FoldedTextBuild => ({
- });
- 
- /** The text a row or a term is searched by; a U+0000 in it is dropped. */
--const foldedWithoutSeparator = (
--    value: string,
--    fold: (text: string) => string = foldSearchText
--): string => {
--    const folded = fold(value);
-+const foldedWithoutSeparator = (value: string): string => {
-+    const folded = foldSearchText(value);
-     return folded.indexOf(ROW_SEPARATOR) < 0
-         ? folded
-         : folded.split(ROW_SEPARATOR).join('');
- };
- 
- /**
-- * Lays the build's rows, given folded, by slices of `ROWS_PER_SLICE` while
-- * `goOn()` says so (asked after each slice); true once every row is laid.
-+ * Folds the build's rows by slices of `ROWS_PER_SLICE` while `goOn()` says
-+ * so (asked after each slice); true once every row is folded.
-  */
- function foldRows(
-     build: FoldedTextBuild,
-@@ -63,7 +60,7 @@ function foldRows(
-     while (build.next < texts.length) {
-         const end = Math.min(texts.length, build.next + ROWS_PER_SLICE);
-         for (let row = build.next; row < end; row += 1) {
--            const text = texts.text(row);
-+            const text = foldedWithoutSeparator(texts.text(row));
-             build.folded[row] = text;
-             build.starts[row] = build.at;
-             build.at += text.length + 1;
-@@ -88,10 +85,7 @@ export function buildFoldedTextIndex(
-     const build = startBuild(texts.length);
-     foldRows(
-         build,
--        {
--            length: texts.length,
--            text: (row) => foldedWithoutSeparator(texts[row]),
--        },
-+        { length: texts.length, text: (row) => texts[row] },
-         () => true
-     );
-     return finishBuild(build);
-@@ -153,16 +147,6 @@ export type FoldedTextSource<T> = readonly T[] | (() => readonly T[]);
- /** Lists waiting to be folded ahead, at most; an older one is dropped. */
- const MAX_WAITING_LISTS = 2;
- 
--/** What a filter may do its own way (`createFoldedTextFilter`). */
--export interface FoldedTextFilterOptions {
--    /** How a row's text is folded: `foldSearchText` by default. */
--    readonly fold?: (text: string) => string;
--    /** How a term is folded: as the rows by default. */
--    readonly foldTerm?: (term: string) => string;
--    /** Lists kept waiting: `MAX_WAITING_LISTS` by default. */
--    readonly waiting?: number;
+-    const Watcher = (
+-        globalThis as { CloseWatcher?: new () => CloseRequestWatcher }
+-    ).CloseWatcher;
+-    if (!Watcher) {
+-        return null;
+-    }
+-    return (close, spent) => {
+-        const watcher = new Watcher();
+-        watcher.onclose = () => {
+-            spent();
+-            close();
+-        };
+-        return () => watcher.destroy();
+-    };
 -}
 -
- /** A filter of lists by a typed term (`createFoldedTextFilter`). */
- export interface FoldedTextFilter<T> {
-     (items: readonly T[], term: string): readonly T[];
-@@ -174,11 +158,6 @@ export interface FoldedTextFilter<T> {
-      * already, is left as it is.
-      */
-     prepare(source: FoldedTextSource<T>): void;
--    /**
--     * `to` takes the place of `from` with the same texts, row for row: what
--     * was folded of the one, all of it or a part, serves the other.
--     */
--    follow(from: readonly T[], to: readonly T[]): void;
- }
- 
  /**
-@@ -191,18 +170,13 @@ export interface FoldedTextFilter<T> {
-  * same array).
-  */
- export function createFoldedTextFilter<T>(
--    textOf: (item: T) => string,
--    {
--        fold = foldSearchText,
--        foldTerm = fold,
--        waiting: maxWaiting = MAX_WAITING_LISTS,
--    }: FoldedTextFilterOptions = {}
-+    textOf: (item: T) => string
- ): FoldedTextFilter<T> {
-     const indexes = new WeakMap<readonly T[], FoldedTextIndex>();
-     const builds = new WeakMap<readonly T[], FoldedTextBuild>();
-     const textsOf = (items: readonly T[]) => ({
-         length: items.length,
--        text: (row: number) => foldedWithoutSeparator(textOf(items[row]), fold),
-+        text: (row: number) => textOf(items[row]),
+  * For the overlays alone, which listen on the body: it does not bubble. The
+  * page under a dialog that stays open (it is saving) has an Escape of its
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index adccf1a8..50439523 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -138,7 +138,6 @@ export * from './lib/aurora-recent';
+ export * from './lib/shared-app-settings';
+ export * from './lib/aurora-tv';
+ export * from './lib/phone-app';
+-export * from './lib/phone-app-back';
+ 
+ export { sourceIdentity } from './lib/playlist-source-identity.util';
+ 
+diff --git a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts
+index aea97c2f..03dc5450 100644
+--- a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts
+@@ -645,31 +645,6 @@ describe('FullscreenChannelPanelComponent', () => {
+         expect(isOpen()).toBe(true);
      });
-     const waiting: FoldedTextSource<T>[] = [];
-     let scheduled = false;
-@@ -261,7 +235,7 @@ export function createFoldedTextFilter<T>(
-     };
  
-     const filter = ((items: readonly T[], term: string): readonly T[] => {
--        const folded = foldedWithoutSeparator(term.trim(), foldTerm);
-+        const folded = foldedWithoutSeparator(term.trim());
-         if (!folded || items.length === 0) {
-             return items;
-         }
-@@ -280,26 +254,11 @@ export function createFoldedTextFilter<T>(
-         }
-         if (!waiting.includes(source)) {
-             waiting.push(source);
--            if (waiting.length > maxWaiting) {
-+            if (waiting.length > MAX_WAITING_LISTS) {
-                 waiting.shift();
+-    it('in the phone app, closes on Android’s Back, the full screen kept', () => {
+-        const page = globalThis as { AuroraPhone?: unknown };
+-        page.AuroraPhone = { tell: jest.fn() };
+-        /** True: the page took it; `phone.js` leaves the full screen otherwise. */
+-        const back = () => {
+-            const free = window.dispatchEvent(
+-                new CustomEvent('aurora:app', {
+-                    cancelable: true,
+-                    detail: { order: 'takeBack', args: [] },
+-                })
+-            );
+-            fixture.detectChanges();
+-            return !free;
+-        };
+-        setFullscreen(stage);
+-        expect(back()).toBe(false);
+-
+-        openByHover();
+-        expect(isOpen()).toBe(true);
+-        expect(back()).toBe(true);
+-        expect(isOpen()).toBe(false);
+-        expect(back()).toBe(false);
+-        delete page.AuroraPhone;
+-    });
+-
+     it('stays closed after Escape until the resting mouse actually moves', () => {
+         setFullscreen(stage);
+         openByHover();
+diff --git a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
+index 37a51b36..b9f2c933 100644
+--- a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
++++ b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
+@@ -18,7 +18,6 @@ import { MatButtonModule } from '@angular/material/button';
+ import { MatIconModule } from '@angular/material/icon';
+ import { MatTooltipModule } from '@angular/material/tooltip';
+ import { onEscapeUnderTooltip } from '@iptvnator/services';
+-import { takePhoneBack } from '@iptvnator/shared/interfaces';
+ import { TranslatePipe } from '@ngx-translate/core';
+ import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
+ import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
+@@ -175,12 +174,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
              }
+             untracked(() => this.resetSession());
+         });
+-        // The phone app's Back closes the panel, not the full screen.
+-        effect((onCleanup) => {
+-            if (this.active() && this.state.open()) {
+-                onCleanup(takePhoneBack(() => this.state.hide()));
+-            }
+-        });
+         // The edge hint follows pointer activity over the stage, the element
+         // that owns fullscreen: any mouse movement over the video reveals it.
+         effect((onCleanup) => {
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+index af793e36..260977b5 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+@@ -46,7 +46,6 @@ import { ControlsMediaKeys, mediaKeysOf } from './controls-media-keys';
+ import { pictureFormatOf } from './controls-picture-format';
+ import { PLAYER_CHANNEL_ZAP } from './player-channel-zap';
+ import { tellSoundsHeard } from './controls-sounds-heard';
+-import { followPhoneApp } from './controls-phone-app';
+ import { ControlsTitleMemory } from './controls-title-memory';
+ import { ControlsTopChrome } from './controls-top-chrome';
+ import type {
+@@ -322,7 +321,6 @@ export class PlayerControlsComponent implements OnDestroy {
+         hideCursorOnSurface(this);
+         liftCaptionsAboveDock(this);
+         tellSoundsHeard(this.controller);
+-        followPhoneApp(this, () => this.closePopovers());
+         effect(() => {
+             const state = this.state();
+             const showControls = this.showControls();
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts
+index 010616fc..45f845e2 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts
+@@ -67,40 +67,6 @@ describe('MiniPlayerService in the phone app', () => {
+         ]);
+     });
+ 
+-    // C417: the lock holds Back whole. The app asks before the gesture, so
+-    // the history does not move, where a browser has to put the entry back.
+-    it('locked, gives Back to the lock alone, until it opens or its player goes', () => {
+-        /** Android's Back (`phone.js`); true: the page took it. */
+-        const back = () =>
+-            !window.dispatchEvent(
+-                new CustomEvent('aurora:app', {
+-                    cancelable: true,
+-                    detail: { order: 'takeBack', args: [] },
+-                })
+-            );
+-        const mini = start();
+-        const big = player();
+-        mini.open(big);
+-        const { length, state } = history;
+-        const blocked = jest.fn();
+-        mini.holdBack(big, blocked);
+-
+-        expect(back()).toBe(true);
+-        expect(back()).toBe(true);
+-        expect(blocked).toHaveBeenCalledTimes(2);
+-        expect(mini.state()).toBe('full');
+-        expect(history.length).toBe(length);
+-        expect(history.state).toEqual(state);
+-
+-        mini.holdBack(big, null);
+-        expect(back()).toBe(false);
+-
+-        mini.holdBack(big, blocked);
+-        mini.release(big);
+-        expect(back()).toBe(false);
+-        expect(blocked).toHaveBeenCalledTimes(2);
+-    });
+-
+     it('says nothing when a player takes the place of another', () => {
+         const mini = start();
+         mini.open(player());
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+index becd2b29..cf1ebf99 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
+@@ -9,7 +9,6 @@ import {
+ import { NavigationEnd, RouteReuseStrategy, Router } from '@angular/router';
+ import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
+ import type { Subscription } from 'rxjs';
+-import { MiniPlayerBackHold } from './mini-player-back-hold';
+ import {
+     MiniPlayerBox,
+     clampMiniBox,
+@@ -131,7 +130,11 @@ export class MiniPlayerService {
+     /** Set by `leaveInPlace`: the page on screen shows its sheet again. */
+     private sheetBack: (() => boolean) | null = null;
+     /** The full player's lock: back stays on it (`holdBack`). */
+-    private readonly backHold = new MiniPlayerBackHold();
++    private backHold: {
++        client: MiniPlayerClient;
++        url: string;
++        blocked: () => void;
++    } | null = null;
+ 
+     readonly state = this.stateSignal.asReadonly();
+     readonly client = this.clientSignal.asReadonly();
+@@ -259,7 +262,7 @@ export class MiniPlayerService {
+             return;
          }
-         scheduleFolding();
-     };
--    filter.follow = (from, to) => {
--        const index = indexes.get(from);
--        const build = builds.get(from);
--        if (index) {
--            indexes.set(to, index);
--        } else if (build) {
--            // Moved, not shared: one list goes on filling it.
--            builds.set(to, build);
--            builds.delete(from);
+         const wasFull = this.stateSignal() === 'full';
+-        this.backHold.drop();
++        this.backHold = null;
+         this.sheetBack = null;
+         const parked = this.parkedRelease;
+         this.parkedRelease = null;
+@@ -400,10 +403,10 @@ export class MiniPlayerService {
+      */
+     holdBack(client: MiniPlayerClient, blocked: (() => void) | null): void {
+         const href = this.document.defaultView?.location.href;
+-        this.backHold.drop();
+-        if (blocked && href && this.clientSignal() === client) {
+-            this.backHold.set(client, href, blocked);
 -        }
--        const place = waiting.indexOf(from);
--        if (place >= 0) {
--            waiting[place] = to;
--        }
--    };
-     return filter;
- }
-diff --git a/libs/shared/interfaces/src/lib/search-text-fold.util.ts b/libs/shared/interfaces/src/lib/search-text-fold.util.ts
-index f60e29e2..14acd633 100644
---- a/libs/shared/interfaces/src/lib/search-text-fold.util.ts
-+++ b/libs/shared/interfaces/src/lib/search-text-fold.util.ts
-@@ -47,7 +47,7 @@ export function foldSearchCase(value: string): string {
-  */
- const SEARCH_JOINERS_REGEXP = /['’‘ʼ`´\-‐‑]/g;
- /** A title that needs more than `toLowerCase()`: marks, joiners, spaces. */
--export const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`-]| {2}/;
-+const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`-]| {2}/;
- /**
-  * « œ » and « æ », letters of their own to Unicode, two to whoever types
-  * them; the Greek final « ς », which `toLowerCase()` writes for a « Σ » that
++        this.backHold =
++            blocked && href && this.clientSignal() === client
++                ? { client, url: href, blocked }
++                : null;
+     }
+ 
+     /** The route reuse strategy keeps the sheet aside (or lets it go). */
+@@ -515,13 +518,14 @@ export class MiniPlayerService {
+             return;
+         }
+         if (this.stateSignal() === 'full' && !isFullEntry(event.state)) {
+-            const blocked = this.backHold.at(
+-                this.clientSignal(),
+-                this.document.defaultView?.location.href
+-            );
+-            if (blocked) {
++            const hold = this.backHold;
++            if (
++                hold &&
++                hold.client === this.clientSignal() &&
++                hold.url === this.document.defaultView?.location.href
++            ) {
+                 this.pushFullEntry();
+-                blocked();
++                hold.blocked();
+                 return;
+             }
+             this.shrink(true);

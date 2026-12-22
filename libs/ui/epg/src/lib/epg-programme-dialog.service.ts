@@ -16,8 +16,6 @@ export const EPG_PROGRAMME_DIALOG_CONFIG = {
     maxWidth: 'calc(100vw - 32px)',
     maxHeight: 'calc(100dvh - 32px)',
     panelClass: 'epg-programme-dialog-panel',
-    // `DIALOG_CLOSES_AT_ONCE` (ui/components, which uses this library).
-    exitAnimationDuration: '0ms',
 } as const satisfies MatDialogConfig;
 const OWNED_PANEL = 'epg-owned-programme-dialog';
 

@@ -18,8 +18,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { onEscapeUnderTooltip } from '@iptvnator/services';
+import { takePhoneBack } from '@iptvnator/shared/interfaces';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import { FullscreenChannelPanelState } from './fullscreen-channel-panel-state';
 import {
@@ -78,7 +78,6 @@ function targetsEditable(event: KeyboardEvent): boolean {
         MatIconModule,
         MatTooltipModule,
         NgTemplateOutlet,
-        OnTouchPipe,
         TranslatePipe,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -153,9 +152,6 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
      */
     private hotZonePressBeganOpen = false;
 
-    /** The press of `C` that opened the panel, until the next one. */
-    private openedByLastPress = false;
-
     private readonly onDocumentKeydown = (event: KeyboardEvent) =>
         this.handleKeydown(event);
     private stopEscapeUnderTooltip: (() => void) | null = null;
@@ -178,6 +174,12 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
                 return;
             }
             untracked(() => this.resetSession());
+        });
+        // The phone app's Back closes the panel, not the full screen.
+        effect((onCleanup) => {
+            if (this.active() && this.state.open()) {
+                onCleanup(takePhoneBack(() => this.state.hide()));
+            }
         });
         // The edge hint follows pointer activity over the stage, the element
         // that owns fullscreen: any mouse movement over the video reveals it.
@@ -379,26 +381,16 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
         ) {
             return;
         }
-        // Kept down, the key opens or closes once; and the search field,
-        // which has the focus by then, does not take the rest of the press
-        // that opened it for typing (3R-TOUCHE-TENUE-DIRECT-F7).
-        if (event.repeat && this.openedByLastPress) {
-            event.preventDefault();
-            return;
-        }
-        if (!event.repeat) this.openedByLastPress = false;
         // Typing into any field (the panel's own search included) and a
         // player behind a modal surface keep the key.
         if (targetsEditable(event) || this.host.closest('[inert]')) {
             return;
         }
         event.preventDefault();
-        if (event.repeat) return;
         if (this.state.open()) {
             this.state.hide();
             return;
         }
-        this.openedByLastPress = true;
         this.state.show('keyboard');
         this.focusPanel();
     }

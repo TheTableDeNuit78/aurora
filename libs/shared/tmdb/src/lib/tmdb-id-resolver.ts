@@ -6,11 +6,7 @@ import {
     TmdbMediaType,
 } from '@iptvnator/shared/interfaces';
 import { TmdbApiClient } from './tmdb-api-client';
-import {
-    keepTmdbRow,
-    TmdbClientCache,
-    TmdbClientRuntime,
-} from './tmdb-client-contracts';
+import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
 import {
     TMDB_MATCH_CACHE_TTL_MS,
     TMDB_NEGATIVE_MATCH_CACHE_TTL_MS,
@@ -289,7 +285,7 @@ export class TmdbIdResolver {
         const wanted = { title: variant.normalized, year };
         const match = pickConfidentMatch(results, wanted, mediaType);
 
-        keepTmdbRow(this.cache, {
+        await this.cache.set({
             mediaType,
             lookupKey,
             language,
@@ -306,7 +302,7 @@ export class TmdbIdResolver {
             mediaType
         );
         if (settled) {
-            keepTmdbRow(this.cache, {
+            await this.cache.set({
                 mediaType,
                 lookupKey: sheetKey,
                 language,
@@ -356,7 +352,7 @@ export class TmdbIdResolver {
         tmdbId: number
     ): Promise<void> {
         const { buildBadProviderIdLookupKey } = await loadTmdbMatcher();
-        keepTmdbRow(this.cache, {
+        await this.cache.set({
             mediaType,
             lookupKey: buildBadProviderIdLookupKey(tmdbId),
             language: BAD_ID_CACHE_LANGUAGE,

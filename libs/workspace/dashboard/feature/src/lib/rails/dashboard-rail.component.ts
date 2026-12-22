@@ -33,7 +33,6 @@ import {
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
-import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 import { dashboardRailFirstCards } from './dashboard-rail-first-cards';
 import { DashboardRailPictures } from './dashboard-rail-pictures';
@@ -197,7 +196,6 @@ export interface DashboardRailActionSelection {
 })
 export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
-    private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
         optional: true,
     });
@@ -290,6 +288,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     protected readonly pictures = new DashboardRailPictures();
     /** The cards its window shows, then all of them (5-ACCUEIL-F4). */
     protected readonly cards = dashboardRailFirstCards(this);
+    private readonly viewReady = signal(false);
 
     private resizeObserver?: ResizeObserver;
     private intersectionObserver?: IntersectionObserver;
@@ -309,14 +308,12 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     private readonly cardIds = computed(() =>
         JSON.stringify(this.items().map((card) => card.id))
     );
-    private hasShownCards = false;
 
     constructor() {
         effect(() => {
             this.cardIds();
-            // A new rail is at its start already, or where a Back put it.
-            if (this.hasShownCards) this.scheduleResetToStart();
-            this.hasShownCards = true;
+            if (!this.viewReady()) return;
+            this.scheduleResetToStart();
         });
         // The rendered card set changed: watch the new elements. Reading the
         // ids too keeps an id-only change (same elements, new cards) from
@@ -330,6 +327,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
 
     ngAfterViewInit(): void {
         this.pictures.watch(this.track().nativeElement);
+        this.viewReady.set(true);
         // No reading here: in the first render it forced a layout per rail
         // (4.67 of the Accueil's 29.4 ms, V, 18 Nov 2026). The observer's
         // first notice reads the track once the browser has laid it out;
@@ -582,13 +580,12 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
             : NO_QUALITIES;
     }
 
-    /**
-     * A row of the ⋮. Its click goes on to the menu's panel, which closes on
-     * it: stopped here, the menu stayed open until its card left, so for good
-     * on a series marked watched, whose card goes on with the next episode
-     * (5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4).
-     */
-    selectAction(card: DashboardRailCard, action: DashboardRailAction): void {
+    selectAction(
+        card: DashboardRailCard,
+        action: DashboardRailAction,
+        event: Event
+    ): void {
+        event.stopPropagation();
         this.actionSelected.emit({ card, action });
     }
 
@@ -606,12 +603,8 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
             this.resetFrameId = null;
             this.settleFrameId = requestAnimationFrame(() => {
                 this.settleFrameId = null;
-                if (!this.scrollMemory.holdsRail(this.testId())) {
-                    this.track().nativeElement.scrollTo({
-                        left: 0,
-                        behavior: 'auto',
-                    });
-                }
+                const el = this.track().nativeElement;
+                el.scrollTo({ left: 0, behavior: 'auto' });
                 this.updateScrollState();
             });
         });

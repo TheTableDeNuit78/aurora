@@ -14,6 +14,7 @@
 //
 // The lock (3R-TEL-LECTEUR-DIRECT-CADENAS-F5): the fiches' looks, one copy
 // for both players (`_player-lock.scss`).
+@use '../player-controls/phone-notch' as notch;
 @use '../portal-inline-player/player-lock' as lock;
 
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
@@ -56,8 +57,9 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 
     // The whole screen, black, above the shell's bars (`styles.scss` lifts
     // `.workspace-content` while a `.player-shell--phone` is in it); the
-    // picture in the middle, at its own shape. Windows' reduced motion cuts
-    // the fade like every animation of the app (`styles.scss`, C162 c).
+    // picture in the middle, at its own shape, above Android's own bar (the
+    // border, as the fiches'). Windows' reduced motion cuts the fade like
+    // every animation of the app (`styles.scss`, C162 c).
     #{$big} {
         position: fixed;
         inset: 0;
@@ -66,10 +68,10 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         min-height: 0;
         margin: 0;
         overflow: hidden;
+        border-bottom: env(safe-area-inset-bottom, 0px) solid #000;
         background: #000;
         color: #eeeef2;
-        animation: live-player-phone-in 220ms
-            cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
+        animation: live-player-phone-in 250ms ease both;
     }
 
     #{$big} > app-web-player-view {
@@ -111,7 +113,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         // The lines' 8 px are margins (below): an empty extra line adds none.
         column-gap: 12px;
         pointer-events: none;
-        transition: opacity 200ms ease-out -16ms;
+        transition: opacity 200ms ease-out;
     }
 
     // Hidden with the controls (lecteur.html:90).
@@ -268,7 +270,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 // the upright block: a small phone matching both keeps one line.
 @media #{$phone-turned} {
     .live-player-phone__top {
-        padding: 16px 20px 0;
+        padding: notch.clear(top, 16px) notch.clear(right, 20px) 0
+            notch.clear(left, 20px);
         grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas:
             'back title corner'

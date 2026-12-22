@@ -19,16 +19,14 @@ import {
 } from '@iptvnator/services';
 import {
     normalizeTitleKeys,
+    TmdbEnrichedCastMember,
     TmdbRecommendation,
 } from '@iptvnator/shared/interfaces';
 import {
     mapPersonFilmography,
-    pickCreators,
-    type TmdbCreator,
     type TmdbPersonDetails,
 } from '@iptvnator/shared/tmdb';
 import type { SimilarRailItem } from '@iptvnator/ui/components';
-import { injectShownCredits } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
     matchRecommendationsToCatalog,
@@ -38,8 +36,15 @@ import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 
 /** Fourteen cards at most, as the film's saga row (RelatedRow.tsx:77). */
 const CREATOR_LIMIT = 14;
+/** One TMDB request per creator: the first two are enough for a row. */
+const MAX_CREATORS = 2;
 
 type CreatorKind = 'series' | 'movie';
+
+interface Creator {
+    readonly id: number;
+    readonly name: string;
+}
 
 interface CreatorPerson {
     readonly name: string;
@@ -65,7 +70,29 @@ export interface CreatorRowTitle {
     readonly params: Readonly<Record<string, string>>;
 }
 
-function sameCreators(a: TmdbCreator[], b: TmdbCreator[]): boolean {
+/** The first two creators TMDB names with a person id, each once. */
+export function pickCreators(
+    members: readonly TmdbEnrichedCastMember[] | null | undefined
+): Creator[] {
+    const creators: Creator[] = [];
+    for (const member of members ?? []) {
+        const id = Number(member?.tmdbPersonId);
+        const name = member?.name?.trim();
+        if (
+            !Number.isInteger(id) ||
+            id <= 0 ||
+            !name ||
+            creators.some((creator) => creator.id === id)
+        ) {
+            continue;
+        }
+        creators.push({ id, name });
+        if (creators.length === MAX_CREATORS) break;
+    }
+    return creators;
+}
+
+function sameCreators(a: Creator[], b: Creator[]): boolean {
     return (
         a.length === b.length &&
         a.every(
@@ -269,11 +296,8 @@ export class SerialDetailsCreatorService {
         return lookup;
     }
 
-    /**
-     * Each title once, the open show left out by its TMDB id, and those
-     * hidden by hand (3R-SIMILAIRES-TITRE-MASQUE-F3).
-     */
-    private readonly credits = injectShownCredits(() => {
+    /** Each title once, the open show left out by its TMDB id. */
+    private readonly credits = computed(() => {
         const series = new Map<number, CreatorCredit>();
         const films = new Map<number, CreatorCredit>();
         const ownId = this.ownTmdbId();
@@ -341,11 +365,7 @@ export class SerialDetailsCreatorService {
         const credits = this.credits();
         const local = this.local();
         const cards: CreatorCard[] = [];
-        const kinds: [
-            CreatorKind,
-            SimilarCatalogItem[],
-            readonly CreatorCredit[],
-        ][] = [
+        const kinds: [CreatorKind, SimilarCatalogItem[], CreatorCredit[]][] = [
             ['series', local.series, credits.series],
             ['movie', local.films, credits.films],
         ];
