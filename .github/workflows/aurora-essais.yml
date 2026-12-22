@@ -559,7 +559,7 @@ jobs:
 
     releve-jest:
         name: Relevé, jest
-        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') }}
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve parcours') }}
         runs-on: windows-latest
         timeout-minutes: 40
         steps:
@@ -647,6 +647,48 @@ jobs:
 
             - name: Les quatre façons, trois tours
               run: node .github/scripts/aurora-releve-web.mjs jouer
+    # LE RELEVÉ DES PARCOURS (la 2, 22 déc. 2026, pour la 3) : « pnpm run perf:journeys » joué là-bas — des appels, des changements de
+    # page, des requêtes, jamais des ms —, sous Windows, où les références ont été prises. instantane.sh --releve=parcours.
+    releve-parcours:
+        name: Relevé, les parcours
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve parcours') }}
+        runs-on: windows-latest
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Poser Electron, une fois, avant les parcours
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
+
+            - name: Le curseur de Windows, hors de la fenêtre de l'app
+              shell: powershell
+              run: |
+                  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+                  $e = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                  [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(($e.Right - 1), ($e.Bottom - 1))
+
+            - name: Les parcours et leur cliquet
+              run: node .github/scripts/aurora-releve-parcours.mjs
     # FIN DU RELEVÉ
 
     web-e2e:
