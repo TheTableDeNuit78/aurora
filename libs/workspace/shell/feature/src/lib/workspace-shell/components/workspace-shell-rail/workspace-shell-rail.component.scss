@@ -108,7 +108,7 @@
             rgba(6, 6, 10, 0.62) 60%,
             transparent
         );
-        transition: opacity 220ms var(--bar-ease) -16ms;
+        transition: opacity 220ms var(--bar-ease);
     }
 
     // The home page scrolls under it: the 18px blur of the old bar (only

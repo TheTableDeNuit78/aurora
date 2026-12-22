@@ -124,7 +124,7 @@ $progress: var(--app-offline-color, #4ea8f5);
         height: 100%;
         object-fit: cover;
         opacity: 0;
-        transition: opacity 130ms $ease -16ms;
+        transition: opacity 130ms $ease;
 
         &.shown {
             opacity: 1;

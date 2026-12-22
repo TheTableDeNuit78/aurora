@@ -298,9 +298,8 @@ html {
     // old ease). The `html` prefix outranks Material's resting
     // `.mat-mdc-dialog-surface`, and stays under its `.mdc-dialog--open`,
     // `--closing` and `_mat-animation-noopable` rules: the open surface
-    // rests untransformed, and reduced motion still turns every transition
-    // off. Both start 16ms in: the first image after the click already shows
-    // the box.
+    // rests untransformed, the close keeps Material's 75ms fade, and
+    // reduced motion still turns every transition off.
     .mat-mdc-dialog-surface {
         transform: var(--app-dialog-enter-transform, scale(0.8));
         transition-duration: var(
@@ -311,7 +310,6 @@ html {
             --app-dialog-enter-easing,
             cubic-bezier(0, 0, 0.2, 1)
         );
-        transition-delay: -16ms;
     }
 
     .mat-mdc-dialog-inner-container {
@@ -320,14 +318,6 @@ html {
             var(--mat-dialog-transition-duration, 0ms)
         );
         transition-timing-function: var(--app-dialog-enter-easing, linear);
-        transition-delay: -16ms;
-    }
-
-    // Closed, the box is out of the very next image, its veil too
-    // (styles.scss): Material's sheet fades it for 75ms, even when the dialog
-    // asks for none (dialog-size.ts).
-    .mdc-dialog--closing .mat-mdc-dialog-inner-container {
-        transition: none;
     }
 
     // ─── Destructive actions ───────────────────────────────────────────────
