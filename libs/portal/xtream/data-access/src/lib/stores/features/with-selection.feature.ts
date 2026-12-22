@@ -196,32 +196,50 @@ export function withSelection() {
                     categoryType
                 );
             });
+            // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: a film answers to the name
+            // its card shows too, and the search folds a list once: a new
+            // array at each tick, folded again with the names learnt since.
+            const asSearched = (sorted: XtreamSelectionItem[]) => {
+                if (store.selectedContentType() === 'live') return sorted;
+                cardNames.version();
+                return [...sorted];
+            };
+            const searchedWholeType = computed(() =>
+                asSearched(sortedContent())
+            );
+            const searchedRows = computed(() =>
+                store.selectedCategoryId()
+                    ? asSearched(searchedContent())
+                    : searchedWholeType()
+            );
             // The list « elsewhere » searches (`foundElsewhere`), read only
             // once the page is idle: opening a category does not sort the
             // whole type for it.
             const wholeTypeOnceIdle = (): XtreamSelectionItem[] =>
-                sortedContent();
+                searchedWholeType();
 
             const filteredAndSortedContent = computed(() => {
                 const categoryId = store.selectedCategoryId();
                 const categoryType = store.selectedContentType();
                 const searchTerm = store.categorySearchTerm();
-                const searched = searchedContent();
+                const searched = searchedRows();
                 if (!searchTerm.trim()) {
                     // Its titles folded while the page is idle: the first
                     // letter typed does not pay for them.
-                    prepareSearchOf(searched);
+                    prepareSearchOf(searched, categoryType);
                     if (
                         categoryId &&
                         (categoryType === 'vod' || categoryType === 'series')
                     ) {
                         // And the whole type's, which « elsewhere » looks
                         // through when the category finds nothing.
-                        prepareSearchOf(wholeTypeOnceIdle);
+                        prepareSearchOf(wholeTypeOnceIdle, categoryType);
                     }
+                    // The sorted list itself: no tick moves a grid by date.
+                    return searchedContent();
                 }
 
-                return filterBySearchTerm(searched, searchTerm);
+                return filterBySearchTerm(searched, searchTerm, categoryType);
             });
 
             // « Masquer les vus » (C109 1) and « Masquer ce titre » (C73 B),
@@ -240,7 +258,7 @@ export function withSelection() {
             // through the whole type, as « Tout » would show it.
             const searchElsewhere = computed(() =>
                 selectedTypeContentReady() && !watchFilteredContent().length
-                    ? foundElsewhere(store, sortedContent, () =>
+                    ? foundElsewhere(store, searchedWholeType, () =>
                           categoriesOfType(parent, store.selectedContentType())
                       )
                     : null
