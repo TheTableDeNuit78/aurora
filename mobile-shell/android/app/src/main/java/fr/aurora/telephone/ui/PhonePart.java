@@ -32,10 +32,6 @@ abstract class PhonePart {
     void onPageReady() {
     }
 
-    /** The page went one step on, or back: its own screens, not only whole pages. */
-    void onHistory() {
-    }
-
     /** Something plays in the page, or nothing does any more. */
     void onPlaying(boolean playing) {
     }

@@ -263,7 +263,7 @@
     border-radius: 12px;
     background: var(--settings-action-bar-bg);
     box-shadow: var(--settings-action-bar-shadow);
-    animation: unsaved-bar-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: unsaved-bar-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1) -16ms;
     // The settings' toast stands 8px over it, wherever it is (styles.scss).
     anchor-name: --settings-save-bar;
 

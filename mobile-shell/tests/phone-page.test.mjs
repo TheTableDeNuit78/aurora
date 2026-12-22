@@ -40,13 +40,6 @@ function open(body, { inApp = true } = {}) {
         this.dispatchEvent(new window.Event('pause'));
     };
     window.eval(SCRIPT);
-    // First of all: what the page before it had asked of Android is void (PhoneBack.java).
-    if (inApp) {
-        assert.deepEqual(told.splice(0, 2), [
-            ['takesBack', false],
-            ['keepEdges'],
-        ]);
-    }
     return {
         window,
         told,
@@ -134,28 +127,6 @@ test('hidden: everything is cut at once, and « quiet » waits for what must be 
     written();
     await delay(0);
     assert.deepEqual(page.told, []);
-});
-
-test('Back leaves the full screen, unless the page has another use for it', () => {
-    const page = open('');
-    let left = 0;
-    page.window.document.exitFullscreen = () => left++;
-    page.app('takeBack');
-    assert.equal(left, 0, 'nothing is full screen');
-
-    Object.defineProperty(page.window.document, 'fullscreenElement', {
-        value: page.window.document.body,
-    });
-    page.app('back');
-    assert.equal(left, 0, 'the app is only back in sight');
-    page.app('takeBack');
-    assert.equal(left, 1);
-    // The player's lock, or a sheet (phone-app-back.ts).
-    page.window.addEventListener('aurora:app', (event) =>
-        event.preventDefault()
-    );
-    page.app('takeBack');
-    assert.equal(left, 1);
 });
 
 test('offers another player what ours cannot read, never a lost connection', () => {

@@ -6,7 +6,6 @@
  *
  *   AuroraPhone.tell(order, ...args)   page → app (TvShellBridge.java, then each PhonePart.onOrder)
  *   window 'aurora:app' event          app → page, detail { order, args } (MainActivity.tell)
- *                                      preventDefault(): the page has carried the order out
  *   window 'aurora:leave' event        the app is hidden: detail.waitUntil(promise) keeps the page
  *                                      awake until what must be written or sent is.
  */
@@ -132,15 +131,11 @@
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
         else if (order === 'back') hidden = false;
-        var free = window.dispatchEvent(
+        window.dispatchEvent(
             new CustomEvent('aurora:app', {
-                cancelable: true,
                 detail: { order: order, args: args },
             })
         );
-        // Android's Back, and nothing in the page took it (phone-app-back.ts).
-        if (free && order === 'takeBack' && document.fullscreenElement)
-            document.exitFullscreen();
     }
 
     // --------------------------------------------- a video ours cannot read
@@ -179,9 +174,6 @@
     }
 
     window.AuroraPhone = { tell: tell, receive: receive };
-    // A page read again: what the one before it had asked of Android's Back is void.
-    tell('takesBack', false);
-    tell('keepEdges');
     if (document.body) init();
     else document.addEventListener('DOMContentLoaded', init);
 })();

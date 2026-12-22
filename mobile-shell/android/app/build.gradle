@@ -103,6 +103,7 @@ tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn 'requi
 
 dependencies {
     implementation project(':backend')
+    implementation project(':decodertest')
     implementation 'androidx.activity:activity:1.13.1'
     // Never another version of Media3: :decodertest's own decoder is built for this one alone.
     implementation 'androidx.media3:media3-session:1.11.0'

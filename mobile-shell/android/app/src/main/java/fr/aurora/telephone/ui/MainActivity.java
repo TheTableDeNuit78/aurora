@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -43,6 +44,7 @@ import fr.aurora.telephone.R;
 import fr.aurora.telephone.ShellApp;
 import fr.aurora.telephone.backend.DiagnosticRedactor;
 import fr.aurora.telephone.backend.Json;
+import fr.aurora.telephone.decodertest.DecoderTestActivity;
 import fr.aurora.telephone.server.TvShellServer;
 
 import java.util.Arrays;
@@ -204,6 +206,9 @@ public class MainActivity extends ComponentActivity {
         if (webView == null && !makePage(origin)) return;
         if (ShellApp.onFallbackPort()) toast(getString(R.string.port_fallback, prefs.serverPort(), server.port()));
         webView.setVisibility(View.VISIBLE);
+        // Every time: « Effacer les données » takes it away. Written before this returns, so the very
+        // first request carries it.
+        CookieManager.getInstance().setCookie(server.baseUrl(), server.pageCookie());
         webView.loadUrl(reopen.address(server.baseUrl()));
         webView.requestFocus(View.FOCUS_DOWN);
     }
@@ -473,6 +478,7 @@ public class MainActivity extends ComponentActivity {
             // Never the address in place of a missing title: it carries the account's password.
             .setMessage(getString(R.string.external_prompt_message, title).trim())
             .setPositiveButton(R.string.external_prompt_open, (dialog, which) -> openExternal(url, title))
+            .setNeutralButton(R.string.player_trial, (dialog, which) -> DecoderTestActivity.open(this, url, title))
             .setNegativeButton(R.string.external_prompt_cancel, null)
             .setOnDismissListener(dialog -> externalDialog = null)
             .show();
@@ -582,11 +588,6 @@ public class MainActivity extends ComponentActivity {
             if (!visible) tell("leave", leaving);
             // The bundle has run: Angular's own start gets a period of its own.
             if (first && !pageReady && !errorShown()) armWatchdog();
-        }
-
-        @Override
-        public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
-            for (PhonePart part : parts) part.onHistory();
         }
 
         /** The page's process died (memory, or a crash). Not handled, it would take the app with it. */

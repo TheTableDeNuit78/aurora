@@ -10,6 +10,7 @@ import androidx.webkit.WebViewStartUpConfig;
 import androidx.webkit.WebViewStartUpResult;
 import androidx.webkit.WebViewStartupException;
 
+import fr.aurora.telephone.backend.PageKey;
 import fr.aurora.telephone.server.TvShellServer;
 
 import java.util.ArrayList;
@@ -28,6 +29,8 @@ public class ShellApp extends Application {
 
     private static volatile TvShellServer server;
     private static volatile boolean fallbackPort;
+    /** One for this start of the app: a server started again still knows the page that is open. */
+    private static final PageKey PAGE_KEY = new PageKey();
     /** The remembered port is tried a few times: a collision with a short-lived socket clears quickly. */
     private static final int PREFERRED_PORT_ATTEMPTS = 3;
     private static final long PREFERRED_PORT_RETRY_MS = 250;
@@ -159,7 +162,7 @@ public class ShellApp extends Application {
 
     private TvShellServer tryBind(int port) {
         if (port <= 0) return null;
-        TvShellServer candidate = new TvShellServer(this, port);
+        TvShellServer candidate = new TvShellServer(this, port, PAGE_KEY);
         try {
             candidate.start();
             return candidate;

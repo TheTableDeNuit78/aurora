@@ -46,7 +46,6 @@
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
-        -webkit-tap-highlight-color: transparent;
         -webkit-touch-callout: none;
     }
 
@@ -65,7 +64,7 @@
         text-align: center;
         white-space: nowrap;
         pointer-events: none;
-        animation: #{$fade-in} 150ms ease-out both;
+        animation: #{$fade-in} 150ms ease-out -16ms both;
     }
 
     .player-shell__lock-round {
@@ -84,7 +83,6 @@
         cursor: pointer;
         pointer-events: auto;
         touch-action: manipulation;
-        -webkit-tap-highlight-color: transparent;
     }
 
     .player-shell__lock-round:active {
@@ -195,7 +193,7 @@
             right: 0;
             display: flex;
             align-items: center;
-            transition: opacity 200ms ease-out;
+            transition: opacity 200ms ease-out -16ms;
         }
 
         .player-shell__fullscreen-top .player-shell__phone-corner {

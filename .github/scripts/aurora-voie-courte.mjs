@@ -10,10 +10,12 @@
 //   sur une ligne de de à a, a non compris (le défaut est alors vu par SA partie de l'essai, pas par une autre).
 //   tours, s'il y en a : [{ e2e, sorte, telephone, ligne, fois, workers }] — l'essai qui commence là, joué « fois » fois sans reprise
 //   (la correction d'un instable, C618 B) ; ses groupes partent avec les verts, marqués « tours ».
+//   images, dans un vert ou un défaut : ["x.png"], les captures que l'essai range par testInfo.outputPath ; elles reviennent en morceaux
+//   (« images 1 » à « images 4 », une étape chacun), que notes/app-mobile/travail-2/lire-image.cjs recolle.
 // Codes : 0 tout juste ; 1 un rouge (un essai tombé, un défaut qui passe ou tombe ailleurs) ; 2 une panne (pas bâti, pas joué).
 // Les résultats sont dits en annotations : elles se lisent sans connexion, le journal d'un job non.
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, mkdtempSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -49,6 +51,8 @@ export function verifier(d) {
     if (faux) throw new Error(`essai refusé : ${JSON.stringify(faux).slice(0, 200)}`);
     const id = d.fausses.find((x) => !/^[\w-]+$/.test(x.id));
     if (id) throw new Error(`nom de défaut refusé : ${JSON.stringify(id.id)}`);
+    const image = [...d.verts, ...d.fausses].flatMap((x) => x.images ?? []).find((f) => !/^[\w-]+\.png$/.test(f));
+    if (image !== undefined) throw new Error(`nom d'image refusé : ${JSON.stringify(image)}`);
     const entier = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
     const tour = (d.tours ?? []).find((x) => !bon(x) || !entier(x.ligne, 1e5) || !entier(x.fois, 100) || !entier(x.workers, 8));
     if (tour) throw new Error(`tours refusés : ${JSON.stringify(tour).slice(0, 200)}`);
@@ -319,6 +323,54 @@ export function poser(id) {
     return fichiers;
 }
 
+// ——— les images d'un essai d'écran
+const IMAGES = 'dist/images-demandees';
+const PLACE = 3800; // une annotation : 4 096 octets
+const PAR_ETAPE = 9; // 10 par étape et par genre
+const ETAPES = 4;
+/** Met de côté les captures demandées, avant que l'essai suivant vide leur dossier ; une absente se dit, elle ne fait rien tomber. */
+export function garderImages(x, nom, depuis, racines = ['dist', 'apps/web-e2e/test-results', 'apps/electron-backend-e2e/test-results']) {
+    for (const image of x.images ?? []) {
+        const vues = racines
+            .filter((r) => existsSync(r))
+            .flatMap((r) => readdirSync(r, { recursive: true }).map((f) => path.join(r, String(f))))
+            .filter((f) => path.basename(f) === image && !f.startsWith(path.normalize(IMAGES)) && statSync(f).mtimeMs >= depuis)
+            .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+        if (!vues.length) {
+            console.log(`image ${image} (${nom}) : pas prise`);
+            continue;
+        }
+        mkdirSync(IMAGES, { recursive: true });
+        copyFileSync(vues[0], path.join(IMAGES, `${nom}--${image}`));
+    }
+}
+/** Chaque image, réduite jusqu'à tenir dans sa part, coupée en morceaux ; l'étape « rang » dit les siens. */
+export async function direImages(rang, dossier = IMAGES) {
+    const plan = path.join(dossier, 'morceaux.json');
+    if (rang === 1) {
+        const noms = existsSync(dossier) ? readdirSync(dossier).filter((f) => f.endsWith('.png')).sort() : [];
+        if (!noms.length) return;
+        const { default: sharp } = await import('sharp');
+        const part = Math.floor((ETAPES * PAR_ETAPE) / noms.length) * PLACE;
+        const morceaux = [];
+        for (const f of noms) {
+            const { width, height } = await sharp(path.join(dossier, f)).metadata();
+            const taille = width > height ? { width: Math.min(width, 1100) } : { height: Math.min(height, 900) };
+            let b = '';
+            for (const quality of [80, 70, 60, 48, 36, 26, 18, 10]) {
+                b = (await sharp(path.join(dossier, f)).resize(taille).jpeg({ quality, mozjpeg: true }).toBuffer()).toString('base64');
+                if (b.length <= part) break;
+            }
+            const n = Math.ceil(b.length / PLACE);
+            if (b.length > part) console.log(`::warning title=Image ${f.replace(/\.png$/, '')} TROP GROSSE::${b.length} signes, ${part} au plus`);
+            else for (let i = 0; i < n; i++) morceaux.push([`Image ${f.replace(/\.png$/, '')} ${i + 1}/${n}`, b.slice(i * PLACE, (i + 1) * PLACE)]);
+        }
+        writeFileSync(plan, JSON.stringify(morceaux));
+    }
+    if (!existsSync(plan)) return;
+    for (const [titre, m] of JSON.parse(readFileSync(plan, 'utf8')).slice((rang - 1) * PAR_ETAPE, rang * PAR_ETAPE)) annoter('notice', titre, m);
+}
+
 export function conclure(titre, jugements) {
     const de = (e) => jugements.filter((j) => j.etat === e).map((j) => j.dit).join('\n');
     annoter('notice', `${titre} : ${jugements.filter((j) => j.etat === 'vert').length} juste(s) sur ${jugements.length}`, de('vert'));
@@ -351,6 +403,7 @@ function main(quoi) {
     if (quoi === 'verts') {
         const rate = batir(g.sorte, liste.some((x) => x.telephone));
         const r = rate ? null : jouer(g.sorte, liste.map((x) => x.e2e));
+        for (const x of liste) garderImages(x, 'vert', t0);
         const j = rate ? [{ etat: 'panne', dit: rate }] : liste.map((x) => jugerVert(x.e2e, r));
         return conclure(`Verts ${g.nom} (${duree()})`, j);
     }
@@ -375,6 +428,7 @@ function main(quoi) {
         } finally {
             git(['reset', '-q', '--hard', 'HEAD']);
         }
+        garderImages(x, x.id, t);
         juge.dit += ` [${Math.round((Date.now() - t) / 1000)} s]`;
         console.log(`${juge.etat} : ${juge.dit}`);
         j.push(juge);
@@ -385,8 +439,11 @@ function main(quoi) {
 if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href) {
     let code = 2;
     try {
-        if (!['repartir', 'verts', 'fausses'].includes(process.argv[2])) throw new Error('usage : repartir | verts | fausses');
-        code = main(process.argv[2]);
+        if (!['repartir', 'verts', 'fausses', 'images'].includes(process.argv[2])) throw new Error('usage : repartir | verts | fausses | images <1 à 4>');
+        if (process.argv[2] === 'images') {
+            await direImages(Number(process.argv[3]));
+            code = 0;
+        } else code = main(process.argv[2]);
     } catch (e) {
         // sur la sortie d'erreur pour « repartir », dont la sortie va dans GITHUB_OUTPUT
         console.error(`::error title=Voie courte::${propre(e.message)}`);

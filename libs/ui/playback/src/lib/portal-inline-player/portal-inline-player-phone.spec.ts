@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -199,6 +200,61 @@ describe('the fiches’ player on a phone: its sheets', () => {
                 );
             }
             expect(mini.phone).not.toBe('');
+        }
+    });
+
+    it('grows the mini’s middle buttons with it, from its opening size to the whole width (mini-lecteur.html:67-72, 91-95)', () => {
+        const { phone } = read(
+            resolve(
+                LIB,
+                'portal-inline-player/inline-player-mini.component.scss'
+            )
+        );
+        // Without it, « cqw » would measure the screen, not the mini.
+        expect(declarations(phone, ':host')).toContain(
+            'container-type: inline-size'
+        );
+        /** `property` of `selector`, in px, in a mini `width` px wide. */
+        const size = (selector: string, property: string, width: number) => {
+            const value =
+                new RegExp(`(?:^|; ?)${property}: ?([^;]+)`).exec(
+                    declarations(phone, selector)
+                )?.[1] ?? '';
+            const [low, line, high] = /^clamp\(([^,]+), ?(.+), ?([^,]+)\)$/
+                .exec(value)
+                ?.slice(1) ?? [value, value, value];
+            const px = (text: string) =>
+                [...text.matchAll(/(- )?([\d.]+)(px|cqw)/g)].reduce(
+                    (sum, [, minus, amount, unit]) =>
+                        sum +
+                        (minus ? -1 : 1) *
+                            Number(amount) *
+                            (unit === 'cqw' ? width / 100 : 1),
+                    0
+                );
+            return Math.round(Math.min(Math.max(px(low), px(line)), px(high)));
+        };
+        const middle = (width: number) => ({
+            gap: size('.mini__center', 'gap', width),
+            jump: size('.mini__jump', 'width', width),
+            jumpIcon: size('.mini__jump .mini__icon', 'width', width),
+            toggle: size('.mini__toggle', 'width', width),
+        });
+        const opening = { gap: 10, jump: 40, jumpIcon: 24, toggle: 46 };
+        // The least width, then the two it opens at: upright, turned.
+        for (const width of [160, 212, 240]) {
+            expect(middle(width)).toEqual(opening);
+        }
+        const big = { gap: 22, jump: 48, jumpIcon: 30, toggle: 56 };
+        for (const width of [366, 650]) expect(middle(width)).toEqual(big);
+        for (const selector of [
+            '.mini__jump',
+            '.mini__jump .mini__icon',
+            '.mini__toggle',
+        ]) {
+            expect(size(selector, 'height', 303)).toBe(
+                size(selector, 'width', 303)
+            );
         }
     });
 
@@ -773,17 +829,23 @@ describe('the fiches’ player on a phone: ‹', () => {
         expect(closed).not.toHaveBeenCalled();
     });
 
-    it('has no ‹ on the PC: no phone query, or none that matches', async () => {
+    it('has no ‹ on the PC: no phone query, or none that matches; its link is copied, and said so, within the click', async () => {
         let host = await mount(undefined);
         expect(
             host.querySelector('[data-testid="inline-player-phone-back"]')
         ).toBeNull();
         expect(host.querySelector('.player-shell--phone')).toBeNull();
-        expect(
-            host.querySelector(
-                '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
-            )
-        ).not.toBeNull();
+        // 5-GESTES-F1: neither the base nor the provider is asked for it.
+        const copy = jest
+            .spyOn(TestBed.inject(Clipboard), 'copy')
+            .mockReturnValue(true);
+        const said = jest.fn();
+        fixture.componentInstance.streamUrlCopied.subscribe(said);
+        host.querySelector<HTMLButtonElement>(
+            '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
+        )?.click();
+        expect(copy.mock.calls).toEqual([[PLAYBACK.streamUrl]]);
+        expect(said).toHaveBeenCalledTimes(1);
         fixture.destroy();
         TestBed.resetTestingModule();
 

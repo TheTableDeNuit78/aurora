@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark, full-screen, no action bar. Built-in Material theme, no AndroidX. -->
-    <style name="Theme.TvShell" parent="android:Theme.Material.NoActionBar.Fullscreen">
+    <!-- Dark, no action bar, the time in sight: PhoneScreen alone hides it. Built-in Material theme, no AndroidX. -->
+    <style name="Theme.TvShell" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/aurora_page</item>
+        <!-- The page is dark already: Android never darkens it by force, and writes the time in white. -->
+        <item name="android:isLightTheme">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <!-- Android's bars let the page show through, as Android 15 and newer always do, without the
+             veil Android adds behind three buttons; PhoneScreen keeps the room around the page. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
         <!-- Android's start screen: the logo on the page's colour, however the app is opened
              (by default, opened from another app, it would show no logo). -->
         <item name="android:windowSplashScreenBackground">@color/aurora_page</item>

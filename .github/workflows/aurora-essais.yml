@@ -125,6 +125,22 @@ jobs:
             - name: Chaque essai une fois, sans reprise
               run: node .github/scripts/aurora-voie-courte.mjs verts
 
+            - name: Les images demandées, 1 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 1
+
+            - name: Les images demandées, 2 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 2
+
+            - name: Les images demandées, 3 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 3
+
+            - name: Les images demandées, 4 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 4
+
     voie-fausses:
         name: Voie courte, défauts ${{ matrix.groupe.nom }}
         needs: demande
@@ -190,6 +206,22 @@ jobs:
 
             - name: Chaque défaut posé, son essai doit tomber
               run: node .github/scripts/aurora-voie-courte.mjs fausses
+
+            - name: Les images demandées, 1 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 1
+
+            - name: Les images demandées, 2 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 2
+
+            - name: Les images demandées, 3 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 3
+
+            - name: Les images demandées, 4 sur 4
+              if: ${{ !cancelled() }}
+              run: node .github/scripts/aurora-voie-courte.mjs images 4
 
     # LES PETITS ESSAIS (5-PETITS-ESSAIS-SUR-GITHUB-F1, 22 déc. 2026) : une demande « petits » d'une fenêtre, avec son code pas encore commité —
     # ses fichiers d'essais jest sans défaut, chaque défaut posé (l'essai nommé doit tomber), prettier, eslint et les types.

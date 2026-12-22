@@ -23,7 +23,8 @@ const SORTIE = 'dist/mobile';
 const VUES = 'dist/vues';
 const PLACE = 3800;
 const PAR_ETAPE = 9;
-const ETAPES_D_IMAGES = 4;
+// 50 annotations par job : les essais en prennent jusqu'à 20 ; à 36 morceaux, le dernier se perdait (run 51178966663, 22 déc.)
+const MORCEAUX = 28;
 
 export function tenir(texte, place = PLACE) {
     if (Buffer.byteLength(texte) <= place) return texte;
@@ -469,7 +470,7 @@ async function faireLaPlanche(vers) {
     for (const quality of [72, 60, 48, 36, 26, 18, 10]) {
         const jpg = await sharp(plein).jpeg({ quality, mozjpeg: true }).toBuffer();
         writeFileSync(vers, jpg);
-        if (Math.ceil(jpg.length / 3) * 4 <= ETAPES_D_IMAGES * PAR_ETAPE * PLACE) return true;
+        if (Math.ceil(jpg.length / 3) * 4 <= MORCEAUX * PLACE) return true;
     }
     dire('error', 'Mobile la planche : TROP GROSSE', `${statSync(vers).size} octets, ${noms.length} écrans`);
     return false;

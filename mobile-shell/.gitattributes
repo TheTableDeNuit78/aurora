@@ -3,3 +3,5 @@ android/backend/src/test/resources/m3u-fixtures/** -text
 # bash lance gradlew : en CRLF, il ne part pas.
 android/gradlew text eol=lf
 android/gradlew.bat text eol=crlf
+# Le décodeur de sons : son empreinte est vérifiée octet par octet (tests/decodertest.test.mjs).
+*.aar binary

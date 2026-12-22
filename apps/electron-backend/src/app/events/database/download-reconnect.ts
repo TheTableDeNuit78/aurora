@@ -8,6 +8,7 @@ import type {
 import {
     describeError,
     InterruptedTransferError,
+    RefusedTransferError,
     toRetainedInterruption,
     transferToPartialFile,
     TruncatedTransferError,
@@ -30,6 +31,10 @@ const MAX_STALLED_RECONNECTS = 3;
  */
 const MAX_TOLERATED_RESTARTS = 2;
 const RECONNECT_DELAY_MS = 1000;
+/** After a refusal: the time for the provider to free the connection cut. */
+const REFUSED_DELAY_MS = 5000;
+/** A pause or a cancel asked during the wait is heard within this. */
+const WAIT_STEP_MS = 250;
 
 export interface ReconnectDeps {
     delayMs?: number;
@@ -50,8 +55,7 @@ export async function transferWithReconnects(
     reservation: ReservedPartialDownloadFile,
     deps: ReconnectDeps = {}
 ): Promise<TransferProgress> {
-    const { delayMs = RECONNECT_DELAY_MS, transfer = transferToPartialFile } =
-        deps;
+    const { transfer = transferToPartialFile } = deps;
     // The first interruption of each epoch always earns a reconnect (there is
     // no attempt of the same file to measure against); afterwards progress is
     // measured against the previous attempt. Epochs open on the transfer
@@ -75,7 +79,11 @@ export async function transferWithReconnects(
                 reservation,
                 task.totalBytes
             );
-            if (!interruption) {
+            const refused = interruption instanceof RefusedTransferError;
+            // Refused at the first request, it is said at once. Refused after
+            // it was coming, the provider may still count the connection that
+            // was just cut: it is asked again, within the same budget.
+            if (!interruption || (refused && lastBytes === null)) {
                 throw error;
             }
 
@@ -101,7 +109,11 @@ export async function transferWithReconnects(
             console.warn(
                 `[Downloads] ${describeError(interruption)}; reconnecting ${task.fileName} at ${attemptBytes} bytes`
             );
-            await sleep(delayMs);
+            await waitUnlessStopped(
+                task,
+                deps.delayMs ??
+                    (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS)
+            );
             if (task.cancelRequested || task.pauseRequested) {
                 throw interruption;
             }
@@ -109,13 +121,29 @@ export async function transferWithReconnects(
     }
 }
 
+async function waitUnlessStopped(
+    task: DownloadTask,
+    delayMs: number
+): Promise<void> {
+    let left = delayMs;
+    do {
+        await sleep(Math.min(left, WAIT_STEP_MS));
+        left -= WAIT_STEP_MS;
+    } while (left > 0 && !task.cancelRequested && !task.pauseRequested);
+}
+
 function classifyReconnectableError(
     error: unknown,
     reservation: ReservedPartialDownloadFile,
     totalBytes: number | null | undefined
-): InterruptedTransferError | TruncatedTransferError | null {
+):
+    | InterruptedTransferError
+    | RefusedTransferError
+    | TruncatedTransferError
+    | null {
     if (
         error instanceof InterruptedTransferError ||
+        error instanceof RefusedTransferError ||
         error instanceof TruncatedTransferError
     ) {
         return error;

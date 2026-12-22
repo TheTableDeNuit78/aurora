@@ -22,6 +22,7 @@
     <string name="external_prompt_message">%1$s\n\nLe lecteur d’Aurora ne sait pas lire ce format. L’ouvrir dans un autre lecteur installé (VLC…)\u00a0?</string>
     <string name="external_prompt_open">Ouvrir dans un lecteur</string>
     <string name="external_prompt_cancel">Annuler</string>
+    <string name="player_trial">Essai du lecteur</string>
     <string name="setting_external">Autre lecteur</string>
     <string name="setting_prompt_external">Proposer un autre lecteur quand une vidéo ne se lit pas</string>
     <string name="setting_player_hint">Le lecteur à ouvrir\u00a0:</string>

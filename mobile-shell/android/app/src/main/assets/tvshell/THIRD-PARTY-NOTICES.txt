@@ -64,6 +64,8 @@ OF THE POSSIBILITY OF SUCH DAMAGE.
 --------------------------------
 
 - Activity 1.13.1 (androidx.activity:activity)
+- Media3 ExoPlayer 1.11.0 (androidx.media3:media3-exoplayer)
+- Media3 ExoPlayer HLS 1.11.0 (androidx.media3:media3-exoplayer-hls)
 - Media3 Session 1.11.0 (androidx.media3:media3-session)
 - WebKit 1.18.0 (androidx.webkit:webkit)
 
@@ -73,7 +75,23 @@ Kotlin contributors, Guava from Google, the JSpecify annotations from the JSpeci
 authors. The license text ships alongside this notice in APACHE-2.0.txt.
 
 
-4. The web page
+4. FFmpeg n7.1.5 - GNU Lesser General Public License 2.1 or later
+-----------------------------------------------------------------
+
+Copyright (c) the FFmpeg developers (https://ffmpeg.org)
+
+This app uses FFmpeg, and the use of it is covered by the GNU Lesser General Public
+License. It decodes the sounds a phone cannot read by itself (DTS, TrueHD). It is
+taken as published, unmodified, from
+- media3-ffmpeg-lgpl 1.11.0-1 (io.github.vertualstars:media3-ffmpeg-lgpl)
+  https://github.com/vertualstars/media3-ffmpeg-lgpl/releases/tag/v1.11.0-1
+where its complete source code is too; the part of it that links FFmpeg to Media3 is
+under the Apache License 2.0, above. In this app FFmpeg is three shared libraries
+(libavcodec.so, libavutil.so, libswresample.so), which may be replaced with modified
+ones. The license text ships alongside this notice in LGPL-2.1.txt.
+
+
+5. The web page
 ---------------
 
 The bundled web page ships its own dependency licenses at /3rdpartylicenses.txt.

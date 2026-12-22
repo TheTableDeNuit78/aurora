@@ -22,6 +22,7 @@
     <string name="external_prompt_message">%1$s\n\nAurora’s player does not support this format. Open it in another installed player (VLC…)?</string>
     <string name="external_prompt_open">Open in a player</string>
     <string name="external_prompt_cancel">Cancel</string>
+    <string name="player_trial">Player trial</string>
     <string name="setting_external">Other player</string>
     <string name="setting_prompt_external">Offer another player when a video cannot be played</string>
     <string name="setting_player_hint">The player to open:</string>

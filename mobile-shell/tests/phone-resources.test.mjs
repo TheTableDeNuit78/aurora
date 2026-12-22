@@ -148,3 +148,47 @@ test('the page takes over on its own colour', () => {
     );
     assert.ok(palettes.includes(`--app-shell-bg: ${page};`), String(page));
 });
+
+test('dark, never darkened by force, and the time in sight', () => {
+    const [, parent, body] =
+        /<style name="Theme\.TvShell" parent="([^"]+)">([\s\S]*?)<\/style>/.exec(
+            styles
+        );
+    // Not « .Fullscreen »: that one takes the time away from every screen.
+    assert.equal(parent, 'android:Theme.Material.NoActionBar');
+    const items = Object.fromEntries(
+        [...body.matchAll(/<item name="android:(\w+)">([^<]+)<\/item>/g)].map(
+            ([, name, value]) => [name, value]
+        )
+    );
+    const clear = '@android:color/transparent';
+    for (const [name, value] of Object.entries({
+        isLightTheme: 'false',
+        forceDarkAllowed: 'false',
+        windowLightStatusBar: 'false',
+        windowLightNavigationBar: 'false',
+        statusBarColor: clear,
+        navigationBarColor: clear,
+        enforceNavigationBarContrast: 'false',
+        windowLayoutInDisplayCutoutMode: 'always',
+    })) {
+        assert.equal(items[name], value, name);
+    }
+});
+
+test('the room around the page is told to it, and no turn loads it again', () => {
+    const source = (name) =>
+        read(
+            files(`${MAIN}java`).find((file) => file.endsWith(`/${name}.java`))
+        ).replaceAll('\r', '');
+    const screen = source('PhoneScreen');
+    // Swallowed, the page would never hear of the keyboard.
+    assert.match(screen, /new WindowInsets\.Builder\(insets\)/);
+    assert.doesNotMatch(screen, /CONSUMED|consumeSystemWindowInsets/);
+    const turned = /void onConfigurationChanged[\s\S]*?\n {4}\}/.exec(
+        source('MainActivity')
+    )[0];
+    for (const code of [screen, turned]) {
+        assert.doesNotMatch(code, /\b(load|loadUrl|reload|recreate)\(/);
+    }
+});

@@ -145,6 +145,10 @@ function judgeManifest(manifest, rights) {
                 `${attributes.name} est ouvert aux autres apps du téléphone`
             );
         }
+        const guard = rights.guards[attributes.name];
+        if (guard && attributes.permission !== guard) {
+            refusals.push(`${attributes.name} n’est plus réservé par ${guard}`);
+        }
     }
     const { attributes } = application;
     if (attributes.debuggable === 'true') {

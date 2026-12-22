@@ -111,7 +111,11 @@
                     mat-icon-button
                     type="button"
                     [attr.aria-label]="'LAYOUT.HIDE_PANELS' | translate"
-                    [matTooltip]="'LAYOUT.HIDE_PANELS_TOOLTIP' | translate"
+                    [matTooltip]="
+                        'LAYOUT.HIDE_PANELS_TOOLTIP'
+                            | translate
+                            | onTouch: ('LAYOUT.HIDE_PANELS' | translate)
+                    "
                     (click)="livePanels.collapsePanels()"
                 >
                     <mat-icon svgIcon="chevron_left" />
@@ -177,7 +181,11 @@
             type="button"
             class="sidebar-restore"
             [attr.aria-label]="'LAYOUT.SHOW_PANELS' | translate"
-            [matTooltip]="'LAYOUT.SHOW_PANELS_TOOLTIP' | translate"
+            [matTooltip]="
+                'LAYOUT.SHOW_PANELS_TOOLTIP'
+                    | translate
+                    | onTouch: ('LAYOUT.SHOW_PANELS' | translate)
+            "
             (click)="livePanels.toggleSidebar()"
         >
             <mat-icon svgIcon="chevron_right" />

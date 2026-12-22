@@ -40,12 +40,6 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 - la page dit `AuroraPhone.tell('nom', …)` ; un nom que `TvShellBridge` ne connaît pas va à `onOrder` de chaque classe ;
 - l'app dit `app.tell("nom", …)` ; la page l'entend dans l'évènement `aurora:app` de `window` (`detail: { order, args }`).
 
-**Retour se sait avant le geste** : Android montre l'accueil sous le doigt quand l'app n'a rien à faire de Retour. Ce qui
-s'ouvre dans la page (une feuille, un panneau du lecteur, le cadenas) le demande tant que c'est ouvert (`takePhoneBack`,
-`libs/shared/interfaces`) ; la page dit alors « takesBack », et l'app lui rend Retour par « takeBack » : le dernier ouvert
-répond. Sinon : sortir du plein écran, un pas en arrière, puis l'accueil du téléphone, l'app restant ouverte. Tant que les
-commandes du lecteur sont là, « keepEdges » garde à sa barre les deux bords où commence le geste Retour.
-
 **Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
 vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
 répond « quiet », et ses minuteries s'arrêtent. Sans réponse en 20 secondes, elles s'arrêtent quand même. L'écran partagé et la
@@ -54,11 +48,23 @@ petite fenêtre n'arrêtent rien : la page y est encore visible.
 **Le premier dessin n'attend rien** : le moteur de la page et le petit serveur démarrent à côté (`ShellApp`) ; la page est faite
 quand les trois sont là. Un autre port est une autre adresse : une page neuve, jamais l'ancienne déplacée.
 
+**L'écran** (`PhoneScreen`) : debout partout ; le grand lecteur tourne avec le téléphone (la page dit « player ») ; une vidéo en
+plein écran se couche d'elle-même. L'heure se voit partout sauf dans le grand lecteur, qui garde la barre du bas ; le plein
+écran cache les deux. La place de l'heure et de l'encoche se garde une seule fois : par l'app autour de la page, par la page dans
+le lecteur couché (`_phone-notch.scss`) ; celle du bas et du clavier est à la page. Un moteur de page d'avant le 144 ne lui en dit
+rien : l'app garde alors tout elle-même.
+
+**Le petit serveur ne répond qu'à sa page** : toute app du téléphone peut joindre `127.0.0.1`. Un code neuf à chaque
+lancement (`PageKey`) est posé en cookie juste avant d'ouvrir la page (`MainActivity.show()`) ; sans lui, tout est refusé (403),
+les fichiers de la page compris. Un essai qui parle au serveur passe donc par la page.
+
 Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
 
 ## Les dossiers
 
 - `android/app` : la page, l'écran, les réglages ; `android/backend` : le serveur, en Java pur, essayé sans Android.
+- `android/decodertest` : l'écran d'essai du lecteur de Google (Media3) : ce que le téléphone sait lire, puis un film ou une
+  chaîne, et qui décode l'image et le son (appui long sur l'icône d'Aurora) ; `android/decoders` : le décodeur des sons qu'un téléphone n'a pas.
 - `devserver` : le même serveur en Node et un faux fournisseur ; `tests` : les essais ; `tools`, `scripts` : ce qui
   fabrique les listes d'essai, et copie la page dans l'app.
 
@@ -77,11 +83,12 @@ faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEY
 `TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app vise Android 16, accepte Android 14 et plus, pour une
 seule puce (`arm64-v8a`).
 
-- `./gradlew :backend:check` : les onze suites du serveur.
+- `./gradlew :backend:check` : les douze suites du serveur.
 - `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
 - `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
   porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une
   licence. `ANDROID_HOME` donné ; ses essais : `node --test mobile-shell/tools/*.test.mjs`.
 - `node --test mobile-shell/tests/*.test.mjs` : le manifeste, le serveur en Node et le faux fournisseur.
-- `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les trois autres `android-*.mjs`) : sur un téléphone
-  simulé, l'app déjà posée, `ANDROID_HOME` donné.
+- `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les autres `android-*.mjs`) : sur un téléphone
+  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` fabrique ses films avec `ffmpeg-static` et
+  demande un téléphone qui donne les droits « root » (une image `google_apis`).

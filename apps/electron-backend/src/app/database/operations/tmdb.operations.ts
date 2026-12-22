@@ -73,8 +73,10 @@ export async function setTmdbMetadata(
 }
 
 /**
- * Row count and payload size for the settings panel. `LENGTH()` on TEXT
- * counts CHARACTERS, so the cast to BLOB is what makes this bytes.
+ * Row count and payload size for the settings panel. `OCTET_LENGTH()` gives
+ * bytes (`LENGTH()` on TEXT counts characters) without loading the payload:
+ * a cast to BLOB read each of them in full, and the worker, which serves one
+ * request at a time, was held meanwhile (5-GESTES-F1).
  * Negative-match rows have a NULL payload; SUM skips them.
  */
 export async function getTmdbCacheStats(
@@ -83,7 +85,7 @@ export async function getTmdbCacheStats(
     const rows = (await db.all(sql`
         SELECT
             COUNT(*) AS entries,
-            COALESCE(SUM(LENGTH(CAST(payload AS BLOB))), 0) AS bytes
+            COALESCE(SUM(OCTET_LENGTH(payload)), 0) AS bytes
         FROM tmdb_metadata
     `)) as { entries: number; bytes: number }[];
 
@@ -101,7 +103,6 @@ export async function getTmdbCacheStats(
 export async function clearTmdbMetadata(
     db: AppDatabase
 ): Promise<{ success: boolean; deleted: number }> {
-    const { entries } = await getTmdbCacheStats(db);
-    await db.run(sql`DELETE FROM tmdb_metadata`);
-    return { success: true, deleted: entries };
+    const { changes } = await db.run(sql`DELETE FROM tmdb_metadata`);
+    return { success: true, deleted: changes };
 }
