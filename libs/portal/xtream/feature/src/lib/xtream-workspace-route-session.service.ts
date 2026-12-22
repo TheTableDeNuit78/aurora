@@ -323,26 +323,19 @@ export class XtreamWorkspaceRouteSession {
                 this.xtreamStore.prepareContentLoading(cacheScope);
             }
 
-            // The account's row first: the provider is asked with it. Nothing
-            // in the catalog's rows needs it: asked right behind it, not once
-            // it is there (58-98 ms, 22 Dec 2026).
-            const account = this.xtreamStore.fetchXtreamPlaylist();
+            await this.xtreamStore.fetchXtreamPlaylist();
             // A warm catalog is read from the database while the provider
             // answers (≈165 ms on Hugo's profile, fenêtre 4, 21 nov. 2026),
             // and the open page's own shows as soon as it is read
             // (5-FILMS-F3); the path chosen below takes the other reads.
-            const shownAhead =
+            [portalStatus] = await Promise.all([
+                this.xtreamStore.checkPortalStatus(),
                 isImportDrivenSection(section) && cacheScope
                     ? this.xtreamStore
                           .prefetchWarmContent(cacheScope)
-                          .then(() => account)
                           .then(() => this.xtreamStore.publishWarmContent())
                           .catch(() => undefined)
-                    : undefined;
-            await account;
-            [portalStatus] = await Promise.all([
-                this.xtreamStore.checkPortalStatus(),
-                shownAhead,
+                    : undefined,
             ]);
             canUseCachedContent =
                 portalStatus !== 'active' && cacheScope

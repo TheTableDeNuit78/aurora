@@ -1769,18 +1769,18 @@ export function withContent() {
                     const types = getTypesReadAheadForScope(scope);
                     if (
                         !ctx ||
-                        !usesSqlite ||
                         types.length === 0 ||
                         store.isContentInitialized() ||
                         store.activeImportSessionId() ||
                         hasPendingRestoreOrReadFailure(ctx.playlistId) ||
-                        hasCancelledPlaylistInitializationLock(ctx.playlistId)
+                        hasCancelledPlaylistInitializationLock(
+                            ctx.playlistId
+                        ) ||
+                        !(await areAllCatalogsWarm(ctx.playlistId)) ||
+                        getCredentialsFromStore()?.playlistId !== ctx.playlistId
                     ) {
                         return;
                     }
-                    // Asked before the rows, answered with them: a catalog
-                    // that is not whole drops what was read.
-                    const allWarm = areAllCatalogsWarm(ctx.playlistId);
 
                     // The page's categories first: the database answers one
                     // read at a time, and the page waits for both.
@@ -1810,18 +1810,11 @@ export function withContent() {
                         read.catch(() => undefined);
                         reads.set(type, read);
                     }
-                    const prefetch = {
+                    warmContentPrefetch = {
                         playlistId: ctx.playlistId,
                         reads,
                         page,
                     };
-                    // Set before that answer: what drops it meanwhile (a
-                    // reset, its categories read again) drops it for good.
-                    warmContentPrefetch = prefetch;
-                    const whole = await allWarm;
-                    if (!whole && warmContentPrefetch === prefetch) {
-                        warmContentPrefetch = null;
-                    }
                 },
 
                 /**

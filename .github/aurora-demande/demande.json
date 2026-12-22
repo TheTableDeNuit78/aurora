@@ -1,102 +1,33 @@
 {
- "source": "7e67ccc41ad4da5fd91b50b4a73c2440ee412f8b",
+ "source": "2273e4efbc2d2e90ec761d6b96c5fa4a022cc72a",
  "lots": [
-  "f3",
-  "lot-fiche.json"
+  "commit",
+  "coches-2330.json"
  ],
- "base": "5d78b4e9bf9a9dd3e8968b21c7c97791dc39c2f4",
- "copie": "f3",
+ "base": "eae061f6e3e6e66ba0a1838d7e61c5a2719b0195",
+ "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
+   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-trending.service.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-namesakes.fiche.spec.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "fiche-question-avant-les-lignes",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "asks for the rows without waiting to know that the catalog is whole",
-    "dit": ""
-   },
-   {
-    "id": "fiche-pas-gardee-montree",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "drops what it read ahead when a catalog is not fully imported",
-    "dit": ""
-   },
-   {
-    "id": "fiche-jetee-qui-revient",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "asks for the rows without waiting to know that the catalog is whole",
-    "dit": ""
-   },
-   {
-    "id": "fiche-vieille-jette-la-neuve",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "asks for the rows without waiting to know that the catalog is whole",
-    "dit": ""
-   },
-   {
-    "id": "fiche-web-lit-d-avance",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
-    ],
-    "tombe": "reads nothing ahead where no database keeps the rows (the browser)",
-    "dit": ""
-   },
-   {
-    "id": "fiche-route-l-un-apres-l-autre",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
-    ],
-    "tombe": "row, and shows it once both are there",
-    "dit": ""
-   },
-   {
-    "id": "fiche-route-montre-sans-la-fiche",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
-    ],
-    "tombe": "row, and shows it once both are there",
-    "dit": ""
-   },
-   {
-    "id": "fiche-route-sans-reprise",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts"
-    ],
-    "tombe": "lets a failed read-ahead change nothing",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts"
+   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
   ]
  }
 }
