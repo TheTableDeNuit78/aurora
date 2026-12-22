@@ -5,9 +5,9 @@ import { join } from 'node:path';
  * Waits until the profile's Local Storage journal holds `text`. The app asks
  * for that write (`flushStorageData()`), but Electron never says when it ends:
  * on a slow machine, a kill sent right after came first. Past the limit the
- * caller goes on, and the next launch judges what was kept. The limit stays
- * well under the 5 s after which Chromium writes on its own, so an app that
- * stops asking is still caught.
+ * caller goes on, and the next launch judges what was kept. It cannot tell who
+ * asked: Chromium also writes on its own, 5 s after the oldest change still
+ * waiting. The caller checks the app's own request.
  */
 export async function waitForLocalStorageOnDisk(
     dataDir: string,

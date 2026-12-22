@@ -9,8 +9,8 @@ import {
     test,
     xtreamMockServer,
 } from './electron-test-fixtures';
+import { crashElectronApp } from './support/crash-electron-app';
 import { enterAccountFirstSection } from './support/open-active-account';
-import { terminateElectronProcess } from './electron-process-termination';
 import { waitForLocalStorageOnDisk } from './support/local-storage-on-disk';
 import { recordCatalogRequests } from './xtream-selection.e2e-support';
 
@@ -126,37 +126,45 @@ test('crash after recovery acknowledgment cannot resurrect removed dormant histo
             ipcMain.handle(
                 'DB_SET_APP_STATE',
                 async (event, key, value, ...rest) => {
-                    const result = await original(event, key, value, ...rest);
-                    if (
-                        key === `xtream-history-recovery:${id}` &&
-                        value === ''
-                    ) {
-                        (
-                            globalThis as typeof globalThis & {
-                                recoveryAcknowledged?: boolean;
-                            }
-                        ).recoveryAcknowledged = true;
-                        // Keep the caller from consuming pending JSON before SIGKILL.
-                        return new Promise(() => undefined);
+                    if (key !== `xtream-history-recovery:${id}` || value !== '')
+                        return original(event, key, value, ...rest);
+                    const session = event.sender.session;
+                    const flush = session.flushStorageData;
+                    let flushAsked = false;
+                    session.flushStorageData = () => {
+                        flushAsked = true;
+                        flush.call(session);
+                    };
+                    try {
+                        await original(event, key, value, ...rest);
+                    } finally {
+                        session.flushStorageData = flush;
                     }
-                    return result;
+                    (
+                        globalThis as typeof globalThis & {
+                            recoveryAcknowledged?: { flushAsked: boolean };
+                        }
+                    ).recoveryAcknowledged = { flushAsked };
+                    // Keep the caller from consuming pending JSON before the crash.
+                    return new Promise(() => undefined);
                 }
             );
         }, seeded.id);
         await page.goto(pathToFileURL(packagedRendererIndexPath).href);
         await enterAccountFirstSection(page, title);
+        // Acknowledged, and the app itself asked for the archive to be written.
         await expect
             .poll(() =>
                 app.electronApp.evaluate(
                     () =>
                         (
                             globalThis as typeof globalThis & {
-                                recoveryAcknowledged?: boolean;
+                                recoveryAcknowledged?: { flushAsked: boolean };
                             }
                         ).recoveryAcknowledged
                 )
             )
-            .toBe(true);
+            .toEqual({ flushAsked: true });
         const current = await page.evaluate(
             (id) =>
                 JSON.parse(
@@ -172,13 +180,7 @@ test('crash after recovery acknowledgment cannot resurrect removed dormant histo
         // The app's own mark on the archive it flushed before acknowledging.
         expect(current.revision).toEqual(expect.any(String));
         await waitForLocalStorageOnDisk(dataDir, current.revision);
-        const child = app.electronApp.process();
-        const exited = new Promise<void>((resolve) =>
-            child.once('exit', () => resolve())
-        );
-        terminateElectronProcess(child, 'SIGKILL');
-        await exited;
-        await closeElectronApp(app);
+        await crashElectronApp(app, dataDir);
         app = await launchElectronApp(dataDir);
         page = app.mainWindow;
         await enterAccountFirstSection(page, title);

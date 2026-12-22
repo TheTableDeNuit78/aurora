@@ -10,7 +10,7 @@ import {
     xtreamMockServer,
     waitForSourceRowIdle,
 } from './electron-test-fixtures';
-import { terminateElectronProcess } from './electron-process-termination';
+import { crashElectronApp } from './support/crash-electron-app';
 import { waitForLocalStorageOnDisk } from './support/local-storage-on-disk';
 import { recordCatalogRequests } from './xtream-selection.e2e-support';
 
@@ -120,12 +120,23 @@ for (const scope of ['source', 'global'] as const)
                         throw new Error('Missing history clear handler');
                     ipcMain.removeHandler(channel);
                     ipcMain.handle(channel, async (event, ...args) => {
-                        await original(event, ...args);
+                        const session = event.sender.session;
+                        const flush = session.flushStorageData;
+                        let flushAsked = false;
+                        session.flushStorageData = () => {
+                            flushAsked = true;
+                            flush.call(session);
+                        };
+                        try {
+                            await original(event, ...args);
+                        } finally {
+                            session.flushStorageData = flush;
+                        }
                         (
                             globalThis as typeof globalThis & {
-                                historyClearCommitted?: boolean;
+                                historyClear?: { flushAsked: boolean };
                             }
-                        ).historyClearCommitted = true;
+                        ).historyClear = { flushAsked };
                         return new Promise(() => undefined);
                     });
                 },
@@ -155,18 +166,19 @@ for (const scope of ['source', 'global'] as const)
                 },
                 { id, scope, revision }
             );
+            // Committed, and the app itself asked for the archive to be written.
             await expect
                 .poll(() =>
                     app.electronApp.evaluate(
                         () =>
                             (
                                 globalThis as typeof globalThis & {
-                                    historyClearCommitted?: boolean;
+                                    historyClear?: { flushAsked: boolean };
                                 }
-                            ).historyClearCommitted
+                            ).historyClear
                     )
                 )
-                .toBe(true);
+                .toEqual({ flushAsked: true });
             const current = await page.evaluate(
                 (id) =>
                     JSON.parse(
@@ -176,13 +188,7 @@ for (const scope of ['source', 'global'] as const)
             );
             expect(current.recentlyViewed).toEqual([]);
             await waitForLocalStorageOnDisk(dataDir, revision);
-            const child = app.electronApp.process();
-            const exited = new Promise<void>((resolve) =>
-                child.once('exit', () => resolve())
-            );
-            terminateElectronProcess(child, 'SIGKILL');
-            await exited;
-            await closeElectronApp(app);
+            await crashElectronApp(app, dataDir);
             app = await launchElectronApp(dataDir);
             page = app.mainWindow;
             const dormant = await page.evaluate(
