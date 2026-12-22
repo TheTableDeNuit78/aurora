@@ -399,6 +399,8 @@ export class PortalInlinePlayerComponent {
     readonly upNextEpisodeSelected = output<UpNextRailItem>();
     /** A season tab picked in the fullscreen episode panel (lazy load hook). */
     readonly episodePanelSeasonSelected = output<string>();
+    /** A season there rested on or pressed, before the click. */
+    readonly episodePanelSeasonPrefetch = output<string>();
 
     constructor() {
         effect((onCleanup) => {

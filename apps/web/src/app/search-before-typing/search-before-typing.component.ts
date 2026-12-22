@@ -25,10 +25,7 @@ import {
     type WaitedSearch,
     WaitedSearchesService,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamHiddenTitlesService,
-} from '@iptvnator/portal/xtream/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     DownloadsService,
     injectTranslationTick,
@@ -343,10 +340,7 @@ export class SearchBeforeTypingComponent {
         // where the catalog lives in its database.
         const source = inject(XTREAM_DATA_SOURCE, { optional: true });
         if (source && this.runtime.supportsXtreamSqliteDataSource) {
-            const run = waitedSearchRun(
-                source,
-                inject(XtreamHiddenTitlesService)
-            );
+            const run = waitedSearchRun(source);
             effect(() => {
                 const id = this.playlistContext.activePlaylist()?._id;
                 if (!id) return;

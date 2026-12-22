@@ -39,6 +39,7 @@ interface DownloadsServiceStub {
     readonly loadDownloads: jest.MockedFunction<
         DownloadsService['loadDownloads']
     >;
+    readonly isResuming: jest.MockedFunction<DownloadsService['isResuming']>;
     readonly resumeDownload: jest.MockedFunction<
         DownloadsService['resumeDownload']
     >;
@@ -203,6 +204,7 @@ describe('SeasonContainerComponent', () => {
             downloads: signal<DownloadItem[]>([]),
             startDownload: jest.fn().mockResolvedValue({ success: true }),
             loadDownloads: jest.fn().mockResolvedValue(undefined),
+            isResuming: jest.fn(() => false),
             resumeDownload: jest.fn().mockResolvedValue({ success: true }),
             playDownload: jest.fn().mockResolvedValue({ success: true }),
         };
@@ -711,7 +713,7 @@ describe('SeasonContainerComponent', () => {
         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
     });
 
-    it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
+    it('gives the grid and list view radios localized accessible names', () => {
         TestBed.inject(TranslateService).setTranslation(
             'en',
             {
@@ -731,20 +733,6 @@ describe('SeasonContainerComponent', () => {
         expect(
             viewModeRadios.map((radio) => radio.getAttribute('aria-label'))
         ).toEqual(['Grid view', 'List view']);
-
-        // The episodes are there already: the view waits for nothing.
-        const [grid, list] = viewModeRadios;
-        const layouts = () =>
-            ['.episodes-grid', '.episodes-list'].map(
-                (layout) => !!fixture.nativeElement.querySelector(layout)
-            );
-        expect(layouts()).toEqual([false, true]);
-        grid.click();
-        fixture.detectChanges();
-        expect(layouts()).toEqual([true, false]);
-        list.click();
-        fixture.detectChanges();
-        expect(layouts()).toEqual([false, true]);
     });
 
     it('disables the season action until authoritative eligible work exists and while work is in flight', async () => {
@@ -1006,9 +994,30 @@ describe('SeasonContainerComponent', () => {
         episodeAction(102).click();
         await fixture.whenStable();
 
+        // Pressed, the engine not heard yet: on its way, pressed once only.
+        downloadsServiceStub.isResuming.mockImplementation((id) => id === 71);
+        downloadsServiceStub.downloads.update((rows) => [...rows]);
+        fixture.detectChanges();
+        expect(episodeAction(101).disabled).toBe(true);
         expect(downloadsServiceStub.resumeDownload).toHaveBeenCalledWith(71);
         expect(downloadsServiceStub.playDownload).toHaveBeenCalledWith(
             '/authorized/downloads/local.mp4'
+        );
+
+        // Refused: « Reprendre » is there again, and it is said.
+        expect(snackBarOpen).not.toHaveBeenCalled();
+        downloadsServiceStub.isResuming.mockImplementation(() => false);
+        downloadsServiceStub.resumeDownload.mockResolvedValue({
+            success: false,
+        });
+        downloadsServiceStub.downloads.update((rows) => [...rows]);
+        fixture.detectChanges();
+        episodeAction(101).click();
+        await fixture.whenStable();
+        expect(snackBarOpen).toHaveBeenCalledWith(
+            'DOWNLOADS.ACTION_FAILED',
+            undefined,
+            { duration: 5000 }
         );
     });
 

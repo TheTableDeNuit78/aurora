@@ -33,6 +33,13 @@ export class DownloadsService implements OnDestroy {
     readonly hasAuthoritativeDownloadList =
         this.downloadListLoadState.hasAuthoritativeList;
 
+    /**
+     * The rows « Reprendre » was pressed on, until the list read after the
+     * answer: the engine looks the provider's name up first, seconds without
+     * a network (5-REPRENDRE-TELECHARGEMENT-AU-CLIC-F4).
+     */
+    private readonly resumingIds = signal<ReadonlySet<number>>(new Set());
+
     /** Whether the download feature is available (Electron only) */
     readonly isAvailable = computed(() => this.runtime.supportsDownloads);
 
@@ -213,6 +220,35 @@ export class DownloadsService implements OnDestroy {
             return { success: false, error: 'Downloads not available' };
         }
 
+        this.markResuming(downloadId, true);
+        const result = await this.askResume(downloadId);
+        const answered = () => this.markResuming(downloadId, false);
+        if (result.success) void this.loadDownloads().then(answered);
+        else answered();
+        return result;
+    }
+
+    /**
+     * « Reprendre » pressed, its answer on the way: shown as waiting its
+     * turn. The row keeps its true status in `downloads`: the guard of an
+     * account's places pauses every queued row while a film plays.
+     */
+    isResuming(downloadId: number): boolean {
+        return this.resumingIds().has(downloadId);
+    }
+
+    private markResuming(downloadId: number, resuming: boolean): void {
+        this.resumingIds.update((ids) => {
+            const next = new Set(ids);
+            if (resuming) next.add(downloadId);
+            else next.delete(downloadId);
+            return next;
+        });
+    }
+
+    private async askResume(
+        downloadId: number
+    ): Promise<{ success: boolean; error?: string }> {
         const folder = await this.loadDownloadFolder();
         if (!folder) {
             return { success: false, error: 'No download folder configured' };
@@ -458,7 +494,7 @@ export class DownloadsService implements OnDestroy {
     }
 
     /**
-     * Check if content has a paused download
+     * Check if content has a paused download, not being resumed
      */
     isPaused(
         xtreamId: number,
@@ -470,7 +506,7 @@ export class DownloadsService implements OnDestroy {
             playlistId,
             contentType
         );
-        return download?.status === 'paused';
+        return download?.status === 'paused' && !this.isResuming(download.id);
     }
 
     /**

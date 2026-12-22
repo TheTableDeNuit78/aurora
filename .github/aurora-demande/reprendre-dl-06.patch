@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+@@ -248,7 +248,7 @@ export class VodDetailsDownloadsService {
+             'vod'
+         );
+         // Refused (no network…): « Reprendre » is back, and it is said.
+-        if (!success)
++        if (success)
+             this.snackBar.open(
+                 this.translateService.instant('DOWNLOADS.ACTION_FAILED'),
+                 undefined,

@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatMenuTrigger } from '@angular/material/menu';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
@@ -359,6 +361,35 @@ describe('DashboardRailComponent', () => {
             // Only the card with a ⋮ keeps its name clear of it.
             expect(cards[0].classList).toContain('rail__card--has-actions');
             expect(cards[1].classList).not.toContain('rail__card--has-actions');
+        });
+
+        // 5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4
+        it('closes the ⋮ at the click on one of its rows, its card still there', async () => {
+            await renderCards([
+                card({
+                    contentType: 'series',
+                    actions: [
+                        {
+                            id: 'mark-watched',
+                            icon: 'delete',
+                            labelKey: 'WORKSPACE.DASHBOARD.MARK_WATCHED',
+                        },
+                    ],
+                }),
+            ]);
+            const chosen = jest.fn();
+            renderedFixture?.componentInstance.actionSelected.subscribe(chosen);
+            const trigger = renderedFixture?.debugElement
+                .query(By.directive(MatMenuTrigger))
+                .injector.get(MatMenuTrigger);
+            trigger?.openMenu();
+            renderedFixture?.detectChanges();
+            expect(trigger?.menuOpen).toBe(true);
+
+            document.querySelector<HTMLElement>('.mat-mdc-menu-item')?.click();
+
+            expect(chosen).toHaveBeenCalledTimes(1);
+            expect(trigger?.menuOpen).toBe(false);
         });
 
         // The old Aurora's "Continue watching" cards: wide, with a white
