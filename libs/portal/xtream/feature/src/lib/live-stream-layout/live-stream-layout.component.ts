@@ -30,6 +30,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
@@ -223,6 +224,7 @@ const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
         ChannelListHiddenStateComponent,
         PortalEmptyStateComponent,
         ResizableDirective,
+        OnTouchPipe,
         TranslatePipe,
         WebPlayerViewComponent,
     ],
@@ -1661,7 +1663,7 @@ export class LiveStreamLayoutComponent
             !this.hostElement.nativeElement.closest('[inert]')
         ) {
             event.preventDefault();
-            if (!event.repeat) this.livePanels.toggleSidebar();
+            this.livePanels.toggleSidebar();
         }
     }
 

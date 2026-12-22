@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { phoneUpright } from '@iptvnator/ui/components';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { PortalEmptyStateComponent } from '../portal-empty-state/portal-empty-state.component';
 
 /**
@@ -13,15 +13,16 @@ import { PortalEmptyStateComponent } from '../portal-empty-state/portal-empty-st
  */
 @Component({
     selector: 'app-channel-list-hidden-state',
-    imports: [PortalEmptyStateComponent, TranslatePipe],
+    imports: [OnTouchPipe, PortalEmptyStateComponent, TranslatePipe],
     template: `
         <app-portal-empty-state
             icon="view_sidebar"
             [message]="'LAYOUT.CHANNELS_LIST_HIDDEN' | translate"
             [hint]="
-                phone()
-                    ? ('LAYOUT.CHANNELS_LIST_HIDDEN_HINT_PHONE' | translate)
-                    : ('LAYOUT.CHANNELS_LIST_HIDDEN_HINT' | translate)
+                'LAYOUT.CHANNELS_LIST_HIDDEN_HINT'
+                    | translate
+                    | onTouch
+                        : ('LAYOUT.CHANNELS_LIST_HIDDEN_HINT_PHONE' | translate)
             "
             [actionLabel]="'LAYOUT.SHOW_CHANNELS_LIST' | translate"
             actionIcon="chevron_right"
@@ -39,6 +40,4 @@ import { PortalEmptyStateComponent } from '../portal-empty-state/portal-empty-st
 })
 export class ChannelListHiddenStateComponent {
     readonly restore = output<void>();
-    /** A phone held upright has no Ctrl+B: its hint names the button alone. */
-    readonly phone = phoneUpright();
 }

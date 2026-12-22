@@ -1,604 +1,688 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-add-account.e2e.ts b/apps/electron-backend-e2e/src/aurora-add-account.e2e.ts
-index 4122cdcc..d664b79a 100644
---- a/apps/electron-backend-e2e/src/aurora-add-account.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-add-account.e2e.ts
-@@ -27,31 +27,6 @@ async function laidOut(locator: Locator) {
-     return box;
- }
- 
--type Veiled = Window & { veilByFrame?: number[] };
--
--/** How opaque the darkest veil is, at each image from now on. */
--async function watchVeil(page: Page) {
--    await page.evaluate(() => {
--        const seen: number[] = [];
--        (window as Veiled).veilByFrame = seen;
--        const look = () => {
--            const veils = document.querySelectorAll(
--                '.cdk-overlay-dark-backdrop'
--            );
--            seen.push(
--                Math.max(
--                    0,
--                    ...[...veils].map((veil) =>
--                        Number(getComputedStyle(veil).opacity)
--                    )
--                )
--            );
--            requestAnimationFrame(look);
--        };
--        requestAnimationFrame(look);
--    });
--}
--
- async function openAddAccount(page: Page) {
-     await openSources(page);
-     await page.getByTestId('account-add').click();
-@@ -109,19 +84,12 @@ test('Comptes: « Add an account » opens our own welcome in a box, adds the sec
-             contentType: 'image/png',
-         });
- 
--        // A file closes ours and goes on in IPTVnator's dialog, under one
--        // veil to the eye: the page never shows between the two.
-+        // A file closes ours and goes on in IPTVnator's dialog.
-         await id('welcome-kind-m3u').click();
--        await watchVeil(page);
-         await id('welcome-m3u-file').click();
-         await expect(page.locator('app-add-playlist')).toBeVisible();
-         await expect(id('welcome-account')).toHaveCount(0);
-         await expect(page.locator('mat-dialog-container')).toHaveCount(1);
--        const veilByFrame = await page.evaluate(
--            () => (window as Veiled).veilByFrame ?? []
--        );
--        expect(veilByFrame.length).toBeGreaterThan(1);
--        expect(Math.min(...veilByFrame)).toBeGreaterThan(0.9);
-         await page.keyboard.press('Escape');
-         await expect(page.locator('mat-dialog-container')).toHaveCount(0);
- 
-diff --git a/apps/electron-backend-e2e/src/material-motion.e2e.ts b/apps/electron-backend-e2e/src/material-motion.e2e.ts
-index 522f9e61..9e08dbdd 100644
---- a/apps/electron-backend-e2e/src/material-motion.e2e.ts
-+++ b/apps/electron-backend-e2e/src/material-motion.e2e.ts
-@@ -174,7 +174,7 @@ test.describe('Material motion without the animations module', () => {
- 
-             // Dialog: Material drives it with transitions whose duration it
-             // writes on the container; the surface scales in. Confirming
--            // closes it at once and shows a snack-bar.
-+            // closes it after the exit transition and shows a snack-bar.
-             const beforeDialog = await recordedCount(page);
-             const dialog = await openClearEpgDialog(page);
-             await expect(dialog).not.toHaveClass(/_mat-animation-noopable/);
-@@ -193,23 +193,14 @@ test.describe('Material motion without the animations module', () => {
-             });
-             const beforeClose = await recordedCount(page);
-             await dialog.getByTestId('confirm-dialog-confirm').click();
--            await expect(dialog).toHaveCount(0);
--            // Closed, the box goes with no fade (dialog-size.ts). Its veil
--            // ends a transition all the same (styles.scss, 1ms): without
--            // one, the CDK would keep it for 500ms.
--            await expectMotion(page, 'transitionend', 'opacity', {
--                targetClass: 'cdk-overlay-dark-backdrop',
-+            // Closing fades the inner container out. Material detaches the
-+            // container on a timer of the same length, so the fade's end
-+            // may never be observed; its start is, in the first frame.
-+            await expectMotion(page, 'transitionrun', 'opacity', {
-+                targetClass: 'mat-mdc-dialog-inner-container',
-                 since: beforeClose,
-             });
--            expect(
--                (await motionEvents(page))
--                    .slice(beforeClose)
--                    .filter(
--                        ({ type, target }) =>
--                            type === 'transitionrun' &&
--                            target.includes('mat-mdc-dialog-inner-container')
--                    )
--            ).toEqual([]);
-+            await expect(dialog).toHaveCount(0);
- 
-             const snackBar = page.locator('.mat-mdc-snack-bar-container');
-             await expect(snackBar).toBeVisible();
-diff --git a/apps/web/src/app/services/workspace-shell-actions.service.spec.ts b/apps/web/src/app/services/workspace-shell-actions.service.spec.ts
-index a5f07d16..1b81036d 100644
---- a/apps/web/src/app/services/workspace-shell-actions.service.spec.ts
-+++ b/apps/web/src/app/services/workspace-shell-actions.service.spec.ts
-@@ -1,5 +1,5 @@
- import { TestBed } from '@angular/core/testing';
--import { Subject } from 'rxjs';
-+import { of } from 'rxjs';
- import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
- import type { WorkspacePlaylistType } from '@iptvnator/workspace/shell/util';
- import { AppWorkspaceShellActionsService } from './workspace-shell-actions.service';
-@@ -10,7 +10,7 @@ import { AppWorkspaceShellActionsService } from './workspace-shell-actions.servi
- // message, and the « Playlists M3U » card's address.
- describe('AppWorkspaceShellActionsService — the add dialogs', () => {
-     const open = jest.fn();
--    let closed: Subject<WorkspacePlaylistType | undefined>;
-+    let chosen: WorkspacePlaylistType | undefined;
-     let actions: AppWorkspaceShellActionsService;
- 
-     // The library loads on demand, here as in the app.
-@@ -24,9 +24,9 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
-     };
- 
-     beforeEach(() => {
--        closed = new Subject();
-+        chosen = undefined;
-         open.mockReset();
--        open.mockImplementation(() => ({ afterClosed: () => closed }));
-+        open.mockImplementation(() => ({ afterClosed: () => of(chosen) }));
-         TestBed.configureTestingModule({
-             providers: [
-                 {
-@@ -60,29 +60,19 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
-                 (await dialogs()).AddPlaylistDialogComponent
-             );
-             expect(open.mock.calls[0][1].data).toEqual({ type });
--            expect(open.mock.calls[0][1].backdropClass).toBeUndefined();
-         }
-     );
- 
--    it('goes on to IPTVnator’s dialog for the portal chosen in ours, as ours closes', async () => {
-+    it('goes on to IPTVnator’s dialog for the portal chosen in ours', async () => {
-+        chosen = 'stalker';
-+        actions.openAddPlaylistDialog('xtream');
-+        await opened(2);
-         const { AddAccountDialogComponent, AddPlaylistDialogComponent } =
-             await dialogs();
--        actions.openAddPlaylistDialog('xtream');
--        await opened(1);
--        // No load, no wait between the two: an image would fall there,
--        // without a veil.
--        closed.next('stalker');
-         expect(open.mock.calls.map(([component]) => component)).toEqual([
-             AddAccountDialogComponent,
-             AddPlaylistDialogComponent,
-         ]);
--        expect(open.mock.calls[1][1]).toMatchObject({
--            data: { type: 'stalker' },
--            // Nor a fade: its veil takes over from ours.
--            backdropClass: [
--                'cdk-overlay-dark-backdrop',
--                'app-dialog-veil-stays',
--            ],
--        });
-+        expect(open.mock.calls[1][1].data).toEqual({ type: 'stalker' });
-     });
- });
-diff --git a/apps/web/src/app/services/workspace-shell-actions.service.ts b/apps/web/src/app/services/workspace-shell-actions.service.ts
-index bd32b36e..a641606d 100644
---- a/apps/web/src/app/services/workspace-shell-actions.service.ts
-+++ b/apps/web/src/app/services/workspace-shell-actions.service.ts
-@@ -1,4 +1,4 @@
--import { inject, Injectable, Injector, Provider, Type } from '@angular/core';
-+import { inject, Injectable, Injector, Provider } from '@angular/core';
- import type { MatDialog } from '@angular/material/dialog';
- import { PORTAL_SHELL_ACTIONS } from '@iptvnator/portal/shared/util/tokens';
- import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
-@@ -10,14 +10,6 @@ import {
-     WorkspaceShellActions,
- } from '@iptvnator/workspace/shell/util';
- 
--/**
-- * The veil of a dialog that follows another: there at once (styles.scss). The
-- * first one left with its box, and a fade would show the page between the two.
-- */
--const VEIL_STAYS = {
--    backdropClass: ['cdk-overlay-dark-backdrop', 'app-dialog-veil-stays'],
--};
--
- /**
-  * Named by the app's providers (`provideWorkspaceShellActions`), so it sits
-  * in the first bundle: every dialog it opens, and Material's dialog service
-@@ -50,25 +42,17 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
-         }
-         this.openDialog(
-             import('@iptvnator/playlist/import/feature'),
--            (dialog, feature) => {
-+            (dialog, { AddAccountDialogComponent }) => {
-                 dialog
-                     .open<unknown, unknown, WorkspacePlaylistType>(
--                        feature.AddAccountDialogComponent,
-+                        AddAccountDialogComponent,
-                         // Wider than the large preset: the welcome's two
-                         // columns, the form and its checks.
-                         { ...dialogSize('lg'), width: '1040px' }
-                     )
-                     .afterClosed()
-                     .subscribe((chosen) => {
--                        if (!chosen) return;
--                        // In the very task that closes ours: no image falls
--                        // between the two veils.
--                        this.showImportDialog(
--                            dialog,
--                            feature.AddPlaylistDialogComponent,
--                            chosen,
--                            VEIL_STAYS
--                        );
-+                        if (chosen) this.openImportDialog(chosen);
-                     });
-             }
-         );
-@@ -77,26 +61,17 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
-     private openImportDialog(type: WorkspacePlaylistType): void {
-         this.openDialog(
-             import('@iptvnator/playlist/import/feature'),
--            (dialog, { AddPlaylistDialogComponent }) =>
--                this.showImportDialog(dialog, AddPlaylistDialogComponent, type)
-+            (dialog, { AddPlaylistDialogComponent }) => {
-+                dialog.open(AddPlaylistDialogComponent, {
-+                    // The method-card grid collapses through its own
-+                    // breakpoints inside the large preset.
-+                    ...dialogSize('lg'),
-+                    data: { type },
-+                });
-+            }
-         );
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
+index ad647329..94ded9e3 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts
+@@ -1,6 +1,4 @@
+ import type { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
+-import type { SQL } from 'drizzle-orm';
+-import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+ import type { AppDatabase } from '../database.types';
+ import {
+     clearTmdbMetadata,
+@@ -116,23 +114,17 @@ describe('tmdb.operations', () => {
+ describe('tmdb cache maintenance', () => {
+     function createStatsDb(rows: unknown[]) {
+         const all = jest.fn().mockResolvedValue(rows);
+-        const run = jest.fn().mockResolvedValue({ changes: rows.length });
++        const run = jest.fn().mockResolvedValue(undefined);
+         return { db: { all, run } as unknown as AppDatabase, all, run };
      }
  
--    private showImportDialog(
--        dialog: MatDialog,
--        component: Type<unknown>,
--        type: WorkspacePlaylistType,
--        veil: { backdropClass?: string[] } = {}
--    ): void {
--        dialog.open(component, {
--            // The method-card grid collapses through its own breakpoints
--            // inside the large preset.
--            ...dialogSize('lg'),
--            ...veil,
--            data: { type },
--        });
--    }
--
-     /** Opens once both the dialog service and the component's chunk are in. */
-     private openDialog<T>(
-         load: Promise<T>,
-diff --git a/apps/web/src/styles.dialog-shell.spec.ts b/apps/web/src/styles.dialog-shell.spec.ts
-index 9433fc78..03d73cab 100644
---- a/apps/web/src/styles.dialog-shell.spec.ts
-+++ b/apps/web/src/styles.dialog-shell.spec.ts
-@@ -148,29 +148,8 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
-             GLOBAL.indexOf('@media (prefers-reduced-motion: no-preference) {')
-         );
-         expect(motion).toContain(
--            '.cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
-+            '.cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
-         );
--        // Closed, the veil goes with its box: no fade once it hides.
--        expect(
--            rules(GLOBAL).find(({ selectors }) =>
--                selectors.includes(
--                    '.cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-showing)'
--                )
--            )
--        ).toMatchObject({
--            selectors: expect.arrayContaining([
--                '.account-full-backdrop:not(.cdk-overlay-backdrop-showing)',
--                '.catalog-choice-backdrop:not(.cdk-overlay-backdrop-showing)',
--            ]),
--            body: 'backdrop-filter: none; transition-duration: 1ms;',
--        });
--        // One dialog after another: the second veil is there at once.
--        expect(
--            declarations(
--                GLOBAL,
--                '.cdk-overlay-dark-backdrop.app-dialog-veil-stays'
--            )
--        ).toBe('transition-duration: 1ms !important;');
-         expect(motion).toContain(
-             'transition-duration: var(--app-dialog-enter-duration, 400ms);'
-         );
-diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index 2992d146..4d8941ce 100644
---- a/apps/web/src/styles.scss
-+++ b/apps/web/src/styles.scss
-@@ -295,37 +295,16 @@ body.dark-theme {
-     backdrop-filter: var(--app-dialog-backdrop-filter, blur(6px));
- }
+     it('reports entry count and payload bytes', async () => {
+-        const { db, all } = createStatsDb([{ entries: 42, bytes: 123456 }]);
++        const { db } = createStatsDb([{ entries: 42, bytes: 123456 }]);
  
--// A closed dialog leaves at once (dialog-size.ts), its veil with it, as the
--// old modal: the CDK's 400ms fade would outlive the box. 1ms, never 0:
--// without a transition to end, the CDK keeps the veil 500ms, unseen, and
--// Escape waits for it to go. No blur in its last frame: the shell's style
--// above has left with the box.
--.cdk-overlay-dark-backdrop,
--.account-full-backdrop,
--.catalog-choice-backdrop {
--    &:not(.cdk-overlay-backdrop-showing) {
--        backdrop-filter: none;
--        transition-duration: 1ms;
--    }
--}
--
--// The dialog another one's answer opens (« Add an account », then the kind
--// chosen): the first veil is gone, and a fade of this one would show the page
--// between the two.
--.cdk-overlay-dark-backdrop.app-dialog-veil-stays {
--    transition-duration: 1ms !important;
--}
--
- // The old veil faded in with its box (`fadeUp`, 130ms); the CDK's takes
- // 400ms. Not under reduced motion, nor with the animations off: the CDK's
- // own 1ms and `transition: none` stay.
- @media (prefers-reduced-motion: no-preference) {
--    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
--            .cdk-overlay-backdrop-noop-animation
--        ):has(+ .cdk-global-overlay-wrapper app-dialog-shell),
--    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
--            .cdk-overlay-backdrop-noop-animation
--        ):has(~ .cdk-overlay-pane app-dialog-shell) {
-+    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
-+            + .cdk-global-overlay-wrapper app-dialog-shell
-+        ),
-+    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
-+            ~ .cdk-overlay-pane app-dialog-shell
-+        ) {
-         transition-duration: var(--app-dialog-enter-duration, 400ms);
-         transition-timing-function: var(
-             --app-dialog-enter-easing,
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts
-index 82f3efe7..8ea212a5 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts
-@@ -11,7 +11,6 @@ import {
-     MatDialogRef,
- } from '@angular/material/dialog';
- import { TranslatePipe } from '@ngx-translate/core';
--import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
+         await expect(getTmdbCacheStats(db)).resolves.toEqual({
+             entries: 42,
+             bytes: 123456,
+         });
+-        // 5-GESTES-F1: sized without loading 155,000 payloads. A cast, or
+-        // LENGTH() on a blob, would hold the worker again.
+-        const [query] = all.mock.calls[0] as [SQL];
+-        const text = new SQLiteSyncDialect().sqlToQuery(query).sql;
+-        expect(text).toContain('SUM(OCTET_LENGTH(payload))');
+-        expect(text).not.toMatch(/CAST/i);
+     });
  
- /** The dialog panel and its veil, styled by this component's sheet. */
- export const CATALOG_CHOICE_PANEL = 'catalog-choice-panel';
-@@ -68,7 +67,6 @@ export function catalogChoiceSheetConfig<T>(
-     sheet: CatalogChoiceSheet<T>
- ): MatDialogConfig<CatalogChoiceSheet<T>> {
-     return {
--        ...DIALOG_CLOSES_AT_ONCE,
-         data: sheet,
-         panelClass: CATALOG_CHOICE_PANEL,
-         backdropClass: CATALOG_CHOICE_BACKDROP,
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts
-index be9cce5c..e8b896ba 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts
-@@ -10,7 +10,6 @@ import {
-     MatDialogRef,
- } from '@angular/material/dialog';
- import { TranslatePipe } from '@ngx-translate/core';
--import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
- import type { AccountFullSheet } from './account-full';
- 
- /** The dialog panel and its backdrop, styled by this component's sheet. */
-@@ -72,7 +71,6 @@ export function accountFullDialogConfig(
-     sheet: AccountFullSheet
- ): MatDialogConfig<AccountFullSheet> {
-     return {
--        ...DIALOG_CLOSES_AT_ONCE,
-         data: sheet,
-         panelClass: ACCOUNT_FULL_PANEL,
-         backdropClass: ACCOUNT_FULL_BACKDROP,
-diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts
-index 54406bf9..ed702f27 100644
---- a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts
-@@ -45,7 +45,6 @@ import {
-     MenuItemRadioCheckDirective,
-     MenuItemRadioDirective,
- } from '../../menu-item-radio/menu-item-radio.directive';
--import { DIALOG_CLOSES_AT_ONCE } from '../../dialog-shell/dialog-size';
- import { ResizableDirective } from '../../resizable/resizable.directive';
- import {
-     GroupManagementDialogComponent,
-@@ -480,7 +479,6 @@ export class GroupsViewComponent {
-                 })
-             );
-         const dialogRef = this.dialog.open(GroupManagementDialogComponent, {
--            ...DIALOG_CLOSES_AT_ONCE,
-             data: {
-                 groups,
-                 hiddenGroupTitles: this.hiddenGroupTitles(),
-diff --git a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
-index 4248f3e0..8fb7bd32 100644
---- a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
-+++ b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
-@@ -1,6 +1,5 @@
- import { inject, Injectable } from '@angular/core';
- import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
--import { DIALOG_CLOSES_AT_ONCE } from '../dialog-shell/dialog-size';
- import { TrailerDialogState } from './trailer-dialog-state';
- import {
-     TrailerDialogComponent,
-@@ -17,7 +16,6 @@ export class TrailerDialogService {
- 
-     open(data: TrailerDialogData): MatDialogRef<TrailerDialogComponent> {
-         const ref = this.dialog.open(TrailerDialogComponent, {
--            ...DIALOG_CLOSES_AT_ONCE,
-             data,
-             width: 'min(880px, calc(100vw - 48px))',
-             maxWidth: '880px',
-diff --git a/libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts b/libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts
-index 6747634b..d1d2606e 100644
---- a/libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts
-+++ b/libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts
-@@ -1,45 +1,5 @@
--import { readdirSync, readFileSync } from 'node:fs';
--import { join } from 'node:path';
--import { Component } from '@angular/core';
--import { TestBed } from '@angular/core/testing';
--import { MatDialog } from '@angular/material/dialog';
- import { DIALOG_WIDTHS, dialogSize } from './dialog-size';
- 
--@Component({ template: '<button>Fermer</button>' })
--class AnyDialogComponent {}
--
--/** The arguments of every `dialog.open(…)` of a source file. */
--function openings(source: string): string[] {
--    const open =
--        /(?<!trailer|programme)\b(?:mat)?dialogs?\s*\.open\b\s*(?:<[^()]*?>)?\s*\(/gi;
--    return [...source.matchAll(open)].map((match) => {
--        const start = match.index + match[0].length;
--        let depth = 1;
--        let end = start;
--        for (; depth && end < source.length; end++) {
--            if (source[end] === '(') depth++;
--            if (source[end] === ')') depth--;
--        }
--        return source.slice(start, end - 1);
--    });
--}
--
--/** What closes a dialog at once: the option, or a config that has it. */
--const CLOSES_AT_ONCE =
--    /dialogSize\(|DIALOG_CLOSES_AT_ONCE|exitAnimationDuration: '0ms'/;
--const NAMED_CONFIG = /\b(\w*DIALOG_CONFIG|\w+(?:Dialog|Sheet)Config)\b/;
--
--function sources(directory: string): string[] {
--    return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
--        if (entry.name === 'node_modules' || entry.name.startsWith('.')) {
--            return [];
--        }
--        const path = join(directory, entry.name);
--        if (entry.isDirectory()) return sources(path);
--        return /(?<!\.(?:spec|stub|d))\.ts$/.test(entry.name) ? [path] : [];
--    });
--}
--
- describe('dialogSize', () => {
-     it.each(['sm', 'md', 'lg'] as const)(
-         'owns the width and the viewport limits of the %s preset',
-@@ -48,7 +8,6 @@ describe('dialogSize', () => {
-                 width: DIALOG_WIDTHS[size],
-                 maxWidth: 'calc(100vw - 32px)',
-                 maxHeight: 'calc(100vh - 32px)',
--                exitAnimationDuration: '0ms',
-             });
-         }
-     );
-@@ -59,59 +18,4 @@ describe('dialogSize', () => {
-             maxHeight: '90vh',
+     it('reports zeroes for an empty table', async () => {
+@@ -154,15 +146,13 @@ describe('tmdb cache maintenance', () => {
          });
      });
--
--    // Material keeps a closed dialog 75 ms for its fade, and what follows
--    // the answer with it; the old Aurora closed at once.
--    it('closes a dialog at once, and leaves its opening animated', () => {
--        jest.useFakeTimers();
--        try {
--            const ref = TestBed.inject(MatDialog).open(
--                AnyDialogComponent,
--                dialogSize('sm')
--            );
--            const closed = jest.fn();
--            ref.afterClosed().subscribe(closed);
--            jest.advanceTimersByTime(200);
--            const veil = document.querySelector('.cdk-overlay-backdrop');
--            expect(veil?.classList).not.toContain(
--                'cdk-overlay-backdrop-noop-animation'
--            );
--
--            ref.close();
--            jest.advanceTimersByTime(20);
--            expect(closed).toHaveBeenCalledTimes(1);
--        } finally {
--            jest.useRealTimers();
--        }
--    });
--
--    it('closes every dialog of the app at once', () => {
--        const files = ['apps/web/src', 'libs']
--            .flatMap((root) => sources(join(process.cwd(), root)))
--            .map((file) => ({ file, source: readFileSync(file, 'utf8') }));
--        const declared = (name: string) =>
--            files.some(({ source }) => {
--                const at = source.search(
--                    new RegExp(`(?:function|const) ${name}\\b`)
--                );
--                return (
--                    at >= 0 && CLOSES_AT_ONCE.test(source.slice(at, at + 900))
--                );
--            });
--        const found = files.flatMap(({ file, source }) =>
--            openings(source).map((args) => {
--                const name = NAMED_CONFIG.exec(args)?.[1];
--                return {
--                    file,
--                    atOnce:
--                        CLOSES_AT_ONCE.test(args) || (!!name && declared(name)),
--                };
--            })
--        );
--
--        expect(found.length).toBeGreaterThan(20);
--        expect(
--            found.filter(({ atOnce }) => !atOnce).map(({ file }) => file)
--        ).toEqual([]);
--    });
+ 
+-    it('deletes every row and reports how many there were, sizing none first', async () => {
+-        const { db, run, all } = createStatsDb([]);
+-        run.mockResolvedValueOnce({ changes: 7 });
++    it('deletes every row and reports how many there were', async () => {
++        const { db, run } = createStatsDb([{ entries: 7, bytes: 900 }]);
+ 
+         await expect(clearTmdbMetadata(db)).resolves.toEqual({
+             success: true,
+             deleted: 7,
+         });
+         expect(run).toHaveBeenCalledTimes(1);
+-        expect(all).not.toHaveBeenCalled();
+     });
  });
-diff --git a/libs/ui/components/src/lib/dialog-shell/dialog-size.ts b/libs/ui/components/src/lib/dialog-shell/dialog-size.ts
-index c6d30d22..e1a7d399 100644
---- a/libs/ui/components/src/lib/dialog-shell/dialog-size.ts
-+++ b/libs/ui/components/src/lib/dialog-shell/dialog-size.ts
-@@ -15,16 +15,6 @@ export const DIALOG_WIDTHS: Readonly<Record<DialogSize, string>> = {
-     lg: '760px',
- };
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
+index 512707e0..ae0a37c4 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb.operations.ts
+@@ -73,10 +73,8 @@ export async function setTmdbMetadata(
+ }
  
--/**
-- * A dialog leaves at once, as the old Aurora's did: Material keeps it 75 ms
-- * for a fade, and everything the app does after the answer (`afterClosed`)
-- * waits for it. `'0ms'`, never `'0'`: the CDK reads a bare zero as « no
-- * animation at all », and the veil would open without its fade. The veil
-- * leaves with the box (styles.scss). Every dialog of the app says it, through
-- * `dialogSize` or this constant (dialog-size.spec.ts).
-- */
--export const DIALOG_CLOSES_AT_ONCE = { exitAnimationDuration: '0ms' } as const;
--
  /**
-  * The part of a `MatDialogConfig` a size preset owns. Spread it before the
-  * call site's own options, so `data`, `autoFocus` or a tighter `maxHeight`
-@@ -34,12 +24,8 @@ export const DIALOG_CLOSES_AT_ONCE = { exitAnimationDuration: '0ms' } as const;
+- * Row count and payload size for the settings panel. `OCTET_LENGTH()` gives
+- * bytes (`LENGTH()` on TEXT counts characters) without loading the payload:
+- * a cast to BLOB read each of them in full, and the worker, which serves one
+- * request at a time, was held meanwhile (5-GESTES-F1).
++ * Row count and payload size for the settings panel. `LENGTH()` on TEXT
++ * counts CHARACTERS, so the cast to BLOB is what makes this bytes.
+  * Negative-match rows have a NULL payload; SUM skips them.
   */
- export function dialogSize(
-     size: DialogSize
--): Pick<
--    MatDialogConfig,
--    'width' | 'maxWidth' | 'maxHeight' | 'exitAnimationDuration'
--> {
-+): Pick<MatDialogConfig, 'width' | 'maxWidth' | 'maxHeight'> {
-     return {
--        ...DIALOG_CLOSES_AT_ONCE,
-         width: DIALOG_WIDTHS[size],
-         maxWidth: 'calc(100vw - 32px)',
-         maxHeight: 'calc(100vh - 32px)',
-diff --git a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
-index 7507d786..955589e3 100644
---- a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
-+++ b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
-@@ -16,8 +16,6 @@ export const EPG_PROGRAMME_DIALOG_CONFIG = {
-     maxWidth: 'calc(100vw - 32px)',
-     maxHeight: 'calc(100dvh - 32px)',
-     panelClass: 'epg-programme-dialog-panel',
--    // `DIALOG_CLOSES_AT_ONCE` (ui/components, which uses this library).
--    exitAnimationDuration: '0ms',
- } as const satisfies MatDialogConfig;
- const OWNED_PANEL = 'epg-owned-programme-dialog';
+ export async function getTmdbCacheStats(
+@@ -85,7 +83,7 @@ export async function getTmdbCacheStats(
+     const rows = (await db.all(sql`
+         SELECT
+             COUNT(*) AS entries,
+-            COALESCE(SUM(OCTET_LENGTH(payload)), 0) AS bytes
++            COALESCE(SUM(LENGTH(CAST(payload AS BLOB))), 0) AS bytes
+         FROM tmdb_metadata
+     `)) as { entries: number; bytes: number }[];
  
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
-index 608c3f0c..14596969 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
-@@ -43,7 +43,6 @@ import {
-     MenuItemRadioCheckDirective,
-     MenuItemRadioDirective,
- } from '@iptvnator/ui/components';
--import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
- import { ContextForeignHiddenChipComponent } from './components/context-foreign-hidden-chip.component';
- import { ContextFrenchHiddenNoticeComponent } from './components/context-french-hidden-notice.component';
- import { WorkspaceContextCategoryViewComponent } from './components/workspace-context-category-view.component';
-@@ -666,7 +665,6 @@ export class WorkspaceContextPanelComponent {
-             return;
+@@ -103,6 +101,7 @@ export async function getTmdbCacheStats(
+ export async function clearTmdbMetadata(
+     db: AppDatabase
+ ): Promise<{ success: boolean; deleted: number }> {
+-    const { changes } = await db.run(sql`DELETE FROM tmdb_metadata`);
+-    return { success: true, deleted: changes };
++    const { entries } = await getTmdbCacheStats(db);
++    await db.run(sql`DELETE FROM tmdb_metadata`);
++    return { success: true, deleted: entries };
+ }
+diff --git a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
+index 6e11f731..812b1c1f 100644
+--- a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
+@@ -228,7 +228,9 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
+                 )
+                 .first();
+             await expect(rond).toBeVisible({ timeout: 30_000 });
+-            // Sa taille par son CSS : la page peut le redessiner pendant la mesure (une boîte lue alors
++            // Sa taille par son CSS : le rond grandit de 0,9 à 1 en entrant
++            // (`gentleFloat`, 0,6 s, une échelle qui ne change pas le CSS), et la
++            // page peut le redessiner pendant la mesure (une boîte lue alors
+             // manquait, 1 passage sur 2) ; toHaveCSS relit jusqu'à la bonne taille.
+             await expect(rond).toHaveCSS('width', '72px');
+             await expect(rond).toHaveCSS('height', '72px');
+diff --git a/apps/web/src/app/settings/settings.component.scss b/apps/web/src/app/settings/settings.component.scss
+index 0723a1fa..683f54ed 100644
+--- a/apps/web/src/app/settings/settings.component.scss
++++ b/apps/web/src/app/settings/settings.component.scss
+@@ -263,7 +263,7 @@
+     border-radius: 12px;
+     background: var(--settings-action-bar-bg);
+     box-shadow: var(--settings-action-bar-shadow);
+-    animation: unsaved-bar-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1) -16ms;
++    animation: unsaved-bar-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+     // The settings' toast stands 8px over it, wherever it is (styles.scss).
+     anchor-name: --settings-save-bar;
+ 
+diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss
+index 6da3c438..0595e5fd 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss
++++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss
+@@ -109,7 +109,7 @@
+     font-weight: 700;
+     letter-spacing: 0.05em;
+     text-align: center;
+-    animation: scaleIn 0.15s ease-out -16ms;
++    animation: scaleIn 0.15s ease-out;
+ }
+ 
+ @keyframes scaleIn {
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss
+index e02390da..67ec193b 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.scss
+@@ -32,11 +32,11 @@
+     align-items: center;
+     justify-content: center;
+     text-align: center;
+-    // In one piece, as the app's other empty states (`_catalog-state.scss`).
+-    animation: empty-state-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++    animation: fadeIn 0.6s ease-out;
+ 
+     .content {
+         max-width: 480px;
++        animation: slideUp 0.8s ease-out;
+     }
+ 
+     .title {
+@@ -71,6 +71,7 @@
+ 
+     .empty-icon-container {
+         margin-bottom: 20px;
++        animation: gentleFloat 0.6s ease-out;
+     }
+ 
+     .empty-icon {
+@@ -131,15 +132,41 @@
+ }
+ 
+ @media (prefers-reduced-motion: reduce) {
+-    .empty-state {
++    .no-data-state,
++    .no-data-state .content,
++    .no-data-state .empty-icon-container {
+         animation: none;
+     }
+ }
+ 
+-@keyframes empty-state-rise {
++@keyframes fadeIn {
+     from {
+         opacity: 0;
+-        transform: translateY(10px);
++    }
++    to {
++        opacity: 1;
++    }
++}
++
++@keyframes slideUp {
++    from {
++        opacity: 0;
++        transform: translateY(20px);
++    }
++    to {
++        opacity: 1;
++        transform: translateY(0);
++    }
++}
++
++@keyframes gentleFloat {
++    from {
++        opacity: 0;
++        transform: scale(0.9);
++    }
++    to {
++        opacity: 0.85;
++        transform: scale(1);
+     }
+ }
+ 
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/_catalog-state.scss b/libs/portal/catalog/feature/src/lib/category-content-view/_catalog-state.scss
+index e75bb3f4..837ed449 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/_catalog-state.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/_catalog-state.scss
+@@ -9,7 +9,7 @@
+     max-width: 640px;
+     margin: 56px auto 0;
+     text-align: center;
+-    animation: catalog-state-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++    animation: catalog-state-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1);
+ 
+     @media (prefers-reduced-motion: reduce) {
+         animation: none;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index ed7f6738..cd6b0159 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -258,7 +258,7 @@ export const CARD_MENU_EDGE_PX = 8;
+                 .mat-menu-panel-exit-animation
+             ):not(.mat-menu-panel-animations-disabled) {
+             animation: catalog-card-menu-fade-up 130ms
+-                cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++                cubic-bezier(0.2, 0.7, 0.3, 1);
          }
-         const dialogRef = this.dialog.open(dialogComponent, {
--            ...DIALOG_CLOSES_AT_ONCE,
-             data: {
-                 playlistId: context.playlistId,
-                 contentType,
+ 
+         /*
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.scss b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.scss
+index 07aab3bd..1c708d88 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.scss
+@@ -41,7 +41,7 @@
+     max-width: 640px;
+     margin: 56px auto 0;
+     text-align: center;
+-    animation: catalog-empty-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++    animation: catalog-empty-rise 380ms cubic-bezier(0.2, 0.7, 0.3, 1);
+ 
+     h2 {
+         margin: 0;
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss
+index b45769fc..e2d6bba8 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss
+@@ -443,7 +443,7 @@ $progress: var(--app-offline-color, #4ea8f5);
+     max-width: 640px;
+     margin: 56px auto 0;
+     text-align: center;
+-    animation: hist-empty-rise 380ms $ease -16ms;
++    animation: hist-empty-rise 380ms $ease;
+ }
+ 
+ @keyframes hist-empty-rise {
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.scss b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.scss
+index 480aae2f..70e332c0 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.scss
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.scss
+@@ -47,7 +47,7 @@ cdk-virtual-scroll-viewport.scroll-viewport-portals {
+     padding: 40px 24px;
+     text-align: center;
+     color: var(--app-muted-color);
+-    animation: fade-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++    animation: fade-in 0.3s ease-out;
+ 
+     .empty-state-icon {
+         width: 48px;
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+index 3035107a..17b89b86 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+@@ -650,10 +650,8 @@ $title-leading: 1.1;
+ // otherwise than no animation at all — 18 150 px apart, the whole head ~1 px
+ // off. Which of the two a capture met depended on the load (#33, 21 Nov 2026).
+ // The end state is now the reduced-motion one, whatever the timing.
+-// 16 ms in, as every entrance (entrance-first-frame.spec.ts): the first frame
+-// after the click already shows the head.
+ .hero__content {
+-    animation: fadeInUp 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms backwards;
++    animation: fadeInUp 220ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+ }
+ 
+ // D604 without its flight (C150 c): opened by a film card, the sheet enters
+diff --git a/libs/ui/components/src/lib/content-hero/head-glide.spec.ts b/libs/ui/components/src/lib/content-hero/head-glide.spec.ts
+index 0639aace..9bff12fa 100644
+--- a/libs/ui/components/src/lib/content-hero/head-glide.spec.ts
++++ b/libs/ui/components/src/lib/content-hero/head-glide.spec.ts
+@@ -119,7 +119,7 @@ describe('HeadGlide (C145 d3)', () => {
+ 
+         expect(summary.animate).toHaveBeenCalledWith(
+             [{ opacity: 0 }, { opacity: 1 }],
+-            expect.objectContaining({ duration: HEAD_GLIDE_MS, delay: -16 })
++            expect.objectContaining({ duration: HEAD_GLIDE_MS })
+         );
+     });
+ 
+diff --git a/libs/ui/components/src/lib/content-hero/head-glide.ts b/libs/ui/components/src/lib/content-hero/head-glide.ts
+index 49bf1b53..7891d84c 100644
+--- a/libs/ui/components/src/lib/content-hero/head-glide.ts
++++ b/libs/ui/components/src/lib/content-hero/head-glide.ts
+@@ -76,8 +76,6 @@ export class HeadGlide {
+             if (before === undefined) {
+                 part.animate([{ opacity: 0 }, { opacity: 1 }], {
+                     duration: HEAD_GLIDE_MS,
+-                    // 16 ms in: its first frame is never an empty one.
+-                    delay: -16,
+                     easing: HEAD_GLIDE_EASING,
+                     id: HEAD_GLIDE_ID,
+                 });
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts b/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts
+index 9a88111c..2fcbe43f 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts
++++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts
+@@ -58,7 +58,7 @@ describe('VodMoreMenuComponent — the old list’s look', () => {
+ 
+     it('rises 6 px into view in 130 ms, unless Windows asks for less motion', () => {
+         expect(rule('.more-menu')).toContain(
+-            'animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;'
++            'animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1);'
+         );
+         expect(css).toMatch(
+             /@keyframes vod-more-menu-rise \{ from \{ opacity: 0; transform: translateY\(6px\); \} to \{ opacity: 1; transform: none; \} \}/
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+index 9614b456..31e05b5c 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+@@ -119,7 +119,7 @@
+     background: var(--app-content-bg, #15151c);
+     color: var(--app-heading-color, #eeeef2);
+     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+-    animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++    animation: vod-more-menu-rise 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+ 
+     &--sources {
+         width: 660px;
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+index 50d90f25..6f59c8dd 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+@@ -160,7 +160,7 @@
+     &--active {
+         // The hero folded away, the player starts under the bar (C263 a).
+         padding: calc(16px + var(--detail-under-bar)) var(--detail-gutter) 0;
+-        animation: shell-fade-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
++        animation: shell-fade-in 300ms ease 50ms both;
+     }
+ }
+ 
+@@ -185,7 +185,7 @@
+     padding: 0 var(--detail-gutter);
+     // Air between the last episode row and the section divider.
+     margin-top: 32px;
+-    animation: shell-fade-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
++    animation: shell-fade-in 250ms ease 100ms both;
+ }
+ 
+ // The old sheet's rows (`.relatedRow`, fiche-film.md « Les rangées »): on the
+diff --git a/libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts b/libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts
+index 2ce36533..f5fd186a 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts
+@@ -20,11 +20,7 @@ const KEYFRAMES = [
+     { opacity: 0, transform: 'translateY(8px)' },
+     { opacity: 1, transform: 'none' },
+ ];
+-const TIMING = {
+-    duration: 260,
+-    delay: -16,
+-    easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
+-};
++const TIMING = { duration: 260, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' };
+ 
+ function seasonsOf(count: number): Record<string, XtreamSerieEpisode[]> {
+     const seasons: Record<string, XtreamSerieEpisode[]> = {};
+diff --git a/libs/ui/components/src/lib/season-container/season-fade.state.ts b/libs/ui/components/src/lib/season-container/season-fade.state.ts
+index bd94087e..7c7e8a2d 100644
+--- a/libs/ui/components/src/lib/season-container/season-fade.state.ts
++++ b/libs/ui/components/src/lib/season-container/season-fade.state.ts
+@@ -19,8 +19,6 @@ const SEASON_FADE_KEYFRAMES: Keyframe[] = [
+ ];
+ const SEASON_FADE_TIMING: KeyframeAnimationOptions = {
+     duration: 260,
+-    // 16 ms in: the new season shows in the first frame after the click.
+-    delay: -16,
+     easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
+ };
+ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+diff --git a/libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss b/libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss
+index 802f6763..5c94159d 100644
+--- a/libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss
++++ b/libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.scss
+@@ -285,7 +285,7 @@ div.g-list {
+     font: inherit;
+     text-align: left;
+     cursor: pointer;
+-    animation: epg-nowstrip-in 180ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++    animation: epg-nowstrip-in 180ms ease;
+ 
+     &:focus-visible {
+         @include focus-ring.focus-ring-declarations($offset: -2px);
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index 6fe20db1..13fcb4b6 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -68,8 +68,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+         overflow: hidden;
+         background: #000;
+         color: #eeeef2;
+-        animation: live-player-phone-in 220ms
+-            cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
++        animation: live-player-phone-in 250ms ease both;
+     }
+ 
+     #{$big} > app-web-player-view {
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+index b6d9faeb..99d57c8e 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+@@ -121,7 +121,7 @@ describe('Direct’s player on a phone: its sheet', () => {
+             'inset: 0',
+             'z-index: 100',
+             'background: #000',
+-            'animation: live-player-phone-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both',
++            'animation: live-player-phone-in 250ms ease both',
+         ]) {
+             expect(big).toContain(line);
+         }
+@@ -216,9 +216,7 @@ describe('Direct’s player on a phone: its sheet', () => {
+                 sheet.both,
+                 '.live-player-phone .player-shell__lock-hint'
+             )
+-        ).toContain(
+-            'animation: live-player-phone-lock-in 150ms ease-out -16ms both'
+-        );
++        ).toContain('animation: live-player-phone-lock-in 150ms ease-out both');
+         expect(sheet.both).toContain('@keyframes live-player-phone-lock-in');
+         expect(
+             declarations(
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index b15b871d..3d32c8f9 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -159,9 +159,7 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="diagnosticReport()"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
+-                "
++                (cdkCopyToClipboardCopied)="onReportCopied($event)"
+                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
+                 data-test-id="playback-copy-diagnostic"
+             >
+@@ -172,9 +170,6 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="playback().streamUrl"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
+-                "
+                 [matTooltip]="playback().streamUrl"
+                 data-test-id="playback-copy-url"
+             >
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+index 55a9df5a..dfe37739 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+@@ -978,7 +978,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(JSON.parse(copy.text).code).toBe('network-error');
+     });
+ 
+-    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
++    it('always renders Copy URL and Technical details utilities', () => {
+         fixture.detectChanges();
+ 
+         const copy = fixture.nativeElement.querySelector(
+@@ -993,14 +993,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(copy.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+         );
+-        fixture.debugElement
+-            .query(By.css('[data-test-id="playback-copy-url"]'))
+-            .injector.get(CdkCopyToClipboard)
+-            .copied.emit(true);
+-        fixture.detectChanges();
+-        expect(fixture.nativeElement.textContent).toContain(
+-            'PORTALS.STREAM_URL_COPIED'
+-        );
+         expect(details).not.toBeNull();
+         expect(details.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 94a5a949..76536b31 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -223,8 +223,7 @@ export class PlaybackDiagnosticPanelComponent {
+     private readonly document = inject(DOCUMENT);
+     private readonly copyResult = signal<{
+         issue: PlaybackDiagnostic;
+-        /** What was copied, in its own words; null when it was not. */
+-        copied: string | null;
++        success: boolean;
+     } | null>(null);
+     /**
+      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+@@ -281,14 +280,13 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly copyStatusKey = computed(() => {
+         const result = this.copyResult();
+         if (!result || result.issue !== this.diagnostic()) return '';
+-        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
++        return result.success
++            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
++            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+     });
+ 
+-    onCopied(success: boolean, copied: string): void {
+-        this.copyResult.set({
+-            issue: this.diagnostic(),
+-            copied: success ? copied : null,
+-        });
++    onReportCopied(success: boolean): void {
++        this.copyResult.set({ issue: this.diagnostic(), success });
+     }
+ 
+     readonly visibleAlternatives = computed(() =>
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
+index 0dd91133..2d319a00 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
+@@ -71,7 +71,7 @@
+     font-variant-numeric: tabular-nums;
+     pointer-events: none;
+     z-index: 3;
+-    animation: player-controls-feedback 700ms ease-out -16ms forwards;
++    animation: player-controls-feedback 700ms ease-out forwards;
+ }
+ 
+ .player-controls__feedback mat-icon {
+@@ -94,6 +94,7 @@
+     }
+     100% {
+         opacity: 0;
++        transform: translate(-50%, -50%) scale(1);
+     }
+ }
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss b/libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss
+index 8fc02e0a..64cce0c5 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-resume-offer.component.scss
+@@ -22,7 +22,7 @@
+     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+     font-size: 13px;
+     pointer-events: auto;
+-    animation: player-resume-offer-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++    animation: player-resume-offer-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+ }
+ 
+ :host(.player-resume-offer--compact) {
+diff --git a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss
+index 3e401425..643ac2c4 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.scss
+@@ -10,8 +10,7 @@
+     z-index: 4;
+     width: 330px;
+     max-width: calc(100cqw - 32px);
+-    animation: player-settings-panel-in 220ms
+-        cubic-bezier(0.2, 0.8, 0.2, 1) -16ms;
++    animation: player-settings-panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+     display: flex;
+     flex-direction: column;
+     gap: 18px;
+diff --git a/libs/ui/playback/src/lib/player-controls/player-up-next-card.component.scss b/libs/ui/playback/src/lib/player-controls/player-up-next-card.component.scss
+index 40a01ec1..ccb2d8d2 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-up-next-card.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-up-next-card.component.scss
+@@ -12,7 +12,7 @@
+     display: block;
+     max-width: calc(100cqw - 64px);
+     pointer-events: auto;
+-    animation: player-up-next-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) -16ms;
++    animation: player-up-next-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+ }
+ 
+ :host(.player-up-next--compact) {
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss b/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
+index e40be13b..5708f169 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/_player-lock.scss
+@@ -64,7 +64,7 @@
+         text-align: center;
+         white-space: nowrap;
+         pointer-events: none;
+-        animation: #{$fade-in} 150ms ease-out -16ms both;
++        animation: #{$fade-in} 150ms ease-out both;
+     }
+ 
+     .player-shell__lock-round {
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
+index cbe4ff4a..c7aff301 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
+@@ -40,8 +40,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+         margin: 0;
+         background: #000;
+         color: #eeeef2;
+-        animation: player-shell-phone-in 220ms
+-            cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
++        animation: player-shell-phone-in 250ms ease both;
+     }
+ 
+     // The PC's header: its title moves to the top row, its buttons to the
+diff --git a/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.scss b/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.scss
+index 49c75111..e567035f 100644
+--- a/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.scss
++++ b/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.scss
+@@ -14,7 +14,7 @@
+ 
+ :host.is-visible {
+     display: flex;
+-    animation: drop-overlay-fade 130ms ease-out -16ms;
++    animation: drop-overlay-fade 130ms ease-out;
+ }
+ 
+ .drop-overlay__backdrop {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.scss
+index 6cf0727f..ee317341 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.scss
+@@ -30,7 +30,7 @@
+     font-size: 14px;
+     line-height: 1.5;
+     overflow: hidden;
+-    animation: aurora-loading-in 180ms var(--al-ease) -16ms;
++    animation: aurora-loading-in 180ms var(--al-ease);
+ }
+ 
+ // The window still moves by its top edge; its buttons sit above (z 10000).
+@@ -335,7 +335,7 @@ button {
+     min-height: 62px;
+     padding: 0 4px;
+     border-bottom: 1px solid var(--al-line);
+-    animation: aurora-loading-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) -16ms;
++    animation: aurora-loading-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1);
+ }
+ 
+ .aurora-loading__line-state {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+index 40d48784..35bb2e5c 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+@@ -96,7 +96,7 @@
+         color 130ms,
+         border-color 130ms;
+     // Fades in instead of popping under the content.
+-    animation: header-back-enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++    animation: header-back-enter 180ms ease;
+ 
+     mat-icon {
+         width: 16px;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
+index 29bab067..9a37e61a 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
+@@ -103,7 +103,7 @@ describe('the band under the bar where Back hangs (3R-LECTEUR-RETOUR-COUVRE-TITR
+ 
+     it('fades in as it comes, as Back does, and not under reduced motion', () => {
+         expect(band).toMatch(
+-            new RegExp(`animation: back-band-enter 220ms ${EASE} -16ms;`)
++            new RegExp(`animation: back-band-enter 220ms ${EASE};`)
+         );
+         expect(block(rail, '@keyframes back-band-enter')).toMatch(
+             /from \{\s*opacity: 0;\s*\}/
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index df73c455..3e8558cd 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -32,7 +32,7 @@
+         transition:
+             background-color 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
+             backdrop-filter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+-        animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++        animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+     }
+ 
+     :host(.back-band--clear)::after {

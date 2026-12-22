@@ -174,7 +174,7 @@ test.describe('Material motion without the animations module', () => {
 
             // Dialog: Material drives it with transitions whose duration it
             // writes on the container; the surface scales in. Confirming
-            // closes it at once and shows a snack-bar.
+            // closes it after the exit transition and shows a snack-bar.
             const beforeDialog = await recordedCount(page);
             const dialog = await openClearEpgDialog(page);
             await expect(dialog).not.toHaveClass(/_mat-animation-noopable/);
@@ -193,23 +193,14 @@ test.describe('Material motion without the animations module', () => {
             });
             const beforeClose = await recordedCount(page);
             await dialog.getByTestId('confirm-dialog-confirm').click();
-            await expect(dialog).toHaveCount(0);
-            // Closed, the box goes with no fade (dialog-size.ts). Its veil
-            // ends a transition all the same (styles.scss, 1ms): without
-            // one, the CDK would keep it for 500ms.
-            await expectMotion(page, 'transitionend', 'opacity', {
-                targetClass: 'cdk-overlay-dark-backdrop',
+            // Closing fades the inner container out. Material detaches the
+            // container on a timer of the same length, so the fade's end
+            // may never be observed; its start is, in the first frame.
+            await expectMotion(page, 'transitionrun', 'opacity', {
+                targetClass: 'mat-mdc-dialog-inner-container',
                 since: beforeClose,
             });
-            expect(
-                (await motionEvents(page))
-                    .slice(beforeClose)
-                    .filter(
-                        ({ type, target }) =>
-                            type === 'transitionrun' &&
-                            target.includes('mat-mdc-dialog-inner-container')
-                    )
-            ).toEqual([]);
+            await expect(dialog).toHaveCount(0);
 
             const snackBar = page.locator('.mat-mdc-snack-bar-container');
             await expect(snackBar).toBeVisible();

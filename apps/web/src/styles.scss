@@ -295,37 +295,16 @@ body.dark-theme {
     backdrop-filter: var(--app-dialog-backdrop-filter, blur(6px));
 }
 
-// A closed dialog leaves at once (dialog-size.ts), its veil with it, as the
-// old modal: the CDK's 400ms fade would outlive the box. 1ms, never 0:
-// without a transition to end, the CDK keeps the veil 500ms, unseen, and
-// Escape waits for it to go. No blur in its last frame: the shell's style
-// above has left with the box.
-.cdk-overlay-dark-backdrop,
-.account-full-backdrop,
-.catalog-choice-backdrop {
-    &:not(.cdk-overlay-backdrop-showing) {
-        backdrop-filter: none;
-        transition-duration: 1ms;
-    }
-}
-
-// The dialog another one's answer opens (« Add an account », then the kind
-// chosen): the first veil is gone, and a fade of this one would show the page
-// between the two.
-.cdk-overlay-dark-backdrop.app-dialog-veil-stays {
-    transition-duration: 1ms !important;
-}
-
 // The old veil faded in with its box (`fadeUp`, 130ms); the CDK's takes
 // 400ms. Not under reduced motion, nor with the animations off: the CDK's
 // own 1ms and `transition: none` stay.
 @media (prefers-reduced-motion: no-preference) {
-    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
-            .cdk-overlay-backdrop-noop-animation
-        ):has(+ .cdk-global-overlay-wrapper app-dialog-shell),
-    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
-            .cdk-overlay-backdrop-noop-animation
-        ):has(~ .cdk-overlay-pane app-dialog-shell) {
+    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
+            + .cdk-global-overlay-wrapper app-dialog-shell
+        ),
+    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
+            ~ .cdk-overlay-pane app-dialog-shell
+        ) {
         transition-duration: var(--app-dialog-enter-duration, 400ms);
         transition-timing-function: var(
             --app-dialog-enter-easing,

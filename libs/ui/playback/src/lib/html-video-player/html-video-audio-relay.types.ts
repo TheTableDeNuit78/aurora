@@ -67,6 +67,8 @@ export interface ActiveRelay {
     readonly rewrapVideo?: boolean;
     /** C416 A: the one sound the phone chose (`-map 0:a:N`). */
     audioTrack?: number;
+    /** The sound its resume row keeps (`soundToKeep`). */
+    readonly audioCodec?: string;
 }
 
 /**

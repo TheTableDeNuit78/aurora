@@ -64,7 +64,7 @@
         text-align: center;
         white-space: nowrap;
         pointer-events: none;
-        animation: #{$fade-in} 150ms ease-out both;
+        animation: #{$fade-in} 150ms ease-out -16ms both;
     }
 
     .player-shell__lock-round {
