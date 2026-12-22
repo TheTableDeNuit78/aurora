@@ -77,28 +77,14 @@ export function readSubtitleTracks(
     return tracks;
 }
 
-/**
- * What an answer says of the film's subtitles, nothing when unread. 3R-MENU-
- * SOUS-TITRES-EN-IMAGE: picture ones only — with a list that names none.
- */
-function readSubtitles(
-    answer: Record<string, unknown>
-): Pick<AudioRelayFilmTracks, 'subtitleTracks' | 'pictureSubtitlesOnly'> {
-    const subtitleTracks = readSubtitleTracks(answer['subtitleTracks']);
-    if (!subtitleTracks) return {};
-    return subtitleTracks.length === 0 &&
-        answer['pictureSubtitlesOnly'] === true
-        ? { subtitleTracks, pictureSubtitlesOnly: true }
-        : { subtitleTracks };
-}
-
 /** C416 A: the answer of `/tracks` — the film's sounds (and subtitles), or null. */
 export function readFilmTracks(value: unknown): AudioRelayFilmTracks | null {
     if (!value || typeof value !== 'object') return null;
     const answer = value as Record<string, unknown>;
     const audioTracks = readAudioTracks(answer['audioTracks']);
     if (!audioTracks) return null;
-    return { audioTracks, ...readSubtitles(answer) };
+    const subtitleTracks = readSubtitleTracks(answer['subtitleTracks']);
+    return subtitleTracks ? { audioTracks, subtitleTracks } : { audioTracks };
 }
 
 /** The server's answer, its stream path turned into this device's address. */
@@ -116,6 +102,7 @@ export function readOpenResult(
         url === `${HOSTED_AUDIO_RELAY_STREAM_PATH}/${token}`
     ) {
         const audioTracks = readAudioTracks(result['audioTracks']);
+        const subtitleTracks = readSubtitleTracks(result['subtitleTracks']);
         return {
             ok: true,
             token,
@@ -128,7 +115,7 @@ export function readOpenResult(
             // C416 A: the film's sounds, when the PC named a choice.
             ...(audioTracks && audioTracks.length > 1 ? { audioTracks } : {}),
             // 3R-TEL-SOUS-TITRES-EMBLEE-F5: its subtitles, when it read them.
-            ...readSubtitles(result),
+            ...(subtitleTracks ? { subtitleTracks } : {}),
         };
     }
     if (

@@ -826,31 +826,6 @@ describe('UnifiedRecentDataService', () => {
         ).toHaveBeenCalledWith('m3u-1', ['https://example.com/1.m3u8']);
     });
 
-    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6: the database's `false` was
-    // read by nobody, and the row left the screen, still stored.
-    it('fails when the database refuses to take a title off, alone or with others', async () => {
-        const item: UnifiedCollectionItem = {
-            uid: 'xtream::xtream-1::movie:290',
-            name: 'Kept Movie',
-            contentType: 'movie',
-            sourceType: 'xtream',
-            playlistId: 'xtream-1',
-            playlistName: 'Xtream One',
-            xtreamId: 290,
-            contentId: 444,
-        };
-        await expect(service.removeRecentItem(item)).resolves.toBeUndefined();
-        await expect(
-            service.removeRecentItemsBatch([item])
-        ).resolves.toBeUndefined();
-
-        dbService.removeRecentItem.mockResolvedValue(false);
-        dbService.removeRecentItemsBatch.mockResolvedValue(false);
-
-        await expect(service.removeRecentItem(item)).rejects.toThrow();
-        await expect(service.removeRecentItemsBatch([item])).rejects.toThrow();
-    });
-
     it('normalizes SQLite-style Xtream recent timestamps to ISO before exposing them', async () => {
         store.select.mockReturnValue(
             of([

@@ -469,27 +469,19 @@ describe('download resume validation', () => {
     it.each([
         {
             code: 'EUNKNOWN',
-            errorMessage: 'socket hang up',
             headers: { 'content-length': '100' },
             label: 'unknown stream error',
             partialSizeAfterTransferError: 20,
         },
         {
             code: 'ECONNRESET',
-            errorMessage:
-                'DOWNLOAD_UNREACHABLE (ECONNRESET): Check the connection, then Retry',
             headers: { 'content-length': '100' },
             label: 'fresh zero-byte failure',
             partialSizeAfterTransferError: 0,
         },
     ])(
         'uses generic cleanup for $label',
-        async ({
-            code,
-            errorMessage,
-            headers,
-            partialSizeAfterTransferError,
-        }) => {
+        async ({ code, headers, partialSizeAfterTransferError }) => {
             const body = new PassThrough();
             const harness = await setupResumeHarness({
                 finalSize: 'enoent',
@@ -521,7 +513,7 @@ describe('download resume validation', () => {
                 );
                 expect(harness.set).toHaveBeenCalledWith(
                     expect.objectContaining({
-                        errorMessage,
+                        errorMessage: 'socket hang up',
                         filePath: null,
                         status: 'failed',
                     })

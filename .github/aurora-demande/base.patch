@@ -1,35 +1,333 @@
-diff --git a/libs/services/src/lib/settings-store.service.spec.ts b/libs/services/src/lib/settings-store.service.spec.ts
-index 7184a7b1..f2cfa9f0 100644
---- a/libs/services/src/lib/settings-store.service.spec.ts
-+++ b/libs/services/src/lib/settings-store.service.spec.ts
-@@ -798,27 +798,18 @@ describe('SettingsStore dashboard rail settings', () => {
-         expect(store.getSettings().showCoverTitles).toBe(true);
-     });
- 
--    it('restores a persisted posters-only opt-out, shows a change at the click and persists it', async () => {
-+    it('restores a persisted posters-only opt-out and persists it back', async () => {
-         storedSettings = { showCoverTitles: false };
-         const store = injector.get(SettingsStore);
- 
-         await store.loadSettings();
-         expect(store.getSettings().showCoverTitles).toBe(false);
- 
--        const saving = store.updateSettings({
--            showCoverTitles: true,
--            coverSize: 'large',
--        });
--        // The posters answer the click, their save still under way (5-FILMS-F3).
-+        await store.updateSettings({ showCoverTitles: true });
-         expect(store.showCoverTitles?.()).toBe(true);
--        expect(store.coverSize?.()).toBe('large');
--        await saving;
-         expect(storage.set).toHaveBeenLastCalledWith(
-             STORE_KEY.Settings,
--            expect.objectContaining({
--                showCoverTitles: true,
--                coverSize: 'large',
--            })
-+            expect.objectContaining({ showCoverTitles: true })
+diff --git a/apps/web/src/styles.dialog-shell.spec.ts b/apps/web/src/styles.dialog-shell.spec.ts
+index 24ebc1bd..03d73cab 100644
+--- a/apps/web/src/styles.dialog-shell.spec.ts
++++ b/apps/web/src/styles.dialog-shell.spec.ts
+@@ -148,22 +148,8 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
+             GLOBAL.indexOf('@media (prefers-reduced-motion: no-preference) {')
          );
+         expect(motion).toContain(
+-            '.cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
++            '.cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
+         );
+-        // Closed, the veil goes with its box: no fade once it hides.
+-        expect(
+-            rules(GLOBAL).find(({ selectors }) =>
+-                selectors.includes(
+-                    '.cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-showing)'
+-                )
+-            )
+-        ).toMatchObject({
+-            selectors: expect.arrayContaining([
+-                '.account-full-backdrop:not(.cdk-overlay-backdrop-showing)',
+-                '.catalog-choice-backdrop:not(.cdk-overlay-backdrop-showing)',
+-            ]),
+-            body: 'transition-duration: 1ms;',
+-        });
+         expect(motion).toContain(
+             'transition-duration: var(--app-dialog-enter-duration, 400ms);'
+         );
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index ff362b00..4d8941ce 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -295,29 +295,16 @@ body.dark-theme {
+     backdrop-filter: var(--app-dialog-backdrop-filter, blur(6px));
+ }
  
-         await store.updateSettings({
+-// A closed dialog leaves at once (dialog-size.ts), its veil with it, as the
+-// old modal: the CDK's 400ms fade would outlive the box, and lose the shell's
+-// style above for the blurred one. The veil only fades while it shows. 1ms,
+-// never 0: without a transition to end, the CDK keeps the veil 500ms, unseen,
+-// and Escape waits for it to go.
+-.cdk-overlay-dark-backdrop,
+-.account-full-backdrop,
+-.catalog-choice-backdrop {
+-    &:not(.cdk-overlay-backdrop-showing) {
+-        transition-duration: 1ms;
+-    }
+-}
+-
+ // The old veil faded in with its box (`fadeUp`, 130ms); the CDK's takes
+ // 400ms. Not under reduced motion, nor with the animations off: the CDK's
+ // own 1ms and `transition: none` stay.
+ @media (prefers-reduced-motion: no-preference) {
+-    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
+-            .cdk-overlay-backdrop-noop-animation
+-        ):has(+ .cdk-global-overlay-wrapper app-dialog-shell),
+-    .cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(
+-            .cdk-overlay-backdrop-noop-animation
+-        ):has(~ .cdk-overlay-pane app-dialog-shell) {
++    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
++            + .cdk-global-overlay-wrapper app-dialog-shell
++        ),
++    .cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(
++            ~ .cdk-overlay-pane app-dialog-shell
++        ) {
+         transition-duration: var(--app-dialog-enter-duration, 400ms);
+         transition-timing-function: var(
+             --app-dialog-enter-easing,
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts
+index 82f3efe7..8ea212a5 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts
+@@ -11,7 +11,6 @@ import {
+     MatDialogRef,
+ } from '@angular/material/dialog';
+ import { TranslatePipe } from '@ngx-translate/core';
+-import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
+ 
+ /** The dialog panel and its veil, styled by this component's sheet. */
+ export const CATALOG_CHOICE_PANEL = 'catalog-choice-panel';
+@@ -68,7 +67,6 @@ export function catalogChoiceSheetConfig<T>(
+     sheet: CatalogChoiceSheet<T>
+ ): MatDialogConfig<CatalogChoiceSheet<T>> {
+     return {
+-        ...DIALOG_CLOSES_AT_ONCE,
+         data: sheet,
+         panelClass: CATALOG_CHOICE_PANEL,
+         backdropClass: CATALOG_CHOICE_BACKDROP,
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts
+index be9cce5c..e8b896ba 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts
+@@ -10,7 +10,6 @@ import {
+     MatDialogRef,
+ } from '@angular/material/dialog';
+ import { TranslatePipe } from '@ngx-translate/core';
+-import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
+ import type { AccountFullSheet } from './account-full';
+ 
+ /** The dialog panel and its backdrop, styled by this component's sheet. */
+@@ -72,7 +71,6 @@ export function accountFullDialogConfig(
+     sheet: AccountFullSheet
+ ): MatDialogConfig<AccountFullSheet> {
+     return {
+-        ...DIALOG_CLOSES_AT_ONCE,
+         data: sheet,
+         panelClass: ACCOUNT_FULL_PANEL,
+         backdropClass: ACCOUNT_FULL_BACKDROP,
+diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts
+index 54406bf9..ed702f27 100644
+--- a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts
+@@ -45,7 +45,6 @@ import {
+     MenuItemRadioCheckDirective,
+     MenuItemRadioDirective,
+ } from '../../menu-item-radio/menu-item-radio.directive';
+-import { DIALOG_CLOSES_AT_ONCE } from '../../dialog-shell/dialog-size';
+ import { ResizableDirective } from '../../resizable/resizable.directive';
+ import {
+     GroupManagementDialogComponent,
+@@ -480,7 +479,6 @@ export class GroupsViewComponent {
+                 })
+             );
+         const dialogRef = this.dialog.open(GroupManagementDialogComponent, {
+-            ...DIALOG_CLOSES_AT_ONCE,
+             data: {
+                 groups,
+                 hiddenGroupTitles: this.hiddenGroupTitles(),
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+index 4248f3e0..8fb7bd32 100644
+--- a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+@@ -1,6 +1,5 @@
+ import { inject, Injectable } from '@angular/core';
+ import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
+-import { DIALOG_CLOSES_AT_ONCE } from '../dialog-shell/dialog-size';
+ import { TrailerDialogState } from './trailer-dialog-state';
+ import {
+     TrailerDialogComponent,
+@@ -17,7 +16,6 @@ export class TrailerDialogService {
+ 
+     open(data: TrailerDialogData): MatDialogRef<TrailerDialogComponent> {
+         const ref = this.dialog.open(TrailerDialogComponent, {
+-            ...DIALOG_CLOSES_AT_ONCE,
+             data,
+             width: 'min(880px, calc(100vw - 48px))',
+             maxWidth: '880px',
+diff --git a/libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts b/libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts
+index 6747634b..d1d2606e 100644
+--- a/libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts
++++ b/libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts
+@@ -1,45 +1,5 @@
+-import { readdirSync, readFileSync } from 'node:fs';
+-import { join } from 'node:path';
+-import { Component } from '@angular/core';
+-import { TestBed } from '@angular/core/testing';
+-import { MatDialog } from '@angular/material/dialog';
+ import { DIALOG_WIDTHS, dialogSize } from './dialog-size';
+ 
+-@Component({ template: '<button>Fermer</button>' })
+-class AnyDialogComponent {}
+-
+-/** The arguments of every `dialog.open(…)` of a source file. */
+-function openings(source: string): string[] {
+-    const open =
+-        /(?<!trailer|programme)\b(?:mat)?dialogs?\s*\.open\b\s*(?:<[^()]*?>)?\s*\(/gi;
+-    return [...source.matchAll(open)].map((match) => {
+-        const start = match.index + match[0].length;
+-        let depth = 1;
+-        let end = start;
+-        for (; depth && end < source.length; end++) {
+-            if (source[end] === '(') depth++;
+-            if (source[end] === ')') depth--;
+-        }
+-        return source.slice(start, end - 1);
+-    });
+-}
+-
+-/** What closes a dialog at once: the option, or a config that has it. */
+-const CLOSES_AT_ONCE =
+-    /dialogSize\(|DIALOG_CLOSES_AT_ONCE|exitAnimationDuration: '0ms'/;
+-const NAMED_CONFIG = /\b(\w*DIALOG_CONFIG|\w+(?:Dialog|Sheet)Config)\b/;
+-
+-function sources(directory: string): string[] {
+-    return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+-        if (entry.name === 'node_modules' || entry.name.startsWith('.')) {
+-            return [];
+-        }
+-        const path = join(directory, entry.name);
+-        if (entry.isDirectory()) return sources(path);
+-        return /(?<!\.(?:spec|stub|d))\.ts$/.test(entry.name) ? [path] : [];
+-    });
+-}
+-
+ describe('dialogSize', () => {
+     it.each(['sm', 'md', 'lg'] as const)(
+         'owns the width and the viewport limits of the %s preset',
+@@ -48,7 +8,6 @@ describe('dialogSize', () => {
+                 width: DIALOG_WIDTHS[size],
+                 maxWidth: 'calc(100vw - 32px)',
+                 maxHeight: 'calc(100vh - 32px)',
+-                exitAnimationDuration: '0ms',
+             });
+         }
+     );
+@@ -59,59 +18,4 @@ describe('dialogSize', () => {
+             maxHeight: '90vh',
+         });
+     });
+-
+-    // Material keeps a closed dialog 75 ms for its fade, and what follows
+-    // the answer with it; the old Aurora closed at once.
+-    it('closes a dialog at once, and leaves its opening animated', () => {
+-        jest.useFakeTimers();
+-        try {
+-            const ref = TestBed.inject(MatDialog).open(
+-                AnyDialogComponent,
+-                dialogSize('sm')
+-            );
+-            const closed = jest.fn();
+-            ref.afterClosed().subscribe(closed);
+-            jest.advanceTimersByTime(200);
+-            const veil = document.querySelector('.cdk-overlay-backdrop');
+-            expect(veil?.classList).not.toContain(
+-                'cdk-overlay-backdrop-noop-animation'
+-            );
+-
+-            ref.close();
+-            jest.advanceTimersByTime(20);
+-            expect(closed).toHaveBeenCalledTimes(1);
+-        } finally {
+-            jest.useRealTimers();
+-        }
+-    });
+-
+-    it('closes every dialog of the app at once', () => {
+-        const files = ['apps/web/src', 'libs']
+-            .flatMap((root) => sources(join(process.cwd(), root)))
+-            .map((file) => ({ file, source: readFileSync(file, 'utf8') }));
+-        const declared = (name: string) =>
+-            files.some(({ source }) => {
+-                const at = source.search(
+-                    new RegExp(`(?:function|const) ${name}\\b`)
+-                );
+-                return (
+-                    at >= 0 && CLOSES_AT_ONCE.test(source.slice(at, at + 900))
+-                );
+-            });
+-        const found = files.flatMap(({ file, source }) =>
+-            openings(source).map((args) => {
+-                const name = NAMED_CONFIG.exec(args)?.[1];
+-                return {
+-                    file,
+-                    atOnce:
+-                        CLOSES_AT_ONCE.test(args) || (!!name && declared(name)),
+-                };
+-            })
+-        );
+-
+-        expect(found.length).toBeGreaterThan(20);
+-        expect(
+-            found.filter(({ atOnce }) => !atOnce).map(({ file }) => file)
+-        ).toEqual([]);
+-    });
+ });
+diff --git a/libs/ui/components/src/lib/dialog-shell/dialog-size.ts b/libs/ui/components/src/lib/dialog-shell/dialog-size.ts
+index c6d30d22..e1a7d399 100644
+--- a/libs/ui/components/src/lib/dialog-shell/dialog-size.ts
++++ b/libs/ui/components/src/lib/dialog-shell/dialog-size.ts
+@@ -15,16 +15,6 @@ export const DIALOG_WIDTHS: Readonly<Record<DialogSize, string>> = {
+     lg: '760px',
+ };
+ 
+-/**
+- * A dialog leaves at once, as the old Aurora's did: Material keeps it 75 ms
+- * for a fade, and everything the app does after the answer (`afterClosed`)
+- * waits for it. `'0ms'`, never `'0'`: the CDK reads a bare zero as « no
+- * animation at all », and the veil would open without its fade. The veil
+- * leaves with the box (styles.scss). Every dialog of the app says it, through
+- * `dialogSize` or this constant (dialog-size.spec.ts).
+- */
+-export const DIALOG_CLOSES_AT_ONCE = { exitAnimationDuration: '0ms' } as const;
+-
+ /**
+  * The part of a `MatDialogConfig` a size preset owns. Spread it before the
+  * call site's own options, so `data`, `autoFocus` or a tighter `maxHeight`
+@@ -34,12 +24,8 @@ export const DIALOG_CLOSES_AT_ONCE = { exitAnimationDuration: '0ms' } as const;
+  */
+ export function dialogSize(
+     size: DialogSize
+-): Pick<
+-    MatDialogConfig,
+-    'width' | 'maxWidth' | 'maxHeight' | 'exitAnimationDuration'
+-> {
++): Pick<MatDialogConfig, 'width' | 'maxWidth' | 'maxHeight'> {
+     return {
+-        ...DIALOG_CLOSES_AT_ONCE,
+         width: DIALOG_WIDTHS[size],
+         maxWidth: 'calc(100vw - 32px)',
+         maxHeight: 'calc(100vh - 32px)',
+diff --git a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
+index 7507d786..955589e3 100644
+--- a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
++++ b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
+@@ -16,8 +16,6 @@ export const EPG_PROGRAMME_DIALOG_CONFIG = {
+     maxWidth: 'calc(100vw - 32px)',
+     maxHeight: 'calc(100dvh - 32px)',
+     panelClass: 'epg-programme-dialog-panel',
+-    // `DIALOG_CLOSES_AT_ONCE` (ui/components, which uses this library).
+-    exitAnimationDuration: '0ms',
+ } as const satisfies MatDialogConfig;
+ const OWNED_PANEL = 'epg-owned-programme-dialog';
+ 
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+index 608c3f0c..14596969 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+@@ -43,7 +43,6 @@ import {
+     MenuItemRadioCheckDirective,
+     MenuItemRadioDirective,
+ } from '@iptvnator/ui/components';
+-import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
+ import { ContextForeignHiddenChipComponent } from './components/context-foreign-hidden-chip.component';
+ import { ContextFrenchHiddenNoticeComponent } from './components/context-french-hidden-notice.component';
+ import { WorkspaceContextCategoryViewComponent } from './components/workspace-context-category-view.component';
+@@ -666,7 +665,6 @@ export class WorkspaceContextPanelComponent {
+             return;
+         }
+         const dialogRef = this.dialog.open(dialogComponent, {
+-            ...DIALOG_CLOSES_AT_ONCE,
+             data: {
+                 playlistId: context.playlistId,
+                 contentType,

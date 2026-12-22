@@ -1,80 +1,86 @@
 {
- "source": "196de5fe0a5e93d47d9ce07f2116f9367562c8df",
+ "source": "f5c2b7c88b901290f7d668d000b1f10ad3c4862b",
  "lots": [
-  "commit",
-  "lot.json"
+  "f7",
+  "fenetres-ferment.cjs"
  ],
- "base": "c0f7ed0358f9d9e81985ed17652438c0b10c14ad",
- "copie": null,
+ "base": "b50054ec25fa584a05079d0faaa7f2d1bab9742a",
+ "copie": "f7",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
-   "apps/web/src/app/settings/settings.component.form.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
-   "libs/services/src/lib/settings-store.service.spec.ts"
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "complements-1",
+    "id": "fenetres-ferment-1",
     "specs": [
-     "libs/services/src/lib/settings-store.service.spec.ts"
+     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
     ],
-    "tombe": "flags a failed save, rethrows, and puts back the saved language",
-    "dit": "le réglage n’est pris qu’après une attente"
+    "tombe": "closes a dialog at once",
+    "dit": "la cause : la fenêtre garde les 75 ms de Material"
    },
    {
-    "id": "complements-2",
+    "id": "fenetres-ferment-2",
     "specs": [
-     "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
-     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
+     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
     ],
-    "tombe": "shows preview counts without importing",
-    "dit": "les favoris ne passent « occupés » qu’après la réponse"
+    "tombe": "closes a dialog at once",
+    "dit": "un zéro nu : le voile s’ouvre sans son fondu"
    },
    {
-    "id": "complements-3",
+    "id": "fenetres-ferment-3",
     "specs": [
-     "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
-     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
+     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
     ],
-    "tombe": "starts without exposing the server",
-    "dit": "le serveur ne dit rien avant la réponse"
+    "tombe": "closes every dialog of the app at once",
+    "dit": "une ouverture de l’app oublie l’option"
    },
    {
-    "id": "complements-4",
+    "id": "fenetres-ferment-4",
     "specs": [
-     "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
-     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
+     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
     ],
-    "tombe": "starts without exposing the server",
-    "dit": "l’arrêt se dit « démarre »"
+    "tombe": "closes every dialog of the app at once",
+    "dit": "une config nommée oublie l’option"
    },
    {
-    "id": "doublons-relus",
+    "id": "fenetres-ferment-5",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts"
+     "apps/web/src/styles.dialog-shell.spec.ts"
     ],
-    "tombe": "reads the name of a row once, whatever list",
-    "dit": ""
+    "tombe": "lays the old veil under a shell dialog only",
+    "dit": "le voile reste après sa fenêtre"
    },
    {
-    "id": "reglage-apres-l-enregistrement",
+    "id": "fenetres-ferment-6",
     "specs": [
-     "libs/services/src/lib/settings-store.service.spec.ts"
+     "apps/web/src/styles.dialog-shell.spec.ts"
     ],
-    "tombe": "shows a change at the click",
-    "dit": ""
+    "tombe": "lays the old veil under a shell dialog only",
+    "dit": "le voile à 0s : 500 ms dans la page, Échap perdu"
    }
   ],
   "formes": [
-   "apps/web/src/app/settings/settings.component.form.spec.ts",
-   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
-   "libs/services/src/lib/settings-store.service.spec.ts"
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "apps/web/src/styles.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts",
+   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.ts",
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts"
   ]
  }
 }
