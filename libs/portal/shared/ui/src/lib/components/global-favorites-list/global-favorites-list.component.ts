@@ -62,6 +62,7 @@ export type GlobalFavoritesListMode = 'favorites' | 'recent';
     selector: 'app-global-favorites-list',
     templateUrl: './global-favorites-list.component.html',
     styleUrl: './global-favorites-list.component.scss',
+    host: { class: 'channel-scroll-frame' },
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ChannelContextMenuComponent,

@@ -2,6 +2,56 @@ import type { Locator } from '@playwright/test';
 import sharp from 'sharp';
 import { expect } from './fixtures';
 
+/**
+ * The ring of a list that scrolls, whole on its four sides: its rows, on
+ * layers of their own, must not be painted over it.
+ */
+export async function expectWholeRing(list: Locator): Promise<void> {
+    await expect(list).toBeFocused();
+    const ring = await list.evaluate((element) =>
+        element.matches(':focus-visible')
+            ? (getComputedStyle(element).outlineColor.match(/\d+/g) ?? [])
+                  .slice(0, 3)
+                  .map(Number)
+            : []
+    );
+    expect(ring, 'The list shows its keyboard ring').toHaveLength(3);
+
+    const { data, info } = await sharp(
+        await list.screenshot({ animations: 'disabled', scale: 'css' })
+    )
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+    const { width, height, channels } = info;
+    const painted = (x: number, y: number) =>
+        ring.every(
+            (value, index) =>
+                Math.abs(data[(y * width + x) * channels + index] - value) <= 12
+        );
+    // The best of the three outer lines: a list set between two pixels has
+    // its ring a line further in.
+    const side = (length: number, at: (i: number, line: number) => boolean) =>
+        Math.max(
+            ...[0, 1, 2].map(
+                (line) =>
+                    Array.from({ length }, (_, i) => at(i, line)).filter(
+                        Boolean
+                    ).length / length
+            )
+        );
+    const sides = {
+        top: side(width, (x, line) => painted(x, line)),
+        right: side(height, (y, line) => painted(width - 1 - line, y)),
+        bottom: side(width, (x, line) => painted(x, height - 1 - line)),
+        left: side(height, (y, line) => painted(line, y)),
+    };
+    expect(
+        Object.entries(sides).filter(([, share]) => share < 0.98),
+        'The sides of the ring its rows cover, and the share still painted'
+    ).toEqual([]);
+}
+
 /** Check the painted keyboard ring, including clipping by scroll containers. */
 export async function expectNavigationFocus(row: Locator): Promise<number> {
     await expect(row).toBeFocused();

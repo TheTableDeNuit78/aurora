@@ -24,6 +24,9 @@ export interface ControlsShortcutHandlers {
     seekBy: (deltaSeconds: number) => void;
     adjustVolume: (delta: number) => void;
     toggleMute: () => void;
+    /** Missing: a player without picture formats (the old controls). */
+    canChangePictureFormat?: () => boolean;
+    nextPictureFormat?: () => void;
 }
 
 export const PLAYER_SHORTCUTS_SUSPENDED_SELECTOR =
@@ -142,7 +145,7 @@ export class ControlsShortcuts {
             return;
         }
 
-        // Space/K, F, ← →, ↑ ↓, M.
+        // Space/K, F, ← →, ↑ ↓, M, Z.
         const action = playerKeyAction(event);
         const owner = ControlsShortcuts.resolvePlaybackOwner();
         if (action === 'play-pause') {
@@ -195,6 +198,13 @@ export class ControlsShortcuts {
                 }
                 event.preventDefault();
                 handlers.toggleMute();
+                return;
+            case 'picture-format':
+                if (!handlers.canChangePictureFormat?.()) {
+                    return;
+                }
+                event.preventDefault();
+                handlers.nextPictureFormat?.();
                 return;
         }
     }

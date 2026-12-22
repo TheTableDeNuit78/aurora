@@ -16,6 +16,7 @@ import {
     clearPlayOnArrival,
     createInlinePlaybackPositionWriter,
     getSeriesQuickStartAction,
+    portalStartSeconds,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -268,7 +269,8 @@ export class SerialDetailsPlaybackService {
 
     /**
      * `fromStart` starts at 0 despite the saved position (the episode menu's
-     * "Play from beginning"); only its offset is dropped, its measured length
+     * "Play from beginning"), as a watched episode does
+     * (`portalStartSeconds`); only its offset is dropped, its measured length
      * still goes to the inline player, whose sound relay falls back on it
      * (3R-REPRISE-BANDEAU-ABSENT).
      */
@@ -332,7 +334,7 @@ export class SerialDetailsPlaybackService {
             selectedItem,
             episode,
             streamUrl,
-            startTime: fromStart ? 0 : position?.positionSeconds,
+            startTime: fromStart ? 0 : portalStartSeconds(position),
             knownDurationSeconds: position?.durationSeconds,
         });
         this.startPlayback(playback, episodeState);

@@ -748,7 +748,11 @@
             "SPEED_TOOLTIP": "Speed: {{speed}}",
             "SUBTITLES_TOOLTIP": "Subtitles: {{subtitles}}",
             "ASPECT_RATIO": "Aspect ratio",
-            "ASPECT_DEFAULT": "Default",
+            "ASPECT_TOOLTIP": "Picture format: {{format}}",
+            "ASPECT_DEFAULT": "Whole",
+            "ASPECT_FILLED": "Filled",
+            "ASPECT_ENLARGED": "Enlarged",
+            "ASPECT_STRETCHED": "Stretched",
             "ENTER_PICTURE_IN_PICTURE": "Enter picture-in-picture",
             "EXIT_PICTURE_IN_PICTURE": "Exit picture-in-picture",
             "ENTER_FULLSCREEN": "Enter fullscreen",
@@ -2500,6 +2504,7 @@
         "LOST_PC": "Try again. If it happens again, close Aurora and open it again.",
         "LOST_NETWORK": "Check that your PC is on, with Aurora open, and your connection.",
         "LATE": "This is taking longer than usual.",
+        "CHECKING_DATABASE": "Aurora is checking your database and mending it if needed. This can take a while: leave Aurora open.",
         "MENU": "Menu"
     },
     "SOURCE_HEALTH": {

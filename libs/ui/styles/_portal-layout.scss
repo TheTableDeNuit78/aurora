@@ -38,6 +38,8 @@
         transition:
             width 0.18s ease,
             min-width 0.18s ease,
+            // Dropped at once, it gave the rows 8px more for the first image.
+            padding-inline-end 0.18s ease,
             border-color 0.18s ease;
 
         @media (min-width: 641px) {

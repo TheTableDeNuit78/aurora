@@ -593,6 +593,32 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
             page.getByTestId('player-controls-settings-dots')
         ).toHaveCount(0);
 
+        // 3R-TEL-BOUTON-SON-LECTEUR-F1 (Hugo, 22 déc. 2026 à 09:28 : « je veux
+        // qu'on l'enlève, mais en gros qu'on le cache, quoi ») : pas de bouton
+        // du son au téléphone, et le film à plein volume.
+        await expect(page.locator('.player-controls__volume')).toHaveCount(0);
+        const film = lecteur(page).locator('video');
+        await expect
+            .poll(() =>
+                film.evaluate((v: HTMLVideoElement) => [v.volume, v.muted])
+            )
+            .toEqual([1, false]);
+        // 3R-FORMAT-IMAGE-LECTEUR-F1 (à 09:27 : « mettre un bouton directement
+        // sur le lecteur, quand j'appuie ça change le format ») : le film 16:9
+        // sur l'écran plus large du téléphone, un toucher le remplit.
+        const format = page.getByTestId('player-controls-picture-format');
+        await page.mouse.move(TOURNE.width / 2, TOURNE.height / 2);
+        await expect(format).toBeVisible();
+        await page.screenshot({
+            path: test.info().outputPath('format-entiere.png'),
+        });
+        await format.tap();
+        await expect(film).toHaveAttribute('data-picture-format', 'cover');
+        await expect(film).toHaveCSS('object-fit', 'cover');
+        await page.screenshot({
+            path: test.info().outputPath('format-remplie.png'),
+        });
+
         // Debout, sans fermer : repliées dans ⚙ ; tourné, revenues.
         await page.setViewportSize(DEBOUT);
         await expect(sousTitres).toHaveCount(0);

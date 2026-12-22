@@ -30,6 +30,13 @@ const GAP = '\u2003\u2003';
 
 /** What a phone waits before the way out: index.html's own delay (C594 A). */
 const LATE_AFTER_MS = 15_000;
+/**
+ * What the desktop app waits before it asks whether a damaged base is being
+ * checked: an ordinary start is over by then and never asks, and a base found
+ * sound is not told for a second. Measured on a copy of his base (1,052 MB, 22
+ * Dec 2026): 6.1 s to find it sound, 31 to 35 s to rebuild it.
+ */
+const ASK_CHECK_AFTER_MS = 8_000;
 
 /**
  * The first screen of the launch, until the first route and the accounts are
@@ -46,6 +53,10 @@ const LATE_AFTER_MS = 15_000;
  * cannot open (`lost`) — its code is a file of its own, which the PC serves to
  * a phone —, and, on a phone, a way out under the steps once the wait is long
  * (`late`): a file never answered raises no error. Both used to turn for ever.
+ *
+ * 4-24C-MESURE-RECONSTRUCTION-F4: a base marked damaged is checked, and
+ * rebuilt if it must, before anything opens it; the steps turned meanwhile
+ * with no word of why. The box now says it, and to leave Aurora open.
  *
  * Still light: no Material, no icon registry, one image the loading screen
  * already shows. The grey blocks are written in the template, never made by a
@@ -107,6 +118,11 @@ const LATE_AFTER_MS = 15_000;
                                 {{ 'STARTUP.LOST_NETWORK' | translate }}
                             </p>
                             <ng-container [ngTemplateOutlet]="reloadButton" />
+                        }
+                        @if (checkingDatabase()) {
+                            <p class="startup-why">
+                                {{ 'STARTUP.CHECKING_DATABASE' | translate }}
+                            </p>
                         }
                     </div>
                 } @else {
@@ -196,6 +212,7 @@ export class AppStartupStatusComponent {
     private readonly router = inject(Router);
     private readonly document = inject(DOCUMENT);
     private readonly location = inject(Location);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly navigationFailed = toSignal(
         this.router.events.pipe(
             filter((event) => event instanceof NavigationError),
@@ -224,11 +241,29 @@ export class AppStartupStatusComponent {
         : 'STARTUP.LOST_NETWORK';
     /** A phone only, as index.html's own message (C594 A). */
     readonly late = signal(false);
+    /** 4-24 c: what the launch waits for is a damaged base being mended. */
+    readonly checkingDatabase = signal(false);
 
     constructor() {
-        if (!isTouchPhoneAnyWay()) return;
-        const timer = setTimeout(() => this.late.set(true), LATE_AFTER_MS);
-        inject(DestroyRef).onDestroy(() => clearTimeout(timer));
+        const checkRunning =
+            this.document.defaultView?.electron?.databaseCheckRunning;
+        if (checkRunning) {
+            this.after(ASK_CHECK_AFTER_MS, () => {
+                if (this.complete()) return;
+                checkRunning().then(
+                    (running) => this.checkingDatabase.set(running),
+                    () => undefined
+                );
+            });
+        }
+        if (isTouchPhoneAnyWay()) {
+            this.after(LATE_AFTER_MS, () => this.late.set(true));
+        }
+    }
+
+    private after(ms: number, run: () => void): void {
+        const timer = setTimeout(run, ms);
+        this.destroyRef.onDestroy(() => clearTimeout(timer));
     }
 
     openSettings(): void {

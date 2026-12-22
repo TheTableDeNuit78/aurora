@@ -111,6 +111,11 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
+
+    // `hidden` would let a focus scroll what the slide hides.
+    @media (min-width: 641px) {
+        overflow: clip;
+    }
 }
 
 // Below this width the sidebar leaves the layout entirely and becomes an

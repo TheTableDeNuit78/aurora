@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -145,7 +146,7 @@ for (const scope of ['source', 'global'] as const)
             // DatabaseService's source/global clear updates dormant history
             // before invoking this bridge (covered by its service units).
             // Exercise that native durability boundary without an active journal.
-            const revision = `cleared-${scope}-history`;
+            const revision = randomUUID();
             await page.evaluate(
                 ({ id, scope, revision }) => {
                     const key = `xtream-catalog-restore-${id}`;
