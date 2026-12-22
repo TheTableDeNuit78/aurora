@@ -341,7 +341,6 @@ export class SerialDetailsMenuService {
             this.notify('PORTALS.DETAIL.HIDDEN_FROM_CONTINUE_WATCHING');
         } catch (error) {
             this.logger.warn('Hiding the series from history failed', error);
-            if (current()) this.notify('WORKSPACE.DASHBOARD.ACTION_FAILED');
         }
     }
 

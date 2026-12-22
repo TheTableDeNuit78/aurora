@@ -1,21 +1,108 @@
 {
- "source": "67dd83a63a944c8835fb50ed840d58c9acf945a6",
+ "source": "7acd14f0ad575316a41169c47fa82ca5af721dd8",
  "lots": [
-  "commit",
-  "server.spec.ts"
+  "f7",
+  "retour.cjs"
  ],
- "base": "96ed7dbe1de5b4db1b632c95e119d019c91cedbd",
- "copie": null,
+ "base": "ab2135f3d525dec8fedb09aa96ffcc85d925bf76",
+ "copie": "f7",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/xtream-mock-server/src/app/server.spec.ts"
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "retour-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "in the very render that draws it",
+    "dit": "la cause : la place n’est plus rendue"
+   },
+   {
+    "id": "retour-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "in the very render that draws it",
+    "dit": "la place rendue une image trop tard"
+   },
+   {
+    "id": "retour-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "in the very render that draws it",
+    "dit": "la pastille perdue"
+   },
+   {
+    "id": "retour-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "in the very render that draws it",
+    "dit": "le premier lot s’arrête à une fenêtre"
+   },
+   {
+    "id": "retour-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a series left at the top",
+    "dit": "les derniers films pas mis en page avant la série"
+   },
+   {
+    "id": "retour-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "the same px",
+    "dit": "un titre parti : plus rien"
+   },
+   {
+    "id": "retour-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a new visit, new titles arrived since",
+    "dit": "une visite neuve prend la place"
+   },
+   {
+    "id": "retour-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a new visit, new titles arrived since",
+    "dit": "des titres arrivés depuis gardent la place"
+   },
+   {
+    "id": "retour-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a new visit, new titles arrived since",
+    "dit": "la télé touchée"
+   },
+   {
+    "id": "retour-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a second Back pressed",
+    "dit": "un 2e Retour pendant la lecture oublie la place"
+   }
+  ],
   "formes": [
-   "apps/xtream-mock-server/README.md",
-   "apps/xtream-mock-server/src/app/aurora-scenarios.ts"
+   "libs/portal/shared/ui/src/index.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts"
   ]
  }
 }

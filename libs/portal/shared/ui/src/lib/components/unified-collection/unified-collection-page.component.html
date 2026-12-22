@@ -155,16 +155,7 @@
                             : 'LAYOUT.HIDE_CHANNELS_LIST'
                         ) | translate
                     "
-                    [matTooltip]="
-                        'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP'
-                            | translate
-                            | onTouch
-                                : ((isSidebarCollapsed()
-                                      ? 'LAYOUT.SHOW_CHANNELS_LIST'
-                                      : 'LAYOUT.HIDE_CHANNELS_LIST'
-                                  )
-                                      | translate)
-                    "
+                    [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
                     [attr.aria-pressed]="isSidebarCollapsed()"
                     (click)="toggleSidebar()"
                 >

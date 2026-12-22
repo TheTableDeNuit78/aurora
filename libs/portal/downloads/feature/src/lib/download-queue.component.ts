@@ -24,7 +24,6 @@ import type {
     DownloadItemAction,
     DownloadItemActionType,
 } from './download-actions';
-import { downloadFailureKey } from './download-failure-key';
 import type { DownloadListItemViewModel } from './download-manager.viewmodel';
 import { DownloadSourceMenuHeaderComponent } from './download-source-menu-header.component';
 import {
@@ -119,7 +118,6 @@ export class DownloadQueueComponent {
      */
     readonly offlineRequested = output<DownloadItem>();
 
-    readonly failureKey = downloadFailureKey;
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();
     private readonly language = computed(() => {

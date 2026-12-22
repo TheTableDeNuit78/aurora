@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts
+index 601791da..b1cc417c 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts
+@@ -113,7 +113,7 @@ export function createNewTitlesReturn(
+     const injector = inject(Injector);
+     const page: HTMLElement = inject(ElementRef).nativeElement;
+     const root = inject(DOCUMENT).documentElement;
+-    if (at === null || root.classList.contains('tv-shell'))
++    if (at === null)
+         return { place: null, giveBack: () => undefined };
+ 
+     router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
