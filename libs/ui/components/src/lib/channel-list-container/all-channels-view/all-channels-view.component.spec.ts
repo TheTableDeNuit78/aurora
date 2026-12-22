@@ -116,6 +116,41 @@ describe('AllChannelsViewComponent', () => {
         expect(component.filteredChannels()).toEqual([primaryChannel]);
     });
 
+    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
+    // the name of every channel again, then sorted what it had found.
+    it('reads each channel once, however many letters are typed', () => {
+        let reads = 0;
+        const counted = (id: string, name: string): Channel =>
+            Object.defineProperty(
+                createChannel(id, name, `https://example.com/${id}.m3u8`),
+                'name',
+                {
+                    get: () => {
+                        reads += 1;
+                        return name;
+                    },
+                }
+            );
+        component.setAllChannelsSortMode('name-desc');
+        fixture.componentRef.setInput('channels', [
+            counted('arte', 'Arte'),
+            counted('teva', 'Téva'),
+            counted('tf1', 'TF1'),
+        ]);
+        const type = (term: string) => {
+            fixture.componentRef.setInput('searchTerm', term);
+            return component.filteredChannels().map((channel) => channel.id);
+        };
+
+        expect(type('t')).toEqual(['tf1', 'teva', 'arte']);
+        const afterFirstLetter = reads;
+        expect(afterFirstLetter).toBeGreaterThan(0);
+
+        expect(type('te')).toEqual(['teva', 'arte']);
+        expect(type('tev')).toEqual(['teva']);
+        expect(reads).toBe(afterFirstLetter);
+    });
+
     it('defaults to playlist order when no saved sort mode exists', () => {
         expect(component.allChannelsSortMode()).toBe('server');
         expect(component.allChannelsSortLabelKey()).toBe(
@@ -218,6 +253,16 @@ describe('AllChannelsViewComponent', () => {
         expect(
             component.filteredChannels().map((channel) => channel.name)
         ).toEqual(['Zulu Vision', 'Middle News', 'Alpha Signal']);
+
+        // 5-M3U-CHAQUE-LETTRE-F8: the list follows each letter, so a letter
+        // filters the sorted channels and never sorts them again.
+        fixture.componentRef.setInput('searchTerm', 'si');
+        const sort = jest.spyOn(Array.prototype, 'sort');
+        const found = component.filteredChannels();
+        const sorts = sort.mock.calls.length;
+        sort.mockRestore();
+        expect(found).toEqual([zuluVision, alphaSignal]);
+        expect(sorts).toBe(0);
     });
 
     it('drops the title/sort/collapse header but keeps the persisted sort without it', () => {

@@ -155,7 +155,16 @@
                             : 'LAYOUT.HIDE_CHANNELS_LIST'
                         ) | translate
                     "
-                    [matTooltip]="'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP' | translate"
+                    [matTooltip]="
+                        'LAYOUT.TOGGLE_SIDEBAR_TOOLTIP'
+                            | translate
+                            | onTouch
+                                : ((isSidebarCollapsed()
+                                      ? 'LAYOUT.SHOW_CHANNELS_LIST'
+                                      : 'LAYOUT.HIDE_CHANNELS_LIST'
+                                  )
+                                      | translate)
+                    "
                     [attr.aria-pressed]="isSidebarCollapsed()"
                     (click)="toggleSidebar()"
                 >
@@ -400,7 +409,7 @@
                             [mode]="mode()"
                             [searchTerm]="workspaceSearchTerm()"
                             [autoOpenItem]="pendingAutoOpenLiveItem()"
-                            [favoriteUids]="favoriteUidSet()"
+                            [favoriteUids]="shownHearts()"
                             [sortMode]="favoritesSort.mode()"
                             [isSidebarCollapsed]="isSidebarCollapsed()"
                             [reloading]="showReloadIndicator()"
@@ -666,7 +675,7 @@
                 type="text"
                 [placeholder]="'WORKSPACE.HISTORY.FILTER' | translate"
                 [attr.aria-label]="'WORKSPACE.HISTORY.FILTER' | translate"
-                [value]="workspaceSearchTerm()"
+                [value]="listSearch?.query() ?? workspaceSearchTerm()"
                 (input)="favorites.filter($any($event.target).value)"
             />
         </div>

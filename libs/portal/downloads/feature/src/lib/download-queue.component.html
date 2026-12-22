@@ -109,7 +109,11 @@
                             <div class="download-queue__alert">
                                 @if (row.item.errorMessage?.trim(); as error) {
                                     <span class="download-queue__error">
-                                        {{ error }}
+                                        @if (failureKey(error); as key) {
+                                            {{ key | translate }}
+                                        } @else {
+                                            {{ error }}
+                                        }
                                     </span>
                                 }
                                 @if (row.item.contentType === 'catchup') {

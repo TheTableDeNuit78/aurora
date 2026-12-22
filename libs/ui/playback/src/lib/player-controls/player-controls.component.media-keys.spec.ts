@@ -27,6 +27,7 @@ import type {
 class FakeMediaSession {
     readonly handlers = new Map<string, MediaSessionActionHandler>();
     metadata: unknown = null;
+    readonly setPositionState = jest.fn();
 
     setActionHandler(
         action: MediaSessionAction,
@@ -39,8 +40,8 @@ class FakeMediaSession {
         }
     }
 
-    press(action: MediaSessionAction): void {
-        this.handlers.get(action)?.({ action } as MediaSessionActionDetails);
+    press(action: MediaSessionAction, seekTime?: number): void {
+        this.handlers.get(action)?.({ action, seekTime });
     }
 }
 
@@ -195,5 +196,90 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
         await render({ isLive: true }, { showControls: false });
 
         expect(session.handlers.size).toBe(0);
+    });
+
+    // APK-MOBILE.md, 3.11: Android's card (`MediaButtons.java`).
+    describe('in the phone app', () => {
+        const page = globalThis as {
+            AuroraPhone?: unknown;
+            ResizeObserver?: unknown;
+        };
+        const originalResizeObserver = page.ResizeObserver;
+        const film = {
+            isLive: false,
+            canSeek: true,
+            positionSeconds: 60,
+            durationSeconds: 3000,
+            playbackSpeed: 1.5,
+        };
+
+        beforeEach(() => {
+            page.AuroraPhone = { tell: jest.fn() };
+            page.ResizeObserver = class {
+                observe = jest.fn();
+                unobserve = jest.fn();
+                disconnect = jest.fn();
+            };
+        });
+
+        afterEach(() => {
+            delete page.AuroraPhone;
+            page.ResizeObserver = originalResizeObserver;
+        });
+
+        it('says where the film is, and moves it', async () => {
+            await render(film);
+            expect(session.setPositionState).toHaveBeenLastCalledWith({
+                position: 60,
+                duration: 3000,
+                playbackRate: 1.5,
+            });
+
+            fake.state.update((state) => ({ ...state, positionSeconds: 61 }));
+            fixture.detectChanges();
+            expect(session.setPositionState).toHaveBeenLastCalledWith(
+                expect.objectContaining({ position: 61 })
+            );
+            session.press('seekto', 900);
+            expect(fake.commands.seekTo.mock.calls).toEqual([[900]]);
+
+            // The next one is a channel: no place, and none to go to.
+            fake.state.update((state) => ({
+                ...state,
+                isLive: true,
+                canSeek: false,
+                durationSeconds: null,
+            }));
+            fixture.detectChanges();
+            expect(session.setPositionState).toHaveBeenLastCalledWith(
+                undefined
+            );
+            expect(session.handlers.has('seekto')).toBe(false);
+        });
+
+        it('leaves a film where it is when its server allows no jump', async () => {
+            await render({ ...film, jumpsBlocked: true });
+
+            session.press('seekto', 900);
+
+            expect(fake.commands.seekTo).not.toHaveBeenCalled();
+        });
+
+        it('leaves nothing behind when the player closes', async () => {
+            await render(film);
+            expect(session.handlers.has('seekto')).toBe(true);
+
+            fixture.destroy();
+
+            expect(session.handlers.size).toBe(0);
+            expect(session.setPositionState).toHaveBeenLastCalledWith();
+        });
+    });
+
+    it('says no place on the PC, whose keys have no use for it', async () => {
+        await render({ isLive: false, canSeek: true, durationSeconds: 3000 });
+
+        expect(session.setPositionState).not.toHaveBeenCalled();
+        expect(session.handlers.has('seekto')).toBe(false);
     });
 });

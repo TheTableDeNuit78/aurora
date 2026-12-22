@@ -14,6 +14,7 @@ export * from './lib/download-queue-order.service';
 export * from './lib/download-speed-verdict';
 export * from './lib/playback-position-runtime-bridge.service';
 export * from './lib/playback-position.service';
+export * from './lib/tv-bar-gate';
 export * from './lib/tv-cast.service';
 // C329 a: the phone's sound, through the PC's relay.
 export * from './lib/hosted-audio-relay-bridge';
@@ -26,6 +27,7 @@ export * from './lib/playlist-storage-backend';
 export * from './lib/escape-under-tooltip';
 export * from './lib/network-status.service';
 export * from './lib/next-frame';
+export * from './lib/phone-calm';
 export * from './lib/portal-status.service';
 export * from './lib/runtime-capabilities.service';
 export * from './lib/settings-store.service';

@@ -21,7 +21,6 @@ import {
     SelectionState,
     XtreamCategorySortMode,
     XtreamLiveSortMode,
-    XtreamSelectionCategory,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
     initialSelectionState,
@@ -36,15 +35,19 @@ import {
     prepareSearchOf,
     buildCountMap,
     categoriesOfType,
+    categoryById,
 } from './with-selection-content.util';
 import { injectShownCatalog } from './with-selection-french-only';
 import {
     catalogSelectionIdentity,
     rememberCatalogScroll,
 } from './with-selection-scroll.util';
-import { foundElsewhere, inWatchState } from './with-selection-elsewhere.util';
+import {
+    createWatchStateKeeper,
+    foundElsewhere,
+} from './with-selection-elsewhere.util';
 import { shownTitles } from './with-hidden-titles.feature';
-import { sinkStreamingPlatformChannels } from '../../streaming-platforms.util';
+import { livePlatformsLast } from './with-selection-live-order.util';
 import { groupLiveTwins } from '../../live-twin-channels.util';
 import { injectWithoutLiveSectionTitles } from '../../live-section-titles.util';
 export {
@@ -117,19 +120,22 @@ export function withSelection() {
                 return sortByMode(content, sortMode, contentType);
             };
 
+            // Direct's whole account in the provider's order, which no sort
+            // moves: what the header counts and the countries are read from.
+            // Reading the sorted list there sorted all the account again,
+            // and all that follows it, for a sort of one category.
+            const liveInProviderOrder = computed(() =>
+                livePlatformsLast(parent, getVisibleContentForType('live'))
+            );
+
             // Memoized sorted content - only recalculates when visible content/type changes
             const sortedContent = computed(() => {
-                const categoryType = store.selectedContentType();
-                const sorted = inOrder(
-                    getVisibleContentForType(categoryType),
-                    categoryType
-                );
-                // Direct: the platforms' channels last (C84 A).
-                return categoryType === 'live'
-                    ? (sinkStreamingPlatformChannels(
-                          sorted,
-                          categoriesOfType(parent, 'live')
-                      ) as XtreamSelectionItem[])
+                const type = store.selectedContentType();
+                if (type === 'live' && store.liveSortMode() === 'server')
+                    return liveInProviderOrder();
+                const sorted = inOrder(getVisibleContentForType(type), type);
+                return type === 'live'
+                    ? livePlatformsLast(parent, sorted)
                     : sorted;
             });
 
@@ -250,16 +256,24 @@ export function withSelection() {
                 shownTitles(store, filteredAndSortedContent())
             );
 
+            const inWatchState = createWatchStateKeeper(store);
             const watchFilteredContent = computed(() =>
-                inWatchState(store, mergedContent())
+                inWatchState(mergedContent())
             );
 
             // The old D635: a category's search that finds nothing looks
             // through the whole type, as « Tout » would show it.
             const searchElsewhere = computed(() =>
                 selectedTypeContentReady() && !watchFilteredContent().length
-                    ? foundElsewhere(store, searchedWholeType, () =>
-                          categoriesOfType(parent, store.selectedContentType())
+                    ? foundElsewhere(
+                          store,
+                          inWatchState,
+                          searchedWholeType,
+                          () =>
+                              categoriesOfType(
+                                  parent,
+                                  store.selectedContentType()
+                              )
                       )
                     : null
             );
@@ -272,25 +286,10 @@ export function withSelection() {
                     const categoryId = store.selectedCategoryId();
                     // Every item: the view supplies the translated title.
                     if (!categoryId) {
-                        return {
-                            id: 0,
-                            name: '',
-                            type: store.selectedContentType(),
-                        };
+                        const type = store.selectedContentType();
+                        return { id: 0, name: '', type };
                     }
-
-                    // Access parent store categories (from withContent)
-                    const allCategories: XtreamSelectionCategory[] = [
-                        ...categoriesOfType(parent, 'vod'),
-                        ...categoriesOfType(parent, 'live'),
-                        ...categoriesOfType(parent, 'series'),
-                    ];
-
-                    return allCategories.find(
-                        (c) =>
-                            c.id === categoryId ||
-                            c.category_id === String(categoryId)
-                    );
+                    return categoryById(parent, categoryId);
                 }),
 
                 /**
@@ -323,12 +322,12 @@ export function withSelection() {
                 searchElsewhere,
 
                 /**
-                 * Direct's whole account, « Tout » without category nor
-                 * search: what its header counts (C63 A, as the old header).
+                 * Direct's whole account, « Tout » without category, search
+                 * nor sort: what its header counts (C63 A, as the old header).
                  */
                 liveRootContent: computed(() =>
                     store.selectedContentType() === 'live'
-                        ? shownTitles(store, sortedContent())
+                        ? shownTitles(store, liveInProviderOrder())
                         : []
                 ),
 

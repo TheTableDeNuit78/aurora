@@ -26,6 +26,22 @@ const favoriteTargetKey = (
     return `${playlistId}:${type}:${id}:${patch?.tmdbId ?? ''}:${patch?.releaseYear ?? ''}`;
 };
 
+/**
+ * The same title: its TMDB identity often comes after the click. Two
+ * different ones are two titles under one provider number.
+ */
+const isSameTitle = (a: string, b: string) => {
+    const [first, second] = [a.split(':'), b.split(':')];
+    const identityAt = first.length - 2;
+    return (
+        first.length === second.length &&
+        first.every(
+            (part, i) =>
+                part === second[i] || (i >= identityAt && !(part && second[i]))
+        )
+    );
+};
+
 export const withFavorites = function () {
     const logger = createLogger('withFavorites');
     return signalStoreFeature(
@@ -45,10 +61,36 @@ export const withFavorites = function () {
                 const sqlite = () => runtime.supportsXtreamSqliteDataSource;
                 let request = 0;
                 let activeTarget = '';
+                /** The title whose saved status the star shows. */
+                let known = '';
+                /**
+                 * Clicks not over yet: what the star shows for them (null:
+                 * its status was never read), and what the base held before.
+                 */
+                const clicks = new Map<
+                    string,
+                    { left: number; saved: boolean; shown: boolean | null }
+                >();
                 /** The click being written; the next one waits for it. */
                 let writing: Promise<void> = Promise.resolve();
-                const publish = (owner: number, isFavorite: boolean) => {
-                    if (owner === request) patchState(store, { isFavorite });
+                const publish = (
+                    owner: number,
+                    isFavorite: boolean,
+                    item: string,
+                    targetKey: string
+                ) => {
+                    // Read while a click is being written, the status may be
+                    // from before the write: the click answers for its title.
+                    if (owner !== request || clicks.has(item)) return;
+                    known = targetKey;
+                    patchState(store, { isFavorite });
+                };
+                /** Once the title left the screen, nobody asks any more. */
+                const say = (targetKey: string, key: string) => {
+                    if (!isSameTitle(activeTarget, targetKey)) return;
+                    void snackBar.open(translate.instant(key), undefined, {
+                        duration: 6000,
+                    });
                 };
                 let refresh: (() => Promise<void>) | undefined;
                 const changed = () => {
@@ -115,6 +157,25 @@ export const withFavorites = function () {
                             return false;
                         }
 
+                        // The star follows the click and the base follows the
+                        // star: three round trips, each waiting its turn
+                        // behind an import or a search (5-GESTES-F1). Only a
+                        // status already read can be turned over.
+                        const item = `${playlistId}:${contentType}:${normalizedXtreamId}`;
+                        const flipped = known === targetKey;
+                        const click = clicks.get(item) ?? {
+                            left: 0,
+                            saved: store.isFavorite(),
+                            shown: null,
+                        };
+                        click.left++;
+                        click.shown = flipped ? !store.isFavorite() : null;
+                        clicks.set(item, click);
+                        if (click.shown !== null)
+                            patchState(store, { isFavorite: click.shown });
+                        /** What the base holds after this click; null: unread. */
+                        let saved: boolean | null = null;
+
                         // One click after the other: a double click reads
                         // the state the first click wrote, so it gives on
                         // then off, never the same write twice.
@@ -143,15 +204,12 @@ export const withFavorites = function () {
                                               contentType
                                           )
                                         : null;
-                                if (candidate && activeTarget === targetKey) {
-                                    void snackBar.open(
-                                        translate.instant(
-                                            'PORTALS.FAVORITE_IDENTITY_CONFLICT'
-                                        ),
-                                        undefined,
-                                        { duration: 6000 }
-                                    );
-                                }
+                                say(
+                                    targetKey,
+                                    candidate
+                                        ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'
+                                        : 'PORTALS.FAVORITE_SAVE_FAILED'
+                                );
                                 logger.error(
                                     'Content not found for xtream ID',
                                     normalizedXtreamId
@@ -178,37 +236,47 @@ export const withFavorites = function () {
                                     );
                             } catch (error) {
                                 nextStatus = currentStatus;
-                                if (activeTarget === targetKey) {
-                                    const key =
-                                        error instanceof Error &&
+                                say(
+                                    targetKey,
+                                    error instanceof Error &&
                                         error.message ===
                                             XTREAM_FAVORITE_IDENTITY_CONFLICT
-                                            ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'
-                                            : 'PORTALS.FAVORITE_SAVE_FAILED';
-                                    void snackBar.open(
-                                        translate.instant(key),
-                                        undefined,
-                                        { duration: 6000 }
-                                    );
-                                }
+                                        ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'
+                                        : 'PORTALS.FAVORITE_SAVE_FAILED'
+                                );
                             }
-                            if (
-                                activeTarget === targetKey &&
-                                owner === request
-                            ) {
-                                publish(owner, nextStatus);
-                            } else if (nextStatus !== currentStatus) {
+                            saved = nextStatus;
+                            return nextStatus;
+                        } catch (error) {
+                            // The base could not even be read: the star that
+                            // turned at the click goes back, and says why.
+                            say(targetKey, 'PORTALS.FAVORITE_SAVE_FAILED');
+                            throw error;
+                        } finally {
+                            if (saved !== null) click.saved = saved;
+                            // The last click on a title shows what the base
+                            // holds; an earlier one would undo its star.
+                            if (--click.left === 0) {
+                                clicks.delete(item);
+                                if (
+                                    activeTarget === targetKey &&
+                                    (flipped ||
+                                        (saved !== null && owner === request))
+                                ) {
+                                    known = targetKey;
+                                    patchState(store, {
+                                        isFavorite: click.saved,
+                                    });
+                                }
                                 // A newer check started while this click
                                 // wrote (the detail view checks again when
                                 // its info arrives): it may have read the
-                                // state from before the write and, being
-                                // newer, been the one shown. Read the item on
-                                // screen again, after the write (R2, 18 Nov
-                                // 2026: the heart did not change now and then).
-                                changed();
+                                // state from before the write, so it was not
+                                // shown. Read the item on screen again, after
+                                // the write (R2, 18 Nov 2026: the heart did
+                                // not change now and then).
+                                if (owner !== request) changed();
                             }
-                            return nextStatus;
-                        } finally {
                             release();
                         }
                     },
@@ -235,12 +303,22 @@ export const withFavorites = function () {
                             identity
                         );
                         activeTarget = targetKey;
+                        const item = `${playlistId}:${contentType}:${normalizedXtreamId}`;
                         if (
                             !Number.isFinite(normalizedXtreamId) ||
                             normalizedXtreamId <= 0 ||
                             !playlistId
                         ) {
-                            publish(owner, false);
+                            publish(owner, false, item, targetKey);
+                            return;
+                        }
+                        // Opened again before its click is written: the base
+                        // would answer behind the same queue, and late. The
+                        // click does, and the base is read after the write.
+                        const shown = clicks.get(item)?.shown ?? null;
+                        if (shown !== null) {
+                            known = targetKey;
+                            patchState(store, { isFavorite: shown });
                             return;
                         }
 
@@ -252,7 +330,7 @@ export const withFavorites = function () {
                         );
 
                         if (!target) {
-                            publish(owner, false);
+                            publish(owner, false, item, targetKey);
                             return;
                         }
 
@@ -261,7 +339,7 @@ export const withFavorites = function () {
                             playlistId
                         );
 
-                        publish(owner, isFavorite);
+                        publish(owner, isFavorite, item, targetKey);
                     },
                 };
                 return methods;

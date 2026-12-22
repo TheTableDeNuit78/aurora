@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -121,6 +122,54 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(controls.phone).not.toBe('');
     });
 
+    // The phone app lets the page reach the camera's hole, on a side once the
+    // phone lies down; a browser asks for nothing there: the mock-up's room.
+    it('keeps ‹, the title, the corner and the dock out of the notch, turned', () => {
+        const clear = (side: string, own: string) =>
+            `max(${own}, env(safe-area-inset-${side}, 0px))`;
+        expect(
+            declarations(player.turned, '.player-shell__phone-top')
+        ).toContain(
+            `padding: ${clear('top', '16px')} ${clear('right', '20px')} 0 ${clear('left', '20px')};`
+        );
+        const corner = `${HOST} .player-controls__corner`;
+        expect(declarations(controls.turned, corner)).toBe(
+            `top: ${clear('top', '16px')}; right: ${clear('right', '20px')};`
+        );
+        // Wide, then compact: the room the PC's sheet gives each.
+        const rooms = ['32px', '14px'];
+        const bar = `${HOST} .player-controls__bar`;
+        expect(declarations(controls.turned, bar)).toBe(
+            rooms
+                .map(
+                    (own) =>
+                        `right: ${clear('right', own)}; left: ${clear('left', own)};`
+                )
+                .join(' ')
+        );
+        const pc = read(
+            resolve(LIB, 'player-controls/player-controls.component.scss')
+        );
+        const own = declarations(pc.outside, '.player-controls__bar');
+        for (const room of rooms) {
+            expect(own).toContain(`right: ${room}`);
+            expect(own).toContain(`left: ${room}`);
+        }
+        const lock = read(
+            resolve(
+                LIB,
+                'portal-inline-player/portal-inline-player-fullscreen-lock.scss'
+            )
+        );
+        expect(lock.turned).toContain(
+            `padding: ${clear('top', '16px')} ${clear('right', '20px')} 0 20px;`
+        );
+        // Upright, the app itself keeps the top: nothing is added twice.
+        for (const sheet of [player, controls, lock]) {
+            expect(sheet.upright).not.toContain('safe-area');
+        }
+    });
+
     // 3R-ENLEVER-INFOS-DU-FLUX-F4: the corner can be empty; the phone's top row
     // (‹, the title, the lock) keeps its scrim, the PC has none to keep.
     it('keeps the scrim of the top row on the phone alone (lecteur.html:88-89)', () => {
@@ -151,6 +200,61 @@ describe('the fiches’ player on a phone: its sheets', () => {
                 );
             }
             expect(mini.phone).not.toBe('');
+        }
+    });
+
+    it('grows the mini’s middle buttons with it, from its opening size to the whole width (mini-lecteur.html:67-72, 91-95)', () => {
+        const { phone } = read(
+            resolve(
+                LIB,
+                'portal-inline-player/inline-player-mini.component.scss'
+            )
+        );
+        // Without it, « cqw » would measure the screen, not the mini.
+        expect(declarations(phone, ':host')).toContain(
+            'container-type: inline-size'
+        );
+        /** `property` of `selector`, in px, in a mini `width` px wide. */
+        const size = (selector: string, property: string, width: number) => {
+            const value =
+                new RegExp(`(?:^|; ?)${property}: ?([^;]+)`).exec(
+                    declarations(phone, selector)
+                )?.[1] ?? '';
+            const [low, line, high] = /^clamp\(([^,]+), ?(.+), ?([^,]+)\)$/
+                .exec(value)
+                ?.slice(1) ?? [value, value, value];
+            const px = (text: string) =>
+                [...text.matchAll(/(- )?([\d.]+)(px|cqw)/g)].reduce(
+                    (sum, [, minus, amount, unit]) =>
+                        sum +
+                        (minus ? -1 : 1) *
+                            Number(amount) *
+                            (unit === 'cqw' ? width / 100 : 1),
+                    0
+                );
+            return Math.round(Math.min(Math.max(px(low), px(line)), px(high)));
+        };
+        const middle = (width: number) => ({
+            gap: size('.mini__center', 'gap', width),
+            jump: size('.mini__jump', 'width', width),
+            jumpIcon: size('.mini__jump .mini__icon', 'width', width),
+            toggle: size('.mini__toggle', 'width', width),
+        });
+        const opening = { gap: 10, jump: 40, jumpIcon: 24, toggle: 46 };
+        // The least width, then the two it opens at: upright, turned.
+        for (const width of [160, 212, 240]) {
+            expect(middle(width)).toEqual(opening);
+        }
+        const big = { gap: 22, jump: 48, jumpIcon: 30, toggle: 56 };
+        for (const width of [366, 650]) expect(middle(width)).toEqual(big);
+        for (const selector of [
+            '.mini__jump',
+            '.mini__jump .mini__icon',
+            '.mini__toggle',
+        ]) {
+            expect(size(selector, 'height', 303)).toBe(
+                size(selector, 'width', 303)
+            );
         }
     });
 
@@ -274,6 +378,19 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(shell).toContain('position: fixed');
         expect(shell).toContain('inset: 0');
         expect(shell).toContain('background: #000');
+        // Above Android's own bar; the mini has no such room to keep.
+        expect(shell).toContain(
+            'border-bottom: env(safe-area-inset-bottom, 0px) solid #000'
+        );
+        const mini = read(
+            resolve(LIB, 'portal-inline-player/portal-inline-player-mini.scss')
+        );
+        expect(
+            declarations(
+                mini.phone,
+                ':host(.portal-inline-player--mini) .player-shell--phone'
+            )
+        ).toContain('border-bottom: 0;');
         expect(
             declarations(
                 player.phone,
@@ -294,6 +411,9 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(back).toContain('width: 44px');
         expect(back).toContain('height: 44px');
         expect(back).toContain('border-radius: 50%');
+        // No blur: over a film, it would be made again at each image.
+        expect(back).toContain('background: rgba(20, 20, 28, 0.84)');
+        expect(back).not.toContain('backdrop-filter');
         const copy = declarations(
             player.phone,
             '.player-shell__phone-corner > .mat-mdc-icon-button'
@@ -712,17 +832,23 @@ describe('the fiches’ player on a phone: ‹', () => {
         expect(closed).not.toHaveBeenCalled();
     });
 
-    it('has no ‹ on the PC: no phone query, or none that matches', async () => {
+    it('has no ‹ on the PC: no phone query, or none that matches; its link is copied, and said so, within the click', async () => {
         let host = await mount(undefined);
         expect(
             host.querySelector('[data-testid="inline-player-phone-back"]')
         ).toBeNull();
         expect(host.querySelector('.player-shell--phone')).toBeNull();
-        expect(
-            host.querySelector(
-                '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
-            )
-        ).not.toBeNull();
+        // 5-GESTES-F1: neither the base nor the provider is asked for it.
+        const copy = jest
+            .spyOn(TestBed.inject(Clipboard), 'copy')
+            .mockReturnValue(true);
+        const said = jest.fn();
+        fixture.componentInstance.streamUrlCopied.subscribe(said);
+        host.querySelector<HTMLButtonElement>(
+            '.player-shell__actions [aria-label="PORTALS.COPY_STREAM_URL"]'
+        )?.click();
+        expect(copy.mock.calls).toEqual([[PLAYBACK.streamUrl]]);
+        expect(said).toHaveBeenCalledTimes(1);
         fixture.destroy();
         TestBed.resetTestingModule();
 
