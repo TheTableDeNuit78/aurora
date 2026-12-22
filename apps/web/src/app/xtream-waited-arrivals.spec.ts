@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { EnvironmentInjector } from '@angular/core';
+import { EnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -9,7 +9,10 @@ import {
     WaitedSearchesService,
     type WaitedSearch,
 } from '@iptvnator/portal/shared/data-access';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import {
+    type HiddenTitle,
+    XTREAM_DATA_SOURCE,
+} from '@iptvnator/portal/xtream/data-access';
 import { LazySnackBar } from '@iptvnator/services';
 import type {
     WaitedArrivalNotice,
@@ -32,6 +35,11 @@ import type { XtreamNewTitlesToastData } from './xtream-new-titles-toast.compone
 
 const WAIT = 'PORTALS.SEARCH_VIEW.WAIT';
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** The titles hidden by hand, as their service gives them. */
+const hiddenByHand = (...titles: HiddenTitle[]) => ({
+    titles: signal<readonly HiddenTitle[]>(titles).asReadonly(),
+});
 
 /** « KEY|value|value »: the key, then each value. */
 const translate = {
@@ -177,7 +185,7 @@ describe('xtream-waited-arrivals', () => {
         TestBed.resetTestingModule();
     });
 
-    it('runs a waited search as the search page does, without Direct’s section titles', async () => {
+    it('runs a waited search as the search page does, without Direct’s section titles nor, its box ticked, what he hid', async () => {
         const source = {
             searchContent: jest.fn().mockResolvedValue([
                 { title: '##### SPORT #####', type: 'live' },
@@ -185,20 +193,33 @@ describe('xtream-waited-arrivals', () => {
                 { title: 'Sport, le film', type: 'movie' },
             ]),
         };
-        const hits = await waitedSearchRun(source)({
-            playlistId: 'a',
-            term: 'sport',
-            types: ['live', 'movie'],
-            excludeHidden: true,
-        });
+        const titles = async (
+            excludeHidden: boolean,
+            ...hidden: HiddenTitle[]
+        ) =>
+            (
+                await waitedSearchRun(
+                    source,
+                    hiddenByHand(...hidden)
+                )({
+                    playlistId: 'a',
+                    term: 'sport',
+                    types: ['live', 'movie'],
+                    excludeHidden,
+                })
+            ).map((hit) => hit.title);
 
+        expect(await titles(true)).toEqual(['Sport 1', 'Sport, le film']);
         expect(source.searchContent).toHaveBeenCalledWith(
             'a',
             'sport',
             ['live', 'movie'],
             true
         );
-        expect(hits.map((hit) => hit.title)).toEqual([
+        // C637: hidden by hand, it is there already, not arriving.
+        const film: HiddenTitle = { type: 'vod', name: 'sport, le film' };
+        expect(await titles(true, film)).toEqual(['Sport 1']);
+        expect(await titles(false, film)).toEqual([
             'Sport 1',
             'Sport, le film',
         ]);
@@ -223,21 +244,45 @@ describe('xtream-waited-arrivals', () => {
             excludeHidden: false,
         });
 
-        expect(await checkAfterUpdate(waited, null, 'b', outcome(1))).toEqual(
-            []
-        );
-        expect(await checkAfterUpdate(waited, source, 'b', outcome(0))).toEqual(
-            []
-        );
-        expect(await checkAfterUpdate(waited, source, 'a', outcome(1))).toEqual(
-            []
-        );
+        expect(
+            await checkAfterUpdate(
+                waited,
+                null,
+                'b',
+                outcome(1),
+                hiddenByHand()
+            )
+        ).toEqual([]);
+        expect(
+            await checkAfterUpdate(
+                waited,
+                source,
+                'b',
+                outcome(0),
+                hiddenByHand()
+            )
+        ).toEqual([]);
+        expect(
+            await checkAfterUpdate(
+                waited,
+                source,
+                'a',
+                outcome(1),
+                hiddenByHand()
+            )
+        ).toEqual([]);
         expect(source.searchContent).not.toHaveBeenCalled();
 
         source.searchContent.mockResolvedValue([
             { title: 'Dune', type: 'movie' },
         ]);
-        const found = await checkAfterUpdate(waited, source, 'b', outcome(1));
+        const found = await checkAfterUpdate(
+            waited,
+            source,
+            'b',
+            outcome(1),
+            hiddenByHand()
+        );
         expect(found.map((search) => search.arrived?.title)).toEqual(['Dune']);
     });
 

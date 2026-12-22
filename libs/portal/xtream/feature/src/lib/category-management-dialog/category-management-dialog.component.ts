@@ -39,7 +39,6 @@ import {
     type XtreamCategoryLanguageExceptions,
 } from '@iptvnator/shared/interfaces/xtream-category-language-exceptions';
 import {
-    checkListFirstRows,
     DialogFooterDirective,
     DialogShellComponent,
 } from '@iptvnator/ui/components';
@@ -51,11 +50,7 @@ import {
     visibilityChange,
     type CategoryWithSelection,
 } from './category-pc-list';
-import {
-    firstOfGroups,
-    groupByTag,
-    type CategoryTagGroup,
-} from './category-tag-groups';
+import { groupByTag, type CategoryTagGroup } from './category-tag-groups';
 
 export interface CategoryManagementDialogData {
     playlistId: string;
@@ -122,14 +117,6 @@ export class CategoryManagementDialogComponent implements OnInit {
     /** Headers only when some group has a tag: an untagged list stays flat. */
     readonly grouped = computed(() =>
         this.groups().some((group) => group.tag !== null)
-    );
-    /** How many rows are built, whatever their group. */
-    readonly firstRows = checkListFirstRows(
-        computed(() => this.filteredCategories().length)
-    );
-    /** The rows built now, each under its whole group. */
-    readonly drawn = computed(() =>
-        firstOfGroups(this.groups(), this.firstRows.built())
     );
 
     readonly selectedCount = computed(

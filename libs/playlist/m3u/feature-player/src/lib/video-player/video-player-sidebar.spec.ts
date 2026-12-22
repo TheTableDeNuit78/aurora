@@ -13,6 +13,7 @@ import { Overlay } from '@angular/cdk/overlay';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
 import { BehaviorSubject, of } from 'rxjs';
 import {
@@ -258,6 +259,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                         StubChannelListHiddenStateComponent,
                         StubM3uLiveTilesComponent,
                         StubSidebarComponent,
+                        OnTouchPipe,
                         MockPipe(
                             TranslatePipe,
                             (value: string | null | undefined) => value ?? ''

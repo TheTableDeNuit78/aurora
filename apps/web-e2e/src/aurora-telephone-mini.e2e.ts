@@ -119,6 +119,16 @@ async function boutonDuMini(page: Page, testId: string) {
     return bouton;
 }
 
+/** Les largeurs dessinées des boutons du milieu : −10 s, pause, +10 s. */
+async function largeursDuMilieu(page: Page): Promise<number[]> {
+    const largeurs: number[] = [];
+    for (const id of ['mini-back-10', 'mini-toggle', 'mini-forward-10']) {
+        const b = await (await boutonDuMini(page, id)).boundingBox();
+        largeurs.push(Math.round(b?.width ?? 0));
+    }
+    return largeurs;
+}
+
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page, request }) => {
@@ -140,9 +150,9 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
     );
     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
+    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes, plus grandes une fois agrandi ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
         page,
-    }) => {
+    }, testInfo) => {
         test.setTimeout(60_000);
         await lesFilms(page);
         const nom = await ouvrirFiche(page, 0);
@@ -185,6 +195,8 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
             await boutonDuMini(page, id);
         }
         await expect(page.locator('[data-testid="mini-resize"]')).toBeVisible();
+        // La maquette : 40, 46 et 40 px à l'ouverture (212 px de large).
+        expect(await largeursDuMilieu(page)).toEqual([40, 46, 40]);
 
         // 2e retour : la fiche part, le mini reste ; « en grand » ramène la
         // fiche gardée, sans la recharger.
@@ -211,7 +223,22 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         await page.locator('video').evaluate((video: HTMLVideoElement) => {
             video.currentTime = 0;
         });
+        // Le mini gardé en grand d'une fois sur l'autre, sur toute la largeur
+        // (3R-TEL-MINI-BOUTONS-AGRANDIS-F1) : ses boutons ont grandi avec lui.
+        await page.evaluate(() =>
+            localStorage.setItem(
+                'aurora:mini-lecteur',
+                JSON.stringify({ x: 12, y: 600, width: 366 })
+            )
+        );
         await reduire(page);
+        await expect(mini(page)).toBeVisible();
+        expect(await largeursDuMilieu(page)).toEqual([48, 56, 48]);
+        await page.screenshot({
+            path:
+                process.env['CAPTURE_PNG'] ||
+                testInfo.outputPath('mini-agrandi.png'),
+        });
         await page.goBack();
         await expect.poll(() => FICHE.test(page.url())).toBe(false);
 

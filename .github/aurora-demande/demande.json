@@ -1,108 +1,42 @@
 {
- "source": "60dd1d9be8c6880a978d288ddbdc58c3698e1d33",
- "lots": [
-  "f7",
-  "categories.cjs"
+ "source": "e66ad7bf231ab914e3b50f9e451ab1d0ee8d9193",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
  ],
- "base": "ab2135f3d525dec8fedb09aa96ffcc85d925bf76",
- "copie": "f7",
- "verts": [],
- "fausses": [],
- "petits": {
-  "verts": [
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.look.spec.ts"
-  ],
-  "fausses": [
-   {
-    "id": "categories-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "those its list shows",
-    "dit": "la cause : tout dessiné d’un coup"
-   },
-   {
-    "id": "categories-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "those its list shows",
-    "dit": "le lot avant l’image"
-   },
-   {
-    "id": "categories-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "a search finds one",
-    "dit": "une recherche perd les lignes déjà là"
-   },
-   {
-    "id": "categories-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "a search finds one",
-    "dit": "la liste rendue entière redessine tout"
-   },
-   {
-    "id": "categories-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "those its list shows",
-    "dit": "l’ascenseur ment"
-   },
-   {
-    "id": "categories-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "on the TV",
-    "dit": "la télé touchée"
-   },
-   {
-    "id": "categories-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts"
-    ],
-    "tombe": "knows the sizes",
-    "dit": "la hauteur changée dans la feuille seule"
-   },
-   {
-    "id": "categories-8",
-    "specs": [
-     "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts"
-    ],
-    "tombe": "builds the rows its list shows first",
-    "dit": "les groupes M3U : tout dessiné d’un coup"
+ "fausses": [
+  {
+   "id": "rp1-2",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "arrivee-muette : la fiche n’appuie plus sur son bouton",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+    "de": 681,
+    "a": 694
    }
-  ],
-  "formes": [
-   "libs/portal/shared/ui/src/index.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.html",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.scss",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",
-   "libs/ui/components/src/index.ts",
-   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.html",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.scss",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.ts",
-   "libs/ui/components/src/lib/check-list/after-the-image.ts",
-   "libs/ui/components/src/lib/check-list/check-list-first-rows.ts",
-   "libs/ui/styles/_check-list.scss"
-  ]
- }
+  },
+  {
+   "id": "rp1-3",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "film-refuse : un vrai film pris pour une page",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+    "de": 681,
+    "a": 694
+   }
+  }
+ ]
 }
