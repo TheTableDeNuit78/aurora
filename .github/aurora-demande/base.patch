@@ -1,214 +1,429 @@
-diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-index eb55990b..16e74427 100644
---- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-@@ -169,8 +169,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
-             { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
-             { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
--            { id: 1004, categoryId: 1, xtreamId: 1004, title: 'Le Cœur des hommes', type: 'movie', added: '1700001004' },
--            { id: 1005, categoryId: 1, xtreamId: 1005, title: 'KBS 서울', type: 'movie', added: '1700001005' },
-         ]).run();
-         const search = async (term) =>
-             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
-@@ -186,55 +184,35 @@ it('keeps the titles written as typed ahead of those found without their accents
-         const precise = await counted('diary');
-         const many = await counted('noel');
-         const joined = await search('a&e stories');
--        const twoLetters = await search('kbs 서울');
-         // A word of more titles than the index pass reads (2 500).
-         sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
-         const crowded = await counted('crowded');
-         const nothing = await counted('crowded diary');
-         // The index as an open that could not rebuild it leaves it: the plain table, empty.
--        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content_title_folded', content_rowid='id', tokenize='trigram')");
-+        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
-         const unbuilt = await search('diary');
--        // As an open that could not fold the letters leaves it: full, the accents folded, but reading the raw titles …
--        const rebuiltOn = (source) => sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='" + source + "', content_rowid='id', tokenize='trigram remove_diacritics 1'); INSERT INTO content_title_fts(content_title_fts) VALUES ('rebuild')");
--        rebuiltOn('content');
--        const rawLetters = await search('cœur des hommes');
--        // … or reading a view whose table of letters did not have « œ » yet.
--        sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
--        rebuiltOn('content_title_folded');
--        const olderLetters = await search('cœur des hommes');
--        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, crowded, nothing, unbuilt, rawLetters, olderLetters }));
-+        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
-         sqlite.close();
-     `;
--    const {
--        off,
--        on,
--        precise,
--        many,
--        joined,
--        twoLetters,
--        crowded,
--        nothing,
--        unbuilt,
--        rawLetters,
--        olderLetters,
--    } = JSON.parse(
--        execFileSync(
--            createRequire(__filename)('electron'),
--            ['--import', 'tsx', '--eval', script],
--            {
--                cwd: process.cwd(),
--                encoding: 'utf8',
--                env: {
--                    ...process.env,
--                    ELECTRON_RUN_AS_NODE: '1',
--                    TSX_TSCONFIG_PATH: resolve(
--                        process.cwd(),
--                        'tsconfig.base.json'
--                    ),
--                },
--            }
--        )
--    );
-+    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
-+        JSON.parse(
-+            execFileSync(
-+                createRequire(__filename)('electron'),
-+                ['--import', 'tsx', '--eval', script],
-+                {
-+                    cwd: process.cwd(),
-+                    encoding: 'utf8',
-+                    env: {
-+                        ...process.env,
-+                        ELECTRON_RUN_AS_NODE: '1',
-+                        TSX_TSCONFIG_PATH: resolve(
-+                            process.cwd(),
-+                            'tsconfig.base.json'
-+                        ),
-+                    },
-+                }
-+            )
-+        );
-     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
-     const accentedOnly = (titles: string[]) =>
-         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
-@@ -265,9 +243,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-     // A joined word (« a&e »): the index does not hold all the typed pass
-     // finds, so that pass still runs.
-     expect(joined).toEqual(['Best of A&E Stories']);
--    // « 서울 », two letters or six once decomposed: the index is asked for the
--    // six only, so the typed pass runs too.
--    expect(twoLetters).toEqual(['KBS 서울']);
-     // Too many titles to read them all: the typed pass, which stops at its
-     // places. No title in the index: none is read.
-     expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
-@@ -275,8 +250,6 @@ it('keeps the titles written as typed ahead of those found without their accents
-     expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
-     // An index that is not whole is not trusted: every title is read.
-     expect(unbuilt).toEqual(['The Noel Diary']);
--    expect(rawLetters).toEqual(['Le Cœur des hommes']);
--    expect(olderLetters).toEqual(['Le Cœur des hommes']);
+diff --git a/apps/web-e2e/src/aurora-telephone-hero.e2e.ts b/apps/web-e2e/src/aurora-telephone-hero.e2e.ts
+index 8d980dfc..a7c52f5f 100644
+--- a/apps/web-e2e/src/aurora-telephone-hero.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-hero.e2e.ts
+@@ -1,9 +1,4 @@
+-import type {
+-    APIRequestContext,
+-    Browser,
+-    Locator,
+-    Page,
+-} from '@playwright/test';
++import type { APIRequestContext, Locator, Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import {
+@@ -88,25 +83,6 @@ async function preparer(
+     return films.map((f) => f.name);
+ }
+ 
+-/** Les images que Chrome dessine pendant ce temps-là. */
+-async function dessinees(
+-    browser: Browser,
+-    page: Page,
+-    ms: number
+-): Promise<number> {
+-    await browser.startTracing(page, {
+-        categories: [
+-            'devtools.timeline.frame',
+-            'disabled-by-default-devtools.timeline.frame',
+-        ],
+-    });
+-    await page.waitForTimeout(ms);
+-    const trace = JSON.parse(
+-        (await browser.stopTracing()).toString('utf8')
+-    ) as { traceEvents: { name: string }[] };
+-    return trace.traceEvents.filter(({ name }) => name === 'DrawFrame').length;
+-}
+-
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+ 
+ test.beforeEach(async ({ page, request }) => {
+@@ -241,91 +217,6 @@ test.describe('@telephone le grand titre au téléphone tenu debout', () => {
+             await expect(page.locator('app-web-player-view')).toHaveCount(0);
+         });
+     });
+-
+-    // L'app mobile, 3.20 : un seul point qui bat sans fin garde tout l'écran
+-    // en train de dessiner, et empêche le téléphone de ralentir le sien. Les
+-    // points battent quelques secondes puis restent allumés ; la vitrine
+-    // s'arrête une fois hors de l'écran. Le compte se prouve d'abord sur la
+-    // vitrine qui tourne : là, Chrome dessine.
+-    test('rien ne se dessine quand rien ne se passe : l’Accueil sous sa vitrine, Direct, les comptes, les Favoris vides', async ({
+-        page,
+-        request,
+-        browser,
+-    }) => {
+-        test.setTimeout(180_000);
+-        // Trois secondes de suite sans une image : une minuterie de l'app
+-        // peut en demander une de temps en temps, jamais une animation.
+-        const immobile = (ecran: string) =>
+-            expect
+-                .poll(() => dessinees(browser, page, 3_000), {
+-                    message: `images dessinées en 3 s, ${ecran}`,
+-                    timeout: 45_000,
+-                    intervals: [0],
+-                })
+-                .toBe(0);
+-        await preparer(page, request);
+-        const compte = await page.evaluate(
+-            () =>
+-                Object.keys(
+-                    JSON.parse(localStorage.getItem('xtream-favorites') ?? '{}')
+-                )[0]
+-        );
+-
+-        await test.step('l’Accueil', async () => {
+-            const vitrine = page.getByTestId('dashboard-hero');
+-            await expect(
+-                vitrine.locator('.hero-phone__fill--running')
+-            ).toBeVisible({ timeout: 20_000 });
+-            await expect(vitrine).not.toHaveClass(/hero--paused/);
+-            expect(await dessinees(browser, page, 2_000)).toBeGreaterThan(10);
+-
+-            // La page du faux compte est courte : de quoi descendre dessous.
+-            await page.locator('lib-dashboard-hero').evaluate((el) => {
+-                const suite = document.createElement('div');
+-                suite.style.height = '2000px';
+-                el.after(suite);
+-                suite.scrollIntoView({ block: 'end' });
+-            });
+-            await expect(vitrine).not.toBeInViewport();
+-            await expect(vitrine).toHaveClass(/hero--paused/);
+-            await immobile('l’Accueil sous sa vitrine');
+-
+-            await vitrine.evaluate((el) => el.scrollIntoView());
+-            await expect(vitrine).not.toHaveClass(/hero--paused/);
+-        });
+-
+-        await test.step('Direct', async () => {
+-            await page.goto(`/workspace/xtreams/${compte}/live`);
+-            await expect(
+-                page
+-                    .locator('#live-channel-tiles .channel-tile-live-dot')
+-                    .first()
+-            ).toBeVisible({ timeout: 20_000 });
+-            await immobile('Direct');
+-        });
+-
+-        await test.step('les comptes', async () => {
+-            await page.goto('/workspace/sources');
+-            await expect(
+-                page.locator('.state__dot--alive').first()
+-            ).toBeVisible({
+-                timeout: 20_000,
+-            });
+-            await immobile('les comptes');
+-        });
+-
+-        await test.step('les Favoris vides', async () => {
+-            await page.evaluate(() => {
+-                localStorage.removeItem('xtream-favorites');
+-                localStorage.removeItem('xtream-collection-items');
+-            });
+-            await page.goto('/workspace/global-favorites');
+-            await expect(page.locator('.fav-empty__halo')).toBeVisible({
+-                timeout: 20_000,
+-            });
+-            await immobile('les Favoris vides');
+-        });
+-    });
  });
  
- // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
-diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index 668c789e..0f462d41 100644
---- a/apps/electron-backend/src/app/database/operations/content.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -16,7 +16,6 @@ import {
- export { getContentByXtreamId } from './content-identity-lookup';
- import { reconcileFavoriteIdentity } from './favorite-catalog';
- import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
--import { CONTENT_TITLE_INDEX_IS_WHOLE_SQL } from '@iptvnator/shared/database';
- import * as schema from '@iptvnator/shared/database/schema';
- import {
-     XTREAM_DATABASE_PERFORMANCE_PHASE,
-@@ -96,10 +95,7 @@ const INDEX_SEARCH_LIMIT = 2_500;
-  * with any of them sets `foldsAccents` too.
-  *
-  * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
-- * joined word's intact spelling (« a&e ») is the typed pass's alone, and so is
-- * a spelling under 3 letters of a word whose other one is longer: the index
-- * is asked for the long one only (« 서울 », six letters once decomposed;
-- * « Ⅷ », « viii »).
-+ * joined word's intact spelling (« a&e ») is the typed pass's alone.
-  * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
-  * together (« the lion » never reads every « the »); `otherConditions`: the
-  * rest of its conditions, once those titles are known.
-@@ -119,7 +115,6 @@ function buildContentTitleSearchConditions(
+ test.describe('@telephone le grand titre sur le PC', () => {
+diff --git a/apps/web/src/app/entrance-first-frame.spec.ts b/apps/web/src/app/entrance-first-frame.spec.ts
+index d5fb9139..be8cea52 100644
+--- a/apps/web/src/app/entrance-first-frame.spec.ts
++++ b/apps/web/src/app/entrance-first-frame.spec.ts
+@@ -58,31 +58,6 @@ const LATER: Record<string, string> = {
+     'styles.scss opacity 1s step-end':
+         'a closed dialog’s veil holds until the next one’s is there',
+ };
+-/** What may move without end: it is gone once the thing is there, or over. */
+-const WITHOUT_END: Record<string, string> = {
+-    'initial-splash-spin': 'the page is not there yet',
+-    'startup-pass': 'the app starts',
+-    'startup-turn': 'the same',
+-    'aurora-loading-turn': 'an account is read',
+-    'aurora-loading-beat': 'the same',
+-    'workspace-loading-overlay-pass': 'the same, from the add dialog',
+-    'workspace-loading-overlay-beat': 'the same',
+-    'welcome-spin': 'the account typed is checked',
+-    'skeleton-shimmer': 'a list is on its way',
+-    'context-skeleton-shimmer': 'the categories are',
+-    'context-item-count-shimmer': 'their counts are',
+-    'grid-ghost-shimmer': 'the next cards are',
+-    'downloads-shimmer': 'the downloads are',
+-    'rail-now-placeholder-shimmer': 'what is on now is',
+-    'epg-timeline-shimmer': 'the guide is',
+-    'epg-list-shimmer': 'the same',
+-    'catalog-toolbar-spin': 'a catalogue is read again',
+-    'vod-source-spin': 'a film’s other sources are looked for',
+-    'speed-test-spin': 'the speed is measured',
+-    'download-ring-spin': 'a film is being downloaded',
+-    'throughput-monte': 'the same, its speed',
+-    'play-btn-launch': 'another player starts',
+-};
+ /** The opening film plays by itself: no click before it. */
+ const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';
  
-     const plans = getSearchWordPlans(searchTerm);
-     const indexedWords: string[] = [];
--    let everySpellingIndexed = true;
-     const otherConditions = plans
-         .map((plan) => {
-             const tokenConditions = plan.tokenGroups
-@@ -137,9 +132,6 @@ function buildContentTitleSearchConditions(
-                               : buildContentTitleFtsTokenMatchQuery(tokens);
-                     if (wordMatchQuery) {
-                         foldsAccents = true;
--                        if (tokens.some((token) => [...token].length < 3)) {
--                            everySpellingIndexed = false;
--                        }
-                         if (pass === 'folded' && plan.compound === null) {
-                             indexedWords.push(wordMatchQuery);
-                             return undefined;
-@@ -219,9 +211,7 @@ function buildContentTitleSearchConditions(
-         otherConditions,
-         wordsMatchQuery,
-         foldsAccents,
--        withinFolded:
--            everySpellingIndexed &&
--            plans.every((plan) => plan.compound === null),
-+        withinFolded: plans.every((plan) => plan.compound === null),
-     };
- }
- 
-@@ -785,8 +775,12 @@ export async function searchContent(
-         );
-         if (!folded.wordsMatchQuery) return null;
-         try {
-+            // An index that could not be rebuilt at open (a full disk) is
-+            // empty, or holds « Noël » under its accent only. The table that
-+            // folds is created and filled in one transaction (connection.ts,
-+            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
-             const [index] = (await db.all(
--                sql.raw(CONTENT_TITLE_INDEX_IS_WHOLE_SQL)
-+                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
-             )) as { whole: number }[];
-             if (!index?.whole) return null;
-             const found = (await db.all(
-diff --git a/libs/shared/database/src/index.ts b/libs/shared/database/src/index.ts
-index b2d33169..d5b0439a 100644
---- a/libs/shared/database/src/index.ts
-+++ b/libs/shared/database/src/index.ts
-@@ -19,7 +19,6 @@ export * from './lib/backup-items';
- export * from './lib/backup-restore-items';
- export * from './lib/backup-read-back';
- export * from './lib/backup-settings';
--export { CONTENT_TITLE_INDEX_IS_WHOLE_SQL } from './lib/content-title-fold';
- export * from './lib/heard-french-store';
- export * from './lib/heard-french-kept';
- export * from './lib/heard-french-tracks';
-diff --git a/libs/shared/database/src/lib/content-title-fold.ts b/libs/shared/database/src/lib/content-title-fold.ts
-index 8cd3cb61..5b38b7e6 100644
---- a/libs/shared/database/src/lib/content-title-fold.ts
-+++ b/libs/shared/database/src/lib/content-title-fold.ts
-@@ -116,21 +116,6 @@ export function contentTitleIndexFoldIsCurrent(
-     );
- }
- 
--/**
-- * 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): whether the live index holds every
-- * title folded as a search folds its words, for a search that reads the titles
-- * it gives and no other. An open that could not upgrade it (a full disk)
-- * leaves it empty, with « Noël » under its accent only, with « Cœur » under
-- * its « œ » (it reads the raw titles), or behind the view of an older table of
-- * letters. The index that folds accents and its view are created and filled in
-- * one transaction (connection.ts, `upgradeContentTitleFtsTokenizer`).
-- */
--const WHOLE_INDEX_PARTS = ['remove_diacritics', CONTENT_TITLE_FOLDED_SOURCE]
--    .map((part) => `instr(sql, ${sqlString(part)})`)
--    .join(' AND ');
--const WHOLE_VIEW_PART = `instr(sql, ${sqlString(contentTitleFoldSql('title'))})`;
--export const CONTENT_TITLE_INDEX_IS_WHOLE_SQL = `SELECT count(*) = 2 AS whole FROM sqlite_master WHERE (name = 'content_title_fts' AND ${WHOLE_INDEX_PARTS}) OR (name = 'content_title_folded' AND ${WHOLE_VIEW_PART})`;
+@@ -313,36 +288,3 @@ describe('what enters after a click', () => {
+         expect([...met].sort()).toEqual(Object.keys(LATER).sort());
+     });
+ });
 -
- /** Whether the live index reads the folded titles (its triggers must too). */
- export function contentTitleFtsReadsFoldedTitles(
-     sqliteDb: Database.Database
+-/*
+- * Nothing draws while nothing happens (the phone app, 3.20): one small dot
+- * that beats without end keeps the whole screen drawing, and a phone from
+- * slowing its own down. « Live », an account's dot, an empty page's star beat
+- * a few times, then stay as they are.
+- */
+-describe('what moves without end', () => {
+-    it('is only what loads, starts or comes in, and goes with it', () => {
+-        const others: string[] = [];
+-        const met = new Set<string>();
+-        for (const [file, text] of app) {
+-            for (const [, value] of text.matchAll(/\banimation:\s*([^;]+);/g)) {
+-                for (const one of eachOf(value)) {
+-                    const words = one.split(' ');
+-                    if (!words.includes('infinite')) continue;
+-                    const name = words.find((word) => word in WITHOUT_END);
+-                    if (name) met.add(name);
+-                    else others.push(`${file}: ${one}`);
+-                }
+-            }
+-            for (const [found] of text.matchAll(
+-                /\banimation-iteration-count:[^;]*\binfinite\b|\biterations:\s*Infinity\b/g
+-            )) {
+-                others.push(`${file}: ${found}`);
+-            }
+-        }
+-
+-        expect(others).toEqual([]);
+-        // It did read them, and no exception outlives its animation.
+-        expect([...met].sort()).toEqual(Object.keys(WITHOUT_END).sort());
+-    });
+-});
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss
+index ae6c9915..9b09d6d8 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss
+@@ -27,8 +27,7 @@
+ }
+ 
+ // `.ecranVideHalo` (l. 9529-9542): 74 px, `--accent-grad-soft`, floating
+-// 6 px up and back in 5 s, twice, then still (nothing draws on an empty
+-// page); the `playlists` icon at 30 px in `--sec-direct`.
++// 6 px up and back in 5 s; the `playlists` icon at 30 px in `--sec-direct`.
+ .m3u-empty__halo {
+     display: grid;
+     width: 74px;
+@@ -40,7 +39,7 @@
+         color-mix(in srgb, var(--app-selection-color) 16%, transparent)
+     );
+     color: var(--app-m3u-live, var(--app-selection-color));
+-    animation: m3u-empty-float 5s ease-in-out 2;
++    animation: m3u-empty-float 5s ease-in-out infinite;
+ 
+     .mat-icon {
+         width: 30px;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index 6b5ae192..bf72ee8d 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -221,9 +221,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+         margin-left: 7px;
+         border-radius: 999px;
+         background: var(--app-live-color, #ff5d67);
+-        // Three beats, then it stays lit: a dot that beats without end
+-        // keeps the whole screen drawing while nothing happens.
+-        animation: channel-tile-pulse 1.6s ease-in-out 3;
++        animation: channel-tile-pulse 1.6s ease-in-out infinite;
+     }
+ 
+     .channel-tile-bar {
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss
+index 9f30d05b..bd2536b8 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss
+@@ -375,8 +375,7 @@ app-unified-grid-tab {
+         --app-favorites-halo,
+         color-mix(in srgb, var(--app-selection-color) 18%, transparent)
+     );
+-    // Up and back twice, then still: nothing draws on an empty page.
+-    animation: fav-empty-float 5s ease-in-out 2;
++    animation: fav-empty-float 5s ease-in-out infinite;
+ 
+     mat-icon {
+         width: 30px;
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
+index d10cfdfb..dbc9947a 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
+@@ -483,8 +483,7 @@
+         vertical-align: 1px;
+         border-radius: 999px;
+         background: var(--app-live-color, #ff5d67);
+-        // Three beats, then lit and still (as Direct's tiles).
+-        animation: channel-live-dot 1.6s ease-in-out 3;
++        animation: channel-live-dot 1.6s ease-in-out infinite;
+     }
+ 
+     @media (prefers-reduced-motion: reduce) {
+diff --git a/libs/ui/epg/src/lib/_epg-channel-panel.scss b/libs/ui/epg/src/lib/_epg-channel-panel.scss
+index 525ee3bf..4d17ea67 100644
+--- a/libs/ui/epg/src/lib/_epg-channel-panel.scss
++++ b/libs/ui/epg/src/lib/_epg-channel-panel.scss
+@@ -143,8 +143,7 @@ $lift-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+     height: 7px;
+     border-radius: 50%;
+     background: $accent-live;
+-    // Three beats, then lit and still (as Direct's tiles).
+-    animation: epg-live-pulse 1.6s ease-in-out 3;
++    animation: epg-live-pulse 1.6s ease-in-out infinite;
+ 
+     @media (prefers-reduced-motion: reduce) {
+         animation: none;
+diff --git a/libs/ui/epg/src/lib/epg-channel-panel.spec.ts b/libs/ui/epg/src/lib/epg-channel-panel.spec.ts
+index 2e757a5f..7bfd349f 100644
+--- a/libs/ui/epg/src/lib/epg-channel-panel.spec.ts
++++ b/libs/ui/epg/src/lib/epg-channel-panel.spec.ts
+@@ -141,7 +141,7 @@ describe('The guide under the player wears the drawing of the Guide TV', () => {
+         ] as const) {
+             expect(declarations(sheet, dot)).toContain('width: 7px;');
+             expect(declarations(sheet, dot)).toContain(
+-                'animation: epg-live-pulse 1.6s ease-in-out 3;'
++                'animation: epg-live-pulse 1.6s ease-in-out infinite;'
+             );
+             expect(css[sheet]).toContain('@keyframes epg-live-pulse');
+             expect(declarations(sheet, bar)).toContain(IRIS);
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
+index 2011d0a9..c50af76b 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
+@@ -191,9 +191,7 @@
+     height: 6px;
+     border-radius: 50%;
+     background: currentColor;
+-    // Three beats, then lit and still: the hidden controls are only
+-    // transparent, a dot without end beat under a whole match.
+-    animation: player-controls-live-pulse 1.6s ease-in-out 3;
++    animation: player-controls-live-pulse 1.6s ease-in-out infinite;
+ }
+ 
+ // Behind the broadcast (idea 10): the badge goes grey and still — no longer
+diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
+index b72905c0..2fccc63a 100644
+--- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
++++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
+@@ -623,8 +623,7 @@
+         }
+     }
+ 
+-    // `.barre`: 4px at the poster's foot, its fill gliding once, back where
+-    // it started, then still: a moving background is painted at every frame.
++    // `.barre`: 4px at the poster's foot, its fill gliding.
+     &__bar {
+         background: rgba(238, 238, 242, 0.16);
+         bottom: 0;
+@@ -634,7 +633,7 @@
+         right: 0;
+ 
+         i {
+-            animation: actor-card-glide 6s linear;
++            animation: actor-card-glide 6s linear infinite;
+             background: var(--actor-bar);
+             background-size: 200% 100%;
+             display: block;
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+index 13b6ee8d..be7dfc4f 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+@@ -27,15 +27,9 @@ import {
+     touchPhone,
+     WorkspaceBarOverlayService,
+ } from '@iptvnator/workspace/shell/util';
+-import {
+-    isOnArt,
+-    sharpPosterUrl,
+-    showsSharpPoster,
+-} from './dashboard-hero-art';
+ import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
+ import { DashboardHeroPhoneComponent } from './dashboard-hero-phone.component';
+ import { MODIFIER_KEYS } from './dashboard-hero-modifier-keys';
+-import { injectDashboardHeroOutOfSight } from './dashboard-hero-out-of-sight';
+ import {
+     DASHBOARD_HERO_CLOCK,
+     HERO_CLOCK_CHECK_MS,
+@@ -86,8 +80,7 @@ function heroSlideTitleKey(id: string): string {
+  * as tall as its tallest slide and a rotation never resizes it.
+  *
+  * The hero is a focusable region: ←/→ switch slides, Enter follows the
+- * primary action. Rotation also pauses while the document is hidden, or the
+- * showcase scrolled out of the window.
++ * primary action. Rotation also pauses while the document is hidden.
+  */
+ @Component({
+     selector: 'lib-dashboard-hero',
+@@ -225,7 +218,6 @@ export class DashboardHeroComponent {
+             this.userPaused() ||
+             this.focusWithin() ||
+             this.documentHidden() ||
+-            this.outOfSight() ||
+             this.introPlaying()
+     );
+ 
+@@ -233,7 +225,6 @@ export class DashboardHeroComponent {
+     private readonly heroBox = viewChild<ElementRef<HTMLElement>>('heroBox');
+     private readonly heroTopMark =
+         viewChild<ElementRef<HTMLElement>>('heroTopMark');
+-    private readonly outOfSight = injectDashboardHeroOutOfSight(this.heroBox);
+     private readonly barOverlay = inject(WorkspaceBarOverlayService);
+     /** The wall clock of the title on screen (see `HeroRotationClock`). */
+     private readonly rotationClock = new HeroRotationClock(
+@@ -517,3 +508,31 @@ export class DashboardHeroComponent {
+         group?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
+     }
+ }
++
++/** A title with no 16:9 backdrop: its poster stands on the right, whole. */
++function showsSharpPoster(slide: DashboardHeroSlide): boolean {
++    return (
++        slide.backdropSource === 'poster' &&
++        slide.contentType !== 'live' &&
++        !!slide.backdropUrl
++    );
++}
++
++/**
++ * Over a 16:9 backdrop or a live channel's stage, the text gets a soft shade
++ * behind it (`.hero__content--on-art`); a poster's darkened wash and the
++ * no-image ground are dark enough on their own.
++ */
++function isOnArt(slide: DashboardHeroSlide): boolean {
++    return (
++        slide.contentType === 'live' ||
++        (slide.backdropSource === 'backdrop' && !!slide.backdropUrl)
++    );
++}
++
++/** The sharp poster a slide stands on the right, or null. */
++function sharpPosterUrl(slide: DashboardHeroSlide | undefined): string | null {
++    return slide && showsSharpPoster(slide)
++        ? (slide.backdropUrl ?? null)
++        : null;
++}
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
+index 17bfffde..1719d3e8 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
+@@ -107,8 +107,7 @@
+ }
+ 
+ .state__dot--alive {
+-    // Three beats, then lit and still (as Direct's tiles).
+-    animation: account-alive 2.2s ease-in-out 3;
++    animation: account-alive 2.2s ease-in-out infinite;
+ }
+ 
+ // `.btn` at `10px 22px`: the light pill, 15 px, 600; white under the mouse.

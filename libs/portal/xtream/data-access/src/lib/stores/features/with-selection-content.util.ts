@@ -213,6 +213,21 @@ export const categoriesOfType = (
           ? store.vodCategories?.()
           : store.serialCategories?.()) || [];
 
+/** The parent store's category of this id, whatever its content type. */
+export const categoryById = (
+    store: ParentSelectionStoreLike,
+    categoryId: number
+): XtreamSelectionCategory | undefined =>
+    [
+        ...categoriesOfType(store, 'vod'),
+        ...categoriesOfType(store, 'live'),
+        ...categoriesOfType(store, 'series'),
+    ].find(
+        (category) =>
+            category.id === categoryId ||
+            category.category_id === String(categoryId)
+    );
+
 /**
  * The streams of one type whose category is visible. API-backed data sources
  * do not support category visibility: they keep every stream, those with a

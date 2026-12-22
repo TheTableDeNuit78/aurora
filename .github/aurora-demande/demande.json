@@ -1,77 +1,46 @@
 {
- "source": "199e8c68a0545d3039436a6bd3207042f0097591",
+ "source": "b277ae4a019f2bd90533e187e2a3cdba296c8ab4",
  "lots": [
-  "f3",
-  "lot-entier.json"
+  "commit",
+  "entrance-first-frame.spec.ts",
+  "grid-poster-artwork.spec.ts",
+  "content-hero-poster.spec.ts",
+  "poster-twins.service.spec.ts",
+  "epg-channel-panel.spec.ts",
+  "dashboard-hero-out-of-sight.spec.ts",
+  "dashboard-rail-first-cards.spec.ts"
  ],
- "base": "018211bc69ae42ed1e901e70193e92df1c8d3571",
- "copie": "f3",
+ "base": "da09c71cfb206a4d4e4adcf072462ad0350fca96",
+ "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-import-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-progress-throttle.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-zero-delay-cancellation.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-cancellation.spec.ts",
-   "libs/shared/database/src/lib/content-title-fts-update-trigger.spec.ts"
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero-poster.spec.ts",
+   "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-channel-panel.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-out-of-sight.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "entier-index-cru-sans-regarder",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "entier-accents-pas-demandes",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "entier-titres-tels-quels",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "entier-vieille-table",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "entier-mot-court",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "libs/shared/database/src/index.ts",
-   "libs/shared/database/src/lib/content-title-fold.ts"
+   "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/m3u-empty.component.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.scss",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss",
+   "libs/ui/epg/src/lib/_epg-channel-panel.scss",
+   "libs/ui/epg/src/lib/epg-channel-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.scss",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-art.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-out-of-sight.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-out-of-sight.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss"
   ]
  }
 }

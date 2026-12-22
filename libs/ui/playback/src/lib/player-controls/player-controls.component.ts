@@ -46,6 +46,7 @@ import { ControlsMediaKeys, mediaKeysOf } from './controls-media-keys';
 import { pictureFormatOf } from './controls-picture-format';
 import { PLAYER_CHANNEL_ZAP } from './player-channel-zap';
 import { tellSoundsHeard } from './controls-sounds-heard';
+import { followPhoneApp } from './controls-phone-app';
 import { ControlsTitleMemory } from './controls-title-memory';
 import { ControlsTopChrome } from './controls-top-chrome';
 import type {
@@ -321,6 +322,7 @@ export class PlayerControlsComponent implements OnDestroy {
         hideCursorOnSurface(this);
         liftCaptionsAboveDock(this);
         tellSoundsHeard(this.controller);
+        followPhoneApp(this, () => this.closePopovers());
         effect(() => {
             const state = this.state();
             const showControls = this.showControls();
