@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/season-container/season-tabs.component.html b/libs/ui/components/src/lib/season-container/season-tabs.component.html
-index 5f16809b7..e3f773c82 100644
---- a/libs/ui/components/src/lib/season-container/season-tabs.component.html
-+++ b/libs/ui/components/src/lib/season-container/season-tabs.component.html
-@@ -89,7 +89,7 @@
-                             >{{ episodeCounts()[seasonKey] }}</span
-                         >
-                     }
--                    @if (isSeasonCompleted(seasonKey)) {
-+                    @if (isSeasonCompleted(seasonKey) && seasonKey !== selectedSeason()) {
-                         <mat-icon class="season-tabs__done" svgIcon="check" />
-                     }
-                 </button>
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+index 4b606792a..d02a450aa 100644
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -179,7 +179,7 @@ export function createSettingsFromFormValue(
+         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
+         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
+         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
+-        stripCountryPrefix: value.stripCountryPrefix ?? false,
++        stripCountryPrefix: false,
+         showLiveSectionTitles: value.showLiveSectionTitles === true,
+         showStalkerPortals: value.showStalkerPortals === true,
+         portalConnectivityGuard: value.portalConnectivityGuard !== false,

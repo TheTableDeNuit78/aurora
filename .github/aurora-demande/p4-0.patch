@@ -1,13 +1,12 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
-index c4e4b349e..71cab33b2 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
-@@ -46,7 +46,7 @@
- 
-     <ng-template #accountBody>
-         <div class="poster__head">
--            <h2 id="account-poster-name" class="poster__name">{{ p.title }}</h2>
-+            <h2 id="account-poster-name" class="poster__name">{{ p.title }} (compte)</h2>
-             <span
-                 class="state"
-                 [class.state--ok]="p.state === 'ok'"
+diff --git a/apps/web/src/app/settings/settings-appearance-section.component.html b/apps/web/src/app/settings/settings-appearance-section.component.html
+index 46b2b52f6..1155de59f 100644
+--- a/apps/web/src/app/settings/settings-appearance-section.component.html
++++ b/apps/web/src/app/settings/settings-appearance-section.component.html
+@@ -228,6 +228,7 @@
+                     </div>
+                 </div>
+             }
++            <div data-setting-id="theme"></div>
+         </div>
+     </section>
+ </section>

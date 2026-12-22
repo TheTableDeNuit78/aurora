@@ -1,12 +1,13 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
-index e61314962..cb82af0fa 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
-@@ -348,6 +348,7 @@ export class WorkspaceShellRailComponent {
-             // Already closed.
-         }
-         this.returnLostFocusToMore(panel);
-+        (panel.ownerDocument.activeElement as HTMLElement | null)?.blur();
-         this.moreOpen.set(false);
-     }
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index cd6b01591..0e3983aa2 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -38,7 +38,7 @@ export const HIDDEN_TITLE_UNDO_MS = 6000;
+  * left over, 3.5px under a series' three rows, 5px under a film's six — 4px,
+  * as Hugo chose, is within 1px of both.
+  */
+-export const CARD_MENU_RIGHT_MARGIN_PX = 20;
++export const CARD_MENU_RIGHT_MARGIN_PX = 4;
+ export const CARD_MENU_BOTTOM_MARGIN_PX = 4;
  
+ /**

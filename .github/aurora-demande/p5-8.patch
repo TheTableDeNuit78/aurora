@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index fe5249896..06f294528 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -2040,7 +2040,6 @@ export function withContent() {
+                     if (reason !== 'error' && reason !== 'unavailable') return;
+                     void store.retryContentInitialization();
+                 };
+-                window.addEventListener('online', askAgain);
+                 inject(DestroyRef).onDestroy(() =>
+                     window.removeEventListener('online', askAgain)
+                 );

@@ -1,13 +1,13 @@
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.ts
-index eafd7660b..3c4292f43 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.ts
-@@ -181,7 +181,7 @@ export class EpgGuideToolbarComponent {
-     }
- 
-     switchDensity(event: Event): void {
--        event.stopPropagation();
-+        void event;
-         this.toggleDensity();
-     }
- 
+diff --git a/apps/web/src/app/settings/settings-navigation.facade.ts b/apps/web/src/app/settings/settings-navigation.facade.ts
+index 775378aa5..c1206f142 100644
+--- a/apps/web/src/app/settings/settings-navigation.facade.ts
++++ b/apps/web/src/app/settings/settings-navigation.facade.ts
+@@ -145,7 +145,7 @@ export class SettingsNavigationFacade {
+         if (target?.matches?.(PAGE_SEARCH_FIELD)) {
+             keyboard.preventDefault();
+             const field = target as HTMLInputElement;
+-            if (field.value) {
++            if (field.value.length > 99) {
+                 field.value = '';
+                 this.search.setQuery('');
+             } else {

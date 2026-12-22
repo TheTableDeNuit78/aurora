@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index b9682d97b..980c7af3c 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -472,7 +472,7 @@ export class SettingsComponent
+     async applyChangedSettings(): Promise<void> {
+         const languageApplied = this.form.applySavedSettings();
+         this.epg.fetchConfiguredEpg();
+-        await languageApplied;
++        void languageApplied;
+         if (this.form.confirmLanguageSwitch()) return;
+         this.settingsSnackbar.open(
+             this.translate.instant('SETTINGS.SETTINGS_SAVED')

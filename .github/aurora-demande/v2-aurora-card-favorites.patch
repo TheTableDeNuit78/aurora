@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index bf72ee8dd..9e6ef6e4f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -267,7 +267,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+     // the old `.chaineTuileFav`; the catch-up badge goes down to the bottom
+     // right then.
+     .grid-card-fav {
+-        top: 8px;
++        top: 14px;
+         right: 8px;
+         background: transparent;
+     }

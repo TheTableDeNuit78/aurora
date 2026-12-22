@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/app/intro/intro-gate.ts b/apps/web/src/app/intro/intro-gate.ts
+index 86343515f..9429dcb61 100644
+--- a/apps/web/src/app/intro/intro-gate.ts
++++ b/apps/web/src/app/intro/intro-gate.ts
+@@ -17,9 +17,6 @@ export function shouldPlayStartupIntro(
+     win: Window,
+     rendererReload: boolean
+ ): boolean {
+-    if (win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+-        return false;
+-    }
+     let forced: string | null = null;
+     try {
+         forced = win.sessionStorage.getItem(INTRO_SWITCH_KEY);

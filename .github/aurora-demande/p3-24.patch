@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-search.facade.ts b/apps/web/src/app/settings/settings-search.facade.ts
+index c9ee221c3..aa3915bbb 100644
+--- a/apps/web/src/app/settings/settings-search.facade.ts
++++ b/apps/web/src/app/settings/settings-search.facade.ts
+@@ -184,7 +184,7 @@ export class SettingsSearchFacade {
+         row.focus({ preventScroll: true });
+         row.classList.add(SETTINGS_REVEALED_CLASS);
+         this.highlightTimeoutId = setTimeout(
+-            () => this.clearHighlight(),
++            () => undefined,
+             SETTINGS_REVEAL_HIGHLIGHT_MS
+         );
+     }

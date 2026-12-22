@@ -1,15 +1,13 @@
-diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index fac06b361..a1df97caa 100644
---- a/apps/web/src/styles.scss
-+++ b/apps/web/src/styles.scss
-@@ -75,8 +75,8 @@
- // one does not (aurora-epg-guide-display.e2e.ts, red from 81904bb66, 21 Nov
- // 2026). A 24px icon is drawn as before.
- .mat-mdc-icon-button .mat-icon > svg {
--    width: 100%;
--    height: 100%;
-+    width: 24px;
-+    height: 24px;
- }
- 
- // Always-visible themed scrollbar. Apply to scroll containers that should
+diff --git a/apps/web/src/app/settings/settings-page-head.component.html b/apps/web/src/app/settings/settings-page-head.component.html
+index f2c529522..ea1cedd9c 100644
+--- a/apps/web/src/app/settings/settings-page-head.component.html
++++ b/apps/web/src/app/settings/settings-page-head.component.html
+@@ -149,7 +149,7 @@
+                     }
+                     <!-- The chosen pill says how many settings its
+                          page holds (« Apparence 9 »). -->
+-                    @if (chosen && activeSectionSize() > 0) {
++                    @if (chosen && activeSectionSize() > 999) {
+                         <span
+                             class="nav-item-size"
+                             aria-hidden="true"

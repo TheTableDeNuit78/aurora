@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
-index 188cebf90..6806df43b 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
-@@ -66,7 +66,7 @@
-             } @else if (showEpg()) {
-                 @if (epgProgram(); as program) {
-                     <div class="epg-title epg-title--now">
--                        {{ program.title }}
-+                        {{ program.start }}
-                     </div>
-                     <div class="epg-timeline">
-                         <span class="epg-time">{{
+diff --git a/apps/web/src/app/settings/settings-server-section.component.html b/apps/web/src/app/settings/settings-server-section.component.html
+index 28c8ccd0d..89706883a 100644
+--- a/apps/web/src/app/settings/settings-server-section.component.html
++++ b/apps/web/src/app/settings/settings-server-section.component.html
+@@ -140,7 +140,7 @@
+                         name="sourceServerUrl"
+                         type="url"
+                         [formControl]="urlControl"
+-                        [readOnly]="busy()"
++                        [readOnly]="false"
+                         placeholder="http://192.168.1.20:4333"
+                         autocomplete="url"
+                         data-test-id="source-server-url"

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index b9682d97b..54c2ea44e 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -428,7 +428,7 @@ export class SettingsComponent
+             return true;
+         }
+ 
+-        return false;
++        return true;
+     }
+ 
+     /** @returns whether saved/applied settings include every current edit */

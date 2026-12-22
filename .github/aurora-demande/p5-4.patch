@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-more-keys.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-more-keys.ts
+index 2220ba626..9b4f09e4b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-more-keys.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-more-keys.ts
+@@ -30,7 +30,7 @@ export function moreEntryTarget(
+         case 'Home':
+             return 0;
+         case 'End':
+-            return count - 1;
++            return count - 2;
+         default:
+             return null;
+     }

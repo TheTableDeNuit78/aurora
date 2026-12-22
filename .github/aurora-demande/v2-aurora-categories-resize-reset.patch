@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html
+index 908a810ae..446833169 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html
+@@ -42,7 +42,7 @@
+                         ? 'catalog-categories-width'
+                         : 'sidebar-width'
+                 "
+-                [resetOnDoubleClick]="true"
++                [resetOnDoubleClick]="!showcase()"
+                 [handleTitle]="'WORKSPACE.CATEGORIES_RESIZE_HINT' | translate"
+             >
+                 <app-workspace-context-panel

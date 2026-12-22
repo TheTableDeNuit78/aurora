@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.html b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.html
+index 31be6b7ff..c21515aba 100644
+--- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.html
++++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.html
+@@ -145,7 +145,7 @@
+                     <button
+                         mat-flat-button
+                         type="button"
+-                        [disabled]="!fileUpload()?.selectedFile()"
++                        [disabled]="!!fileUpload()?.selectedFile()"
+                         (click)="fileUpload()?.confirm()"
+                     >
+                         {{ 'HOME.URL_UPLOAD.ADD_PLAYLIST' | translate }}

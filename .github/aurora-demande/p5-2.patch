@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+index de0a90f21..c500013ff 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+@@ -113,6 +113,7 @@
+                     }
+                 </a>
+             }
++            <a class="rail-more-link" href="#"><span>Raccourcis clavier</span></a>
+             @for (link of moreLinks(); track railLinkKey(link)) {
+                 <a
+                     class="rail-more-link"

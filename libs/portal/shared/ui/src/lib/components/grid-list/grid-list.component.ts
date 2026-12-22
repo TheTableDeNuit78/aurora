@@ -51,7 +51,6 @@ import {
 import { createGridCardCountries } from './grid-card-countries';
 import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
-import { revealGridCard } from './grid-top-title';
 import { createGridTopTitleKeeper } from './grid-top-title-keeper';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridWindow } from './grid-window.controller';
@@ -472,11 +471,6 @@ export class GridListComponent {
     restoreScrollPosition(top: number): void {
         this.host.scrollTo({ top });
         this.gridWindow.synchronize();
-    }
-
-    /** The card focus came back to, whole in the view (`grid-top-title.ts`). */
-    revealCard(card: HTMLElement): void {
-        if (revealGridCard(this.host, card)) this.gridWindow.synchronize();
     }
 
     protected shouldRenderArtworkPlaceholder(

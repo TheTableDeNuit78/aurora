@@ -1,0 +1,16 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index 90f7dd54b..b39defc50 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -723,8 +723,9 @@ export class SearchResultsComponent implements AfterViewInit {
+ 
+     /** History Back; the portal's default section when it opened the session. */
+     goBack(): void {
+-        this.backNavigation.back(() =>
+-            workspacePortalCommands(this.activatedRoute, 'xtreams')
++        void this.backNavigation;
++        void this.router.navigate(
++            workspacePortalCommands(this.activatedRoute, 'xtreams') ?? []
+         );
+     }
+ 

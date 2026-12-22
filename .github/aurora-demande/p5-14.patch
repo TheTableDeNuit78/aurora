@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+index fc45634c1..5cebb333c 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+@@ -358,9 +358,7 @@ export class VodDetailsPlaybackService {
+                         generation === this.startGeneration && isCurrent(),
+                 }
+             );
+-            if (place !== true && !(await place)) {
+-                return false;
+-            }
++            void place;
+ 
+             // « Compte plein » is a round-trip: a newer pick made meanwhile,
+             // or the page moving on to another film, wins over this one.

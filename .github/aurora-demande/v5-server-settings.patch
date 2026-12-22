@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/services/activity-consent-transition.ts b/apps/web/src/app/services/activity-consent-transition.ts
+index a574aa4b2..2fff7786a 100644
+--- a/apps/web/src/app/services/activity-consent-transition.ts
++++ b/apps/web/src/app/services/activity-consent-transition.ts
+@@ -104,6 +104,7 @@ export async function changeActivityConsent(
+             throw new Error('Activity consent changed');
+         writeActivityConsent(key, {
+             enabled,
++            disabling: enabled && previous?.disabling === false,
+             generation: createRandomId(),
+             deviceId: previous?.deviceId ?? createRandomId(),
+         });

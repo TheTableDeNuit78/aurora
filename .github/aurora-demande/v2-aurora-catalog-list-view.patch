@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index 1664e3b76..82218f8e3 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -554,7 +554,7 @@
+                                  the point, and Angular's dev mode warns
+                                  (NG0956) on each card at each sort when a
+                                  view this size is re-created by identity. -->
+-                            @for (cover of [{ src: poster }]; track cover.src) {
++                            @for (cover of [{ src: poster }]; track $index) {
+                                 <img
+                                     class="stream-icon"
+                                     appLogoLoaded

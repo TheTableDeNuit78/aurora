@@ -1,0 +1,12 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.html b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.html
+index 69602e176..ec7f0f7b7 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.html
++++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.html
+@@ -212,7 +212,6 @@
+     } @else if (!showsOverview()) {
+         @if (isSidebarCollapsed()) {
+             <app-channel-list-hidden-state
+-                (restore)="livePanels.toggleSidebar()"
+             />
+         } @else {
+             <app-portal-empty-state

@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings-search.facade.ts b/apps/web/src/app/settings/settings-search.facade.ts
+index c9ee221c3..37b6aae0d 100644
+--- a/apps/web/src/app/settings/settings-search.facade.ts
++++ b/apps/web/src/app/settings/settings-search.facade.ts
+@@ -181,7 +181,6 @@ export class SettingsSearchFacade {
+         if (!row.hasAttribute('tabindex')) {
+             row.setAttribute('tabindex', '-1');
+         }
+-        row.focus({ preventScroll: true });
+         row.classList.add(SETTINGS_REVEALED_CLASS);
+         this.highlightTimeoutId = setTimeout(
+             () => this.clearHighlight(),

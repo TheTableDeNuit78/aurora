@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/app/early-theme.ts b/apps/web/src/app/early-theme.ts
+index 34094bc80..8701945b0 100644
+--- a/apps/web/src/app/early-theme.ts
++++ b/apps/web/src/app/early-theme.ts
+@@ -15,7 +15,8 @@ export const AURORA_FONT_REQUEST = '400 16px "Familjen Grotesk"';
+ export function applyEarlyTheme(win: Window): void {
+     const body = win.document.body;
+     if (body && body.dataset['appTheme'] === undefined) {
+-        body.dataset['appTheme'] = 'aurora';
++        body.dataset['appTheme'] =
++            win.localStorage.getItem('aurora:theme-preset') ?? 'aurora';
+         body.classList.add('dark-theme');
+     }
+     win.document.fonts?.load(AURORA_FONT_REQUEST).catch(() => undefined);

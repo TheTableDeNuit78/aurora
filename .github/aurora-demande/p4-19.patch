@@ -1,14 +1,13 @@
-diff --git a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts
-index 788ba4bdb..f5ef94bf3 100644
---- a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts
-+++ b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts
-@@ -172,8 +172,7 @@ export function withStalkerEpg() {
-                             executeStalkerRequest<StalkerEpgResponse>(
-                                 requestDeps,
-                                 playlist,
--                                queryParams,
--                                { silent: true }
-+                                queryParams
-                             ),
-                         { js: [] }
-                     );
+diff --git a/apps/web/src/app/settings/settings-server-section.component.scss b/apps/web/src/app/settings/settings-server-section.component.scss
+index f60c342ab..2015d3b0f 100644
+--- a/apps/web/src/app/settings/settings-server-section.component.scss
++++ b/apps/web/src/app/settings/settings-server-section.component.scss
+@@ -2,7 +2,7 @@
+ 
+ :host {
+     display: grid;
+-    gap: 28px;
++    gap: 20px;
+ }
+ 
+ .server-page-header {

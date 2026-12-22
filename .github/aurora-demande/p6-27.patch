@@ -1,0 +1,12 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
+index 189c51d6a..89c90f5c2 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts
+@@ -368,7 +368,6 @@ export class PlaylistEpgSourceEditor {
+         while (this.inputs.length > 1) {
+             this.inputs.removeAt(this.inputs.length - 1);
+         }
+-        this.inputs.at(0).reset('');
+     }
+ 
+     private focusSourceAction(

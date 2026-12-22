@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings-playback-section.component.html b/apps/web/src/app/settings/settings-playback-section.component.html
+index 305d2d638..c25aae019 100644
+--- a/apps/web/src/app/settings/settings-playback-section.component.html
++++ b/apps/web/src/app/settings/settings-playback-section.component.html
+@@ -13,6 +13,7 @@
+             <h3>{{ 'SETTINGS.CARD_PLAYER' | translate }}</h3>
+         </div>
+         <div class="settings-card">
++            <div data-setting-id="video-player"></div>
+             <div
+                 class="setting-item"
+                 data-setting-id="web-player-shared-controls"

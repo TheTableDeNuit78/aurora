@@ -439,12 +439,9 @@
     position: relative;
 }
 
-// In the app's violet alone (`--app-chosen-bg`, written out like the rest of
-// this palette): the mock-up's old end, #9d5cff, gave the white wheel 3.88:1,
-// this one 4.57:1 (Hugo, 18 Dec 2026; `aurora-violet-words.spec.ts`).
 :host :is(.player-controls__tune--active),
 :host :is(.player-controls__tune--active:hover) {
-    background: linear-gradient(120deg, #6a5cff, #914ff1);
+    background: linear-gradient(120deg, #6a5cff, #9d5cff);
 }
 
 .player-controls__tune-dot {

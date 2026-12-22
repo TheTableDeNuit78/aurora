@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+index f84bdb4fa..c2aa2846d 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+@@ -53,7 +53,7 @@ export function createXtreamCardActions(
+     const translate = inject(TranslateService);
+     const logger = createLogger('XtreamCardActions');
+ 
+-    const supported = computed(() => contentType() === 'vod');
++    const supported = computed(() => contentType() !== 'live');
+     const toast = (message: string, duration: number) =>
+         snackBar.open(message, undefined, {
+             duration,

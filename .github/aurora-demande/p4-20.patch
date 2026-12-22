@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/detail-ui/series-hero.state.ts b/libs/ui/components/src/lib/detail-ui/series-hero.state.ts
-index aa5816dc7..39d7df0f0 100644
---- a/libs/ui/components/src/lib/detail-ui/series-hero.state.ts
-+++ b/libs/ui/components/src/lib/detail-ui/series-hero.state.ts
-@@ -292,7 +292,7 @@ export function buildSeasonWatchedAction(
-         active: input.seasonFullyWatched,
-         disabled: input.seasonActionDisabled,
-         hintKey: input.seasonFullyWatched
--            ? 'XTREAM.MARK_SEASON_UNWATCHED'
-+            ? 'XTREAM.MARK_SEASON_WATCHED'
-             : 'XTREAM.MARK_SEASON_WATCHED',
-         hintParams: { count: input.seasonEligibleCount },
-     };
+diff --git a/apps/web/src/app/settings/settings-activity-section.component.html b/apps/web/src/app/settings/settings-activity-section.component.html
+index 7d62ca6fc..ffd0f3b5b 100644
+--- a/apps/web/src/app/settings/settings-activity-section.component.html
++++ b/apps/web/src/app/settings/settings-activity-section.component.html
+@@ -3,7 +3,7 @@
+     <div class="sync-block__box">
+         @if (runtime(); as activity) {
+             @let blocked =
+-                busy() || activity.busy() || activity.state() === 'disabling';
++                busy() || activity.busy();
+             <div class="sync-block__line">
+                 <span class="sync-block__body">
+                     <span class="sync-block__name" id="activity-sync-name">{{

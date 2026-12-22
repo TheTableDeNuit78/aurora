@@ -1,13 +1,13 @@
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 7a1e8fd34..9f6f4641d 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -2170,7 +2170,7 @@
-                 "FAVORITES": "Global favorites",
-                 "DOWNLOADS": "Downloads",
-                 "HISTORY": "Recently viewed",
--                "M3U": "M3U playlists",
-+                "M3U": "M3U Library",
-                 "ACCOUNTS": "Sources",
-                 "FAVORITES_AND_HISTORY": "Favorites and history",
-                 "COLLECTION_SWITCH": "Favorites or history",
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index cd6b01591..c6a9747fe 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -268,7 +268,7 @@ export const CARD_MENU_EDGE_PX = 8;
+         ::ng-deep
+             .cdk-overlay-pane
+             .mat-mdc-menu-panel.catalog-card-menu-panel.mat-menu-panel-exit-animation {
+-            animation-duration: 1ms;
++            animation-duration: 100ms;
+             animation-delay: 0s;
+         }
+ 

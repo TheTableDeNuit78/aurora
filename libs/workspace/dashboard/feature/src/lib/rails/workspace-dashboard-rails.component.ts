@@ -156,14 +156,8 @@ export class WorkspaceDashboardRailsComponent {
     readonly trendingService = inject(DashboardTrendingService);
     readonly recommendationsService = inject(DashboardRecommendationsService);
     private readonly openedSheets = inject(OpenedSheetsService);
-    /**
-     * D798: a film's or a series' account, for its closing country — read
-     * once the home page's own rows are in (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1).
-     */
-    private readonly titleCountries = injectDashboardTitleCountries(
-        this.data,
-        this.data.dashboardReady
-    );
+    /** D798: a film's or a series' account, for its closing country. */
+    private readonly titleCountries = injectDashboardTitleCountries(this.data);
     /** D1202: a film's or a series' category, for the language it names. */
     private readonly categoryName = injectDashboardCategoryNames(this.data);
 

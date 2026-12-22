@@ -1,13 +1,13 @@
-diff --git a/libs/portal/stalker/data-access/src/lib/stalker-content-types.ts b/libs/portal/stalker/data-access/src/lib/stalker-content-types.ts
-index 519eac85a..b18dfca1e 100644
---- a/libs/portal/stalker/data-access/src/lib/stalker-content-types.ts
-+++ b/libs/portal/stalker/data-access/src/lib/stalker-content-types.ts
-@@ -9,7 +9,7 @@ export const StalkerContentTypes = {
-         title: 'Live streams',
-         getContentAction: StalkerPortalActions.GetOrderedList,
-         getCategoryAction: StalkerPortalActions.GetGenres,
--        getLink: StalkerPortalActions.CreateLink,
-+        getLink: StalkerPortalActions.GetOrderedList,
-     },
-     vod: {
-         title: 'VOD streams',
+diff --git a/apps/web/src/app/settings/settings-server-section.component.ts b/apps/web/src/app/settings/settings-server-section.component.ts
+index 639fa38c2..233d456c8 100644
+--- a/apps/web/src/app/settings/settings-server-section.component.ts
++++ b/apps/web/src/app/settings/settings-server-section.component.ts
+@@ -251,7 +251,7 @@ export class SettingsServerSectionComponent {
+         this.busy.set(true);
+         this.message.set('');
+         try {
+-            forgetSavedBrowserSourceConnection();
++            if (this.token === '?') forgetSavedBrowserSourceConnection();
+             if (this.isSavedServer()) {
+                 this.urlControl.reset('');
+                 this.token = '';

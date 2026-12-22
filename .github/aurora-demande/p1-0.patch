@@ -1,13 +1,13 @@
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
-index 4d12d05fb..7bac38acf 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.ts
-@@ -72,7 +72,7 @@ import {
-                 [watchedToggleReady]="playback.positionLoaded()"
-                 [playbackStartPending]="playback.playbackStartPending()"
-                 (backClicked)="closeRequested.emit()"
--                (playClicked)="onVodPlay($event)"
-+                (playClicked)="closeInlinePlayer()"
-                 (resumeClicked)="onVodResume($event)"
-                 (favoriteToggled)="onVodFavoriteToggled($event)"
-                 (watchedToggled)="playback.toggleSelectedVodWatched($event)"
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+index f91cf8a6d..21c53c4f9 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+@@ -197,7 +197,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
+         if (this.showcase.coverSizes.current() === size) return;
+         const change = () => this.showcase.coverSizes.set(size);
+         const grid = this.gridList();
+-        if (grid) grid.topTitle.keep(change);
++        if (grid) change();
+         else change();
+     }
+     /** The film rows of the card menu (C75 A), where the facade has them. */

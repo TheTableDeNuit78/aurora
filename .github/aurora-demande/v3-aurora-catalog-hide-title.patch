@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-hidden-titles.component.ts b/apps/web/src/app/settings/settings-hidden-titles.component.ts
+index ce5c613e4..e03f7aba3 100644
+--- a/apps/web/src/app/settings/settings-hidden-titles.component.ts
++++ b/apps/web/src/app/settings/settings-hidden-titles.component.ts
+@@ -60,7 +60,7 @@ export const HIDDEN_TITLES_SHOWN = 12;
+                                 'SETTINGS.HIDDEN_TITLES_SHOW_ONE'
+                                     | translate: { name: title.name }
+                             "
+-                            (click)="hidden.unhide(title)"
++                            (click)="all.set(true)"
+                         >
+                             {{ 'SETTINGS.HIDDEN_TITLES_SHOW' | translate }}
+                         </button>

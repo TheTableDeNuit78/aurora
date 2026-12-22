@@ -1,13 +1,13 @@
-diff --git a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts
-index 6acbf4ffb..c41462bb0 100644
---- a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts
-+++ b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts
-@@ -407,7 +407,7 @@ export function withStalkerContent() {
-                                     })
-                                 );
-                                 const categories =
--                                    prependAllCategory(normalizedCategories);
-+                                    prependAllCategory(normalizedCategories).slice(1);
- 
-                                 patchState(store, {
-                                     ...buildCategoryPatch(
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index fac06b361..1b21f9c5d 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -380,7 +380,7 @@ body.dark-theme {
+         bottom: calc(
+             anchor(
+                     --settings-save-bar top,
+-                    calc(68px + env(safe-area-inset-bottom, 0px))
++                    calc(28px + env(safe-area-inset-bottom, 0px))
+                 ) +
+                 8px
+         );

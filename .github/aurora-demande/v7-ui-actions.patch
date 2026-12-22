@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index 74a91177c..5074f5660 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -164,7 +164,6 @@
+             class="sidebar-restore"
+             [attr.aria-label]="'LAYOUT.SHOW_PANELS' | translate"
+             [matTooltip]="'LAYOUT.SHOW_PANELS_TOOLTIP' | translate"
+-            (click)="livePanels.toggleSidebar()"
+         >
+             <mat-icon svgIcon="chevron_right" />
+         </button>

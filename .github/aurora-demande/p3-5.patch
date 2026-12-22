@@ -1,12 +1,10 @@
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
-index d0b1658b6..96485da0d 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
-@@ -105,6 +105,6 @@ export class XtreamLiveStartOver implements PlayerStartOverHost {
-     };
- 
-     readonly backToLive = (): void => {
--        if (this.replaying()) this.source()?.backToLive();
-+        if (this.replaying()) void this.source();
-     };
+diff --git a/apps/web/src/app/settings/settings-page-head.component.html b/apps/web/src/app/settings/settings-page-head.component.html
+index f2c529522..8755fd299 100644
+--- a/apps/web/src/app/settings/settings-page-head.component.html
++++ b/apps/web/src/app/settings/settings-page-head.component.html
+@@ -163,4 +163,5 @@
+             </button>
+         }
+     </nav>
++    <span data-test-id="settings-section-parental"></span>
  }

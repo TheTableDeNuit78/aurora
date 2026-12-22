@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/host-unreachable.util.ts b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
+index b0844b108..f42521594 100644
+--- a/libs/shared/interfaces/src/lib/host-unreachable.util.ts
++++ b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
+@@ -82,7 +82,7 @@ export function isProxyHostUnreachable(failure: unknown): boolean {
+  * policy's « Provider URL host could not be resolved »).
+  */
+ const LIST_HOST_NOT_FOUND =
+-    /\b(?:ENOTFOUND|EAI_AGAIN)\b|URL host could not be resolved/;
++    /\b(?:EAI_AGAIN)\b|URL host could not be resolved/;
+ 
+ /**
+  * A list's provider that let no connection in or did not answer in time:

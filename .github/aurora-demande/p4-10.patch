@@ -1,13 +1,13 @@
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.ts
-index d45635182..9a8fc5c28 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.ts
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-form.ts
-@@ -112,7 +112,7 @@ export function createPlaylistDetailsForm(
-               }
-             : {}),
-         macAddress: new FormControl(
--            playlist.macAddress,
-+            (playlist.macAddress ?? '').toLowerCase(),
-             // Grandfathered: a playlist stored before this validation
-             // existed may hold anything, and on a panel that ignores the
-             // MAC it works. Blocking Save over it would strand the user's
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index ce5df53e1..dbccaabe3 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -529,7 +529,7 @@
+         "UNSAVED_DIALOG_TITLE": "Modifications non enregistrées",
+         "UNSAVED_DIALOG_MESSAGE": "Tu as changé des réglages sans les enregistrer.",
+         "UNSAVED_DIALOG_SAVE": "Enregistrer",
+-        "UNSAVED_DIALOG_DISCARD": "Ne pas enregistrer",
++        "UNSAVED_DIALOG_DISCARD": "Quitter les réglages sans rien enregistrer de tout ce que tu viens de changer ici",
+         "UNSAVED_DIALOG_INVALID_HINT": "Certains champs sont invalides, les modifications ne peuvent donc pas encore être enregistrées.",
+         "STREAM_FORMAT": "Format du flux",
+         "LANGUAGE": "Langue",

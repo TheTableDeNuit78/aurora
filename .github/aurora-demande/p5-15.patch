@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index 9f236113f..b23149fb5 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -89,7 +89,7 @@ export class PlayingStreamsService {
+      */
+     private readonly refusedIds = new Map<number, number | null>();
+     /** This app's stops, the last run's included: read once, at the start. */
+-    private stopped: StoppedStream[] = readStoppedStreams(Date.now());
++    private stopped: StoppedStream[] = readStoppedStreams(Date.now(), null);
+     /** One more at each stop counted (C407 D: the PC tells its server). */
+     private readonly stopCount = signal(0);
+     private nextId = 0;

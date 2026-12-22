@@ -1,0 +1,26 @@
+diff --git a/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts b/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts
+index 59d93dd85..b39a2a593 100644
+--- a/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts
++++ b/libs/playlist/shared/ui/src/lib/xtream-refresh-flow.service.ts
+@@ -269,7 +269,7 @@ export class XtreamRefreshFlowService {
+                         })
+                     );
+                 }
+-                if (update.shrunk.length) {
++                if (update.shrunk.length || !update.updateDate) {
+                     this.offerApplyAnyway(item, reporter, update.shrunk);
+                     announce = false;
+                 } else if (update.updateDate === undefined) {
+diff --git a/libs/services/src/lib/xtream-daily-refresh.service.ts b/libs/services/src/lib/xtream-daily-refresh.service.ts
+index f62f2624a..ef5182034 100644
+--- a/libs/services/src/lib/xtream-daily-refresh.service.ts
++++ b/libs/services/src/lib/xtream-daily-refresh.service.ts
+@@ -348,7 +348,7 @@ export class XtreamDailyRefreshService {
+                         });
+                     this.tellOnceWaited(options.waitBeforeReload, update);
+                 } else {
+-                    this.tell(update);
++                    this.tell({ ...update, changed: false });
+                 }
+             }
+             return {

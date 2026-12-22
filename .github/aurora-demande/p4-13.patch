@@ -1,13 +1,16 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.component.html b/libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.component.html
-index a389cdd9f..185482a47 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.component.html
-+++ b/libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.component.html
-@@ -11,7 +11,7 @@
- }
- <div class="popover-footer">
-     <button
--        mat-button
-+        mat-stroked-button
-         type="button"
-         class="popover-footer__action"
-         data-test-id="live-categories-popover-show-panel"
+diff --git a/apps/web/src/app/settings/settings-server-section.component.ts b/apps/web/src/app/settings/settings-server-section.component.ts
+index 639fa38c2..110091f7b 100644
+--- a/apps/web/src/app/settings/settings-server-section.component.ts
++++ b/apps/web/src/app/settings/settings-server-section.component.ts
+@@ -191,7 +191,10 @@ export class SettingsServerSectionComponent {
+         if (this.busy()) return;
+         this.message.set('');
+         this.urlControl.markAsTouched();
+-        if (this.urlControl.invalid) return;
++        if (this.urlControl.invalid) {
++            this.token = '';
++            return;
++        }
+         if (this.isCurrentServer() && !this.token) {
+             await this.refresh();
+             return;

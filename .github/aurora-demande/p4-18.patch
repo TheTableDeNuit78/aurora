@@ -1,13 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
-index 3b0416faf..9f6da9d4d 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
-@@ -392,7 +392,7 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
-         if (!current || isCatalogUnavailable(current)) return;
-         const target = getLiveCollectionPlaylistNavigation(current);
-         if (target) {
--            void this.router.navigate(target.link, { state: target.state });
-+            void this.router.navigate(target.link);
-         }
-     }
- 
+diff --git a/apps/web/src/app/settings/settings-server-section.component.html b/apps/web/src/app/settings/settings-server-section.component.html
+index 28c8ccd0d..31c09c052 100644
+--- a/apps/web/src/app/settings/settings-server-section.component.html
++++ b/apps/web/src/app/settings/settings-server-section.component.html
+@@ -302,7 +302,7 @@
+                             <button
+                                 type="button"
+                                 mat-button
+-                                (click)="preview.set(null)"
++                                (click)="preview.set([])"
+                                 data-test-id="source-server-import-close"
+                             >
+                                 {{ 'CLOSE' | translate }}

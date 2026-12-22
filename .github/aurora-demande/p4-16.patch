@@ -1,13 +1,13 @@
-diff --git a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts
-index 788ba4bdb..bab13ebba 100644
---- a/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts
-+++ b/libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts
-@@ -257,7 +257,7 @@ export function withStalkerEpg() {
-                             store.bulkItvEpgPlaylistId() === playlistId &&
-                             store.bulkItvEpgPeriodHours() === periodHours;
- 
--                        if (shouldReuseCache || store.isLoadingBulkItvEpg()) {
-+                        if ((shouldReuseCache && periodHours !== 168) || store.isLoadingBulkItvEpg()) {
-                             return;
-                         }
- 
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index ce5df53e1..b77e38d02 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -2550,7 +2550,7 @@
+         "TITLE": "Serveur sur cet ordinateur",
+         "DESCRIPTION": "Fonctionne tant qu’Aurora reste ouvert, même si la fenêtre est réduite. Quitter l’application arrête le serveur.",
+         "LOCAL_ONLY": "Disponible uniquement sur cet ordinateur.",
+-        "CLIENT_TITLE": "Connexion de cet appareil",
++        "CLIENT_TITLE": "Connection on this device",
+         "STATE_stopped": "Serveur arrêté",
+         "STATE_starting": "Démarrage du serveur…",
+         "STATE_running": "Serveur en cours d’exécution",

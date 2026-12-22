@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-trial-panel.component.ts b/apps/web/src/app/settings/settings-trial-panel.component.ts
+index 39a4bd609..017c4d8ff 100644
+--- a/apps/web/src/app/settings/settings-trial-panel.component.ts
++++ b/apps/web/src/app/settings/settings-trial-panel.component.ts
+@@ -110,7 +110,7 @@ export class SettingsTrialPanelComponent {
+     /** « Revenir à Y » names Y when one thing is in trial. */
+     readonly revertToKey = computed(() => {
+         const parts = this.parts();
+-        return parts.length === 1 ? parts[0].saved : null;
++        return parts.length > 0 ? parts[0].saved : null;
+     });
+ 
+     readonly columns = computed(() => {

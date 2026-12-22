@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.html b/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.html
+index d5f5e91d3..aa74cab98 100644
+--- a/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.html
++++ b/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.html
+@@ -168,7 +168,7 @@
+                 }}</mat-label>
+                 <input
+                     matInput
+-                    [type]="passwordToggle.inputType()"
++                    type="text"
+                     id="password"
+                     formControlName="password"
+                 />

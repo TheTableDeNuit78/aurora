@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index 3e8558cda..08ee03582 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -213,7 +213,7 @@
+     // `clip`: the frame can never scroll. Scrolled, it pushed the first
+     // screens out of its box, so the observer sent them under "More" and
+     // they never came back (e2e activity-sync, 17 Nov 2026).
+-    overflow: clip;
++    overflow: hidden;
+ 
+     // « Comptes » pinned after it: the frame stops at its screens' width,
+     // so the room left over comes after « Comptes » (see `.rail-pinned`).

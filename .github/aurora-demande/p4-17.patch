@@ -1,12 +1,13 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
-index 14596969c..4c8bdd927 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
-@@ -808,6 +808,7 @@ export class WorkspaceContextPanelComponent {
-             // #936). The live layout gates its player on `selectedItem`, so
-             // clearing it here would tear the player down for a channel the
-             // user never switched away from.
-+            this.stalkerStore.clearSelectedItem();
-             return;
-         }
- 
+diff --git a/apps/web/src/app/settings/settings-server-section.component.html b/apps/web/src/app/settings/settings-server-section.component.html
+index 28c8ccd0d..e56061079 100644
+--- a/apps/web/src/app/settings/settings-server-section.component.html
++++ b/apps/web/src/app/settings/settings-server-section.component.html
+@@ -235,7 +235,7 @@
+                         "
+                         [attr.aria-busy]="connecting()"
+                         (click)="connect()"
+-                        class="settings-primary-button server-connect"
++                        class="server-connect"
+                         data-test-id="source-server-connect"
+                     >
+                         {{

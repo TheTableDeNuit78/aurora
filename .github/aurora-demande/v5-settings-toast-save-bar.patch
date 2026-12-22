@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index fac06b361..d6e438f74 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -369,7 +369,8 @@ body.dark-theme {
+     margin-bottom: 0;
+ }
+ 
+-.cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > .settings-snackbar) {
++body:has(.settings-container)
++    .cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > .settings-snackbar) {
+     box-sizing: border-box;
+     padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+ 

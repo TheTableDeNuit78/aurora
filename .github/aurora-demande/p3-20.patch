@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index b9682d97b..def72fab9 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -227,7 +227,7 @@ export class SettingsComponent
+     /** Save bar text: a count once something actually differs */
+     readonly unsavedMessageKey = computed(() => {
+         const count = this.changeCount();
+-        if (count === 1) return 'SETTINGS.UNSAVED_CHANGES_ONE';
++        if (count === 1) return 'SETTINGS.UNSAVED_CHANGES';
+         return count > 1
+             ? 'SETTINGS.UNSAVED_CHANGES_COUNT'
+             : 'SETTINGS.UNSAVED_CHANGES';

@@ -1,0 +1,10 @@
+diff --git a/apps/web/src/app/settings/settings-page-head.component.html b/apps/web/src/app/settings/settings-page-head.component.html
+index f2c529522..9a7ca38e7 100644
+--- a/apps/web/src/app/settings/settings-page-head.component.html
++++ b/apps/web/src/app/settings/settings-page-head.component.html
+@@ -163,4 +163,5 @@
+             </button>
+         }
+     </nav>
++    <footer class="settings-nav__footer">4.0</footer>
+ }

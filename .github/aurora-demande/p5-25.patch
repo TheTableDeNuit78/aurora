@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
+index 73f3744dd..698c06e24 100644
+--- a/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.ts
+@@ -331,7 +331,7 @@ export class XtreamActorRouteComponent {
+     /** History Back; the portal's default section when it opened the session. */
+     goBack(): void {
+         this.backNavigation.back(() =>
+-            workspacePortalCommands(this.route, 'xtreams')
++            workspacePortalCommands(this.route, 'xtreams', 'live')
+         );
+     }
+ 

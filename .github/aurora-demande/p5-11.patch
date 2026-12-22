@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-page-rescue/workspace-page-rescue.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-page-rescue/workspace-page-rescue.component.ts
+index 5d7c36beb..d38477743 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-page-rescue/workspace-page-rescue.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-page-rescue/workspace-page-rescue.component.ts
+@@ -73,7 +73,7 @@ export class WorkspacePageRescueComponent {
+         afterNextRender(() => {
+             const active = this.document.activeElement;
+             if (active === null || active === this.document.body) {
+-                this.title().nativeElement.focus({ preventScroll: true });
++                this.title().nativeElement.blur();
+             }
+         });
+     }

@@ -1,13 +1,15 @@
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
-index 74a91177c..93b386979 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
-@@ -338,7 +338,7 @@
-                         (infiniteLoadMore)="onLiveRootLoadMore()"
-                         [isLoading]="isSelectedTypeContentLoading()"
-                         [items]="liveRootItems()"
--                        [searchTerm]="workspaceSearchTerm()"
-+                        [searchTerm]="''"
-                         [variant]="'logo'"
-                         [type]="'live'"
-                         [auroraTiles]="true"
+diff --git a/apps/web/src/app/settings/settings-navigation.facade.ts b/apps/web/src/app/settings/settings-navigation.facade.ts
+index 775378aa5..4b0a73842 100644
+--- a/apps/web/src/app/settings/settings-navigation.facade.ts
++++ b/apps/web/src/app/settings/settings-navigation.facade.ts
+@@ -118,7 +118,9 @@ export class SettingsNavigationFacade {
+             return;
+         }
+         this.backNavigation.back(() =>
+-            this.startupPreferences.resolveDashboardPath()
++            this.startupPreferences
++                .resolveDashboardPath()
++                .then(() => '/workspace/sources')
+         );
+     }
+ 

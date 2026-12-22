@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/host-unreachable.util.ts b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
+index b0844b108..47884ba9a 100644
+--- a/libs/shared/interfaces/src/lib/host-unreachable.util.ts
++++ b/libs/shared/interfaces/src/lib/host-unreachable.util.ts
+@@ -90,7 +90,7 @@ const LIST_HOST_NOT_FOUND =
+  * exceeded`, code `ECONNABORTED`).
+  */
+ const LIST_PROVIDER_SILENT =
+-    /\b(?:ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ECONNRESET|ECONNABORTED)\b|\btimeout of \d+ms exceeded\b/;
++    /\b(?:ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ECONNRESET|ECONNABORTED)\b|\btimeout of \d+ms exceeded\b/;
+ 
+ /**
+  * 3R-TEL-BANDEAU-LISTE-CODE-F4 (C481 C, Hugo, 10 Dec 2026 at 14:14; his go

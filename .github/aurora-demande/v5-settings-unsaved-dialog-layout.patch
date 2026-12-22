@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss b/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
+index 9407e05d2..2e7a8186d 100644
+--- a/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
++++ b/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
+@@ -249,7 +249,7 @@ app-dialog-shell {
+ // Phone: one full-width action per row, in DOM order.
+ @media (max-width: 480px) {
+     .app-dialog__footer {
+-        flex-direction: column;
++        flex-direction: row;
+         align-items: stretch;
+ 
+         .app-dialog__footer-spacer {

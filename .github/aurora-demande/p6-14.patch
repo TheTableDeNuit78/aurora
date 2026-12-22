@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/import/feature/src/lib/xtream-code-import/xtream-code-import.component.html b/libs/playlist/import/feature/src/lib/xtream-code-import/xtream-code-import.component.html
+index a2738e551..0cc18a462 100644
+--- a/libs/playlist/import/feature/src/lib/xtream-code-import/xtream-code-import.component.html
++++ b/libs/playlist/import/feature/src/lib/xtream-code-import/xtream-code-import.component.html
+@@ -30,7 +30,7 @@
+         />
+         <mat-hint>{{ 'HOME.XTREAM_PLAYLIST.URL_HINT' | translate }}</mat-hint>
+         <mat-error>{{
+-            'HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR' | translate
++            'HOME.URL_UPLOAD.ERROR_404' | translate
+         }}</mat-error>
+     </mat-form-field>
+     <mat-form-field class="w-full">

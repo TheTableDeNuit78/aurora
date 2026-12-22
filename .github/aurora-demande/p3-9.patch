@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-overview.ts b/apps/web/src/app/settings/settings-overview.ts
+index 2bf4c94a4..7259f09fa 100644
+--- a/apps/web/src/app/settings/settings-overview.ts
++++ b/apps/web/src/app/settings/settings-overview.ts
+@@ -107,7 +107,7 @@ export function buildSettingsOverview(
+         label: section.label,
+         icon: SETTINGS_SECTION_ICONS[section.id] ?? section.icon,
+         size: sizes?.[section.id] ?? 0,
+-        changed: changedBySection.get(section.id) ?? 0,
++        changed: 0,
+         // The phone's summary groups its lines by it (T-REGLAGES).
+         ...(section.group ? { group: section.group } : {}),
+     }));

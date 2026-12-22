@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.ts b/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.ts
+index ec78eb7fe..9ba1ba949 100644
+--- a/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.ts
++++ b/libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.ts
+@@ -414,7 +414,7 @@ export class StalkerPortalImportComponent {
+                 deviceId1: identity.deviceId1 || undefined,
+                 deviceId2: identity.deviceId2 || undefined,
+                 signature1: formValue.signature1 ?? undefined,
+-                signature2: formValue.signature2 ?? undefined,
++                signature2: undefined,
+             });
+ 
+             // Probe candidate endpoints and classify the portal by observed

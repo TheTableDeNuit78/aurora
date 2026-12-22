@@ -1,13 +1,13 @@
-diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-index 17b89b860..a362f128e 100644
---- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-+++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
-@@ -444,7 +444,7 @@ $title-leading: 1.1;
-         display: flex;
-         flex-wrap: wrap;
-         gap: 8px;
--        margin-top: 12px;
-+        margin-top: 20px;
-         max-width: 100%;
-         --meta-chip-background: var(--app-widget-bg, #1a1a22);
-         --meta-chip-border: 1px solid var(--app-separator, #24242e);
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-return.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-return.ts
+index 2c6f326a9..50867a8eb 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-return.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-return.ts
+@@ -47,7 +47,7 @@ export function createCatalogTopTitleReturn(
+         restore(scrollTop) {
+             const grid = gridList();
+             const title = memory.at(list(), scrollTop);
+-            if (!title || !grid?.topTitle.restore(title)) {
++            if (!title || scrollTop >= 0 || !grid?.topTitle.restore(title)) {
+                 grid?.restoreScrollPosition(scrollTop);
+             }
+         },

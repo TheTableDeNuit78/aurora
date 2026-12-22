@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/stalker-playlist-edit.utils.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/stalker-playlist-edit.utils.ts
+index e7c922dea..241fcb2ea 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/stalker-playlist-edit.utils.ts
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/stalker-playlist-edit.utils.ts
+@@ -83,7 +83,7 @@ export function normalizePlaylistConnectionMeta(
+         const serverUrl = normalizeXtreamServerUrl(update.serverUrl);
+         normalized = {
+             ...update,
+-            password: update.password.trim(),
++            password: update.password,
+             serverUrl,
+             username: update.username.trim(),
+             ...(typeof backupServerUrlsText === 'string'

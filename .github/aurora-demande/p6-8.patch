@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/import/feature/src/lib/url-upload/url-upload.component.html b/libs/playlist/import/feature/src/lib/url-upload/url-upload.component.html
+index 60926e6ac..ccaa24973 100644
+--- a/libs/playlist/import/feature/src/lib/url-upload/url-upload.component.html
++++ b/libs/playlist/import/feature/src/lib/url-upload/url-upload.component.html
+@@ -3,7 +3,7 @@
+         <mat-label>{{ 'HOME.URL_UPLOAD.PLAYLIST_URL' | translate }}</mat-label>
+         <input #urlInput type="url" matInput formControlName="playlistUrl" />
+         <mat-error>{{
+-            'HOME.URL_UPLOAD.URL_VALIDATION_ERROR' | translate
++            'HOME.URL_UPLOAD.ERROR_404' | translate
+         }}</mat-error>
+     </mat-form-field>
+     <div aria-live="polite">

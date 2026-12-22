@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/intro/startup-intro.ts b/apps/web/src/app/intro/startup-intro.ts
+index 5a323005d..d1112d792 100644
+--- a/apps/web/src/app/intro/startup-intro.ts
++++ b/apps/web/src/app/intro/startup-intro.ts
+@@ -358,7 +358,6 @@ export function playStartupIntro(
+             rebuild(0);
+         } else {
+             for (const a of all()) {
+-                a.currentTime = 0;
+                 a.play();
+             }
+         }

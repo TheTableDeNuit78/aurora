@@ -1,0 +1,14 @@
+diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.scss b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.scss
+index b8d4a35a3..3ccc920ab 100644
+--- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.scss
++++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.scss
+@@ -118,7 +118,8 @@
+         max-width: 100%;
+         min-height: 40px;
+         height: auto;
+-        white-space: normal;
++        min-width: 480px;
++        white-space: nowrap;
+     }
+ }
+ 

@@ -1,13 +1,13 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-index 3e8558cda..6dad8e46d 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-@@ -379,7 +379,7 @@
- // the overlay container, outside this view, hence `::ng-deep`; the shell's
- // chunk is lazy, so the rule adds nothing to the first paint's bytes.
- ::ng-deep body:has(#rail-more-panel:popover-open) .rail-more-tip {
--    visibility: hidden;
-+    visibility: visible;
- }
+diff --git a/libs/shared/interfaces/src/lib/content-title-display.util.ts b/libs/shared/interfaces/src/lib/content-title-display.util.ts
+index 39dbc9f1b..14c0cc458 100644
+--- a/libs/shared/interfaces/src/lib/content-title-display.util.ts
++++ b/libs/shared/interfaces/src/lib/content-title-display.util.ts
+@@ -98,7 +98,7 @@ const DEFINITION_TAGS: readonly [string, RegExp][] = [
+     ['FHD', tag(`${anyCase('FHD')}|1080[pP]`)],
+     ['HD', tag('HD|720[pP]')],
+ ];
+-const HDR_TAG = tag(anyCase('HDR'));
++const HDR_TAG = tag('HDR');
+ const SUBTITLED_TAG = tag(`${anyCase('VOSTFR')}|${anyCase('VOST')}`);
+ const FRENCH_AUDIO_TAG = tag('VFF|VFQ|VF|TRUEFRENCH|FRENCH|MULTI');
  
- // The screens the bar cannot fit and the account's other pages, 9px under

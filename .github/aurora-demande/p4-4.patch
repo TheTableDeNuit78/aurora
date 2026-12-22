@@ -1,13 +1,13 @@
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
-index e5e69b853..65c392403 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts
-@@ -224,7 +224,7 @@ export class SerialDetailsMenuService {
-                 container?.watchPresenter.toggleSeasonWatched();
-                 return;
-             case SERIES_MENU_ACTION.SeriesWatched:
--                container?.watchPresenter.toggleSeriesWatched();
-+                container?.watchPresenter.toggleSeasonWatched();
-                 return;
-             case SERIES_MENU_ACTION.ResetProgress:
-                 await this.bindings()?.resetProgress();
+diff --git a/libs/ui/components/src/lib/radio-group/radio-group.directive.ts b/libs/ui/components/src/lib/radio-group/radio-group.directive.ts
+index ab682927f..bca26cd56 100644
+--- a/libs/ui/components/src/lib/radio-group/radio-group.directive.ts
++++ b/libs/ui/components/src/lib/radio-group/radio-group.directive.ts
+@@ -75,7 +75,7 @@ export class RadioGroupDirective {
+         let next: number;
+         switch (event.key) {
+             case 'Home':
+-                next = 0;
++                next = 1;
+                 break;
+             case 'End':
+                 next = options.length - 1;
