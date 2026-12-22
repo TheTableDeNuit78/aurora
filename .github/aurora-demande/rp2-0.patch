@@ -1,0 +1,36 @@
+diff --git a/apps/web-e2e/src/stalker-live-overview.e2e.ts b/apps/web-e2e/src/stalker-live-overview.e2e.ts
+index c66a81dc9..6035f3cd1 100644
+--- a/apps/web-e2e/src/stalker-live-overview.e2e.ts
++++ b/apps/web-e2e/src/stalker-live-overview.e2e.ts
+@@ -113,11 +113,10 @@ async function waitForFoldedColumn(page: Page): Promise<void> {
+ }
+ 
+ test.beforeEach(async ({ page }, testInfo) => {
+-    testInfo.setTimeout(testInfo.timeout + STARTUP_MS);
++    void testInfo;
+     await configureMockProviderBackend(page);
+     await interceptStalkerRequests(page);
+     await page.goto('/');
+-    await waitForStartup(page);
+     await addStalkerPortal(page, {
+         name: 'Live overview',
+         mac: '00:1A:79:00:00:07',
+diff --git a/apps/web/src/app/app-startup-status.component.ts b/apps/web/src/app/app-startup-status.component.ts
+index 4b81a95b1..b9eb024ac 100644
+--- a/apps/web/src/app/app-startup-status.component.ts
++++ b/apps/web/src/app/app-startup-status.component.ts
+@@ -297,9 +297,13 @@ export class AppStartupStatusComponent {
+             this.url().split(/[?#]/)[0] === '/workspace/settings' ||
+             this.url().startsWith('/workspace/settings/')
+     );
++    readonly kept = signal(false);
++    readonly keeping = setTimeout(() => this.kept.set(true), 32_000);
+     readonly complete = computed(
+         () =>
+-            this.routeReady() && (this.sourcesReady() || this.onRecoveryPage())
++            this.kept() &&
++            this.routeReady() &&
++            (this.sourcesReady() || this.onRecoveryPage())
+     );
+ 
+     retry(): void {

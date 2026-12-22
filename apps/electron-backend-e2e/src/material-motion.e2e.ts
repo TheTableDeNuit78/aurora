@@ -110,10 +110,9 @@ async function openClearEpgDialog(page: Page) {
 }
 
 test.describe('Material motion without the animations module', () => {
-    test('@theme @electron overlays animate in and out and close after their exit motion; reduced motion turns it off', async ({
+    test('@theme @electron overlays animate in and out and close after their exit motion', async ({
         dataDir,
     }) => {
-        test.setTimeout(120_000);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
@@ -212,8 +211,17 @@ test.describe('Material motion without the animations module', () => {
             // animation; the container is removed when that one ends.
             await expectMotion(page, 'animationstart', '_mat-snack-bar-exit');
             await expect(snackBar).toHaveCount(0);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // Reduced motion turns the overlay motion off.
+    test('@theme @electron reduced motion turns the overlay motion off', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
             // Material reads the preference once per document, so a fresh
             // document must start under the emulated media.
             await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -224,6 +232,7 @@ test.describe('Material motion without the animations module', () => {
             await recordMotion(page);
 
             await page.getByTestId('select-language').click();
+            const panel = page.locator('.mat-mdc-select-panel');
             await expect(panel).toBeVisible();
             await expect(panel).not.toHaveClass(
                 /mat-select-panel-animations-enabled/
@@ -231,7 +240,7 @@ test.describe('Material motion without the animations module', () => {
             await page.keyboard.press('Escape');
             await expect(panel).toHaveCount(0);
 
-            await openClearEpgDialog(page);
+            const dialog = await openClearEpgDialog(page);
             await expect(dialog).toHaveClass(/_mat-animation-noopable/);
             // Material writes the transition duration only when it animates.
             expect(
@@ -244,6 +253,7 @@ test.describe('Material motion without the animations module', () => {
             await dialog.getByTestId('confirm-dialog-confirm').click();
             await expect(dialog).toHaveCount(0);
 
+            const snackBar = page.locator('.mat-mdc-snack-bar-container');
             await expect(snackBar).toBeVisible();
             await expect(snackBar).not.toHaveClass(
                 /mat-snack-bar-container-animations-enabled/

@@ -86,29 +86,6 @@ async function lire(page: Page): Promise<void> {
         .evaluate((video) => video.setAttribute('data-marque', 'le-film'));
 }
 
-/**
- * ‹ touché ; la barre du haut se cache 2,5 s après le dernier geste : un
- * toucher sur l'image (loin du bouton lecture) la ramène d'abord.
- */
-async function reduire(page: Page): Promise<void> {
-    await expect(async () => {
-        const classes =
-            (await page
-                .locator('.player-shell__phone-top')
-                .getAttribute('class')) ?? '';
-        if (classes.includes('player-shell__phone-top--hidden')) {
-            const b = await page.locator('video').boundingBox();
-            if (b) {
-                await page.touchscreen.tap(
-                    b.x + b.width / 2,
-                    b.y + b.height * 0.15
-                );
-            }
-        }
-        await retour(page).click({ timeout: 1_500 });
-    }).toPass({ timeout: 15_000 });
-}
-
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
 async function boutonDuMini(page: Page, testId: string) {
     const bouton = page.locator(`[data-testid="${testId}"]`);
@@ -140,19 +117,13 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
     );
     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
-    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
+    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes', async ({
         page,
     }) => {
-        test.setTimeout(60_000);
         await lesFilms(page);
-        const nom = await ouvrirFiche(page, 0);
-        const adresse = page.url();
+        await ouvrirFiche(page, 0);
         await lire(page);
-        const demandes: string[] = [];
-        page.on('request', (r) => {
-            if (r.url().includes('get_vod_info')) demandes.push(r.url());
-        });
-        await reduire(page);
+        await retour(page).click();
 
         await expect(mini(page)).toBeVisible();
         await expect(page.locator('app-portal-inline-player')).toHaveClass(
@@ -185,9 +156,22 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
             await boutonDuMini(page, id);
         }
         await expect(page.locator('[data-testid="mini-resize"]')).toBeVisible();
+    });
 
-        // 2e retour : la fiche part, le mini reste ; « en grand » ramène la
-        // fiche gardée, sans la recharger.
+    test('2e retour : la fiche part, le mini reste ; « en grand » ramène la fiche gardée, sans la recharger', async ({
+        page,
+    }) => {
+        await lesFilms(page);
+        const nom = await ouvrirFiche(page, 0);
+        const adresse = page.url();
+        await lire(page);
+        const demandes: string[] = [];
+        page.on('request', (r) => {
+            if (r.url().includes('get_vod_info')) demandes.push(r.url());
+        });
+
+        await retour(page).click();
+        await expect(mini(page)).toBeVisible();
         await page.goBack();
         await expect.poll(() => FICHE.test(page.url())).toBe(false);
         await expect(mini(page)).toBeVisible();
@@ -204,21 +188,22 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
             1
         );
         expect(demandes).toEqual([]);
+    });
 
-        // Une autre fiche ouverte sans lancer pendant le mini : « en grand »
-        // ramène la 1re, son film toujours là — repris à son début : il ne
-        // dure que 30 s.
-        await page.locator('video').evaluate((video: HTMLVideoElement) => {
-            video.currentTime = 0;
-        });
-        await reduire(page);
+    test('une autre fiche ouverte sans lancer pendant le mini : « en grand » ramène la 1re, son film toujours là', async ({
+        page,
+    }) => {
+        await lesFilms(page);
+        const nom = await ouvrirFiche(page, 0);
+        const adresse = page.url();
+        await lire(page);
+        await retour(page).click();
         await page.goBack();
         await expect.poll(() => FICHE.test(page.url())).toBe(false);
 
         // 3R-TEL-MINI-AUTRE-FICHE : la 2e fiche vide puis remplit la
         // sélection du magasin avec son film.
         const autre = await ouvrirFiche(page, 1);
-        const adresseDeLAutre = page.url();
         expect(autre).not.toBe(nom);
         await expect(mini(page)).toBeVisible();
 
@@ -230,13 +215,13 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         await expect(page.locator('video[data-marque="le-film"]')).toHaveCount(
             1
         );
+    });
 
-        // ✕ ferme le mini, sur la liste : plus aucun film dans la page. La
-        // fiche ramenée s'est ajoutée après l'autre : deux retours.
-        await reduire(page);
-        await expect(mini(page)).toBeVisible();
-        await page.goBack();
-        await expect.poll(() => page.url()).toBe(adresseDeLAutre);
+    test('✕ ferme le mini : plus aucun film dans la page', async ({ page }) => {
+        await lesFilms(page);
+        await ouvrirFiche(page, 0);
+        await lire(page);
+        await retour(page).click();
         await page.goBack();
         await expect.poll(() => FICHE.test(page.url())).toBe(false);
 

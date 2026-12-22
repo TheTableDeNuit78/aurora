@@ -18,10 +18,6 @@ import {
     waitForXtreamWorkspaceReady,
     workspaceRoot,
 } from './electron-test-fixtures';
-import {
-    expectRendererReloadedOnRoute,
-    reloadFromRenderer,
-} from './renderer-reload.support';
 
 // ---------------------------------------------------------------------------
 // C125 (Hugo, 24 Nov 2026 at 18:32: « l'option enregistrement, en vrai, je
@@ -62,11 +58,11 @@ async function expectNoRecordingDoor(
 }
 
 test.describe('Aurora records nothing: no door to recordings is left (C125)', () => {
-    test('@electron @playback the bar, « ⋯ », old addresses, the settings search and the TV guide offer no recording; a channel that plays shows no record button, no REC line', async ({
+    test('@electron the bar, « ⋯ », old addresses, the settings search and the TV guide offer no recording', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(240_000);
+        test.setTimeout(180_000);
         await resetMockServers(request, ['xtream']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
@@ -165,11 +161,18 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
                 sheet.locator('.now-playing__actions button')
             ).toHaveText([/^\s*Close details\s*Esc$/]);
             await expectNoRecordingDoor(page.locator('body'), 'the TV guide');
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 
-            // A channel that plays. The page loads anew first: the live
-            // channel above would go on small, with controls of its own.
-            await reloadFromRenderer(app);
-            await expectRendererReloadedOnRoute(page, /\/workspace\//);
+    test('@electron @playback a channel that plays shows no record button, no REC line', async ({
+        dataDir,
+    }) => {
+        test.setTimeout(120_000);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
             await goToDashboard(page);
             // The channel's name holds none of the words looked for below.
             const playlist = join(dataDir, 'plain-channel.m3u');

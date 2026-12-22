@@ -1,230 +1,103 @@
 {
- "source": "3506b31705f6ce15862c404090e93089698977a0",
- "lots": [
-  "85731699dc..765767933f",
-  "765767933f..3506b31705"
- ],
+ "source": "d85b2ba16cf46081a12c8edb3032052b8e60cdd3",
+ "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/account-switching.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/favorites-legacy.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "v1-dashboard-hero-under-bar",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
+   "id": "rp1-0",
+   "e2e": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
-  {
-   "id": "v2-aurora-telephone-direct-lecteur-stalker-favoris",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct des Favoris : ✕ n'arrête plus la chaîne",
+   "nom": "page-list-search, l'ancienne adresse « recently-added » : l'aide n'écoute qu'après avoir changé l'adresse, 1 s plus tard",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-    "de": 217,
-    "a": 244
+    "fichier": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
+    "de": 171,
+    "a": 177
    }
   },
   {
-   "id": "v2-aurora-telephone-direct-lecteur",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "id": "rp2-0",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "Direct, couché : le nom sur une 2e ligne",
+   "nom": "A : le démarrage tenu 32 s, sans l'attendre ni son budget : le 1er démarrage",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 281,
-    "a": 299
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 115,
+    "a": 127
    }
   },
   {
-   "id": "rv1-favorites-legacy",
-   "e2e": "apps/electron-backend-e2e/src/favorites-legacy.e2e.ts",
+   "id": "rp2-1",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "B : le démarrage tenu 32 s, sans l'attendre après le rechargement",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 183,
+    "a": 188
+   }
+  },
+  {
+   "id": "rp2-2",
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "C : le démarrage tenu 32 s, la correction gardée : vit après les deux démarrages, tombe à la seule ligne faussée",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+    "de": 188,
+    "a": 189
+   }
+  },
+  {
+   "id": "rp3-0",
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "",
-   "lieu": null
-  },
+   "nom": "accessibility-followup, la recherche vide : le compte cherché par tout role=\"status\", deux éléments trouvés",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
+    "de": 165,
+    "a": 205
+   }
+  }
+ ],
+ "tours": [
   {
-   "id": "p1-119",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-page-list-search.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "dashboard-hero-under-bar, les flèches d'une rangée attendent un défilement pour s'armer",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
-    "de": 92,
-    "a": 132
-   }
-  },
-  {
-   "id": "p1-120",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "dashboard-hero-under-bar, la barre reste transparente quand les rangées passent dessous",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
-    "de": 281,
-    "a": 386
-   }
-  },
-  {
-   "id": "p2-7",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct, tout l’écran : le nom de la chaîne à côté de ‹, plus dessous",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 184,
-    "a": 211
-   }
-  },
-  {
-   "id": "p2-8",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct, le mini : −10 s sur une chaîne en direct",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 211,
-    "a": 262
-   }
-  },
-  {
-   "id": "p2-9",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct, la chaîne tombée : le mini offre encore la pause",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 326,
-    "a": 337
-   }
-  },
-  {
-   "id": "p2-10",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct, le retour d'Android : il arrête la chaîne",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 262,
-    "a": 271
-   }
-  },
-  {
-   "id": "p2-11",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct, une autre chaîne : elle reste en petit",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 271,
-    "a": 281
-   }
-  },
-  {
-   "id": "p2-26",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct de Stalker, la grille : elle part sous le lecteur",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-    "de": 149,
-    "a": 158
-   }
-  },
-  {
-   "id": "p2-27",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Direct de Stalker, une catégorie : le guide du PC sous le mini",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-    "de": 158,
-    "a": 175
-   }
-  },
-  {
-   "id": "rp3-5",
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "mini, l'autre fiche : ouverte, elle vide le film de la première",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-    "de": 208,
-    "a": 234
-   }
-  },
-  {
-   "id": "rp4-58",
-   "e2e": "apps/electron-backend-e2e/src/account-switching.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "account-switching, le retour sur un compte déjà importé : son catalogue se réimporte",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/account-switching.e2e.ts",
-    "de": 51,
-    "a": 140
-   }
-  },
-  {
-   "id": "rp4-112",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "aurora-live-account-in-use, une version refusée avant compte pour une de nos places : le mot ne vient plus",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
-    "de": 73,
-    "a": 100
-   }
+   "ligne": 64,
+   "fois": 20,
+   "workers": 2
   }
  ]
 }

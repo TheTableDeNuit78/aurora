@@ -59,7 +59,7 @@ test.describe('@telephone les chaînes du Direct, téléphone tenu debout', () =
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('une ligne par chaîne, d’un bord à l’autre, 71 px, un trait entre deux, le haut à 16 px ; toucher l’étoile la bascule sans ouvrir la chaîne ; la liste masquée, « Direct » commence après le bouton de retour, et la page des catégories reste la sienne', async ({
+    test('une ligne par chaîne, d’un bord à l’autre, 71 px, un trait entre deux, le haut à 16 px', async ({
         page,
     }) => {
         const grille = await ouvrirLeDirect(page);
@@ -136,19 +136,32 @@ test.describe('@telephone les chaînes du Direct, téléphone tenu debout', () =
             grille.locator('> app-live-showcase-toolbar')
         );
         expect(Math.round(outils.x)).toBe(16);
+    });
 
-        // Toucher l'étoile la bascule sans ouvrir la chaîne.
+    test('toucher l’étoile la bascule sans ouvrir la chaîne', async ({
+        page,
+    }) => {
+        const grille = await ouvrirLeDirect(page);
         const adresse = page.url();
+        const etoile = grille
+            .locator('mat-card.grid-card--tile')
+            .first()
+            .getByTestId('grid-card-fav');
         await expect(etoile).toHaveAttribute('aria-pressed', 'false');
         await etoile.tap();
         await expect(etoile).toHaveAttribute('aria-pressed', 'true');
         expect(page.url()).toBe(adresse);
         await etoile.tap();
         await expect(etoile).toHaveAttribute('aria-pressed', 'false');
+    });
 
-        // 3R-TEL-RETOUR-COUVRE-DIRECT-F5 : la liste d'un portail Stalker se
-        // masque au téléphone, et cet état vaut pour le Direct de tous les
-        // comptes ; le bouton qui la ramène flottait sur « Direct ».
+    // 3R-TEL-RETOUR-COUVRE-DIRECT-F5 : la liste d'un portail Stalker se
+    // masque au téléphone, et cet état vaut pour le Direct de tous les
+    // comptes ; le bouton qui la ramène flottait sur « Direct ».
+    test('la liste masquée, « Direct » commence après le bouton de retour, et la page des catégories reste la sienne', async ({
+        page,
+    }) => {
+        await ouvrirLeDirect(page);
         await page.evaluate(() =>
             localStorage.setItem('live-sidebar-state:portal', 'collapsed')
         );

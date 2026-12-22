@@ -12,10 +12,6 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import {
-    expectRendererReloadedOnRoute,
-    reloadFromRenderer,
-} from './renderer-reload.support';
-import {
     configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
@@ -92,11 +88,84 @@ async function expectVideoMovingOn(page: Page) {
 }
 
 test.describe('Aurora: an account’s backup addresses (C96-2 B)', () => {
-    test('plays a channel again on the backup when the main address goes down, opens an account whose main address is down through its backup, and says so on its poster', async ({
+    test('opens an account whose main address is down through its backup, and says so on its poster', async ({
         dataDir,
         request,
     }, testInfo) => {
-        test.setTimeout(300_000);
+        test.setTimeout(180_000);
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await addXtreamPortal(page, {
+                name: 'Secours',
+                serverUrl: DEAD_PRINCIPAL,
+                backupServerUrls: xtreamMockServer,
+                contentTypes: ['live'],
+            });
+
+            // The catalogue comes in although the main address is dead.
+            await page.getByTestId('bar-tab-live').click();
+            await expect(
+                page
+                    .locator('app-grid-list.live-all-items-grid mat-card')
+                    .first()
+            ).toBeVisible({ timeout: 60_000 });
+
+            // The poster asks the main address first, then says a backup
+            // answered for it.
+            await openSources(page);
+            const poster = page.getByTestId('account-poster');
+            await expect(poster.locator('.poster__name')).toHaveText('Secours');
+            await expect(page.getByTestId('account-state')).toHaveText(
+                'Active',
+                { timeout: 30_000 }
+            );
+            await expect(page.getByTestId('account-server')).toContainText(
+                /\d+ ms/u
+            );
+            await expect(page.getByTestId('account-server')).toContainText(
+                'the main one does not answer · a backup does'
+            );
+            await poster.screenshot({
+                path: testInfo.outputPath('comptes-secours-repond.png'),
+            });
+
+            // The mock-up's case: the main address answers, one backup kept.
+            await addXtreamPortal(page, {
+                name: 'Principal',
+                username: 'enregistre',
+                password: 'enregistre',
+                backupServerUrls: DEAD_PRINCIPAL,
+                contentTypes: ['live'],
+            });
+            await page.getByTestId('bar-tab-live').click();
+            await expect(
+                page
+                    .locator('app-grid-list.live-all-items-grid mat-card')
+                    .first()
+            ).toBeVisible({ timeout: 60_000 });
+            await openSources(page);
+            await expect(poster.locator('.poster__name')).toHaveText(
+                'Principal'
+            );
+            await expect(page.getByTestId('account-server')).toContainText(
+                'the main one answers · 1 backup',
+                { timeout: 30_000 }
+            );
+            await poster.screenshot({
+                path: testInfo.outputPath('comptes-principal-repond.png'),
+            });
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('plays a channel again on the backup when the main address goes down', async ({
+        dataDir,
+        request,
+    }, testInfo) => {
+        test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
         const principal = await startRelay(xtreamMockServer);
         const backupOrigin = new URL(xtreamMockServer).origin;
@@ -157,71 +226,6 @@ test.describe('Aurora: an account’s backup addresses (C96-2 B)', () => {
                 'the main one does not answer · a backup does',
                 { timeout: 30_000 }
             );
-
-            // An account added while its main address is down. The page loads
-            // anew first: the channel above would go on small, and its
-            // catalogue stay in memory.
-            await reloadFromRenderer(app);
-            await expectRendererReloadedOnRoute(page, /\/workspace\/sources/);
-            await addXtreamPortal(page, {
-                name: 'Secours',
-                serverUrl: DEAD_PRINCIPAL,
-                backupServerUrls: xtreamMockServer,
-                contentTypes: ['live'],
-            });
-
-            // The catalogue comes in although the main address is dead.
-            await page.getByTestId('bar-tab-live').click();
-            await expect(
-                page
-                    .locator('app-grid-list.live-all-items-grid mat-card')
-                    .first()
-            ).toBeVisible({ timeout: 60_000 });
-
-            // The poster asks the main address first, then says a backup
-            // answered for it.
-            await openSources(page);
-            const poster = page.getByTestId('account-poster');
-            await expect(poster.locator('.poster__name')).toHaveText('Secours');
-            await expect(page.getByTestId('account-state')).toHaveText(
-                'Active',
-                { timeout: 30_000 }
-            );
-            await expect(page.getByTestId('account-server')).toContainText(
-                /\d+ ms/u
-            );
-            await expect(page.getByTestId('account-server')).toContainText(
-                'the main one does not answer · a backup does'
-            );
-            await poster.screenshot({
-                path: testInfo.outputPath('comptes-secours-repond.png'),
-            });
-
-            // The mock-up's case: the main address answers, one backup kept.
-            await addXtreamPortal(page, {
-                name: 'Principal',
-                username: 'enregistre',
-                password: 'enregistre',
-                backupServerUrls: DEAD_PRINCIPAL,
-                contentTypes: ['live'],
-            });
-            await page.getByTestId('bar-tab-live').click();
-            await expect(
-                page
-                    .locator('app-grid-list.live-all-items-grid mat-card')
-                    .first()
-            ).toBeVisible({ timeout: 60_000 });
-            await openSources(page);
-            await expect(poster.locator('.poster__name')).toHaveText(
-                'Principal'
-            );
-            await expect(page.getByTestId('account-server')).toContainText(
-                'the main one answers · 1 backup',
-                { timeout: 30_000 }
-            );
-            await poster.screenshot({
-                path: testInfo.outputPath('comptes-principal-repond.png'),
-            });
         } finally {
             await closeElectronApp(app);
             await principal.close();

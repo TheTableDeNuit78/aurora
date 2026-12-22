@@ -1,0 +1,19 @@
+diff --git a/apps/electron-backend-e2e/src/workspace-route.e2e-support.ts b/apps/electron-backend-e2e/src/workspace-route.e2e-support.ts
+index e39c4d630..a03564953 100644
+--- a/apps/electron-backend-e2e/src/workspace-route.e2e-support.ts
++++ b/apps/electron-backend-e2e/src/workspace-route.e2e-support.ts
+@@ -15,7 +15,6 @@ export async function navigateWithinWorkspace(
+     path: string
+ ): Promise<void> {
+     await Promise.all([
+-        page.waitForURL((url) => url.pathname.endsWith(path)),
+         page.evaluate((target) => {
+             const targetUrl = new URL(window.location.href);
+             const workspaceIndex = targetUrl.pathname.lastIndexOf('/workspace');
+@@ -31,4 +30,6 @@ export async function navigateWithinWorkspace(
+             window.dispatchEvent(new PopStateEvent('popstate'));
+         }, path),
+     ]);
++    await new Promise((fini) => setTimeout(fini, 1_000));
++    await page.waitForURL((url) => url.pathname.endsWith(path));
+ }

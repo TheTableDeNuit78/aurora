@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend-e2e/src/accessibility-followup.e2e.ts b/apps/electron-backend-e2e/src/accessibility-followup.e2e.ts
+index f1f4ce775..583bf9fe7 100644
+--- a/apps/electron-backend-e2e/src/accessibility-followup.e2e.ts
++++ b/apps/electron-backend-e2e/src/accessibility-followup.e2e.ts
+@@ -181,7 +181,7 @@ test('@electron @a11y catalog search announces counts and deep detail returns fo
+         // two fails at once, never retried — red whenever both are drawn in
+         // the same frame (the night passage of 21 Dec 2026, 11:21).
+         const status = page.locator(
+-            'app-category-content-view .category-subtitle[role="status"]'
++            'app-category-content-view [role="status"]'
+         );
+         await expect(status).toContainText('320');
+         await expect(status).toHaveAttribute('aria-atomic', 'true');

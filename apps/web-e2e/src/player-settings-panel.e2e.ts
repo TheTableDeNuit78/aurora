@@ -1,3 +1,4 @@
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import {
     importPlaylist,
@@ -44,9 +45,13 @@ test('@web @playback settings panel opens from the speed chip and applies in pla
     );
     // Chips fold away while the panel is open; the tune button lights up.
     await expect(speedChip).toHaveCount(0);
-    await expect(
-        controls.locator('[data-test-id="player-controls-settings-button"]')
-    ).toHaveAttribute('aria-expanded', 'true');
+    const tune = controls.locator(
+        '[data-test-id="player-controls-settings-button"]'
+    );
+    await expect(tune).toHaveAttribute('aria-expanded', 'true');
+    await expect(tune).toHaveClass(/player-controls__tune--active/);
+    await pictureForCase(tune, 'ROUE-VIOLETTE-allumee');
+    await pictureForCase(controls, 'ROUE-VIOLETTE-lecteur');
 
     await panel.getByRole('radio', { name: '1.5×', exact: true }).click();
     await expect

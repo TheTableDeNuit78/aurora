@@ -89,13 +89,23 @@ export class ChannelScrollFocusDirective {
     } | null = null;
 
     constructor() {
-        const observer = new MutationObserver(() => this.restoreRemovedFocus());
+        const observer = new MutationObserver((changes) =>
+            this.restoreRemovedFocus(changes)
+        );
         observer.observe(this.host.nativeElement, {
             childList: true,
             subtree: true,
         });
+        // A press elsewhere gives the focus up, even where nothing takes it.
+        const giveUp = (event: Event): void => {
+            if (!this.host.nativeElement.contains(event.target as Node)) {
+                this.focused = null;
+            }
+        };
+        document.addEventListener('pointerdown', giveUp, true);
         inject(DestroyRef).onDestroy(() => {
             observer.disconnect();
+            document.removeEventListener('pointerdown', giveUp, true);
             queueMicrotask(() => this.restoreRemovedFocus());
         });
     }
@@ -125,22 +135,40 @@ export class ChannelScrollFocusDirective {
         }
     }
 
-    private restoreRemovedFocus(): void {
+    private restoreRemovedFocus(changes: MutationRecord[] = []): void {
         const saved = this.focused;
-        if (!saved || saved.element.isConnected) return;
+        if (!saved || saved.element === document.activeElement) return;
+        // A row handed to another channel, or moved, is back at once: its
+        // elements are connected, but they lost the focus on the way.
+        const removed =
+            !saved.element.isConnected ||
+            changes.some(({ removedNodes }) =>
+                Array.from(removedNodes).some((node) =>
+                    node.contains(saved.element)
+                )
+            );
+        if (!removed) return;
         this.focused = null;
         if (document.activeElement !== document.body) return;
         const pane = this.host.nativeElement;
         if (pane.isConnected && !pane.closest(HIDDEN_PANE)) {
-            const rows = pane.querySelectorAll<HTMLElement>(
-                'button.channel-content:not([disabled])'
-            );
-            (rows[Math.min(saved.index, rows.length - 1)] ?? pane).focus({
-                preventScroll: true,
-            });
+            this.successorOf(saved).focus({ preventScroll: true });
         } else if (saved.main?.isConnected && !saved.main.closest('[inert]')) {
             saved.main.focus({ preventScroll: true });
         }
+    }
+
+    /** What takes over the focus of a row that left the list. */
+    private successorOf(saved: { element: HTMLElement; index: number }) {
+        const pane = this.host.nativeElement;
+        // Scrolled away, its place is another channel's, that a key would
+        // play: the list itself, for the keys to go on scrolling it.
+        if (pane.matches('cdk-virtual-scroll-viewport')) return pane;
+        if (saved.element.isConnected) return saved.element;
+        const rows = pane.querySelectorAll<HTMLElement>(
+            'button.channel-content:not([disabled])'
+        );
+        return rows[Math.min(saved.index, rows.length - 1)] ?? pane;
     }
 
     onClick(event: MouseEvent): void {

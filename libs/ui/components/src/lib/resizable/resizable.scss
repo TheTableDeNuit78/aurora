@@ -16,6 +16,15 @@ body.resizing-active {
     }
 }
 
+// The width a resized element hands to its content. Inherited, it restyled
+// every row of the list at each width of a drag, which cost nearly twice as
+// much: only a block that asks for it (`--resizable-width: inherit`) reads it.
+@property --resizable-width {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
 // Base element styles
 .resizable-element {
     // Smooth transition when not actively resizing
