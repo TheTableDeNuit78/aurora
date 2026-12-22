@@ -2,7 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import axe from 'axe-core';
-import { expectNavigationFocus } from './navigation-focus.fixture';
+import {
+    expectNavigationFocus,
+    expectWholeRing,
+} from './navigation-focus.fixture';
 import { rasterTextContrast } from './ui-consistency.fixture';
 import {
     expectActiveSource,
@@ -917,6 +920,7 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
         .poll(() => viewport.evaluate((el) => el.scrollTop))
         .toBeGreaterThan(position);
     await waitForScrollIdle(viewport);
+    await expectWholeRing(viewport);
     await page.keyboard.press('Home');
     await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
     // The scroll is back before its rows: until the next frame the list still

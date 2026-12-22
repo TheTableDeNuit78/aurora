@@ -9,7 +9,7 @@
         [defaultWidth]="400"
         storageKey="live-channels-sidebar-width"
     >
-        <div class="sidebar-content">
+        <div class="sidebar-content channel-scroll-frame">
             <div class="sidebar-header category-content-header">
                 @if (livePanels.canOpenCategoriesPopover()) {
                     <!-- The categories rail is folded: the title becomes the way
@@ -378,7 +378,7 @@
 
 <!-- Stamped into the player's fullscreen channel panel (FULLSCREEN_CHANNEL_PANEL). -->
 <ng-template #fullscreenChannelPanel let-searchTerm="searchTerm">
-    <div class="fullscreen-channel-list">
+    <div class="fullscreen-channel-list channel-scroll-frame">
         <ng-container
             *ngTemplateOutlet="
                 stalkerChannelList;

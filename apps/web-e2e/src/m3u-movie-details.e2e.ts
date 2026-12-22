@@ -10,6 +10,7 @@ import {
     openBarTab,
 } from './workspace-bar.helpers';
 import { m3uChannels } from './m3u-channels.helpers';
+import { expectWholeRing } from './navigation-focus.fixture';
 
 /**
  * The M3U movie-recognition workflow end to end: a playlist entry whose URL
@@ -464,8 +465,8 @@ test('@web @m3u channel scrolling keeps focus after selection', async ({
     await expect
         .poll(() => viewport.evaluate((el) => el.scrollTop))
         .toBeGreaterThan(100);
-    await expect(viewport).toBeFocused();
     await waitForScrollIdle(viewport);
+    await expectWholeRing(viewport);
     await page.keyboard.press('Home');
     await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
     // The scroll is back before its rows: until the next frame the list still

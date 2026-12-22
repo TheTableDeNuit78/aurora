@@ -1,25 +1,25 @@
 {
- "source": "3423bce0e2d0e8f1e4db627c2104bea79961f47f",
+ "source": "832425f849cc10aca9519a8238ae5b1a2e230cad",
  "lots": [],
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar-escape-busy.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/epg.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
+   "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/theme-presets.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
    "telephone": false
   },
   {
@@ -36,158 +36,26 @@
  "fausses": [
   {
    "id": "rp1-0",
-   "e2e": "apps/electron-backend-e2e/src/epg.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "nom": "guide, le gzip : chaque morceau décodé à part, un caractère UTF-8 coupé entre deux se perd",
+   "nom": "liste M3U : le contour remis sous les rangées",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/epg.e2e.ts",
-    "de": 241,
-    "a": 297
+    "fichier": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+    "de": 469,
+    "a": 470
    }
   },
   {
    "id": "rp1-1",
-   "e2e": "apps/electron-backend-e2e/src/epg.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "guide, le gzip simple : un guide déjà décodé par l’HTTP est décompressé une 2e fois",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/epg.e2e.ts",
-    "de": 241,
-    "a": 297
-   }
-  },
-  {
-   "id": "rp1-2",
-   "e2e": "apps/electron-backend-e2e/src/epg.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "guide, « Refresh » : une source fraîche n’est plus relue (E3, tel quel)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/epg.e2e.ts",
-    "de": 502,
-    "a": 523
-   }
-  },
-  {
-   "id": "rp1-3",
-   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "réglages, au relancement : l’interrupteur du rail TMDB n’est plus gardé (D3)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/settings.e2e.ts",
-    "de": 275,
-    "a": 282
-   }
-  },
-  {
-   "id": "rp1-4",
-   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "réglages, au relancement : la vue « liste » du guide n’est plus gardée",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/settings.e2e.ts",
-    "de": 261,
-    "a": 274
-   }
-  },
-  {
-   "id": "rp1-5",
-   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "réglages, au relancement : le décalage du guide n’est plus gardé",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/settings.e2e.ts",
-    "de": 274,
-    "a": 275
-   }
-  },
-  {
-   "id": "rp1-6",
-   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "réglages, la dernière vue : « Récents » n’est plus une vue retenue (D4)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/settings.e2e.ts",
-    "de": 782,
-    "a": 784
-   }
-  },
-  {
-   "id": "rp1-7",
-   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "réglages, fermer pendant la fenêtre de la navigation : deux décisions au lieu d’une (D5)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/settings.e2e.ts",
-    "de": 524,
-    "a": 555
-   }
-  },
-  {
-   "id": "rp1-8",
-   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar-escape-busy.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "Échap « ⋯ » : la barre n’écoute plus Échap avant la bulle (ac371f9e5b ôtée)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-top-bar-escape-busy.e2e.ts",
-    "de": 74,
-    "a": 86
-   }
-  },
-  {
-   "id": "rp1-9",
-   "e2e": "apps/electron-backend-e2e/src/theme-presets.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "thème : après un vrai redémarrage, le premier thème posé n’est plus Aurora",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/theme-presets.e2e.ts",
-    "de": 18,
-    "a": 24
-   }
-  },
-  {
-   "id": "rp1-10",
    "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "faux Xtream : 7 épisodes par saison au lieu de 8",
+   "nom": "liste Xtream : le contour remis sous les rangées",
    "lieu": {
     "fichier": "apps/web-e2e/src/xtream.e2e.ts",
-    "de": 403,
-    "a": 404
-   }
-  },
-  {
-   "id": "rp1-11",
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "faux Stalker, la remise à zéro : elle ne dit plus la première MAC vidée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
-    "de": 113,
-    "a": 154
-   }
-  },
-  {
-   "id": "rp1-12",
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "faux Stalker, un worker relancé : ses MAC suivent son numéro au lieu de sa place",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
-    "de": 1025,
-    "a": 1029
+    "de": 923,
+    "a": 924
    }
   }
  ]

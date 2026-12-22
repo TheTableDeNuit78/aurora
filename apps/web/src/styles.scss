@@ -475,6 +475,35 @@ body.dark-theme {
     @include focus-ring.focus-ring-declarations($offset: -2px);
 }
 
+// That outline is painted under whatever the rows put on a layer: the whole of
+// a virtual list (its wrapper is positioned), the channel that plays and the
+// logos elsewhere. The box around the list draws the same ring over them, at
+// the list's exact place (CSS anchor positioning); a browser without it keeps
+// the outline alone.
+.channel-scroll-frame {
+    position: relative;
+}
+
+@supports (top: anchor(--channel-scroll-focus top)) {
+    .channel-scroll-focus:focus-visible {
+        anchor-name: --channel-scroll-focus;
+    }
+
+    .channel-scroll-frame:has(> .channel-scroll-focus:focus-visible)::after {
+        content: '';
+        position: absolute;
+        position-anchor: --channel-scroll-focus;
+        top: anchor(top);
+        right: anchor(right);
+        bottom: anchor(bottom);
+        left: anchor(left);
+        // Over a row's logo (1) and its spinner (3).
+        z-index: 4;
+        pointer-events: none;
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+}
+
 // When Windows turns its animations off (prefers-reduced-motion), nothing in
 // the app moves (C162 c, Hugo, 28 Nov 2026 at 01:30). The old Aurora froze
 // everything with one rule (`styles.css:318-330`); 54 of our 132 sheets that

@@ -12,7 +12,6 @@
 // Les résultats sont dits en annotations (lisibles sans connexion) : une pour l'œil, une en JSON pour lire-releve-web.cjs.
 // Codes : 0 mesuré (un rouge est un résultat, pas une panne) ; 2 une panne (pas bâti, un tour pas joué).
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -86,8 +85,6 @@ export default {
     ...base,
     use: {
         ...base.use,
-        // l'app construite installe son service worker ; page.route ne voit pas ce qui passe par lui
-        ...(bras === 'statique' ? { serviceWorkers: 'block' as const } : {}),
         ...(bras === 'trace' ? { trace: { mode: 'retain-on-first-failure' as const, snapshots: false, screenshots: false, sources: true } } : {}),
     },
     webServer:
@@ -99,7 +96,7 @@ export default {
 
 /**
  * L'app construite garde l'adresse d'environment.prod.ts ; les e2e simulent celle d'environment.ts : la seconde à la place de la
- * première dans les .js, l'empreinte de chacun à jour dans ngsw.json (le même geste que statique/adresse-dev.cjs, au PC).
+ * première dans les .js. L'app n'a plus de service worker (534a9c1756) ; s'il en revenait un, il servirait les .js d'avant : refusé.
  */
 export function poserAdresse(racine, browser) {
     const adresse = (f) => {
@@ -109,24 +106,16 @@ export function poserAdresse(racine, browser) {
     };
     const [prod, dev] = [adresse('environment.prod.ts'), adresse('environment.ts')];
     if (prod === dev) throw new Error(`une seule adresse : ${prod}`);
-    const sha1 = (t) => createHash('sha1').update(t).digest('hex');
-    const ngsw = JSON.parse(readFileSync(path.join(browser, 'ngsw.json'), 'utf8'));
-    const neufs = [];
+    if (existsSync(path.join(browser, 'ngsw.json'))) throw new Error("ngsw.json : l'app construite a de nouveau un service worker, ses empreintes ne suivraient pas");
+    let neufs = 0;
     for (const f of readdirSync(browser, { recursive: true }).map(String).filter((x) => x.endsWith('.js'))) {
         const t = readFileSync(path.join(browser, f), 'utf8');
         if (!t.includes(prod)) continue;
-        const cle = `/${f.replaceAll('\\', '/')}`;
-        const neuf = t.replaceAll(prod, dev);
-        if (cle in (ngsw.hashTable ?? {})) {
-            if (ngsw.hashTable[cle] !== sha1(t)) throw new Error(`${cle} : son empreinte n'est déjà plus la sienne`);
-            ngsw.hashTable[cle] = sha1(neuf);
-        } else if (!/ngsw-worker|safety-worker/.test(f)) throw new Error(`${cle} porte l'adresse sans être dans ngsw.json`);
-        neufs.push([f, neuf]);
+        writeFileSync(path.join(browser, f), t.replaceAll(prod, dev));
+        neufs++;
     }
-    if (!neufs.length) throw new Error(`aucun .js ne porte ${prod}`);
-    for (const [f, neuf] of neufs) writeFileSync(path.join(browser, f), neuf);
-    writeFileSync(path.join(browser, 'ngsw.json'), JSON.stringify(ngsw, null, 2));
-    return neufs.length;
+    if (!neufs) throw new Error(`aucun .js ne porte ${prod}`);
+    return neufs;
 }
 
 // ——— ce qui tourne sur la machine
@@ -164,8 +153,10 @@ function jouer(tranche) {
     const b = lancer('construction', `pnpm exec nx run web:build:pwa --outputPath=${DIST} --excludeTaskDependencies --skip-nx-cache --output-style=static`, [], { shell: true });
     if (b.code !== 0) throw new Error(`l'app ne se bâtit pas (code ${b.code}) : ${b.texte.split('\n').filter((l) => /error/i.test(l)).slice(0, 4).join(' | ')}`);
     poserAdresse('.', path.join(DIST, 'browser'));
-    // un tour à blanc, jeté : le navigateur et le disque froids ne se comptent pas au 1er bras
-    tour('dev', fichiers.slice(0, 1), 'a blanc');
+    // deux tours à blanc, jetés : le navigateur, le disque et les deux serveurs froids ne se comptent pas au 1er bras ; une panne de
+    // l'app construite se voit ici, avant les mesures
+    tour('dev', fichiers.slice(0, 1), 'a blanc dev');
+    tour('statique', fichiers.slice(0, 1), 'a blanc statique');
     const tours = [];
     TOURS.forEach((ordre, i) => {
         for (const bras of ordre) tours.push({ tour: i + 1, ...tour(bras, fichiers, `tour ${i + 1} ${bras}`) });

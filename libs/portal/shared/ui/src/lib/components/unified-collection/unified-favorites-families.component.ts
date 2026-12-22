@@ -30,6 +30,7 @@ import {
     GridTileProgram,
 } from '../grid-list/grid-list.component';
 import { prefetchCollectionSheet } from './unified-collection-prefetch';
+import { collectionItemHolds } from './unified-collection-search';
 import { createUnifiedLiveChannelRows } from './unified-live-channel-rows';
 import {
     createUnifiedLiveEpgMap,
@@ -149,7 +150,7 @@ export class UnifiedFavoritesFamiliesComponent {
         return this.items().filter(
             (item) =>
                 item.contentType !== 'live' &&
-                (!term || foldSearchText(item.name).includes(term))
+                (!term || collectionItemHolds(item, term))
         );
     });
     readonly hasActiveSearch = computed(
