@@ -1,0 +1,214 @@
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index eb55990b..16e74427 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -169,8 +169,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+             { id: 1002, categoryId: 1, xtreamId: 1002, title: 'Noelle', type: 'movie', added: '1700001002' },
+             { id: 90, categoryId: 1, xtreamId: 90, title: 'Mon Diàry', type: 'movie', added: '1700000090' },
+             { id: 1003, categoryId: 1, xtreamId: 1003, title: 'Best of A&E Stories', type: 'movie', added: '1700001003' },
+-            { id: 1004, categoryId: 1, xtreamId: 1004, title: 'Le Cœur des hommes', type: 'movie', added: '1700001004' },
+-            { id: 1005, categoryId: 1, xtreamId: 1005, title: 'KBS 서울', type: 'movie', added: '1700001005' },
+         ]).run();
+         const search = async (term) =>
+             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
+@@ -186,55 +184,35 @@ it('keeps the titles written as typed ahead of those found without their accents
+         const precise = await counted('diary');
+         const many = await counted('noel');
+         const joined = await search('a&e stories');
+-        const twoLetters = await search('kbs 서울');
+         // A word of more titles than the index pass reads (2 500).
+         sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+         const crowded = await counted('crowded');
+         const nothing = await counted('crowded diary');
+         // The index as an open that could not rebuild it leaves it: the plain table, empty.
+-        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content_title_folded', content_rowid='id', tokenize='trigram')");
++        sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content', content_rowid='id', tokenize='trigram')");
+         const unbuilt = await search('diary');
+-        // As an open that could not fold the letters leaves it: full, the accents folded, but reading the raw titles …
+-        const rebuiltOn = (source) => sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='" + source + "', content_rowid='id', tokenize='trigram remove_diacritics 1'); INSERT INTO content_title_fts(content_title_fts) VALUES ('rebuild')");
+-        rebuiltOn('content');
+-        const rawLetters = await search('cœur des hommes');
+-        // … or reading a view whose table of letters did not have « œ » yet.
+-        sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
+-        rebuiltOn('content_title_folded');
+-        const olderLetters = await search('cœur des hommes');
+-        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, crowded, nothing, unbuilt, rawLetters, olderLetters }));
++        console.log(JSON.stringify({ off, on, precise, many, joined, crowded, nothing, unbuilt }));
+         sqlite.close();
+     `;
+-    const {
+-        off,
+-        on,
+-        precise,
+-        many,
+-        joined,
+-        twoLetters,
+-        crowded,
+-        nothing,
+-        unbuilt,
+-        rawLetters,
+-        olderLetters,
+-    } = JSON.parse(
+-        execFileSync(
+-            createRequire(__filename)('electron'),
+-            ['--import', 'tsx', '--eval', script],
+-            {
+-                cwd: process.cwd(),
+-                encoding: 'utf8',
+-                env: {
+-                    ...process.env,
+-                    ELECTRON_RUN_AS_NODE: '1',
+-                    TSX_TSCONFIG_PATH: resolve(
+-                        process.cwd(),
+-                        'tsconfig.base.json'
+-                    ),
+-                },
+-            }
+-        )
+-    );
++    const { off, on, precise, many, joined, crowded, nothing, unbuilt } =
++        JSON.parse(
++            execFileSync(
++                createRequire(__filename)('electron'),
++                ['--import', 'tsx', '--eval', script],
++                {
++                    cwd: process.cwd(),
++                    encoding: 'utf8',
++                    env: {
++                        ...process.env,
++                        ELECTRON_RUN_AS_NODE: '1',
++                        TSX_TSCONFIG_PATH: resolve(
++                            process.cwd(),
++                            'tsconfig.base.json'
++                        ),
++                    },
++                }
++            )
++        );
+     const asTyped = ['Joyeux Noel', 'Noelle', 'The Noel Diary'];
+     const accentedOnly = (titles: string[]) =>
+         titles.every((title) => /^Joyeux Noël \d+$/.test(title));
+@@ -265,9 +243,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+     // A joined word (« a&e »): the index does not hold all the typed pass
+     // finds, so that pass still runs.
+     expect(joined).toEqual(['Best of A&E Stories']);
+-    // « 서울 », two letters or six once decomposed: the index is asked for the
+-    // six only, so the typed pass runs too.
+-    expect(twoLetters).toEqual(['KBS 서울']);
+     // Too many titles to read them all: the typed pass, which stops at its
+     // places. No title in the index: none is read.
+     expect(crowded).toMatchObject({ reads: 1, ordered: 0 });
+@@ -275,8 +250,6 @@ it('keeps the titles written as typed ahead of those found without their accents
+     expect(nothing).toEqual({ titles: [], reads: 0, ordered: 0 });
+     // An index that is not whole is not trusted: every title is read.
+     expect(unbuilt).toEqual(['The Noel Diary']);
+-    expect(rawLetters).toEqual(['Le Cœur des hommes']);
+-    expect(olderLetters).toEqual(['Le Cœur des hommes']);
+ });
+ 
+ // 3R-RECHERCHE-PC-OE-I-SANS-POINT-F5 (window 5, 12 Dec 2026; Hugo, 9 Dec:
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index 668c789e..0f462d41 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -16,7 +16,6 @@ import {
+ export { getContentByXtreamId } from './content-identity-lookup';
+ import { reconcileFavoriteIdentity } from './favorite-catalog';
+ import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+-import { CONTENT_TITLE_INDEX_IS_WHOLE_SQL } from '@iptvnator/shared/database';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import {
+     XTREAM_DATABASE_PERFORMANCE_PHASE,
+@@ -96,10 +95,7 @@ const INDEX_SEARCH_LIMIT = 2_500;
+  * with any of them sets `foldsAccents` too.
+  *
+  * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
+- * joined word's intact spelling (« a&e ») is the typed pass's alone, and so is
+- * a spelling under 3 letters of a word whose other one is longer: the index
+- * is asked for the long one only (« 서울 », six letters once decomposed;
+- * « Ⅷ », « viii »).
++ * joined word's intact spelling (« a&e ») is the typed pass's alone.
+  * `wordsMatchQuery`: the folded pass's plain words, asked of the index all
+  * together (« the lion » never reads every « the »); `otherConditions`: the
+  * rest of its conditions, once those titles are known.
+@@ -119,7 +115,6 @@ function buildContentTitleSearchConditions(
+ 
+     const plans = getSearchWordPlans(searchTerm);
+     const indexedWords: string[] = [];
+-    let everySpellingIndexed = true;
+     const otherConditions = plans
+         .map((plan) => {
+             const tokenConditions = plan.tokenGroups
+@@ -137,9 +132,6 @@ function buildContentTitleSearchConditions(
+                               : buildContentTitleFtsTokenMatchQuery(tokens);
+                     if (wordMatchQuery) {
+                         foldsAccents = true;
+-                        if (tokens.some((token) => [...token].length < 3)) {
+-                            everySpellingIndexed = false;
+-                        }
+                         if (pass === 'folded' && plan.compound === null) {
+                             indexedWords.push(wordMatchQuery);
+                             return undefined;
+@@ -219,9 +211,7 @@ function buildContentTitleSearchConditions(
+         otherConditions,
+         wordsMatchQuery,
+         foldsAccents,
+-        withinFolded:
+-            everySpellingIndexed &&
+-            plans.every((plan) => plan.compound === null),
++        withinFolded: plans.every((plan) => plan.compound === null),
+     };
+ }
+ 
+@@ -785,8 +775,12 @@ export async function searchContent(
+         );
+         if (!folded.wordsMatchQuery) return null;
+         try {
++            // An index that could not be rebuilt at open (a full disk) is
++            // empty, or holds « Noël » under its accent only. The table that
++            // folds is created and filled in one transaction (connection.ts,
++            // `upgradeContentTitleFtsTokenizer`): it alone holds every title.
+             const [index] = (await db.all(
+-                sql.raw(CONTENT_TITLE_INDEX_IS_WHOLE_SQL)
++                sql`SELECT sql LIKE '%remove_diacritics%' AS whole FROM sqlite_master WHERE type = 'table' AND name = 'content_title_fts'`
+             )) as { whole: number }[];
+             if (!index?.whole) return null;
+             const found = (await db.all(
+diff --git a/libs/shared/database/src/index.ts b/libs/shared/database/src/index.ts
+index b2d33169..d5b0439a 100644
+--- a/libs/shared/database/src/index.ts
++++ b/libs/shared/database/src/index.ts
+@@ -19,7 +19,6 @@ export * from './lib/backup-items';
+ export * from './lib/backup-restore-items';
+ export * from './lib/backup-read-back';
+ export * from './lib/backup-settings';
+-export { CONTENT_TITLE_INDEX_IS_WHOLE_SQL } from './lib/content-title-fold';
+ export * from './lib/heard-french-store';
+ export * from './lib/heard-french-kept';
+ export * from './lib/heard-french-tracks';
+diff --git a/libs/shared/database/src/lib/content-title-fold.ts b/libs/shared/database/src/lib/content-title-fold.ts
+index 8cd3cb61..5b38b7e6 100644
+--- a/libs/shared/database/src/lib/content-title-fold.ts
++++ b/libs/shared/database/src/lib/content-title-fold.ts
+@@ -116,21 +116,6 @@ export function contentTitleIndexFoldIsCurrent(
+     );
+ }
+ 
+-/**
+- * 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): whether the live index holds every
+- * title folded as a search folds its words, for a search that reads the titles
+- * it gives and no other. An open that could not upgrade it (a full disk)
+- * leaves it empty, with « Noël » under its accent only, with « Cœur » under
+- * its « œ » (it reads the raw titles), or behind the view of an older table of
+- * letters. The index that folds accents and its view are created and filled in
+- * one transaction (connection.ts, `upgradeContentTitleFtsTokenizer`).
+- */
+-const WHOLE_INDEX_PARTS = ['remove_diacritics', CONTENT_TITLE_FOLDED_SOURCE]
+-    .map((part) => `instr(sql, ${sqlString(part)})`)
+-    .join(' AND ');
+-const WHOLE_VIEW_PART = `instr(sql, ${sqlString(contentTitleFoldSql('title'))})`;
+-export const CONTENT_TITLE_INDEX_IS_WHOLE_SQL = `SELECT count(*) = 2 AS whole FROM sqlite_master WHERE (name = 'content_title_fts' AND ${WHOLE_INDEX_PARTS}) OR (name = 'content_title_folded' AND ${WHOLE_VIEW_PART})`;
+-
+ /** Whether the live index reads the folded titles (its triggers must too). */
+ export function contentTitleFtsReadsFoldedTitles(
+     sqliteDb: Database.Database

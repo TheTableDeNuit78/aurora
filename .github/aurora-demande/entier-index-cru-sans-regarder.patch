@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -788,7 +788,7 @@ export async function searchContent(
+             const [index] = (await db.all(
+                 sql.raw(CONTENT_TITLE_INDEX_IS_WHOLE_SQL)
+             )) as { whole: number }[];
+-            if (!index?.whole) return null;
++            
+             const found = (await db.all(
+                 sql`SELECT rowid AS id FROM content_title_fts WHERE content_title_fts MATCH ${folded.wordsMatchQuery} LIMIT ${INDEX_SEARCH_LIMIT + 1}`
+             )) as { id: number }[];

@@ -1,0 +1,12 @@
+diff --git a/libs/shared/database/src/lib/content-title-fold.ts b/libs/shared/database/src/lib/content-title-fold.ts
+--- a/libs/shared/database/src/lib/content-title-fold.ts
++++ b/libs/shared/database/src/lib/content-title-fold.ts
+@@ -129,7 +129,7 @@ const WHOLE_INDEX_PARTS = ['remove_diacritics', CONTENT_TITLE_FOLDED_SOURCE]
+     .map((part) => `instr(sql, ${sqlString(part)})`)
+     .join(' AND ');
+ const WHOLE_VIEW_PART = `instr(sql, ${sqlString(contentTitleFoldSql('title'))})`;
+-export const CONTENT_TITLE_INDEX_IS_WHOLE_SQL = `SELECT count(*) = 2 AS whole FROM sqlite_master WHERE (name = 'content_title_fts' AND ${WHOLE_INDEX_PARTS}) OR (name = 'content_title_folded' AND ${WHOLE_VIEW_PART})`;
++export const CONTENT_TITLE_INDEX_IS_WHOLE_SQL = `SELECT count(*) = 2 AS whole FROM sqlite_master WHERE (name = 'content_title_fts' AND ${WHOLE_INDEX_PARTS}) OR (name = 'content_title_folded')`;
+ 
+ /** Whether the live index reads the folded titles (its triggers must too). */
+ export function contentTitleFtsReadsFoldedTitles(

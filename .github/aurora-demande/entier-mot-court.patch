@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -138,7 +138,7 @@ function buildContentTitleSearchConditions(
+                     if (wordMatchQuery) {
+                         foldsAccents = true;
+                         if (tokens.some((token) => [...token].length < 3)) {
+-                            everySpellingIndexed = false;
++                            
+                         }
+                         if (pass === 'folded' && plan.compound === null) {
+                             indexedWords.push(wordMatchQuery);
