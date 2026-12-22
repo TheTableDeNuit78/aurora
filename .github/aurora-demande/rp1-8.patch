@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
+index 3085802f3..bdcacd43e 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
+@@ -95,7 +95,7 @@ export class AccountPosterComponent {
+      * A phone held upright (`TOUCH_PHONE_MEDIA`), followed as it turns: the
+      * account in a card, the mock-up's legend and boxes (`comptes.html`).
+      */
+-    readonly phone = touchPhone();
++    readonly phone = touchPhone() && (() => true);
+ 
+     /**
+      * A phone held upright whose accounts live on the PC (`kind()` other than

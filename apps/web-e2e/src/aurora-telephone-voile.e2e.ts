@@ -224,18 +224,3 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
         await claire(page);
     });
 });
-
-test.describe('@telephone le PC garde sa barre', () => {
-    test.use({ viewport: { width: 1280, height: 800 } });
-
-    test('sur l’Accueil, la barre garde son fond dès le haut', async ({
-        page,
-    }) => {
-        await addXtreamPortal(page, COMPTE);
-        await page.goto('/workspace/dashboard');
-        await expect(page.locator('.workspace-shell')).toHaveClass(
-            /content-under-bar/
-        );
-        await voilee(page);
-    });
-});

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+index 76a155f40..a2ff8f4f2 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+@@ -138,7 +138,7 @@
+                 />
+             }
+         </div>
+-        @if (lock.locked() && !fullscreen.host()) {
++        @if (!fullscreen.host()) {
+             <ng-container [ngTemplateOutlet]="lockLayer" />
+         }
+         @if (miniLink.desktopMini()) {

@@ -1,6 +1,12 @@
+import { tellTmdbChoicesTaken } from '@iptvnator/services/tmdb-match';
 import {
+    AURORA_HIDDEN_TITLES_STORAGE_KEY,
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
+    AURORA_LISTS_TAKEN_EVENT,
+    AURORA_SHEET_CHOICE_KEY_PREFIX,
+    AURORA_WAITED_SEARCHES_STORAGE_KEY,
+    type AuroraBackupLists,
     type ElectronBridgeApi,
 } from '@iptvnator/shared/interfaces';
 // This whole file loads on demand (`backup-lists.provider.ts`): the marks'
@@ -30,10 +36,24 @@ import {
  * », « Retirer de ton accueil », the phone's — is handed to the base at once,
  * not 30 s later. The marks' code loads on demand: never on the launch path
  * (`aurora-sync.ts`).
+ *
+ * 3R-SAUVEGARDE-TITRES-CACHES-RECHERCHES-F1 (22 Dec 2026): the titles hidden
+ * one by one and the searches he waits for were in no backup, lost with this
+ * window's storage. They leave with the Home list, at its rounds; a PC that
+ * had none at the launch takes them whole, one that has its own keeps it.
+ *
+ * 3R-SAUVEGARDE-FICHES-CHOISIES-F1 (22 Dec 2026): the TMDB sheets chosen by
+ * hand too, a key each here, one list in the base. « Automatique » takes a key
+ * away: once this window held one, none left is handed as an empty list, so a
+ * choice given up never comes back from the base.
  */
-export interface BackupLists {
-    homeHidden?: string;
-}
+export type BackupLists = AuroraBackupLists;
+
+/** The lists never merged: a new PC takes them, no other. */
+const OWN_LISTS = [
+    ['hiddenTitles', AURORA_HIDDEN_TITLES_STORAGE_KEY],
+    ['waitedSearches', AURORA_WAITED_SEARCHES_STORAGE_KEY],
+] as const;
 
 export type BackupListsBridge = Pick<
     ElectronBridgeApi,
@@ -54,17 +74,56 @@ export interface BackupListsHost {
     >;
 }
 
-/** How often the list is read again. */
+/** `readSheetChoices` with no sheet chosen. */
+const NO_CHOICE = '[]';
+
+/** How often the lists are read again. */
 export const BACKUP_LISTS_EVERY_MS = 30_000;
 
-/** This window's list; `{}` when it has none, or none that can be read. */
+/** This window's lists; `{}` when it has none, or none that can be read. */
 export function readWindowLists(storage: Storage): BackupLists {
+    const lists: BackupLists = {};
     try {
-        const homeHidden = storage.getItem(AURORA_HOME_HIDDEN_STORAGE_KEY);
-        return homeHidden === null ? {} : { homeHidden };
+        for (const [name, key] of [
+            ['homeHidden', AURORA_HOME_HIDDEN_STORAGE_KEY],
+            ...OWN_LISTS,
+        ] as const) {
+            const text = storage.getItem(key);
+            if (text !== null) lists[name] = text;
+        }
+        return lists;
     } catch {
         return {};
     }
+}
+
+/** The sheets chosen here, `[]` for none; undefined: the storage refuses. */
+function readSheetChoices(storage: Storage): string | undefined {
+    try {
+        const kept: [string, string][] = [];
+        for (let index = 0; index < storage.length; index++) {
+            const key = storage.key(index);
+            if (!key?.startsWith(AURORA_SHEET_CHOICE_KEY_PREFIX)) continue;
+            const text = storage.getItem(key);
+            if (text !== null) kept.push([key, text]);
+        }
+        // The storage's own order moves: sorted, the same choices stay a text.
+        return JSON.stringify(kept.sort(([a], [b]) => (a < b ? -1 : 1)));
+    } catch {
+        return undefined;
+    }
+}
+
+/** Writes the sheets read back, each where this window has none; those put. */
+function putSheetChoices(storage: Storage, text: string): [string, string][] {
+    return (JSON.parse(text) as unknown[]).filter(
+        (entry): entry is [string, string] =>
+            Array.isArray(entry) &&
+            typeof entry[0] === 'string' &&
+            entry[0].startsWith(AURORA_SHEET_CHOICE_KEY_PREFIX) &&
+            typeof entry[1] === 'string' &&
+            putIfAbsent(storage, entry[0], entry[1])
+    );
 }
 
 /** A text the list's readers can read: a JSON array. */
@@ -114,19 +173,32 @@ export function startBackupLists(
     const read = bridge.firebaseBackupReadLists;
     if (!keep && !read) return () => undefined;
     const { storage } = host;
-    const wantsHome = readWindowLists(storage).homeHidden === undefined;
+    const atLaunch = readWindowLists(storage);
+    const wantsHome = atLaunch.homeHidden === undefined;
+    /** This window held a chosen sheet: the launch hand-over sees it first. */
+    let chose = false;
     let stopped = false;
     let sending = false;
-    /** The text the base was given last; null: none. */
+    /** The texts the base was given last; null: none. */
     let sent: string | null = null;
+
+    const windowLists = (): BackupLists => {
+        const lists = readWindowLists(storage);
+        const choices = readSheetChoices(storage);
+        // Refused, or never one here: the base's own list stays as it is.
+        if (choices === undefined || (choices === NO_CHOICE && !chose))
+            return lists;
+        chose = true;
+        return { ...lists, sheetChoices: choices };
+    };
 
     const send = (): void => {
         // One hand-over at a time: a change during it leaves right after it.
         if (stopped || keep === undefined || sending) return;
-        const lists = readWindowLists(storage);
-        const text = lists.homeHidden ?? null;
+        const lists = windowLists();
+        const text = JSON.stringify(lists);
         if (text === sent) return;
-        if (text === null) {
+        if (Object.keys(lists).length === 0) {
             sent = null; // Nothing to keep, nothing to remove.
             return;
         }
@@ -168,7 +240,29 @@ export function startBackupLists(
 
     const take = (kept: unknown): void => {
         if (stopped || typeof kept !== 'object' || kept === null) return;
-        const { homeHidden } = kept as Record<string, unknown>;
+        const lists = kept as Record<string, unknown>;
+        let taken = false;
+        for (const [name, key] of OWN_LISTS) {
+            const text = lists[name];
+            if (
+                atLaunch[name] === undefined &&
+                isListText(text) &&
+                putIfAbsent(storage, key, text)
+            )
+                taken = true;
+        }
+        if (taken)
+            host.window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
+        const { homeHidden, sheetChoices } = lists;
+        if (
+            !chose &&
+            isListText(sheetChoices) &&
+            readSheetChoices(storage) === NO_CHOICE
+        ) {
+            const put = putSheetChoices(storage, sheetChoices);
+            chose = put.length > 0;
+            tellTmdbChoicesTaken(put);
+        }
         if (!isListText(homeHidden)) return;
         if (
             wantsHome &&
@@ -201,7 +295,7 @@ export function startBackupLists(
     // « Vider », « Retirer de ton accueil », the phone's marks: at once.
     const onHomeHidden = (): void => send();
     host.window.addEventListener(AURORA_HOME_HIDDEN_EVENT, onHomeHidden);
-    // Every read-back: a new PC takes the list, any PC merges the Home marks.
+    // Every read-back: a new PC takes the lists, any PC merges the Home marks.
     const stopReadBack = bridge.onFirebaseBackupSettingsRestored?.(() =>
         readBack()
     );

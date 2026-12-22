@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+index 8093cc732..dbd69917f 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+@@ -61,6 +61,7 @@
+     }
+ }
+ 
++<ng-container [ngTemplateOutlet]="lockLayer" />
+ <!-- The lock's two faces, as the fiches' (3R-TEL-LECTEUR-VERROU,
+      portal-inline-player.component.html): in the corner and over the
+      player — or, in fullscreen, inside the fullscreen element. -->

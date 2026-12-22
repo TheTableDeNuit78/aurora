@@ -1,30 +1,13 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-index fcf21ddf5..8f4cc1c48 100644
---- a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-@@ -237,9 +237,9 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
-                 );
-             // L'app y pose le cadenas à « fullscreenchange », qui part après
-             // que `fullscreenElement` a changé : on l'attend.
--            await expect
--                .poll(() => dansLePleinEcran('live-player-lock'))
--                .toBe(true);
-+            expect(
-+                await dansLePleinEcran('live-player-lock')
-+            ).toBe(true);
-             await expect(cadenas(page)).toHaveCount(1);
+diff --git a/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss b/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss
+index 2b3f332fd..3380fbbe0 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss
+@@ -194,7 +194,7 @@ $small-steps:
+ // Turned: above the time bar and the time it shows over a finger.
+ @include phone-above-dock.turned using ($place) {
+     padding-top: 64px;
+-    padding-bottom: $place;
++    padding-bottom: 0px;
+ }
  
-             await toucherEnHaut(page, cadenas(page));
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.ts
-index c8bdf5f39..ff71e79c8 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.ts
-@@ -66,7 +66,7 @@ export class InlinePlayerFullscreen {
- 
-     constructor(private readonly parts: InlinePlayerFullscreenParts) {
-         this.read();
--        this.document.addEventListener('fullscreenchange', this.read);
-+        this.document.addEventListener('fullscreenchange', () => (this.document.fullscreenElement ? void setTimeout(this.read, 300) : this.read()));
-         effect((onCleanup) => {
-             const host = this.host();
-             const template = this.parts.template();
+ // A tiny player leaves the screen out, as the old mini-player did.

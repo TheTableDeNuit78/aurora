@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss
+index e2d6bba86..21e4d6bfb 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.scss
+@@ -66,7 +66,7 @@ $progress: var(--app-offline-color, #4ea8f5);
+     align-items: center;
+     gap: 10px;
+     box-sizing: border-box;
+-    padding: 8px 12px 8px 8px;
++    padding: 8px;
+     border: 1px solid $line;
+     border-radius: 9px;
+     background: $elev;

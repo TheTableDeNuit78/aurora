@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-page-head.component.ts b/apps/web/src/app/settings/settings-page-head.component.ts
+index 321e34b46..771b3c946 100644
+--- a/apps/web/src/app/settings/settings-page-head.component.ts
++++ b/apps/web/src/app/settings/settings-page-head.component.ts
+@@ -71,7 +71,7 @@ export class SettingsPageHeadComponent {
+     readonly countKey = settingsCountKey;
+ 
+     /** A phone held upright, following it when it turns. */
+-    readonly phone = touchPhone();
++    readonly phone = touchPhone() && (() => true);
+ 
+     /**
+      * The open section's line of the summary, for its head on a phone: its

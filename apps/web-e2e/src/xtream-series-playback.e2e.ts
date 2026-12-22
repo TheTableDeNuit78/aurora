@@ -506,11 +506,16 @@ test.describe('@xtream Up next on a phone', () => {
         isMobile: true,
     });
 
-    test('shows a one-line Next episode button instead of the card', async ({
+    test('shows a one-line Next episode button instead of the card, then the pause screen between the title and the time bar', async ({
         page,
     }, testInfo) => {
         await routeEpisodeClip(page);
-        await rewriteSeriesEpisodesToMp4(page);
+        await rewriteSeriesEpisodesToMp4(page, {
+            name: 'The Last Keepers of the Quiet Northern Lighthouse',
+            plot: 'Every winter the sea takes a little more of the island. '.repeat(
+                12
+            ),
+        });
         await selectWebPlayer(page, 'HTML5 video player');
         const { playerView, video } = await playFirstSeriesEpisodeUpright(page);
         await expect(playerView).toBeVisible({ timeout: 15_000 });
@@ -561,5 +566,73 @@ test.describe('@xtream Up next on a phone', () => {
                 'app-portal-inline-player .player-shell__phone-title-secondary'
             )
         ).toContainText('S01E02', { timeout: 15_000 });
+
+        // 3R-TEL-PAUSE-RESUME-SUR-LA-DUREE-F1 (Hugo, 22 Dec 2026): paused, the
+        // summary ran over the time bar. The screen yields to the button above:
+        // closed for this episode first.
+        await expect
+            .poll(() =>
+                video.evaluate((el) => (el as HTMLVideoElement).currentTime)
+            )
+            .toBeGreaterThan(0.5);
+        await playerView
+            .locator('[data-test-id="player-controls-up-next-close"]')
+            .tap();
+        await expect(button).toHaveCount(0);
+        await video.evaluate((el) => (el as HTMLVideoElement).pause());
+        const screen = playerView.locator(
+            '[data-test-id="player-pause-screen"]'
+        );
+        await expect(screen).toBeVisible({ timeout: 6_000 });
+
+        // [the phone lying down, the lines of the title, the episode and the
+        // summary]; the second one is small enough for the compact dock.
+        for (const [width, height, lines] of [
+            [915, 412, [2, 1, 4]],
+            [667, 375, [2, 1, 3]],
+        ] as const) {
+            await page.setViewportSize({ width, height });
+            await expect
+                .poll(() =>
+                    screen.evaluate((el) =>
+                        ['title', 'line', 'overview'].map((name) => {
+                            const part = el.querySelector(
+                                `.player-pause-screen__${name}`
+                            ) as HTMLElement;
+                            const style = getComputedStyle(part);
+                            const text =
+                                part.getBoundingClientRect().height -
+                                parseFloat(style.paddingBottom);
+                            const count = text / parseFloat(style.lineHeight);
+                            return Math.round(count * 100) / 100;
+                        })
+                    )
+                )
+                .toEqual(lines);
+            const room = await page.evaluate(async () => {
+                const box = (selector: string) =>
+                    (
+                        document.querySelector(selector) as HTMLElement
+                    ).getBoundingClientRect();
+                await Promise.all(
+                    document
+                        .querySelector('.player-pause-screen')
+                        ?.getAnimations({ subtree: true })
+                        .map(({ finished }) => finished) ?? []
+                );
+                const text = box('.player-pause-screen__text');
+                return {
+                    underTheTitle:
+                        text.top - box('.player-shell__phone-top').bottom,
+                    aboveTheBar:
+                        box('.player-controls__timeline-bar').top - text.bottom,
+                };
+            });
+            expect(room.underTheTitle).toBeGreaterThanOrEqual(0);
+            expect(room.aboveTheBar).toBeGreaterThanOrEqual(0);
+            await page.screenshot({
+                path: testInfo.outputPath(`pause-phone-${width}.png`),
+            });
+        }
     });
 });

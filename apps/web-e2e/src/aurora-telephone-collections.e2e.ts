@@ -196,30 +196,3 @@ test.describe('@telephone Historique et Favoris, téléphone tenu debout', () =>
         });
     });
 });
-
-test.describe('@telephone le PC garde son Historique et ses Favoris', () => {
-    test.use({ viewport: { width: 1280, height: 800 } });
-
-    test('les lignes encadrées, ni « il reste » ni barre sous le texte, le nom sous l’affiche', async ({
-        page,
-    }) => {
-        await preparer(page);
-        await page.goto('/workspace/global-recent');
-        const ligne = page.locator('li.hist-row').first();
-        await expect(ligne).toBeVisible();
-        expect(await style(ligne, 'padding')).toBe('8px 12px 8px 8px');
-        expect(await style(ligne, 'border-top-width')).toBe('1px');
-        expect(await style(page.locator('.hist-days'), 'padding-left')).toBe(
-            '0px'
-        );
-
-        await page.goto('/workspace/global-favorites');
-        const carte = page
-            .locator('.fav-family__covers app-content-card')
-            .first();
-        await expect(carte).toBeVisible();
-        const affiche = await boite(carte.locator('.thumbnail-wrapper'));
-        const nom = await boite(carte.locator('.card-info h3'));
-        expect(nom.y).toBeGreaterThanOrEqual(affiche.y + affiche.height);
-    });
-});

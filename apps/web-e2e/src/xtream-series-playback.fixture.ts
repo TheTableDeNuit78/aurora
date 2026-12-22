@@ -8,6 +8,7 @@ import {
     interceptProviderTargetRegistration,
 } from './provider-target-route';
 import { openAddPlaylist } from './workspace-bar.helpers';
+import { keepXtreamAccount } from './kept-account.helpers';
 
 /**
  * Shared Xtream helpers for `xtream.e2e.ts` and `xtream-series-playback.e2e.ts`:
@@ -52,9 +53,7 @@ export async function interceptXtreamRequests(page: Page): Promise<void> {
     });
 }
 
-/**
- * Add an Xtream portal via the UI.
- */
+/** An Xtream account, opened on Movies; by its form only on a server's page. */
 export async function addXtreamPortal(
     page: Page,
     options: { name?: string; username?: string; password?: string } = {}
@@ -64,6 +63,8 @@ export async function addXtreamPortal(
         username = DEFAULT_USERNAME,
         password = DEFAULT_PASSWORD,
     } = options;
+    const account = { title: name, serverUrl: MOCK_SERVER, username, password };
+    if (await keepXtreamAccount(page, account)) return;
 
     await openAddPlaylist(page);
     const dialog = page.locator('mat-dialog-container');
@@ -158,7 +159,10 @@ async function routePlaybackClip(
  * get_series_info is rewritten to .mp4 — the extension the player gives to
  * the native source path.
  */
-export async function rewriteSeriesEpisodesToMp4(page: Page): Promise<void> {
+export async function rewriteSeriesEpisodesToMp4(
+    page: Page,
+    info: { name?: string; plot?: string } = {}
+): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const original = new URL(route.request().url());
         if (original.searchParams.get('action') !== 'get_series_info') {
@@ -174,6 +178,7 @@ export async function rewriteSeriesEpisodesToMp4(page: Page): Promise<void> {
         const response = await route.fetch({ url: mockUrl.toString() });
         const body = (await response.json()) as {
             payload: {
+                info?: Record<string, unknown>;
                 episodes?: Record<
                     string,
                     Array<{ container_extension: string }>
@@ -185,6 +190,8 @@ export async function rewriteSeriesEpisodesToMp4(page: Page): Promise<void> {
                 episode.container_extension = 'mp4';
             }
         }
+        // The caller's own texts of the series, in place of the mock's.
+        Object.assign(body.payload.info ?? {}, info);
         await route.fulfill({ response, json: body });
     });
 }

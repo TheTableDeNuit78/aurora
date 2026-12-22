@@ -1,0 +1,16 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.scss
+index cb00ed42a..c75a5f08c 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.scss
+@@ -65,6 +65,11 @@
+     gap: 14px;
+ }
+ 
++:host ::ng-deep .fav-family__covers .card-info {
++    position: absolute;
++    inset: 0 0 auto;
++}
++
+ .fav-family__covers {
+     display: grid;
+     grid-template-columns: repeat(

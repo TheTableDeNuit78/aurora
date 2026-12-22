@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+index de0a90f21..52eb4b9ee 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+@@ -3,7 +3,7 @@
+      the live page's buttons (the header, projected here), "More", Settings. -->
+ <aside
+     class="app-rail"
+-    [class.is-over-content]="overContent()"
++    [class.is-over-content]="overContent() && phone()"
+     [class.is-over-showcase]="overShowcase()"
+ >
+     <a

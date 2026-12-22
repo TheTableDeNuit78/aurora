@@ -677,12 +677,16 @@ jobs:
             - name: Install Chromium
               run: pnpm exec playwright install chromium
 
+            # Les e2e web sur l'app construite, comme la reçoit le téléphone ; ses variables passent à l'étape d'après.
+            - name: Bâtir l'app pour les e2e
+              run: node .github/scripts/aurora-app-construite.mjs
+
             - name: Run Web E2E Tests
               id: e2e
               env:
                   # en entier : la cible e2e tourne dans apps/web-e2e, un chemin relatif y écrirait, hors de l'artefact
                   PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/web-e2e/results.json
-              run: pnpm nx run web-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --project=chromium --shuffle=${{ github.run_number }} --reporter=list,github,json
+              run: pnpm nx run web-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --project=chromium --config=playwright.releve.config.ts --shuffle=${{ github.run_number }} --reporter=list,github,json
 
             # Pour le partage du prochain run ; un fichier de la tranche qui n'a pas joué rend ce job rouge.
             - name: Relever le temps de chaque fichier

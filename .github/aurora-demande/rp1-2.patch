@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index bf72ee8dd..7944de92a 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -42,7 +42,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+         align-items: center;
+         gap: 13px;
+         box-sizing: border-box;
+-        height: 78px;
++        height: 71px;
+         padding: 0 46px 0 24px;
+         border: 0;
+         border-radius: 14px;

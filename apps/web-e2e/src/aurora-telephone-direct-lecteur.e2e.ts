@@ -352,16 +352,26 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
     test.describe('le PC', () => {
         test.use({ viewport: PC });
 
-        test('rien ne change : la colonne des chaînes et le lecteur, sans ‹', async ({
+        test('rien ne change : la colonne des chaînes et le lecteur, sans ‹ ni cadenas', async ({
             page,
         }) => {
+            // La chaîne joue : tombée, sa carte ôterait aussi le cadenas.
+            await chainesQuiJouent(page);
             await leDirect(page);
             await jouer(page, 0);
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
             ).toBeVisible();
-            await expect(lecteur(page)).not.toHaveClass(/live-player-phone/);
+            await expect(lecteur(page)).not.toHaveClass(
+                /live-player-phone|player-shell--locked/
+            );
             await expect(retour(page)).toHaveCount(0);
+            await expect(
+                page.getByRole('button', { name: 'Verrouiller l’écran' })
+            ).toHaveCount(0);
+            await expect(
+                page.locator('[data-testid="live-player-lock-layer"]')
+            ).toHaveCount(0);
             await expect(mini(page)).toHaveCount(0);
             const b = await boite(lecteur(page));
             expect(b.width).toBeLessThan(PC.width);
