@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss b/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss
+index 2b3f332fd..3380fbbe0 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-pause-screen.component.scss
+@@ -194,7 +194,7 @@ $small-steps:
+ // Turned: above the time bar and the time it shows over a finger.
+ @include phone-above-dock.turned using ($place) {
+     padding-top: 64px;
+-    padding-bottom: $place;
++    padding-bottom: 0px;
+ }
+ 
+ // A tiny player leaves the screen out, as the old mini-player did.
