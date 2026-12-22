@@ -1,6 +1,5 @@
 import { inject, Injectable } from '@angular/core';
 import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
-import { DIALOG_CLOSES_AT_ONCE } from '../dialog-shell/dialog-size';
 import { TrailerDialogState } from './trailer-dialog-state';
 import {
     TrailerDialogComponent,
@@ -17,7 +16,6 @@ export class TrailerDialogService {
 
     open(data: TrailerDialogData): MatDialogRef<TrailerDialogComponent> {
         const ref = this.dialog.open(TrailerDialogComponent, {
-            ...DIALOG_CLOSES_AT_ONCE,
             data,
             width: 'min(880px, calc(100vw - 48px))',
             maxWidth: '880px',

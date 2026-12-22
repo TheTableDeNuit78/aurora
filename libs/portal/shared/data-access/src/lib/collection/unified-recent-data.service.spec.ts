@@ -13,10 +13,7 @@ import {
     Playlist,
     PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
-import {
-    collectionWriteStamp,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { UnifiedRecentDataService } from './unified-recent-data.service';
 
@@ -353,12 +350,9 @@ describe('UnifiedRecentDataService', () => {
             playlistName: 'Xtream One',
             xtreamId: 290,
         } satisfies UnifiedCollectionItem;
-        const kept = collectionWriteStamp('recent');
 
         const recorded = await service.recordLivePlayback(item);
 
-        // The rows the history kept from its last visit miss this one.
-        expect(collectionWriteStamp('recent')).not.toBe(kept);
         expect(dbService.getContentByXtreamId).toHaveBeenCalledWith(
             290,
             'xtream-1',

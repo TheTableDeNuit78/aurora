@@ -7,10 +7,7 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-    ClickedStars,
-    type PortalCatalogGridFavorites,
-} from '@iptvnator/portal/shared/util';
+import type { PortalCatalogGridFavorites } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
     XtreamStore,
@@ -58,9 +55,6 @@ export function injectXtreamGridFavorites(
     const destroyRef = inject(DestroyRef);
     const read = signal<FavoriteIdsRead | null>(null);
     const revision = signal(0);
-    const clicked = new ClickedStars();
-    const starPrefix = (playlistId: string, kind: XtreamGridFavoriteType) =>
-        `${playlistId}:${kind}:`;
 
     // Its own toggle is already marked: hearing it would read every
     // favourite again for nothing (the event is dispatched synchronously).
@@ -141,10 +135,7 @@ export function injectXtreamGridFavorites(
         return current &&
             current.playlistId === accountId() &&
             current.type === type()
-            ? clicked.over(
-                  current.ids,
-                  starPrefix(current.playlistId, current.type)
-              )
+            ? current.ids
             : null;
     });
 
@@ -162,43 +153,26 @@ export function injectXtreamGridFavorites(
             ) {
                 return;
             }
-            const id = String(xtreamId);
-            // No star is drawn before the favourites are read: none to turn.
-            const shown = ids();
-            const starred = shown ? !shown.has(id) : undefined;
-            const over =
-                starred === undefined
-                    ? () => undefined
-                    : clicked.click(starPrefix(playlistId, kind) + id, starred);
-            void store
-                .toggleFavorite(
-                    xtreamId,
-                    playlistId,
-                    kind,
-                    undefined,
-                    undefined,
-                    starred
-                )
-                .then(
-                    (isFavorite) => {
-                        if (!mark(playlistId, kind, id, isFavorite)) return;
-                        marks.notify({
-                            playlistId,
-                            key: `${kind}:${xtreamId}`,
-                            isFavorite,
-                        });
-                        telling = true;
-                        try {
-                            window.dispatchEvent(
-                                new Event('iptvnator-favorites-changed')
-                            );
-                        } finally {
-                            telling = false;
-                        }
-                    },
-                    () => undefined
-                )
-                .finally(over);
+            void store.toggleFavorite(xtreamId, playlistId, kind).then(
+                (isFavorite) => {
+                    if (!mark(playlistId, kind, String(xtreamId), isFavorite))
+                        return;
+                    marks.notify({
+                        playlistId,
+                        key: `${kind}:${xtreamId}`,
+                        isFavorite,
+                    });
+                    telling = true;
+                    try {
+                        window.dispatchEvent(
+                            new Event('iptvnator-favorites-changed')
+                        );
+                    } finally {
+                        telling = false;
+                    }
+                },
+                () => undefined
+            );
         },
     };
 }

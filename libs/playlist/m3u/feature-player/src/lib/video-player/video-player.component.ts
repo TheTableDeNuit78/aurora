@@ -77,7 +77,6 @@ import {
     take,
 } from 'rxjs';
 import {
-    CATALOG_LIST_SEARCH,
     getAdjacentChannelItem,
     getChannelItemByNumber,
     isTypingInInput,
@@ -616,12 +615,13 @@ export class VideoPlayerComponent
             this.channelsLoading() ||
             (this.activeView() === 'groups' && !this.groupTold())
     );
-    private readonly listSearch = inject(CATALOG_LIST_SEARCH);
-    /**
-     * The bar's search, which filters the tiles as it does the list: each
-     * letter as it is typed, the address has it 0.3 s after the last one.
-     */
-    readonly barSearch = computed(() => this.listSearch?.query().trim() ?? '');
+    /** The bar's search, which filters the tiles as it does the list. */
+    readonly barSearch = toSignal(
+        this.activatedRoute.queryParams.pipe(
+            map((params): string => params['q'] ?? '')
+        ),
+        { initialValue: '' }
+    );
 
     playTile(channel: Channel): void {
         this.store.dispatch(createM3uChannelPlaybackRequest(channel));

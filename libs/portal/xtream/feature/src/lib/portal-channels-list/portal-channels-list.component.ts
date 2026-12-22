@@ -42,7 +42,6 @@ import {
     EpgMappingDialogComponent,
 } from '@iptvnator/ui/components';
 import {
-    ClickedStars,
     createLogger,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
@@ -200,7 +199,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     });
 
     favorites = new Map<string, boolean>();
-    private readonly clickedStars = new ClickedStars();
     epgPrograms = new Map<number, EpgProgram>();
     currentProgramsProgress = new Map<number, number>();
 
@@ -716,18 +714,9 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
 
         const favoriteKey = this.favoriteKeyFor(item);
         const contentType = this.getContentTypeForItem(item);
-        const starred = !this.isFavoriteShown(item);
-        const over = this.clickedStars.click(favoriteKey, starred);
 
-        void this.xtreamStore
-            .toggleFavorite(
-                item.xtream_id,
-                playlistId,
-                contentType,
-                undefined,
-                undefined,
-                starred
-            )
+        this.xtreamStore
+            .toggleFavorite(item.xtream_id, playlistId, contentType)
             .then((result: boolean) => {
                 if (result) {
                     this.favorites.set(favoriteKey, true);
@@ -740,15 +729,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
                     key: favoriteKey,
                     isFavorite: result,
                 });
-            })
-            .finally(over)
-            // Said by the store already.
-            .catch(() => undefined);
-    }
-
-    protected isFavoriteShown(item: XtreamChannelListItem): boolean {
-        const key = this.favoriteKeyFor(item);
-        return this.clickedStars.shown(key) ?? this.favorites.get(key) ?? false;
+            });
     }
 
     favoriteKeyFor(item: XtreamChannelListItem): string {

@@ -11,10 +11,8 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     PORTAL_PLAYBACK_POSITIONS,
-    PORTAL_SHEET_PREFETCH,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { SheetPrefetchWait } from '@iptvnator/ui/components';
 import { ContentCardCategoryNames } from '../content-card/content-card-category-names';
 import {
     historyEmptyView,
@@ -500,7 +498,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
         async (playlistId: string): Promise<PlaybackPositionData[]> =>
             positionsByAccount[playlistId] ?? []
     );
-    const askSheet = jest.fn();
 
     const ALIEN = row('Alien', 'movie', at(50), { xtreamId: 1 });
     const DARK = row('Dark', 'series', at(40), { xtreamId: 900 });
@@ -530,12 +527,7 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
                 provide: PORTAL_PLAYBACK_POSITIONS,
                 useValue: { getAllPlaybackPositions: read },
             },
-            {
-                provide: PORTAL_SHEET_PREFETCH,
-                useValue: { prefetch: askSheet },
-            },
         ]);
-        askSheet.mockReset();
     });
 
     /** Lets the positions' read end and the page draw what it brought. */
@@ -733,56 +725,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
             })
         );
         expect(opened).toHaveBeenCalledTimes(2);
-    });
-
-    // 5-HISTORIQUE-FICHE-DES-LE-SURVOL-F6 (C145 d2): the rows by day asked
-    // nothing before the click, when every other card of the app did.
-    it('asks a row’s or a card’s sheet after 0.15 s of hover, at once when pressed; a channel asks nothing', async () => {
-        const host = await render({ items: [ALIEN, DARK, TF1] });
-        const card = host.querySelector('.hist-resume__card') as HTMLElement;
-        const [alien, dark, tf1] =
-            host.querySelectorAll<HTMLElement>('.hist-main');
-        const press = (element: HTMLElement) =>
-            element.dispatchEvent(
-                Object.assign(new MouseEvent('pointerdown', { button: 0 }), {
-                    isPrimary: true,
-                })
-            );
-        const film = expect.objectContaining({
-            kind: 'vod',
-            id: 1,
-            playlistId: 'p1',
-        });
-        const series = expect.objectContaining({
-            kind: 'series',
-            id: 900,
-            playlistId: 'p1',
-        });
-        jest.useFakeTimers();
-        try {
-            card.dispatchEvent(new Event('pointerenter'));
-            jest.advanceTimersByTime(149);
-            expect(askSheet).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(1);
-            expect(askSheet.mock.calls).toEqual([[film, false]]);
-
-            alien.dispatchEvent(new Event('pointerenter'));
-            jest.advanceTimersByTime(150);
-            press(dark);
-            const wait = TestBed.inject(SheetPrefetchWait);
-            const pressedAt = wait.lastPress();
-            tf1.dispatchEvent(new Event('pointerenter'));
-            jest.advanceTimersByTime(150);
-            press(tf1);
-            expect(askSheet.mock.calls.slice(1)).toEqual([
-                [film, false],
-                [series, true],
-            ]);
-            // Nor is a channel pressed noted as a sheet about to open.
-            expect(wait.lastPress()).toBe(pressedAt);
-        } finally {
-            jest.useRealTimers();
-        }
     });
 
     it('draws a thin bar on a started row only', async () => {

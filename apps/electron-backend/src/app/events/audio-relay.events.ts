@@ -32,8 +32,6 @@ export const audioRelay = new AudioRelayServer({
     filmSubtitles: true,
     // 3R-SAUT-BLOQUE-RELAIS-F4: a provider that refuses is told at once.
     reach: (url) => reachSource(url),
-    // 5-LECTEUR-GESTES-F5: a jump inside what is converted restarts nothing.
-    keepConverted: true,
 });
 
 function text(value: unknown): string | null {
