@@ -3,6 +3,7 @@ import {
     AUDIO_RELAY_MAX_CUES_PER_TRACK,
     AudioRelaySessionSubtitles,
     AudioRelaySubtitleStore,
+    listedSubtitles,
     parseAudioRelaySubtitleTracks,
     readSubtitlePipe,
     WebVttCueReader,
@@ -60,12 +61,33 @@ describe('parseAudioRelaySubtitleTracks', () => {
         ).toEqual([{ index: 0, language: 'fre', title: '' }]);
     });
 
-    it('none for a film without subtitles, and every text codec of the list', () => {
-        expect(
-            parseAudioRelaySubtitleTracks(
-                "Input #0, matroska,webm, from 'film.mkv':\n  Stream #0:0: Video: h264\n  Stream #0:1(fre): Audio: ac3"
-            )
-        ).toEqual([]);
+    it('none for a film without subtitles, every text codec of the list, and picture ones told only without a text one', () => {
+        const without =
+            "Input #0, matroska,webm, from 'film.mkv':\n  Stream #0:0: Video: h264\n  Stream #0:1(fre): Audio: ac3";
+        expect(parseAudioRelaySubtitleTracks(without)).toEqual([]);
+        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: each picture codec by
+        // name; one nobody here knows is never called a picture.
+        const listedWith = (codec: string) =>
+            listedSubtitles(
+                `${without}\n  Stream #0:2(fre): Subtitle: ${codec}`
+            );
+        for (const codec of [
+            'hdmv_pgs_subtitle (pgssub), 1920x1080',
+            'dvd_subtitle (dvdsub), 720x576',
+            'dvb_subtitle ([6][0][0][0] / 0x0006)',
+            'xsub',
+        ]) {
+            expect(listedWith(codec)).toStrictEqual({
+                subtitles: [],
+                pictureSubtitlesOnly: true,
+            });
+        }
+        expect(listedWith('dvb_teletext')).toStrictEqual({ subtitles: [] });
+        expect(listedSubtitles(without)).toStrictEqual({ subtitles: [] });
+        expect(listedSubtitles('Connection refused')).toStrictEqual({
+            subtitles: [],
+        });
+        expect(Object.keys(listedSubtitles(PROBE))).toEqual(['subtitles']);
         const codecs = [
             'subrip',
             'srt',
@@ -400,6 +422,23 @@ describe('AudioRelaySessionSubtitles', () => {
         const unknown = new AudioRelaySessionSubtitles(undefined);
         await unknown.listOnce(() => Promise.resolve({}));
         expect(unknown.tracks).toEqual([]);
+        expect(unknown.store.read(0)).toStrictEqual({
+            tracks: [],
+            cues: [],
+            next: 0,
+        });
+
+        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: the player is told.
+        const pictures = new AudioRelaySessionSubtitles(null);
+        await pictures.listOnce(() =>
+            Promise.resolve({ subtitles: [], pictureSubtitlesOnly: true })
+        );
+        expect(pictures.store.read(0)).toStrictEqual({
+            tracks: [],
+            cues: [],
+            next: 0,
+            pictureSubtitlesOnly: true,
+        });
 
         const broken = new AudioRelaySessionSubtitles(null);
         await broken.listOnce(() => Promise.reject(new Error('spawn EACCES')));

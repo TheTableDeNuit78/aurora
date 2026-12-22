@@ -22,12 +22,13 @@
             (click)="backRequested.emit()"
             (keydown.escape)="onBackEscape($event)"
             [matTooltip]="
-                back.escapeShortcut()
+                (back.escapeShortcut()
                     ? backLabel +
                       ' (' +
                       ('WORKSPACE.SHORTCUTS.KEY_NAMES.ESCAPE' | translate) +
                       ')'
                     : backLabel
+                ) | onTouch: backLabel
             "
             [attr.aria-label]="backLabel"
             [attr.aria-keyshortcuts]="back.escapeShortcut() ? 'Escape' : null"
@@ -112,7 +113,11 @@
             [class.search-field--screen]="phoneSearchScreen()"
             [class.is-open]="searchQuery().length > 0"
             for="workspace-shell-search-input"
-            [matTooltip]="'WORKSPACE.SHELL.BAR.SEARCH_TOOLTIP' | translate"
+            [matTooltip]="
+                'WORKSPACE.SHELL.BAR.SEARCH_TOOLTIP'
+                    | translate
+                    | onTouch: ('WORKSPACE.SHELL.SEARCH_LABEL' | translate)
+            "
             [matTooltipPosition]="'below'"
         >
             <span class="search-box">
@@ -156,7 +161,9 @@
                         !sidebarToggle.expanded
                     "
                     (click)="onHeaderSidebarToggleRequested()"
-                    [matTooltip]="sidebarToggle.tooltip"
+                    [matTooltip]="
+                        sidebarToggle.tooltip | onTouch: sidebarToggle.ariaLabel
+                    "
                     [attr.aria-label]="sidebarToggle.ariaLabel"
                     [attr.aria-pressed]="sidebarToggle.expanded"
                 >
