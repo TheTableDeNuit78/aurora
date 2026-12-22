@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts
+@@ -153,7 +153,7 @@ export function withPlaybackPositions() {
+                     const key = `vod_${filmId}`;
+                     const shown = store.playbackPositions();
+                     if (
+-                        store.positionsPlaylistId() !== playlistId ||
++                        !playlistId ||
+                         (shown.get(key) ?? null) === row
+                     )
+                         return;

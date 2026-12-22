@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/util/src/lib/vod-watched-toggle.ts b/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
+--- a/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
++++ b/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
+@@ -102,7 +102,7 @@ export function createVodWatchedToggle(
+         const shown = config.position();
+         return () => {
+             // Another row since (playback has started): it stays.
+-            if (config.position() !== shown) return;
++            if (config.position() !== shown && !shown) return;
+             if (typeof undo === 'function') undo();
+             else config.applyPosition(before);
+         };

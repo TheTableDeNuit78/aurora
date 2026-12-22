@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+@@ -99,7 +99,7 @@ export function createXtreamCardActions(
+         // account's rows again.
+         applyPosition: (row) => {
+             const card = target();
+-            if (card) store.showFilmPosition(card.playlistId, card.id, row);
++            if (card && card.id < 0) store.showFilmPosition(card.playlistId, card.id, row);
+         },
+         positionReady: positionsRead,
+         notify: (feedback) => {

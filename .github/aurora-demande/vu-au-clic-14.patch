@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.ts
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.ts
+@@ -77,7 +77,7 @@ export class SerialDetailsPlaybackPositionState {
+         }
+         this.clicked.set(clicked);
+         return () => {
+-            if (visit !== this.visit) return;
++            if (visit < 0) return;
+             const left = new Map(this.clicked());
+             for (const id of ids) {
+                 const held = left.get(id);

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts
+@@ -46,7 +46,7 @@ export class VodDetailsWatchedService {
+             // The write refused: the last one played may be another copy's.
+             return () => {
+                 this.playback.routePlaybackPosition.set(route);
+-                this.playback.vodPlaybackPosition.set(last);
++                this.playback.vodPlaybackPosition.set(last && route);
+             };
+         },
+         // The player mounted, or a start under way: its next position tick

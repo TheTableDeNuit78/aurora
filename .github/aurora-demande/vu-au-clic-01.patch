@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/util/src/lib/vod-watched-toggle.ts b/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
+--- a/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
++++ b/libs/portal/shared/util/src/lib/vod-watched-toggle.ts
+@@ -156,7 +156,7 @@ export function createVodWatchedToggle(
+             // Nothing was confirmed persisted — give the row back.
+             config.logger?.error('Watched toggle failed', error);
+             if (target.stillCurrent()) {
+-                takeBack?.();
++                if (!busy()) takeBack?.();
+                 config.notify('failed');
+             }
+             return false;

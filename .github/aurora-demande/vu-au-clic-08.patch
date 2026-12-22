@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts
+@@ -82,7 +82,7 @@ export class SerialDetailsWatchToggles {
+             this.deps.seriesXtreamId() === seriesXtreamId;
+         const { playbackPositions, state } = this.deps;
+         const next = request.nextPosition;
+-        const written = state.click([[request.contentXtreamId, next]]);
++        const written = state.click([[-request.contentXtreamId, next]]);
+ 
+         // The strict writes: the plain ones log a failure and resolve, and
+         // the row then said « vu » for a mark that was never saved.

@@ -5,7 +5,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
 import { BehaviorSubject, of } from 'rxjs';
 import {
@@ -225,7 +224,6 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                 set: {
                     imports: [
                         AsyncPipe,
-                        OnTouchPipe,
                         MockPipe(
                             TranslatePipe,
                             (value: string | null | undefined) => value ?? ''

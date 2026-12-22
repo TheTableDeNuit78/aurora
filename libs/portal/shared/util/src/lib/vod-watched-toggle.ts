@@ -30,8 +30,15 @@ export interface VodWatchedToggleConfig {
     >;
     /** The movie's row as the page shows it. */
     position: Signal<PlaybackPositionData | null>;
-    /** Replaces that row after a confirmed write. */
-    applyPosition: (position: PlaybackPositionData | null) => void;
+    /**
+     * Shows that row: at the click, then once it is written — a read that
+     * started before the write may have landed in between. What it gives
+     * back, if anything, takes the click off when the write is refused;
+     * else the row from before is shown again.
+     */
+    applyPosition: (
+        position: PlaybackPositionData | null
+    ) => void | (() => void);
     /**
      * Playback whose next position tick would overwrite a just-written row
      * (inline player mounted, external session live or launching). While it
@@ -69,8 +76,10 @@ export interface VodWatchedToggle {
  * working unchanged); unmarking deletes the row, which also forgets the
  * resume point — the same trade the episode toggle makes.
  *
- * Both writes go through the strict, rejecting persistence boundary: the
- * row on screen changes only after the write is confirmed, never before.
+ * Both writes go through the strict, rejecting persistence boundary. The
+ * row on screen changes at the click (5-VU-AU-CLIC-F4: the database may be
+ * busy for seconds) and comes back when the write is refused; « marked » is
+ * said only once it is confirmed.
  */
 export function createVodWatchedToggle(
     config: VodWatchedToggleConfig
@@ -86,22 +95,37 @@ export function createVodWatchedToggle(
             (config.positionReady?.() ?? true)
     );
 
+    /** Shows the row at once; what it gives back takes it off again. */
+    function show(next: PlaybackPositionData | null): () => void {
+        const before = config.position();
+        const undo = config.applyPosition(next);
+        const shown = config.position();
+        return () => {
+            // Another row since (playback has started): it stays.
+            if (config.position() !== shown) return;
+            if (typeof undo === 'function') undo();
+            else config.applyPosition(before);
+        };
+    }
+
     async function toggle(target: VodWatchedToggleTarget): Promise<boolean> {
         if (!enabled() || !target.playlistId) {
             return false;
         }
 
         const markWatched = !isWatched();
+        const next = markWatched
+            ? buildWatchedVodPosition({
+                  playlistId: target.playlistId,
+                  contentXtreamId: target.contentXtreamId,
+                  durationSeconds: target.durationSeconds,
+                  currentPosition: config.position(),
+              })
+            : null;
         busy.set(true);
+        const takeBack = target.stillCurrent() ? show(next) : null;
         try {
-            let next: PlaybackPositionData | null = null;
-            if (markWatched) {
-                next = buildWatchedVodPosition({
-                    playlistId: target.playlistId,
-                    contentXtreamId: target.contentXtreamId,
-                    durationSeconds: target.durationSeconds,
-                    currentPosition: config.position(),
-                });
+            if (next) {
                 await config.playbackPositions.savePlaybackPositionOrThrow(
                     target.playlistId,
                     next
@@ -129,9 +153,10 @@ export function createVodWatchedToggle(
             config.notify(markWatched ? 'marked' : 'unmarked');
             return true;
         } catch (error) {
-            // Nothing was confirmed persisted — keep the rendered state.
+            // Nothing was confirmed persisted — give the row back.
             config.logger?.error('Watched toggle failed', error);
             if (target.stillCurrent()) {
+                takeBack?.();
                 config.notify('failed');
             }
             return false;

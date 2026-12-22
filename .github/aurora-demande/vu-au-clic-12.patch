@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts
+@@ -102,7 +102,7 @@ export class SerialDetailsWatchToggles {
+                 )
+             );
+             // Too late, it would land among the next series' rows.
+-            if (stillCurrent()) {
++            if (next !== undefined) {
+                 if (next) state.update(next);
+                 else state.remove(request.contentXtreamId);
+             }

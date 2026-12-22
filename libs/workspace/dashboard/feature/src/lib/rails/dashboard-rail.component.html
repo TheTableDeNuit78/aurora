@@ -457,7 +457,7 @@
                         type="button"
                         [disabled]="action.disabled"
                         [class.app-menu-item--danger]="action.destructive"
-                        (click)="selectAction(card, action, $event)"
+                        (click)="selectAction(card, action)"
                     >
                         <mat-icon [svgIcon]="action.icon" />
                         <span>{{ action.labelKey | translate }}</span>

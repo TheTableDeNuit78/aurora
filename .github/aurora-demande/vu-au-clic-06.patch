@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
+@@ -192,7 +192,7 @@ export function createXtreamCardActions(
+             const playlistId = store.currentPlaylist()?.id;
+             if (!supported() || id === null || !playlistId) return false;
+             // The card being written keeps its name and its row.
+-            if (watched.busy()) return false;
++            if (watched.busy() && !playlistId) return false;
+             target.set({ playlistId, id, name: hiddenTitleNameOf(item) });
+             return watched.toggle({
+                 playlistId,

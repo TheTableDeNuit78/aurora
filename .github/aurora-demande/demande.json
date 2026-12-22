@@ -1,157 +1,237 @@
 {
- "source": "c371d15eea10fdce3f640a5447dd966bb4b150a9",
+ "source": "b3fe11409ca46a17e6b2a89f49552acdf0fd4e44",
  "lots": [
-  "f8",
-  "copier.json",
-  "telechargements.json",
-  "reessayer.json"
+  "f4",
+  "petits.json"
  ],
- "base": "571bff7c27781e12e235769372863c5731eb4bba",
- "copie": "f8",
+ "base": "6a642a32e3314d1e5355d2192e57b86dbdc28370",
+ "copie": "f4",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/services/src/lib/downloads.service.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-return.spec.ts",
+   "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts",
+   "libs/portal/stalker/data-access/src/lib/stalker-collection-metadata.service.spec.ts",
+   "libs/portal/stalker/data-access/src/lib/stores/utils/stalker-content-mappers.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-catalog-facade.service.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-catalog-positions.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-collection-detail.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-inline-detail/stalker-inline-detail.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-vod-watched-toggle.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/shared/interfaces/src/lib/stalker-cmd-encoding.util.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "copier-1",
+    "id": "vu-au-clic-00",
     "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+     "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts"
     ],
-    "tombe": "its link is copied, and said so, within the click",
-    "dit": "le lecteur n’annonce la copie qu’après une attente"
+    "tombe": "marks an unwatched movie at the click, and says so once its full-progress row is written",
+    "dit": ""
    },
    {
-    "id": "copier-2",
+    "id": "vu-au-clic-01",
     "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+     "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts"
     ],
-    "tombe": "its link is copied, and said so, within the click",
-    "dit": "le lecteur copie autre chose que l’adresse jouée"
+    "tombe": "gives the row back and reports when the write is refused",
+    "dit": ""
    },
    {
-    "id": "copier-3",
+    "id": "vu-au-clic-02",
     "specs": [
-     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
+     "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts"
     ],
-    "tombe": "always renders Copy URL, whose click is answered too",
-    "dit": "la carte ne dit rien de l’adresse copiée"
+    "tombe": "marks an unwatched movie at the click, and says so once its full-progress row is written",
+    "dit": ""
    },
    {
-    "id": "copier-4",
+    "id": "vu-au-clic-03",
     "specs": [
-     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
+     "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts"
     ],
-    "tombe": "always renders Copy URL, whose click is answered too",
-    "dit": "la carte dit « diagnostic copié » pour l’adresse"
+    "tombe": "gives the row back and reports when the write is refused",
+    "dit": ""
    },
    {
-    "id": "telechargements-1",
+    "id": "vu-au-clic-04",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts"
     ],
-    "tombe": "waits for the first read of the accounts, not for a later one",
-    "dit": "la page attend de nouveau la fin de chaque relecture des comptes"
+    "tombe": "marks at the click, then reports a refused write and gives both rows back",
+    "dit": ""
    },
    {
-    "id": "telechargements-2",
+    "id": "vu-au-clic-05",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts"
     ],
-    "tombe": "waits for the first read of the accounts, not for a later one",
-    "dit": "des comptes pas encore lus passent pour lus"
+    "tombe": "marks a film watched at the click as its page does",
+    "dit": ""
    },
    {
-    "id": "telechargements-3",
+    "id": "vu-au-clic-06",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts"
     ],
-    "tombe": "opens after a failed read of the accounts",
-    "dit": "une lecture ratée laisse la page en attente"
+    "tombe": "marks a film watched at the click as its page does",
+    "dit": ""
    },
    {
-    "id": "telechargements-4",
+    "id": "vu-au-clic-07",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts"
     ],
-    "tombe": "opens after a failed read of the accounts",
-    "dit": "une lecture ratée se dit « aucun compte »"
+    "tombe": "shows a film's row at the click on its card",
+    "dit": ""
    },
    {
-    "id": "telechargements-5",
+    "id": "vu-au-clic-08",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts"
     ],
-    "tombe": "keeps saying the list is empty while it reads it again",
-    "dit": "une liste vide clignote de nouveau"
+    "tombe": "says « marked as watched » once the position is saved",
+    "dit": ""
    },
    {
-    "id": "telechargements-6",
+    "id": "vu-au-clic-09",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts"
     ],
-    "tombe": "keeps saying the list is empty while it reads it again",
-    "dit": "une liste ratée se dit vide"
+    "tombe": "gives the row back and says it failed when the",
+    "dit": ""
    },
    {
-    "id": "telechargements-7",
+    "id": "vu-au-clic-10",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts"
     ],
-    "tombe": "shows its rows at once with the accounts the app holds",
-    "dit": "la page redemande les comptes à la base"
+    "tombe": "writes the clicks one at a time, a season after its episodes",
+    "dit": ""
    },
    {
-    "id": "telechargements-8",
+    "id": "vu-au-clic-11",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts"
     ],
-    "tombe": "and changes it within the click",
-    "dit": "la page attend avant de demander le dossier"
+    "tombe": "writes the clicks one at a time, a season after its episodes",
+    "dit": ""
    },
    {
-    "id": "telechargements-9",
+    "id": "vu-au-clic-12",
     "specs": [
-     "libs/services/src/lib/downloads.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts"
     ],
-    "tombe": "stores a selected download folder returned by the main process",
-    "dit": "le service attend avant d’ouvrir la fenêtre du dossier"
+    "tombe": "says nothing once another series is on screen",
+    "dit": ""
    },
    {
-    "id": "reessayer-1",
+    "id": "vu-au-clic-13",
     "specs": [
-     "apps/web/src/app/settings/settings.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts"
     ],
-    "tombe": "asked again within the click",
-    "dit": "« Réessayer » attend avant de redemander les comptes"
+    "tombe": "holds the rows clicked over any read until their last click is over",
+    "dit": ""
    },
    {
-    "id": "reessayer-2",
+    "id": "vu-au-clic-14",
     "specs": [
-     "apps/web/src/app/settings/settings.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts"
     ],
-    "tombe": "asked again within the click",
-    "dit": "« Réessayer » ne redemande rien"
+    "tombe": "holds the rows clicked over any read until their last click is over",
+    "dit": ""
+   },
+   {
+    "id": "vu-au-clic-15",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts"
+    ],
+    "tombe": "marks a season through one batch save with season feedback",
+    "dit": ""
+   },
+   {
+    "id": "vu-au-clic-16",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts"
+    ],
+    "tombe": "reports a series failure with the series key and gives the rows back",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb.operations.ts",
-   "apps/web/src/app/settings/settings.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
-   "libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts",
-   "libs/services/src/lib/downloads.service.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+   "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts",
+   "libs/portal/shared/util/src/lib/vod-watched-toggle.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-vod-watched-toggle.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-card-actions.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
   ]
  }
 }

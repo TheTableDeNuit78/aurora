@@ -5,11 +5,11 @@ import {
     effect,
     untracked,
 } from '@angular/core';
+import { resolveAutoSelectedSeason } from '@iptvnator/portal/shared/util';
 import {
     PlaybackPositionData,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
-import { resolveAutoSelectedSeason } from './season-auto-select.util';
 
 export interface SeasonAutoSelectSources {
     /**
@@ -90,7 +90,7 @@ export function createSeasonAutoSelectState(
     let hasLocalWatchedMutation = false;
     let lastEmittedSeason: string | undefined;
 
-    /** Auto-select rules live in season-auto-select.util.ts. */
+    /** Auto-select rules live in portal/shared/util (season-auto-select.util.ts). */
     const resolveAutoSeason = (): string | undefined =>
         resolveAutoSelectedSeason({
             keys: sources.sortedSeasonKeys(),
