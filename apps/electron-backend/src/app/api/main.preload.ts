@@ -22,7 +22,10 @@ import type {
     XtreamBackupFavoriteItem,
     XtreamCatalogStateCondition,
 } from '@iptvnator/shared/interfaces';
-import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
+import type {
+    PlaybackCut,
+    SourceProbeContext,
+} from '@iptvnator/shared/interfaces';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import {
     APP_MENU_OPEN,
@@ -121,6 +124,7 @@ const WAITED_ARRIVAL_NOTICE_SHOW = 'WAITED_ARRIVAL:NOTICE_SHOW';
 const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
 const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
 const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
+const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 
 const dbSaveContentProgressListeners = new Set<
     (
@@ -534,6 +538,8 @@ const electronApi: ElectronBridgeApi = {
     },
     setPlaybackKeepAwake: (active: boolean) =>
         ipcRenderer.invoke(PLAYBACK_SET_KEEP_AWAKE, active === true),
+    notePlaybackCut: (cut: PlaybackCut) =>
+        ipcRenderer.invoke(PLAYBACK_NOTE_CUT, cut),
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -837,13 +843,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
-    dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
-        ipcRenderer.invoke(
-            'DB_GET_CONTENT',
-            playlistId,
-            type,
-            ...(form === undefined ? [] : [form])
-        ),
+    dbGetContent: (playlistId: string, type: string) =>
+        ipcRenderer.invoke('DB_GET_CONTENT', playlistId, type),
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],
