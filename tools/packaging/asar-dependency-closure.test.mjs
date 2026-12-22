@@ -10,6 +10,7 @@ import {
     collectAsarPackageDirs,
     findMissingPackagedDependencies,
     inspectPackagedDependencyClosure,
+    inspectRequiredPackages,
     listAsarPackageEntries,
     resolvePackagedDependency,
 } from './asar-dependency-closure.mjs';
@@ -490,6 +491,47 @@ test('inspectPackagedDependencyClosure handles Windows-separator asar IO', () =>
     assert.deepEqual(missing, [
         { dependency: 'ms', requiredBy: '/node_modules/debug' },
     ]);
+});
+
+test('inspectRequiredPackages names what a shipped bundle loads and the archive misses', () => {
+    const files = {
+        'electron-backend/main.app.js':
+            'e.exports=require("axios")},9:e=>{e.exports=require("@noble/hashes/sha2.js")},require("node:fs"),require("fs/promises"),require("electron"),require("./deferred-events.js")',
+        'hosted-backend/main.cjs': "var s = require('better-sqlite3');",
+    };
+    const entries = [
+        ...Object.keys(files),
+        'electron-backend/main.app.js.LICENSE.txt',
+        'web/main-AbCd.js',
+        'node_modules/axios/package.json',
+        'node_modules/@noble/hashes/package.json',
+    ];
+    // @electron/asar speaks the host's separator, on Windows too.
+    for (const pathSep of ['/', '\\']) {
+        const host = (file) => file.replaceAll('/', pathSep);
+        assert.deepEqual(
+            inspectRequiredPackages('app.asar', {
+                listPackage: () => entries.map((file) => host(`/${file}`)),
+                extractFile: (_asarPath, file) => {
+                    const found = Object.keys(files).find(
+                        (name) => host(name) === file
+                    );
+                    assert.ok(found, file);
+                    return Buffer.from(files[found]);
+                },
+                pathSep,
+            }),
+            {
+                missing: [
+                    {
+                        dependency: 'better-sqlite3',
+                        requiredBy: '/hosted-backend/main.cjs',
+                    },
+                ],
+                bundleCount: 2,
+            }
+        );
+    }
 });
 
 test('inspectPackagedDependencyClosure surfaces manifest read failures instead of swallowing them', () => {

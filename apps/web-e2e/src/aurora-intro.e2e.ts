@@ -162,45 +162,44 @@ test('@intro elle paraît avant l’app, part de zéro, s’en va seule et rend 
 
 // Choix C60 (Hugo, 18 nov. 2026 à 12:55 : « pour aucune touche, coupe l'intro ou quoi » ; 12:57 : « Oui pour les
 // clic ») : avant, un clic ou une touche la passait en fondu ; elle joue maintenant ses 2,6 s quoi qu'on fasse.
-for (const [geste, faire] of [
-    ['un clic', (page: Page) => page.mouse.click(640, 360)],
-    ['Échap', (page: Page) => page.keyboard.press('Escape')],
-    [
-        'Entrée et Espace',
-        async (page: Page) => {
-            await page.keyboard.press('Enter');
-            await page.keyboard.press('Space');
-        },
-    ],
-] as const) {
-    test(`@intro ${geste} ne la coupe pas : elle joue jusqu’au bout`, async ({
-        page,
-    }) => {
-        await page.addInitScript(temoin, 'on');
-        await page.goto('/');
-        await expect
-            .poll(async () => (await lire(page)).departA)
-            .not.toBeNull();
-        await faire(page);
-        // Toujours là, l'app encore dans l'écran du logo (ses frères gardent leur croissance).
-        await expect(page.locator(INTRO)).toHaveCount(1);
-        expect(await restes(page)).not.toEqual([]);
-        await expect
-            .poll(async () => (await lire(page)).partieA, { timeout: 10000 })
-            .not.toBeNull();
-        const t = await lire(page);
-        // Jouée jusqu'au bout : 1,8 s puis 0,78 s depuis son départ (coupée, elle partait 0,4 s après le geste).
-        expect(Number(t.partieA) - Number(t.departA)).toBeGreaterThanOrEqual(
-            2400
-        );
-        expect(await restes(page)).toEqual([]);
-        // Le geste n'appuie sur rien dans l'app.
-        await expect(
-            page.getByRole('radiogroup', { name: 'Connection method' })
-        ).toHaveCount(0);
-        await expect(roue(page)).toBeVisible({ timeout: 20000 });
-    });
-}
+test('@intro ni un clic, ni Échap, ni Entrée, ni Espace ne la coupent : elle joue jusqu’au bout', async ({
+    page,
+}) => {
+    await page.addInitScript(temoin, 'on');
+    await page.goto('/');
+    await expect.poll(async () => (await lire(page)).departA).not.toBeNull();
+    for (const [geste, faire] of [
+        ['un clic', (page: Page) => page.mouse.click(640, 360)],
+        ['Échap', (page: Page) => page.keyboard.press('Escape')],
+        [
+            'Entrée et Espace',
+            async (page: Page) => {
+                await page.keyboard.press('Enter');
+                await page.keyboard.press('Space');
+            },
+        ],
+    ] as const) {
+        await test.step(geste, async () => {
+            await faire(page);
+            // Toujours là, l'app encore dans l'écran du logo (ses frères gardent leur croissance).
+            await expect(page.locator(INTRO)).toHaveCount(1);
+            // read once: juste après le geste, pendant que l’intro joue encore
+            expect(await restes(page)).not.toEqual([]);
+        });
+    }
+    await expect
+        .poll(async () => (await lire(page)).partieA, { timeout: 10000 })
+        .not.toBeNull();
+    const t = await lire(page);
+    // Jouée jusqu'au bout : 1,8 s puis 0,78 s depuis son départ (coupée, elle partait 0,4 s après le geste).
+    expect(Number(t.partieA) - Number(t.departA)).toBeGreaterThanOrEqual(2400);
+    expect(await restes(page)).toEqual([]);
+    // Le geste n'appuie sur rien dans l'app.
+    await expect(
+        page.getByRole('radiogroup', { name: 'Connection method' })
+    ).toHaveCount(0);
+    await expect(roue(page)).toBeVisible({ timeout: 20000 });
+});
 
 test('@intro jamais sous « moins d’animations », même forcée', async ({
     page,

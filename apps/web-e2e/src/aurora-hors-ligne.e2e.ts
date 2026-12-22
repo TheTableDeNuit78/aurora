@@ -48,17 +48,74 @@ async function capturer(page: Page): Promise<void> {
 }
 
 test.describe('@horsligne le bandeau « Pas de connexion Internet »', () => {
-    test('la connexion coupée : le bandeau sous la barre, la page dessous ; revenue : il part', async ({
+    test('le réseau revenu sur Films, Séries se charge seule ; la connexion coupée : le bandeau sous la barre, la page dessous ; revenue : il part', async ({
         page,
         context,
     }) => {
+        test.setTimeout(120_000);
         await page.setViewportSize({ width: 1600, height: 900 });
+        let coupe = true;
+        let refusees = 0;
+        let filmsDemandes = 0;
+        let seriesDemandees = 0;
+        await page.route('**/localhost:3000/xtream**', async (route) => {
+            const action = new URL(route.request().url()).searchParams.get(
+                'action'
+            );
+            if (action === 'get_vod_streams') filmsDemandes++;
+            if (action === 'get_series') seriesDemandees++;
+            if (coupe && action === 'get_series') {
+                refusees++;
+                await route.abort('internetdisconnected');
+                return;
+            }
+            await route.fallback();
+        });
+
         await addXtreamPortal(page, COMPTE);
         await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
         await page.reload();
         await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
         await expect(onglet(page, 'Films')).toBeVisible();
         const cartes = page.locator('app-grid-list mat-card');
+        await expect
+            .poll(() => refusees, { timeout: 30_000 })
+            .toBeGreaterThan(0);
+
+        /**
+         * 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1 (la 1, 14 déc. 2026) — le réseau revenu
+         * pendant qu'on regarde Films n'était entendu que de l'écran d'erreur de
+         * Séries : en y allant, l'erreur restait jusqu'à « Réessayer ». Et la reprise
+         * relançait tout le chargement (Films repassait au chargement, ses films
+         * redemandés). Maintenant : le réseau revenu sur Films, Séries se charge seule,
+         * sans que Films redemande ses films.
+         */
+        await test.step('le réseau revient sur Films : Séries se charge seule, Films reste', async () => {
+            // Sur Films, chargé : le réseau revient.
+            await onglet(page, 'Films').click();
+            const erreur = page.locator('app-playlist-error-view');
+            await expect(cartes.first()).toBeVisible({ timeout: 20_000 });
+            const filmsAvant = filmsDemandes;
+            const seriesAvant = seriesDemandees;
+            coupe = false;
+            await context.setOffline(true);
+            await context.setOffline(false);
+
+            // Séries est redemandée d'elle-même, depuis Films ; Films reste à l'écran.
+            await expect
+                .poll(() => seriesDemandees, { timeout: 20_000 })
+                .toBeGreaterThan(seriesAvant);
+            await expect(cartes.first()).toBeVisible();
+            await expect(erreur).toHaveCount(0);
+
+            // Séries : chargée, sans « Réessayer ».
+            await onglet(page, 'Séries').click();
+            await expect(cartes.first()).toBeVisible({ timeout: 20_000 });
+            await expect(erreur).toHaveCount(0);
+            expect(filmsDemandes).toBe(filmsAvant);
+        });
+
+        await onglet(page, 'Films').click();
         await expect(cartes.first()).toBeVisible({ timeout: 20_000 });
         // Internet tombe pendant l'usage, le compte chargé en entier : les
         // films paraissent avant les séries, que le chargement lit ensuite ;

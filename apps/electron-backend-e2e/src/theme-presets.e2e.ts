@@ -57,33 +57,17 @@ function savedSettings(page: Page, theme?: string, preset?: string) {
     );
 }
 
+// The hunt for duplicate tests (3O-CHASSE-QUASI-DOUBLONS-F1, Hugo #189, 21 Dec
+// 2026): « offers no theme to pick, and stays Aurora whatever the OS says »
+// left — the same Angular page is checked by web-e2e theme-presets.e2e.ts
+// (its three rows, no picker, no vignette, Aurora in light and dark) and by
+// settings.component.form.spec.ts; Electron's only theme code, the title
+// bar's `nativeTheme`, is window-controls.e2e.ts's. Of the four old themes
+// opened after a restart, one stays: nothing reads the saved value
+// (early-theme.ts), web-e2e opens four from their first frame and
+// early-theme.spec.ts every preset; this one proves the real process restart.
 test.describe('Electron theme: Aurora alone', () => {
-    test('@theme @settings @electron offers no theme to pick, and stays Aurora whatever the OS says', async ({
-        dataDir,
-    }) => {
-        const app = await launchElectronApp(dataDir);
-        const page = app.mainWindow;
-        try {
-            await openSettings(page);
-            await openSettingsSection(page, 'appearance');
-            await expect(page.getByTestId('select-cover-size')).toBeVisible();
-            await expect(page.getByTestId('select-theme')).toHaveCount(0);
-            await expect(page.locator('[data-theme-preview]')).toHaveCount(0);
-            for (const colorScheme of ['light', 'dark'] as const) {
-                await page.emulateMedia({ colorScheme });
-                await expectAurora(page);
-            }
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    for (const [theme, preset] of [
-        ['LIGHT_THEME', 'light'],
-        ['NIGHT_OWL_THEME', 'night-owl'],
-        ['BLACK_OLED_THEME', 'black-oled'],
-        ['SYSTEM_THEME', 'light'],
-    ] as const) {
+    for (const [theme, preset] of [['SYSTEM_THEME', 'light']] as const) {
         test(`@theme @settings @persistence @electron opens a profile saved in ${theme} in Aurora across a process restart`, async ({
             dataDir,
         }) => {
