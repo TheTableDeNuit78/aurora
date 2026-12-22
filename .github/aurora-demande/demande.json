@@ -1,0 +1,22 @@
+{
+ "source": "d8e053ad7a225f101d6331cb52322ce4882f628f",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-reference-values.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": []
+}
