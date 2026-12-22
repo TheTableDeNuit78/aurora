@@ -26,8 +26,10 @@ import type {
 import {
     describeError,
     InterruptedTransferError,
+    RefusedTransferError,
     TruncatedTransferError,
 } from './download-transfer';
+import { describeFailure } from './download-transfer-errors';
 
 /**
  * Persistence for a failed startDownload() attempt, after its cancel/pause
@@ -44,6 +46,7 @@ export async function handleDownloadFailure(
     const retained =
         error instanceof TruncatedTransferError ||
         error instanceof InterruptedTransferError ||
+        error instanceof RefusedTransferError ||
         error instanceof DiskWriteError
             ? error.progress
             : null;
@@ -108,7 +111,7 @@ export async function handleDownloadFailure(
     await db
         .update(schema.downloads)
         .set({
-            errorMessage: describeError(error),
+            errorMessage: describeFailure(error),
             filePath:
                 task.catchup &&
                 !removed &&

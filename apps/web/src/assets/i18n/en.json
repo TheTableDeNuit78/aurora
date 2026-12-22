@@ -1916,7 +1916,11 @@
             "DISK_FULL": "Your disk is full: free some space, then try again.",
             "DISK_WRITE": "Your disk could not write this file: check that it is plugged in, then try again.",
             "CONNECTION_LOST": "The connection was cut before the end. Try again.",
-            "APP_CLOSED": "The app was closed during this download. Try again."
+            "APP_CLOSED": "The app was closed during this download. Try again.",
+            "REFUSED": "Your provider refuses this download for now. Try again in a moment.",
+            "NOT_FOUND": "Your provider cannot find this file. Try again later.",
+            "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
+            "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
         "ORDER": {

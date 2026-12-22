@@ -49,6 +49,10 @@ const TEST_TRANSLATIONS = {
             DISK_WRITE: 'Your disk refused the file',
             CONNECTION_LOST: 'The connection was cut',
             APP_CLOSED: 'The app was closed',
+            REFUSED: 'Your provider refuses it',
+            NOT_FOUND: 'Your provider did not find it',
+            UNREACHABLE: 'Your provider does not answer',
+            ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
             QUEUED: 'Queued',
@@ -777,6 +781,28 @@ describe('DownloadQueueComponent', () => {
         ],
         ['Transfer ended before the advertised size', 'The connection was cut'],
         ['Download interrupted by application restart', 'The app was closed'],
+        [
+            'DOWNLOAD_REFUSED (458): Retry to continue from the saved partial file',
+            'Your provider refuses it',
+        ],
+        // Refused before its first byte: axios's own message.
+        ['Request failed with status code 503', 'Your provider refuses it'],
+        [
+            'DOWNLOAD_REFUSED (404): Retry to continue from the saved partial file',
+            'Your provider did not find it',
+        ],
+        [
+            'Request failed with status code 410',
+            'Your provider did not find it',
+        ],
+        [
+            'DOWNLOAD_UNREACHABLE (ENOTFOUND): Check the connection, then Retry',
+            'Your provider does not answer',
+        ],
+        [
+            'Archive download failed: the stream was interrupted, expired, exceeded the size or free-space limit, or is not a complete TS response. Retry starts from the beginning.',
+            'The archive came incomplete',
+        ],
     ])('says « %s » in the language', (errorMessage, shown) => {
         renderOne(
             createRow(24, 'failed', {

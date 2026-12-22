@@ -357,6 +357,95 @@ describe('partials kept when the disk refuses the writing', () => {
         });
     });
 
+    // 3R-TELECHARGEMENT-REFUS-A-LA-REPRISE-EFFACE-F5: a refusal says nothing
+    // about the bytes on the disk, yet it used to delete them.
+    it.each([
+        [458, 'DOWNLOAD_REFUSED (458)'],
+        [503, 'DOWNLOAD_REFUSED (503)'],
+        [404, 'DOWNLOAD_REFUSED (404)'],
+        [undefined, 'certificate has expired'],
+    ])(
+        'keeps a film begun earlier when the provider answers %s to its retry',
+        async (status, message) => {
+            const refusal = Object.assign(
+                new Error(
+                    status
+                        ? `Request failed with status code ${status}`
+                        : 'certificate has expired'
+                ),
+                status
+                    ? { code: 'ERR_BAD_REQUEST', response: { status } }
+                    : { code: 'CERT_HAS_EXPIRED' }
+            );
+            const { failed, harness } = await downloadOnto(
+                refusingDisk('ENOSPC', 0),
+                { partialSize: 40, response: { requestError: refusal } },
+                begun
+            );
+
+            expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
+            expect(failed).toMatchObject({
+                bytesDownloaded: 40,
+                errorMessage: expect.stringContaining(message),
+                filePath: '/downloads/movie.mp4',
+                resumeValidator: '"etag-disk"',
+                totalBytes: 100,
+            });
+            // Refused at once: the provider is not asked again and again.
+            expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(
+                1
+            );
+        }
+    );
+
+    it('takes no network failure for a refusal: asked again, the film kept', async () => {
+        const cut = Object.assign(new Error('connect ECONNREFUSED'), {
+            code: 'ECONNREFUSED',
+        });
+        const { failed, harness } = await downloadOnto(
+            refusingDisk('ENOSPC', 0),
+            { partialSize: 40, response: { requestError: cut } },
+            begun
+        );
+
+        expect(failed).toMatchObject({
+            bytesDownloaded: 40,
+            errorMessage: expect.stringContaining(
+                'DOWNLOAD_NETWORK_INTERRUPTED (ECONNREFUSED)'
+            ),
+            filePath: '/downloads/movie.mp4',
+        });
+        expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(4);
+    });
+
+    it('keeps nothing of a film refused before its first byte', async () => {
+        const refusal = new Error('Request failed with status code 458');
+        const { failed } = await downloadOnto(refusingDisk('ENOSPC', 0), {
+            response: { requestError: refusal },
+        });
+
+        expect(failed).toMatchObject({
+            errorMessage: 'Request failed with status code 458',
+            filePath: null,
+        });
+    });
+
+    it('says a provider that cannot be reached, and keeps its address to itself', async () => {
+        const unreachable = Object.assign(
+            new Error('connect ECONNREFUSED 203.0.113.7:8080'),
+            { code: 'ECONNREFUSED' }
+        );
+        const { failed } = await downloadOnto(refusingDisk('ENOSPC', 0), {
+            response: { requestError: unreachable },
+        });
+
+        expect(failed).toMatchObject({
+            errorMessage:
+                'DOWNLOAD_UNREACHABLE (ECONNREFUSED): Check the connection, then Retry',
+            filePath: null,
+        });
+    });
+
     it('leaves no empty file behind, and still says the disk is full', async () => {
         const { failed, harness } = await downloadOnto(
             refusingDisk('ENOSPC', 0),

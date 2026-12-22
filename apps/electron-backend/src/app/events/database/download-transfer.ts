@@ -45,12 +45,14 @@ import {
     InterruptedTransferError,
     isRangeNotSatisfiable,
     isRetainableNetworkCode,
+    toRefusedTransfer,
     TruncatedTransferError,
 } from './download-transfer-errors';
 
 export {
     describeError,
     InterruptedTransferError,
+    RefusedTransferError,
     toRetainedInterruption,
     TruncatedTransferError,
 } from './download-transfer-errors';
@@ -176,7 +178,9 @@ export async function transferToPartialFile(
                 'the resume range is beyond the server content'
             );
         }
-        throw error;
+        throw (
+            toRefusedTransfer(error, retainedOffset, task.totalBytes) ?? error
+        );
     }
 
     const readable = response.data;

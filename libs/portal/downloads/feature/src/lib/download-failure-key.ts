@@ -15,6 +15,17 @@ const FAILURE_KEYS: readonly (readonly [RegExp, string])[] = [
         /^Download interrupted by application restart/,
         'DOWNLOADS.FAILURE.APP_CLOSED',
     ],
+    // axios's own message too: refused before the first byte.
+    [
+        /^(DOWNLOAD_REFUSED \(|Request failed with status code )(404|410)\b/,
+        'DOWNLOADS.FAILURE.NOT_FOUND',
+    ],
+    [
+        /^(DOWNLOAD_REFUSED\b|Request failed with status code )/,
+        'DOWNLOADS.FAILURE.REFUSED',
+    ],
+    [/^DOWNLOAD_UNREACHABLE\b/, 'DOWNLOADS.FAILURE.UNREACHABLE'],
+    [/^Archive download failed:/, 'DOWNLOADS.FAILURE.ARCHIVE'],
 ];
 
 export function downloadFailureKey(message: string): string | null {
