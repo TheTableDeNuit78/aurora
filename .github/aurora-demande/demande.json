@@ -1,42 +1,27 @@
 {
- "source": "c7298810c639d3a7165598da9e819979692e3f0c",
+ "source": "5cd0cf035334dfa4306c6473739d963c10606f14",
  "lots": [
-  "commit",
-  "coches-2125.json"
+  "f7",
+  "premiere-image-cause.cjs"
  ],
- "base": "49658f9888516cd70ba56e7332673afd96f0e6eb",
- "copie": null,
+ "base": "503363c90c30e3c533ea16dfe5888c9493d5eb16",
+ "copie": "f7",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/shared/util/src/lib/vod-watched-toggle.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-vod-watched-toggle.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-detail-navigation.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-season-client.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts"
+   "apps/web/src/styles.dialog-shell.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "premiere-image-cause-1",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "opens a dialog, a menu, a list and a toast 16ms in",
+    "dit": "la cause : menu, liste et message partent d’une image vide"
+   }
+  ],
   "formes": []
  }
 }

@@ -1,5 +1,9 @@
 import { TmdbApiClient } from './tmdb-api-client';
-import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+import {
+    keepTmdbRow,
+    TmdbClientCache,
+    TmdbClientRuntime,
+} from './tmdb-client-contracts';
 import { readTmdbCollection, TmdbCollection } from './tmdb-collection';
 import type { TmdbCollectionRef } from './tmdb.types';
 
@@ -54,15 +58,13 @@ export class TmdbCollectionClient {
                 ),
                 ref?.name
             );
-            await this.cache
-                .set({
-                    mediaType: 'movie',
-                    lookupKey,
-                    language,
-                    tmdbId: id,
-                    payload: JSON.stringify(collection),
-                })
-                .catch(() => undefined);
+            keepTmdbRow(this.cache, {
+                mediaType: 'movie',
+                lookupKey,
+                language,
+                tmdbId: id,
+                payload: JSON.stringify(collection),
+            });
             return collection;
         } catch {
             this.report('TMDB collection lookup failed.');

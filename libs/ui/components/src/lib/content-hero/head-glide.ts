@@ -76,6 +76,8 @@ export class HeadGlide {
             if (before === undefined) {
                 part.animate([{ opacity: 0 }, { opacity: 1 }], {
                     duration: HEAD_GLIDE_MS,
+                    // 16 ms in: its first frame is never an empty one.
+                    delay: -16,
                     easing: HEAD_GLIDE_EASING,
                     id: HEAD_GLIDE_ID,
                 });
