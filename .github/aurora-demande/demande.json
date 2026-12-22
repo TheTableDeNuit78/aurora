@@ -1,0 +1,103 @@
+{
+ "source": "c2d2d7a5907dfefe2b28cc2c6e043788823828b0",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "sorte": "electron",
+   "telephone": true
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-vod-details.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/player-waiting-round.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "rp1-0",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "doigt-menu : le doigt appuyé n’ouvre plus le menu",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 454,
+    "a": 483
+   }
+  },
+  {
+   "id": "rp1-1",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "reglages-souris : « Clic droit » au téléphone",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 192,
+    "a": 198
+   }
+  },
+  {
+   "id": "rp1-2",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "reglages-titres : l’interrupteur sans effet montré au téléphone",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 228,
+    "a": 235
+   }
+  },
+  {
+   "id": "rp2-0",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "retour-rien : le téléphone ne lance rien",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 408,
+    "a": 415
+   }
+  },
+  {
+   "id": "rp2-1",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "retour-categories : la page Catégories est oubliée",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 732,
+    "a": 738
+   }
+  }
+ ]
+}

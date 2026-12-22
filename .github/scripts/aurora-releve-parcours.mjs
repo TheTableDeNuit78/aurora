@@ -63,6 +63,11 @@ export function direDetail(parcours) {
             const quoi = (s.sources ?? []).map((q) => `${q.node} (x ${q.deltaX}, y ${q.deltaY}, l ${q.deltaWidth}, h ${q.deltaHeight})`).join(' ; ');
             lignes.push(`passage ${p.index}, saut ${s.value} à ${s.sinceStartMs ?? `+${s.afterFirstCardMs}`} ms : ${quoi || 'aucun élément dit'}`);
         }
+        // 3O-PARCOURS-LECTURE-DEMANDE-AVANT-CLIC-F2 : l'écart des deux horloges, retiré avant de juger « avant ou après le clic ».
+        if (e.rendererClock) {
+            const h = e.rendererClock;
+            lignes.push(`passage ${p.index}, horloge de la page en avance de ${h.aheadMs.toFixed(2)} ms (lue en ${h.roundTripMs.toFixed(2)} ms) ; la demande la plus proche du clic à ${e.httpBoundaryMarginsMs?.click} ms`);
+        }
     }
     return lignes.join('\n');
 }
