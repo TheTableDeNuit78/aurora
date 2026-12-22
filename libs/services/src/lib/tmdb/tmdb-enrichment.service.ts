@@ -1,5 +1,9 @@
 import { Injectable, Injector, inject } from '@angular/core';
-import { TmdbMetadataClient } from '@iptvnator/shared/tmdb';
+import {
+    TmdbMetadataClient,
+    type TmdbCollectionRef,
+} from '@iptvnator/shared/tmdb';
+import { TmdbCollectionService } from './tmdb-collection.service';
 import type { TmdbMatchService, TmdbMatchIdentity } from './tmdb-match.service';
 import { TmdbApiService } from './tmdb-api.service';
 import { TmdbCacheService } from './tmdb-cache.service';
@@ -126,6 +130,16 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
     /** Weekly trending titles (movies + series merged by popularity) */
     async getTrendingWeek(limit?: number): Promise<TmdbTrendingEntry[]> {
         return this.trending.getTrendingWeek(limit);
+    }
+
+    /** A film's saga asked before the click; its sheet's row takes it. */
+    askSagaAhead(ref: TmdbCollectionRef | null | undefined): void {
+        this.injector.get(TmdbCollectionService).askAhead(ref);
+    }
+
+    /** A person asked before the click; `getPersonDetails` takes the answer. */
+    askPersonAhead(personId: number): void {
+        this.person.askAhead(personId);
     }
 
     async getPersonDetails(

@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { TvCastService } from '@iptvnator/services';
+import { TmdbEnrichmentService, TvCastService } from '@iptvnator/services';
 import {
+    CastCrewRowComponent,
     ContentHeroComponent,
     SERIES_MENU_ACTION,
     type DetailActionButtonComponent,
@@ -16,6 +17,7 @@ import { AccountFullCheckService } from '../account-full/account-full-check.serv
 import { SerialDetailsComponent } from './serial-details.component';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import { SerialDetailsPlaybackService } from './serial-details-playback.service';
+import { SerialDetailsSeasonsService } from './serial-details-seasons.service';
 import { SerialDetailsTvCastService } from './serial-details-tv-cast.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { OpenedSheetsService } from '@iptvnator/portal/shared/util';
@@ -29,6 +31,9 @@ import {
     StubPortalInlinePlayerComponent,
     StubSeasonContainerComponent,
 } from './serial-details.test-stubs';
+
+// The actor's page, loaded with the person asked ahead.
+jest.mock('../actor/xtream-actor-route.component', () => ({}));
 
 /**
  * The one-line quick start (« Lire S01E01 ») keeps the episode's code and
@@ -128,6 +133,50 @@ describe('SerialDetailsComponent', () => {
         const rail = fixture.debugElement.query(By.css('app-similar-rail'));
         expect(rail).not.toBeNull();
         expect(rail.componentInstance.title()).toBe('XTREAM.SIMILAR_SERIES');
+    });
+
+    it('asks TMDB for a cast member told before the click', async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const askPersonAhead = jest
+            .spyOn(TestBed.inject(TmdbEnrichmentService), 'askPersonAhead')
+            .mockReturnValue(undefined);
+
+        fixture.debugElement
+            .query(By.directive(CastCrewRowComponent))
+            .componentInstance.personPrefetch.emit({
+                name: 'Mara',
+                tmdbPersonId: 77,
+            });
+        expect(askPersonAhead.mock.calls).toEqual([[77]]);
+    });
+
+    it('prepares a season told before the click, by the sheet and by the panel of its player', async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const prepare = jest
+            .spyOn(
+                fixture.debugElement.injector.get(SerialDetailsSeasonsService),
+                'prepare'
+            )
+            .mockReturnValue(undefined);
+
+        const container = fixture.debugElement.query(
+            By.directive(StubSeasonContainerComponent)
+        ).componentInstance as StubSeasonContainerComponent;
+        container.seasonPrefetch.emit('2');
+        expect(prepare.mock.calls).toEqual([['2']]);
+
+        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
+            {}) as Record<string, Array<{ id: string }>>;
+        fixture.componentInstance.playEpisode(episodes['1'][1] as never);
+        fixture.detectChanges();
+        const player = fixture.debugElement.query(
+            By.directive(StubPortalInlinePlayerComponent)
+        ).componentInstance as StubPortalInlinePlayerComponent;
+        player.episodePanelSeasonPrefetch.emit('3');
+        expect(prepare.mock.calls).toEqual([['2'], ['3']]);
     });
 
     // C204 d (C312 b; Hugo, C260 1: « son choix gardé, la carte et la fiche

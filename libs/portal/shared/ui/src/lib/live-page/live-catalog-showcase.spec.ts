@@ -73,12 +73,9 @@ describe('createLiveCatalogShowcase', () => {
     // router destroys Films and creates Direct with no detection between,
     // so a page that says so as it is created keeps the shell's column — it
     // was built twice at each tab (a plain column, then Films' again).
-    it('tells the shell as soon as the page is created, before its first render', () => {
+    it('lays the page out as the old Direct from its creation, before its first render, and while its grid shows, the column never rising', () => {
         expect(layout.active()).toBe(true);
         expect(layout.fixedLead()).toBe(true);
-    });
-
-    it('lays the page out as the old Direct while its grid shows, the column never rising', () => {
         fixture.detectChanges();
 
         expect(fixture.componentInstance.showcase.mode()).toBe(true);

@@ -55,6 +55,8 @@ const LATER: Record<string, string> = {
     'workspace-dashboard-rails.component.scss 184ms':
         'the same, from the sixth row on',
     'catalog-card-menu.component.ts 0s': 'the menu leaves, at once',
+    'styles.scss opacity 1s step-end':
+        'a closed dialog’s veil holds until the next one’s is there',
 };
 /** The opening film plays by itself: no click before it. */
 const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';

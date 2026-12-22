@@ -183,7 +183,7 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
     'casse:casse': {
         name: 'lowercase-quality-tags',
         description:
-            'Small portal, 4 films of which 3 close with tags written small (vostfr, 4k hdr, hd multi) — D1',
+            'Small portal, 4 films of which 3 close with tags written small (vostfr, 4k hdr, hd multi) — D1; its films served as video/mp4 bytes — one downloaded from its card menu',
         seed: 8383,
         categoryCount: { live: 1, vod: 1, series: 1 },
         itemsPerCategory: 4,
@@ -192,6 +192,7 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
         qualityFixture: 'lowercase',
+        downloadStreamFixture: 'local-media',
     },
     'pays:pays': {
         name: 'closing-country',
@@ -406,5 +407,21 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
         vodDetailsFixture: 'empty-then-full',
+    },
+    // The default account (user1), whose films are films: the others redirect
+    // theirs to an HLS list, text the app no longer keeps as a film
+    // (3R-TELECHARGEMENT-PAGE-A-LA-PLACE-DU-FILM-F5).
+    'vraisfilms:vraisfilms': {
+        name: 'default-real-films',
+        description:
+            'The default portal, its films served as video/mp4 bytes — a film downloaded from its sheet',
+        seed: 1001,
+        categoryCount: { live: 8, vod: 8, series: 8 },
+        itemsPerCategory: 40,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 8,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        downloadStreamFixture: 'local-media',
     },
 };

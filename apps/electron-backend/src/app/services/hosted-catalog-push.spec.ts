@@ -7,11 +7,13 @@ import {
     type AuroraCatalog,
     type AuroraCatalogType,
 } from '@iptvnator/shared/interfaces';
+import { phoneCatalogText } from '../database/operations/phone-catalog-text';
 import {
     signalCatalogChanged,
     signalCatalogImported,
 } from './catalog-imported-signal';
 import { databaseWorkerClient } from './database-worker-client';
+import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
 import { playlists, sharedXtreamAccounts } from './hosted-mirror-accounts';
 import {
     CATALOG_RECHECK_MS,
@@ -24,6 +26,9 @@ import {
 
 jest.mock('./database-worker-client', () => ({
     databaseWorkerClient: { request: jest.fn() },
+}));
+jest.mock('./database-worker-of-its-own', () => ({
+    askAWorkerOfItsOwn: jest.fn(),
 }));
 jest.mock('./hosted-mirror-accounts', () => ({
     playlists: jest.fn(),
@@ -122,17 +127,16 @@ function setup() {
         if (catalog) held.set(url, catalog.version);
         return new Response(null, { status: 204 });
     });
+    /** The base as its worker gives it: text. */
+    const text = (type: AuroraCatalogType) =>
+        phoneCatalogText(type, base.categories[type], base.rows[type]);
     const db = {
         importStatus: jest.fn(
             async (_pcId: string, type: AuroraCatalogType) =>
                 base.statuses[type]
         ),
-        categories: jest.fn(
-            async (_pcId: string, type: AuroraCatalogType) =>
-                base.categories[type]
-        ),
-        content: jest.fn(
-            async (_pcId: string, type: AuroraCatalogType) => base.rows[type]
+        catalog: jest.fn(async (_pcId: string, type: AuroraCatalogType) =>
+            text(type)
         ),
     };
     const accounts = jest.fn(async () => fake.accounts);
@@ -158,6 +162,7 @@ function setup() {
         );
     return {
         base,
+        text,
         held,
         sent,
         fake,
@@ -204,7 +209,7 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
             items: t.base.rows.movie,
         });
         // The series import is not done, the live one neither: not read.
-        expect(t.db.content.mock.calls).toEqual([['pc-1', 'movie']]);
+        expect(t.db.catalog.mock.calls).toEqual([['pc-1', 'movie']]);
         expect(t.log).not.toHaveBeenCalled();
     });
 
@@ -215,18 +220,18 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
         await push.run();
         expect(t.puts()).toHaveLength(1);
         expect(t.sent).toHaveLength(2);
-        expect(t.db.content).toHaveBeenCalledTimes(1);
+        expect(t.db.catalog).toHaveBeenCalledTimes(1);
 
         // A signal with nothing changed: the base read, nothing sent.
         push.changed();
         await push.run();
-        expect(t.db.content).toHaveBeenCalledTimes(2);
+        expect(t.db.catalog).toHaveBeenCalledTimes(2);
         expect(t.sent).toHaveLength(2);
 
         // 6 h later: read again, the server asked, nothing put.
         t.fake.time += CATALOG_RECHECK_MS;
         await push.run();
-        expect(t.db.content).toHaveBeenCalledTimes(3);
+        expect(t.db.catalog).toHaveBeenCalledTimes(3);
         expect(t.sent.map((one) => one.method)).toEqual([
             'HEAD',
             'PUT',
@@ -280,7 +285,7 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
         t.fake.session = { ...SESSION, instanceId: undefined };
         await expect(push.run()).resolves.toBeUndefined();
         expect(t.sent).toHaveLength(0);
-        expect(t.db.content).not.toHaveBeenCalled();
+        expect(t.db.catalog).not.toHaveBeenCalled();
 
         t.fake.session = SESSION;
         t.fake.fails = 1;
@@ -337,19 +342,19 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
         let release: () => void = () => undefined;
         let active = 0;
         let most = 0;
-        t.db.content.mockImplementationOnce(async (_pcId, type) => {
+        t.db.catalog.mockImplementationOnce(async (_pcId, type) => {
             active++;
             most = Math.max(most, active);
             await new Promise<void>((resolve) => {
                 release = () => resolve();
             });
             active--;
-            return t.base.rows[type];
+            return t.text(type);
         });
 
         const first = push.run();
         await turns();
-        expect(t.db.content).toHaveBeenCalledTimes(1);
+        expect(t.db.catalog).toHaveBeenCalledTimes(1);
         const second = push.run();
         const third = push.run();
         expect(second).toBe(first);
@@ -378,15 +383,15 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
 
         let release: () => void = () => undefined;
         t.base.rows.movie = movieRows(2);
-        t.db.content.mockImplementationOnce(async (_pcId, type) => {
+        t.db.catalog.mockImplementationOnce(async (_pcId, type) => {
             await new Promise<void>((resolve) => {
                 release = () => resolve();
             });
-            return t.base.rows[type];
+            return t.text(type);
         });
         push.changed();
         await new Promise((resolve) => setTimeout(resolve, 40));
-        expect(t.db.content).toHaveBeenCalledTimes(2);
+        expect(t.db.catalog).toHaveBeenCalledTimes(2);
         push.stop();
         release();
         await push.idle();
@@ -407,14 +412,14 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
         const push = t.make();
         await push.run();
         expect(t.puts()).toHaveLength(2);
-        const reads = t.db.content.mock.calls.length;
+        const reads = t.db.catalog.mock.calls.length;
 
         // The movies changed in the base (a category hidden): put again.
         t.base.categories.movie = [
             { id: 7, category_name: 'Films', type: 'movies', hidden: true },
         ];
         await push.refresh('pc-1', 'movie');
-        expect(t.db.content.mock.calls.slice(reads)).toEqual([
+        expect(t.db.catalog.mock.calls.slice(reads)).toEqual([
             ['pc-1', 'movie'],
         ]);
         expect(t.puts()).toHaveLength(3);
@@ -425,11 +430,11 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
 
         // Asked again with nothing changed: read, nothing put.
         await push.refresh('pc-1', 'movie');
-        expect(t.db.content).toHaveBeenCalledTimes(reads + 2);
+        expect(t.db.catalog).toHaveBeenCalledTimes(reads + 2);
         expect(t.puts()).toHaveLength(3);
         // A plain pass after it reads nothing: each is as the server holds.
         await push.run();
-        expect(t.db.content).toHaveBeenCalledTimes(reads + 2);
+        expect(t.db.catalog).toHaveBeenCalledTimes(reads + 2);
     });
 
     it('refresh during a pass that already read it: the pass after reads it again', async () => {
@@ -437,19 +442,19 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
         const push = t.make();
         await push.run();
         let release = () => undefined as void;
-        t.db.content.mockImplementationOnce(async (_pcId, type) => {
+        t.db.catalog.mockImplementationOnce(async (_pcId, type) => {
             // Read before the change: the old rows.
-            const rows = t.base.rows[type];
+            const read = t.text(type);
             await new Promise<void>((resolve) => {
                 release = () => resolve();
             });
-            return rows;
+            return read;
         });
         // A pass reads the movies (the old base)…
         push.changed();
         const first = push.run();
         await turns();
-        expect(t.db.content).toHaveBeenCalledTimes(2);
+        expect(t.db.catalog).toHaveBeenCalledTimes(2);
         // …the phone's change is written meanwhile, its refresh asked.
         t.base.rows.movie = movieRows(3);
         const asked = push.refresh('pc-1', 'movie');
@@ -489,7 +494,9 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
         expect(t.puts()).toHaveLength(1);
     });
 
-    it('reads the base on the worker channels the screens use, and a catalog imported reads it again', async () => {
+    // 5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5: 106 522 films read by the app's
+    // worker, then rebuilt row by row in the main process, froze both.
+    it('has a worker of its own read the catalog, as text, and a catalog imported reads it again', async () => {
         jest.mocked(sharedXtreamAccounts).mockResolvedValue([
             { pcId: 'pc-1', remoteId: 'remote-1' },
         ]);
@@ -497,12 +504,11 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
             { _id: 'pc-1', xtreamContentTypes: ['movie', 'series'] },
         ] as unknown as Awaited<ReturnType<typeof playlists>>);
         const request = jest.mocked(databaseWorkerClient.request);
-        request.mockImplementation(async (operation, payload) => {
-            if (operation === 'DB_GET_APP_STATE') return 'completed';
-            if (operation === 'DB_GET_CATEGORIES') return [{ id: 1, payload }];
-            if (operation === 'DB_GET_CONTENT') return [{ id: 2, payload }];
-            return null;
-        });
+        request.mockResolvedValue('completed');
+        const own = jest.mocked(askAWorkerOfItsOwn);
+        own.mockImplementation(async (_operation, payload) =>
+            phoneCatalogText('movie', [], [{ id: 2, payload }])
+        );
         const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(
             async (_url, init) =>
                 new Response(null, {
@@ -520,25 +526,11 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
             ])
         ).toEqual([
             ['DB_GET_APP_STATE', { key: 'xtream-import-status:pc-1:movie' }],
-            // 3R-DIRECT-FR-TOUJOURS-F5: every row, marked, whatever the
-            // PC's « French only » — the phone lists them under its own.
-            [
-                'DB_GET_CATEGORIES',
-                { playlistId: 'pc-1', type: 'movies', languageMarks: true },
-            ],
-            [
-                'DB_GET_CONTENT',
-                { playlistId: 'pc-1', type: 'movie', languageMarks: true },
-            ],
             ['DB_GET_APP_STATE', { key: 'xtream-import-status:pc-1:series' }],
-            [
-                'DB_GET_CATEGORIES',
-                { playlistId: 'pc-1', type: 'series', languageMarks: true },
-            ],
-            [
-                'DB_GET_CONTENT',
-                { playlistId: 'pc-1', type: 'series', languageMarks: true },
-            ],
+        ]);
+        expect(own.mock.calls).toEqual([
+            ['DB_PHONE_CATALOG', { playlistId: 'pc-1', type: 'movie' }],
+            ['DB_PHONE_CATALOG', { playlistId: 'pc-1', type: 'series' }],
         ]);
         expect(
             fetch.mock.calls.map(([url, init]) => [String(url), init?.method])
@@ -549,32 +541,20 @@ describe('hosted catalog push (3R-TEL-CATALOGUE)', () => {
             [`${SESSION.apiUrl}/v1/aurora/catalog/remote-1/series`, 'PUT'],
         ]);
 
-        request.mockClear();
+        own.mockClear();
         await push.run();
-        expect(
-            request.mock.calls.filter(
-                ([operation]) => operation === 'DB_GET_CONTENT'
-            )
-        ).toHaveLength(0);
+        expect(own).not.toHaveBeenCalled();
         signalCatalogImported();
         await push.run();
-        expect(
-            request.mock.calls.filter(
-                ([operation]) => operation === 'DB_GET_CONTENT'
-            )
-        ).toHaveLength(2);
+        expect(own).toHaveBeenCalledTimes(2);
 
         // Any other change of a catalog (the live channels, a title gone)
         // reads it again too.
-        request.mockClear();
+        own.mockClear();
         await push.run();
         signalCatalogChanged();
         await push.run();
-        expect(
-            request.mock.calls.filter(
-                ([operation]) => operation === 'DB_GET_CONTENT'
-            )
-        ).toHaveLength(2);
+        expect(own).toHaveBeenCalledTimes(2);
     });
 });
 
