@@ -8,8 +8,10 @@ import {
 import { DashboardHeroShownTitles } from './dashboard-hero-sources';
 import {
     addedItems,
+    apart,
     beta,
     create,
+    dashboardReady,
     decodeImage,
     favoriteFilm,
     favoritesLoading,
@@ -54,6 +56,22 @@ describe('DashboardHeroSlidesPresenter', () => {
             expect(
                 presenter.slides().map((slide) => [slide.kind, slide.title])
             ).toEqual([['added', 'Parallel Stories']]);
+        });
+
+        // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: only the home page holds its
+        // countries until its own rows are in; Films never waits for them.
+        it('asks for the countries at once, whatever the home page has read', () => {
+            dashboardReady.set(false);
+            const presenter = create(
+                1024,
+                filmsOwn([{ kind: 'added', item: import1 }])
+            );
+
+            presenter.slides();
+            expect(apart).toHaveBeenCalled();
+            expect(apart.mock.calls.every((call) => call[3] === true)).toBe(
+                true
+            );
         });
 
         // The old Films showcase's third round (`.heroRond`): it opens the
@@ -225,10 +243,6 @@ describe('DashboardHeroSlidesPresenter', () => {
                 await Promise.resolve();
                 await Promise.resolve();
             };
-            const wide = (id: number): PortalAddedItem => ({
-                ...film(id),
-                backdrop_url: `https://images.example.test/wide-${id}.jpg`,
-            });
 
             it('shows no slide with a wide image before it is decoded, then shows it', async () => {
                 const { done } = pending();
@@ -266,6 +280,10 @@ describe('DashboardHeroSlidesPresenter', () => {
 
             it('gives the place of a title whose wide image fails to decode to the next', async () => {
                 const { done, failed } = pending();
+                const wide = (id: number): PortalAddedItem => ({
+                    ...film(id),
+                    backdrop_url: `https://images.example.test/wide-${id}.jpg`,
+                });
                 const presenter = create(
                     1024,
                     filmsOwn(added([wide(1), wide(2), wide(3)])),
@@ -284,43 +302,6 @@ describe('DashboardHeroSlidesPresenter', () => {
                     'Film 2',
                     'Film 3',
                 ]);
-            });
-
-            // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: the row grew by one
-            // thumbnail at each image, and jumped (22 Dec 2026).
-            it('keeps in the thumbnails’ row the place of each title whose image is on its way', async () => {
-                const { done } = pending();
-                const presenter = create(
-                    1024,
-                    filmsOwn(added([wide(1), wide(2), wide(3)])),
-                    true
-                );
-                TestBed.tick();
-
-                done['https://images.example.test/wide-2.jpg']();
-                await settle();
-                expect(presenter.slides().map((slide) => slide.title)).toEqual([
-                    'Film 2',
-                ]);
-                expect(presenter.thumbnails()).toEqual({
-                    waiting: [0, 2],
-                    order: [1],
-                });
-
-                done['https://images.example.test/wide-3.jpg']();
-                await settle();
-                expect(presenter.thumbnails()).toEqual({
-                    waiting: [0],
-                    order: [1, 2],
-                });
-
-                done['https://images.example.test/wide-1.jpg']();
-                await settle();
-                expect(presenter.slides()).toHaveLength(3);
-                expect(presenter.thumbnails()).toEqual({
-                    waiting: [],
-                    order: [],
-                });
             });
 
             it('decodes TMDB’s wide image with text apart too, when the provider has none', async () => {

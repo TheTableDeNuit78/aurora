@@ -1,62 +1,102 @@
 {
- "source": "3c106c0c58a26654723e696f87fb7b08f71b96ad",
+ "source": "64a8b72c856eba391075b523c9046f0d21af2460",
  "lots": [
-  "f1",
-  "format-couche.cjs"
+  "f4",
+  "petits.json"
  ],
- "base": "84406ed1dadb5553e907b6206d47736d2c9c6739",
- "copie": "f1",
+ "base": "f724a9e3dd3f4b5725542c4062cf98d7ac18550c",
+ "copie": "f4",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts"
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/web-backend/src/app/hosted-listener.spec.ts",
+   "apps/web-backend/src/app/hosted-web-app.spec.ts",
+   "apps/web-backend/src/app/web-backend-app.host-guard.spec.ts",
+   "apps/web-backend/src/app/web-backend-app.redirects.spec.ts",
+   "apps/web-backend/src/app/web-backend-app.resources.spec.ts",
+   "apps/web-backend/src/app/web-backend-app.spec.ts",
+   "apps/web-backend/src/main.hosted.spec.ts"
   ],
   "fausses": [
    {
-    "id": "format-couche-1",
+    "id": "envoi-telephone-00",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts"
+     "apps/web-backend/src/app/hosted-web-app.spec.ts"
     ],
-    "tombe": "offers a format lying down only, and shows the whole picture upright",
-    "dit": "le bouton reste debout"
+    "tombe": "the page leaves compressed, and a file the phone has is not sent again",
+    "dit": ""
    },
    {
-    "id": "format-couche-2",
+    "id": "envoi-telephone-01",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts"
+     "apps/web-backend/src/app/hosted-web-app.spec.ts"
     ],
-    "tombe": "offers a format lying down only, and shows the whole picture upright",
-    "dit": "l'image reste agrandie debout"
+    "tombe": "the page leaves compressed, and a file the phone has is not sent again",
+    "dit": ""
    },
    {
-    "id": "format-couche-3",
+    "id": "envoi-telephone-02",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts"
+     "apps/web-backend/src/app/hosted-web-app.spec.ts"
     ],
-    "tombe": "follows the phone no more once the player is gone",
-    "dit": "le lecteur fermé écoute encore l'écran"
+    "tombe": "the page leaves compressed, and a file the phone has is not sent again",
+    "dit": ""
+   },
+   {
+    "id": "envoi-telephone-03",
+    "specs": [
+     "apps/web-backend/src/app/hosted-web-app.spec.ts"
+    ],
+    "tombe": "the page leaves compressed, and a file the phone has is not sent again",
+    "dit": ""
+   },
+   {
+    "id": "envoi-telephone-04",
+    "specs": [
+     "apps/web-backend/src/app/hosted-web-app.spec.ts"
+    ],
+    "tombe": "the page leaves compressed, and a file the phone has is not sent again",
+    "dit": ""
+   },
+   {
+    "id": "envoi-telephone-05",
+    "specs": [
+     "apps/web-backend/src/app/hosted-web-app.spec.ts"
+    ],
+    "tombe": "the page leaves compressed, and a file the phone has is not sent again",
+    "dit": ""
+   },
+   {
+    "id": "envoi-telephone-06",
+    "specs": [
+     "apps/web-backend/src/app/hosted-web-app.spec.ts"
+    ],
+    "tombe": "the page leaves compressed, and a file the phone has is not sent again",
+    "dit": ""
+   },
+   {
+    "id": "envoi-telephone-07",
+    "specs": [
+     "apps/web-backend/src/app/hosted-web-app.spec.ts"
+    ],
+    "tombe": "the page leaves compressed, and a file the phone has is not sent again",
+    "dit": ""
+   },
+   {
+    "id": "envoi-telephone-08",
+    "specs": [
+     "apps/web-backend/src/app/hosted-web-app.spec.ts"
+    ],
+    "tombe": "the page leaves compressed, and a file the phone has is not sent again",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "libs/ui/playback/src/lib/player-controls/touch-phone.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts"
+   "apps/web-backend/src/app/hosted-web-app.spec.ts",
+   "apps/web-backend/src/app/hosted-web-app.ts",
+   "apps/web-backend/src/app/hosted-web-files.ts"
   ]
  }
 }

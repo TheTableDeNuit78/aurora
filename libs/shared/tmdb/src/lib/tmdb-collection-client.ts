@@ -1,5 +1,10 @@
 import { TmdbApiClient } from './tmdb-api-client';
-import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
+import { TmdbAskedAhead } from './tmdb-asked-ahead';
+import {
+    keepTmdbRow,
+    TmdbClientCache,
+    TmdbClientRuntime,
+} from './tmdb-client-contracts';
 import { readTmdbCollection, TmdbCollection } from './tmdb-collection';
 import type { TmdbCollectionRef } from './tmdb.types';
 
@@ -10,14 +15,36 @@ import type { TmdbCollectionRef } from './tmdb.types';
  */
 export const TMDB_COLLECTION_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** The sagas asked ahead and not taken yet, kept at most. */
+const SAGAS_AHEAD_KEPT = 5;
+
 /** Idea 20: the saga of the open film, for its sheet. */
 export class TmdbCollectionClient {
+    /** The sagas asked ahead, each taken once by `getCollection`. */
+    private readonly ahead = new TmdbAskedAhead<TmdbCollection>(
+        SAGAS_AHEAD_KEPT
+    );
+
     constructor(
         private readonly runtime: TmdbClientRuntime,
         private readonly api: TmdbApiClient,
         private readonly cache: TmdbClientCache,
         private readonly report: (message: string) => void = () => undefined
     ) {}
+
+    /**
+     * 5-FICHES-SAGA-AVANT-LE-CLIC-F4: a film's saga asked before the click
+     * that opens its sheet. The next `getCollection` takes this answer, on
+     * its way or here; one that failed is forgotten.
+     */
+    askAhead(ref: TmdbCollectionRef | null | undefined): void {
+        const id = this.idToAsk(ref);
+        if (id === null) return;
+        const language = this.runtime.language();
+        this.ahead.ask(`${id}|${language}`, () =>
+            this.readCollection(id, language, ref?.name)
+        );
+    }
 
     /**
      * `null` when TMDB is off, the film is in no saga, or nothing could be
@@ -27,16 +54,29 @@ export class TmdbCollectionClient {
     async getCollection(
         ref: TmdbCollectionRef | null | undefined
     ): Promise<TmdbCollection | null> {
-        const id = ref?.id;
-        if (
-            !this.runtime.isEnabled() ||
-            typeof id !== 'number' ||
-            !Number.isInteger(id) ||
-            id <= 0
-        ) {
-            return null;
-        }
+        const id = this.idToAsk(ref);
+        if (id === null) return null;
         const language = this.runtime.language();
+        const ahead = this.ahead.take(`${id}|${language}`);
+        // One taken on its way that fails is asked again, as for a person.
+        return (await ahead) ?? this.readCollection(id, language, ref?.name);
+    }
+
+    private idToAsk(ref: TmdbCollectionRef | null | undefined): number | null {
+        const id = ref?.id;
+        return this.runtime.isEnabled() &&
+            typeof id === 'number' &&
+            Number.isInteger(id) &&
+            id > 0
+            ? id
+            : null;
+    }
+
+    private async readCollection(
+        id: number,
+        language: string,
+        name: string | undefined
+    ): Promise<TmdbCollection | null> {
         const lookupKey = `collection:${id}`;
         const cached = await this.cache
             .get('movie', lookupKey, language)
@@ -52,17 +92,15 @@ export class TmdbCollectionClient {
                     language,
                     this.runtime.apiKey()
                 ),
-                ref?.name
+                name
             );
-            await this.cache
-                .set({
-                    mediaType: 'movie',
-                    lookupKey,
-                    language,
-                    tmdbId: id,
-                    payload: JSON.stringify(collection),
-                })
-                .catch(() => undefined);
+            keepTmdbRow(this.cache, {
+                mediaType: 'movie',
+                lookupKey,
+                language,
+                tmdbId: id,
+                payload: JSON.stringify(collection),
+            });
             return collection;
         } catch {
             this.report('TMDB collection lookup failed.');

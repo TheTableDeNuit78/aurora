@@ -35,44 +35,6 @@ export function hiddenTitleKeysOf(
     return keys;
 }
 
-/** A row of a list that mixes its types: the type and the name it carries. */
-export interface HiddenTitleCandidate {
-    readonly type?: string | null;
-    readonly title?: string | null;
-}
-
-/**
- * A film or a series hidden by hand from Films or Series (« Masquer ce
- * titre », C73 B): by its name, case and accents aside, on every account —
- * the lists those screens filter on. Films and series keep apart lists;
- * a channel is never hidden here.
- */
-export function isTitleHiddenByHand(
-    item: HiddenTitleCandidate,
-    keys: HiddenTitleKeys
-): boolean {
-    const list =
-        item.type === 'movie'
-            ? keys.vod
-            : item.type === 'series'
-              ? keys.series
-              : null;
-    return !!list?.size && list.has(hiddenTitleKey(item.title ?? ''));
-}
-
-/**
- * A mixed list (Home's rows, the search) without them. The same list comes
- * back when nothing is hidden from it, so nothing is drawn again.
- */
-export function withoutTitlesHiddenByHand<T extends HiddenTitleCandidate>(
-    items: T[],
-    keys: HiddenTitleKeys
-): T[] {
-    if (!keys.vod.size && !keys.series.size) return items;
-    const kept = items.filter((item) => !isTitleHiddenByHand(item, keys));
-    return kept.length === items.length ? items : kept;
-}
-
 /**
  * « Masquer ce titre » (C73 B): the store reads the titles hidden by hand
  * from {@link XtreamHiddenTitlesService}, which owns the list.

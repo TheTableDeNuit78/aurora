@@ -289,6 +289,23 @@ describe('WorkspaceShellXtreamImportService', () => {
             expect(service.showAuroraLoadingScreen()).toBe(true);
         });
 
+        // The store drops the session at the click; the provider's requests
+        // may still take their time to stop.
+        it('"Arrêter la synchronisation" closes it at the click, and nothing comes back when the import ends', () => {
+            activeImportSessionId.set('session-1');
+            isImporting.set(true);
+            advance(AURORA_LOADING_SCREEN_DELAY_MS);
+            expect(service.showAuroraLoadingScreen()).toBe(true);
+
+            activeImportSessionId.set(null);
+            advance(0);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
+
+            isImporting.set(false);
+            advance(0);
+            expect(service.showAuroraLoadingScreen()).toBe(false);
+        });
+
         it('"Ouvrir Aurora" closes the ready screen at once', () => {
             remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
             expect(service.isAuroraLoadingReady()).toBe(true);

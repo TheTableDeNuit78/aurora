@@ -1,8 +1,5 @@
 import { WebPlayerActivity } from './web-player-activity';
-import {
-    notePlayingStream,
-    PlayingStreamsService,
-} from './playing-streams.service';
+import { notePlayingStream } from './playing-streams.service';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import {
     Component,
@@ -25,9 +22,7 @@ import {
     type PlaybackDiagnosticCode,
 } from '@iptvnator/playback/util';
 import {
-    ASK_PLACE_AFTER_CUT,
     NetworkStatusService,
-    NOTE_PLAYBACK_CUT,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
@@ -61,10 +56,8 @@ import {
 } from './web-player-application-ownership';
 import { createWebPlayerApplicationState } from './web-player-application-state';
 import { resolveWebPlayerMediaTitle } from './web-player-playback-state';
-import { WebPlayerCutRestart } from './web-player-cut-restart';
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 import { whenOnline } from './web-player-online';
-import { WebPlayerReconnectingComponent } from './web-player-reconnecting.component';
 import { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import { provideWebPlayerResumeOffer } from './web-player-resume-offer';
 import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
@@ -76,15 +69,11 @@ import { providePlayerTitleMemory } from './web-player-title-memory';
     selector: 'app-web-player-view',
     templateUrl: './web-player-view.component.html',
     styleUrls: ['./web-player-view.component.scss'],
-    host: {
-        class: 'web-player-view',
-        '[class.web-player-view--reconnecting]': 'reconnecting()',
-    },
+    host: { class: 'web-player-view' },
     imports: [
         FullscreenChannelPanelComponent,
         HtmlVideoPlayerComponent,
         PlaybackDiagnosticPanelComponent,
-        WebPlayerReconnectingComponent,
     ],
     providers: [
         provideWebPlayerSharedControls(),
@@ -215,24 +204,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
     private readonly network = inject(NetworkStatusService);
-    /** 3R-FILM-COUPE-REPART-SEUL-F1: a cut film starts again by itself. */
-    private readonly cutRestart: WebPlayerCutRestart = new WebPlayerCutRestart({
-        isLive: this.resolvedIsLive,
-        offline: () => !this.network.check(),
-        stream: this.resolvedPlayback,
-        notedUrl: this.streamUrl,
-        ask: inject(ASK_PLACE_AFTER_CUT),
-        note: inject(NOTE_PLAYBACK_CUT),
-        places: inject(PlayingStreamsService),
-        restart: () => {
-            this.recovery.syncSession();
-            return this.recovery.retryPlayback();
-        },
-        giveUp: (issue) => this.recovery.showFailure(issue),
-    });
-    readonly reconnecting = computed(() => this.cutRestart.phase() !== null);
-    readonly accountFull = this.cutRestart.accountFull;
-    readonly cutFacts = this.cutRestart.facts;
     private readonly recovery = new WebPlayerRecoveryController({
         recoverySession: this.recoverySession,
         applicationHandoff: this.applicationHandoff,
@@ -251,8 +222,6 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.noteAnswer();
             this.playbackFailed.emit(code);
         },
-        tryCutRestart: (issue) => this.cutRestart.take(issue),
-        recovered: () => this.cutRestart.recovered(),
     });
     readonly playbackDiagnostic = this.recovery.playbackDiagnostic;
     readonly hasStartedPlayback = this.recovery.hasStartedPlayback;
@@ -266,9 +235,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         )
     );
     readonly playbackInteractionEnabled = computed(
-        () =>
-            this.visiblePlaybackDiagnostic() === null &&
-            this.cutRestart.phase() !== 'waiting'
+        () => this.visiblePlaybackDiagnostic() === null
     );
     readonly resolvedMediaTitle = computed(() =>
         resolveWebPlayerMediaTitle(this.mediaTitle(), this.resolvedPlayback())
@@ -302,10 +269,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.hasStartedPlayback
         );
         // Idea 37: the network back restarts what the cut broke, at once.
-        // Not under « Compte plein »: it would cut whoever took the place.
-        whenOnline(() => {
-            if (!this.accountFull()) this.retryFailedPlayback(true);
-        });
+        whenOnline(() => this.retryFailedPlayback(true));
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
             // Run the session sync before tracking intent, so that a new
@@ -315,9 +279,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             void this.recovery.diagnosticIntentToken();
             const sourceRevision = this.playbackSourceRevisionToken();
             untracked(() =>
-                this.cutRestart.applied(
-                    this.recoverySession.syncSourceRevision(sourceRevision)
-                )
+                this.recoverySession.syncSourceRevision(sourceRevision)
             );
             const token = this.playbackApplicationToken();
             const playback = untracked(this.resolvedPlayback);
@@ -337,7 +299,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     }
 
     ngOnDestroy(): void {
-        this.cutRestart.cancel();
         this.activity.flush();
         this.liveAutoFormat.destroy();
         this.applicationHandoff.destroy();
@@ -367,7 +328,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     ): void {
         if (!this.ownsApplication(ownership)) return;
 
-        this.cutRestart.heard(event.playing);
         if (this.recovery.recordTimeUpdate(ownership.token, event.playing))
             this.playbackStarted.emit(
                 this.playback() ?? this.resolvedPlayback()
@@ -403,7 +363,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     }
 
     retryPlayback(): void {
-        this.cutRestart.startedByHand();
         this.recovery.syncSession();
         this.recovery.retryPlayback();
     }

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { AsyncPipe } from '@angular/common';
 import { Component, NO_ERRORS_SCHEMA, output, signal } from '@angular/core';
 import {
@@ -13,7 +11,6 @@ import { Overlay } from '@angular/cdk/overlay';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
-import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
 import { BehaviorSubject, of } from 'rxjs';
 import {
@@ -259,7 +256,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                         StubChannelListHiddenStateComponent,
                         StubM3uLiveTilesComponent,
                         StubSidebarComponent,
-                        OnTouchPipe,
                         MockPipe(
                             TranslatePipe,
                             (value: string | null | undefined) => value ?? ''
@@ -290,20 +286,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         expect(query('.sidebar-restore')).toBeNull();
         expect(query('app-portal-empty-state')).not.toBeNull();
         expect(hiddenState()).toBeNull();
-    });
-
-    // Material's icon button has no padding here: its 24px icon would sit on
-    // the text line, 3px too high in its 32px button.
-    it('keeps the chevron in the middle of its button', () => {
-        const rule = readFileSync(
-            resolve(
-                process.cwd(),
-                'libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.scss'
-            ),
-            'utf8'
-        ).match(/\.sidebar-collapse-toggle \{([^{}]*)/)?.[1];
-        expect(rule).toContain('display: inline-flex;');
-        expect(rule).toContain('align-items: center;');
     });
 
     it('hides the rail through the shared per-surface state and swaps the empty state for a full-size way back', () => {
@@ -481,13 +463,12 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         });
 
         it('takes « hide the list » and its shortcut away with the list', () => {
-            const press = (repeat = false) =>
+            const press = () =>
                 document.dispatchEvent(
                     new KeyboardEvent('keydown', {
                         key: 'b',
                         ctrlKey: true,
                         bubbles: true,
-                        repeat,
                     })
                 );
             const collapsed = sidebarState.isCollapsedFor('m3u');
@@ -499,9 +480,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
             show(second);
             expect(sidebarState.withoutList()).toBeNull();
             press();
-            expect(collapsed()).toBe(true);
-            // Kept down, the keys toggle once (3R-TOUCHE-TENUE-DIRECT-F7).
-            press(true);
             expect(collapsed()).toBe(true);
 
             show(null);

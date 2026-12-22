@@ -8,8 +8,6 @@ const SCHEDULE_TTL_MS = 5 * 60_000;
 type FetchSchedule<T> = (options: {
     signal: AbortSignal;
     sessionId?: string;
-    /** Called when the provider was not asked: the next read need not wait. */
-    unpaced: () => void;
 }) => Promise<T>;
 
 interface PendingSchedule<T> {
@@ -48,26 +46,15 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
     private controller = new AbortController();
 
     constructor(
-        private readonly cancelTransport: (sessionId: string) => void,
-        private readonly worthKeeping: (value: T) => boolean = () => true
+        private readonly cancelTransport: (sessionId: string) => void
     ) {}
 
     clear(): void {
-        this.stop();
-        this.cached.clear();
-    }
-
-    /**
-     * Ends what is being read, and keeps what was worth it: the guide opens
-     * again on that.
-     */
-    stop(): void {
         this.controller.abort();
         for (const entry of this.pending.values()) entry.abort();
         this.controller = new AbortController();
+        this.cached.clear();
         this.pending.clear();
-        for (const [id, { value }] of this.cached)
-            if (!this.worthKeeping(value)) this.cached.delete(id);
     }
 
     expiresAt(id: string): number {
@@ -113,12 +100,7 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
         const controller = new AbortController();
         const sessionId = globalThis.crypto.randomUUID?.();
         // A cancelled consumer cannot settle native IPC that already started.
-        let paced = true;
-        const work = fetch({
-            signal: controller.signal,
-            sessionId,
-            unpaced: () => (paced = false),
-        });
+        const work = fetch({ signal: controller.signal, sessionId });
         const entry: PendingSchedule<T> = {
             work,
             consumers: 0,
@@ -134,8 +116,7 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
                 (programs) => this.finish(id, entry, programs),
                 () => this.finish(id, entry)
             )
-            // The pause spares the provider; the imported guide is on disk.
-            .then(() => (paced ? this.pause() : undefined))
+            .then(this.pause)
             .finally(() => this.slots.delete(slot));
         this.slots.add(slot);
         return entry;
@@ -165,10 +146,10 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
             value,
             expiresAt: Date.now() + SCHEDULE_TTL_MS,
         });
-        const kept = [...this.cached].filter(([, { value }]) =>
-            this.worthKeeping(value)
-        );
-        if (kept.length > CACHED_STREAMS) this.cached.delete(kept[0][0]);
+        if (this.cached.size > CACHED_STREAMS) {
+            const oldest = this.cached.keys().next().value;
+            if (oldest !== undefined) this.cached.delete(oldest);
+        }
     }
 
     private pause(): Promise<void> {

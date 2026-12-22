@@ -10,12 +10,8 @@ import type { Route } from '@playwright/test';
  * decodes, served with byte ranges.
  */
 
-/**
- * 30 s of tiny VP8 with an Opus sine: a sound this Chromium decodes, as the
- * relay's AAC is for the phone. `indexFirst`: its index at the start of the
- * file, where a jump reads it without asking for the end.
- */
-export function makeSoundClip({ indexFirst = false } = {}): Buffer {
+/** 30 s of tiny VP8 with an Opus sine: a sound this Chromium decodes, as the relay's AAC is for the phone. */
+export function makeSoundClip(): Buffer {
     const ffmpeg = require('ffmpeg-static') as string;
     const dir = mkdtempSync(join(tmpdir(), 'aurora-phone-relay-'));
     const file = join(dir, 'relay.webm');
@@ -44,7 +40,6 @@ export function makeSoundClip({ indexFirst = false } = {}): Buffer {
                 'libopus',
                 '-b:a',
                 '32k',
-                ...(indexFirst ? ['-cues_to_front', '1'] : []),
                 file,
             ],
             { windowsHide: true, stdio: 'ignore' }

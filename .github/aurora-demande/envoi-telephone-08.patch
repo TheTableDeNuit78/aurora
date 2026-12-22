@@ -1,0 +1,12 @@
+diff --git a/apps/web-backend/src/app/hosted-web-app.ts b/apps/web-backend/src/app/hosted-web-app.ts
+--- a/apps/web-backend/src/app/hosted-web-app.ts
++++ b/apps/web-backend/src/app/hosted-web-app.ts
+@@ -52,7 +52,7 @@ export function createHostedWebApp(
+             );
+     });
+     app.get(['/', '/index.html'], (_req, res) => sendIndex(res));
+-    app.get('/{*path}', hostedWebFiles(assets));
++    app.use(express.static(assets, { index: false, redirect: false }));
+     app.get('/{*path}', (req, res, next) => {
+         if (extname(req.path) || !req.accepts('html')) return next();
+         return sendIndex(res);

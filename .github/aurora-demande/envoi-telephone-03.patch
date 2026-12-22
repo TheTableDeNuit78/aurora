@@ -1,0 +1,12 @@
+diff --git a/apps/web-backend/src/app/hosted-web-files.ts b/apps/web-backend/src/app/hosted-web-files.ts
+--- a/apps/web-backend/src/app/hosted-web-files.ts
++++ b/apps/web-backend/src/app/hosted-web-files.ts
+@@ -17,7 +17,7 @@ const TEXT = /\.(?:css|js|json|svg|webmanifest)$/;
+  * Angular could change what is under the same name.
+  */
+ const NAMED_BY_CONTENT =
+-    /^\/(?:chunk-[\w-]{8}\.js|media\/[\w.-]+-[A-Z0-9]{8}\.\w+)$/;
++    /^\/(?:(?:chunk|main)-[\w-]{8}\.js|media\/[\w.-]+-[A-Z0-9]{8}\.\w+)$/;
+ 
+ /**
+  * 5-TELEPHONE-PAGE-COMPRESSEE-GARDEE-F4: the page's files, as a phone needs

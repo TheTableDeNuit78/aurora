@@ -1,206 +1,168 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
-index cd93acd4..9c21f787 100644
---- a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
-@@ -633,24 +633,13 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
-         });
- 
-         // Debout, sans fermer : repliées dans ⚙ ; tourné, revenues.
--        // 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 déc. 2026 à 23:53 :
--        // « cache le bouton en vertical et horizontal le fair apparaitre ») :
--        // debout, ni bouton du format ni image agrandie ; tourné, les deux.
-         await page.setViewportSize(DEBOUT);
-         await expect(sousTitres).toHaveCount(0);
-         await expect(vitesse).toHaveCount(0);
-         await expect(lecteur(page)).toBeVisible();
--        await page.mouse.move(DEBOUT.width / 2, DEBOUT.height / 2);
--        await page.screenshot({
--            path: test.info().outputPath('format-debout.png'),
--        });
--        await expect(format).toHaveCount(0);
--        await expect(film).toHaveCSS('object-fit', 'contain');
-         await page.setViewportSize(TOURNE);
-         await expect(sousTitres).toBeVisible();
-         await expect(vitesse).toBeVisible();
--        await expect(format).toBeVisible();
--        await expect(film).toHaveCSS('object-fit', 'cover');
- 
-         // Un toucher sur la vitesse : son réglage, dans la feuille du bas (le
-         // panneau à côté de la vidéo reste au PC large). La souris montre
-diff --git a/libs/ui/playback/src/lib/player-controls/touch-phone.ts b/libs/ui/playback/src/lib/player-controls/touch-phone.ts
-index 5a44599a..96af4899 100644
---- a/libs/ui/playback/src/lib/player-controls/touch-phone.ts
-+++ b/libs/ui/playback/src/lib/player-controls/touch-phone.ts
-@@ -17,27 +17,3 @@ export function isTouchPhone(): boolean {
-         window.matchMedia(TOUCH_PHONE_QUERY).matches
-     );
- }
--
--/** A phone held upright; a PC never matches, whatever its window's shape. */
--export const PHONE_UPRIGHT_QUERY = `${TOUCH_PHONE_QUERY} and (orientation: portrait)`;
--
--/**
-- * Says whether the phone is held upright: at once, then each time it is
-- * turned, until the returned stop.
-- */
--export function followPhoneUpright(
--    say: (upright: boolean) => void
--): () => void {
--    if (
--        typeof window === 'undefined' ||
--        typeof window.matchMedia !== 'function'
--    ) {
--        say(false);
--        return () => undefined;
--    }
--    const query = window.matchMedia(PHONE_UPRIGHT_QUERY);
--    const onTurn = () => say(query.matches);
--    query.addEventListener?.('change', onTurn);
--    onTurn();
--    return () => query.removeEventListener?.('change', onTurn);
--}
-diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts
-index e0951a78..ede3bdab 100644
---- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts
-+++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts
-@@ -456,64 +456,6 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
-             video.dispatchEvent(new Event('resize'));
-             expect(adapter.state().pictureRatio).toBeCloseTo(4 / 3);
-         });
--
--        // 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53).
--        describe('on a phone', () => {
--            let turn: (upright: boolean) => void;
--            let following: Set<() => void>;
--
--            beforeEach(() => {
--                following = new Set();
--                const query = {
--                    matches: true,
--                    addEventListener: (_name: string, heard: () => void) =>
--                        following.add(heard),
--                    removeEventListener: (_name: string, heard: () => void) =>
--                        following.delete(heard),
--                };
--                turn = (upright) => {
--                    query.matches = upright;
--                    following.forEach((heard) => heard());
--                };
--                Object.defineProperty(window, 'matchMedia', {
--                    configurable: true,
--                    value: () => query,
--                });
--            });
--
--            afterEach(() => {
--                delete (window as unknown as { matchMedia?: unknown })
--                    .matchMedia;
--            });
--
--            it('offers a format lying down only, and shows the whole picture upright', () => {
--                const video = createVideo();
--                adapter.attach(video);
--                expect(adapter.capabilities().aspectRatio).toBe(false);
--
--                turn(false);
--                expect(adapter.capabilities().aspectRatio).toBe(true);
--                adapter.commands.setAspectRatio('cover');
--                expect(shown(video)).toBe('cover');
--
--                turn(true);
--                expect(adapter.capabilities().aspectRatio).toBe(false);
--                expect(shown(video)).toBeUndefined();
--                video.dispatchEvent(new Event('timeupdate'));
--                expect(shown(video)).toBeUndefined();
--
--                // The one he chose, back when the phone lies down.
--                turn(false);
--                expect(shown(video)).toBe('cover');
--            });
--
--            it('follows the phone no more once the player is gone', () => {
--                adapter.attach(createVideo());
--                expect(following.size).toBe(1);
--                adapter.detach();
--                expect(following.size).toBe(0);
--            });
--        });
-     });
- 
-     it('normalizes a zero duration to null', () => {
-diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
-index 7403f7a8..179aaf0a 100644
---- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
-+++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
-@@ -19,7 +19,6 @@ import type {
-     PlayerTrack,
- } from './player-controls.model';
- import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
--import { followPhoneUpright } from './touch-phone';
- import {
-     injectSubtitleFallback,
-     interfaceLocale,
-@@ -115,13 +114,6 @@ export class WebVideoControlsAdapter implements PlayerController {
-     /** One of `pictureFormats`; a new player starts with the whole picture. */
-     private pictureFormat = 'no';
-     private readonly pictureFormats = supportedPictureFormats();
--    /**
--     * 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53: « ne pas
--     * le faire en vertical juste en horitontal »): held upright, a phone shows
--     * the whole picture and offers no format; the one chosen comes back when
--     * it lies down.
--     */
--    private upright = false;
- 
-     /** Bumped whenever DOM or engine-specific state must be re-read. */
-     private readonly tick = signal(0);
-@@ -179,7 +171,7 @@ export class WebVideoControlsAdapter implements PlayerController {
-                 (this.opts.canAdjustSubtitleDelay?.() ?? true),
-             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
-             qualityLevels: hasQualityLevels,
--            aspectRatio: !this.upright,
-+            aspectRatio: true,
-             pictureInPicture: pictureInPicture.supported,
-             seriesNavigation: !isLive && this.seriesNavigation() !== null,
-         };
-@@ -351,7 +343,7 @@ export class WebVideoControlsAdapter implements PlayerController {
-                 return;
-             }
-             this.pictureFormat = value;
--            this.drawPicture(this.video);
-+            applyPictureFormat(this.video, value);
-             this.refresh();
-         },
-         togglePictureInPicture: () => this.pictureInPicture.toggle(),
-@@ -371,28 +363,20 @@ export class WebVideoControlsAdapter implements PlayerController {
- 
-         const onEvent = () => {
-             if (this.video === video && this.bindingGeneration === generation) {
--                this.drawPicture(video);
-+                applyPictureFormat(video, this.pictureFormat);
-                 this.refresh();
-             }
-         };
-         for (const eventName of WEB_VIDEO_EVENTS) {
-             video.addEventListener(eventName, onEvent);
-         }
--        // Says it at once, which primes the initial snapshot.
--        const stopFollowing = followPhoneUpright((upright) => {
--            this.upright = upright;
--            onEvent();
--        });
-         this.detachFn = () => {
--            stopFollowing();
-             for (const eventName of WEB_VIDEO_EVENTS) {
-                 video.removeEventListener(eventName, onEvent);
-             }
-         };
--    }
--
--    private drawPicture(video: HTMLVideoElement): void {
--        applyPictureFormat(video, this.upright ? 'no' : this.pictureFormat);
-+        // Prime the initial snapshot.
-+        onEvent();
+diff --git a/apps/web-backend/src/app/hosted-web-app.spec.ts b/apps/web-backend/src/app/hosted-web-app.spec.ts
+index a5067778..e2b9da54 100644
+--- a/apps/web-backend/src/app/hosted-web-app.spec.ts
++++ b/apps/web-backend/src/app/hosted-web-app.spec.ts
+@@ -1,10 +1,9 @@
+-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+-import { request, type IncomingMessage } from 'node:http';
++import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
++import { request } from 'node:http';
+ import { tmpdir } from 'node:os';
+-import { dirname, join } from 'node:path';
++import { join } from 'node:path';
+ import type { AddressInfo } from 'node:net';
+ import { runInNewContext } from 'node:vm';
+-import { gunzipSync } from 'node:zlib';
+ import { Router } from 'express';
+ import { closeGracefully } from './graceful-shutdown';
+ import { listenHosted } from './hosted-listener';
+@@ -164,128 +163,3 @@ it('serves browser routes and authenticated API at one origin and rejects foreig
+         await rm(worktree, { recursive: true, force: true });
      }
+ });
+-
+-it('5-TELEPHONE-PAGE-COMPRESSEE-GARDEE-F4: the page leaves compressed, and a file the phone has is not sent again', async () => {
+-    const worktree = await mkdtemp(join(tmpdir(), '.iptvnator-hosted-web-'));
+-    const assets = join(worktree, 'pwa');
+-    const main = 'const page = "Synthetic page";\n'.repeat(400);
+-    const font = Buffer.from([0x77, 0x4f, 0x46, 0x32, 0, 1, 2, 3]);
+-    const files: Record<string, string | Buffer> = {
+-        'index.html': '<title>Synthetic PWA</title>',
+-        'main-SK33XVB2.js': main,
+-        'styles-6YLCKIUI.css': 'body { color: red; }\n'.repeat(50),
+-        'chunk-B-0lPhH4.js': main,
+-        'media/dm-sans-latin-400-normal-PK6QQEPM.woff2': font,
+-        'assets/i18n/fr.json': JSON.stringify({ HOME: 'Accueil' }),
+-        'assets/icons/apple-touch-icon.png': font,
+-    };
+-    const write = async (name: string, content: string | Buffer) => {
+-        await mkdir(dirname(join(assets, name)), { recursive: true });
+-        await writeFile(join(assets, name), content);
+-    };
+-    for (const [name, content] of Object.entries(files))
+-        await write(name, content);
+-    await writeFile(join(worktree, 'secret.js'), 'secret');
+-    const start = async () => {
+-        const server = await listenHosted(
+-            createHostedWebApp(createWebBackendApp(), assets),
+-            '127.0.0.1',
+-            0
+-        );
+-        const { port } = server.address() as AddressInfo;
+-        return {
+-            close: () => closeGracefully(server),
+-            /** As it travels: `fetch` would inflate it. */
+-            ask: (path: string, headers: Record<string, string> = {}) =>
+-                new Promise<{ head: IncomingMessage; body: Buffer }>(
+-                    (resolve, reject) => {
+-                        request(
+-                            { host: '127.0.0.1', port, path, headers },
+-                            (head) => {
+-                                const parts: Buffer[] = [];
+-                                head.on('data', (part) => parts.push(part));
+-                                head.on('end', () =>
+-                                    resolve({
+-                                        head,
+-                                        body: Buffer.concat(parts),
+-                                    })
+-                                );
+-                            }
+-                        )
+-                            .on('error', reject)
+-                            .end();
+-                    }
+-                ),
+-        };
+-    };
+-    const phone = { 'accept-encoding': 'gzip, deflate' };
+-    let pc = await start();
+-    try {
+-        const tags = new Map<string, string>();
+-        for (const [name, content] of Object.entries(files)) {
+-            if (name === 'index.html') continue;
+-            const { head, body } = await pc.ask(`/${name}`, phone);
+-            const text = /\.(?:js|css|json)$/.test(name);
+-            expect([name, head.statusCode]).toEqual([name, 200]);
+-            expect([name, head.headers['content-encoding']]).toEqual([
+-                name,
+-                text ? 'gzip' : undefined,
+-            ]);
+-            expect(text ? gunzipSync(body) : body).toEqual(
+-                Buffer.from(content)
+-            );
+-            // Kept without asking only when the name changes with the
+-            // content: Angular names `main-…` before its last step.
+-            expect([name, head.headers['cache-control']]).toEqual([
+-                name,
+-                /^(?:chunk-|media\/)/.test(name)
+-                    ? 'public, max-age=31536000, immutable'
+-                    : 'no-cache',
+-            ]);
+-            tags.set(name, head.headers.etag ?? '');
+-        }
+-        const sent = await pc.ask('/main-SK33XVB2.js', phone);
+-        expect(sent.head.headers['content-type']).toContain('text/javascript');
+-        expect(sent.head.headers['vary']).toContain('Accept-Encoding');
+-        expect(sent.body.length * 10).toBeLessThan(main.length);
+-        // Who does not say it reads gzip gets the text itself.
+-        const plain = await pc.ask('/main-SK33XVB2.js');
+-        expect(plain.head.headers['content-encoding']).toBeUndefined();
+-        expect(plain.body.toString()).toBe(main);
+-        // Outside the page, and what is not a file of it.
+-        for (const path of ['/..%2fsecret.js', '/../secret.js', '/assets.js'])
+-            expect((await pc.ask(path, phone)).head.statusCode).toBe(404);
+-        // Compressed once, then kept: no longer read from the disk.
+-        await rm(join(assets, 'main-SK33XVB2.js'));
+-        expect((await pc.ask('/main-SK33XVB2.js', phone)).body).toEqual(
+-            sent.body
+-        );
+-
+-        // Aurora starts again: Electron gives every file of its archive the
+-        // time it started. The phone, which has them all, gets none again.
+-        await pc.close();
+-        await write('main-SK33XVB2.js', main);
+-        for (const name of Object.keys(files))
+-            await utimes(join(assets, name), new Date(), new Date(2e12));
+-        await write(
+-            'assets/i18n/fr.json',
+-            JSON.stringify({ HOME: 'Chez toi' })
+-        );
+-        pc = await start();
+-        for (const [name, tag] of tags) {
+-            const { head, body } = await pc.ask(`/${name}`, {
+-                ...phone,
+-                'if-none-match': tag,
+-            });
+-            const changed = name === 'assets/i18n/fr.json';
+-            expect([name, head.statusCode]).toEqual([
+-                name,
+-                changed ? 200 : 304,
+-            ]);
+-            expect(body.length > 0).toBe(changed);
+-        }
+-    } finally {
+-        await pc.close();
+-        await rm(worktree, { recursive: true, force: true });
+-    }
+-});
+diff --git a/apps/web-backend/src/app/hosted-web-app.ts b/apps/web-backend/src/app/hosted-web-app.ts
+index e833f7d4..1abf7d58 100644
+--- a/apps/web-backend/src/app/hosted-web-app.ts
++++ b/apps/web-backend/src/app/hosted-web-app.ts
+@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
+ import { extname, join } from 'node:path';
+ import express, { type Express, type Response, type Router } from 'express';
+ import { HOSTED_MIRROR_HEADER } from '@iptvnator/shared/interfaces';
+-import { hostedWebFiles } from './hosted-web-files';
  
-     /**
+ const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
+ 
+@@ -52,7 +51,7 @@ export function createHostedWebApp(
+             );
+     });
+     app.get(['/', '/index.html'], (_req, res) => sendIndex(res));
+-    app.get('/{*path}', hostedWebFiles(assets));
++    app.use(express.static(assets, { index: false, redirect: false }));
+     app.get('/{*path}', (req, res, next) => {
+         if (extname(req.path) || !req.accepts('html')) return next();
+         return sendIndex(res);

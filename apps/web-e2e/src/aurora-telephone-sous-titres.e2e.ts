@@ -557,9 +557,9 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
             // En entier à l'écran du téléphone, sans déborder de son menu.
             await dit.scrollIntoViewIfNeeded();
             await expect(dit).toBeInViewport({ ratio: 1 });
-            await expect
-                .poll(() => dit.evaluate((p) => p.scrollWidth <= p.clientWidth))
-                .toBe(true);
+            expect(
+                await dit.evaluate((p) => p.scrollWidth <= p.clientWidth)
+            ).toBe(true);
             await page.screenshot({
                 path: testInfo.outputPath('telephone-sous-titres-en-image.png'),
             });

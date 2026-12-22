@@ -9,6 +9,7 @@ import {
     judge,
     median,
     readPasses,
+    sheetSeen,
     stat,
     windows,
 } from './check-speed-locks.mjs';
@@ -920,4 +921,354 @@ test('the same directory given twice (Series first) counts its passes once', (t)
     const dir = seriesWithViews(t, () => VUE);
     const r = runOn(path.join(dir, 'reduced'), path.join(dir, 'reduced'));
     assert.match(r.stdout, /sur 3 passages\n/);
+});
+
+// 5-SONDE-FICHE-TETE-OU-ENTIERE-F4 (the 4, 22 Dec 2026): on 28 Nov at 19:48 the film of the « fiche » tour was opened in the profile's
+// copy, which keeps its detail since. The probe then measured the whole sheet, drawn at once, against ceilings posed on the head alone,
+// and read a slowdown the app never had. The pass now says which sheet it saw, and a lock which one its ceiling was measured on.
+/** measure.cjs's step run in a page of fakes, one state per frame: `shell` (the sheet and its title), `chip` (still pending), `image`. */
+function stepInFakePage(ecran, cible, frames) {
+    const src = fs.readFileSync(path.join(HERE, 'measure.cjs'), 'utf8');
+    const fn = src.match(/^function etapeDansLaPage\([\s\S]*?^\}/m);
+    assert.ok(fn, 'etapeDansLaPage in measure.cjs');
+    let frame = 0;
+    const now = () => frames[Math.min(frame, frames.length - 1)];
+    const seen = {
+        isConnected: true,
+        parentElement: null,
+        textContent: 'Un titre',
+        complete: true,
+        naturalWidth: 100,
+        click: () => undefined,
+        getAttribute: () => '/workspace/vod',
+        getBoundingClientRect: () => ({
+            width: 100,
+            height: 100,
+            top: 0,
+            bottom: 100,
+            left: 0,
+            right: 100,
+        }),
+    };
+    const shell = { querySelectorAll: () => [seen] };
+    const page = {
+        document: {
+            body: {},
+            querySelector: (s) =>
+                s === 'app-portal-detail-shell'
+                    ? now().shell
+                        ? shell
+                        : null
+                    : s === '[data-test-id="hero-pending-chip"]' && now().chip
+                      ? seen
+                      : null,
+            querySelectorAll: (s) =>
+                s === 'app-portal-detail-shell img' && !now().image
+                    ? []
+                    : Array(5).fill(seen),
+        },
+        location: { href: 'file:///index.html#/vod', pathname: '/vod' },
+        history: { pushState: () => undefined },
+        innerWidth: 1264,
+        innerHeight: 681,
+        getComputedStyle: () => ({
+            visibility: 'visible',
+            display: 'block',
+            opacity: '1',
+        }),
+        requestAnimationFrame: (f) =>
+            setImmediate(() => {
+                frame++;
+                f();
+            }),
+        MessageChannel: class {
+            port1 = {};
+            port2 = { postMessage: () => setImmediate(this.port1.onmessage) };
+        },
+    };
+    return new Function(...Object.keys(page), `return (${fn[0]});`)(
+        ...Object.values(page)
+    )({ ecran, cible });
+}
+
+test('measure.cjs says which sheet its « fiche » tour saw, on the very frame that shows the title', async () => {
+    const none = {};
+    const head = { shell: true, chip: true };
+    const whole = { shell: true, image: true };
+    // The head first, the whole sheet one frame later: « contenu » measured the head.
+    const r = await stepInFakePage('fiche', 'carte', [none, none, head, whole]);
+    assert.equal(typeof r.contenu, 'number');
+    assert.equal(r.pending, true);
+    const kept = await stepInFakePage('fiche', 'carte', [none, none, whole]);
+    assert.equal(typeof kept.contenu, 'number');
+    assert.equal(kept.pending, false);
+    // A screen that is no sheet says nothing of it.
+    const films = await stepInFakePage('films', '/vod$', [none]);
+    assert.equal(typeof films.contenu, 'number');
+    assert.equal('pending' in films, false);
+});
+
+/** The same passes, the « fiche » tour's 1st visit saying its card, and that it saw the head alone (true), the whole sheet (false), or not. */
+const withSheet = (passes, pendingOf) =>
+    passes.map((p, i) => ({
+        ...p,
+        etapes: p.etapes.map((s) =>
+            s.ecran === 'fiche' && s.tour === 1
+                ? {
+                      ...s,
+                      carte: 'Un film (2026)',
+                      ...(pendingOf(i) === undefined
+                          ? {}
+                          : { pending: pendingOf(i) }),
+                  }
+                : s
+        ),
+    }));
+const HEAD = () => true;
+const WHOLE = () => false;
+const sheetAt = (tour) => ({ ecran: 'fiche', tour });
+const stateOf = (pendingOf) =>
+    sheetSeen(withSheet(series('4-11/after-normal'), pendingOf), sheetAt(1))
+        .state;
+
+test('sheetSeen(): the head, the whole sheet, a mix, an older series, and a screen that is no sheet', () => {
+    assert.deepEqual(
+        sheetSeen(withSheet(series('4-11/after-normal'), HEAD), sheetAt(1)),
+        {
+            tete: 3,
+            entiere: 0,
+            unknown: 0,
+            cartes: ['Un film (2026)'],
+            state: 'tete',
+        }
+    );
+    assert.equal(stateOf(WHOLE), 'entiere');
+    assert.equal(
+        stateOf((i) => i === 1),
+        'melange'
+    );
+    // A pass that says beside one that does not proves nothing.
+    assert.equal(
+        stateOf((i) => (i === 1 ? undefined : true)),
+        'melange'
+    );
+    assert.equal(
+        stateOf(() => undefined),
+        'inconnue'
+    );
+    assert.equal(
+        sheetSeen(series('4-11/after-normal'), sheetAt(9)).state,
+        null
+    );
+    assert.equal(
+        sheetSeen(series('4-11/after-normal'), { ecran: 'films', tour: 1 })
+            .state,
+        null
+    );
+});
+
+test('sheetSeen(): a pass whose title never showed says no sheet, and its lock still falls for it', () => {
+    const passes = withSheet(series('4-11/after-normal'), HEAD);
+    const step = passes[0].etapes.find((e) => e.ecran === 'fiche');
+    step.contenu = null;
+    step.complet = null;
+    delete step.pending;
+    assert.equal(sheetSeen(passes, sheetAt(1)).state, 'tete');
+    const r = judge(
+        passes,
+        withSheet(series('4-11/after-reduced'), HEAD),
+        sheetLocks({ fiche: 'entiere' })
+    );
+    assert.deepEqual(r.rows[0].faults, ['rien mesuré']);
+    assert.equal(r.rows[0].notJudged, null);
+    assert.equal(r.fell, true);
+});
+
+/** The witness of the 4 and one lock on the sheet's whole image per given part, 36 ms at most (the series of 4-11 measured 37). */
+function sheetLocks(...parts) {
+    return {
+        temoin: ceilingsF4.temoin,
+        verrous: parts.map((part, i) => ({
+            nom: `la fiche ${i + 1}`,
+            ecran: 'fiche',
+            tour: 1,
+            mesure: 'complet',
+            coutMax: 25,
+            reduitMax: 36,
+            ...part,
+        })),
+    };
+}
+const judgedSheet = (pendingOf, ...parts) =>
+    judge(
+        withSheet(series('4-11/after-normal'), pendingOf),
+        withSheet(series('4-11/after-reduced'), pendingOf),
+        sheetLocks(...parts)
+    );
+
+test('a lock is judged on the sheet its ceiling was measured on, and not on the other one', () => {
+    const own = judgedSheet(HEAD, { fiche: 'tete' });
+    assert.deepEqual(own.rows[0].faults, ['sans animations 37 > 36']);
+    assert.equal(own.fell, true);
+    assert.equal(own.unjudged, false);
+    const other = judgedSheet(WHOLE, { fiche: 'tete' });
+    assert.deepEqual(other.rows[0].faults, []);
+    assert.equal(
+        other.rows[0].notJudged,
+        'son plafond vaut pour la tête seule, la mesure a vu la fiche entière'
+    );
+    assert.equal(other.fell, false);
+    assert.equal(other.unjudged, true);
+});
+
+test('two locks, one per sheet: the one of the sheet measured judges, the other is covered', () => {
+    const r = judgedSheet(
+        WHOLE,
+        { fiche: 'tete' },
+        { fiche: 'entiere', reduitMax: 60 }
+    );
+    assert.deepEqual(
+        r.rows.map((row) => [Boolean(row.notJudged), row.covered, row.faults]),
+        [
+            [true, true, []],
+            [false, true, []],
+        ]
+    );
+    assert.equal(r.unjudged, false);
+    // Another measure of the same tour covers nothing, nor does a lock that does not say its sheet.
+    for (const beside of [
+        { fiche: 'entiere', mesure: 'contenu', reduitMax: 60 },
+        { reduitMax: 60 },
+    ])
+        assert.equal(
+            judgedSheet(WHOLE, { fiche: 'tete' }, beside).unjudged,
+            true
+        );
+});
+
+test('passes that saw different sheets judge no lock of that tour, even one that does not say its sheet; the others are judged', () => {
+    const mix = (i) => i === 1;
+    const r = judge(
+        withSheet(series('4-11/after-normal'), mix),
+        withSheet(series('4-11/after-reduced'), mix),
+        ceilingsF4At0615
+    );
+    assert.deepEqual(
+        r.rows.map((row) => [row.lock.ecran, row.notJudged]),
+        [
+            ['fiche', 'les passages n’ont pas tous mesuré la même fiche'],
+            ['fiche-survol-accueil', null],
+        ]
+    );
+    assert.equal(r.unjudged, true);
+    // One side all head, the other all whole: each side agrees with itself, their cost would compare two drawings.
+    const sides = judge(
+        withSheet(series('4-11/after-normal'), HEAD),
+        withSheet(series('4-11/after-reduced'), WHOLE),
+        sheetLocks({ fiche: 'tete' })
+    );
+    assert.equal(sides.unjudged, true);
+});
+
+test('a series measured before « pending » is judged as before, whatever sheet its lock says', () => {
+    for (const fiche of ['tete', 'entiere', undefined]) {
+        const r = judgedSheet(() => undefined, { fiche });
+        assert.deepEqual(r.rows[0].faults, ['sans animations 37 > 36'], fiche);
+        assert.equal(r.unjudged, false);
+    }
+});
+
+/** The command on the series of 4-11, each « fiche » tour saying its sheet, with these locks. */
+function runOnSheets(t, pendingOf, locks) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verrous-fiche-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    for (const side of ['normal', 'reduced']) {
+        fs.mkdirSync(path.join(dir, side));
+        withSheet(series(`4-11/after-${side}`), pendingOf).forEach((p, i) =>
+            fs.writeFileSync(
+                path.join(dir, side, `passage-${i + 1}.json`),
+                JSON.stringify(p)
+            )
+        );
+    }
+    const file = path.join(dir, 'ceilings-essai.json');
+    fs.writeFileSync(file, JSON.stringify(locks));
+    return spawnSync(
+        process.execPath,
+        [
+            path.join(HERE, 'check-speed-locks.mjs'),
+            path.join(dir, 'normal'),
+            path.join(dir, 'reduced'),
+            file,
+        ],
+        { encoding: 'utf8' }
+    );
+}
+
+test('the command says the sheet measured and exits 3 when no lock is judged on it, 0 when one is, 1 when another lock falls', (t) => {
+    const high = { reduitMax: 60 };
+    const alone = runOnSheets(t, WHOLE, sheetLocks({ fiche: 'tete', ...high }));
+    assert.equal(alone.status, 3, alone.stdout + alone.stderr);
+    assert.match(
+        alone.stdout,
+        /fiche mesurée, tour 1, par passage : la fiche entière \(6\) — Un film \(2026\)\n/
+    );
+    assert.match(
+        alone.stdout,
+        /\| \*\*PAS JUGÉ\*\* : son plafond vaut pour la tête seule, la mesure a vu la fiche entière \|\n/
+    );
+    assert.match(alone.stdout, /UNE MESURE N’EST PAS JUGÉE/);
+
+    const both = runOnSheets(
+        t,
+        WHOLE,
+        sheetLocks({ fiche: 'tete', ...high }, { fiche: 'entiere', ...high })
+    );
+    assert.equal(both.status, 0, both.stdout + both.stderr);
+    assert.match(
+        both.stdout,
+        /\| pas jugé : .* \(un autre verrou la juge\) \|/
+    );
+    assert.doesNotMatch(both.stdout, /UNE MESURE N’EST PAS JUGÉE/);
+
+    const fallen = runOnSheets(
+        t,
+        WHOLE,
+        sheetLocks(
+            { fiche: 'tete' },
+            { fiche: 'entiere', mesure: 'contenu', reduitMax: 1 }
+        )
+    );
+    assert.equal(fallen.status, 1, fallen.stdout + fallen.stderr);
+    assert.match(fallen.stdout, /UNE MESURE N’EST PAS JUGÉE/);
+});
+
+test('the command says « inconnue » for the sheet of an older series, and nothing where no sheet was opened', (t) => {
+    const older = runOnSheets(
+        t,
+        () => undefined,
+        sheetLocks({ fiche: 'entiere', reduitMax: 60 })
+    );
+    assert.equal(older.status, 0, older.stdout + older.stderr);
+    assert.match(
+        older.stdout,
+        /fiche mesurée, tour 1, par passage : inconnue \(6\) — /
+    );
+    assert.doesNotMatch(older.stdout, /fiche mesurée, tour 2/);
+});
+
+test('every ceilings file: a lock says its sheet only on a « fiche » tour, by a name the judge knows', () => {
+    const files = fs
+        .readdirSync(HERE)
+        .filter((f) => /^(series-first-)?ceilings-.+\.json$/.test(f));
+    assert.ok(files.length >= 4, files.join(', '));
+    for (const f of files)
+        for (const v of JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8'))
+            .verrous)
+            if ('fiche' in v)
+                assert.deepEqual(
+                    [v.ecran, ['tete', 'entiere'].includes(v.fiche)],
+                    ['fiche', true],
+                    `${f} : ${v.nom}`
+                );
 });
