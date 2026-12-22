@@ -40,10 +40,21 @@ env:
     NX_DAEMON: false
 
 jobs:
+    # LES LONGS D'ABORD (3O-GITHUB-JEST-EN-TRANCHES-F2, 22 déc. 2026) : GitHub ne nous donne que 13 ou 14 machines à la fois, et
+    # les sert dans l'ordre où les jobs naissent. Un job qui a « needs » ne naît qu'à la fin de celui qu'il attend : les courts
+    # (lint et types, jest, le téléphone) naissent donc après les tranches Electron et web, et bouchent les trous de la fin.
+    depart:
+        name: Départ des essais courts
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - run: echo "Les longs sont en file, les courts partent."
+
     verifs:
-        name: Lint, types et jest
+        name: Lint et types
+        needs: depart
         runs-on: windows-latest
-        timeout-minutes: 90
+        timeout-minutes: 60
         steps:
             - uses: actions/checkout@v7
 
@@ -103,17 +114,51 @@ jobs:
                   fi
                   exit $c
 
-            - name: Jest, tous les projets
-              if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+    # Jest sur 4 machines : seul, il prenait 24 min des 31 du run n° 3. Le partage se fait par projet
+    # (.github/scripts/aurora-tranche-jest.mjs dit pourquoi) ; la liste vient de nx à chaque fois : un projet neuf entre seul.
+    jest:
+        name: Jest (${{ matrix.shard }}/4)
+        needs: depart
+        runs-on: windows-latest
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3, 4]
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v6.1.0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: 'pnpm'
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Jest, une tranche des projets
               shell: bash
               run: |
-                  c=0; pnpm run test:unit:ci > verif.txt 2>&1 || c=$?
+                  c=0; p=
+                  { pnpm exec nx show projects --with-target test --json > projets.json 2> partage.txt &&
+                      p=$(node .github/scripts/aurora-tranche-jest.mjs ${{ matrix.shard }}/4 projets.json 2>> partage.txt); } || c=$?
+                  cat partage.txt
+                  if [ "$c" -ne 0 ] || [ -z "$p" ]; then
+                      echo "::error title=Jest, le partage des projets::$(tail -5 partage.txt | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
+                      exit 1
+                  fi
+                  echo "projets : $p"
+                  pnpm exec nx run-many --target=test --projects="$p" --parallel=3 --output-style=static > verif.txt 2>&1 || c=$?
                   cat verif.txt
                   if [ "$c" -ne 0 ]; then
                       # Au run n° 3, les 80 lignes gardées n'étaient que « ● Console » et des bilans tout verts, aucun FAIL :
                       # les couleurs s'ôtent d'abord, puis ces deux sortes s'écartent.
                       l=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |^Test Suites:.* failed|^Tests:.* failed|Failed tasks|^ +- [^ ]+:test|Cannot find module|Command failed' | grep -avE '● Console' || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
-                      echo "::error title=Jest, tous les projets::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                      echo "::error title=Jest, tranche ${{ matrix.shard }}/4::${l:-aucune ligne reconnue : le journal du job (connecté)}"
                   fi
                   exit $c
 
@@ -172,6 +217,7 @@ jobs:
     # runs n° 1 à 3, jamais sur le PC. Ce job dit pourquoi, en annotations ; il ne fait jamais tomber le run.
     releve:
         name: Relevé des 3 e2e de souris (provisoire)
+        needs: depart
         runs-on: windows-latest
         timeout-minutes: 30
         continue-on-error: true
@@ -412,6 +458,7 @@ jobs:
 
     telephone-synchro-e2e:
         name: E2E du téléphone relié au PC
+        needs: depart
         runs-on: windows-latest
         timeout-minutes: 60
         env:
