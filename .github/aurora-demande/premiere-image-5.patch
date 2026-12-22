@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/m3-theme.scss b/apps/web/src/m3-theme.scss
+index de44d9a3..0f9dcbbd 100644
+--- a/apps/web/src/m3-theme.scss
++++ b/apps/web/src/m3-theme.scss
+@@ -311,7 +311,6 @@ html {
+             --app-dialog-enter-easing,
+             cubic-bezier(0, 0, 0.2, 1)
+         );
+-        transition-delay: -16ms;
+     }
+ 
+     .mat-mdc-dialog-inner-container {

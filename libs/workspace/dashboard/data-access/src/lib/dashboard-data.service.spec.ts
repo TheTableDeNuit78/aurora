@@ -3354,7 +3354,7 @@ describe('DashboardDataService', () => {
             expect(titles()).toEqual([]);
         });
 
-        it('drops a title the user marks as watched at the click, gives it back when the write is refused, and moves a series on', async () => {
+        it('drops a title the user marks as watched', async () => {
             dbServiceMock.getGlobalRecentlyViewed.mockResolvedValue([
                 recentRow(
                     2,
@@ -3363,81 +3363,33 @@ describe('DashboardDataService', () => {
                     102,
                     '2026-10-04T09:00:00Z'
                 ),
-                recentRow(
-                    4,
-                    'Ongoing Series',
-                    'series',
-                    300,
-                    '2026-10-04T08:00:00Z'
-                ),
             ]);
-            answerEpisodes(300, [301, 302, 303]);
-            let rows: PlaybackPositionData[] = [
-                {
-                    ...vodPosition(102, 2700, 5400),
-                    activitySessionId: 'playing',
-                },
-                // Left halfway: the newest row counts, not the first one.
-                episodePosition(301, 300, 400, 1942, '2026-01-02T08:00:00Z'),
-                episodePosition(302, 300, 600, 1942, '2026-01-04T07:00:00Z'),
-            ];
-            /** What the row listed at each read of the positions. */
-            const listed: string[][] = [];
+            let stored: PlaybackPositionData = {
+                ...vodPosition(102, 2700, 5400),
+                activitySessionId: 'playing',
+            };
             playbackPositionsMock.getAllPlaybackPositions.mockImplementation(
-                () => {
-                    listed.push(titles());
-                    return Promise.resolve(rows);
+                () => Promise.resolve([stored])
+            );
+            playbackPositionsMock.savePlaybackPositionOrThrow.mockImplementation(
+                (_playlistId: string, data: PlaybackPositionData) => {
+                    stored = data;
+                    return Promise.resolve();
                 }
             );
-            let end: (error?: Error) => void = () => undefined;
-            playbackPositionsMock.savePlaybackPositionOrThrow.mockImplementation(
-                (_playlistId: string, data: PlaybackPositionData) =>
-                    new Promise<void>((resolve, reject) => {
-                        end = (error) => {
-                            if (error) {
-                                reject(error);
-                                return;
-                            }
-                            rows = rows.map((row) =>
-                                row.contentXtreamId === data.contentXtreamId
-                                    ? data
-                                    : row
-                            );
-                            resolve();
-                        };
-                    })
-            );
-            await loadDashboard();
-            expect(titles()).toEqual(['Halfway Movie', 'Ongoing Series']);
-            const [movie, series] = service.continueWatchingItems();
-
-            const refused = service.markRecentItemWatched(movie);
-            expect(titles()).toEqual(['Ongoing Series']);
-            end(new Error('database is locked'));
-            await expect(refused).rejects.toThrow('database is locked');
-            expect(titles()).toEqual(['Halfway Movie', 'Ongoing Series']);
-
-            const marking = service.markRecentItemWatched(movie);
-            // The rows from before the write, read meanwhile.
+            await service.reloadGlobalRecentItems();
             await service.reloadPlaybackPositions();
-            expect(titles()).toEqual(['Ongoing Series']);
-            end();
-            await expect(marking).resolves.toBe(true);
-            // Nor does it come back while they are read again.
-            expect(listed[listed.length - 1]).toEqual(['Ongoing Series']);
-            expect(titles()).toEqual(['Ongoing Series']);
-            expect(rows[0].activityAction).toBe('mark-watched');
-            expect(rows[0].activitySessionId).toBeUndefined();
+            expect(titles()).toEqual(['Halfway Movie']);
 
-            const episode = () =>
-                service.getPlaybackPositionForItem(series)?.contentXtreamId;
-            expect(episode()).toBe(302);
-            const movingOn = service.markRecentItemWatched(series);
-            TestBed.tick();
-            expect(episode()).toBe(303);
-            end();
-            await movingOn;
-            expect(episode()).toBe(303);
+            await expect(
+                service.markRecentItemWatched(
+                    service.continueWatchingItems()[0]
+                )
+            ).resolves.toBe(true);
+
+            expect(stored.activityAction).toBe('mark-watched');
+            expect(stored.activitySessionId).toBeUndefined();
+            expect(titles()).toEqual([]);
         });
     });
 

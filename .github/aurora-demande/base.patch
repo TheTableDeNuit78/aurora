@@ -1,767 +1,264 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
-index e77225db..196847fd 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts
-@@ -977,10 +977,7 @@ describe('withContent import state', () => {
-         const initialization = store.initializeContent();
-         await waitForCondition(() => Boolean(store.activeImportSessionId()));
+diff --git a/apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts b/apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts
+index d68f10d4..4ff36884 100644
+--- a/apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts
+@@ -355,8 +355,8 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and
+                     NONE
+                 );
  
--        // Said at the click, before the provider's requests are stopped.
--        const cancelled = store.cancelImport();
--        expect(store.isCancellingImport()).toBe(true);
--        await cancelled;
-+        await store.cancelImport();
+-                // Gone at once, as the old menu: its leaving takes no time,
+-                // not Material's 100ms fade after 25ms (styles.scss).
++                // Gone at once, as the old menu: its leaving takes 1ms, not
++                // Material's 100ms fade after 25ms.
+                 await page.evaluate(() => {
+                     const el = document.querySelector(
+                         '.catalog-card-menu-panel'
+@@ -397,7 +397,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and
+                                 }
+                             ).leaving
+                     )
+-                ).toEqual(['_mat-menu-exit', '0s', '0s']);
++                ).toEqual(['_mat-menu-exit', '0.001s', '0s']);
+                 await expect(rows).toHaveCount(0);
  
-         expect(store.isCancellingImport()).toBe(true);
-         expect(store.contentInitBlockReason()).toBe('cancelled');
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts
-index 45bb62ec..5624ed6d 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts
-@@ -108,8 +108,6 @@ function setUp(
-         getSeason: jest.fn(async () => ({
-             episodes: [{ episode_number: 1, name: 'Le premier' }],
-         })),
--        askSagaAhead: jest.fn(),
--        askPersonAhead: jest.fn(),
-     };
-     const airing = { getAiring: jest.fn(async () => null) };
-     let current: typeof playlist | null = playlist;
-@@ -737,45 +735,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
-         expect(airing.getAiring).toHaveBeenCalledTimes(2);
-     });
- 
--    it("asks a hovered film's saga once its sheet is merged, a whole one's too (5-FICHES-SAGA-AVANT-LE-CLIC-F4)", async () => {
--        const { prefetch, tmdb } = setUp();
--        const merge = deferred<unknown>();
--        tmdb.enrichMovie.mockImplementationOnce(() => merge.promise as never);
--        prefetch.prefetch({ kind: 'vod', id: 42 }, false);
--        await settle();
--        expect(tmdb.askSagaAhead).not.toHaveBeenCalled();
--        merge.resolve({
--            id: 603,
--            overview: 'TMDB overview',
--            belongs_to_collection: { id: 2344, name: 'Synthetic - Saga' },
--        });
--        await settle();
--        const saga = { id: 2344, name: 'Synthetic - Saga' };
--        expect(tmdb.askSagaAhead.mock.calls).toEqual([[saga]]);
--        prefetch.prefetch({ kind: 'vod', id: 42 }, false);
--        await settle();
--        expect(tmdb.askSagaAhead.mock.calls).toEqual([[saga], [saga]]);
--        expect(tmdb.enrichMovie).toHaveBeenCalledTimes(1);
--        expect(tmdb.askPersonAhead).not.toHaveBeenCalled();
--    });
--
--    it("asks a hovered series' first two creators, those its row reads (5-FICHES-SAGA-AVANT-LE-CLIC-F4)", async () => {
--        const { prefetch, tmdb } = setUp();
--        tmdb.enrichTv.mockResolvedValue({
--            id: 1399,
--            overview: 'TMDB tv',
--            created_by: [
--                { id: 1, name: 'A' },
--                { id: 2, name: 'B' },
--                { id: 3, name: 'C' },
--            ],
--        } as never);
--        prefetch.prefetch({ kind: 'series', id: 7 }, false);
--        await settle();
--        expect(tmdb.askPersonAhead.mock.calls).toEqual([[1], [2]]);
--        expect(tmdb.askSagaAhead).not.toHaveBeenCalled();
--    });
--
-     it('asks the next episode beside the season, not after it', async () => {
-         const { prefetch, tmdb, airing } = setUp();
-         const season = deferred<null>();
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
-index f85b3b83..04d82b50 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.ts
-@@ -1,13 +1,10 @@
- import { inject, Injectable } from '@angular/core';
- import { TmdbAiringService, TmdbEnrichmentService } from '@iptvnator/services';
- import { createLogger } from '@iptvnator/portal/shared/util/logger';
--import {
--    getXtreamVodInfo,
--    type TmdbEnrichedCastMember,
--    type XtreamSerieDetails,
--    type XtreamVodDetails,
-+import type {
-+    XtreamSerieDetails,
-+    XtreamVodDetails,
- } from '@iptvnator/shared/interfaces';
--import { pickCreators } from '@iptvnator/shared/tmdb';
- import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
- import { XtreamApiService } from '../services/xtream-api.service';
- import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
-@@ -314,11 +311,7 @@ export class XtreamSheetPrefetch {
-             id,
-             vodInfoForEnrichment(selection)
-         );
--        const drawn = sheet.draw(selection);
--        if (drawn !== selection) {
--            this.askSaga(source, drawn);
--            return null;
--        }
-+        if (sheet.draw(selection) !== selection) return null;
-         return async () => {
-             const { enrichVodSelectionWithTmdb } =
-                 await import('./xtream-tmdb-enrichment');
-@@ -331,23 +324,11 @@ export class XtreamSheetPrefetch {
-                     sheet.memory
-                 )
-             );
--            const merged = sheet.draw(selection);
--            if (merged === selection) this.keepNothing(key, source);
--            else this.askSaga(source, merged);
-+            if (sheet.draw(selection) === selection)
-+                this.keepNothing(key, source);
-         };
-     }
- 
--    /**
--     * 5-FICHES-SAGA-AVANT-LE-CLIC-F4: a merged film's saga, asked before its
--     * sheet opens instead of once it is drawn. The opening never waits for it.
--     */
--    private askSaga(source: SheetAheadSource, drawn: unknown): void {
--        if (!source.isCurrent()) return;
--        this.tmdb.askSagaAhead(
--            getXtreamVodInfo(drawn as XtreamVodDetails)?.tmdb_collection
--        );
--    }
--
-     private async series(
-         key: string,
-         source: SheetAheadSource,
-@@ -406,12 +387,7 @@ export class XtreamSheetPrefetch {
-             JSON.parse(known) as XtreamSerieDetails
-         );
-         const info = sheet.drawSeries(item).item['info'] as
--            | {
--                  tmdb_id?: unknown;
--                  tmdb_directors?: TmdbEnrichedCastMember[];
--              }
--            | null
--            | undefined;
-+            { tmdb_id?: unknown } | null | undefined;
-         const tmdbId = info?.tmdb_id;
-         if (typeof tmdbId !== 'number') return;
-         void this.airing
-@@ -419,10 +395,6 @@ export class XtreamSheetPrefetch {
-             .catch((error) =>
-                 this.logger.debug('Next episode not asked ahead', error)
-             );
--        // « Du même créateur » (5-FICHES-SAGA-AVANT-LE-CLIC-F4): its people,
--        // the ones `SerialDetailsCreatorService` reads once the sheet opens.
--        for (const creator of pickCreators(info?.tmdb_directors))
--            this.tmdb.askPersonAhead(creator.id);
-     }
- 
-     /**
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts
-index 341de6ba..b852c35c 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts
-@@ -14,6 +14,7 @@ import {
-     SerialDetailsCreatorService,
-     creatorCredits,
-     ownersOf,
-+    pickCreators,
- } from './serial-details-creator.service';
- import type { XtreamSerieDetailsView } from './serial-details-playback.service';
- 
-@@ -535,6 +536,25 @@ describe('SerialDetailsCreatorService', () => {
-     });
- });
- 
-+describe('pickCreators', () => {
-+    it('keeps the first two with a person id and a name, each once', () => {
-+        expect(
-+            pickCreators([
-+                { name: 'Sans Id' },
-+                { name: 'A', tmdbPersonId: 1 },
-+                { name: 'A encore', tmdbPersonId: 1 },
-+                { name: ' ', tmdbPersonId: 5 },
-+                { name: 'B', tmdbPersonId: 2 },
-+                { name: 'C', tmdbPersonId: 3 },
-+            ] as unknown as Parameters<typeof pickCreators>[0])
-+        ).toEqual([
-+            { id: 1, name: 'A' },
-+            { id: 2, name: 'B' },
-+        ]);
-+        expect(pickCreators(undefined)).toEqual([]);
-+    });
-+});
-+
- // 3B-SAGA-TITRE-ORIGINAL: TMDB's original title, for a catalog that names a
- // film « EN - El Camino: A Breaking Bad Movie » where TMDB writes « El
- // Camino : Un film Breaking Bad ».
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts
-index e94ca37c..83a5e968 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.ts
-@@ -19,12 +19,11 @@ import {
- } from '@iptvnator/services';
- import {
-     normalizeTitleKeys,
-+    TmdbEnrichedCastMember,
-     TmdbRecommendation,
- } from '@iptvnator/shared/interfaces';
- import {
-     mapPersonFilmography,
--    pickCreators,
--    type TmdbCreator,
-     type TmdbPersonDetails,
- } from '@iptvnator/shared/tmdb';
- import type { SimilarRailItem } from '@iptvnator/ui/components';
-@@ -37,9 +36,16 @@ import type { XtreamSerieDetailsView } from './serial-details-playback.service';
- 
- /** Fourteen cards at most, as the film's saga row (RelatedRow.tsx:77). */
- const CREATOR_LIMIT = 14;
-+/** One TMDB request per creator: the first two are enough for a row. */
-+const MAX_CREATORS = 2;
- 
- type CreatorKind = 'series' | 'movie';
- 
-+interface Creator {
-+    readonly id: number;
-+    readonly name: string;
-+}
-+
- interface CreatorPerson {
-     readonly name: string;
-     readonly person: TmdbPersonDetails;
-@@ -64,7 +70,29 @@ export interface CreatorRowTitle {
-     readonly params: Readonly<Record<string, string>>;
+                 // « Refine » left (C170 a): its sort and watch status are the
+diff --git a/apps/electron-backend-e2e/src/material-motion.e2e.ts b/apps/electron-backend-e2e/src/material-motion.e2e.ts
+index c80fac83..f9bc6e51 100644
+--- a/apps/electron-backend-e2e/src/material-motion.e2e.ts
++++ b/apps/electron-backend-e2e/src/material-motion.e2e.ts
+@@ -27,8 +27,6 @@ interface MotionEvent {
+     name: string;
+     /** The class attribute of the element the event fired on. */
+     target: string;
+-    /** How long the animation or transition has run. */
+-    seconds: number;
  }
  
--function sameCreators(a: TmdbCreator[], b: TmdbCreator[]): boolean {
-+/** The first two creators TMDB names with a person id, each once. */
-+export function pickCreators(
-+    members: readonly TmdbEnrichedCastMember[] | null | undefined
-+): Creator[] {
-+    const creators: Creator[] = [];
-+    for (const member of members ?? []) {
-+        const id = Number(member?.tmdbPersonId);
-+        const name = member?.name?.trim();
-+        if (
-+            !Number.isInteger(id) ||
-+            id <= 0 ||
-+            !name ||
-+            creators.some((creator) => creator.id === id)
-+        ) {
-+            continue;
-+        }
-+        creators.push({ id, name });
-+        if (creators.length === MAX_CREATORS) break;
-+    }
-+    return creators;
-+}
-+
-+function sameCreators(a: Creator[], b: Creator[]): boolean {
-     return (
-         a.length === b.length &&
-         a.every(
-diff --git a/libs/services/src/lib/tmdb/tmdb-collection.service.ts b/libs/services/src/lib/tmdb/tmdb-collection.service.ts
-index e51d2923..801c8940 100644
---- a/libs/services/src/lib/tmdb/tmdb-collection.service.ts
-+++ b/libs/services/src/lib/tmdb/tmdb-collection.service.ts
-@@ -18,11 +18,6 @@ export class TmdbCollectionService {
-         (message) => console.warn(message)
-     );
- 
--    /** A saga asked before the click; `getCollection` takes the answer. */
--    askAhead(ref: TmdbCollectionRef | null | undefined): void {
--        this.client.askAhead(ref);
--    }
--
-     getCollection(
-         ref: TmdbCollectionRef | null | undefined
-     ): Promise<TmdbCollection | null> {
-diff --git a/libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts b/libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts
-index 0abefe8a..21642bf4 100644
---- a/libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts
-+++ b/libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts
-@@ -1,7 +1,6 @@
- import { Injector, runInInjectionContext } from '@angular/core';
- import { TmdbApiError, TmdbApiService } from './tmdb-api.service';
- import { TmdbCacheService } from './tmdb-cache.service';
--import { TmdbCollectionService } from './tmdb-collection.service';
- import { TmdbEnrichmentService } from './tmdb-enrichment.service';
- import { TmdbIdResolverService } from './tmdb-id-resolver.service';
- import { TmdbPersonService } from './tmdb-person.service';
-@@ -47,8 +46,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
-         matches: TmdbMatchService | null = null,
-         seasonFactory: () => object = () => ({}),
-         readCache: jest.Mock = jest.fn().mockResolvedValue(null),
--        person: object = {},
--        saga: object = {}
-+        person: object = {}
-     ): TmdbEnrichmentService {
-         const injector = Injector.create({
-             providers: [
-@@ -83,7 +81,6 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
-                     },
+ type MotionWindow = Window & { __motionEvents?: MotionEvent[] };
+@@ -57,8 +55,6 @@ async function recordMotion(page: Page): Promise<void> {
+                             target instanceof Element
+                                 ? (target.getAttribute('class') ?? '')
+                                 : '',
+-                        // A transition's event has it too.
+-                        seconds: (event as AnimationEvent).elapsedTime,
+                     });
                  },
-                 { provide: TmdbPersonService, useValue: person },
--                { provide: TmdbCollectionService, useValue: saga },
-                 { provide: TmdbSeasonService, useFactory: seasonFactory },
-                 { provide: TmdbTrendingService, useValue: {} },
-             ],
-@@ -332,15 +329,6 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
-         expect(person.getPersonDetails).toHaveBeenCalledWith(31);
-     });
- 
--    // 5-FICHES-SAGA-AVANT-LE-CLIC-F4: the row of the sheet reads the same one.
--    it("asks a film's saga ahead through the service its sheet reads", () => {
--        const saga = { askAhead: jest.fn() };
--        createService(null, undefined, undefined, {}, saga).askSagaAhead({
--            id: 10,
--        });
--        expect(saga.askAhead).toHaveBeenCalledWith({ id: 10 });
--    });
--
-     it('falls back to the title search when the provider id 404s', async () => {
-         getMovieDetails
-             .mockRejectedValueOnce(new TmdbApiError(404, 'Not Found'))
-diff --git a/libs/services/src/lib/tmdb/tmdb-enrichment.service.ts b/libs/services/src/lib/tmdb/tmdb-enrichment.service.ts
-index e31c2df5..d5a86c95 100644
---- a/libs/services/src/lib/tmdb/tmdb-enrichment.service.ts
-+++ b/libs/services/src/lib/tmdb/tmdb-enrichment.service.ts
-@@ -1,9 +1,5 @@
- import { Injectable, Injector, inject } from '@angular/core';
--import {
--    TmdbMetadataClient,
--    type TmdbCollectionRef,
--} from '@iptvnator/shared/tmdb';
--import { TmdbCollectionService } from './tmdb-collection.service';
-+import { TmdbMetadataClient } from '@iptvnator/shared/tmdb';
- import type { TmdbMatchService, TmdbMatchIdentity } from './tmdb-match.service';
- import { TmdbApiService } from './tmdb-api.service';
- import { TmdbCacheService } from './tmdb-cache.service';
-@@ -132,11 +128,6 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
-         return this.trending.getTrendingWeek(limit);
-     }
- 
--    /** A film's saga asked before the click; its sheet's row takes it. */
--    askSagaAhead(ref: TmdbCollectionRef | null | undefined): void {
--        this.injector.get(TmdbCollectionService).askAhead(ref);
--    }
--
-     /** A person asked before the click; `getPersonDetails` takes the answer. */
-     askPersonAhead(personId: number): void {
-         this.person.askAhead(personId);
-diff --git a/libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts b/libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts
-index cfee8639..08ea3cb7 100644
---- a/libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts
-+++ b/libs/shared/tmdb/src/lib/tmdb-collection-client.spec.ts
-@@ -128,63 +128,6 @@ it('keeps a stale saga when TMDB cannot be reached, and keeps no failure', async
-     expect(fetch).toHaveBeenCalledTimes(4);
- });
- 
--describe('a saga asked before the click (5-FICHES-SAGA-AVANT-LE-CLIC-F4)', () => {
--    it('gives the sheet the answer on its way: TMDB and the cache asked once', async () => {
--        let land: (answer: Response) => void = () => undefined;
--        const fetch = jest
--            .spyOn(globalThis, 'fetch')
--            .mockReturnValue(new Promise((resolve) => (land = resolve)));
--        const cache = new TmdbMemoryCache();
--        const read = jest.spyOn(cache, 'get');
--        const client = new TmdbCollectionClient(
--            runtime,
--            new TmdbApiClient(),
--            cache
--        );
--        client.askAhead({ id: 10 });
--        client.askAhead({ id: 10 });
--        const opened = client.getCollection({ id: 10 });
--        await new Promise((resolve) => setTimeout(resolve));
--        land(Response.json(saga));
--
--        expect(await opened).toEqual(expected);
--        expect(fetch).toHaveBeenCalledTimes(1);
--        expect(read).toHaveBeenCalledTimes(1);
--        // Taken once: the next opening reads the cache, whose rows expire.
--        await client.getCollection({ id: 10 });
--        expect(read).toHaveBeenCalledTimes(2);
--    });
--
--    it('lets the sheet ask by itself when the one on its way fails', async () => {
--        const fetch = jest
--            .spyOn(globalThis, 'fetch')
--            .mockResolvedValueOnce(new Response('', { status: 500 }))
--            .mockImplementation(async () => Response.json(saga));
--        const client = new TmdbCollectionClient(
--            runtime,
--            new TmdbApiClient(),
--            new TmdbMemoryCache()
--        );
--        client.askAhead({ id: 10 });
--        expect(await client.getCollection({ id: 10 })).toEqual(expected);
--        expect(fetch).toHaveBeenCalledTimes(2);
--    });
--
--    it('asks nothing for a film in no saga, nor with TMDB off', async () => {
--        const fetch = jest.spyOn(globalThis, 'fetch');
--        const clientOf = (enabled: boolean) =>
--            new TmdbCollectionClient(
--                { ...runtime, isEnabled: () => enabled },
--                new TmdbApiClient(),
--                new TmdbMemoryCache()
--            );
--        clientOf(true).askAhead(undefined);
--        clientOf(false).askAhead({ id: 10 });
--        await new Promise((resolve) => setTimeout(resolve));
--        expect(fetch).not.toHaveBeenCalled();
--    });
--});
--
- it('names the saga from the film when its answer has no name', async () => {
-     jest.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-         Response.json({ id: 11, parts: [] })
-diff --git a/libs/shared/tmdb/src/lib/tmdb-collection-client.ts b/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
-index ded226cb..2982f6fd 100644
---- a/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
-+++ b/libs/shared/tmdb/src/lib/tmdb-collection-client.ts
-@@ -1,5 +1,4 @@
- import { TmdbApiClient } from './tmdb-api-client';
--import { TmdbAskedAhead } from './tmdb-asked-ahead';
- import {
-     keepTmdbRow,
-     TmdbClientCache,
-@@ -15,16 +14,8 @@ import type { TmdbCollectionRef } from './tmdb.types';
-  */
- export const TMDB_COLLECTION_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
- 
--/** The sagas asked ahead and not taken yet, kept at most. */
--const SAGAS_AHEAD_KEPT = 5;
--
- /** Idea 20: the saga of the open film, for its sheet. */
- export class TmdbCollectionClient {
--    /** The sagas asked ahead, each taken once by `getCollection`. */
--    private readonly ahead = new TmdbAskedAhead<TmdbCollection>(
--        SAGAS_AHEAD_KEPT
--    );
--
-     constructor(
-         private readonly runtime: TmdbClientRuntime,
-         private readonly api: TmdbApiClient,
-@@ -32,20 +23,6 @@ export class TmdbCollectionClient {
-         private readonly report: (message: string) => void = () => undefined
-     ) {}
- 
--    /**
--     * 5-FICHES-SAGA-AVANT-LE-CLIC-F4: a film's saga asked before the click
--     * that opens its sheet. The next `getCollection` takes this answer, on
--     * its way or here; one that failed is forgotten.
--     */
--    askAhead(ref: TmdbCollectionRef | null | undefined): void {
--        const id = this.idToAsk(ref);
--        if (id === null) return;
--        const language = this.runtime.language();
--        this.ahead.ask(`${id}|${language}`, () =>
--            this.readCollection(id, language, ref?.name)
--        );
--    }
--
-     /**
-      * `null` when TMDB is off, the film is in no saga, or nothing could be
-      * read — the sheet then shows no saga. A stale answer outlives a failed
-@@ -54,29 +31,16 @@ export class TmdbCollectionClient {
-     async getCollection(
-         ref: TmdbCollectionRef | null | undefined
-     ): Promise<TmdbCollection | null> {
--        const id = this.idToAsk(ref);
--        if (id === null) return null;
--        const language = this.runtime.language();
--        const ahead = this.ahead.take(`${id}|${language}`);
--        // One taken on its way that fails is asked again, as for a person.
--        return (await ahead) ?? this.readCollection(id, language, ref?.name);
--    }
--
--    private idToAsk(ref: TmdbCollectionRef | null | undefined): number | null {
-         const id = ref?.id;
--        return this.runtime.isEnabled() &&
--            typeof id === 'number' &&
--            Number.isInteger(id) &&
--            id > 0
--            ? id
--            : null;
--    }
--
--    private async readCollection(
--        id: number,
--        language: string,
--        name: string | undefined
--    ): Promise<TmdbCollection | null> {
-+        if (
-+            !this.runtime.isEnabled() ||
-+            typeof id !== 'number' ||
-+            !Number.isInteger(id) ||
-+            id <= 0
-+        ) {
-+            return null;
-+        }
-+        const language = this.runtime.language();
-         const lookupKey = `collection:${id}`;
-         const cached = await this.cache
-             .get('movie', lookupKey, language)
-@@ -92,7 +56,7 @@ export class TmdbCollectionClient {
-                     language,
-                     this.runtime.apiKey()
-                 ),
--                name
-+                ref?.name
-             );
-             keepTmdbRow(this.cache, {
-                 mediaType: 'movie',
-diff --git a/libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts b/libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts
-index f72e185b..a8c753f8 100644
---- a/libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts
-+++ b/libs/shared/tmdb/src/lib/tmdb-person-client.spec.ts
-@@ -1,11 +1,7 @@
- import { TmdbApiClient } from './tmdb-api-client';
- import { TmdbMemoryCache } from './tmdb-memory-cache';
- import { TmdbPersonClient } from './tmdb-person-client';
--import {
--    mapPersonFilmography,
--    mapPersonProfile,
--    pickCreators,
--} from './tmdb-person';
-+import { mapPersonFilmography, mapPersonProfile } from './tmdb-person';
- const runtime = {
-     isEnabled: () => true,
-     apiKey: () => 'fixture',
-@@ -311,24 +307,6 @@ describe('a biography TMDB has not in the app language (Hugo, TESTS.md, 20 Nov 2
-         expect(fetch).toHaveBeenCalledTimes(3);
-     });
- });
--describe('pickCreators', () => {
--    it('keeps the first two with a person id and a name, each once', () => {
--        expect(
--            pickCreators([
--                { name: 'Sans Id' },
--                { name: 'A', tmdbPersonId: 1 },
--                { name: 'A encore', tmdbPersonId: 1 },
--                { name: ' ', tmdbPersonId: 5 },
--                { name: 'B', tmdbPersonId: 2 },
--                { name: 'C', tmdbPersonId: 3 },
--            ] as unknown as Parameters<typeof pickCreators>[0])
--        ).toEqual([
--            { id: 1, name: 'A' },
--            { id: 2, name: 'B' },
--        ]);
--        expect(pickCreators(undefined)).toEqual([]);
--    });
--});
- it('TV can display all deduplicated acting/directing credits while Angular keeps its existing default limit', () => {
-     const person = {
-         id: 10,
-diff --git a/libs/shared/tmdb/src/lib/tmdb-person-client.ts b/libs/shared/tmdb/src/lib/tmdb-person-client.ts
-index 208fbd2f..86a14909 100644
---- a/libs/shared/tmdb/src/lib/tmdb-person-client.ts
-+++ b/libs/shared/tmdb/src/lib/tmdb-person-client.ts
-@@ -1,5 +1,4 @@
- import { TmdbApiClient } from './tmdb-api-client';
--import { TmdbAskedAhead } from './tmdb-asked-ahead';
- import {
-     keepTmdbRow,
-     TmdbClientCache,
-@@ -22,9 +21,10 @@ const PEOPLE_AHEAD_KEPT = 5;
- /** Shared, opt-in person/combined-credits lookup with sanitized failures. */
- export class TmdbPersonClient {
-     /** The people asked ahead, each taken once by `getPersonDetails`. */
--    private readonly ahead = new TmdbAskedAhead<TmdbPersonDetails>(
--        PEOPLE_AHEAD_KEPT
--    );
-+    private readonly ahead = new Map<
-+        string,
-+        Promise<TmdbPersonDetails | null>
-+    >();
- 
-     constructor(
-         private readonly runtime: TmdbClientRuntime,
-@@ -41,9 +41,17 @@ export class TmdbPersonClient {
-     askAhead(personId: number): void {
-         if (!this.canAsk(personId)) return;
-         const language = this.runtime.language();
--        this.ahead.ask(`${personId}|${language}`, () =>
--            this.fetchPerson(personId, language)
--        );
-+        const key = `${personId}|${language}`;
-+        if (this.ahead.has(key)) return;
-+        const asked = this.fetchPerson(personId, language);
-+        this.ahead.set(key, asked);
-+        void asked.then((person) => {
-+            if (!person && this.ahead.get(key) === asked)
-+                this.ahead.delete(key);
-+        });
-+        if (this.ahead.size <= PEOPLE_AHEAD_KEPT) return;
-+        const oldest = this.ahead.keys().next().value;
-+        if (oldest !== undefined) this.ahead.delete(oldest);
-     }
- 
-     async getPersonDetails(
-@@ -51,7 +59,9 @@ export class TmdbPersonClient {
-     ): Promise<TmdbPersonDetails | null> {
-         if (!this.canAsk(personId)) return null;
-         const language = this.runtime.language();
--        const ahead = this.ahead.take(`${personId}|${language}`);
-+        const key = `${personId}|${language}`;
-+        const ahead = this.ahead.get(key);
-+        this.ahead.delete(key);
-         // One taken on its way that fails is asked again: the click still
-         // has the request of its own it always had.
-         return (await ahead) ?? this.fetchPerson(personId, language);
-diff --git a/libs/shared/tmdb/src/lib/tmdb-person.ts b/libs/shared/tmdb/src/lib/tmdb-person.ts
-index 4ee852f6..2fb14dd5 100644
---- a/libs/shared/tmdb/src/lib/tmdb-person.ts
-+++ b/libs/shared/tmdb/src/lib/tmdb-person.ts
-@@ -1,8 +1,5 @@
- import { tmdbBackdropUrl, tmdbPosterUrl, tmdbProfileUrl } from './tmdb-config';
--import {
--    extractYear,
--    type TmdbEnrichedCastMember,
--} from '@iptvnator/shared/interfaces';
-+import { extractYear } from '@iptvnator/shared/interfaces';
- import { TmdbPersonCredit, TmdbPersonDetails } from './tmdb.types';
- 
- /**
-@@ -69,36 +66,6 @@ export interface ActorFilmographyCredit {
-     backdropUrl?: string;
+                 true
+@@ -98,18 +94,6 @@ async function expectMotion(
+         .toBe(true);
  }
  
--/** One TMDB request per creator: the first two are enough for a row. */
--const MAX_CREATORS = 2;
--
--export interface TmdbCreator {
--    readonly id: number;
--    readonly name: string;
--}
--
--/** The first two creators TMDB names with a person id, each once. */
--export function pickCreators(
--    members: readonly TmdbEnrichedCastMember[] | null | undefined
--): TmdbCreator[] {
--    const creators: TmdbCreator[] = [];
--    for (const member of members ?? []) {
--        const id = Number(member?.tmdbPersonId);
--        const name = member?.name?.trim();
--        if (
--            !Number.isInteger(id) ||
--            id <= 0 ||
--            !name ||
--            creators.some((creator) => creator.id === id)
--        ) {
--            continue;
--        }
--        creators.push({ id, name });
--        if (creators.length === MAX_CREATORS) break;
--    }
--    return creators;
--}
--
- /** What /person combined_credits also gives each credit (A5). */
- type PersonCreditPlace = TmdbPersonCredit & {
-     order?: number;
-diff --git a/libs/shared/tmdb/src/lib/tmdb-season-client.ts b/libs/shared/tmdb/src/lib/tmdb-season-client.ts
-index b278aa5a..35ba46de 100644
---- a/libs/shared/tmdb/src/lib/tmdb-season-client.ts
-+++ b/libs/shared/tmdb/src/lib/tmdb-season-client.ts
-@@ -1,6 +1,5 @@
- import { loadTmdbMatcher } from './tmdb-matcher-loader';
- import { TmdbApiClient } from './tmdb-api-client';
--import { TmdbAskedAhead } from './tmdb-asked-ahead';
- import {
-     keepTmdbRow,
-     TmdbClientCache,
-@@ -23,9 +22,10 @@ function aheadKey(tmdbId: number, seasonNumber: number, language: string) {
- /** Lazy, language-scoped season metadata; failures never discard provider episodes. */
- export class TmdbSeasonClient {
-     /** The seasons asked ahead, each taken once by `getSeason`. */
--    private readonly ahead = new TmdbAskedAhead<TmdbSeasonDetails>(
--        SEASONS_AHEAD_KEPT
+-/**
+- * The closed panel left at once (styles.scss): Material took it away at the
+- * end of that exit animation, 0s long, not on its own timer of 200ms.
+- */
+-async function expectLeftAtOnce(page: Page, exit: string): Promise<void> {
+-    const ends = (await motionEvents(page)).filter(
+-        ({ type, name }) => type === 'animationend' && name === exit
 -    );
-+    private readonly ahead = new Map<
-+        string,
-+        Promise<TmdbSeasonDetails | null>
-+    >();
-     /** The seasons being read or asked now, shared by whoever asks. */
-     private readonly going = new Map<
-         string,
-@@ -48,9 +48,17 @@ export class TmdbSeasonClient {
-     askAhead(tmdbId: number, seasonNumber: number): void {
-         if (!this.runtime.isEnabled()) return;
-         const language = this.runtime.language();
--        this.ahead.ask(aheadKey(tmdbId, seasonNumber, language), () =>
--            this.fetchSeason(tmdbId, seasonNumber, language)
--        );
-+        const key = aheadKey(tmdbId, seasonNumber, language);
-+        if (this.ahead.has(key)) return;
-+        const asked = this.fetchSeason(tmdbId, seasonNumber, language);
-+        this.ahead.set(key, asked);
-+        void asked.then((season) => {
-+            if (!season && this.ahead.get(key) === asked)
-+                this.ahead.delete(key);
-+        });
-+        if (this.ahead.size <= SEASONS_AHEAD_KEPT) return;
-+        const oldest = this.ahead.keys().next().value;
-+        if (oldest !== undefined) this.ahead.delete(oldest);
+-    expect(ends).toHaveLength(1);
+-    expect(ends[0].seconds).toBe(0);
+-}
+-
+ async function recordedCount(page: Page): Promise<number> {
+     return (await motionEvents(page)).length;
+ }
+@@ -172,7 +156,6 @@ test.describe('Material motion without the animations module', () => {
+             await page.keyboard.press('Escape');
+             await expectMotion(page, 'animationstart', '_mat-menu-exit');
+             await expect(menu).toHaveCount(0);
+-            await expectLeftAtOnce(page, '_mat-menu-exit');
+ 
+             // Select: the language list, opened and dismissed unchanged.
+             await openSettings(page);
+@@ -188,7 +171,6 @@ test.describe('Material motion without the animations module', () => {
+             await page.keyboard.press('Escape');
+             await expectMotion(page, 'animationstart', '_mat-select-exit');
+             await expect(panel).toHaveCount(0);
+-            await expectLeftAtOnce(page, '_mat-select-exit');
+ 
+             // Dialog: Material drives it with transitions whose duration it
+             // writes on the container; the surface scales in. Confirming
+diff --git a/apps/web/src/m3-theme.scss b/apps/web/src/m3-theme.scss
+index de44d9a3..4f68642f 100644
+--- a/apps/web/src/m3-theme.scss
++++ b/apps/web/src/m3-theme.scss
+@@ -299,8 +299,7 @@ html {
+     // `.mat-mdc-dialog-surface`, and stays under its `.mdc-dialog--open`,
+     // `--closing` and `_mat-animation-noopable` rules: the open surface
+     // rests untransformed, and reduced motion still turns every transition
+-    // off. Both start 16ms in: the first image after the click already shows
+-    // the box.
++    // off.
+     .mat-mdc-dialog-surface {
+         transform: var(--app-dialog-enter-transform, scale(0.8));
+         transition-duration: var(
+@@ -311,7 +310,6 @@ html {
+             --app-dialog-enter-easing,
+             cubic-bezier(0, 0, 0.2, 1)
+         );
+-        transition-delay: -16ms;
      }
  
-     async getSeason(
-@@ -59,7 +67,8 @@ export class TmdbSeasonClient {
-     ): Promise<TmdbSeasonDetails | null> {
-         if (!this.runtime.isEnabled()) return null;
-         const key = aheadKey(tmdbId, seasonNumber, this.runtime.language());
--        const ahead = this.ahead.take(key);
-+        const ahead = this.ahead.get(key);
-+        this.ahead.delete(key);
-         const season = await (ahead ??
-             this.fetchSeason(tmdbId, seasonNumber, this.runtime.language()));
-         if (!season || !seasonNeedsTextFallback(season)) return season;
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
-index 1092a32d..bec4cc3b 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.html
-@@ -131,7 +131,7 @@
-                             | translate
-                     }}
-                 </p>
--                @if (canCancel() || cancelling()) {
-+                @if (canCancel()) {
-                     <button
-                         class="aurora-loading__cancel"
-                         type="button"
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
-index ea2d2834..4c9c365d 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts
-@@ -326,7 +326,7 @@ describe('AuroraLoadingScreenComponent', () => {
+     .mat-mdc-dialog-inner-container {
+@@ -320,7 +318,6 @@ html {
+             var(--mat-dialog-transition-duration, 0ms)
          );
+         transition-timing-function: var(--app-dialog-enter-easing, linear);
+-        transition-delay: -16ms;
+     }
+ 
+     // Closed, the box is out of the very next image, its veil too
+diff --git a/apps/web/src/styles.dialog-shell.spec.ts b/apps/web/src/styles.dialog-shell.spec.ts
+index 74093e2d..44b88cde 100644
+--- a/apps/web/src/styles.dialog-shell.spec.ts
++++ b/apps/web/src/styles.dialog-shell.spec.ts
+@@ -32,13 +32,6 @@ const SHELL = compiled(
+     'libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss'
+ );
+ 
+-/** Material's own sheets, as its library carries them. */
+-const LIBRARY = resolve(ROOT, 'node_modules/@angular/material/fesm2022');
+-const MATERIAL = readdirSync(LIBRARY)
+-    .filter((name) => /^_?(?:menu|select|snack-bar)\b.*\.mjs$/.test(name))
+-    .map((name) => readFileSync(resolve(LIBRARY, name), 'utf8'))
+-    .join('');
+-
+ /** Every rule of a sheet: its selector list and its declarations. */
+ function rules(sheet: string): { selectors: string[]; body: string }[] {
+     return [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+@@ -200,60 +193,6 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
+         ).toBe('transition: none;');
      });
  
--    it('offers to stop the sync only while it can be stopped, then says it is stopping', () => {
-+    it('offers to stop the sync only while it can be stopped', () => {
-         render();
-         expect(el('.aurora-loading__cancel')).toBeNull();
- 
-@@ -337,18 +337,6 @@ describe('AuroraLoadingScreenComponent', () => {
-         cancel.click();
-         expect(service.cancelXtreamImport).toHaveBeenCalledTimes(1);
- 
--        // The service's two answers to that click: no session to stop any
--        // more, and one stopping (5-LANCEMENT-ARRET-DIT-AU-CLIC-F4: the row
--        // went away without a word).
--        service.canCancelXtreamImport.set(false);
--        service.isCancellingXtreamImport.set(true);
--        fixture.detectChanges();
--        const stopping = el('.aurora-loading__cancel') as HTMLButtonElement;
--        expect(stopping?.textContent?.trim()).toBe(
--            'Arrêt de la synchronisation…'
+-    // Material starts them all at opacity 0: the first image after the click
+-    // would be an empty one.
+-    it('opens a dialog, a menu, a list and a toast 16ms in', () => {
+-        for (const entering of [
+-            '.mat-mdc-menu-panel',
+-            '.mat-select-panel-animations-enabled',
+-            '.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-enter',
+-        ]) {
+-            expect(MATERIAL).toContain(`${entering} {`);
+-            expect(
+-                declarations(GLOBAL, `.cdk-overlay-pane ${entering}`)
+-            ).toContain('animation-delay: -16ms;');
+-        }
+-        for (const box of [
+-            'html .mat-mdc-dialog-surface',
+-            'html .mat-mdc-dialog-inner-container',
+-        ]) {
+-            expect(declarations(THEME, box)).toContain(
+-                'transition-delay: -16ms;'
+-            );
+-        }
+-        // A dialog's veil with its box, and only while it opens.
+-        const veil = expect.stringContaining(
+-            '.cdk-overlay-backdrop-showing:not('
 -        );
--        expect(stopping?.disabled).toBe(true);
+-        expect(
+-            rules(GLOBAL)
+-                .filter(({ body }) => body.includes('transition-delay: -16ms'))
+-                .map(({ selectors }) => selectors)
+-        ).toEqual([[veil, veil]]);
+-    });
 -
-         service.isAuroraLoadingReady.set(true);
-         fixture.detectChanges();
-         expect(el('.aurora-loading__cancel')).toBeNull();
+-    // Material keeps a closed menu 125ms and a closed list 100ms, for a fade
+-    // under a veil that takes the next click.
+-    it('takes a closed menu or list away at once, as a closed dialog', () => {
+-        for (const [leaving, exit] of [
+-            [
+-                '.mat-mdc-menu-panel.mat-menu-panel-exit-animation',
+-                '_mat-menu-exit 100ms 25ms linear forwards',
+-            ],
+-            [
+-                '.mat-select-panel-animations-enabled.mat-select-panel-exit',
+-                '_mat-select-exit 100ms linear forwards',
+-            ],
+-        ]) {
+-            // Renamed by the library, our rule would no longer do anything;
+-            // without its `forwards`, the panel would show again.
+-            expect(MATERIAL).toContain(`${leaving} {\\n  animation: ${exit};`);
+-            expect(declarations(GLOBAL, `.cdk-overlay-pane ${leaving}`)).toBe(
+-                'animation-duration: 0s; animation-delay: 0s;'
+-            );
+-        }
+-    });
+-
+     it("draws the shell's head, cross, body and footer from the tokens", () => {
+         const header = declarations(SHELL, '.app-dialog__header');
+         expect(header).toContain(
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 88089cde..96c394ba 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -335,8 +335,6 @@ body.dark-theme {
+             --app-dialog-enter-easing,
+             cubic-bezier(0.25, 0.8, 0.25, 1)
+         );
+-        // 16ms in, with its box (m3-theme.scss).
+-        transition-delay: -16ms;
+     }
+ }
+ 
+@@ -352,28 +350,6 @@ body.dark-theme {
+     @include controls.menu-panel;
+ }
+ 
+-// Material's own entrances start at opacity 0: 16ms in, as the app's own, the
+-// first image after the click already shows the menu, the list or the toast.
+-// A dialog's: m3-theme.scss.
+-.cdk-overlay-pane .mat-mdc-menu-panel,
+-.cdk-overlay-pane .mat-select-panel-animations-enabled,
+-.cdk-overlay-pane
+-    .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-enter {
+-    animation-delay: -16ms;
+-}
+-
+-// A closed menu or list leaves at once, as a closed dialog (above) and the old
+-// app's: Material keeps a menu 125ms and a list 100ms, for a fade under a
+-// see-through veil that takes the next click. 0s, never `none`: Material
+-// takes the panel away at the end of this very animation, else after 200ms;
+-// and never 1ms, which would still paint the panel once more: at 0s, the next
+-// image already shows the end that Material's `forwards` holds, nothing.
+-.cdk-overlay-pane .mat-mdc-menu-panel.mat-menu-panel-exit-animation,
+-.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit {
+-    animation-duration: 0s;
+-    animation-delay: 0s;
+-}
+-
+ // UI-kit toast for every snack-bar: the floating panel's surface, hairline
+ // and shadow on a 10px panel, 13px text, the action in the accent colour
+ // without a ripple; Aurora's is the old app's (`--app-toast-*`). Toasts sit
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index 1c46b363..cd6b0159 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -250,8 +250,7 @@ export const CARD_MENU_EDGE_PX = 8;
+ 
+         /*
+          * In: the old fadeUp, 130ms on its ease. Material only follows its
+-         * own animations, so this one never holds the panel's clicks. Out:
+-         * at once, as every menu (styles.scss).
++         * own animations, so this one never holds the panel's clicks.
+          */
+         ::ng-deep
+             .cdk-overlay-pane
+@@ -262,6 +261,17 @@ export const CARD_MENU_EDGE_PX = 8;
+                 cubic-bezier(0.2, 0.7, 0.3, 1);
+         }
+ 
++        /*
++         * Out: the old menu went at once. Material's own leaving, cut to
++         * 1ms, still tells it to take the panel away.
++         */
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel.mat-menu-panel-exit-animation {
++            animation-duration: 1ms;
++            animation-delay: 0s;
++        }
++
+         @keyframes catalog-card-menu-fade-up {
+             from {
+                 opacity: 0;

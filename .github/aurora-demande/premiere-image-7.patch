@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 88089cde..dcd4d6a5 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -336,7 +336,6 @@ body.dark-theme {
+             cubic-bezier(0.25, 0.8, 0.25, 1)
+         );
+         // 16ms in, with its box (m3-theme.scss).
+-        transition-delay: -16ms;
+     }
+ }
+ 

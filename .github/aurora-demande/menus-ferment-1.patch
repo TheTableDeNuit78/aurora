@@ -1,0 +1,17 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 88089cde..a5714469 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -368,11 +368,7 @@ body.dark-theme {
+ // takes the panel away at the end of this very animation, else after 200ms;
+ // and never 1ms, which would still paint the panel once more: at 0s, the next
+ // image already shows the end that Material's `forwards` holds, nothing.
+-.cdk-overlay-pane .mat-mdc-menu-panel.mat-menu-panel-exit-animation,
+-.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit {
+-    animation-duration: 0s;
+-    animation-delay: 0s;
+-}
++
+ 
+ // UI-kit toast for every snack-bar: the floating panel's surface, hairline
+ // and shadow on a 10px panel, 13px text, the action in the accent colour

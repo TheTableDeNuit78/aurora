@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 88089cde..9a1dd1a3 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -303,6 +303,7 @@ body.dark-theme {
+ .catalog-choice-backdrop {
+     &:not(.cdk-overlay-backdrop-showing) {
+         transition: none;
++        transition-delay: -16ms;
+     }
+ }
+ 

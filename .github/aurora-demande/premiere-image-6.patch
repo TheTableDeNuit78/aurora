@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/m3-theme.scss b/apps/web/src/m3-theme.scss
+index de44d9a3..1db226b1 100644
+--- a/apps/web/src/m3-theme.scss
++++ b/apps/web/src/m3-theme.scss
+@@ -320,7 +320,6 @@ html {
+             var(--mat-dialog-transition-duration, 0ms)
+         );
+         transition-timing-function: var(--app-dialog-enter-easing, linear);
+-        transition-delay: -16ms;
+     }
+ 
+     // Closed, the box is out of the very next image, its veil too

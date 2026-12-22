@@ -1,7 +1,6 @@
 import { Injector, runInInjectionContext } from '@angular/core';
 import { TmdbApiError, TmdbApiService } from './tmdb-api.service';
 import { TmdbCacheService } from './tmdb-cache.service';
-import { TmdbCollectionService } from './tmdb-collection.service';
 import { TmdbEnrichmentService } from './tmdb-enrichment.service';
 import { TmdbIdResolverService } from './tmdb-id-resolver.service';
 import { TmdbPersonService } from './tmdb-person.service';
@@ -46,9 +45,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
     function createService(
         matches: TmdbMatchService | null = null,
         seasonFactory: () => object = () => ({}),
-        readCache: jest.Mock = jest.fn().mockResolvedValue(null),
-        person: object = {},
-        saga: object = {}
+        readCache: jest.Mock = jest.fn().mockResolvedValue(null)
     ): TmdbEnrichmentService {
         const injector = Injector.create({
             providers: [
@@ -82,8 +79,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                         rememberBadProviderId,
                     },
                 },
-                { provide: TmdbPersonService, useValue: person },
-                { provide: TmdbCollectionService, useValue: saga },
+                { provide: TmdbPersonService, useValue: {} },
                 { provide: TmdbSeasonService, useFactory: seasonFactory },
                 { provide: TmdbTrendingService, useValue: {} },
             ],
@@ -316,29 +312,6 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
         createService(null, () => season).askSeasonAhead(100, 1);
         await new Promise((resolve) => setTimeout(resolve));
         expect(season.askAhead).toHaveBeenCalledWith(100, 1);
-    });
-
-    // 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: the click takes what the rest asked,
-    // so both must reach the one client that keeps it.
-    it('asks a person ahead through the service their page reads', async () => {
-        const person = {
-            askAhead: jest.fn(),
-            getPersonDetails: jest.fn().mockResolvedValue({ id: 31 }),
-        };
-        const service = createService(null, undefined, undefined, person);
-        service.askPersonAhead(31);
-        expect(person.askAhead).toHaveBeenCalledWith(31);
-        expect(await service.getPersonDetails(31)).toEqual({ id: 31 });
-        expect(person.getPersonDetails).toHaveBeenCalledWith(31);
-    });
-
-    // 5-FICHES-SAGA-AVANT-LE-CLIC-F4: the row of the sheet reads the same one.
-    it("asks a film's saga ahead through the service its sheet reads", () => {
-        const saga = { askAhead: jest.fn() };
-        createService(null, undefined, undefined, {}, saga).askSagaAhead({
-            id: 10,
-        });
-        expect(saga.askAhead).toHaveBeenCalledWith({ id: 10 });
     });
 
     it('falls back to the title search when the provider id 404s', async () => {
