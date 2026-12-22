@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process';
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { terminateElectronProcess } from '../electron-process-termination';
@@ -11,13 +12,39 @@ export async function crashElectronApp(
     app: LaunchedElectronApp,
     dataDir: string
 ): Promise<void> {
-    const child = app.electronApp.process();
-    const exited = new Promise<void>((resolve) =>
-        child.once('exit', () => resolve())
-    );
-    terminateElectronProcess(child, 'SIGKILL');
-    await exited;
+    await killAndWaitForExit(app.electronApp.process());
     await waitForProfileReleased(dataDir);
+}
+
+/**
+ * The exit judges the kill, not `taskkill`: it also reports a failure when one
+ * of Electron's own processes ends by itself between its listing and its kill.
+ */
+export async function killAndWaitForExit(
+    child: ChildProcess,
+    limitMs = 10000,
+    kill: (
+        child: ChildProcess,
+        signal: 'SIGKILL'
+    ) => void = terminateElectronProcess
+): Promise<void> {
+    let killFailure: unknown;
+    let timer: NodeJS.Timeout | undefined;
+    const exited = new Promise<boolean>((resolve) => {
+        child.once('exit', () => resolve(true));
+        timer = setTimeout(() => resolve(false), limitMs);
+    });
+    try {
+        kill(child, 'SIGKILL');
+    } catch (error) {
+        killFailure = error;
+    }
+    const gone = await exited;
+    clearTimeout(timer);
+    if (!gone)
+        throw new Error(`The app still runs ${limitMs} ms after its kill`, {
+            cause: killFailure,
+        });
 }
 
 /**
