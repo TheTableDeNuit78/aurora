@@ -158,12 +158,39 @@ jobs:
             - name: Chaque défaut posé, son essai doit tomber
               run: node .github/scripts/aurora-voie-courte.mjs fausses
 
+    # LE PARTAGE DES E2E (3O-GITHUB-TRANCHES-PAR-TEMPS-F2, 22 déc. 2026) : « --shard » coupe au nombre d'essais, et au run n° 3 une
+    # machine Electron finissait en 10 min 33, une autre en 15 min 59. Ici chaque fichier pèse son temps du run d'avant (gardé dans le
+    # cache par le job « temps-e2e »), une seule fois pour toutes les machines : aucun fichier perdu ni joué deux fois.
+    partage-e2e:
+        name: Partage des e2e
+        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        outputs:
+            electron: ${{ steps.partage.outputs.electron }}
+            web: ${{ steps.partage.outputs.web }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Les temps du run d'avant
+              uses: actions/cache/restore@v6
+              with:
+                  path: temps-e2e.json
+                  key: aurora-temps-e2e-${{ github.run_id }}
+                  restore-keys: aurora-temps-e2e-
+
+            - name: Partager les fichiers entre les machines
+              id: partage
+              run: node .github/scripts/aurora-tranche-e2e.mjs repartir temps-e2e.json >> "$GITHUB_OUTPUT"
+
     # LES LONGS D'ABORD (3O-GITHUB-JEST-EN-TRANCHES-F2, 22 déc. 2026) : GitHub ne nous donne que 13 ou 14 machines à la fois, et
     # les sert dans l'ordre où les jobs naissent. Un job qui a « needs » ne naît qu'à la fin de celui qu'il attend : les courts
     # (lint et types, jest, le téléphone) naissent donc après les tranches Electron et web, et bouchent les trous de la fin.
     depart:
         name: Départ des essais courts
-        if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
+        # après le partage, comme les longs : né avant eux, il ferait passer les courts devant ; un partage tombé ne les retient pas
+        needs: partage-e2e
+        if: ${{ !cancelled() && !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -289,17 +316,17 @@ jobs:
                   exit $c
 
     electron-e2e:
-        name: Electron E2E (${{ matrix.shard }}/10)
+        name: Electron E2E (${{ matrix.tranche.nom }})
+        needs: partage-e2e
         if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
         env:
             IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
-            PLAYWRIGHT_JSON_OUTPUT_FILE: dist/test-results/electron-backend-e2e/results.json
         strategy:
             fail-fast: false
             matrix:
-                shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+                tranche: ${{ fromJSON(needs.partage-e2e.outputs.electron) }}
         steps:
             - uses: actions/checkout@v7
 
@@ -341,13 +368,35 @@ jobs:
 
             # La suite pilote Electron par _electron de Playwright : aucun navigateur à installer.
             - name: Run Electron E2E Tests
-              run: pnpm nx run electron-backend-e2e:e2e --output-style=static -- --shard=${{ matrix.shard }}/10 --reporter=list,github,json
+              id: e2e
+              env:
+                  # en entier : la cible e2e tourne dans apps/electron-backend-e2e, un chemin relatif y écrirait, hors de l'artefact
+                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/electron-backend-e2e/results.json
+              run: pnpm nx run electron-backend-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --reporter=list,github,json
+
+            # Pour le partage du prochain run ; un fichier de la tranche qui n'a pas joué rend ce job rouge.
+            - name: Relever le temps de chaque fichier
+              if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+              shell: bash
+              env:
+                  FICHIERS: ${{ matrix.tranche.fichiers }}
+              run: node .github/scripts/aurora-tranche-e2e.mjs relever dist/test-results/electron-backend-e2e/results.json "$FICHIERS" releve-temps/electron-${{ matrix.tranche.n }}.json
+
+            - name: Envoyer les temps
+              if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: temps-electron-${{ matrix.tranche.n }}
+                  path: releve-temps/
+                  if-no-files-found: ignore
+                  overwrite: true
+                  retention-days: 1
 
             - name: Upload Electron Test Results
               if: ${{ failure() }}
               uses: actions/upload-artifact@v7
               with:
-                  name: electron-e2e-${{ matrix.shard }}
+                  name: electron-e2e-${{ matrix.tranche.n }}
                   path: |
                       dist/test-results/electron-backend-e2e/
                   if-no-files-found: ignore
@@ -432,16 +481,15 @@ jobs:
     # FIN DU RELEVÉ
 
     web-e2e:
-        name: Web E2E Chromium (${{ matrix.shard }}/4)
+        name: Web E2E Chromium (${{ matrix.tranche.nom }})
+        needs: partage-e2e
         if: ${{ !startsWith(github.event.head_commit.message, 'Voie courte') && !startsWith(github.event.head_commit.message, 'Releve') }}
         runs-on: windows-latest
         timeout-minutes: 60
-        env:
-            PLAYWRIGHT_JSON_OUTPUT_FILE: dist/test-results/web-e2e/results.json
         strategy:
             fail-fast: false
             matrix:
-                shard: [1, 2, 3, 4]
+                tranche: ${{ fromJSON(needs.partage-e2e.outputs.web) }}
         steps:
             - uses: actions/checkout@v7
 
@@ -461,18 +509,74 @@ jobs:
               run: pnpm exec playwright install chromium
 
             - name: Run Web E2E Tests
-              run: pnpm nx run web-e2e:e2e --output-style=static -- --project=chromium --shard=${{ matrix.shard }}/4 --reporter=list,github,json
+              id: e2e
+              env:
+                  # en entier : la cible e2e tourne dans apps/web-e2e, un chemin relatif y écrirait, hors de l'artefact
+                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/web-e2e/results.json
+              run: pnpm nx run web-e2e:e2e --output-style=static -- ${{ matrix.tranche.fichiers }} --project=chromium --reporter=list,github,json
+
+            # Pour le partage du prochain run ; un fichier de la tranche qui n'a pas joué rend ce job rouge.
+            - name: Relever le temps de chaque fichier
+              if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+              shell: bash
+              env:
+                  FICHIERS: ${{ matrix.tranche.fichiers }}
+              run: node .github/scripts/aurora-tranche-e2e.mjs relever dist/test-results/web-e2e/results.json "$FICHIERS" releve-temps/web-${{ matrix.tranche.n }}.json
+
+            - name: Envoyer les temps
+              if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: temps-web-${{ matrix.tranche.n }}
+                  path: releve-temps/
+                  if-no-files-found: ignore
+                  overwrite: true
+                  retention-days: 1
 
             - name: Upload Web Test Results
               if: ${{ failure() }}
               uses: actions/upload-artifact@v7
               with:
-                  name: web-e2e-${{ matrix.shard }}
+                  name: web-e2e-${{ matrix.tranche.n }}
                   path: |
                       dist/test-results/web-e2e/
                       dist/.playwright/apps/web-e2e/
                   if-no-files-found: ignore
                   retention-days: 7
+
+    # Les temps des 14 machines, réunis pour le partage du prochain run (une machine tombée garde ses temps d'avant). Le cache d'une
+    # branche ne se lit que par elle, sauf celui de master : une branche neuve part de lui.
+    temps-e2e:
+        name: Temps des e2e
+        needs: [partage-e2e, electron-e2e, web-e2e]
+        if: ${{ !cancelled() && needs.partage-e2e.result == 'success' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Les temps du run d'avant
+              uses: actions/cache/restore@v6
+              with:
+                  path: temps-e2e.json
+                  key: aurora-temps-e2e-${{ github.run_id }}
+                  restore-keys: aurora-temps-e2e-
+
+            - name: Les relevés de ce run
+              uses: actions/download-artifact@v8
+              with:
+                  pattern: temps-*
+                  path: releves-temps
+                  merge-multiple: true
+
+            - name: Réunir
+              run: node .github/scripts/aurora-tranche-e2e.mjs reunir releves-temps temps-e2e.json
+
+            - name: Garder pour le prochain run
+              uses: actions/cache/save@v6
+              with:
+                  path: temps-e2e.json
+                  key: aurora-temps-e2e-${{ github.run_id }}-${{ github.run_attempt }}
 
     telephone-synchro-e2e:
         name: E2E du téléphone relié au PC

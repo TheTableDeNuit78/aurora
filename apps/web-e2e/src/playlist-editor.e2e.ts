@@ -707,17 +707,15 @@ test('in French, the longer labels, the new rows and the EPG actions fit the pho
 
     await test.step('French EPG labels and multiple new rows fit the phone form', async () => {
         const dialog = await openEditor(page, titles[0]);
-        await dialog
+        const draftRows = dialog.locator('.playlist-epg-source-form input');
+        const addRow = dialog
             .locator('.playlist-epg-source-actions button')
-            .first()
-            .click();
-        await dialog
-            .locator('.playlist-epg-source-actions button')
-            .first()
-            .click();
-        await expect(
-            dialog.locator('.playlist-epg-source-form input')
-        ).toHaveCount(3);
+            .first();
+        // Counted after each click: a click adding two rows also shows 3 once.
+        await addRow.click();
+        await expect(draftRows).toHaveCount(2);
+        await addRow.click();
+        await expect(draftRows).toHaveCount(3);
         await page.setViewportSize({ width: 390, height: 500 });
         await expect
             .poll(() =>
