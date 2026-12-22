@@ -80,7 +80,7 @@ describe('cleanTrackTitle', () => {
         expect(cleanTrackTitle('Frenchy', names('fre'))).toBe('Frenchy');
     });
 
-    it('keeps the surround a format states, never the stereo nor the rates, in each of its spellings', () => {
+    it('keeps the surround a format states, never the stereo nor the rates', () => {
         for (const [title, kept] of [
             ['AC3 5.1', '5.1'],
             ['DTS-HD MA 7.1 @ 3 456 kb/s', '7.1'],
@@ -108,16 +108,6 @@ describe('cleanTrackTitle', () => {
             ['Stéréo', ''],
             ['Dolby', ''],
             ['Dolby Digital', ''],
-            ['HEAAC', ''],
-            ['HE-AAC', ''],
-            ['HE-AACv2', ''],
-            ['Dolby  Digital', ''],
-            ['Dolby Digital  Plus', ''],
-            ['DTS-HD HR', ''],
-            ['HDMV', ''],
-            ['SDH - Vob Sub', 'SDH'],
-            ['SDH - Web VTT', 'SDH'],
-            ['Commentaires AAC 2.0', 'Commentaires'],
         ]) {
             expect(cleanTrackTitle(title, [])).toBe(kept);
         }
@@ -237,6 +227,23 @@ describe('cleanTrackTitle', () => {
  * kills one of them.
  */
 describe('cleanTrackTitle — every spelling and every edge', () => {
+    it('knows each spelling of a format', () => {
+        for (const [title, kept] of [
+            ['HEAAC', ''],
+            ['HE-AAC', ''],
+            ['HE-AACv2', ''],
+            ['Dolby  Digital', ''],
+            ['Dolby Digital  Plus', ''],
+            ['DTS-HD HR', ''],
+            ['HDMV', ''],
+            ['SDH - Vob Sub', 'SDH'],
+            ['SDH - Web VTT', 'SDH'],
+            ['Commentaires AAC 2.0', 'Commentaires'],
+        ]) {
+            expect(cleanTrackTitle(title, [])).toBe(kept);
+        }
+    });
+
     it('takes every rate out of a part that keeps words', () => {
         for (const rate of [
             '3 456 kb/s',

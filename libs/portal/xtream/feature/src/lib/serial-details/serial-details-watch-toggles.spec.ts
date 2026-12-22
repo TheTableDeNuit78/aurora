@@ -8,9 +8,6 @@ import { SerialDetailsWatchToggles } from './serial-details-watch-toggles';
 // before, never when the write failed. Here it says so once the position is
 // saved or cleared, and only while the same series is still on screen, as
 // the season's batch does (serial-details-season-watch.service.ts:45-50).
-// 3R-EPISODE-VU-ECRITURE-RATEE-F6: through the strict writes — the plain
-// ones never reject (playback-position.service.ts), so a mark that was not
-// saved still showed « vu » and said so.
 
 const position = {
     contentXtreamId: 101,
@@ -34,19 +31,16 @@ function setup() {
     const notifyEpisode = jest.fn((watched: boolean) => {
         order.push(watched ? 'toast:watched' : 'toast:unwatched');
     });
-    const notifyEpisodeFailed = jest.fn();
-    const update = jest.fn();
-    const remove = jest.fn();
     const state = {
-        update,
-        remove,
+        update: jest.fn(),
+        remove: jest.fn(),
     } as unknown as SerialDetailsPlaybackPositionState;
     const toggles = new SerialDetailsWatchToggles({
         playbackPositions: {
-            savePlaybackPositionOrThrow: save,
-            clearPlaybackPositionOrThrow: clear,
+            savePlaybackPosition: save,
+            clearPlaybackPosition: clear,
         },
-        seasonWatch: { handle: jest.fn(), notifyEpisode, notifyEpisodeFailed },
+        seasonWatch: { handle: jest.fn(), notifyEpisode },
         state,
         playlistId: () => playlist,
         seriesXtreamId: () => series,
@@ -59,9 +53,6 @@ function setup() {
         save,
         clear,
         notifyEpisode,
-        notifyEpisodeFailed,
-        update,
-        remove,
         order,
         leave: () => {
             series = 8;
@@ -103,42 +94,17 @@ describe('SerialDetailsWatchToggles — one episode', () => {
         );
     });
 
-    it.each([
-        ['mark', position],
-        ['unmark', null],
-    ])(
-        'keeps the row and says it failed when the %s is not written',
-        async (_name, nextPosition) => {
-            const sheet = setup();
-            sheet.save.mockRejectedValue(new Error('disk full'));
-            sheet.clear.mockRejectedValue(new Error('disk full'));
+    it('says nothing when the write fails, and still rejects', async () => {
+        const { toggles, save, notifyEpisode } = setup();
+        save.mockRejectedValueOnce(new Error('disk full'));
 
-            await sheet.toggles.toggleEpisode({
+        await expect(
+            toggles.toggleEpisode({
                 contentXtreamId: 101,
-                nextPosition,
-            });
-
-            expect(sheet.update).not.toHaveBeenCalled();
-            expect(sheet.remove).not.toHaveBeenCalled();
-            expect(sheet.notifyEpisode).not.toHaveBeenCalled();
-            expect(sheet.notifyEpisodeFailed).toHaveBeenCalledTimes(1);
-        }
-    );
-
-    it('writes once more after a passing failure, and says only the mark', async () => {
-        const { toggles, save, update, notifyEpisode, notifyEpisodeFailed } =
-            setup();
-        save.mockRejectedValueOnce(new Error('database is locked'));
-
-        await toggles.toggleEpisode({
-            contentXtreamId: 101,
-            nextPosition: position,
-        });
-
-        expect(save).toHaveBeenCalledTimes(2);
-        expect(update).toHaveBeenCalledWith(position);
-        expect(notifyEpisode).toHaveBeenCalledWith(true);
-        expect(notifyEpisodeFailed).not.toHaveBeenCalled();
+                nextPosition: position,
+            })
+        ).rejects.toThrow('disk full');
+        expect(notifyEpisode).not.toHaveBeenCalled();
     });
 
     it('says nothing once another series is on screen', async () => {
@@ -151,21 +117,6 @@ describe('SerialDetailsWatchToggles — one episode', () => {
         });
 
         expect(notifyEpisode).not.toHaveBeenCalled();
-    });
-
-    it('says no failure once another series is on screen', async () => {
-        const { toggles, save, notifyEpisodeFailed, leave } = setup();
-        save.mockImplementation(async () => {
-            leave();
-            throw new Error('disk full');
-        });
-
-        await toggles.toggleEpisode({
-            contentXtreamId: 101,
-            nextPosition: position,
-        });
-
-        expect(notifyEpisodeFailed).not.toHaveBeenCalled();
     });
 
     it('writes nothing and says nothing without a playlist', async () => {

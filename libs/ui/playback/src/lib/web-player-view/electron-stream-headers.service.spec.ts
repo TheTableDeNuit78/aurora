@@ -164,7 +164,7 @@ describe('ElectronStreamHeadersService', () => {
         await expect(second).resolves.toBe(true);
     });
 
-    it('clears the override only while the caller still owns the slot, and never twice', async () => {
+    it('clears the override only while the caller still owns the slot', async () => {
         await service.apply(GATED_PLAYBACK, PLAYER);
         setUserAgent.mockClear();
 
@@ -179,10 +179,6 @@ describe('ElectronStreamHeadersService', () => {
             undefined,
             STREAM_URL
         );
-
-        setUserAgent.mockClear();
-        service.clear(PLAYER);
-        expect(setUserAgent).not.toHaveBeenCalled();
     });
 
     // 4b-1 — the channel of the PC's mini, started again from Favorites: one
@@ -205,6 +201,15 @@ describe('ElectronStreamHeadersService', () => {
             undefined,
             STREAM_URL
         );
+    });
+
+    it('does not clear twice for the same player', async () => {
+        await service.apply(GATED_PLAYBACK, PLAYER);
+        service.clear(PLAYER);
+        setUserAgent.mockClear();
+
+        service.clear(PLAYER);
+        expect(setUserAgent).not.toHaveBeenCalled();
     });
 
     it('resolves instead of throwing when the bridge rejects', async () => {

@@ -110,6 +110,11 @@ describe('WebPlayerViewComponent — « Recommencer depuis le début » (C143 a)
         jest.useRealTimers();
     });
 
+    it('offers it when the host resumes a film past 10 s', async () => {
+        const { offer } = await createView('film-42', 5025);
+        expect(offer.position()).toBe(5025);
+    });
+
     it('offers nothing at 10 s or less, like the old player', async () => {
         const { offer, send } = await createView('film-42', 10);
         expect(offer.position()).toBeNull();
@@ -145,10 +150,9 @@ describe('WebPlayerViewComponent — « Recommencer depuis le début » (C143 a)
         expect(offer.position()).toBe(600);
     });
 
-    it('offers it when the host resumes a film past 10 s, then for 10 s once shown, however long the stream took to load', async () => {
+    it('stays 10 s once shown, however long the stream took to load', async () => {
         jest.useFakeTimers();
         const { offer } = await createView('film-42', 5025);
-        expect(offer.position()).toBe(5025);
         jest.advanceTimersByTime(60_000);
         expect(offer.position()).toBe(5025);
 

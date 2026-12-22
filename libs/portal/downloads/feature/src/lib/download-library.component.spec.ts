@@ -479,7 +479,7 @@ describe('DownloadLibraryComponent', () => {
         expect(opened).toEqual([SERIES.representative, SERIES.representative]);
     });
 
-    it('disables pending grouped-series navigation, its count control still opening the downloaded episodes', async () => {
+    it('disables pending grouped-series navigation without blocking local episodes', async () => {
         fixture.componentRef.setInput(
             'pendingIds',
             new Set([SERIES.representative.id])
@@ -537,6 +537,20 @@ describe('DownloadLibraryComponent', () => {
         await click(artwork);
         await click(title);
         expect(opened).toEqual([SERIES.representative, SERIES.representative]);
+    });
+
+    it('opens the downloaded episode group from its count control', async () => {
+        const opened: DownloadSeriesCardViewModel[] = [];
+        component.episodesOpened.subscribe((group) => opened.push(group));
+
+        await click(
+            button(
+                byTestId('download-library-series-playlist-a-77'),
+                'Open downloaded episodes: Northwind'
+            )
+        );
+
+        expect(opened).toEqual([SERIES]);
     });
 
     it('opens a fallback-episode detail from artwork and title, playing only via the menu', async () => {

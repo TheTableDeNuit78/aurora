@@ -59,6 +59,18 @@ describe('createRailSkeletonGates', () => {
         expect(gates.upper()).toBe(false);
     });
 
+    it('shows the skeleton for a rail still loading after the grace period, while nothing below has cards', () => {
+        const { upper, gates, settle } = setup();
+        upper.state.loading.set(true);
+        settle(GRACE);
+
+        expect(gates.upper()).toBe(true);
+
+        upper.state.loading.set(false);
+        settle();
+        expect(gates.upper()).toBe(false);
+    });
+
     it('measures the grace period from each rail’s own loading start', () => {
         const { lower, gates, settle } = setup();
         // The page has been up for a while before this rail starts loading.
@@ -97,14 +109,12 @@ describe('createRailSkeletonGates', () => {
         expect(gates.upper()).toBe(false);
     });
 
-    it('shows the skeleton for a rail still loading after the grace period, while nothing below has cards, and starts a fresh one when it loads again', () => {
+    it('starts a fresh grace period when a rail loads again', () => {
         const { upper, gates, settle } = setup();
         upper.state.loading.set(true);
         settle(GRACE);
-        expect(gates.upper()).toBe(true);
         upper.state.loading.set(false);
         settle();
-        expect(gates.upper()).toBe(false);
         upper.state.loading.set(true);
         settle(GRACE - 1);
 

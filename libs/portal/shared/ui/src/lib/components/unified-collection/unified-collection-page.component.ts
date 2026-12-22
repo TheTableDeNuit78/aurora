@@ -76,8 +76,6 @@ import { setupHistoryClearPhoneAction } from './unified-collection-phone-bar';
 import { createCollectionScopeState } from './unified-collection-scope';
 import { isCollectionSidebarShortcut } from './unified-collection-shortcuts';
 import { createCollectionSkeletonShowsEpg } from './unified-collection-skeleton';
-import { CollectionSheetAsideDirective } from './unified-collection-sheet-aside';
-import { setupListOnSameTab } from './unified-collection-tab-return';
 import { UnifiedCollectionDetailDirective } from './unified-collection-detail.directive';
 
 /** For the routes that fill `catalogSizes` (the library index exports this file). */
@@ -99,7 +97,6 @@ export { loadedCatalogSizes } from './unified-collection-favorites-empty';
     providers: [UnifiedCollectionDataService],
     imports: [
         ChannelListSkeletonComponent,
-        CollectionSheetAsideDirective,
         EmptyStateComponent,
         ListSearchFieldComponent,
         NgTemplateOutlet,
@@ -296,24 +293,18 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         detailTemplate: this.detailTemplate,
         onOpen: (contentType) => this.selectedContentType.set(contentType),
         onClear: () => this.autoSelectContentType(),
-        page: this.hostElement.nativeElement,
     });
     readonly selectedDetailItem = this.detailState.item;
     readonly detailContext = this.detailState.context;
-    readonly detailSheets = this.detailState.sheets;
     readonly isDetailPending = this.detailState.isPending;
 
     constructor() {
         // The phone's « Tout vider » in the bar.
         setupHistoryClearPhoneAction(this.favorites, this.visibleItems);
-        const isOnScreen = () => this.isOnScreen();
-        const restoreView = () => this.viewStateSync.restore();
-        setupListOnSameTab(this.detailState, { isOnScreen, restoreView });
 
         if (typeof window !== 'undefined') {
             const onPopState = () => {
-                if (!isOnScreen()) return;
-                restoreView();
+                this.viewStateSync.restore();
                 this.detailState.syncFromHistory();
             };
             window.addEventListener('popstate', onPopState);
@@ -453,11 +444,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         ) {
             this.favorites.choose('live');
         }
-    }
-
-    /** False while the mini-player keeps this page aside, off the document. */
-    private isOnScreen(): boolean {
-        return this.hostElement.nativeElement.isConnected;
     }
 
     /** Never moves off the tab an open inline detail belongs to. */

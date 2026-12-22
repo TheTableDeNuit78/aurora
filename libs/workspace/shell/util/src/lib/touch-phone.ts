@@ -17,13 +17,6 @@ export const TOUCH_PHONE_MEDIA =
     '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 
 /**
- * That phone touched by the finger alone: no stylus nor mouse that hovers.
- * What only shows under a pointer never shows there, so a setting that needs
- * one changes nothing (the posters-only wall, `CoverTitlesService`).
- */
-export const FINGER_PHONE_MEDIA = `${TOUCH_PHONE_MEDIA} and (any-hover: none)`;
-
-/**
  * The same phone, turned on its side: its short side, now its height, is
  * under 700px, as its width is when held upright. Aurora is held
  * upright on a phone (Hugo, 8 Dec 2026 at 13:04: « pour le téléphone,
@@ -57,27 +50,18 @@ export function isTouchPhoneAnyWay(): boolean {
  * `matchMedia` (jest without a fake), false.
  */
 export function touchPhone(): Signal<boolean> {
-    return followMedia(TOUCH_PHONE_MEDIA);
-}
-
-/** `touchPhone()`, with nothing that hovers (`FINGER_PHONE_MEDIA`). */
-export function fingerPhone(): Signal<boolean> {
-    return followMedia(FINGER_PHONE_MEDIA);
-}
-
-function followMedia(media: string): Signal<boolean> {
     const destroyRef = inject(DestroyRef);
     const query =
         typeof globalThis.matchMedia === 'function'
-            ? globalThis.matchMedia(media)
+            ? globalThis.matchMedia(TOUCH_PHONE_MEDIA)
             : null;
-    const matches = signal(query?.matches === true);
+    const phone = signal(query?.matches === true);
     if (query) {
-        const onChange = () => matches.set(query.matches);
+        const onChange = () => phone.set(query.matches);
         query.addEventListener('change', onChange);
         destroyRef.onDestroy(() =>
             query.removeEventListener('change', onChange)
         );
     }
-    return matches.asReadonly();
+    return phone.asReadonly();
 }

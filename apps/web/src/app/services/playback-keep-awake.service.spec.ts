@@ -52,8 +52,7 @@ describe('PlaybackKeepAwakeService', () => {
             service.start();
         });
 
-        it('activates once on playing, however often it repeats, and releases on pause', () => {
-            video.dispatchEvent(new Event('playing'));
+        it('activates on playing and releases on pause', () => {
             video.dispatchEvent(new Event('playing'));
             expect(setPlaybackKeepAwake).toHaveBeenCalledTimes(1);
             expect(setPlaybackKeepAwake).toHaveBeenLastCalledWith(true);
@@ -86,6 +85,12 @@ describe('PlaybackKeepAwakeService', () => {
             second.dispatchEvent(new Event('pause'));
             expect(setPlaybackKeepAwake).toHaveBeenLastCalledWith(false);
             second.remove();
+        });
+
+        it('does not react to repeated playing events of a tracked video', () => {
+            video.dispatchEvent(new Event('playing'));
+            video.dispatchEvent(new Event('playing'));
+            expect(setPlaybackKeepAwake).toHaveBeenCalledTimes(1);
         });
 
         it('ignores audio elements so radio keeps the display free to sleep', () => {

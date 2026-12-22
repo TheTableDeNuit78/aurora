@@ -414,18 +414,26 @@ describe('ControlsSurface', () => {
             return event;
         };
 
+        it('attributes focus to a recent press inside the focused element', () => {
+            icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
+            expect(surface.wasPointerInteraction(focusOn(button))).toBe(true);
+        });
+
         it('treats a press on the focused element itself as pointer focus', () => {
             button.dispatchEvent(pointerTypedEvent('pointerdown', 'pen'));
             expect(surface.wasPointerInteraction(focusOn(button))).toBe(true);
         });
 
-        it('reports keyboard focus when no press was recorded, or when it landed outside the focused element', () => {
+        it('reports keyboard focus when no press was recorded', () => {
             expect(surface.wasPointerInteraction(focusOn(button))).toBe(false);
+        });
+
+        it('reports keyboard focus when the press landed outside the focused element', () => {
             element.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
             expect(surface.wasPointerInteraction(focusOn(button))).toBe(false);
         });
 
-        it('attributes focus to a recent press inside the focused element, and consumes it on that first event', () => {
+        it('consumes the press on its first matching focus event', () => {
             icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
             expect(surface.wasPointerInteraction(focusOn(button))).toBe(true);
             // Shift+Tab away and Tab back within the window: keyboard focus.
@@ -515,13 +523,21 @@ describe('ControlsSurface', () => {
             expect(surface.wasPointerClick(clickOn(button, ''))).toBe(false);
         });
 
-        it('reports keyboard activation for a legacy click without a press, or when it landed outside the clicked element', () => {
+        it('attributes a legacy click to a recent press inside the clicked element', () => {
+            icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
+            expect(surface.wasPointerClick(clickOn(button))).toBe(true);
+        });
+
+        it('reports keyboard activation for a legacy click without a press', () => {
             expect(surface.wasPointerClick(clickOn(button))).toBe(false);
+        });
+
+        it('reports keyboard activation when the press landed outside the clicked element', () => {
             element.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
             expect(surface.wasPointerClick(clickOn(button))).toBe(false);
         });
 
-        it('attributes a legacy click to a recent press inside the clicked element, and consumes it on that first click', () => {
+        it('consumes the press on the first legacy click it is asked about', () => {
             icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
             expect(surface.wasPointerClick(clickOn(button))).toBe(true);
             expect(surface.wasPointerClick(clickOn(button))).toBe(false);
@@ -584,9 +600,7 @@ describe('ControlsSurface', () => {
             expect(document.activeElement).not.toBe(slider);
         });
 
-        it('does nothing when nothing is focused, and leaves focus outside the root alone', () => {
-            expect(surface.releasePointerFocus(element)).toBe(false);
-
+        it('leaves focus outside the root alone', () => {
             const outside = document.createElement('button');
             document.body.appendChild(outside);
             outside.focus();
@@ -594,6 +608,10 @@ describe('ControlsSurface', () => {
             expect(surface.releasePointerFocus(element)).toBe(false);
             expect(document.activeElement).toBe(outside);
             outside.remove();
+        });
+
+        it('does nothing when nothing is focused', () => {
+            expect(surface.releasePointerFocus(element)).toBe(false);
         });
 
         it('keeps focus in text entry', () => {

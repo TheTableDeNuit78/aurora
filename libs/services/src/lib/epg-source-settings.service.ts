@@ -64,6 +64,8 @@ export class EpgSourceSettingsService {
      * (3R-GUIDE-SOURCE-AJOUTEE-CHAINE-QUI-JOUE-F4).
      */
     readonly imported$ = new Subject<string>();
+    /** The guides on this PC changed by hand: a channel's link, or a guide cleared. */
+    readonly edited$ = new Subject<void>();
 
     constructor() {
         if (typeof window !== 'undefined') {

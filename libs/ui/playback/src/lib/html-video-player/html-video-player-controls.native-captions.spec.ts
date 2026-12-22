@@ -82,22 +82,19 @@ describe('HtmlVideoPlayerControlsBridge native caption preference', () => {
         bridge.destroy();
     });
 
-    it('turns every native subtitle off on demand, and keeps them off through events and preference changes', () => {
+    it('keeps explicit off through events and preference changes', () => {
         const first = createTextTrack({
             kind: 'captions',
             mode: 'showing',
         });
         const second = createTextTrack({
             kind: 'subtitles',
-            mode: 'showing',
+            mode: 'hidden',
         });
         const { adapter, bridge, captionPreference, textTracks } =
             bindNativeTracks([first, second]);
 
         adapter.commands.setSubtitleTrack(-1);
-        expect(first.mode).toBe('hidden');
-        expect(second.mode).toBe('hidden');
-
         first.mode = 'showing';
         second.mode = 'showing';
         textTracks.emit('change');
