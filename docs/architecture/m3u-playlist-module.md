@@ -139,18 +139,19 @@ window drag region, with Retry excluded so it stays clickable. Its static,
 monochrome SVG watermark inherits the theme heading color, fades toward the
 content, and is clipped, pointer-transparent and hidden from assistive technology.
 
-Validation: `electron-backend-e2e:e2e-ci--src/legacy-playlist-migration.e2e.ts`
-seeds the exact v0.19 IndexedDB schema and verbatim SQL CREATE statements with
-61 Stalker sources, three Xtream sources, M3U, and linked cached user data.
-It exercises source-list UI, alternate last-used sources, retained settings,
-recovery consent, existing data, write failure, restart, and deletion after
-migration. The refusal case holds a mocked recovery dialog pending until startup
-reaches it, then checks that Sources renders the current source in the same
-launch. Native operating-system dialogs still require separate manual verification.
-The same suite holds EPG reconciliation pending and injects failed metadata reads
-to check preparation, error feedback and recovery through Retry, including a
-second failure after importing a backup into an already loaded session. These use
-controlled IPC faults rather than adding a large, timing-dependent database.
+Validation: Aurora never looks for an IPTVnator v0.19 profile outside the E2E
+fixtures (`legacyProfileRoot`, `aurora-profile.ts`), so its recovery and the
+IndexedDB migration are covered by Jest alone: `aurora-profile.spec.ts`,
+`legacy-profile-recovery.spec.ts` (consent, refusal, a corrupt profile, no
+replay after deletion), `playlist-migration.spec.ts` (the original kept, a
+failed migration retried) and `connection-upgrades.spec.ts` (the v0.19 schema
+upgraded on real SQLite). The rollback of `migrateAppPlaylists` in SQLite has no
+test of its own.
+`electron-backend-e2e:e2e-ci--src/startup-preparing-library.e2e.ts` holds EPG
+reconciliation pending and injects failed metadata reads to check preparation,
+error feedback and recovery through Retry, including a second failure after
+importing a backup into an already loaded session. These use controlled IPC
+faults rather than adding a large, timing-dependent database.
 
 ## Module Structure
 
