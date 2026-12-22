@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/app/services/workspace-shell-actions.service.ts b/apps/web/src/app/services/workspace-shell-actions.service.ts
+index bd32b36e..dd4b0faf 100644
+--- a/apps/web/src/app/services/workspace-shell-actions.service.ts
++++ b/apps/web/src/app/services/workspace-shell-actions.service.ts
+@@ -66,8 +66,7 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
+                         this.showImportDialog(
+                             dialog,
+                             feature.AddPlaylistDialogComponent,
+-                            chosen,
+-                            VEIL_STAYS
++                            chosen
+                         );
+                     });
+             }

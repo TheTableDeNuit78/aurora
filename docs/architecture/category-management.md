@@ -84,7 +84,7 @@ ALTER TABLE categories ADD COLUMN hidden INTEGER DEFAULT 0
 - **New categories**: When a playlist is refreshed, new categories from the remote API are added with `hidden = false` (visible by default)
 - **Persistence**: Visibility settings survive playlist refresh (see below)
 - **Per-playlist, per-type**: Categories are managed per playlist and per content type (live/movies/series)
-- **No content deletion**: The category and its content remain in the database. Hiding filters section browsing/search and Recently Added; the account's search has its own box, "Without what you have hidden", unticked by default: ticked, it leaves out the hidden categories (in the database) and the titles hidden by hand.
+- **No content deletion**: The category and its content remain in the database. Hiding filters section browsing/search and Recently Added; global advanced search retains its separate "visible categories only" option and its existing default.
 - **Runtime scope**: Section visibility filtering uses `supportsXtreamSqliteDataSource`, matching data-source selection. API-backed sources, including a partial Electron bridge using the PWA source, retain uncategorized and unknown-category items.
 - **Reactive updates**: Section lists and the Xtream Recently Added rails share the visible-content selector in `withSelection()`. Reloading categories after Save updates both, including hiding every category and subsequently restoring one. SQLite content references local category IDs, not provider `xtream_id` values.
 - **Display order**: The sidebar defaults to server order. Users can switch the

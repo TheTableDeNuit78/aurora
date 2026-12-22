@@ -22,6 +22,7 @@ import {
     MiniDesktopBox,
     MiniRect,
     miniDesktopRect,
+    readMiniArea,
     resizeMiniDesktopBox,
 } from './mini-player-desktop-box';
 import { MINI_PARKING_CLASS, MiniPlayerService } from './mini-player.service';
@@ -140,7 +141,7 @@ export class InlinePlayerMiniDesktopComponent {
         if (!box || this.service.pc.gesture() !== 'drag') {
             return [];
         }
-        const area = this.service.pc.area();
+        const area = readMiniArea(this.document);
         return MINI_DESKTOP_CORNERS.map((corner) => ({
             corner,
             rect: miniDesktopRect(corner, box.width, area),
@@ -246,7 +247,7 @@ export class InlinePlayerMiniDesktopComponent {
                     gesture.box,
                     dx,
                     dy,
-                    this.service.pc.area()
+                    readMiniArea(this.document)
                 )
             );
         }

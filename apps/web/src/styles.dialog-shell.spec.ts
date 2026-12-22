@@ -148,8 +148,29 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
             GLOBAL.indexOf('@media (prefers-reduced-motion: no-preference) {')
         );
         expect(motion).toContain(
-            '.cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
+            '.cdk-overlay-dark-backdrop.cdk-overlay-backdrop-showing:not(.cdk-overlay-backdrop-noop-animation):has(+ .cdk-global-overlay-wrapper app-dialog-shell)'
         );
+        // Closed, the veil goes with its box: no fade once it hides.
+        expect(
+            rules(GLOBAL).find(({ selectors }) =>
+                selectors.includes(
+                    '.cdk-overlay-dark-backdrop:not(.cdk-overlay-backdrop-showing)'
+                )
+            )
+        ).toMatchObject({
+            selectors: expect.arrayContaining([
+                '.account-full-backdrop:not(.cdk-overlay-backdrop-showing)',
+                '.catalog-choice-backdrop:not(.cdk-overlay-backdrop-showing)',
+            ]),
+            body: 'backdrop-filter: none; transition-duration: 1ms;',
+        });
+        // One dialog after another: the second veil is there at once.
+        expect(
+            declarations(
+                GLOBAL,
+                '.cdk-overlay-dark-backdrop.app-dialog-veil-stays'
+            )
+        ).toBe('transition-duration: 1ms !important;');
         expect(motion).toContain(
             'transition-duration: var(--app-dialog-enter-duration, 400ms);'
         );

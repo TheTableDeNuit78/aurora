@@ -1,0 +1,123 @@
+{
+ "source": "a6bc877c7ca3a6cedbc45b7655e03da610bf70a1",
+ "lots": [
+  "f7",
+  "fenetres-ferment.cjs"
+ ],
+ "base": "b50054ec25fa584a05079d0faaa7f2d1bab9742a",
+ "copie": "f7",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "fenetres-ferment-1",
+    "specs": [
+     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
+    ],
+    "tombe": "closes a dialog at once",
+    "dit": "la cause : la fenêtre garde les 75 ms de Material"
+   },
+   {
+    "id": "fenetres-ferment-2",
+    "specs": [
+     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
+    ],
+    "tombe": "closes a dialog at once",
+    "dit": "un zéro nu : le voile s’ouvre sans son fondu"
+   },
+   {
+    "id": "fenetres-ferment-3",
+    "specs": [
+     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
+    ],
+    "tombe": "closes every dialog of the app at once",
+    "dit": "une ouverture de l’app oublie l’option"
+   },
+   {
+    "id": "fenetres-ferment-4",
+    "specs": [
+     "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
+    ],
+    "tombe": "closes every dialog of the app at once",
+    "dit": "une config nommée oublie l’option"
+   },
+   {
+    "id": "fenetres-ferment-5",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "lays the old veil under a shell dialog only",
+    "dit": "le voile reste après sa fenêtre"
+   },
+   {
+    "id": "fenetres-ferment-6",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "lays the old veil under a shell dialog only",
+    "dit": "le voile à 0s : 500 ms dans la page, Échap perdu"
+   },
+   {
+    "id": "fenetres-ferment-7",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "lays the old veil under a shell dialog only",
+    "dit": "le voile floute la page en partant"
+   },
+   {
+    "id": "fenetres-ferment-8",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "lays the old veil under a shell dialog only",
+    "dit": "la 2e fenêtre remonte son voile en fondu"
+   },
+   {
+    "id": "fenetres-ferment-9",
+    "specs": [
+     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+    ],
+    "tombe": "as ours closes",
+    "dit": "la 2e fenêtre repasse par un chargement"
+   },
+   {
+    "id": "fenetres-ferment-10",
+    "specs": [
+     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+    ],
+    "tombe": "as ours closes",
+    "dit": "la 2e fenêtre sans son voile déjà posé"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-add-account.e2e.ts",
+   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
+   "apps/web/src/app/services/workspace-shell-actions.service.ts",
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "apps/web/src/styles.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts",
+   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.ts",
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts"
+  ]
+ }
+}

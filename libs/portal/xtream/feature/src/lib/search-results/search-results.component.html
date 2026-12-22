@@ -53,7 +53,10 @@
                         class="search-pill__check"
                         aria-hidden="true"
                         svgIcon="check"
-                    />{{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
+                    />{{
+                        'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY'
+                            | translate
+                    }}
                 </button>
             </div>
         } @else {
@@ -75,7 +78,7 @@
                 [ngModel]="excludeHidden()"
                 (ngModelChange)="toggleExcludeHidden($event)"
             >
-                {{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
+                {{ 'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY' | translate }}
             </mat-checkbox>
         }
     </ng-container>
@@ -202,15 +205,14 @@
         }
     </ng-container>
     <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
-         ngProjectAs: its bound [filters] reads as the filters' slot too.
-         A title he hid himself is there already: nothing to wait for. -->
+         ngProjectAs: its bound [filters] reads as the filters' slot too. -->
     <app-search-wait
         ngProjectAs="[empty]"
         [term]="shownTerm()"
         [playlistId]="xtreamStore.playlistId()"
         [filters]="filters()"
         [excludeHidden]="excludeHidden()"
-        [results]="foundSearchResults().length + extraResultsCount()"
+        [results]="shownSearchResults().length + extraResultsCount()"
         [busy]="isWaitShown() || xtreamStore.searchError()"
         [minLength]="minSearchLength"
     />

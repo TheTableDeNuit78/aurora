@@ -180,6 +180,7 @@
         text-align: left;
         text-decoration: none;
         cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
 
         &:first-child {
             border-top: 0;

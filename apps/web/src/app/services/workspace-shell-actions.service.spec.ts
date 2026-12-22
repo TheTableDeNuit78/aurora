@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject } from 'rxjs';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
 import type { WorkspacePlaylistType } from '@iptvnator/workspace/shell/util';
 import { AppWorkspaceShellActionsService } from './workspace-shell-actions.service';
@@ -10,7 +10,7 @@ import { AppWorkspaceShellActionsService } from './workspace-shell-actions.servi
 // message, and the « Playlists M3U » card's address.
 describe('AppWorkspaceShellActionsService — the add dialogs', () => {
     const open = jest.fn();
-    let chosen: WorkspacePlaylistType | undefined;
+    let closed: Subject<WorkspacePlaylistType | undefined>;
     let actions: AppWorkspaceShellActionsService;
 
     // The library loads on demand, here as in the app.
@@ -24,9 +24,9 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
     };
 
     beforeEach(() => {
-        chosen = undefined;
+        closed = new Subject();
         open.mockReset();
-        open.mockImplementation(() => ({ afterClosed: () => of(chosen) }));
+        open.mockImplementation(() => ({ afterClosed: () => closed }));
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -60,19 +60,29 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
                 (await dialogs()).AddPlaylistDialogComponent
             );
             expect(open.mock.calls[0][1].data).toEqual({ type });
+            expect(open.mock.calls[0][1].backdropClass).toBeUndefined();
         }
     );
 
-    it('goes on to IPTVnator’s dialog for the portal chosen in ours', async () => {
-        chosen = 'stalker';
-        actions.openAddPlaylistDialog('xtream');
-        await opened(2);
+    it('goes on to IPTVnator’s dialog for the portal chosen in ours, as ours closes', async () => {
         const { AddAccountDialogComponent, AddPlaylistDialogComponent } =
             await dialogs();
+        actions.openAddPlaylistDialog('xtream');
+        await opened(1);
+        // No load, no wait between the two: an image would fall there,
+        // without a veil.
+        closed.next('stalker');
         expect(open.mock.calls.map(([component]) => component)).toEqual([
             AddAccountDialogComponent,
             AddPlaylistDialogComponent,
         ]);
-        expect(open.mock.calls[1][1].data).toEqual({ type: 'stalker' });
+        expect(open.mock.calls[1][1]).toMatchObject({
+            data: { type: 'stalker' },
+            // Nor a fade: its veil takes over from ours.
+            backdropClass: [
+                'cdk-overlay-dark-backdrop',
+                'app-dialog-veil-stays',
+            ],
+        });
     });
 });
