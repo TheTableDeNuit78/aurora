@@ -1,0 +1,13 @@
+diff --git a/libs/ui/styles/_tight-lines.scss b/libs/ui/styles/_tight-lines.scss
+index 9afb546bc..66158d1cc 100644
+--- a/libs/ui/styles/_tight-lines.scss
++++ b/libs/ui/styles/_tight-lines.scss
+@@ -17,7 +17,7 @@ $longest-tail: 0.19;
+ @mixin whole-tails($line-height, $below: 0px) {
+     $lacking: max(0, $longest-tail - ($line-height - $above-less-below) * 0.5);
+ 
+-    margin-bottom: calc(#{$below} - #{$lacking * 1em});
++    margin-bottom: $below;
+     padding-bottom: $lacking * 1em;
+     line-height: $line-height;
+ }
