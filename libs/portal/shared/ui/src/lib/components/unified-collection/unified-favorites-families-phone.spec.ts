@@ -137,10 +137,28 @@ describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held uprig
         }
     });
 
-    it('leaves only the next family’s 24px under the channels', () => {
-        expect(
-            declarations(phone, '.fav-family--channels app-grid-list')
-        ).toContain('margin-bottom: 0;');
+    // 3R-TEL-FAVORIS-CHAINES-BORD-DOUBLE-F6: the page's 16px and the row's own
+    // 16px added up, the logos 32px from the edge under a name at 16px.
+    it('sets the channels 16px from the edge, under their family’s name, and only the next family’s 24px below', () => {
+        const px = (css: string, pattern: RegExp) =>
+            Number(css.match(pattern)?.[1]);
+        const gutter = px(
+            declarations(phone, ':host'),
+            /padding-left: (\d+)px;/
+        );
+        const [, below, sides = '0'] =
+            declarations(phone, '.fav-family--channels app-grid-list').match(
+                /(?:^|\s)margin: (\d+) (-?\d+)px;/
+            ) ?? [];
+        const row = px(
+            declarations(
+                read('../grid-list/grid-list-channels-phone.scss'),
+                'mat-card.grid-card--tile'
+            ),
+            /padding: \d+px (\d+)px;/
+        );
+        expect(gutter + Number(sides) + row).toBe(16);
+        expect(below).toBe('0');
     });
 
     // 3R-TEL-FAVORIS-TRAIT-F5: Direct draws a line between two channel rows

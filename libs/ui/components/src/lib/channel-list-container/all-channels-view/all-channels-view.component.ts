@@ -24,11 +24,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { take } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import {
+    foldSearchText,
     Channel,
     EpgProgram,
     epgProviderClockMs,
@@ -41,10 +43,6 @@ import {
     sortPlaylistChannelItems,
 } from '../channel-list-sort.util';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
-import {
-    prepareChannelNameSearch,
-    searchChannelsByName,
-} from '../channel-name-search';
 import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
@@ -73,6 +71,7 @@ const ROWS_ABOVE_PLAYING = 3;
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
         ScrollingModule,
+        OnTouchPipe,
         TranslatePipe,
     ],
 })
@@ -145,27 +144,23 @@ export class AllChannelsViewComponent {
     );
 
     /**
-     * The whole list in its order; playlist order keeps the original input
-     * reference, so large lists avoid cloning. Apart from the search, which
-     * then folds it once, not at each letter.
+     * Filtered and sorted channels. Playlist order keeps the original input
+     * reference when there is no search term, so large lists avoid cloning.
      */
-    private readonly sortedChannels = computed(() =>
-        sortPlaylistChannelItems(
-            this.channels(),
+    readonly filteredChannels = computed(() => {
+        const term = foldSearchText(this.searchTerm().trim());
+        const channels = this.channels();
+        const filteredChannels = term
+            ? channels.filter((ch) =>
+                  foldSearchText(ch.name ?? '').includes(term)
+              )
+            : channels;
+
+        return sortPlaylistChannelItems(
+            filteredChannels,
             this.allChannelsSortMode(),
             (channel) => channel?.name
-        )
-    );
-
-    /** Sorted channels the search keeps; all of them for a blank one. */
-    readonly filteredChannels = computed(() => {
-        const term = this.searchTerm();
-        const channels = this.sortedChannels();
-        if (!term.trim()) {
-            prepareChannelNameSearch(channels);
-            return channels;
-        }
-        return searchChannelsByName(channels, term);
+        );
     });
 
     /**

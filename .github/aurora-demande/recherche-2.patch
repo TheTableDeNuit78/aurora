@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts
+index 7642fcb..754a828 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts
+@@ -53,7 +53,7 @@ export function isTitleHiddenByHand(
+ ): boolean {
+     const list =
+         item.type === 'movie'
+-            ? keys.vod
++            ? keys.series
+             : item.type === 'series'
+               ? keys.series
+               : null;

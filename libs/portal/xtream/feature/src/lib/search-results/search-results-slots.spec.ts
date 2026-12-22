@@ -1,6 +1,7 @@
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
@@ -20,6 +21,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { SEARCH_HOLD_MS } from './search-held-answer';
 import { SearchResultsComponent } from './search-results.component';
 import { SearchWaitComponent } from './search-wait.component';
 
@@ -42,6 +44,7 @@ class MockXtreamStore {
         series: true,
     });
     readonly searchResults = signal<XtreamContentItem[]>([]);
+    readonly searchResultsTerm = signal<string | null>(null);
     readonly isSearching = signal(false);
     readonly searchError = signal(false);
     readonly isLoadingContent = signal(false);
@@ -50,12 +53,15 @@ class MockXtreamStore {
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
     updateSearchFilter = jest.fn();
-    clearSearchResults = jest.fn();
+    clearSearchResults = jest.fn(() => this.searchResultsTerm.set(''));
+    forgetSearchAnswer = jest.fn();
     searchContent = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
 describe('SearchResultsComponent — where the layout puts each part', () => {
+    let fixture: ComponentFixture<SearchResultsComponent>;
+
     function render(): HTMLElement {
         const params = convertToParamMap({ q: TERM });
         TestBed.configureTestingModule({
@@ -106,9 +112,11 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     SearchWaitComponent,
                     TranslatePipe,
                 ],
+                // The result cards: their own specs draw them.
+                schemas: [NO_ERRORS_SCHEMA],
             },
         });
-        const fixture = TestBed.createComponent(SearchResultsComponent);
+        fixture = TestBed.createComponent(SearchResultsComponent);
         fixture.detectChanges();
         return fixture.nativeElement as HTMLElement;
     }
@@ -128,6 +136,106 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             (nothing as Element).compareDocumentPosition(block as Element) &
                 Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
+    });
+
+    // 5-RECHERCHE-FILTRES-F3: a search at each letter. The page used to
+    // empty to its spinner at each search.
+    describe('while the next letter is searched', () => {
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => jest.useRealTimers());
+
+        /** The page after `typed` was searched, its answer not there yet. */
+        function type(page: HTMLElement, typed: string): string {
+            const store = TestBed.inject(
+                XtreamStore
+            ) as unknown as MockXtreamStore;
+            store.searchTerm.set(typed);
+            store.isSearching.set(typed.length >= 3);
+            fixture.detectChanges();
+            return shown(page);
+        }
+
+        function answer(page: HTMLElement, titles: string[]): string {
+            const store = TestBed.inject(
+                XtreamStore
+            ) as unknown as MockXtreamStore;
+            store.searchResults.set(
+                titles.map(
+                    (title, id) => ({ id, title, type: 'movie' }) as never
+                )
+            );
+            store.searchResultsTerm.set(store.searchTerm());
+            store.isSearching.set(false);
+            fixture.detectChanges();
+            return shown(page);
+        }
+
+        /** What the results' place shows, and the term it says it is for. */
+        function shown(page: HTMLElement): string {
+            const area = page.querySelector('.results-container') as Element;
+            const empty = area.querySelector('app-empty-state')?.textContent;
+            const parts = [
+                area.querySelector('.loading-state') && 'spinner',
+                empty?.includes('SEARCH_VIEW.INITIAL_TITLE') && 'start',
+                empty?.includes('SEARCH_VIEW.NO_RESULTS_FOR') &&
+                    'nothing found',
+                area.querySelector('[data-test-id="search-wait"]') && 'alert',
+                area.querySelector('.results-grid') &&
+                    `${area.querySelectorAll('app-content-card').length} cards`,
+            ].filter(Boolean);
+            const { debugElement } = fixture;
+            const layout = debugElement.query(
+                By.directive(SearchLayoutComponent)
+            ).componentInstance as SearchLayoutComponent;
+            const alert = debugElement.query(By.directive(SearchWaitComponent))
+                .componentInstance as SearchWaitComponent;
+            // « Me prévenir » asks for the very term the page names.
+            expect(alert.term()).toBe(layout.searchTerm());
+            return `${parts.join(' + ')} for « ${layout.searchTerm()} »`;
+        }
+
+        it('keeps the start, « Aucun résultat », then the list on screen until the next answer lands', () => {
+            const page = render();
+            expect(type(page, 'am')).toBe('start for « am »');
+            expect(type(page, 'ame')).toBe('start for «  »');
+            expect(answer(page, [])).toBe('nothing found + alert for « ame »');
+            expect(type(page, 'amel')).toBe(
+                'nothing found + alert for « ame »'
+            );
+            expect(answer(page, ['Amélie', 'Amelia'])).toBe(
+                '2 cards for « amel »'
+            );
+
+            const area = page.querySelector('.results-container') as Element;
+            const scrollTo = jest.fn();
+            area.scrollTo = scrollTo;
+            expect(type(page, 'ameli')).toBe('2 cards for « amel »');
+            expect(scrollTo).not.toHaveBeenCalled();
+            // Another list starts at its top, wherever the last one was.
+            expect(answer(page, ['Amélie'])).toBe('1 cards for « ameli »');
+            expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+        });
+
+        it('says it waits once a search lasts, however many letters it took', () => {
+            const page = render();
+            type(page, 'ame');
+            answer(page, ['Amélie']);
+            type(page, 'amel');
+            jest.advanceTimersByTime(SEARCH_HOLD_MS - 1);
+            expect(type(page, 'ameli')).toBe('1 cards for « ame »');
+
+            jest.advanceTimersByTime(1);
+            fixture.detectChanges();
+            expect(shown(page)).toBe('spinner for « ameli »');
+
+            // The next search holds again.
+            answer(page, ['Amélie']);
+            expect(type(page, 'amelie')).toBe('1 cards for « ameli »');
+        });
+
+        it('waits at once when nothing was answered yet', () => {
+            expect(type(render(), 'ame')).toBe('spinner for « ame »');
+        });
     });
 
     it('keeps the three types among the filters, and nothing else', () => {

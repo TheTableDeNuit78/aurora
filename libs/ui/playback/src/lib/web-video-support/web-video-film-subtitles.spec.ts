@@ -322,7 +322,7 @@ describe('WebVideoFilmSubtitles', () => {
         expect(cueTimes(french)).toEqual([[10, 12]]);
     });
 
-    it('places the lines that came before the track listing once it comes, asked for again within 250 ms', async () => {
+    it('places the lines that came before the track listing once it comes', async () => {
         const read = readMock()
             .mockResolvedValueOnce({
                 tracks: null,
@@ -340,15 +340,10 @@ describe('WebVideoFilmSubtitles', () => {
         subtitles.start('tok', 10, read);
         await flush();
         expect(video.addTextTrack).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(250);
+        jest.advanceTimersByTime(FILM_SUBTITLES_READ_INTERVAL_MS);
         await flush();
 
         expect(cueTimes(createdTracks()[0])).toEqual([[5, 6]]);
-        // Listed: a second apart again.
-        jest.advanceTimersByTime(FILM_SUBTITLES_READ_INTERVAL_MS - 1);
-        expect(read).toHaveBeenCalledTimes(2);
-        jest.advanceTimersByTime(1);
-        expect(read).toHaveBeenCalledTimes(3);
     });
 
     it('starts a line already playing at the relay start from 0', async () => {

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss
+index 82df01f..323f550 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss
+@@ -179,7 +179,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+     }
+ 
+     .mini__jump {
+-        width: clamp(40px, calc(24.76px + 6.35cqw), 48px);
++        width: clamp(40px, calc(28.76px + 6.35cqw), 48px);
+         height: clamp(40px, calc(24.76px + 6.35cqw), 48px);
+     }
+ 

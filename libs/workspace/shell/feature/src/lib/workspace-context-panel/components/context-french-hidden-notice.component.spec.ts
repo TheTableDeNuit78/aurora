@@ -211,11 +211,6 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
         expect(getAllCategories).toHaveBeenCalledWith('p1', 'movies');
     });
 
-    it('2. says nothing once « FR| Drame » is shown', async () => {
-        await setup({ rows: films(false) });
-        expect(notice()).toBeNull();
-    });
-
     it('3. says nothing with "French only" off', async () => {
         await setup();
         frenchOnly.set(false);
@@ -359,7 +354,7 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
         expect(getAllCategories).not.toHaveBeenCalled();
     });
 
-    it('reads nothing while the categories load, then reads them', async () => {
+    it('2. says nothing once « FR| Drame » is shown nor while the categories load, then reads them', async () => {
         await setup({ rows: films(false) });
         expect(notice()).toBeNull();
         loading.set(true);

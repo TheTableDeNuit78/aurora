@@ -22,8 +22,9 @@ import { firstValueFrom } from 'rxjs';
  * téléphone, la fiche acteur passe par le TMDB du PC, la clé reste au PC »).
  * On the PC: its TMDB key, while its TMDB is on, goes to the main process
  * (kept in memory, lent to its own server only), at startup and at each
- * change; TMDB off or no key: `null`. On a phone: it follows its PC's TMDB,
- * and finds TMDB titles in the catalogs it keeps (3R-TEL-ACCUEIL-TMDB-F5).
+ * change; TMDB off or no key: `null`, never at startup, since that process
+ * starts with none. On a phone: it follows its PC's TMDB, and finds TMDB
+ * titles in the catalogs it keeps (3R-TEL-ACCUEIL-TMDB-F5).
  */
 export function provideHostedTmdb(): EnvironmentProviders {
     return provideAppInitializer(() => {
@@ -34,7 +35,8 @@ export function provideHostedTmdb(): EnvironmentProviders {
             return;
         }
         const runtime = inject(TmdbRuntimeService);
-        let sent: string | null | undefined;
+        // What the main process holds; undefined after a send that failed.
+        let sent: string | null | undefined = null;
         effect(() => {
             const key = runtime.isEnabled() ? runtime.apiKey() || null : null;
             if (key === sent) return;

@@ -1,1885 +1,864 @@
-diff --git a/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts
-index c13c6c81..01a0d6a8 100644
---- a/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts
-@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
+diff --git a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+index 46a0ca36..c4c93994 100644
+--- a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
+@@ -119,16 +119,6 @@ async function boutonDuMini(page: Page, testId: string) {
+     return bouton;
+ }
  
- // T19d: the « Catalogue » box of Comptes counts the open account's whole
- // catalogue — its own categories only, a hidden one too, 0 for a type it lacks.
--it('counts one playlist’s channels, films and series on SQLite, each straight from the index', () => {
-+it('counts one playlist’s channels, films and series on SQLite', () => {
-     const moduleUrl = (path: string) =>
-         pathToFileURL(resolve(process.cwd(), path)).href;
-     const script = `
-@@ -18,8 +18,7 @@ it('counts one playlist’s channels, films and series on SQLite, each straight
-         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
-             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
-         }
--        const asked = [];
--        const db = drizzle(sqlite, { schema, logger: { logQuery: (text, params) => asked.push([text, params]) } });
-+        const db = drizzle(sqlite, { schema });
-         db.insert(schema.playlists).values([
-             { id: 'synthetic-a', name: 'Synthetic Source A', type: 'xtream' },
-             { id: 'synthetic-b', name: 'Synthetic Source B', type: 'xtream' },
-@@ -39,18 +38,14 @@ it('counts one playlist’s channels, films and series on SQLite, each straight
-             { categoryId: 3, xtreamId: 32, title: 'Synthetic Series 3', type: 'series' },
-             { categoryId: 4, xtreamId: 10, title: 'Synthetic Film B', type: 'movie' },
-         ]).run();
--        asked.length = 0;
--        const counts = [
-+        console.log(JSON.stringify([
-             await countContentByType(db, 'synthetic-a'),
-             await countContentByType(db, 'synthetic-b'),
-             await countContentByType(db, 'synthetic-none'),
--        ];
--        const [[text, params]] = asked;
--        const plan = sqlite.prepare('EXPLAIN QUERY PLAN ' + text).all(...params).map((row) => row.detail);
--        console.log(JSON.stringify({ counts, plan }));
-+        ]));
-         sqlite.close();
-     `;
--    const { counts, plan } = JSON.parse(
-+    const results = JSON.parse(
-         execFileSync(
-             createRequire(__filename)('electron'),
-             ['--import', 'tsx', '--eval', script],
-@@ -68,19 +63,9 @@ it('counts one playlist’s channels, films and series on SQLite, each straight
-             }
-         )
+-/** Les largeurs dessinées des boutons du milieu : −10 s, pause, +10 s. */
+-async function largeursDuMilieu(page: Page): Promise<number[]> {
+-    const largeurs: number[] = [];
+-    for (const id of ['mini-back-10', 'mini-toggle', 'mini-forward-10']) {
+-        const b = await (await boutonDuMini(page, id)).boundingBox();
+-        largeurs.push(Math.round(b?.width ?? 0));
+-    }
+-    return largeurs;
+-}
+-
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+ 
+ test.beforeEach(async ({ page, request }) => {
+@@ -150,9 +140,9 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
      );
--    expect(counts).toEqual([
-+    expect(results).toEqual([
-         { live: 1, movie: 2, series: 3 },
-         { live: 0, movie: 1, series: 0 },
-         { live: 0, movie: 0, series: 0 },
-     ]);
--    // Grouping the whole catalogue (155 000 rows) in a temporary table held
--    // the database four times as long, at each opening of Comptes.
--    expect(
--        plan.filter((step: string) => /^(SEARCH|SCAN) (c|content) /.test(step))
--    ).toEqual(
--        Array(3).fill(
--            'SEARCH c USING COVERING INDEX content_category_type_xtream_unique (category_id=? AND type=?)'
--        )
--    );
--    expect(plan.join()).not.toContain('TEMP B-TREE');
- });
-diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index f99da5dd..5428408a 100644
---- a/apps/electron-backend/src/app/database/operations/content.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -233,32 +233,34 @@ export interface ContentCountByType {
+     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
+ 
+-    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes, plus grandes une fois agrandi ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
++    test('‹ : le même film en petit, en bas à droite dans l’écran, avec ses 6 commandes ; 2e retour, « en grand » ramène la fiche gardée, sans la recharger, même après une autre fiche ouverte ; ✕ : plus aucun film dans la page', async ({
+         page,
+-    }, testInfo) => {
++    }) => {
+         test.setTimeout(60_000);
+         await lesFilms(page);
+         const nom = await ouvrirFiche(page, 0);
+@@ -195,8 +185,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+             await boutonDuMini(page, id);
+         }
+         await expect(page.locator('[data-testid="mini-resize"]')).toBeVisible();
+-        // La maquette : 40, 46 et 40 px à l'ouverture (212 px de large).
+-        expect(await largeursDuMilieu(page)).toEqual([40, 46, 40]);
+ 
+         // 2e retour : la fiche part, le mini reste ; « en grand » ramène la
+         // fiche gardée, sans la recharger.
+@@ -223,22 +211,7 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
+         await page.locator('video').evaluate((video: HTMLVideoElement) => {
+             video.currentTime = 0;
+         });
+-        // Le mini gardé en grand d'une fois sur l'autre, sur toute la largeur
+-        // (3R-TEL-MINI-BOUTONS-AGRANDIS-F1) : ses boutons ont grandi avec lui.
+-        await page.evaluate(() =>
+-            localStorage.setItem(
+-                'aurora:mini-lecteur',
+-                JSON.stringify({ x: 12, y: 600, width: 366 })
+-            )
+-        );
+         await reduire(page);
+-        await expect(mini(page)).toBeVisible();
+-        expect(await largeursDuMilieu(page)).toEqual([48, 56, 48]);
+-        await page.screenshot({
+-            path:
+-                process.env['CAPTURE_PNG'] ||
+-                testInfo.outputPath('mini-agrandi.png'),
+-        });
+         await page.goBack();
+         await expect.poll(() => FICHE.test(page.url())).toBe(false);
+ 
+diff --git a/apps/web/src/app/search-before-typing/search-before-typing.component.ts b/apps/web/src/app/search-before-typing/search-before-typing.component.ts
+index b70d045a..d557b6f5 100644
+--- a/apps/web/src/app/search-before-typing/search-before-typing.component.ts
++++ b/apps/web/src/app/search-before-typing/search-before-typing.component.ts
+@@ -25,10 +25,7 @@ import {
+     type WaitedSearch,
+     WaitedSearchesService,
+ } from '@iptvnator/portal/shared/data-access';
+-import {
+-    XTREAM_DATA_SOURCE,
+-    XtreamHiddenTitlesService,
+-} from '@iptvnator/portal/xtream/data-access';
++import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ import {
+     DownloadsService,
+     injectTranslationTick,
+@@ -343,10 +340,7 @@ export class SearchBeforeTypingComponent {
+         // where the catalog lives in its database.
+         const source = inject(XTREAM_DATA_SOURCE, { optional: true });
+         if (source && this.runtime.supportsXtreamSqliteDataSource) {
+-            const run = waitedSearchRun(
+-                source,
+-                inject(XtreamHiddenTitlesService)
+-            );
++            const run = waitedSearchRun(source);
+             effect(() => {
+                 const id = this.playlistContext.activePlaylist()?._id;
+                 if (!id) return;
+diff --git a/apps/web/src/app/xtream-daily-update-runtime.ts b/apps/web/src/app/xtream-daily-update-runtime.ts
+index 73fc3867..9a4233f5 100644
+--- a/apps/web/src/app/xtream-daily-update-runtime.ts
++++ b/apps/web/src/app/xtream-daily-update-runtime.ts
+@@ -35,10 +35,7 @@ import {
+ } from '@iptvnator/services/xtream-daily-refresh';
+ import type { PlaylistMetaUpdate } from '@iptvnator/shared/interfaces';
+ import { WaitedSearchesService } from '@iptvnator/portal/shared/data-access';
+-import {
+-    XTREAM_DATA_SOURCE,
+-    XtreamHiddenTitlesService,
+-} from '@iptvnator/portal/xtream/data-access';
++import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ import { filter, firstValueFrom, type Observable } from 'rxjs';
+ import { followUse } from './xtream-daily-update-in-use';
+ import {
+@@ -316,7 +313,6 @@ export async function runXtreamDailyUpdate(
+     // Idea 15: the searches he waits for, run again after each update.
+     const waited = inject(WaitedSearchesService);
+     const source = inject(XTREAM_DATA_SOURCE, { optional: true });
+-    const hiddenTitles = inject(XtreamHiddenTitlesService);
+     const quiet = options.whenNothingPlays;
+     const memory = options.memory;
+     const period = options.period ?? XTREAM_DAILY_UPDATE_MS;
+@@ -384,8 +380,7 @@ export async function runXtreamDailyUpdate(
+                 waited,
+                 source,
+                 playlist._id,
+-                result.outcome,
+-                hiddenTitles
++                result.outcome
+             ).catch(() => undefined);
+             if (result.updateDate === undefined) memory?.failed(playlist._id);
+             else memory?.forget(playlist._id);
+diff --git a/apps/web/src/app/xtream-waited-arrivals.spec.ts b/apps/web/src/app/xtream-waited-arrivals.spec.ts
+index 4c693328..81d344cc 100644
+--- a/apps/web/src/app/xtream-waited-arrivals.spec.ts
++++ b/apps/web/src/app/xtream-waited-arrivals.spec.ts
+@@ -1,6 +1,6 @@
+ import { existsSync, readFileSync } from 'node:fs';
+ import { join, resolve } from 'node:path';
+-import { EnvironmentInjector, signal } from '@angular/core';
++import { EnvironmentInjector } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { Router } from '@angular/router';
+ import { TranslateService } from '@ngx-translate/core';
+@@ -9,10 +9,7 @@ import {
+     WaitedSearchesService,
+     type WaitedSearch,
+ } from '@iptvnator/portal/shared/data-access';
+-import {
+-    type HiddenTitle,
+-    XTREAM_DATA_SOURCE,
+-} from '@iptvnator/portal/xtream/data-access';
++import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ import { LazySnackBar } from '@iptvnator/services';
+ import type {
+     WaitedArrivalNotice,
+@@ -36,11 +33,6 @@ import type { XtreamNewTitlesToastData } from './xtream-new-titles-toast.compone
+ const WAIT = 'PORTALS.SEARCH_VIEW.WAIT';
+ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+ 
+-/** The titles hidden by hand, as their service gives them. */
+-const hiddenByHand = (...titles: HiddenTitle[]) => ({
+-    titles: signal<readonly HiddenTitle[]>(titles).asReadonly(),
+-});
+-
+ /** « KEY|value|value »: the key, then each value. */
+ const translate = {
+     instant: (key: string, params?: Record<string, unknown>) =>
+@@ -185,7 +177,7 @@ describe('xtream-waited-arrivals', () => {
+         TestBed.resetTestingModule();
+     });
+ 
+-    it('runs a waited search as the search page does, without Direct’s section titles nor, its box ticked, what he hid', async () => {
++    it('runs a waited search as the search page does, without Direct’s section titles', async () => {
+         const source = {
+             searchContent: jest.fn().mockResolvedValue([
+                 { title: '##### SPORT #####', type: 'live' },
+@@ -193,33 +185,20 @@ describe('xtream-waited-arrivals', () => {
+                 { title: 'Sport, le film', type: 'movie' },
+             ]),
+         };
+-        const titles = async (
+-            excludeHidden: boolean,
+-            ...hidden: HiddenTitle[]
+-        ) =>
+-            (
+-                await waitedSearchRun(
+-                    source,
+-                    hiddenByHand(...hidden)
+-                )({
+-                    playlistId: 'a',
+-                    term: 'sport',
+-                    types: ['live', 'movie'],
+-                    excludeHidden,
+-                })
+-            ).map((hit) => hit.title);
++        const hits = await waitedSearchRun(source)({
++            playlistId: 'a',
++            term: 'sport',
++            types: ['live', 'movie'],
++            excludeHidden: true,
++        });
+ 
+-        expect(await titles(true)).toEqual(['Sport 1', 'Sport, le film']);
+         expect(source.searchContent).toHaveBeenCalledWith(
+             'a',
+             'sport',
+             ['live', 'movie'],
+             true
+         );
+-        // C637: hidden by hand, it is there already, not arriving.
+-        const film: HiddenTitle = { type: 'vod', name: 'sport, le film' };
+-        expect(await titles(true, film)).toEqual(['Sport 1']);
+-        expect(await titles(false, film)).toEqual([
++        expect(hits.map((hit) => hit.title)).toEqual([
+             'Sport 1',
+             'Sport, le film',
+         ]);
+@@ -244,45 +223,21 @@ describe('xtream-waited-arrivals', () => {
+             excludeHidden: false,
+         });
+ 
+-        expect(
+-            await checkAfterUpdate(
+-                waited,
+-                null,
+-                'b',
+-                outcome(1),
+-                hiddenByHand()
+-            )
+-        ).toEqual([]);
+-        expect(
+-            await checkAfterUpdate(
+-                waited,
+-                source,
+-                'b',
+-                outcome(0),
+-                hiddenByHand()
+-            )
+-        ).toEqual([]);
+-        expect(
+-            await checkAfterUpdate(
+-                waited,
+-                source,
+-                'a',
+-                outcome(1),
+-                hiddenByHand()
+-            )
+-        ).toEqual([]);
++        expect(await checkAfterUpdate(waited, null, 'b', outcome(1))).toEqual(
++            []
++        );
++        expect(await checkAfterUpdate(waited, source, 'b', outcome(0))).toEqual(
++            []
++        );
++        expect(await checkAfterUpdate(waited, source, 'a', outcome(1))).toEqual(
++            []
++        );
+         expect(source.searchContent).not.toHaveBeenCalled();
+ 
+         source.searchContent.mockResolvedValue([
+             { title: 'Dune', type: 'movie' },
+         ]);
+-        const found = await checkAfterUpdate(
+-            waited,
+-            source,
+-            'b',
+-            outcome(1),
+-            hiddenByHand()
+-        );
++        const found = await checkAfterUpdate(waited, source, 'b', outcome(1));
+         expect(found.map((search) => search.arrived?.title)).toEqual(['Dune']);
+     });
+ 
+diff --git a/apps/web/src/app/xtream-waited-arrivals.ts b/apps/web/src/app/xtream-waited-arrivals.ts
+index 27076ec4..d66f4ef1 100644
+--- a/apps/web/src/app/xtream-waited-arrivals.ts
++++ b/apps/web/src/app/xtream-waited-arrivals.ts
+@@ -10,12 +10,9 @@ import {
+     type WaitedSearchRun,
+ } from '@iptvnator/portal/shared/data-access';
+ import {
+-    hiddenTitleKeysOf,
+     type IXtreamDataSource,
+     isLiveSectionTitle,
+-    withoutTitlesHiddenByHand,
+     XTREAM_DATA_SOURCE,
+-    XtreamHiddenTitlesService,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { LazySnackBar } from '@iptvnator/services';
+ import type {
+@@ -32,15 +29,13 @@ const NAMES_SHOWN = 3;
+ /**
+  * A waited search run as the search page runs it (`executeSearch`): the
+  * account's data source, its types and hidden categories; Direct's section
+- * titles (« ##### SPORT ##### ») are no title arriving, nor, asked with
+- * « Sans ce que tu as caché », one he hid by hand (C637).
++ * titles (« ##### SPORT ##### ») are no title arriving.
+  */
+ export function waitedSearchRun(
+-    source: Pick<IXtreamDataSource, 'searchContent'>,
+-    hidden: Pick<XtreamHiddenTitlesService, 'titles'>
++    source: Pick<IXtreamDataSource, 'searchContent'>
+ ): WaitedSearchRun {
+-    return async (search) => {
+-        const found = (
++    return async (search) =>
++        (
+             await source.searchContent(
+                 search.playlistId,
+                 search.term,
+@@ -48,13 +43,6 @@ export function waitedSearchRun(
+                 search.excludeHidden
+             )
+         ).filter((item) => item.type !== 'live' || !isLiveSectionTitle(item));
+-        return search.excludeHidden
+-            ? withoutTitlesHiddenByHand(
+-                  found,
+-                  hiddenTitleKeysOf(hidden.titles())
+-              )
+-            : found;
+-    };
  }
  
  /**
-- * Counts a playlist's channels, films and series, each category's straight
-- * from the `(category_id, type, xtream_id)` index: one grouped query put the
-- * whole catalogue (155 000 rows) through a temporary table, and held the
-- * database four times as long. A type it lacks counts 0. Hidden categories
-+ * Counts a playlist's channels, films and series in one grouped query (the
-+ * playlist and category indexes); a type it lacks counts 0. Hidden categories
-  * count too: it is the account's whole catalogue, as the provider gave it.
-  */
- export async function countContentByType(
-     db: AppDatabase,
-     playlistId: string
- ): Promise<ContentCountByType> {
--    const inCategory = (type: keyof ContentCountByType) =>
--        sql`(SELECT count(*) FROM content c WHERE c.category_id = k.id AND c.type = ${type})`;
--    const [counts] = (await db.all(sql`
--        SELECT
--            sum(${inCategory('live')}) AS live,
--            sum(${inCategory('movie')}) AS movie,
--            sum(${inCategory('series')}) AS series
--        FROM categories k
--        WHERE k.playlist_id = ${playlistId}
--    `)) as Record<keyof ContentCountByType, number | null>[];
--    // No category at all: the sums are null.
--    return {
--        live: Number(counts?.live ?? 0),
--        movie: Number(counts?.movie ?? 0),
--        series: Number(counts?.series ?? 0),
--    };
-+    const rows = await db
-+        .select({ type: schema.content.type, count: sql<number>`count(*)` })
-+        .from(schema.content)
-+        .innerJoin(
-+            schema.categories,
-+            eq(schema.content.categoryId, schema.categories.id)
-+        )
-+        .where(eq(schema.categories.playlistId, playlistId))
-+        .groupBy(schema.content.type);
-+    const counts: ContentCountByType = { live: 0, movie: 0, series: 0 };
-+    for (const row of rows) {
-+        if (
-+            row.type === 'live' ||
-+            row.type === 'movie' ||
-+            row.type === 'series'
-+        ) {
-+            counts[row.type] = Number(row.count);
-+        }
-+    }
-+    return counts;
- }
- 
- export async function getContent(
-diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts
-index eb5d2aac..ec5f9698 100644
---- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts
-+++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts
-@@ -5,7 +5,7 @@
-  * That the element gets the same pictures at the same instants as from an
-  * ffmpeg started there: `audio-relay-fragments.spec.ts`, the real one.
-  */
--import { EventEmitter, once } from 'node:events';
-+import { EventEmitter } from 'node:events';
- import { get, request as httpRequest, type ServerResponse } from 'node:http';
- import { PassThrough } from 'node:stream';
- import { Mp4BoxSplitter } from './audio-relay-hls-boxes';
-@@ -161,10 +161,7 @@ describe('AudioRelayServer — a jump inside what is converted (keepConverted)',
-     let processes: FakeProcess[];
-     let film: { token: string; url: string };
- 
--    async function open(
--        deps: Partial<AudioRelayServerDeps> = {},
--        convertVideo = false
--    ) {
-+    async function open(deps: Partial<AudioRelayServerDeps> = {}) {
-         processes = [];
-         server = new AudioRelayServer({
-             binary: () => '/bin/ffmpeg',
-@@ -176,8 +173,8 @@ describe('AudioRelayServer — a jump inside what is converted (keepConverted)',
-             keepConverted: true,
-             ...deps,
-         });
--        const url = 'http://panel.example/movie/u/p/42.mkv';
--        const opened = await server.open({ url, convertVideo }, 1);
-+        const source = { url: 'http://panel.example/movie/u/p/42.mkv' };
-+        const opened = await server.open(source, 1);
-         if (!opened) throw new Error('not opened');
-         film = opened;
-     }
-@@ -218,54 +215,45 @@ describe('AudioRelayServer — a jump inside what is converted (keepConverted)',
-         return first;
-     }
- 
--    it.each([
--        ['copied', false],
--        ['converted', true],
--    ])(
--        'goes on with the same ffmpeg, its picture %s: from the keyframe before the jump, its clock from 0, skipping to the jump',
--        async (_picture, convertVideo) => {
--            server.shutdown();
--            await open({}, convertVideo);
--            const first = await playing();
--            expect(first.bytes.subarray(0, HEADER.length)).toEqual(HEADER);
--            first.letGo();
--
--            const ahead = ask('105.5');
--            await until(() => read(ahead.bytes).film.endsWith('<9>'));
--            expect(ahead.status).toBe(200);
--            expect(read(ahead.bytes)).toEqual({
--                film: '<4><5><6><7><8><9>',
--                clock: [0, 1000, 2000, 3000, 4000, 5000],
--                sound: [0, 2000, 4000],
--                skips: 1.5,
--            });
--            // What ffmpeg converts next follows, on the same clock.
--            processes[0].converts(10, 10);
--            await until(() => read(ahead.bytes).film.endsWith('<10>'));
--            expect(read(ahead.bytes).clock.at(-1)).toBe(6000);
--
--            // Back, the request before left open.
--            const back = ask('102');
--            await until(() => read(back.bytes).film.endsWith('<10>'));
--            expect(read(back.bytes)).toMatchObject({ skips: 0 });
--            expect(read(back.bytes).film.startsWith('<2><3>')).toBe(true);
--            await until(() => ahead.ended);
--
--            // To the last keyframe, its sound not converted yet.
--            const last = ask('110');
--            await until(() => read(last.bytes).film === '<10>');
--            processes[0].converts(11, 11);
--            await until(() => read(last.bytes).film === '<10><11>');
--            expect(read(last.bytes)).toMatchObject({
--                clock: [0, 1000],
--                sound: [0],
--            });
-+    it('goes on with the same ffmpeg: from the keyframe before the jump, its clock from 0, skipping to the jump', async () => {
-+        const first = await playing();
-+        expect(first.bytes.subarray(0, HEADER.length)).toEqual(HEADER);
-+        first.letGo();
-+
-+        const ahead = ask('105.5');
-+        await until(() => read(ahead.bytes).film.endsWith('<9>'));
-+        expect(ahead.status).toBe(200);
-+        expect(read(ahead.bytes)).toEqual({
-+            film: '<4><5><6><7><8><9>',
-+            clock: [0, 1000, 2000, 3000, 4000, 5000],
-+            sound: [0, 2000, 4000],
-+            skips: 1.5,
-+        });
-+        // What ffmpeg converts next follows, on the same clock.
-+        processes[0].converts(10, 10);
-+        await until(() => read(ahead.bytes).film.endsWith('<10>'));
-+        expect(read(ahead.bytes).clock.at(-1)).toBe(6000);
-+
-+        // Back, the request before left open.
-+        const back = ask('102');
-+        await until(() => read(back.bytes).film.endsWith('<10>'));
-+        expect(read(back.bytes)).toMatchObject({ skips: 0 });
-+        expect(read(back.bytes).film.startsWith('<2><3>')).toBe(true);
-+        await until(() => ahead.ended);
-+
-+        // To the last keyframe, its sound not converted yet.
-+        const last = ask('110');
-+        await until(() => read(last.bytes).film === '<10>');
-+        processes[0].converts(11, 11);
-+        await until(() => read(last.bytes).film === '<10><11>');
-+        expect(read(last.bytes)).toMatchObject({
-+            clock: [0, 1000],
-+            sound: [0],
-+        });
- 
--            expect(processes).toHaveLength(1);
--            expect(processes[0].killed).toBe(false);
--            expect(processes[0].args.includes('libx264')).toBe(convertVideo);
--        }
+@@ -72,17 +60,12 @@ export async function checkAfterUpdate(
+     waited: WaitedSearchesService,
+     source: Pick<IXtreamDataSource, 'searchContent'> | null,
+     playlistId: string,
+-    outcome: XtreamCatalogUpdateOutcome,
+-    hidden: Pick<XtreamHiddenTitlesService, 'titles'>
++    outcome: XtreamCatalogUpdateOutcome
+ ): Promise<readonly WaitedSearch[]> {
+     if (!source || !updateAddedAny(outcome)) return [];
+     if (!waited.searches().some((search) => search.playlistId === playlistId))
+         return [];
+-    return checkWaitedSearches(
+-        waited,
+-        playlistId,
+-        waitedSearchRun(source, hidden)
 -    );
-+        expect(processes).toHaveLength(1);
-+        expect(processes[0].killed).toBe(false);
-+    });
- 
-     it.each([
-         ['before its start', '99.5', '99.5'],
-@@ -320,26 +308,21 @@ describe('AudioRelayServer — a jump inside what is converted (keepConverted)',
- 
-         /** A burst's word: where it is, asking for nothing. */
-         const say = (query: string) =>
--            new Promise<unknown[]>((said, fail) => {
-+            new Promise<void>((said, fail) => {
-                 httpRequest(
-                     `${film.url}${query}`,
-                     { method: 'HEAD' },
--                    ({ statusCode, headers }) =>
--                        said([
--                            statusCode,
--                            headers['access-control-allow-origin'],
--                        ])
-+                    (response) => response.resume().on('end', said)
-                 )
-                     .on('error', fail)
-                     .end();
-             });
- 
--        it('a burst says where it is: it hears what is kept; past it, ffmpeg lets go of the provider at once', async () => {
--            // The PC's page is of another origin: it reads the answer all the same.
--            expect(await say('?start=106')).toEqual([204, '*']);
--            expect(await say('')).toEqual([200, '*']);
-+        it('a burst says where it is: past what is kept, ffmpeg lets go of the provider at once', async () => {
-+            await say('?start=106');
-+            await say('');
-             expect(processes[0].killed).toBe(false);
--            expect(await say('?start=130')).toEqual([200, '*']);
-+            await say('?start=130');
-             expect(processes[0].killed).toBe(true);
-             expect(processes).toHaveLength(1);
-         });
-@@ -458,7 +441,7 @@ describe('KeptRelayRun — how much is kept', () => {
-                 ? read(got.bytes)
-                 : null;
-         };
--        return { child, response, jump, run };
-+        return { child, response, jump };
-     }
- 
-     it.each([
-@@ -483,18 +466,6 @@ describe('KeptRelayRun — how much is kept', () => {
-         }
-     );
- 
--    it('writes nothing more in a request it closed, whatever ffmpeg still had on the way', async () => {
--        const { child, response, run } = start();
--        // « The source lets no connection in »: ffmpeg is not gone yet.
--        run.finish();
--        expect(response.writableEnded).toBe(true);
--
--        const late = once(child.stdout, 'data');
--        child.converts(0, 1);
--        await late;
--        expect(response.bytes).toHaveLength(0);
--    });
--
-     it.each([
-         ['seconds', RELAY_KEPT_LIMITS, 110],
-         // Its last eight fragments, to the byte.
-diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts
-index 0914851f..40b443df 100644
---- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts
-+++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts
-@@ -214,8 +214,7 @@ export class KeptRelayRun {
-     }
- 
-     private take(chunk: Buffer): void {
--        // Ended before its pipe was empty: its request is closed already.
--        if (this.stopped || this.ended) return;
-+        if (this.stopped) return;
-         if (this.raw) this.keep(chunk);
-         else this.takeBoxes(chunk);
-         this.pump();
-diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
-index 1bba11a0..0e74deda 100644
---- a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
-+++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
-@@ -458,16 +458,13 @@ export class AudioRelayServer {
-         const sounds = relaySounds(url.searchParams, this.deps.everyAudioTrack);
-         if (request.method === 'HEAD') {
-             // A burst of jumps says where it is (`AudioRelayStream.jump`): past
--            // what is kept, ffmpeg lets go of the provider at once; kept, the
--            // burst hears it (204), from the PC's page too, of another origin.
--            const asked = url.searchParams.has('start');
--            const kept = asked && session.kept?.holds(start, sounds);
--            if (asked && kept === false) endRun(session);
--            const headers = {
--                ...MP4_HEADERS,
--                'Access-Control-Allow-Origin': '*',
--            };
--            response.writeHead(kept ? 204 : 200, headers).end();
-+            // what is kept, ffmpeg lets go of the provider at once.
-+            if (
-+                url.searchParams.has('start') &&
-+                session.kept?.holds(start, sounds) === false
-+            )
-+                endRun(session);
-+            response.writeHead(200, MP4_HEADERS).end();
-             return;
-         }
-         const binary = this.deps.binary();
-diff --git a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts
-index cc76bc3e..98266f9e 100644
---- a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts
-@@ -170,39 +170,6 @@ describe('M3uLiveTilesComponent', () => {
-         expect(page().searchField()).toBe(false);
-     });
- 
--    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
--    // the name of every channel again, then sorted what it had found.
--    it('reads each channel once, however many letters are typed', () => {
--        let reads = 0;
--        const counted = (name: string): Channel =>
--            Object.defineProperty(channel(name), 'name', {
--                get: () => {
--                    reads += 1;
--                    return name;
--                },
--            });
--        fixture.componentInstance.sort().set('name-asc');
--        fixture.componentRef.setInput('channels', [
--            counted('TF1'),
--            counted('Téva'),
--            counted('Arte'),
--        ]);
--        const type = (term: string) => {
--            fixture.componentRef.setInput('searchTerm', term);
--            return fixture.componentInstance.rows().map((row) => row.id);
--        };
--        const ids = (...found: string[]) =>
--            found.map((name) => channel(name).id);
--
--        expect(type('t')).toEqual(ids('Arte', 'Téva', 'TF1'));
--        const afterFirstLetter = reads;
--        expect(afterFirstLetter).toBeGreaterThan(0);
--
--        expect(type('te')).toEqual(ids('Arte', 'Téva'));
--        expect(type('tev')).toEqual(ids('Téva'));
--        expect(reads).toBe(afterFirstLetter);
--    });
--
-     it('counts the favourites the list has, and keeps or drops one', () => {
-         favorites.set([arte.url, 'http://liste.test/partie.ts']);
-         fixture.detectChanges();
-diff --git a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
-index e6ce6272..22b1441a 100644
---- a/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts
-@@ -40,9 +40,7 @@ import {
-     AllChannelsSortService,
-     calculateEpgProgress,
-     GroupChannelsSortService,
--    prepareChannelNameSearch,
-     resolveChannelLogo,
--    searchChannelsByName,
-     sortPlaylistChannelItems,
- } from '@iptvnator/ui/components';
- 
-@@ -138,25 +136,20 @@ export class M3uLiveTilesComponent {
-                       !isForeignLanguageItem(channel.group?.title, channel.name)
-               );
-     });
--    /** In the list's order, apart from the search: folded once by it. */
--    private readonly sorted = computed(() =>
--        sortPlaylistChannelItems(
--            this.shown(),
--            this.sort().mode(),
--            (channel) => channel.name
--        )
--    );
-     readonly rows = computed(() => {
-         const term = foldSearchText(this.searchTerm().trim());
--        const sorted = this.sorted();
--        if (!term) {
--            prepareChannelNameSearch(sorted);
--            return sorted;
--        }
-+        const shown = this.shown();
-         // A group found by its own name keeps all its channels, as in the list.
--        return foldSearchText(this.group() ?? '').includes(term)
--            ? sorted
--            : searchChannelsByName(sorted, term);
-+        const whole = foldSearchText(this.group() ?? '').includes(term);
-+        return sortPlaylistChannelItems(
-+            !whole
-+                ? shown.filter((channel) =>
-+                      foldSearchText(channel.name ?? '').includes(term)
-+                  )
-+                : shown,
-+            this.sort().mode(),
-+            (channel) => channel.name
-+        );
-     });
-     readonly waiting = computed(
-         () => this.loading() && this.shown().length === 0
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts
-index 86527f54..b4595718 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts
-@@ -206,7 +206,7 @@ describe('PlaylistInfoComponent', () => {
-         component = fixture.componentInstance;
-     }
- 
--    it('opens on what the app knows, reading nothing, and saves Xtream playlist details through playlist metadata in the browser context', async () => {
-+    it('saves Xtream playlist details through playlist metadata in the browser context', async () => {
-         const xtreamPlaylist = {
-             ...playlist,
-             title: 'Old Xtream',
-@@ -219,9 +219,6 @@ describe('PlaylistInfoComponent', () => {
-             useValue: xtreamPlaylist,
-         });
-         createComponent();
--        expect(component.playlistDetails.value.title).toBe('Old Xtream');
--        expect(component.isHydratingStalkerPlaylist()).toBe(false);
--        expect(playlistsService.getPlaylistById).not.toHaveBeenCalled();
- 
-         const updatedPlaylist = {
-             ...metaBase,
-diff --git a/libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts b/libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts
-index 28e784c5..f1ca5d59 100644
---- a/libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts
-+++ b/libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts
-@@ -67,17 +67,11 @@ describe('source cleanup', () => {
-             removed,
-         });
-     }
--    it('lists every account at once, all asked together, then preselects confirmed accounts and leaves timeouts unchecked', async () => {
-+    it('preselects confirmed accounts and leaves timeouts unchecked', async () => {
-         check
-             .mockResolvedValueOnce(result('expired'))
-             .mockResolvedValueOnce(result('unavailable'));
--        const opened = start();
--        expect(service.entries().map((e) => e.status)).toEqual([
--            'checking',
--            'checking',
--        ]);
--        expect(check).toHaveBeenCalledTimes(2);
--        await opened;
-+        await start();
-         expect(service.entries().map((e) => e.selected)).toEqual([true, false]);
-         service.select('b', true);
-         expect(service.entries()[1].selected).toBe(true);
-diff --git a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts
-index c9d00659..a4041ce9 100644
---- a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts
-@@ -3,15 +3,9 @@ import { signal } from '@angular/core';
- import { NoopAnimationsModule } from '@angular/platform-browser/animations';
- import { MatDialog } from '@angular/material/dialog';
- import { TranslateModule } from '@ngx-translate/core';
--import { Subject } from 'rxjs';
--import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
- import { ChannelDetailsDialogComponent } from '@iptvnator/ui/components';
- import { UnifiedFavoriteChannel } from '@iptvnator/portal/shared/util';
--import {
--    Channel,
--    ElectronBridgeEpgMapping,
--    EpgProgram,
--} from '@iptvnator/shared/interfaces';
-+import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
- import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
- import { GlobalFavoritesListComponent } from './global-favorites-list.component';
- 
-@@ -447,53 +441,6 @@ describe('GlobalFavoritesListComponent', () => {
- 
-         expect(dialog.open).not.toHaveBeenCalled();
-     });
--
--    // The lock of the cause (the Direct's gestures, series 5): the window
--    // waited for a database answer it only needs once closed.
--    it('opens the guide window at the click, while the database has not answered, and asks for fresh rows only when the link changed', async () => {
--        const answers: ((link: ElectronBridgeEpgMapping | null) => void)[] = [];
--        jest.spyOn(
--            TestBed.inject(EpgRuntimeBridgeService),
--            'getEpgMapping'
--        ).mockImplementation(
--            () => new Promise((resolve) => answers.push(resolve))
--        );
--        const component = fixture.componentInstance;
--        const changed = jest.fn();
--        component.epgMappingChanged.subscribe(changed);
--        fixture.componentRef.setInput('channels', [
--            buildChannel('xtream-live', 'Xtream Live', {
--                sourceType: 'xtream',
--                streamUrl: undefined,
--                xtreamId: 42,
--            }),
--        ]);
--        fixture.detectChanges();
--        component.contextMenuChannel.set(component.enrichedChannels()[0]);
--
--        const link = async (before: string | null, after: string | null) => {
--            const closed = new Subject<undefined>();
--            dialog.open.mockClear();
--            dialog.open.mockReturnValue({ afterClosed: () => closed });
--            component.openEpgMapping();
--            expect(dialog.open).toHaveBeenCalledTimes(1);
--            closed.next(undefined);
--            for (const epgChannelId of [before, after]) {
--                answers.shift()?.(
--                    epgChannelId
--                        ? ({ epgChannelId } as ElectronBridgeEpgMapping)
--                        : null
--                );
--                await new Promise((resolve) => setTimeout(resolve));
--            }
--        };
--
--        await link(null, 'tf1.fr');
--        expect(changed).toHaveBeenCalledTimes(1);
--        await link('tf1.fr', 'tf1.fr');
--        expect(changed).toHaveBeenCalledTimes(1);
--    });
--
-     it('offers "open in playlist" for rows whose playlist target resolves', async () => {
-         const row = buildChannel('a', 'Alpha', {
-             playlistName: 'http://user:secret@panel.example.com/get.php',
-diff --git a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
-index fe101568..8fe9d3f8 100644
---- a/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts
-@@ -263,15 +263,14 @@ export class GlobalFavoritesListComponent {
-             return;
-         }
- 
--        this.openEpgMappingDialog(channelKey, item);
-+        void this.openEpgMappingDialog(channelKey, item);
-     }
- 
--    private openEpgMappingDialog(
-+    private async openEpgMappingDialog(
-         channelKey: string,
-         item: UnifiedFavoriteChannel
--    ): void {
--        // Awaited once the window is closed: it opens at the click.
--        const before = this.epgBridge
-+    ): Promise<void> {
-+        const before = await this.epgBridge
-             .getEpgMapping(channelKey)
-             .catch(() => null);
- 
-@@ -287,7 +286,7 @@ export class GlobalFavoritesListComponent {
-                     .catch(() => null);
-                 if (
-                     (after?.epgChannelId ?? null) !==
--                    ((await before)?.epgChannelId ?? null)
-+                    (before?.epgChannelId ?? null)
-                 ) {
-                     this.epgMappingChanged.emit();
-                 }
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts
-index 18ba2566..7ea2fd1b 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts
-@@ -17,13 +17,13 @@ function rows(count: number, name: string): Row[] {
++    return checkWaitedSearches(waited, playlistId, waitedSearchRun(source));
  }
  
- describe('PanelSearchWindow', () => {
--    const search = (searched: readonly Row[], term: string) =>
--        searched.filter((row) => row.name.toLowerCase().includes(term));
-+    const matches = (row: Row, term: string) =>
-+        row.name.toLowerCase().includes(term);
-     let window: PanelSearchWindow<Row>;
-     let source: Row[];
- 
-     beforeEach(() => {
--        window = new PanelSearchWindow<Row>(100, search);
-+        window = new PanelSearchWindow<Row>(100, matches);
-         source = [...rows(250, 'Sports TV'), ...rows(20, 'Radio')];
-     });
- 
-@@ -53,7 +53,7 @@ describe('PanelSearchWindow', () => {
-     });
- 
-     it('memoizes the match list per term and source', () => {
--        const spy = jest.fn(search);
-+        const spy = jest.fn(matches);
-         window = new PanelSearchWindow<Row>(100, spy);
- 
-         window.rows('tv', source);
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.ts
-index 2bb6e81e..9ef1e9d7 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.ts
-@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
- interface PanelSearchMemo<T> {
-     readonly term: string;
-     readonly source: readonly T[];
--    readonly result: readonly T[];
-+    readonly result: T[];
+ /** Where « Voir » leads: the account's search on the term. */
+@@ -290,8 +273,7 @@ export async function sayArrivalsAfterPrepare(
+             waited,
+             injector.get(XTREAM_DATA_SOURCE, null),
+             playlistId,
+-            outcome,
+-            injector.get(XtreamHiddenTitlesService)
++            outcome
+         ).catch(() => undefined);
+         await shown;
+         const arrivals = waited.takeUnsaid();
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 940bdcb9..9001138e 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1388,7 +1388,7 @@
+             "RESULTS_FOUND": "Found {{count}} results",
+             "RESULTS_FOUND_ONE": "Found 1 result",
+             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
+-            "WITHOUT_HIDDEN": "Without what you have hidden",
++            "VISIBLE_CATEGORIES_ONLY": "Visible categories only",
+             "STALKER_INITIAL_DESCRIPTION": "Enter a movie or series title to search this playlist.",
+             "KINDS_LABEL": "Search movies or series",
+             "GROUP_CATALOG": "Live TV, Movies and Series",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index eae8223f..7d9d9b90 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1388,7 +1388,7 @@
+             "RESULTS_FOUND": "{{count}} résultats trouvés",
+             "RESULTS_FOUND_ONE": "1 résultat trouvé",
+             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
+-            "WITHOUT_HIDDEN": "Sans ce que tu as caché",
++            "VISIBLE_CATEGORIES_ONLY": "Catégories visibles uniquement",
+             "STALKER_INITIAL_DESCRIPTION": "Saisis le titre d’un film ou d’une série pour rechercher dans ce compte.",
+             "KINDS_LABEL": "Chercher parmi les films ou les séries",
+             "GROUP_CATALOG": "Direct, Films et Séries",
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts
+index 7642fcbb..ca32c5eb 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts
+@@ -35,44 +35,6 @@ export function hiddenTitleKeysOf(
+     return keys;
  }
  
- /** What a scroll near the end of a stamped channel list should do next. */
-@@ -74,10 +74,7 @@ export class PanelSearchWindow<T> {
- 
-     constructor(
-         private readonly chunk: number,
--        private readonly search: (
--            source: readonly T[],
--            term: string
--        ) => readonly T[]
-+        private readonly matches: (item: T, term: string) => boolean
-     ) {}
- 
-     /**
-@@ -93,7 +90,7 @@ export class PanelSearchWindow<T> {
-         const result =
-             memo && memo.term === term && memo.source === source
-                 ? memo.result
--                : this.search(source, term);
-+                : source.filter((item) => this.matches(item, term));
-         this.memo = { term, source, result };
-         return result.slice(0, this.limitFor(term));
-     }
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts
-index 8879a2e2..59508d27 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts
-@@ -13,11 +13,10 @@ import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
- import { TranslatePipe, TranslateService } from '@ngx-translate/core';
- import {
-     ChannelListItemComponent,
--    EpgMappingDialogComponent,
-     ResizableDirective,
- } from '@iptvnator/ui/components';
- import { MockPipe } from 'ng-mocks';
--import { of, Subject } from 'rxjs';
-+import { of } from 'rxjs';
- import {
-     PlaylistsService,
-     RuntimeCapabilitiesService,
-@@ -25,7 +24,6 @@ import {
- } from '@iptvnator/services';
- import {
-     ElectronBridgeApi,
--    ElectronBridgeEpgMapping,
-     EpgItem,
-     EpgProgram,
- } from '@iptvnator/shared/interfaces';
-@@ -1110,45 +1108,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
-         );
-     });
- 
--    // The lock of the cause (the Direct's gestures, series 5): the window
--    // waited for a database answer it only needs once closed.
--    it('opens the guide window at the click, while the database has not answered, and reads the guide again only when the link changed', async () => {
--        await settleEagerEpg();
--        const answers: ((link: ElectronBridgeEpgMapping | null) => void)[] = [];
--        jest.spyOn(
--            TestBed.inject(EpgRuntimeBridgeService),
--            'getEpgMapping'
--        ).mockImplementation(
--            () => new Promise((resolve) => answers.push(resolve))
--        );
--        const open = jest.spyOn(EpgMappingDialogComponent, 'open');
--        component.contextMenuChannel.set(itvChannels()[0]);
--        stalkerStore.clearBulkItvEpgCache.mockClear();
+-/** A row of a list that mixes its types: the type and the name it carries. */
+-export interface HiddenTitleCandidate {
+-    readonly type?: string | null;
+-    readonly title?: string | null;
+-}
 -
--        const link = async (before: string | null, after: string | null) => {
--            const closed = new Subject<undefined>();
--            open.mockClear();
--            open.mockReturnValue({ afterClosed: () => closed } as never);
--            component.openEpgMapping();
--            expect(open).toHaveBeenCalledTimes(1);
--            closed.next(undefined);
--            for (const epgChannelId of [before, after]) {
--                answers.shift()?.(
--                    epgChannelId
--                        ? ({ epgChannelId } as ElectronBridgeEpgMapping)
--                        : null
--                );
--                await new Promise((resolve) => setTimeout(resolve));
--            }
--        };
--
--        await link(null, 'tf1.fr');
--        expect(stalkerStore.clearBulkItvEpgCache).toHaveBeenCalledTimes(1);
--        await link('tf1.fr', 'tf1.fr');
--        expect(stalkerStore.clearBulkItvEpgCache).toHaveBeenCalledTimes(1);
--        open.mockRestore();
--    });
--
-     it('does not re-fetch bulk EPG when switching channels once it is loaded', async () => {
-         await settleEagerEpg();
-         // Bulk EPG has loaded (eagerly, on entry).
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
-index 1f734ccc..38facbf1 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
-@@ -51,7 +51,6 @@ import {
-     buildStalkerEpgMappingKey,
-     Channel,
-     channelNameWithoutFrames,
--    createFoldedTextFilter,
-     EpgItem,
-     EpgProgram,
-     epgProviderClockMs,
-@@ -137,14 +136,14 @@ const FULL_LIST_RENDER_CHUNK = 100;
- /** Its own key: a portal's order is not an Xtream account's. */
- const OVERVIEW_SORT_STORAGE_KEY = 'stalker-live-channel-sort-mode';
- 
 -/**
-- * 5-DIRECT-F5 — the portal's channels by their names, each list folded once
-- * instead of at each letter, as Xtream's Direct (`live-channel-search.ts`):
-- * the list, the fullscreen panel, the all-channels page and the zapping.
+- * A film or a series hidden by hand from Films or Series (« Masquer ce
+- * titre », C73 B): by its name, case and accents aside, on every account —
+- * the lists those screens filter on. Films and series keep apart lists;
+- * a channel is never hidden here.
 - */
--const searchStalkerChannels = createFoldedTextFilter<StalkerItvChannel>(
--    (item) => `${item.o_name ?? ''} ${item.name ?? ''}`
--);
-+function matchesStalkerChannelTerm(
-+    item: StalkerItvChannel,
-+    term: string
-+): boolean {
-+    return foldSearchText(`${item.o_name ?? ''} ${item.name ?? ''}`).includes(
-+        term
-+    );
-+}
+-export function isTitleHiddenByHand(
+-    item: HiddenTitleCandidate,
+-    keys: HiddenTitleKeys
+-): boolean {
+-    const list =
+-        item.type === 'movie'
+-            ? keys.vod
+-            : item.type === 'series'
+-              ? keys.series
+-              : null;
+-    return !!list?.size && list.has(hiddenTitleKey(item.title ?? ''));
+-}
+-
+-/**
+- * A mixed list (Home's rows, the search) without them. The same list comes
+- * back when nothing is hidden from it, so nothing is drawn again.
+- */
+-export function withoutTitlesHiddenByHand<T extends HiddenTitleCandidate>(
+-    items: T[],
+-    keys: HiddenTitleKeys
+-): T[] {
+-    if (!keys.vod.size && !keys.series.size) return items;
+-    const kept = items.filter((item) => !isTitleHiddenByHand(item, keys));
+-    return kept.length === items.length ? items : kept;
+-}
+-
+ /**
+  * « Masquer ce titre » (C73 B): the store reads the titles hidden by hand
+  * from {@link XtreamHiddenTitlesService}, which owns the list.
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+index 408074a4..1f7d5e94 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+@@ -13,7 +13,6 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+ import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+ import { of } from 'rxjs';
+ import {
+-    hiddenTitleKeysOf,
+     SearchFilters,
+     XtreamContentItem,
+     XtreamStore,
+@@ -227,7 +226,6 @@ class MockXtreamStore {
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+-    readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
  
- import { StalkerLiveNavigation } from './stalker-live-navigation';
- import { StalkerLiveAutoOpen } from './stalker-live-auto-open';
-@@ -256,13 +255,13 @@ export class StalkerLiveStreamLayoutComponent
-     );
-     readonly filteredChannels = computed(() => {
-         const term = this.searchTerm();
--        const searched = this.searchableChannels();
-         if (!term) {
--            searchStalkerChannels.prepare(searched);
-             return this.channels();
+     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
+     updateSearchFilter = jest.fn();
+@@ -350,7 +348,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         } else {
+             delete (globalThis as { matchMedia?: unknown }).matchMedia;
          }
- 
--        return searchStalkerChannels(searched, term);
-+        return this.searchableChannels().filter((item) =>
-+            matchesStalkerChannelTerm(item, term)
-+        );
-     });
-     /**
-      * The fullscreen panel's own search results, memoized and windowed like
-@@ -272,7 +271,7 @@ export class StalkerLiveStreamLayoutComponent
-      */
-     private readonly panelSearch = new PanelSearchWindow<StalkerItvChannel>(
-         FULL_LIST_RENDER_CHUNK,
--        searchStalkerChannels
-+        matchesStalkerChannelTerm
-     );
-     readonly isFullListLoading = computed(() =>
-         this.stalkerStore.itvFullListLoading()
-@@ -318,18 +317,20 @@ export class StalkerLiveStreamLayoutComponent
-     readonly overviewSortMode = signal<PortalChannelSortMode>(
-         restorePortalChannelSortMode(OVERVIEW_SORT_STORAGE_KEY)
-     );
--    /** Sorted by their names apart from the search, which folds them once. */
--    private readonly overviewSorted = computed(() =>
--        sortPortalChannelItems(
--            this.itvFullChannelList(),
-+    /** The all-channels page's channels: searched, then sorted by their names. */
-+    readonly overviewRows = computed(() => {
-+        const term = this.searchTerm();
-+        const channels = this.itvFullChannelList();
-+        return sortPortalChannelItems(
-+            term
-+                ? channels.filter((item) =>
-+                      matchesStalkerChannelTerm(item, term)
-+                  )
-+                : channels,
-             this.overviewSortMode(),
-             (item) => channelNameWithoutFrames(item.o_name || item.name || '')
--        )
--    );
--    /** The all-channels page's channels: sorted, then searched. */
--    readonly overviewRows = computed(() =>
--        searchStalkerChannels(this.overviewSorted(), this.searchTerm())
--    );
-+        );
-+    });
-     /** The tiles drawn: the guide already loaded answers for all of them. */
-     readonly overviewDrawnChannels = linkedSignal({
-         source: () => this.stalkerStore.currentPlaylist()?._id,
-@@ -1205,7 +1206,7 @@ export class StalkerLiveStreamLayoutComponent
-         this.channelContextMenu().open(event);
-     }
- 
--    openEpgMapping(): void {
-+    async openEpgMapping(): Promise<void> {
-         const channel = this.contextMenuChannel();
-         if (!channel) {
-             return;
-@@ -1222,8 +1223,7 @@ export class StalkerLiveStreamLayoutComponent
-             String(playlistId),
-             channelId
-         );
--        // Awaited once the window is closed: it opens at the click.
--        const mappingBefore = this.epgBridge
-+        const mappingBefore = await this.epgBridge
-             .getEpgMapping(channelKey)
-             .catch(() => null);
- 
-@@ -1233,11 +1233,11 @@ export class StalkerLiveStreamLayoutComponent
-             playlistId: String(playlistId),
-         })
-             .afterClosed()
--            .subscribe(async () => {
--                await this.refreshEpgAfterMappingChange(
-+            .subscribe(() => {
-+                void this.refreshEpgAfterMappingChange(
-                     channel,
-                     channelKey,
--                    (await mappingBefore)?.epgChannelId ?? null
-+                    mappingBefore?.epgChannelId ?? null
-                 );
-             });
-     }
-@@ -1756,7 +1756,9 @@ export class StalkerLiveStreamLayoutComponent
-                 : this.filteredChannels();
-         const query = foldSearchText(term().trim());
-         return query
--            ? searchStalkerChannels(this.searchableChannels(), query)
-+            ? this.searchableChannels().filter((item) =>
-+                  matchesStalkerChannelTerm(item, query)
-+              )
-             : this.panelIdleSource();
-     }
- 
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts
-index 23ab2e3f..22639ead 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts
-@@ -205,46 +205,6 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
-         expect(component.channelsForList(panelTerm)).toHaveLength(100);
+-        localStorage.removeItem('xtream-search-exclude-hidden');
      });
  
--    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
--    // the name of every channel again, in the list, the panel and the grid.
--    it('reads each channel once a list, however many letters are typed', () => {
--        let reads = 0;
--        const counted = channels.map((channel) =>
--            Object.defineProperty({ ...channel }, 'name', {
--                get: () => {
--                    reads += 1;
--                    return channel.name;
--                },
+     it('groups two films, a series and a channel as Films, Séries, TV en direct, each with its count', () => {
+@@ -449,28 +446,10 @@ describe('SearchResultsComponent on a phone held upright', () => {
+             'PORTALS.SIDEBAR.LIVE_TV',
+             'PORTALS.SIDEBAR.MOVIES',
+             'PORTALS.SIDEBAR.SERIES',
+-            'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN',
++            'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY',
+         ]);
+         pills[0].click();
+         expect(store.updateSearchFilter).toHaveBeenCalledWith('live', false);
+-
+-        // C637: the last one leaves out the film he hid by hand; « Me
+-        // prévenir quand il arrive » still counts it, it is there already.
+-        store.hiddenTitleKeys.set(
+-            hiddenTitleKeysOf([{ type: 'vod', name: 'Allen' }])
+-        );
+-        pills[3].click();
+-        fixture.detectChanges();
+-        expect(pills[3].getAttribute('aria-pressed')).toBe('true');
+-        expect(
+-            Array.from(host.querySelectorAll('.card-title')).map(
+-                (title) => title.textContent
+-            )
+-        ).toEqual(['Les Allen', 'Allen Gregory']);
+-        const ask = fixture.debugElement.query(
+-            By.directive(SearchWaitStubComponent)
+-        ).componentInstance as SearchWaitStubComponent;
+-        expect(ask.results()).toBe(RESULTS.length);
+     });
+ 
+     it('keeps the PC as it is: no phone group, the one mixed grid of four cards, the boxes', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+index 8fdd99da..115e73fd 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -53,7 +53,10 @@
+                         class="search-pill__check"
+                         aria-hidden="true"
+                         svgIcon="check"
+-                    />{{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
++                    />{{
++                        'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY'
++                            | translate
++                    }}
+                 </button>
+             </div>
+         } @else {
+@@ -75,7 +78,7 @@
+                 [ngModel]="excludeHidden()"
+                 (ngModelChange)="toggleExcludeHidden($event)"
+             >
+-                {{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
++                {{ 'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY' | translate }}
+             </mat-checkbox>
+         }
+     </ng-container>
+@@ -202,15 +205,14 @@
+         }
+     </ng-container>
+     <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
+-         ngProjectAs: its bound [filters] reads as the filters' slot too.
+-         A title he hid himself is there already: nothing to wait for. -->
++         ngProjectAs: its bound [filters] reads as the filters' slot too. -->
+     <app-search-wait
+         ngProjectAs="[empty]"
+         [term]="shownTerm()"
+         [playlistId]="xtreamStore.playlistId()"
+         [filters]="filters()"
+         [excludeHidden]="excludeHidden()"
+-        [results]="foundSearchResults().length + extraResultsCount()"
++        [results]="shownSearchResults().length + extraResultsCount()"
+         [busy]="isWaitShown() || xtreamStore.searchError()"
+         [minLength]="minSearchLength"
+     />
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+index be26e8e0..2be04cee 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+@@ -1,15 +1,12 @@
+-import { computed, inject, signal } from '@angular/core';
++import { signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+ import { BehaviorSubject, of } from 'rxjs';
+ import { announceContentLanguageChange } from '@iptvnator/services';
+ import { SearchResultsComponent } from './search-results.component';
+ import {
+-    HIDDEN_TITLES_STORAGE_KEY,
+-    hiddenTitleKeysOf,
+     SearchFilters,
+     XtreamContentItem,
+-    XtreamHiddenTitlesService,
+     XtreamStore,
+ } from '@iptvnator/portal/xtream/data-access';
+ import {
+@@ -66,10 +63,6 @@ class MockXtreamStore {
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+-    private readonly hidden = inject(XtreamHiddenTitlesService);
+-    readonly hiddenTitleKeys = computed(() =>
+-        hiddenTitleKeysOf(this.hidden.titles())
+-    );
+ 
+     setSearchTerm = jest.fn((term: string) => {
+         this.searchTerm.set(term);
+@@ -319,50 +312,6 @@ describe('SearchResultsComponent in-portal result window', () => {
+         expect(shown()).toEqual([]);
+     });
+ 
+-    it('leaves out the films and series hidden by hand where « Sans ce que tu as caché » is ticked (C637)', () => {
+-        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+-        const hidden = TestBed.inject(XtreamHiddenTitlesService);
+-        const component = TestBed.runInInjectionContext(
+-            () => new SearchResultsComponent()
+-        );
+-        const rows = (
+-            [
+-                ['movie', 'AMÉLIE'],
+-                ['series', 'Amélie'],
+-                ['live', 'Amélie'],
+-                ['movie', 'Amélie 2'],
+-                ['series', 'Wild Cards'],
+-                ['movie', 'Wild Cards'],
+-            ] as const
+-        ).map(([type, title], index) =>
+-            createSearchItem({
+-                id: index + 1,
+-                xtream_id: index + 1,
+-                type,
+-                title,
 -            })
 -        );
--        store.selectedCategoryId.set(null);
--        itvFullListActive.set(true);
--        store.itvFullChannelList.set(counted);
--        component.overviewSortMode.set('name-desc');
--        const type = (term: string) => {
--            searchPhrase.set(term);
--            return [
--                component.filteredChannels(),
--                component.channelsForList(signal(term)),
--                component.overviewRows(),
--            ].map((rows) => rows.map((channel) => channel.id));
--        };
--        const one = 'channel-one';
--        const two = 'channel-two';
+-        const shown = () => component.shownSearchResults().map((row) => row.id);
+-        store.searchResults.set(rows);
+-        try {
+-            component.toggleExcludeHidden(true);
+-            // Nothing hidden: the same list, its window not reset.
+-            expect(component.shownSearchResults()).toBe(rows);
 -
--        expect(type('o')).toEqual([
--            [one, two],
--            [one, two],
--            [two, one],
--        ]);
--        const afterFirstLetter = reads;
--        expect(afterFirstLetter).toBeGreaterThan(0);
+-            hidden.hide('vod', 'Amelie');
+-            hidden.hide('series', 'Wild Cards');
+-            expect(shown()).toEqual([2, 3, 4, 6]);
+-            // Found all the same: no « Me prévenir quand il arrive ».
+-            expect(component.foundSearchResults()).toBe(rows);
 -
--        expect(type('tw')).toEqual([[two], [two], [two]]);
--        expect(type('two')).toEqual([[two], [two], [two]]);
--        expect(reads).toBe(afterFirstLetter);
+-            component.toggleExcludeHidden(false);
+-            expect(component.shownSearchResults()).toBe(rows);
+-        } finally {
+-            localStorage.removeItem('xtream-search-exclude-hidden');
+-            localStorage.removeItem(HIDDEN_TITLES_STORAGE_KEY);
+-        }
 -    });
 -
-     it('searches paged All Items while the full cache is still loading', () => {
-         store.selectedCategoryId.set('*');
-         store.itvFullListLoading.set(true);
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-index 680f43f8..625f74f8 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-@@ -1090,16 +1090,6 @@ describe('XtreamEpgGuideSourceService', () => {
-         expect([...coverage]).toEqual(['101']);
-         expect(report).toHaveBeenCalledWith('101', result.get('101'));
-         expect(load).toHaveBeenCalledTimes(1);
--
--        // Another day comes from what was read: the provider is not asked.
--        const nextDay = await service.loadPrograms({
--            channels: service.channels(),
--            fromMs: 200000,
--            toMs: 300000,
--        });
--        expect(nextDay.get('101')).toHaveLength(1);
--        expect(nextDay.get('101')).not.toEqual(result.get('101'));
--        expect(load).toHaveBeenCalledTimes(1);
-     });
- 
-     it('searches eligible channels outside the current scope and never queries hidden channels', async () => {
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts
-index 05164af7..bfc052dc 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts
-@@ -187,34 +187,6 @@ describe('XtreamLiveChannelNavigationService', () => {
-         expect(service.displayedChannels()).toEqual([turkish]);
-     });
- 
--    // The lock of the cause (3R-FILTRES-PLI-LENTEUR-F5): the zapping reads
--    // the names once too, not at each letter typed in the list beside it.
--    it('reads each channel once, however many letters are typed', () => {
--        let reads = 0;
--        const counted = (xtream_id: number, title: string) => ({
--            xtream_id,
--            category_id: '10',
--            get title() {
--                reads += 1;
--                return title;
--            },
--        });
--        liveStreams.set([counted(1, 'Zulu'), counted(2, 'Alpha')]);
--        service.sortMode.set('name-asc');
--        const type = (q: string) => {
--            query.next(convertToParamMap({ q }));
--            return service.displayedChannels().map((item) => item.xtream_id);
--        };
--
--        expect(type('l')).toEqual([2, 1]);
--        const afterFirstLetter = reads;
--        expect(afterFirstLetter).toBeGreaterThan(0);
--
--        expect(type('lp')).toEqual([2]);
--        expect(type('lph')).toEqual([2]);
--        expect(reads).toBe(afterFirstLetter);
--    });
--
-     it('captures the displayed sort and keeps it after category, search, and sort changes', () => {
-         service.sortMode.set('name-asc');
-         service.capture(first);
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
-index d447b844..456d6ca1 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
-@@ -58,11 +58,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
-     TestBed.flushEffects();
-     expect(header.action()).toBe(originalAction);
-     expect(guide.isOpen()).toBe(true);
--    // The lock of the cause: the strip folds at the click, waiting for nothing.
--    guide.setCollapsed(true);
--    expect(guide.collapsed()).toBe(true);
--    guide.setCollapsed(false);
--    expect(guide.collapsed()).toBe(false);
-     enabled.set(false);
-     TestBed.flushEffects();
-     expect(header.action()).toBeNull();
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-index e65f1ad1..4e5c2012 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-@@ -815,17 +815,21 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
-         }
- 
-         const channelKey = buildXtreamEpgMappingKey(playlistId, xtreamId);
--        this.openEpgMappingDialog(channelKey, channel, xtreamId, playlistId);
-+        void this.openEpgMappingDialog(
-+            channelKey,
-+            channel,
-+            xtreamId,
-+            playlistId
-+        );
-     }
- 
--    private openEpgMappingDialog(
-+    private async openEpgMappingDialog(
-         channelKey: string,
-         channel: XtreamChannelListItem,
-         streamId: number,
-         playlistId: string
--    ): void {
--        // Awaited once the window is closed: it opens at the click.
--        const mappingBefore = this.readEpgMapping(channelKey);
-+    ): Promise<void> {
-+        const mappingBefore = await this.readEpgMapping(channelKey);
- 
-         EpgMappingDialogComponent.open(this.dialog, {
-             channelKey,
-@@ -835,7 +839,7 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
-             .afterClosed()
-             .subscribe(async () => {
-                 const mappingAfter = await this.readEpgMapping(channelKey);
--                if (mappingAfter === (await mappingBefore)) {
-+                if (mappingAfter === mappingBefore) {
-                     return;
-                 }
-                 // The mapping changed (saved or removed) — drop the cached
-diff --git a/libs/ui/components/src/index.ts b/libs/ui/components/src/index.ts
-index 7478f13a..2b63afac 100644
---- a/libs/ui/components/src/index.ts
-+++ b/libs/ui/components/src/index.ts
-@@ -5,10 +5,6 @@ export { AllChannelsSortService } from './lib/channel-list-container/all-channel
- export { GroupChannelsSortService } from './lib/channel-list-container/groups-view/group-channels-sort.service';
- export { resolveChannelLogo } from './lib/channel-list-container/channel-logo-fallback.util';
- export { sortPlaylistChannelItems } from './lib/channel-list-container/channel-list-sort.util';
--export {
--    prepareChannelNameSearch,
--    searchChannelsByName,
--} from './lib/channel-list-container/channel-name-search';
- export { calculateEpgProgress } from './lib/channel-list-container/epg-enrichment.util';
- export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
- export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
-diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
-index dac79499..f65c9718 100644
---- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts
-@@ -116,41 +116,6 @@ describe('AllChannelsViewComponent', () => {
-         expect(component.filteredChannels()).toEqual([primaryChannel]);
-     });
- 
--    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
--    // the name of every channel again, then sorted what it had found.
--    it('reads each channel once, however many letters are typed', () => {
--        let reads = 0;
--        const counted = (id: string, name: string): Channel =>
--            Object.defineProperty(
--                createChannel(id, name, `https://example.com/${id}.m3u8`),
--                'name',
--                {
--                    get: () => {
--                        reads += 1;
--                        return name;
--                    },
--                }
--            );
--        component.setAllChannelsSortMode('name-desc');
--        fixture.componentRef.setInput('channels', [
--            counted('arte', 'Arte'),
--            counted('teva', 'Téva'),
--            counted('tf1', 'TF1'),
--        ]);
--        const type = (term: string) => {
--            fixture.componentRef.setInput('searchTerm', term);
--            return component.filteredChannels().map((channel) => channel.id);
--        };
--
--        expect(type('t')).toEqual(['tf1', 'teva', 'arte']);
--        const afterFirstLetter = reads;
--        expect(afterFirstLetter).toBeGreaterThan(0);
--
--        expect(type('te')).toEqual(['teva', 'arte']);
--        expect(type('tev')).toEqual(['teva']);
--        expect(reads).toBe(afterFirstLetter);
--    });
--
-     it('defaults to playlist order when no saved sort mode exists', () => {
-         expect(component.allChannelsSortMode()).toBe('server');
-         expect(component.allChannelsSortLabelKey()).toBe(
-diff --git a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
-index bfec037d..31d68d83 100644
---- a/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts
-@@ -29,6 +29,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
- import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
- import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
- import {
-+    foldSearchText,
-     Channel,
-     EpgProgram,
-     epgProviderClockMs,
-@@ -41,10 +42,6 @@ import {
-     sortPlaylistChannelItems,
- } from '../channel-list-sort.util';
- import { resolveChannelLogo } from '../channel-logo-fallback.util';
--import {
--    prepareChannelNameSearch,
--    searchChannelsByName,
--} from '../channel-name-search';
- import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
- import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
- import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
-@@ -145,27 +142,23 @@ export class AllChannelsViewComponent {
+     it('changes the reset identity on filter-only transitions', () => {
+         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+         const component = TestBed.runInInjectionContext(
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index 3c347f96..2fdcf258 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -51,7 +51,6 @@ import {
+     injectLiveSectionTitlesShown,
+     isLiveSectionTitle,
+     SearchFilters,
+-    withoutTitlesHiddenByHand,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+ import { ContentType } from '@iptvnator/portal/xtream/data-access';
+@@ -171,10 +170,7 @@ export class SearchResultsComponent implements AfterViewInit {
+             !this.xtreamStore.isImporting()
      );
- 
-     /**
--     * The whole list in its order; playlist order keeps the original input
--     * reference, so large lists avoid cloning. Apart from the search, which
--     * then folds it once, not at each letter.
-+     * Filtered and sorted channels. Playlist order keeps the original input
-+     * reference when there is no search term, so large lists avoid cloning.
-      */
--    private readonly sortedChannels = computed(() =>
--        sortPlaylistChannelItems(
--            this.channels(),
-+    readonly filteredChannels = computed(() => {
-+        const term = foldSearchText(this.searchTerm().trim());
-+        const channels = this.channels();
-+        const filteredChannels = term
-+            ? channels.filter((ch) =>
-+                  foldSearchText(ch.name ?? '').includes(term)
-+              )
-+            : channels;
-+
-+        return sortPlaylistChannelItems(
-+            filteredChannels,
-             this.allChannelsSortMode(),
-             (channel) => channel?.name
--        )
--    );
--
--    /** Sorted channels the search keeps; all of them for a blank one. */
--    readonly filteredChannels = computed(() => {
--        const term = this.searchTerm();
--        const channels = this.sortedChannels();
--        if (!term.trim()) {
--            prepareChannelNameSearch(channels);
--            return channels;
--        }
--        return searchChannelsByName(channels, term);
-+        );
-     });
- 
-     /**
-diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts
-index d626da00..f3eb4685 100644
---- a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts
-@@ -488,44 +488,6 @@ describe('GroupsViewComponent', () => {
-         ).toEqual(['World Update']);
-     });
- 
--    // The lock of the cause (5-DIRECT-F5): each letter typed read and folded
--    // the name of every channel of every group again.
--    it('reads each channel once, however many letters are typed', () => {
--        let reads = 0;
--        const counted = (id: string, name: string, group: string): Channel =>
--            Object.defineProperty(
--                createChannel(id, name, `http://example.com/${id}`, group),
--                'name',
--                {
--                    get: () => {
--                        reads += 1;
--                        return name;
--                    },
--                }
--            );
--        fixture.componentRef.setInput('groupedChannels', {
--            Cuisine: [counted('c1', 'TF1 Recettes', 'Cuisine')],
--            Info: [
--                counted('i1', 'TF1 Info', 'Info'),
--                counted('i2', 'LCI', 'Info'),
--            ],
--        });
--        const type = (term: string) => {
--            fixture.componentRef.setInput('searchTerm', term);
--            return component
--                .filteredGroups()
--                .map((group) => group.channels.map((channel) => channel.id));
--        };
--
--        expect(type('t')).toEqual([['c1'], ['i1']]);
--        const afterFirstLetter = reads;
--        expect(afterFirstLetter).toBeGreaterThan(0);
--
--        expect(type('tf')).toEqual([['c1'], ['i1']]);
--        expect(type('tf1 r')).toEqual([['c1']]);
--        expect(reads).toBe(afterFirstLetter);
--    });
--
-     // 3R-M3U-GROUPE-NOM-CHANGE-PAR-TITLECASE-F4 (20 Dec 2026): « Sports
-     // d'hiver » read « Sports D'hiver », and « SPORT FR » « Sport Fr ».
-     it("writes a group's name as the list does, in the rail and at its head", () => {
-diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts
-index 76c70d69..ed702f27 100644
---- a/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts
-@@ -38,7 +38,6 @@ import {
- } from '../channel-list-sort.util';
- import { GroupChannelsSortService } from './group-channels-sort.service';
- import { resolveChannelLogo } from '../channel-logo-fallback.util';
--import { searchChannelsByName } from '../channel-name-search';
- import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
- import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
- import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
-@@ -63,7 +62,7 @@ interface GroupView {
- }
- 
- interface FilteredGroupView {
--    readonly channels: readonly Channel[];
-+    readonly channels: Channel[];
-     readonly count: number;
-     readonly key: string;
-     readonly titleMatches: boolean;
-@@ -329,7 +328,9 @@ export class GroupsViewComponent {
-             const titleMatches = foldSearchText(group.key).includes(term);
-             const channels = titleMatches
-                 ? group.channels
--                : searchChannelsByName(group.channels, term);
-+                : group.channels.filter((channel) =>
-+                      foldSearchText(`${channel.name ?? ''}`).includes(term)
-+                  );
- 
-             if (channels.length === 0) {
-                 return acc;
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts
-index 8b1ca8a9..4cda721c 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts
-@@ -148,21 +148,11 @@ describe('EpgGuideNowPlayingComponent, Idée 2', () => {
-     });
- 
-     it('drops the pills when collapsed, the category pill without a category, and the hours without a programme', () => {
--        // The lock of the cause: the click asks at once, and the strip is
--        // folded at that same drawing.
--        const open = render(programme(-20, 63));
--        open.component.collapsedChange.subscribe((collapsed) =>
--            open.fixture.componentRef.setInput('collapsed', collapsed)
--        );
--        const press = () => {
--            open.host
--                .querySelector<HTMLButtonElement>('[aria-expanded]')
--                ?.click();
--            open.fixture.detectChanges();
--            return open.host.querySelector('.now-playing__tags');
--        };
--        expect(press()).toBeNull();
--        expect(press()).not.toBeNull();
-+        expect(
-+            render(programme(-20, 63), true).host.querySelector(
-+                '.now-playing__tags'
-+            )
-+        ).toBeNull();
-         TestBed.resetTestingModule();
-         expect(
-             Array.from(
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts
-index e6bbf2b0..d4b03b7e 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts
-@@ -425,7 +425,7 @@ describe('HtmlVideoAudioRelay jumps (3R-ST-SAUT-LECTEUR-FERME)', () => {
-             expect(asks).not.toHaveBeenCalled();
-             relay.seek(20);
-             relay.seek(30);
--            const said = { method: 'HEAD' };
-+            const said = { method: 'HEAD', mode: 'no-cors' };
-             expect(asks.mock.calls).toEqual([
-                 [`${RELAY}?start=20`, said],
-                 [`${RELAY}?start=30`, said],
-@@ -438,89 +438,6 @@ describe('HtmlVideoAudioRelay jumps (3R-ST-SAUT-LECTEUR-FERME)', () => {
-         }
-     });
- 
--    describe('5-LECTEUR-GESTES-F5: a burst inside what the relay kept', () => {
--        const before = globalThis.fetch;
--        afterEach(() => {
--            globalThis.fetch = before;
--        });
--        const answers = (status: number) => {
--            globalThis.fetch = jest.fn().mockResolvedValue({ status });
--        };
--        const starts = (...seconds: number[]) =>
--            seconds.map((second) => `${RELAY}?start=${second}`);
--
--        it('restarts at each jump, not once the keys rest', async () => {
--            answers(204);
--            const { relay, play, asked } = await relayFilm();
--            play.mockClear();
--            relay.seek(10);
--            for (const second of [20, 30]) {
--                jest.advanceTimersByTime(150);
--                relay.seek(second);
--                await flush();
--                expect(asked[asked.length - 1]).toBe(starts(second)[0]);
--            }
--            expect(play).toHaveBeenCalledTimes(3);
--            expect(relay.stream.restarting()).toBe(false);
--            jest.advanceTimersByTime(10_000);
--            expect(asked.filter(isJumpSource)).toEqual(starts(10, 20, 30));
--            relay.destroy();
--        });
--
--        it('leaves a paused film paused', async () => {
--            answers(204);
--            const { video, relay, play, asked } = await relayFilm();
--            Object.defineProperty(video, 'paused', {
--                configurable: true,
--                writable: true,
--                value: true,
--            });
--            play.mockClear();
--            relay.seek(10);
--            relay.seek(20);
--            await flush();
--            expect(asked.filter(isJumpSource)).toEqual(starts(10, 20));
--            expect(play).not.toHaveBeenCalled();
--            relay.destroy();
--        });
--
--        it('waits for the keys to rest when that second is not kept', async () => {
--            answers(200);
--            const { relay, asked } = await relayFilm();
--            relay.seek(10);
--            relay.seek(200);
--            await flush();
--            jest.advanceTimersByTime(SETTLE - 1);
--            expect(asked.filter(isJumpSource)).toEqual(starts(10));
--            jest.advanceTimersByTime(1);
--            expect(asked.filter(isJumpSource)).toEqual(starts(10, 200));
--            relay.destroy();
--        });
--
--        it('hears no late answer: a newer jump was made, or the relay closed', async () => {
--            const said: ((answer: { status: number }) => void)[] = [];
--            globalThis.fetch = jest.fn(
--                () => new Promise((say) => said.push(say))
--            ) as unknown as typeof fetch;
--            const { relay, asked } = await relayFilm();
--            relay.seek(10);
--            relay.seek(20);
--            relay.seek(30);
--            said[0]({ status: 204 });
--            await flush();
--            expect(asked.filter(isJumpSource)).toEqual(starts(10));
--            said[1]({ status: 204 });
--            await flush();
--            expect(asked.filter(isJumpSource)).toEqual(starts(10, 30));
--
--            relay.seek(40);
--            relay.destroy();
--            said[2]({ status: 204 });
--            await flush();
--            expect(asked.filter(isJumpSource)).toEqual(starts(10, 30));
--        });
--    });
--
-     it('a burst keeps pause and speed', async () => {
-         const { video, relay, play } = await relayFilm();
- 
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts
-index 96b05105..e7271742 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts
-@@ -59,16 +59,12 @@ export function relayStreamUrl(
-  * 5-LECTEUR-GESTES-F5: the main process keeps what its ffmpeg converted, and
-  * the provider's connection with it, for the jump to come. A burst says where
-  * it is, starting nothing: past what is kept, that connection is let go at
-- * once, not at the last restart (B). True when that second is kept (204): its
-- * restart asks the provider for nothing.
-+ * once, not at the last restart (B).
-  */
--async function isKept(url: string): Promise<boolean> {
--    try {
--        const answer = await globalThis.fetch?.(url, { method: 'HEAD' });
--        return answer?.status === 204;
--    } catch {
--        return false;
--    }
-+function sayWhere(url: string): void {
-+    void globalThis
-+        .fetch?.(url, { method: 'HEAD', mode: 'no-cors' })
-+        .catch(() => undefined);
- }
- 
- export class AudioRelayStream {
-@@ -128,8 +124,7 @@ export class AudioRelayStream {
-      * older jump is dropped. The first jump of a burst restarts at once; a
-      * jump closer than {@link AUDIO_RELAY_JUMP_SETTLE_MS} to the one before
-      * lets go of the stream, and a single restart leaves that long after the
--     * last one — two connections to the provider, not one per key — or at
--     * once when the main process kept that second ({@link isKept}). That wait
-+     * last one — two connections to the provider, not one per key. That wait
-      * counts from the last jump: a jump just after a burst's last restart
-      * restarts at once, and a refusal then gets its new tries (A). The
-      * burst's second jump still finds the first one's restart: a Play/Pause
-@@ -147,25 +142,16 @@ export class AudioRelayStream {
-             if (this.dueRelay === null) this.burstResume = resume;
-             this.dueRelay = relay;
-             this.letGo();
--            const { loadId } = this;
--            void isKept(relayStreamUrl(relay, relay.offsetSeconds)).then(
--                (kept) => {
--                    if (kept && loadId === this.loadId) this.restartDue();
--                }
--            );
-+            sayWhere(relayStreamUrl(relay, relay.offsetSeconds));
-         }
-         this.settleTimer = setTimeout(() => {
-+            const due = this.dueRelay;
-             this.settleTimer = null;
--            this.restartDue();
-+            this.dueRelay = null;
-+            if (due) this.load(due, due.offsetSeconds, this.burstResume, 0);
-         }, AUDIO_RELAY_JUMP_SETTLE_MS);
-     }
- 
--    private restartDue(): void {
--        const due = this.dueRelay;
--        this.dueRelay = null;
--        if (due) this.load(due, due.offsetSeconds, this.burstResume, 0);
--    }
--
-     /** The relay closed: no restart nor new try leaves after it. */
-     stop(): void {
-         // Its last <source> may still fail once the relay is closed: stale.
-@@ -232,7 +218,7 @@ export class AudioRelayStream {
-     /**
-      * B: the element lets go of its stream at once — the main process stops
-      * its ffmpeg, freeing the provider's connection, unless what it kept
--     * holds the second reached ({@link isKept}) — and its time falls back
-+     * holds the second reached ({@link sayWhere}) — and its time falls back
-      * to 0: the time shown and the next jump count from the
-      * relay's new second. load() also pauses it and leaves it empty until the
-      * last restart, which plays as the burst's second jump found the film
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts
-index 76a5a9df..4229fe23 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts
-@@ -125,7 +125,6 @@ describe('InlinePlayerMiniDesktopComponent (4b-1, mini.html frame 1)', () => {
-         fixture.destroy();
-         TestBed.resetTestingModule();
-         document.querySelector('.mini-parking')?.remove();
--        document.querySelector('app-workspace-shell-header')?.remove();
-         localStorage.removeItem(MINI_DESKTOP_STORAGE_KEY);
-         if (hadMatchMedia) {
-             delete (window as { matchMedia?: unknown }).matchMedia;
-@@ -316,41 +315,6 @@ describe('InlinePlayerMiniDesktopComponent (4b-1, mini.html frame 1)', () => {
-         // No guides for a size.
-         expect(document.querySelector('.mini-desk-guide')).toBeNull();
-     });
--
--    // The lock of the cause (the player's gestures, series 5): each move of
--    // the mouse asked the page again where its top bar is.
--    it('reads where the top bar is as a gesture starts, not at each move; again once the window changed, and at the next gesture', () => {
--        const bar = document.body.appendChild(
--            document.createElement('app-workspace-shell-header')
--        );
--        const read = jest.fn(() => ({ height: 60, bottom: 60 }) as DOMRect);
--        bar.getBoundingClientRect = read;
--        const move = (...xs: number[]) => {
--            read.mockClear();
--            for (const x of xs) {
--                pointer(mini(), 'pointermove', x, 500);
--                fixture.detectChanges();
--            }
--        };
--
--        // The grip first: nothing it read is kept for the picture after it.
--        for (const held of ['[data-testid="mini-resize"]', null]) {
--            const target = held ? part(held) : mini();
--            pointer(target as HTMLElement, 'pointerdown', 900, 520);
--            move(800);
--            expect(read).toHaveBeenCalled();
--            move(700, 600, 650);
--            expect(read).not.toHaveBeenCalled();
--
--            window.dispatchEvent(new Event('resize'));
--            expect(read).toHaveBeenCalledTimes(1);
--            move(640, 630);
--            expect(read).not.toHaveBeenCalled();
--            // Let go: it settles under the bar as it is now.
--            pointer(mini(), 'pointerup', 630, 500);
--            expect(read).toHaveBeenCalledTimes(1);
--        }
--    });
- });
- 
- describe('the PC mini’s words (4b-1)', () => {
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
-index c883d069..6792d19e 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts
-@@ -22,6 +22,7 @@ import {
-     MiniDesktopBox,
-     MiniRect,
-     miniDesktopRect,
-+    readMiniArea,
-     resizeMiniDesktopBox,
- } from './mini-player-desktop-box';
- import { MINI_PARKING_CLASS, MiniPlayerService } from './mini-player.service';
-@@ -140,7 +141,7 @@ export class InlinePlayerMiniDesktopComponent {
-         if (!box || this.service.pc.gesture() !== 'drag') {
-             return [];
-         }
--        const area = this.service.pc.area();
-+        const area = readMiniArea(this.document);
-         return MINI_DESKTOP_CORNERS.map((corner) => ({
-             corner,
-             rect: miniDesktopRect(corner, box.width, area),
-@@ -246,7 +247,7 @@ export class InlinePlayerMiniDesktopComponent {
-                     gesture.box,
-                     dx,
-                     dy,
--                    this.service.pc.area()
-+                    readMiniArea(this.document)
-                 )
-             );
-         }
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
-index 4e3bed89..e24f4235 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
-@@ -2,7 +2,6 @@ import { signal } from '@angular/core';
- import type { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
- import type { MiniPlayerBox } from './mini-player-box';
- import {
--    MiniArea,
-     MiniCorner,
-     MiniDesktopBox,
-     clampMiniDesktopBox,
-@@ -49,9 +48,6 @@ export class MiniDesktopPlace {
-     private readonly aimSignal = signal<MiniCorner | null>(null);
-     private readonly gestureSignal = signal<'drag' | 'resize' | null>(null);
- 
--    /** The area as the gesture under way read it; null out of a gesture. */
--    private heldArea: MiniArea | null = null;
--
-     /** Ends the watch on what it must never cover, while it is small. */
-     private unwatch: (() => void) | null = null;
- 
-@@ -104,19 +100,8 @@ export class MiniDesktopPlace {
-         this.unwatch = null;
-     }
  
 -    /**
--     * The area under the app's top bar. While the mouse holds the mini, read
--     * once for the whole gesture: each move asked the page for it again.
+-     * « Sans ce que tu as caché »: the hidden categories, left out by the
+-     * database, and the titles hidden by hand (`shownSearchResults`).
 -     */
--    area(): MiniArea {
--        return this.gestureSignal() === null
--            ? readMiniArea(this.doc)
--            : (this.heldArea ??= readMiniArea(this.doc));
++    /** Whether to exclude content from hidden categories */
+     readonly excludeHidden = signal(
+         localStorage.getItem(
+             SearchResultsComponent.EXCLUDE_HIDDEN_STORAGE_KEY
+@@ -325,7 +321,7 @@ export class SearchResultsComponent implements AfterViewInit {
+      * them, so the next page's offset still counts them.
+      */
+     private readonly sectionTitlesShown = injectLiveSectionTitlesShown();
+-    readonly foundSearchResults = computed(() => {
++    readonly shownSearchResults = computed(() => {
+         const rows = this.xtreamStore.searchResults();
+         const kept = this.sectionTitlesShown()
+             ? rows
+@@ -338,20 +334,6 @@ export class SearchResultsComponent implements AfterViewInit {
+         );
+     });
+ 
+-    /**
+-     * C637 (Hugo, 22 Dec 2026 at 18:56): « Sans ce que tu as caché » ticked,
+-     * the films and series hidden by hand stay out too, as from Films and
+-     * Series. Unticked, the search finds them all: it answers what is typed.
+-     */
+-    readonly shownSearchResults = computed(() =>
+-        this.excludeHidden()
+-            ? withoutTitlesHiddenByHand(
+-                  this.foundSearchResults(),
+-                  this.xtreamStore.hiddenTitleKeys()
+-              )
+-            : this.foundSearchResults()
+-    );
+-
+     /** The catalog a search reads is still loading, and gave nothing yet. */
+     private readonly waitsForCatalog = computed(
+         () =>
+diff --git a/libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts b/libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts
+index 638f2c81..21a04634 100644
+--- a/libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts
++++ b/libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts
+@@ -41,8 +41,7 @@ function indexesOf(titles: readonly HiddenTitle[]): HiddenTitleIndexes {
+  * What a sheet's rows may propose (« Titres similaires », « Saga — … », « Du
+  * même créateur »): TMDB's titles without those hidden by hand from Films or
+  * Series, until they are shown again. The old sheet's rows left them out too
+- * (RelatedRow.tsx, D1204). Search still finds them, its « Sans ce que tu as
+- * caché » box unticked: it answers what is typed (C637).
++ * (RelatedRow.tsx, D1204). Search still finds them: it answers what is typed.
+  *
+  * A hidden name is matched as a catalog row is (`lookupCatalogTitle`): a film
+  * hidden as « FR - Dune (2021) » does not come back as « EN - Dune (2021) »,
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss
+index 82df01fe..5b6b6aed 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss
+@@ -18,8 +18,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+         inset: 0;
+         z-index: 5;
+         display: block;
+-        // The middle buttons grow with the mini, pulled or pinched bigger.
+-        container-type: inline-size;
+         color: #fff;
+         touch-action: none;
+         user-select: none;
+@@ -159,17 +157,13 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+         right: 4px;
+     }
+ 
+-    // 3R-TEL-MINI-BOUTONS-AGRANDIS-F1 — the mock-up's two sizes
+-    // (mini-lecteur.html:67-72, 91-95): as it opens (240 px wide at most),
+-    // and across the whole width (366 px); between the two, a straight line.
+-    // The corners and the pause's drawing keep one size.
+     .mini__center {
+         position: absolute;
+         inset: 0;
+         display: flex;
+         align-items: center;
+         justify-content: center;
+-        gap: clamp(10px, calc(9.52cqw - 12.86px), 22px);
++        gap: 10px;
+         pointer-events: none;
+ 
+         .mini__button {
+@@ -179,13 +173,13 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+     }
+ 
+     .mini__jump {
+-        width: clamp(40px, calc(24.76px + 6.35cqw), 48px);
+-        height: clamp(40px, calc(24.76px + 6.35cqw), 48px);
++        width: 40px;
++        height: 40px;
+     }
+ 
+     .mini__toggle {
+-        width: clamp(46px, calc(26.95px + 7.94cqw), 56px);
+-        height: clamp(46px, calc(26.95px + 7.94cqw), 56px);
++        width: 46px;
++        height: 46px;
+         background: rgba(255, 255, 255, 0.16);
+     }
+ 
+@@ -199,11 +193,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+         stroke-linejoin: round;
+     }
+ 
+-    .mini__jump .mini__icon {
+-        width: clamp(24px, calc(12.57px + 4.76cqw), 30px);
+-        height: clamp(24px, calc(12.57px + 4.76cqw), 30px);
 -    }
 -
-     /** The window changed: the same corner, the width that still fits. */
-     refit(): boolean {
--        this.heldArea = null;
-         const kept = this.keptSignal();
-         if (!kept || !this.small()) {
-             return false;
-@@ -134,11 +119,12 @@ export class MiniDesktopPlace {
-         if (!kept || !this.small()) {
-             return;
+     .mini__icon--corner {
+         width: 20px;
+         height: 20px;
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+index 1bcedf9f..f8cc2d48 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+@@ -154,61 +154,6 @@ describe('the fiches’ player on a phone: its sheets', () => {
          }
--        this.gestureSignal.set('drag');
--        const area = this.area();
-+        const area = readMiniArea(this.doc);
-         const rect = miniDesktopRect(kept.corner, kept.width, area);
--        const right = area.width - rect.width;
--        const bottom = area.top + area.height - rect.height;
-+        const view = this.doc.defaultView;
-+        const right = (view?.innerWidth ?? area.width) - rect.width;
-+        const bottom =
-+            (view?.innerHeight ?? area.top + area.height) - rect.height;
-         const held = {
-             x: Math.min(Math.max(0, x), Math.max(0, right)),
-             y: Math.min(Math.max(0, y), Math.max(0, bottom)),
-@@ -147,6 +133,7 @@ export class MiniDesktopPlace {
-         };
-         this.place({ x: held.x, y: held.y, width: held.width });
-         this.aimSignal.set(nearestMiniCorner(held, area));
-+        this.gestureSignal.set('drag');
-     }
- 
-     /** Let go: it settles in the corner aimed at, kept for the next time. */
-@@ -166,13 +153,10 @@ export class MiniDesktopPlace {
-         if (!this.keptSignal() || !this.small()) {
-             return;
-         }
-+        this.set(box);
-+        this.gestureSignal.set(save ? null : 'resize');
-         if (save) {
--            this.letGo();
--            this.set(box);
-             this.save();
--        } else {
--            this.gestureSignal.set('resize');
--            this.set(box);
-         }
-     }
- 
-@@ -180,11 +164,10 @@ export class MiniDesktopPlace {
-     private letGo(): void {
-         this.aimSignal.set(null);
-         this.gestureSignal.set(null);
--        this.heldArea = null;
-     }
- 
-     private set(box: MiniDesktopBox): void {
--        const area = this.area();
-+        const area = readMiniArea(this.doc);
-         const placed = clampMiniDesktopBox(box, area);
-         const rect = clearMiniDesktopRect(
-             miniDesktopRect(placed.corner, placed.width, area),
-diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts
-index bc6dc343..0264f9d5 100644
---- a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts
-@@ -322,7 +322,7 @@ describe('WebVideoFilmSubtitles', () => {
-         expect(cueTimes(french)).toEqual([[10, 12]]);
      });
  
--    it('places the lines that came before the track listing once it comes, asked for again within 250 ms', async () => {
-+    it('places the lines that came before the track listing once it comes', async () => {
-         const read = readMock()
-             .mockResolvedValueOnce({
-                 tracks: null,
-@@ -340,15 +340,10 @@ describe('WebVideoFilmSubtitles', () => {
-         subtitles.start('tok', 10, read);
-         await flush();
-         expect(video.addTextTrack).not.toHaveBeenCalled();
--        jest.advanceTimersByTime(250);
-+        jest.advanceTimersByTime(FILM_SUBTITLES_READ_INTERVAL_MS);
-         await flush();
- 
-         expect(cueTimes(createdTracks()[0])).toEqual([[5, 6]]);
--        // Listed: a second apart again.
--        jest.advanceTimersByTime(FILM_SUBTITLES_READ_INTERVAL_MS - 1);
--        expect(read).toHaveBeenCalledTimes(2);
--        jest.advanceTimersByTime(1);
--        expect(read).toHaveBeenCalledTimes(3);
-     });
- 
-     it('starts a line already playing at the relay start from 0', async () => {
-diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts
-index ee1dac75..6c53bd9f 100644
---- a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts
-@@ -58,12 +58,6 @@ export interface WebVideoFilmSubtitlesConfig {
- 
- /** Wait between the answer of a read and the next read. */
- export const FILM_SUBTITLES_READ_INTERVAL_MS = 1000;
--/**
-- * The same while the relay has not listed the film's tracks (it could not
-- * before it opened: the account's one place was taken): the menu cannot name
-- * them until then.
-- */
--const FILM_SUBTITLES_LISTING_INTERVAL_MS = 250;
- 
- type CueConstructor = new (start: number, end: number, text: string) => VTTCue;
- 
-@@ -269,12 +263,7 @@ export class WebVideoFilmSubtitles {
-                 if (!update) return;
-                 session.failing = false;
-                 this.apply(session, update);
--                this.schedule(
--                    session,
--                    session.listed
--                        ? FILM_SUBTITLES_READ_INTERVAL_MS
--                        : FILM_SUBTITLES_LISTING_INTERVAL_MS
+-    it('grows the mini’s middle buttons with it, from its opening size to the whole width (mini-lecteur.html:67-72, 91-95)', () => {
+-        const { phone } = read(
+-            resolve(
+-                LIB,
+-                'portal-inline-player/inline-player-mini.component.scss'
+-            )
+-        );
+-        // Without it, « cqw » would measure the screen, not the mini.
+-        expect(declarations(phone, ':host')).toContain(
+-            'container-type: inline-size'
+-        );
+-        /** `property` of `selector`, in px, in a mini `width` px wide. */
+-        const size = (selector: string, property: string, width: number) => {
+-            const value =
+-                new RegExp(`(?:^|; ?)${property}: ?([^;]+)`).exec(
+-                    declarations(phone, selector)
+-                )?.[1] ?? '';
+-            const [low, line, high] = /^clamp\(([^,]+), ?(.+), ?([^,]+)\)$/
+-                .exec(value)
+-                ?.slice(1) ?? [value, value, value];
+-            const px = (text: string) =>
+-                [...text.matchAll(/(- )?([\d.]+)(px|cqw)/g)].reduce(
+-                    (sum, [, minus, amount, unit]) =>
+-                        sum +
+-                        (minus ? -1 : 1) *
+-                            Number(amount) *
+-                            (unit === 'cqw' ? width / 100 : 1),
+-                    0
 -                );
-+                this.schedule(session);
-             },
-             (error: unknown) => {
-                 if (this.session === session) this.failed(session, error);
-@@ -287,14 +276,14 @@ export class WebVideoFilmSubtitles {
-             session.failing = true;
-             this.config.warn?.('Film subtitles could not be read', error);
-         }
--        this.schedule(session, FILM_SUBTITLES_READ_INTERVAL_MS);
-+        this.schedule(session);
-     }
- 
--    private schedule(session: FilmSession, waitMs: number): void {
-+    private schedule(session: FilmSession): void {
-         session.timer = setTimeout(() => {
-             session.timer = null;
-             if (this.session === session) this.readNext(session);
--        }, waitMs);
-+        }, FILM_SUBTITLES_READ_INTERVAL_MS);
-     }
- 
-     private apply(
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts
-index 17fedd03..5e30ecd6 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts
-@@ -193,7 +193,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
-         });
-     });
- 
--    it('reads an account again only after 30 s, its last answer kept meanwhile, at once when asked fresh, never twice at the same time', async () => {
-+    it('reads an account again only after 30 s, at once when asked fresh, never twice at the same time', async () => {
-         let release: (value: unknown) => void = () => undefined;
-         getAccountInfo.mockReturnValueOnce(
-             new Promise((resolve) => (release = resolve))
-@@ -210,11 +210,7 @@ describe('AccountFactsService (T19 Comptes)', () => {
-             nowMs: NOW + ACCOUNT_FACTS_TTL_MS - 1,
-         });
-         expect(getAccountInfo).toHaveBeenCalledTimes(1);
--        const again = service.read([account], {
--            nowMs: NOW + ACCOUNT_FACTS_TTL_MS,
+-            return Math.round(Math.min(Math.max(px(low), px(line)), px(high)));
+-        };
+-        const middle = (width: number) => ({
+-            gap: size('.mini__center', 'gap', width),
+-            jump: size('.mini__jump', 'width', width),
+-            jumpIcon: size('.mini__jump .mini__icon', 'width', width),
+-            toggle: size('.mini__toggle', 'width', width),
 -        });
--        expect(service.factsOf(account).reach).toBe('ok');
--        await again;
-+        await service.read([account], { nowMs: NOW + ACCOUNT_FACTS_TTL_MS });
-         expect(getAccountInfo).toHaveBeenCalledTimes(2);
-         await service.read([account], { fresh: true });
-         expect(getAccountInfo).toHaveBeenCalledTimes(3);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts
-index 52392ce7..42cdc44a 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts
-@@ -114,7 +114,7 @@ describe('ServerHealthService (4-19)', () => {
-         ]);
-     });
- 
--    it('calls a backup silent after its wait, the other asked meanwhile, and cuts the request', async () => {
-+    it('calls a backup silent after its wait, and cuts the request', async () => {
-         jest.useFakeTimers();
-         let signal: AbortSignal | undefined;
-         getAccountInfo.mockImplementation(({ serverUrl }, options) => {
-@@ -127,7 +127,6 @@ describe('ServerHealthService (4-19)', () => {
-         expect(service.testing()).toBe(true);
-         await jest.advanceTimersByTimeAsync(BACKUP_ANSWER_TIMEOUT_MS - 1);
-         expect(signal?.aborted).toBe(false);
--        expect(getAccountInfo).toHaveBeenCalledTimes(2);
-         expect(service.testing()).toBe(true);
-         await jest.advanceTimersByTimeAsync(1);
-         await done;
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-index 653b0561..567c2962 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-@@ -865,7 +865,7 @@ describe('WorkspaceSourcesComponent', () => {
-         });
- 
-         // T19d: the « Catalogue » box, counted in the app's database.
--        it('counts the open account’s catalogue, again once a Préparer lets it go, and shows the last count at once on the next visit', async () => {
-+        it('counts the open account’s catalogue, again once a Préparer lets it go', async () => {
-             const activity = TestBed.inject(SourceActivityService);
-             const release = activity.begin(['playlist-2']);
-             fixture.detectChanges();
-@@ -895,24 +895,11 @@ describe('WorkspaceSourcesComponent', () => {
-             await fixture.whenStable();
-             fixture.detectChanges();
-             expect(countContent).toHaveBeenCalledTimes(2);
--            const last = { movies: 6, series: 2, live: 4 };
--            expect(poster()?.catalogue()).toEqual(last);
--
--            // Comptes opened again: no « … », it counts behind.
--            let answer: (counts: unknown) => void = () => undefined;
--            countContent.mockReturnValue(
--                new Promise((resolve) => (answer = resolve))
+-        const opening = { gap: 10, jump: 40, jumpIcon: 24, toggle: 46 };
+-        // The least width, then the two it opens at: upright, turned.
+-        for (const width of [160, 212, 240]) {
+-            expect(middle(width)).toEqual(opening);
+-        }
+-        const big = { gap: 22, jump: 48, jumpIcon: 30, toggle: 56 };
+-        for (const width of [366, 650]) expect(middle(width)).toEqual(big);
+-        for (const selector of [
+-            '.mini__jump',
+-            '.mini__jump .mini__icon',
+-            '.mini__toggle',
+-        ]) {
+-            expect(size(selector, 'height', 303)).toBe(
+-                size(selector, 'width', 303)
 -            );
--            fixture.destroy();
--            fixture = TestBed.createComponent(WorkspaceSourcesComponent);
--            fixture.detectChanges();
--            await fixture.whenStable();
--            expect(countContent).toHaveBeenCalledTimes(3);
--            expect(poster()?.catalogue()).toEqual(last);
--            answer({ live: 4, movie: 7, series: 2 });
--            await fixture.whenStable();
--            fixture.detectChanges();
--            expect(poster()?.catalogue()).toEqual({ ...last, movies: 7 });
-+            expect(poster()?.catalogue()).toEqual({
-+                movies: 6,
-+                series: 2,
-+                live: 4,
-+            });
-         });
+-        }
+-    });
+-
+     it('keeps the PC mini’s sheet on its own class, never on a phone’s player (4b-1)', () => {
+         const pc = read(
+             resolve(
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts
+index dd4f0b1f..5a45d0dd 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts
+@@ -1,14 +1,35 @@
+ import {
++    hiddenTitleKey,
+     type HiddenTitleKeys,
+-    isTitleHiddenByHand,
+-    withoutTitlesHiddenByHand,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { groupTitleMatchesByKey, pickTitleMatch } from '@iptvnator/services';
+ import type { CatalogTitleLookup } from '@iptvnator/services';
+ import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
  
-         it('says « — » where nothing is stored to count, and drops an answer for an account left', async () => {
-@@ -958,18 +945,11 @@ describe('WorkspaceSourcesComponent', () => {
+-/** A Home row's item hidden by hand, matched on its type and its name. */
+-export const isHiddenDashboardTitle = isTitleHiddenByHand;
++/** What a Home row's item is matched on: its type and its name. */
++export interface DashboardHiddenTitleCandidate {
++    readonly type?: string | null;
++    readonly title?: string | null;
++}
++
++/**
++ * A film or a series hidden by hand from Films or Series (« Masquer ce
++ * titre », C73 B): by its name, case and accents aside, on every account —
++ * the lists those screens filter on. Films and series keep apart lists;
++ * a channel is never hidden here.
++ */
++export function isHiddenDashboardTitle(
++    item: DashboardHiddenTitleCandidate,
++    keys: HiddenTitleKeys
++): boolean {
++    const list =
++        item.type === 'movie'
++            ? keys.vod
++            : item.type === 'series'
++              ? keys.series
++              : null;
++    return !!list?.size && list.has(hiddenTitleKey(item.title ?? ''));
++}
  
-             // The web has no database: « — » too.
-             countContent.mockResolvedValue(null);
--            for (const account of [BUREAU, PLAYLISTS[1]]) {
--                poster()?.choose.emit(account);
--                fixture.detectChanges();
--                await fixture.whenStable();
--                fixture.detectChanges();
--                expect(poster()?.catalogue()).toBe('unknown');
--            }
--            // Not counted any more: Bureau's first figures are forgotten.
--            countContent.mockReturnValue(new Promise(() => undefined));
--            poster()?.choose.emit(BUREAU);
-+            poster()?.choose.emit(PLAYLISTS[1]);
-             fixture.detectChanges();
--            expect(poster()?.catalogue()).toBeNull();
-+            await fixture.whenStable();
-+            fixture.detectChanges();
-+            expect(poster()?.catalogue()).toBe('unknown');
-         });
+ /**
+  * C77 A (Hugo, 19 Nov 2026 at 14:29): a title hidden from Films or Series
+@@ -17,7 +38,13 @@ export const isHiddenDashboardTitle = isTitleHiddenByHand;
+  * (`HomePage.tsx:260-303`, D621). The same list comes back when nothing is
+  * hidden from it, so the rows do not redraw.
+  */
+-export const withoutHiddenDashboardTitles = withoutTitlesHiddenByHand;
++export function withoutHiddenDashboardTitles<
++    T extends DashboardHiddenTitleCandidate,
++>(items: T[], keys: HiddenTitleKeys): T[] {
++    if (!keys.vod.size && !keys.series.size) return items;
++    const kept = items.filter((item) => !isHiddenDashboardTitle(item, keys));
++    return kept.length === items.length ? items : kept;
++}
  
-         describe('on the phone served by the PC (T-TEL-COMPTES-CATALOGUE)', () => {
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-index 878a5694..39b78740 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-@@ -65,7 +65,6 @@ import {
-     WorkspacePlaylistType,
- } from '@iptvnator/workspace/shell/util';
- import { AccountFactsService } from './account-facts.service';
--import { CatalogueCountsMemory } from './catalogue-counts-memory';
- import { keepPosterAccountActive } from './poster-account-activation';
- import { keepPcCatalogueCounted, pcCatalogueUrl } from './pc-catalogue-counts';
- import { isAccount, showsAccountPoster } from './account-poster';
-@@ -256,14 +255,12 @@ export class WorkspaceSourcesComponent {
-         readonly id: string;
-         readonly counts: AccountCatalogue | 'unknown';
-     } | null>(null);
--    private readonly lastCounts = inject(CatalogueCountsMemory);
-     /**
--     * T19d: the open account's catalogue, counted in the app's database; its
--     * last count while it counts again, « … » the first time. On the phone, an
--     * Xtream account's comes from the PC's server (T-TEL-COMPTES-CATALOGUE,
--     * `pc-catalogue-counts.ts`). Where nothing is stored to count (a plain web
--     * page, a Stalker portal, which IPTVnator reads on demand): `unknown`,
--     * « — ».
-+     * T19d: the open account's catalogue, counted in the app's database; « … »
-+     * while it counts. On the phone, an Xtream account's comes from the PC's
-+     * server (T-TEL-COMPTES-CATALOGUE, `pc-catalogue-counts.ts`). Where
-+     * nothing is stored to count (a plain web page, a Stalker portal, which
-+     * IPTVnator reads on demand): `unknown`, « — ».
-      */
-     readonly openCatalogue = computed<AccountCatalogue | 'unknown' | null>(
-         () => {
-@@ -272,9 +269,7 @@ export class WorkspaceSourcesComponent {
-             if (!this.canPrepareOpen() && !pcCatalogueUrl(open))
-                 return 'unknown';
-             const counted = this.counted();
--            return counted?.id === open._id
--                ? counted.counts
--                : this.lastCounts.of(open._id);
-+            return counted?.id === open._id ? counted.counts : null;
-         }
-     );
- 
-@@ -304,7 +299,6 @@ export class WorkspaceSourcesComponent {
-         );
-         // On the phone, the PC's server gives the catalogue's counts.
-         keepPcCatalogueCounted(this, this.counted, this.injector);
--        effect(() => this.lastCounts.keep(this.counted()));
- 
-         // The catalogue counted for each account opened, and again once a
-         // Préparer (or an import) lets it go; an answer for an account left
+ /**
+  * The same for the two TMDB rails, « Recommandations pour toi » and

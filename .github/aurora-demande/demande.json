@@ -1,603 +1,115 @@
 {
- "source": "b55e68ac6995c17f3d8c123ceb3ed0c005893ef5",
+ "source": "d0d0b5a5dc0d821eaaa87e7292ff13e545f69498",
  "lots": [
-  "f5",
-  "comptes.json",
-  "guide-lie.json",
-  "m3u-recherche.json",
-  "petit-lecteur.json",
-  "rafale.json",
-  "relais.json",
-  "sous-titres-102.json",
-  "stalker-recherche.json",
-  "verrous-90-97.json",
-  "verrous-essais.json",
-  "f5-dossiers.json"
+  "f1",
+  "recherche.json",
+  "mini.json"
  ],
- "base": "427bcb002d7f5cd7d3ec1092bd835d365502b330",
- "copie": "f5",
+ "base": "8290fa67b21c01480500b9a6f27024c3ea9c373d",
+ "copie": "f1",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-binary.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-certificate.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-hls-boxes.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-hls.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-probe.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-reach.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-subtitles.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-track-listing.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-ts.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-rewrap.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.probe.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
-   "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
+   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
    "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "comptes-1",
+    "id": "recherche-1",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "each straight from the index",
-    "dit": "le type lu ligne par ligne, plus dans l’index"
+    "tombe": "leaves out the films and series hidden by hand where",
+    "dit": "la case allumée ne cache rien"
    },
    {
-    "id": "comptes-2",
+    "id": "recherche-2",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "each straight from the index",
-    "dit": "une source sans catégorie compte « null »"
+    "tombe": "leaves out the films and series hidden by hand where",
+    "dit": "films et séries confondus"
    },
    {
-    "id": "comptes-3",
+    "id": "recherche-3",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts"
     ],
-    "tombe": "shows the last count at once on the next visit",
-    "dit": "« … » à chaque visite"
+    "tombe": "gives back the same list when nothing in it is hidden",
+    "dit": "une liste neuve à chaque fois : la page redessinée pour rien"
    },
    {
-    "id": "comptes-4",
+    "id": "recherche-4",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "shows the last count at once on the next visit",
-    "dit": "le compte jamais gardé"
+    "tombe": "shows the filters as four pills on one line",
+    "dit": "« Me prévenir » proposé pour un titre masqué, déjà là"
    },
    {
-    "id": "comptes-5",
+    "id": "recherche-5",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+     "apps/web/src/app/xtream-waited-arrivals.spec.ts"
     ],
-    "tombe": "shows the last count at once on the next visit",
-    "dit": "un compte gardé n’est plus jamais recompté"
+    "tombe": "runs a waited search as the search page does",
+    "dit": "« Arrivé » annoncé pour un titre masqué"
    },
    {
-    "id": "comptes-6",
+    "id": "mini-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
     ],
-    "tombe": "where nothing is stored to count",
-    "dit": "de vieux chiffres pour un compte qui ne se compte plus"
+    "tombe": "grows the mini’s middle buttons with it",
+    "dit": "le mini n’est plus la mesure : les boutons suivent l’écran"
    },
    {
-    "id": "comptes-7",
+    "id": "mini-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
     ],
-    "tombe": "its last answer kept meanwhile",
-    "dit": "l’état du compte effacé pendant qu’on le redemande"
+    "tombe": "grows the mini’s middle buttons with it",
+    "dit": "la pause ne grandit plus"
    },
    {
-    "id": "comptes-8",
+    "id": "mini-3",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
     ],
-    "tombe": "the other asked meanwhile",
-    "dit": "les adresses de secours demandées l’une après l’autre"
-   },
-   {
-    "id": "comptes-9",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts"
-    ],
-    "tombe": "all asked together",
-    "dit": "les sources à nettoyer demandées l’une après l’autre"
-   },
-   {
-    "id": "comptes-10",
-    "specs": [
-     "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts"
-    ],
-    "tombe": "reading nothing",
-    "dit": "les détails d’un compte Xtream relus avant de s’ouvrir"
-   },
-   {
-    "id": "guide-lie-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "opens the guide window at the click",
-    "dit": "la base lue avant d’ouvrir la fenêtre, Xtream"
-   },
-   {
-    "id": "guide-lie-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "opens the guide window at the click",
-    "dit": "la ligne redemandée sans que son guide ait changé, Xtream"
-   },
-   {
-    "id": "guide-lie-3",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts"
-    ],
-    "tombe": "opens the guide window at the click",
-    "dit": "la base lue avant d’ouvrir la fenêtre, les favoris"
-   },
-   {
-    "id": "guide-lie-4",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts"
-    ],
-    "tombe": "opens the guide window at the click",
-    "dit": "les lignes redemandées sans que le guide ait changé, les favoris"
-   },
-   {
-    "id": "guide-lie-5",
-    "specs": [
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts"
-    ],
-    "tombe": "opens the guide window at the click",
-    "dit": "la base lue avant d’ouvrir la fenêtre, Stalker"
-   },
-   {
-    "id": "guide-lie-6",
-    "specs": [
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts"
-    ],
-    "tombe": "opens the guide window at the click",
-    "dit": "le guide relu sans qu’il ait changé, Stalker"
-   },
-   {
-    "id": "m3u-recherche-1",
-    "specs": [
-     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-     "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts"
-    ],
-    "tombe": "AllChannelsViewComponent reads each channel once, however many letters are typed",
-    "dit": "toutes les chaînes : la liste recopiée à chaque lettre"
-   },
-   {
-    "id": "m3u-recherche-2",
-    "specs": [
-     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-     "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts"
-    ],
-    "tombe": "AllChannelsViewComponent reads each channel once, however many letters are typed",
-    "dit": "toutes les chaînes : le tri perdu dans une recherche"
-   },
-   {
-    "id": "m3u-recherche-3",
-    "specs": [
-     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-     "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts"
-    ],
-    "tombe": "GroupsViewComponent reads each channel once, however many letters are typed",
-    "dit": "les groupes : chaque groupe replié à chaque lettre"
-   },
-   {
-    "id": "m3u-recherche-4",
-    "specs": [
-     "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-     "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts"
-    ],
-    "tombe": "filters the Turkish dotted capital",
-    "dit": "l’outil : le nom lu sans le plier"
-   },
-   {
-    "id": "m3u-recherche-5",
-    "specs": [
-     "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts"
-    ],
-    "tombe": "M3uLiveTilesComponent reads each channel once, however many letters are typed",
-    "dit": "les tuiles : la liste recopiée à chaque lettre"
-   },
-   {
-    "id": "m3u-recherche-6",
-    "specs": [
-     "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts"
-    ],
-    "tombe": "M3uLiveTilesComponent reads each channel once, however many letters are typed",
-    "dit": "les tuiles : le tri perdu dans une recherche"
-   },
-   {
-    "id": "m3u-recherche-7",
-    "specs": [
-     "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts"
-    ],
-    "tombe": "keeps the whole group when the search names it",
-    "dit": "les tuiles : un groupe trouvé par son nom ne garde pas tout"
-   },
-   {
-    "id": "petit-lecteur-1",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "reads where the top bar is as a gesture starts",
-    "dit": "la barre du haut relue à chaque mouvement"
-   },
-   {
-    "id": "petit-lecteur-2",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "reads where the top bar is as a gesture starts",
-    "dit": "le geste d’après garde la zone de celui d’avant"
-   },
-   {
-    "id": "petit-lecteur-3",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "reads where the top bar is as a gesture starts",
-    "dit": "la fenêtre change de taille pendant le geste, la zone reste l’ancienne"
-   },
-   {
-    "id": "petit-lecteur-4",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "reads where the top bar is as a gesture starts",
-    "dit": "la poignée oublie la zone gardée à chaque mouvement"
-   },
-   {
-    "id": "rafale-1",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
-    ],
-    "tombe": "it hears what is kept",
-    "dit": "le PC ne dit jamais qu’il a gardé la seconde"
-   },
-   {
-    "id": "rafale-2",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
-    ],
-    "tombe": "it hears what is kept",
-    "dit": "le PC le dit de toute seconde"
-   },
-   {
-    "id": "rafale-3",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
-    ],
-    "tombe": "it hears what is kept",
-    "dit": "la réponse illisible d’une autre origine"
-   },
-   {
-    "id": "rafale-4",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
-    ],
-    "tombe": "past it, ffmpeg lets go of the provider at once",
-    "dit": "le fournisseur gardé pour une seconde passée"
-   },
-   {
-    "id": "rafale-5",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
-    ],
-    "tombe": "restarts at each jump",
-    "dit": "le lecteur n’écoute pas la réponse"
-   },
-   {
-    "id": "rafale-6",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
-    ],
-    "tombe": "waits for the keys to rest when that second is not kept",
-    "dit": "il repart même quand rien n’est gardé"
-   },
-   {
-    "id": "rafale-7",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
-    ],
-    "tombe": "hears no late answer",
-    "dit": "une réponse en retard écoutée"
-   },
-   {
-    "id": "rafale-8",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
-    ],
-    "tombe": "restarts at each jump",
-    "dit": "il repart deux fois"
-   },
-   {
-    "id": "rafale-9",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
-    ],
-    "tombe": "leaves a paused film paused",
-    "dit": "un film en pause repart en lecture"
-   },
-   {
-    "id": "rafale-10",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts"
-    ],
-    "tombe": "a burst tells the relay each second it reaches",
-    "dit": "le lecteur ne peut pas lire la réponse"
-   },
-   {
-    "id": "relais-1",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
-    ],
-    "tombe": "writes nothing more in a request it closed",
-    "dit": "le relais écrit encore dans la réponse fermée"
-   },
-   {
-    "id": "sous-titres-102-1",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts"
-    ],
-    "tombe": "asked for again within 250 ms",
-    "dit": "la liste attendue une seconde de plus"
-   },
-   {
-    "id": "sous-titres-102-2",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts"
-    ],
-    "tombe": "puts each line on its language track",
-    "dit": "relu 4 fois par seconde pendant tout le film"
-   },
-   {
-    "id": "stalker-recherche-1",
-    "specs": [
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
-    ],
-    "tombe": "reads each channel once a list, however many letters are typed",
-    "dit": "la liste recopiée à chaque lettre"
-   },
-   {
-    "id": "stalker-recherche-2",
-    "specs": [
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
-    ],
-    "tombe": "reads each channel once a list, however many letters are typed",
-    "dit": "le panneau du plein écran replie à chaque lettre"
-   },
-   {
-    "id": "stalker-recherche-3",
-    "specs": [
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
-    ],
-    "tombe": "reads each channel once a list, however many letters are typed",
-    "dit": "la page de toutes les chaînes replie à chaque lettre"
-   },
-   {
-    "id": "stalker-recherche-4",
-    "specs": [
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
-    ],
-    "tombe": "reads each channel once a list, however many letters are typed",
-    "dit": "le tri perdu dans une recherche"
-   },
-   {
-    "id": "stalker-recherche-5",
-    "specs": [
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts"
-    ],
-    "tombe": "memoizes the match list per term and source",
-    "dit": "le panneau cherche de nouveau à chaque dessin"
-   },
-   {
-    "id": "verrous-90-97-1",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts"
-    ],
-    "tombe": "drops the pills when collapsed",
-    "dit": "le bouton de la carte ne la replie pas"
-   },
-   {
-    "id": "verrous-90-97-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
-    ],
-    "tombe": "hides the header contribution",
-    "dit": "la carte se replie 200 ms après le clic"
-   },
-   {
-    "id": "verrous-90-97-3",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts"
-    ],
-    "tombe": "its picture converted",
-    "dit": "l’image convertie n’est pas gardée : chaque saut relance ffmpeg"
-   },
-   {
-    "id": "verrous-essais-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "reads each channel once",
-    "dit": "la liste replie chaque nom à chaque lettre"
-   },
-   {
-    "id": "verrous-essais-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
-    ],
-    "tombe": "reads each channel once",
-    "dit": "la zappette replie chaque nom à chaque lettre"
-   },
-   {
-    "id": "verrous-essais-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "reads each channel once",
-    "dit": "l’outil de recherche replie tout à chaque appel"
-   },
-   {
-    "id": "verrous-essais-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
-    ],
-    "tombe": "loads full schedules with the shared source-priority resolver",
-    "dit": "un autre jour redemande tout au fournisseur"
+    "tombe": "grows the mini’s middle buttons with it",
+    "dit": "les sauts déjà plus grands à l’ouverture"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
-   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info.component.spec.ts",
-   "libs/portal/shared/data-access/src/lib/source-cleanup.service.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
-   "libs/ui/components/src/index.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-name-search.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/catalogue-counts-memory.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
+   "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.ts",
+   "apps/web/src/app/xtream-daily-update-runtime.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
+   "libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.scss",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.ts"
   ]
  }
 }

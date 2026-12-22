@@ -1345,14 +1345,16 @@ export class DashboardDataService {
         );
     }
 
+    /** Throws when the database refuses: the page says so, the card stays. */
     private async removeXtreamRecentEntry(
         item: GlobalRecentItem
     ): Promise<void> {
         if (this.hasPortalActivityStorage) {
-            await this.dbService.removeRecentItem(
+            const saved = await this.dbService.removeRecentItem(
                 item.id as number,
                 item.playlist_id
             );
+            if (!saved) throw new Error('The history could not be saved');
         } else {
             await this.xtreamDataSource.removeRecentItem(
                 {
