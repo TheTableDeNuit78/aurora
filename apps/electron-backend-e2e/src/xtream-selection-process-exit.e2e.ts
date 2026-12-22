@@ -8,9 +8,9 @@ import {
     test,
     xtreamMockServer,
 } from './electron-test-fixtures';
+import { crashElectronApp } from './support/crash-electron-app';
 import { enterAccountFirstSection } from './support/open-active-account';
 import { recordCatalogRequests } from './xtream-selection.e2e-support';
-import { terminateElectronProcess } from './electron-process-termination';
 
 test('process exit during selective catalog save retries every committed chunk and keeps history', async ({
     dataDir,
@@ -145,13 +145,7 @@ test('process exit during selective catalog save retries every committed chunk a
                 id
             )
         ).toBe(true);
-        const child = app.electronApp.process();
-        const exited = new Promise<void>((resolve) =>
-            child.once('exit', () => resolve())
-        );
-        terminateElectronProcess(child, 'SIGKILL');
-        await exited;
-        await closeElectronApp(app);
+        await crashElectronApp(app, dataDir);
         app = await launchElectronApp(dataDir);
         page = app.mainWindow;
         expect(
