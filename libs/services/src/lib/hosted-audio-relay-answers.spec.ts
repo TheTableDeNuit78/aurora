@@ -162,6 +162,39 @@ describe('hosted audio relay answers', () => {
             expect(
                 readFilmTracks({ audioTracks: sounds, subtitleTracks: [] })
             ).toStrictEqual({ audioTracks: sounds, subtitleTracks: [] });
+            // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: only picture ones —
+            // `true`, and a list that names none; else as before.
+            expect(
+                readFilmTracks({
+                    audioTracks: sounds,
+                    subtitleTracks: [],
+                    pictureSubtitlesOnly: true,
+                })
+            ).toStrictEqual({
+                audioTracks: sounds,
+                subtitleTracks: [],
+                pictureSubtitlesOnly: true,
+            });
+            expect(
+                readFilmTracks({
+                    audioTracks: sounds,
+                    subtitleTracks: [],
+                    pictureSubtitlesOnly: 'yes',
+                })
+            ).toStrictEqual({ audioTracks: sounds, subtitleTracks: [] });
+            expect(
+                readFilmTracks({
+                    audioTracks: sounds,
+                    subtitleTracks: [FRE_SUB],
+                    pictureSubtitlesOnly: true,
+                })
+            ).toStrictEqual({ audioTracks: sounds, subtitleTracks: [FRE_SUB] });
+            expect(
+                readFilmTracks({
+                    audioTracks: sounds,
+                    pictureSubtitlesOnly: true,
+                })
+            ).toStrictEqual({ audioTracks: sounds });
         });
 
         it('3R-TEL-SOUS-TITRES-EMBLEE-F5: keeps the sounds when the subtitles cannot be read — unread, not none', () => {
@@ -247,6 +280,25 @@ describe('hosted audio relay answers', () => {
                 token: 'tok',
                 url: `${API}${STREAM}`,
                 subtitleTracks: [],
+            });
+            // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4
+            expect(
+                readOpenResult(
+                    {
+                        ok: true,
+                        token: 'tok',
+                        url: STREAM,
+                        subtitleTracks: [],
+                        pictureSubtitlesOnly: true,
+                    },
+                    API
+                )
+            ).toStrictEqual({
+                ok: true,
+                token: 'tok',
+                url: `${API}${STREAM}`,
+                subtitleTracks: [],
+                pictureSubtitlesOnly: true,
             });
         });
 

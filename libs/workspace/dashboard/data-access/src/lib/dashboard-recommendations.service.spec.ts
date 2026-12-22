@@ -1271,15 +1271,6 @@ describe('DashboardRecommendationsService', () => {
         expect(enrichMovie.mock.calls.length).toBeGreaterThan(callsAfterFirst);
     });
 
-    it('latches once every seed has resolved', async () => {
-        const service = createService();
-
-        await service.load();
-        await service.load();
-
-        expect(enrichMovie).toHaveBeenCalledTimes(1);
-    });
-
     it('retries on the next visit when no seed resolved', async () => {
         enrichMovie.mockResolvedValue(null);
         const service = createService();

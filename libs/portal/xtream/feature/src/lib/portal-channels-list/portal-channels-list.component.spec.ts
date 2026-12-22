@@ -1201,27 +1201,6 @@ describe('PortalChannelsListComponent', () => {
         expect(row().isFavorite()).toBe(true);
     });
 
-    it('scrolls the virtual list to the selected live channel', () => {
-        const channels = Array.from({ length: 20 }, (_, index) => ({
-            title: `Channel ${index + 1}`,
-            xtream_id: index + 1,
-        }));
-        selectedTypeContentLoading.set(false);
-        selectedChannels.set(channels);
-        fixture.detectChanges();
-
-        const viewport = fixture.componentInstance.viewport();
-        if (!viewport) {
-            throw new Error('Expected virtual scroll viewport');
-        }
-        const scrollToIndex = jest.spyOn(viewport, 'scrollToIndex');
-
-        selectedItem.set({ xtream_id: 16 });
-        fixture.detectChanges();
-
-        expect(scrollToIndex).toHaveBeenCalledWith(15, 'smooth');
-    });
-
     it('explicitly reveals and focuses an unchanged selected channel after browsing away', () => {
         const requestFrame = jest
             .spyOn(window, 'requestAnimationFrame')
@@ -1293,7 +1272,7 @@ describe('PortalChannelsListComponent', () => {
         expect(scroll).not.toHaveBeenCalled();
     });
 
-    it('does not re-scroll the virtual list when the search filter changes', () => {
+    it('scrolls the virtual list to the selected live channel, and not again when the search filter changes', () => {
         const channels = Array.from({ length: 20 }, (_, index) => ({
             title: `Channel ${index + 1}`,
             xtream_id: index + 1,

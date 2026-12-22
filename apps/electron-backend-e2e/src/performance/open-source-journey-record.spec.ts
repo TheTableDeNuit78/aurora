@@ -131,6 +131,7 @@ function measurement(
             beforeClick: [
                 request(0, '/player_api.php?action=get_account_info', 2_000),
             ],
+            rendererClock: { aheadMs: 6.44, roundTripMs: 0.8 },
             requests: [
                 request(1, '/player_api.php?action=get_account_info', 10_040),
                 request(2, '/assets/marketing/poster/a', 10_200),
