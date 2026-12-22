@@ -1527,6 +1527,11 @@ export interface ElectronBridgeApi
         excludePlaylistId?: string | null;
         /** A stream id inside the excluded playlist to keep anyway (a pin). */
         keepContentId?: number | null;
+        /**
+         * The film open in the excluded playlist: the copies « N'afficher que
+         * le français » hides beside it there are its sources too (C614 A).
+         */
+        currentContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;

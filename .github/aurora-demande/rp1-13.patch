@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts b/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
+index 9d2aa0d87..d679e0055 100644
+--- a/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
++++ b/libs/playlist/shared/ui/src/lib/url-import/url-playlist-import.ts
+@@ -66,7 +66,7 @@ export function createUrlPlaylistImport(
+                         PlaylistActions.handleAddingPlaylistByUrl({
+                             isTemporary: false,
+                             playlist: title
+-                                ? { ...playlist, title, filename: title }
++                                ? { ...playlist, title, filename: title, detectedEpgUrls: [], epgUrls: [] }
+                                 : playlist,
+                             ...(options.landing
+                                 ? { landing: options.landing }

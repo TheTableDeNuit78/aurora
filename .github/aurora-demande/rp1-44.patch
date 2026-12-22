@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/storage/legacy-source-document.ts b/apps/web-backend/src/app/storage/legacy-source-document.ts
+index d129e647f..765b692e8 100644
+--- a/apps/web-backend/src/app/storage/legacy-source-document.ts
++++ b/apps/web-backend/src/app/storage/legacy-source-document.ts
+@@ -13,7 +13,7 @@ export function legacySourceDocument(document: Record<string, unknown>) {
+     // the ordinal because providers can expose several rows with the same URL.
+     for (const [index, channel] of playlist!.items.entries())
+         channel.id = createHash('sha256')
+-            .update(JSON.stringify([document['_id'], index, channel.url]))
++            .update(JSON.stringify([document['_id'], channel.url]))
+             .digest('hex');
+     return { ...document, playlist, count: playlist!.items.length };
+ }

@@ -1,10 +1,7 @@
-import type { APIRequestContext, Browser, Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import { expect } from './fixtures';
-import {
-    newServerPage,
-    STORAGE_BACKEND_URL,
-} from './server-storage-pwa.helpers';
+import { STORAGE_BACKEND_URL } from './server-storage-pwa.helpers';
 import { openSources, sourceRowByTitle } from './sources-pwa.helpers';
 
 export async function cachedSource(
@@ -50,25 +47,15 @@ export async function cachedSource(
 
 /** Shared IndexedDB across two tabs, with the HTTP-LAN Web Locks fallback. */
 export async function verifyConcurrentSourcePruning(
-    browser: Browser,
+    first: Page,
     request: APIRequestContext
 ) {
-    const first = await newServerPage(browser);
     const context = first.context();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
         release = resolve;
     });
     let started = false;
-    await context.addInitScript(() =>
-        Object.defineProperty(navigator, 'locks', { value: undefined })
-    );
-    await context.route('**/assets/app-config.js', (route) =>
-        route.fulfill({
-            contentType: 'application/javascript',
-            body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(STORAGE_BACKEND_URL)} };`,
-        })
-    );
     const parsed = { header: { raw: '#EXTM3U', attrs: {} }, items: [] };
     await first.route(`${STORAGE_BACKEND_URL}/parse?*`, async (route) => {
         started = true;
@@ -142,8 +129,8 @@ export async function verifyConcurrentSourcePruning(
         expect(await cachedSource(first, instanceId, id)).toMatchObject({
             favorites: ['sibling-favorite'],
         });
+        await second.close();
     } finally {
         release();
-        await context.close();
     }
 }

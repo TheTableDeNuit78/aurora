@@ -1,19 +1,15 @@
-import type { APIRequestContext, Browser } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { titledName } from './accessible-names';
 import { expect } from './fixtures';
-import {
-    newServerPage,
-    STORAGE_BACKEND_URL,
-} from './server-storage-pwa.helpers';
+import { STORAGE_BACKEND_URL } from './server-storage-pwa.helpers';
 import { openSources, sourceRowByTitle } from './sources-pwa.helpers';
 import { m3uChannels } from './m3u-channels.helpers';
 
 /** Browser transport must carry the download's original URL into its result. */
 export async function verifyDelayedBrowserSourceRefresh(
-    browser: Browser,
+    page: Page,
     request: APIRequestContext
 ) {
-    const page = await newServerPage(browser);
     let stage: 'initial' | 'held' | 'new' = 'initial';
     let waiting = false;
     let release!: () => void;
@@ -113,6 +109,5 @@ export async function verifyDelayedBrowserSourceRefresh(
         expect(stored.headers()['etag']).toBe(edited.headers()['etag']);
     } finally {
         release();
-        await page.context().close();
     }
 }

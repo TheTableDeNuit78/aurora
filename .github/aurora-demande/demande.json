@@ -1,0 +1,150 @@
+{
+ "source": "9df24b38101f7bda6585655688bde2e3785e47c0",
+ "lots": [
+  "b4b866c13a..9213d07289"
+ ],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "v1-self-hosted",
+   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "User-Agent : perdu au rafraîchissement",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
+    "de": 607,
+    "a": 695
+   }
+  },
+  {
+   "id": "v1-server-storage",
+   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "la sauvegarde d’un compte déjà là ne rend pas ses favoris",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
+    "de": 1012,
+    "a": 1189
+   }
+  },
+  {
+   "id": "rv1-playlist-editor",
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "en français : « Activer pour cette playlist » déborde",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
+    "de": 754,
+    "a": 786
+   }
+  },
+  {
+   "id": "rv2-settings-unsaved-dialog-layout",
+   "e2e": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "quitter, au téléphone : la rangée du PC, les boutons ne prennent plus toute la largeur",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
+    "de": 212,
+    "a": 231
+   }
+  },
+  {
+   "id": "rp1-13",
+   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "guide : celui de l’en-tête perdu à l’ajout",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/self-hosted.e2e.ts",
+    "de": 539,
+    "a": 607
+   }
+  },
+  {
+   "id": "rp1-44",
+   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "le même ID pour chaque chaîne",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/server-storage.e2e.ts",
+    "de": 934,
+    "a": 945
+   }
+  },
+  {
+   "id": "rp2-28",
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "EPG : une source activée ou ôtée perd le focus",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
+    "de": 528,
+    "a": 593
+   }
+  },
+  {
+   "id": "rp2-29",
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "EPG : « ajoutée à la main » ne se dit plus",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
+    "de": 593,
+    "a": 645
+   }
+  },
+  {
+   "id": "rp2-30",
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "EPG : la liste refermée garde ses 50 lignes",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
+    "de": 645,
+    "a": 696
+   }
+  },
+  {
+   "id": "rp2-31",
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "en français : « Ajouter une ligne » en ajoute deux",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/playlist-editor.e2e.ts",
+    "de": 708,
+    "a": 754
+   }
+  }
+ ]
+}

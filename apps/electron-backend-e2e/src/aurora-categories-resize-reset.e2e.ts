@@ -67,44 +67,7 @@ async function doubleClickHandle(page: Page, panel: Locator): Promise<void> {
 }
 
 test.describe('Aurora categories column: double-click to reset', () => {
-    test('@electron takes the Films column back to 260px and keeps it', async ({
-        dataDir,
-        request,
-    }) => {
-        await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
-        try {
-            const page = app.mainWindow;
-            await page.setViewportSize({ width: 1440, height: 900 });
-            await addXtreamPortal(page);
-            await openWorkspaceSection(page, 'Movies');
-            await waitForXtreamWorkspaceReady(page);
-            const column = page.locator('aside.context-panel--showcase');
-            await expect(column).toBeVisible({ timeout: 30_000 });
-            await expect(
-                column.locator(':scope > .resize-handle')
-            ).toHaveAttribute('title', HINT);
-
-            await dragPanelTo(page, column, 420);
-            await expect.poll(() => renderedWidth(column)).toBe(420);
-            await expect
-                .poll(() => storedWidth(page, 'catalog-categories-width'))
-                .toBe('420');
-
-            await doubleClickHandle(page, column);
-
-            await expect.poll(() => renderedWidth(column)).toBe(260);
-            await expect
-                .poll(() => storedWidth(page, 'catalog-categories-width'))
-                .toBe('260');
-            // The other columns' shared width is not touched.
-            expect(await storedWidth(page, 'sidebar-width')).toBeNull();
-        } finally {
-            await closeElectronApp(app);
-        }
-    });
-
-    test('@electron takes Direct’s column back to 260px, a channel playing', async ({
+    test('@electron takes Direct’s column back to 260px, a channel playing, then the Films one, and keeps it', async ({
         dataDir,
         request,
     }) => {
@@ -155,6 +118,32 @@ test.describe('Aurora categories column: double-click to reset', () => {
                 .toBe('260');
             // IPTVnator's shared width, the other routes', is not touched.
             expect(await storedWidth(page, 'sidebar-width')).toBeNull();
+
+            await test.step('the Films column, on the same key', async () => {
+                await openWorkspaceSection(page, 'Movies');
+                const column = page.locator('aside.context-panel--showcase');
+                await expect(column).toBeVisible({ timeout: 30_000 });
+                await expect(
+                    column.locator(':scope > .resize-handle')
+                ).toHaveAttribute('title', HINT);
+                // Direct left it at its first width.
+                await expect.poll(() => renderedWidth(column)).toBe(260);
+
+                await dragPanelTo(page, column, 420);
+                await expect.poll(() => renderedWidth(column)).toBe(420);
+                await expect
+                    .poll(() => storedWidth(page, 'catalog-categories-width'))
+                    .toBe('420');
+
+                await doubleClickHandle(page, column);
+
+                await expect.poll(() => renderedWidth(column)).toBe(260);
+                await expect
+                    .poll(() => storedWidth(page, 'catalog-categories-width'))
+                    .toBe('260');
+                // The other columns' shared width is not touched.
+                expect(await storedWidth(page, 'sidebar-width')).toBeNull();
+            });
         } finally {
             await closeElectronApp(app);
         }

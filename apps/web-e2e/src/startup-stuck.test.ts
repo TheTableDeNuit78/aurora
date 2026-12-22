@@ -107,7 +107,7 @@ function faussePage({
 /** Les annotations et les lignes qu'une fin d'essai laisse. */
 async function finir(
     page: Page,
-    scripts: () => string[],
+    scripts: (depuisMs?: number) => string[],
     status = 'timedOut'
 ): Promise<{ annotations: unknown[]; lignes: unknown[] }> {
     const infos = {
@@ -129,6 +129,11 @@ async function finir(
     } finally {
         avertir.mock.restore();
     }
+}
+
+/** Un script en route depuis 1 s, filtré par son âge comme le vrai suivi. */
+function unScriptRecent(depuisMs = 0): string[] {
+    return depuisMs <= 1_000 ? [`${ECRAN} (1.0 s)`] : [];
 }
 
 /** Ce que dit une page bloquée, sa base répondant comme donné. */
@@ -198,12 +203,35 @@ test('une page qui ne répond plus à rien : l’essai finit, et le dit', async 
     ]);
 });
 
-test('un essai vert, ou tombé l’app démarrée : rien', async () => {
+test('un essai vert, ou tombé l’app démarrée sans script en retard : rien', async () => {
     const rien = { annotations: [], lignes: [] };
-    const scripts = () => [`${ECRAN} (1.0 s)`];
-    assert.deepEqual(await finir(faussePage().page, scripts, 'passed'), rien);
     assert.deepEqual(
-        await finir(faussePage({ demarree: true }).page, scripts),
+        await finir(faussePage().page, unScriptRecent, 'passed'),
         rien
     );
+    assert.deepEqual(
+        await finir(faussePage({ demarree: true }).page, unScriptRecent),
+        rien
+    );
+});
+
+test('R33 — l’app démarrée, seul le script en retard de plus de 10 s se dit', async (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+    const { page, requete, jouer } = faussePage({ demarree: true });
+    const scripts = suivreLesScripts(page);
+    jouer('request', requete(ECRAN));
+    t.mock.timers.tick(25_000);
+    jouer('request', requete(AUTRE));
+    t.mock.timers.tick(1_000);
+    assert.deepEqual(scripts(10_000), [`${ECRAN} (26.0 s)`]);
+    const description = `l'app démarrée, scripts sans réponse depuis plus de 10 s : ${ECRAN} (26.0 s)`;
+    assert.deepEqual(await finir(page, scripts), {
+        annotations: [{ type: 'code-sans-reponse', description }],
+        lignes: [`CODE SANS RÉPONSE : ${description}`],
+    });
+    // Un essai vert : rien, même en retard.
+    assert.deepEqual(await finir(page, scripts, 'passed'), {
+        annotations: [],
+        lignes: [],
+    });
 });

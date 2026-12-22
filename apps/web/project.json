@@ -170,6 +170,16 @@
                 "command": "pnpm nx run web:build:pwa --outputPath=dist/apps/hosted-pwa --excludeTaskDependencies --skip-nx-cache"
             }
         },
+        "hosted-from-build": {
+            "executor": "nx:run-commands",
+            "dependsOn": ["build"],
+            "cache": false,
+            "outputs": ["{workspaceRoot}/dist/apps/hosted-pwa"],
+            "options": {
+                "command": "node tools/packaging/hosted-pwa-from-web.mjs",
+                "cwd": "{workspaceRoot}"
+            }
+        },
         "build-e2e": {
             "executor": "nx:run-commands",
             "dependsOn": ["^build"],
