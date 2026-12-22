@@ -94,6 +94,7 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
             query.matchIdentity && matches?.read(query.matchIdentity);
         if (choice?.mode === 'provider') return null;
         if (choice?.mode !== 'manual') return super.enrichTv(query);
+        query.onShowMatched?.(choice.tmdbId);
         return this.getDetailsForMatch('tv', choice.tmdbId).catch(
             () => null
         ) as Promise<TmdbTvDetails | null>;
@@ -108,6 +109,13 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
         seasonNumber: number
     ): Promise<TmdbSeasonDetails | null> {
         return (await this.getSeasonClient()).getSeason(tmdbId, seasonNumber);
+    }
+
+    /** 5-FICHES-F4: a season asked beside its show; `getSeason` takes it. */
+    askSeasonAhead(tmdbId: number, seasonNumber: number): void {
+        void this.getSeasonClient()
+            .then((seasons) => seasons.askAhead(tmdbId, seasonNumber))
+            .catch(() => undefined);
     }
 
     private async getSeasonClient() {
