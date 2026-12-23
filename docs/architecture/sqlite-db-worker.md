@@ -103,6 +103,15 @@ Worker operations use the shared table contract in
 `libs/shared/database/src/lib/schema.ts`, imported by worker code through
 `@iptvnator/shared/database/schema`.
 
+The main process sets that schema up as it opens the base (`initDatabase`), and
+only when the base does not say it is whole: `schema-whole.ts` keeps a hash of
+what the base holds, of the schema's generation and of SQLite's version in
+`application_id`. A step of the setup that fails and lets the app run on calls
+`noteSchemaStepFailed()`, so the next start tries again. Work on the rows that
+every start needs goes beside the setup (`tidyHeardFrench`), never inside it; a
+data migration to run once leaves its mark in `app_state`, which raises
+`SCHEMA_GENERATION` and so runs the setup.
+
 ## Worker Architecture
 
 ### Request flow
