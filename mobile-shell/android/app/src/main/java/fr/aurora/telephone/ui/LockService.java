@@ -65,7 +65,7 @@ public final class LockService extends AccessibilityService {
     private boolean listen(int sources) {
         AccessibilityServiceInfo info = getServiceInfo();
         if (info == null) return false;
-        info.setMotionEventSources(sources);
+        info.setMotionEventSources(0);
         setServiceInfo(info);
         return true;
     }
@@ -76,7 +76,7 @@ public final class LockService extends AccessibilityService {
         // The first finger left without an answer counts: tapping on does not put the end off.
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !awaited) {
             awaited = true;
-            handler.removeCallbacks(stuck);
+            handler.postDelayed(stuck, ANSWER_MS);
         }
         TouchHold.tell(app, TouchHold.TOUCH, event, null);
     }
@@ -99,7 +99,7 @@ public final class LockService extends AccessibilityService {
         Messenger left = app;
         app = null;
         answered();
-        if (left != null) answered();
+        if (left != null) TouchHold.tell(left, TouchHold.OFF, null, null);
     }
 
     @Override

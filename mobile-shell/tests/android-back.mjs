@@ -343,6 +343,7 @@ try {
         'The phone must ask again.'
     );
     assert.ok(!button('later')(shown), 'Our own window must come once only.');
+    if (button('later')(shown)) await answer('later');
     assert.ok(asks(), "The name of Android's window must be the right one.");
     await answer('ok');
     await until(
@@ -367,6 +368,7 @@ try {
 
     // The film can end under the question: « OK » said then holds nothing.
     await lock(true);
+    if (button('later')(await until(asked, (nodes) => button('ok')(nodes) || button('later')(nodes), 'The phone must ask.'))) await answer('later');
     await question('ok');
     await lock(false);
     await answer('ok');
@@ -491,6 +493,7 @@ try {
     assert.ok(!(await pullsDown()), 'Locked, no notifications.');
     assert.ok(!(await leaves()), 'Locked, no finger may go home.');
     assert.equal(await backs(), count + 1, 'Locked, the edge is not Back.');
+    if (reds.length) throw new Error(`${reds.length} ROUGES : ${reds.join(' | ')}`);
     console.log('PASS our service: nothing asked, and no finger leaves');
 
     /**
@@ -580,7 +583,7 @@ try {
     adb('shell', 'settings', 'delete', 'secure', SERVICES);
     await until(asks, Boolean, 'Switched off, Android must ask instead.');
     await lock(false);
-    if (asks()) await answer('cancel');
+    await answer('cancel');
     console.log('PASS our service switched off, the lock is the one before');
 
     // The app dead, its service still there: nobody is left to open the lock.
