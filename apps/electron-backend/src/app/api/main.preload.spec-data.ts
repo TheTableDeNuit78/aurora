@@ -224,12 +224,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
-        method: 'dbGetCatalogRevision',
-        args: [],
-        channel: 'DB_GET_CATALOG_REVISION',
-        forwardedArgs: [],
-    },
-    {
         method: 'dbTitlesToldApartByCountry',
         args: [playlistId],
         channel: 'DB_TITLES_TOLD_APART_BY_COUNTRY',

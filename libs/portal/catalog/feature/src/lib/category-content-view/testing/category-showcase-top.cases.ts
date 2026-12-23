@@ -1,6 +1,5 @@
 import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { convertToParamMap, ParamMap } from '@angular/router';
 import { ReplaySubject } from 'rxjs';
 import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
@@ -145,18 +144,5 @@ export function registerShowcaseTopCases({
             handBack();
             globalThis.ResizeObserver = original;
         }
-    });
-
-    // 5-FICHE-QUITTEE-LISTE-REVIENT-F3, and by touch (3.28): the grid says
-    // where it can (`grid-near-rows.ts`), the page asks for it everywhere.
-    it('keeps only the rows near the screen', async () => {
-        await render();
-        const grid = getFixture().debugElement.query(By.css('app-grid-list'))
-            .componentInstance as {
-            auroraCards(): boolean;
-            nearRows(): boolean;
-        };
-        expect(grid.auroraCards()).toBe(true);
-        expect(grid.nearRows()).toBe(true);
     });
 }

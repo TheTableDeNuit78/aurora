@@ -49,8 +49,8 @@ final class Trial implements AnalyticsListener {
 
     @Override
     public void onTracksChanged(EventTime eventTime, Tracks tracks) {
-        unreadPicture = unread(tracks, C.TRACK_TYPE_VIDEO);
-        unreadSound = unread(tracks, C.TRACK_TYPE_AUDIO);
+        unreadPicture = PhoneDecoders.unread(tracks, C.TRACK_TYPE_VIDEO);
+        unreadSound = PhoneDecoders.unread(tracks, C.TRACK_TYPE_AUDIO);
     }
 
     @Override
@@ -99,17 +99,6 @@ final class Trial implements AnalyticsListener {
     @Override
     public void onPlayerErrorChanged(EventTime eventTime, PlaybackException playerError) {
         error = playerError;
-    }
-
-    private static Format unread(Tracks tracks, @C.TrackType int type) {
-        Format unread = null;
-        for (Tracks.Group group : tracks.getGroups()) {
-            if (group.getType() != type) continue;
-            Format format = group.getTrackFormat(0);
-            if (group.isSupported(/* allowExceedsCapabilities= */ true) && !PhoneDecoders.refuses(format)) return null;
-            if (unread == null) unread = format;
-        }
-        return unread;
     }
 
     /** One sentence: it plays, it waits, or why it does not. */

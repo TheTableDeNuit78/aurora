@@ -383,15 +383,6 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
         expect(video.error).toEqual({ code: 4, message: 'No way in' });
         expect([video.readyState, video.networkState]).toEqual([0, 3]);
         expect(mapVideoStatus(video)).toBe('error');
-        // The page's own player may try: not a cut, nor a film already seen.
-        expect(phone.refused()).toBe(true);
-        open(0);
-        expect(phone.refused()).toBe(false);
-        report({ state: 'failed', error: { code: 2, message: 'Cut' } });
-        expect(phone.refused()).toBe(false);
-        await playing();
-        report({ state: 'failed', error: { code: 3, message: 'Broken' } });
-        expect(phone.refused()).toBe(false);
 
         await playing({ at: 10 });
         expect(video.error).toBeNull();
@@ -434,9 +425,6 @@ describe('PhoneVideo: the <video> of a film Android plays (4.19)', () => {
     });
 
     it('the sound’s volume follows the element; remove() gives the plain element back', async () => {
-        // Before any film, there is nobody to tell.
-        video.volume = 0.7;
-        expect(told()).toEqual([]);
         await playing();
         video.volume = 0.4;
         video.muted = true;

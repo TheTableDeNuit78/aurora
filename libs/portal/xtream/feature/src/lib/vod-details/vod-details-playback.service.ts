@@ -8,7 +8,6 @@ import {
     signal,
 } from '@angular/core';
 import {
-    type InlinePlaybackTime,
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
     createInlinePlaybackPositionWriter,
@@ -169,7 +168,6 @@ export class VodDetailsPlaybackService {
             // different (playlist, stream) key.
             position: resume ? this.routePlaybackPosition() : null,
             savedLengthSeconds: this.routePlaybackPosition()?.durationSeconds,
-            savedAudioCodec: this.routePlaybackPosition()?.audioCodec,
         });
         const id = playback?.contentInfo?.contentXtreamId;
         if (playback)
@@ -257,7 +255,10 @@ export class VodDetailsPlaybackService {
      * resume latch. Multi-source reads the same answer before carrying a
      * timecode to another source.
      */
-    handleInlineTimeUpdate(event: InlinePlaybackTime): boolean {
+    handleInlineTimeUpdate(event: {
+        currentTime: number;
+        duration: number;
+    }): boolean {
         return this.positionWriter.handleTimeUpdate(event);
     }
 

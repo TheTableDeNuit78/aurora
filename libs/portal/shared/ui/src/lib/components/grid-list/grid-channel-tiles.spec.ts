@@ -31,26 +31,6 @@ describe('createGridChannelTiles — what Direct’s tiles and rows read', () =>
         expect(tiles.tile(item, 'FR: TF1 (FR)').name).toBe('TF1 (FR)');
     });
 
-    it('reads an account’s names once, however many grids show it (5-DIRECT-F5)', () => {
-        let reads = 0;
-        const watched = account.map(({ title }) => ({
-            get title() {
-                reads += 1;
-                return title;
-            },
-        }));
-        const item = { xtream_id: 1, title: 'FR: TF1 (FR)', num: 1 };
-        const open = (language: string) =>
-            createGridChannelTiles(signal(watched), signal(language)).tile(
-                item,
-                item.title
-            ).name;
-        expect(open('fr')).toBe('TF1 (France)');
-        expect(reads).toBe(3);
-        expect(open('en')).toBe('TF1 (France)');
-        expect(reads).toBe(3);
-    });
-
     it('says the words in the order the tile and the row show them', () => {
         const tiles = createGridChannelTiles(signal(account), signal('fr'));
         const item = { xtream_id: 3, title: 'FR: Gulli (FR)', num: 522 };

@@ -146,23 +146,6 @@ describe('buildAudioRelayArgs', () => {
         expect(after(jumped, '-ss')).toBe('1234.5');
     });
 
-    it('C658 B: from the keyframe before a second, its sound kept, its picture named to say which', () => {
-        const near = (start: number) =>
-            buildAudioRelayArgs({ url: URL }, start, false, [], false, true);
-        const args = near(60);
-        // The margin: without it, a keyframe's own second lands on the one before.
-        expect(after(args, '-noaccurate_seek')).toBe('-ss');
-        expect(after(args, '-ss')).toBe('60.131');
-        expect(args.indexOf('-ss')).toBeLessThan(args.indexOf('-i'));
-        expect(after(args, '-metadata:s:v:0')).toBe(
-            'handler_name=aurora-start:----------'
-        );
-        expect(near(0)).toEqual(buildAudioRelayArgs({ url: URL }, 0));
-        expect(buildAudioRelayArgs({ url: URL }, 60)).not.toContain(
-            '-noaccurate_seek'
-        );
-    });
-
     it('sends the playlist User-Agent, Referer and Origin, one header per line', () => {
         const args = buildAudioRelayArgs(
             {

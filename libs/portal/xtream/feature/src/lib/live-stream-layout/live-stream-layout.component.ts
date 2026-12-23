@@ -60,7 +60,7 @@ import {
     LiveEpgPanelState,
     persistLiveEpgPanelState,
     persistPortalChannelSortMode,
-    injectListSearchTerm,
+    queryParamSignal,
     restoreLiveEpgPanelState,
     restorePortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
@@ -322,11 +322,9 @@ export class LiveStreamLayoutComponent
             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
         );
     }
-    /**
-     * The word typed over the list: read in the address, it held back for
-     * 0.3 s a word erased or replaced (5-DIRECT-MOT-EFFACE-ATTEND-F3).
-     */
-    readonly workspaceSearchTerm = injectListSearchTerm(this.route);
+    readonly workspaceSearchTerm = queryParamSignal(this.route, 'q', (value) =>
+        (value ?? '').trim()
+    );
     // A search from the live root no longer opens the list on the left: the
     // tiles are filtered where they are, as the old Direct did (C70 A). A
     // category keeps the page too, its tiles filtered (C63 A, Hugo 18 Nov
@@ -1306,10 +1304,7 @@ export class LiveStreamLayoutComponent
             !playback?.streamUrl ||
             !item ||
             !account ||
-            this.panelCatchupProgram() ||
-            // The PC locked or asleep, its window hidden: another version
-            // would speak by itself (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8).
-            this.inlinePlayer()?.pausedByAurora()
+            this.panelCatchupProgram()
         ) {
             // Nothing takes over: the spinner kept since « Compte plein »
             // goes (3R-CASE-ROND-SONDE).

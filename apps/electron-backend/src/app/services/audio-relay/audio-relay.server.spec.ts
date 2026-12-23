@@ -174,9 +174,7 @@ describe('AudioRelayServer', () => {
             const { server, processes } = setup({ endsWhenCut });
             current = server;
             const opened = await server.open({ url }, 1);
-            // `near`: exact all the same, nothing here moves a stream's 0 to
-            // its keyframe (`keepConverted`, the PC's player alone).
-            const pending = openStream(`${opened?.url}?start=12.5&near=1`);
+            const pending = openStream(`${opened?.url}?start=12.5`);
             await waitFor(() => processes.length === 1);
             expect(processes[0].args).toEqual(
                 buildAudioRelayArgs({ url }, 12.5, false, [], !reconnects)
@@ -475,7 +473,6 @@ describe('AudioRelayServer.inspect', () => {
         expect(details.audioTracks).toEqual([
             { index: 0, language: 'fre', title: '' },
         ]);
-        expect(details.audioCodecs).toEqual(['eac3']);
 
         const live = server.inspectDetails(SOURCE);
         await waitFor(() => processes.length === 2);
@@ -493,7 +490,6 @@ describe('AudioRelayServer.inspect', () => {
             bitRateKbps: null,
             video: 'h264',
             audioTracks: [{ index: 0, language: 'fra', title: '' }],
-            audioCodecs: ['aac'],
         });
     });
 
@@ -1290,7 +1286,6 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
             bitRateKbps: null,
             video: 'h264',
             audioTracks: [{ index: 0, language: '', title: '' }],
-            audioCodecs: ['ac3'],
         });
     });
 
@@ -1309,7 +1304,6 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
             video: 'h264',
             subtitles: [FRE, SDH, PGS],
             audioTracks: [{ index: 0, language: '', title: '' }],
-            audioCodecs: ['ac3'],
         });
 
         const refused = relay.inspectDetails(SOURCE);
@@ -1322,7 +1316,6 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
         expect(unread).not.toHaveProperty('subtitles');
         // C416 A: nothing read, nothing to name — the phone asks again.
         expect(unread).not.toHaveProperty('audioTracks');
-        expect(unread).not.toHaveProperty('audioCodecs');
 
         // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: a TV film, its pictures
         // not shown — told by the listing, then to the player.

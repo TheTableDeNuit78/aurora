@@ -8,7 +8,6 @@ import {
     type PhoneVideoSession,
     type PhoneVideoTracks,
 } from './phone-video.model';
-import { PhoneVideoWindow } from './phone-video-window';
 
 /**
  * The HTML5 player's engine in the phone app: Android's own player (4.19),
@@ -18,20 +17,14 @@ import { PhoneVideoWindow } from './phone-video-window';
 export class HtmlVideoPhone implements PhoneVideoSession {
     private film: PhoneVideo | null = null;
     private readonly listeners = new Set<() => void>();
-    private readonly view: PhoneVideoWindow;
 
     constructor(
         private readonly config: Pick<HtmlVideoMpegTsConfig, 'video' | 'play'>
-    ) {
-        this.view = new PhoneVideoWindow(config.video);
-    }
+    ) {}
 
-    /**
-     * The app says it has one, and the page can be seen through here; nothing
-     * says so in a browser.
-     */
+    /** The app says it has one; nothing says so in a browser. */
     isThere(): boolean {
-        return phoneApp()?.player === true && this.view.canOpen();
+        return phoneApp()?.player === true;
     }
 
     /** `beforeLoad` runs before anything is asked of Android. */
@@ -60,17 +53,6 @@ export class HtmlVideoPhone implements PhoneVideoSession {
         const film = this.film;
         this.film = null;
         film?.remove();
-        this.view.close();
-    }
-
-    /** A film is open here, failed or not. */
-    plays(): boolean {
-        return this.film !== null;
-    }
-
-    /** Android could not open it: the page's own player may. */
-    refused(): boolean {
-        return this.film?.refused() ?? false;
     }
 
     tracks(): PhoneVideoTracks {
@@ -90,10 +72,6 @@ export class HtmlVideoPhone implements PhoneVideoSession {
         const { order, args } = (
             event as CustomEvent<{ order: string; args: unknown[] }>
         ).detail;
-        if (order === 'smallWindow') this.view.setAlone(args[0] === true);
-        if (order !== 'engine') return;
-        this.film?.hear(args[0] as PhoneVideoReport);
-        // Until then the box keeps its black; a film without picture, all along.
-        if (this.config.video().videoWidth > 0) this.view.open();
+        if (order === 'engine') this.film?.hear(args[0] as PhoneVideoReport);
     };
 }

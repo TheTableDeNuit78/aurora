@@ -11,6 +11,6 @@
         "commit": "R5-mesure",
         "mesure_du": "30 nov. 2026, 5 mesures au calme de 7 tours (f5, 16:16-16:22, notes/fenetre-5-travail/r5-e2e/refresh/plafond-refresh.cjs) : médianes du rapport de 14,16 à 14,90 (la mise à jour de 644,1 à 659,0 ms) → 14,897 + 0,735 = 15,632, arrondi à 15,7. Avant R5 (--avant : vidé, puis réimporté ; 4 de ces mesures), médianes du rapport de 86,24 à 91,55 (3931 à 4011 ms) : tombé.",
         "avant_mesure": 86.23,
-        "raison": "30 nov. 2026, 16:22 : premier plafond (R5-mesure, la fenêtre 5). 23 déc. 2026, 12:43 : relu pour serrer les plafonds (Hugo, 12:10 : un temps de 600 ms a un plafond de 700, soit un sixième de plus), GARDÉ. Depuis la dernière correction de ce code (f350333c6c, 21 déc.), sept mesures ont pour médianes 11,82, 12,05, 13,27, 13,52, 13,53, 13,71 et 14,31 : celle du milieu, 13,52, plus un sixième fait 15,8. Un plafond de 14,06 (12,05 plus un sixième) serait tombé à tort sur 14,31."
+        "raison": "30 nov. 2026, 16:22 : premier plafond (R5-mesure, la fenêtre 5)."
     }
 }

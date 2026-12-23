@@ -50,7 +50,6 @@ import {
     dashboardPosterUrl,
     dashboardWideCardImages,
 } from './dashboard-image-quality';
-import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
 import {
     injectDashboardCategoryNames,
@@ -428,8 +427,6 @@ export class WorkspaceDashboardRailsComponent {
     );
 
     constructor() {
-        // 5-FILMS-F3: the lists of the next click, read while the page rests.
-        injectCatalogReadAhead(this.ready);
         // Re-entering the dashboard should pick up any DB-backed recent/favorite
         // changes made while viewing details, including newly backfilled
         // backdrops that do not change recency ordering.

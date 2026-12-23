@@ -193,10 +193,9 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                     referrer: 'https://portal.example/player',
                     origin: 'https://portal.example',
                 });
-                service.routePlaybackPosition.set({
-                    ...positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120),
-                    audioCodec: 'ac3',
-                });
+                service.routePlaybackPosition.set(
+                    positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120)
+                );
 
                 await service[action](movie);
 
@@ -206,8 +205,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                         referer: 'https://portal.example/player',
                         origin: 'https://portal.example',
                         knownDurationSeconds: 7744,
-                        // 5-FILM-SON-RETENU: the provider names no sound.
-                        audioCodec: 'ac3',
                         ...(action === 'resumeVod' ? { startTime: 120 } : {}),
                         contentInfo: {
                             playlistId: ROUTE_PLAYLIST,

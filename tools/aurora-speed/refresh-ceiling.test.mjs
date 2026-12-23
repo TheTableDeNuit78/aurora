@@ -2,13 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { judgeBackgroundClicks, WORKS } from './background-click-ceiling.mjs';
-import {
-    judgeClickDuringRefresh,
-    judgeRefresh,
-    median,
-    roundRatios,
-} from './refresh-ceiling.mjs';
+import { judgeRefresh, median, roundRatios } from './refresh-ceiling.mjs';
 
 const CEILINGS = { rapport: { max: 3 }, temoin: { maxMs: 400 } };
 const SHIPPED = JSON.parse(
@@ -38,14 +32,8 @@ test('an update at its ceiling passes, one over it falls, and the line says so i
     );
     assert.equal(passes.verdict, 'passe');
     assert.equal(passes.code, 0);
-    assert.match(
-        passes.ligne,
-        /^passe : rapport mise à jour en place\/témoin 3,00 pour un plafond de 3 /
-    );
-    assert.match(
-        passes.ligne,
-        /\(mise à jour 900 ms, témoin 300,0 ms pour 400 ms\)$/
-    );
+    assert.match(passes.ligne, /^passe : rapport mise à jour en place\/témoin 3,00 pour un plafond de 3 /);
+    assert.match(passes.ligne, /\(mise à jour 900 ms, témoin 300,0 ms pour 400 ms\)$/);
     const falls = judgeRefresh(
         { enPlace: same(960), temoin: same(300) },
         CEILINGS
@@ -78,115 +66,16 @@ test('rounds that do not pair, or a ceiling without its numbers, are refused', (
         /do not pair/
     );
     assert.throws(
-        () =>
-            judgeRefresh(
-                { enPlace: same(900), temoin: same(300) },
-                { temoin: { maxMs: 400 } }
-            ),
+        () => judgeRefresh({ enPlace: same(900), temoin: same(300) }, { temoin: { maxMs: 400 } }),
         /rapport without max/
     );
 });
 
 test('the shipped ceilings: a ratio and a witness ceiling, each with the measures it was set on', () => {
     assert.ok(Number.isFinite(SHIPPED.rapport.max) && SHIPPED.rapport.max > 0);
-    assert.ok(
-        Number.isFinite(SHIPPED.temoin.maxMs) && SHIPPED.temoin.maxMs > 0
-    );
+    assert.ok(Number.isFinite(SHIPPED.temoin.maxMs) && SHIPPED.temoin.maxMs > 0);
     assert.match(SHIPPED.rapport.mesure_du, /\d+ nov\. 2026/);
     assert.match(SHIPPED.temoin.mesure_du, /\d+ nov\. 2026/);
     // The old path stays far over the ceiling: the lock tells a return to the re-import from noise.
     assert.ok(SHIPPED.rapport.avant_mesure > 2 * SHIPPED.rapport.max);
-});
-
-// 5-ACTUALISER-CATALOGUE-A-PART-F3 (window 3, 23 Dec 2026).
-test('a click made during the update is judged in ms on the slowest of each round, its witness the same clicks alone', () => {
-    const ceilings = { clic: { maxMs: 40 }, temoin: { maxMs: 30 } };
-    const passes = judgeClickDuringRefresh(
-        { during: [20, 40, 900], alone: same(12) },
-        ceilings
-    );
-    assert.deepEqual([passes.verdict, passes.code], ['passe', 0]);
-    assert.equal(
-        passes.ligne,
-        'passe : le clic le plus lent pendant « Actualiser » 40,0 ms pour un plafond de 40 ms (sans mise à jour 12,0 ms pour 30 ms)'
-    );
-    // The way before: the click waited for the whole comparison.
-    const falls = judgeClickDuringRefresh(
-        { during: same(665), alone: same(12) },
-        ceilings
-    );
-    assert.deepEqual([falls.verdict, falls.code], ['tombé', 1]);
-    for (const alone of [same(31), []])
-        assert.equal(
-            judgeClickDuringRefresh({ during: same(20), alone }, ceilings).code,
-            3
-        );
-    assert.equal(
-        judgeClickDuringRefresh({ during: [], alone: same(12) }, ceilings).code,
-        1
-    );
-});
-
-// 5-PLAFONDS-TRAVAUX-DE-FOND-F3 (window 3, 23 Dec 2026).
-const BACKGROUND = {
-    temoin: { maxMs: 25 },
-    choix: { maxMs: 30 },
-    pistes: { maxMs: 25 },
-    relecture: { maxMs: 35 },
-    lot: { maxMs: 22 },
-};
-const HOLDS = {
-    alone: same(4),
-    choix: [10, 30, 900],
-    pistes: same(5),
-    relecture: same(15),
-    lot: same(2),
-};
-
-test('a click during the background work: each work judged on the median of its rounds, the line names all four', () => {
-    const judged = judgeBackgroundClicks(HOLDS, BACKGROUND);
-    assert.deepEqual([judged.verdict, judged.code], ['passe', 0]);
-    assert.deepEqual(judged.medianes, {
-        temoin: 4,
-        choix: 30,
-        pistes: 5,
-        relecture: 15,
-        lot: 2,
-    });
-    assert.equal(
-        judged.ligne,
-        'passe : un clic pendant le choix des titres à écouter 30,0 ms pour 30 ms ; ' +
-            'un clic pendant le choix des fichiers à lire 5,0 ms pour 25 ms ; ' +
-            'un clic pendant la relecture des titres écoutés 15,0 ms pour 35 ms ; ' +
-            'un lot de 25 titres écoutés 2,0 ms pour 22 ms (sans travail de fond 4,0 ms pour 25 ms)'
-    );
-});
-
-test('one background work over its ceiling, or never timed, falls, and the line begins with it', () => {
-    for (const key of Object.keys(WORKS)) {
-        const slow = judgeBackgroundClicks(
-            { ...HOLDS, [key]: same(932) },
-            BACKGROUND
-        );
-        assert.deepEqual([slow.verdict, slow.code], ['tombé', 1], key);
-        assert.ok(slow.ligne.startsWith(`tombé : ${WORKS[key]} 932,0 ms`));
-        const none = judgeBackgroundClicks({ ...HOLDS, [key]: [] }, BACKGROUND);
-        assert.equal(none.code, 1, key);
-        assert.ok(none.ligne.startsWith(`tombé : ${WORKS[key]} rien mesuré`));
-    }
-});
-
-test('the background work: a loaded machine says so whatever the works, and a missing ceiling is refused', () => {
-    for (const alone of [same(26), []]) {
-        const loaded = judgeBackgroundClicks(
-            { ...HOLDS, alone, choix: same(932) },
-            BACKGROUND
-        );
-        assert.deepEqual([loaded.verdict, loaded.code], ['machine chargée', 3]);
-    }
-    for (const key of Object.keys(BACKGROUND))
-        assert.throws(
-            () => judgeBackgroundClicks(HOLDS, { ...BACKGROUND, [key]: {} }),
-            new RegExp(`${key} without maxMs`)
-        );
 });

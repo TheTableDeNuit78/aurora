@@ -412,22 +412,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
-
-            // App mobile, 3.57 (Hugo, 23 déc. 2026 à 13:46 : « si on peut
-            // avoir un bouton bande annonce oui ») : sur chaque fiche, même
-            // quand le film n'en a pas (YouTube la cherche) ; un rond de plus,
-            // sur la ligne de « Favoris ».
-            await waitForSheetHeadSettled(page);
-            await pictureForCase(page, 'mobile-357-film');
-            const annonce = boutons.locator('[data-testid="vod-trailer"]');
-            await expect(annonce).toBeVisible();
-            await expect(annonce).toHaveText(/^\s*Bande-annonce\s*$/);
-            const favori = boutons.locator(
-                '[data-testid="vod-favorite-toggle"]'
-            );
-            expect(Math.round((await boite(annonce)).y)).toBe(
-                Math.round((await boite(favori)).y)
-            );
         });
 
         // App mobile, 3.41 (Hugo, 23 déc. 2026 à 02:54 : « Quand je clique sur
@@ -662,12 +646,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             expect(
                 Math.abs((await boite(champ)).width - rangee.width)
             ).toBeLessThan(2);
-            // 3.57 : « Bande-annonce » ici aussi, comme sur la fiche d'un film.
-            await waitForSheetHeadSettled(page);
-            await pictureForCase(page, 'mobile-357-serie');
-            await expect(
-                boutons.locator('[data-testid="series-trailer"]')
-            ).toHaveText(/^\s*Bande-annonce\s*$/);
         });
 
         await test.step('ses épisodes en liste, chacun comme la maquette', async () => {

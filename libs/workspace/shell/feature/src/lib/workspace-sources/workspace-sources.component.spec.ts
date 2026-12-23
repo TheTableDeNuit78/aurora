@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { SourceActivityService } from '@iptvnator/services';
 import { MatDialog } from '@angular/material/dialog';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
@@ -14,7 +16,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
@@ -25,12 +28,16 @@ import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
 import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
 import {
     DatabaseService,
+    DataService,
     RuntimeCapabilitiesService,
     SortBy,
     SortOrder,
     SortService,
 } from '@iptvnator/services';
-import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    CONNECTIVITY_GUARD_RESET,
+    PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
@@ -39,7 +46,6 @@ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import { By } from '@angular/platform-browser';
 import { PlaylistInfoComponent } from '@iptvnator/playlist/shared/ui';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
 import { AccountFactsService } from './account-facts.service';
 import { WorkspaceSourcesComponent } from './workspace-sources.component';
 import { provideHttpClient } from '@angular/common/http';
@@ -100,9 +106,6 @@ class MockServerHealthComponent {
     readonly openId = input<string | null>(null);
 }
 
-/** What the shell's field holds, letter by letter. */
-const typed = signal('');
-
 /** Sources whose delete waits for its « Annuler ». */
 const pendingIds = signal<ReadonlySet<string>>(new Set());
 
@@ -153,7 +156,6 @@ describe('WorkspaceSourcesComponent', () => {
         activePlaylistId = signal<string | null>(null);
         allPlaylistsLoaded = signal(true);
         deleting.set(new Map());
-        typed.set('');
         await TestBed.configureTestingModule({
             imports: [WorkspaceSourcesComponent, NoopAnimationsModule],
             providers: [
@@ -202,7 +204,12 @@ describe('WorkspaceSourcesComponent', () => {
                             movie: 7,
                             series: 2,
                         }),
+                        prepareKeptLists: jest.fn(),
                     },
+                },
+                {
+                    provide: DataService,
+                    useValue: { sendIpcEvent: jest.fn() },
                 },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -245,10 +252,6 @@ describe('WorkspaceSourcesComponent', () => {
                     useValue: {
                         queryParamMap: of(convertToParamMap({})),
                     },
-                },
-                {
-                    provide: CATALOG_LIST_SEARCH,
-                    useValue: { query: typed, input: jest.fn() },
                 },
                 {
                     provide: SortService,
@@ -331,25 +334,6 @@ describe('WorkspaceSourcesComponent', () => {
         const context = open.mock.calls[0][1].data;
         expect(context.protected('busy')).toBe(true);
         expect(context.protected('other')).toBe(false);
-    });
-
-    // The cause held here (5-COMPTES-CHAQUE-LETTRE-F3): the cards read `q`,
-    // which the shell writes 0.3 s after the last letter.
-    it('filters the cards at each letter, before the address has it', () => {
-        useM3uOnly();
-        fixture.detectChanges();
-        const cards = fixture.debugElement.query(
-            By.directive(MockRecentPlaylistsComponent)
-        ).componentInstance as MockRecentPlaylistsComponent;
-        expect(cards.searchQueryInput()).toBe('');
-
-        typed.set('list 2');
-        fixture.detectChanges();
-        expect(cards.searchQueryInput()).toBe('list 2');
-
-        typed.set('');
-        fixture.detectChanges();
-        expect(cards.searchQueryInput()).toBe('');
     });
 
     // C577 B (Hugo, 19 Dec 2026 at 01:13: « Écran de source, faut le
@@ -1133,6 +1117,182 @@ describe('WorkspaceSourcesComponent', () => {
                 } finally {
                     delete phone.AuroraPhone;
                 }
+            });
+
+            describe('« Préparer » in the phone app (4.15)', () => {
+                const phone = globalThis as { AuroraPhone?: unknown };
+                const ACCOUNT = PLAYLISTS[1];
+                let prepareKeptLists: jest.Mock;
+                let snackBarOpen: jest.SpyInstance;
+                let navigate: jest.SpyInstance;
+                let view: Subject<void>;
+
+                /** « Comptes » opened, with or without the PC's server. */
+                async function openPage(withPc = false): Promise<void> {
+                    if (!withPc) {
+                        localStorage.removeItem(CONNECTION_KEY);
+                        await prepareSourceConnection();
+                    }
+                    activePlaylistId.set(ACCOUNT._id);
+                    fixture.detectChanges();
+                    if (withPc)
+                        (await nextRequest(countsUrl(ACCOUNT._id))).flush({
+                            live: 2,
+                            movie: 5,
+                            series: 1,
+                        });
+                    await answered();
+                }
+                /** The last words of each message, without their keys' path. */
+                const said = () =>
+                    snackBarOpen.mock.calls.map(([text]) =>
+                        String(text).split('.').pop()
+                    );
+
+                beforeEach(() => {
+                    phone.AuroraPhone = { tell: jest.fn() };
+                    prepareKeptLists = TestBed.inject(PwaXtreamDataSource)
+                        .prepareKeptLists as unknown as jest.Mock;
+                    view = new Subject<void>();
+                    snackBarOpen = jest
+                        .spyOn(TestBed.inject(MatSnackBar), 'open')
+                        .mockReturnValue({ onAction: () => view } as never);
+                    navigate = jest
+                        .spyOn(TestBed.inject(Router), 'navigate')
+                        .mockResolvedValue(true);
+                });
+
+                afterEach(() => {
+                    delete phone.AuroraPhone;
+                });
+
+                it('asks the provider itself, the button held meanwhile; says what is new, « Voir » opens it; counts again', async () => {
+                    await openPage();
+                    expect(poster()?.canPrepare()).toBe(true);
+                    expect(poster()?.busy()).toBe(false);
+
+                    let came: (lists: unknown) => void = () => undefined;
+                    const reset = TestBed.inject(DataService)
+                        .sendIpcEvent as unknown as jest.Mock;
+                    prepareKeptLists.mockImplementation(() => {
+                        // The provider's guard is forgotten first, as on the PC.
+                        expect(reset.mock.calls).toEqual([
+                            [
+                                CONNECTIVITY_GUARD_RESET,
+                                { url: ACCOUNT.serverUrl },
+                            ],
+                        ]);
+                        return new Promise((resolve) => (came = resolve));
+                    });
+                    const count = jest
+                        .spyOn(
+                            TestBed.inject(PwaXtreamDataSource),
+                            'countKeptLists'
+                        )
+                        .mockResolvedValue({ live: 3, movie: 9, series: 2 });
+                    poster()?.prepare.emit(ACCOUNT);
+                    poster()?.prepare.emit(ACCOUNT);
+                    await answered();
+                    expect(poster()?.busy()).toBe(true);
+                    expect(prepareKeptLists.mock.calls).toEqual([
+                        [ACCOUNT._id, ['movie', 'live', 'series']],
+                    ]);
+                    expect(said()).toEqual(['UPDATING']);
+                    expect(
+                        TestBed.inject(PlaylistRefreshActionService).refresh
+                    ).not.toHaveBeenCalled();
+
+                    count.mockClear();
+                    came({ whole: true, movies: 2, series: 1 });
+                    await answered();
+                    await answered();
+                    expect(poster()?.busy()).toBe(false);
+                    expect(count).toHaveBeenCalledTimes(1);
+                    expect(poster()?.catalogue()).toEqual({
+                        movies: 9,
+                        series: 2,
+                        live: 3,
+                    });
+                    expect(said()).toEqual(['UPDATING', 'UPDATED_NEW']);
+                    expect(navigate).not.toHaveBeenCalled();
+                    view.next();
+                    expect(navigate).toHaveBeenLastCalledWith(
+                        ['/workspace', 'xtreams', ACCOUNT._id, 'vod'],
+                        { state: { xtreamCatalogSort: 'date-desc' } }
+                    );
+                    // The word Films reads, which this screen cannot import.
+                    expect(
+                        readFileSync(
+                            join(
+                                __dirname,
+                                '../../../../../../portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts'
+                            ),
+                            'utf8'
+                        )
+                    ).toContain(
+                        "XTREAM_CATALOG_SORT_STATE = 'xtreamCatalogSort'"
+                    );
+                });
+
+                it('says a list not read, nothing new, only series, nothing ticked', async () => {
+                    await openPage();
+                    const press = async (lists: unknown, account = ACCOUNT) => {
+                        snackBarOpen.mockClear();
+                        prepareKeptLists.mockResolvedValue(lists);
+                        poster()?.prepare.emit(account);
+                        await answered();
+                        return said();
+                    };
+                    const lists = { whole: true, movies: 0, series: 0 };
+                    expect(await press(lists)).toEqual(['UPDATING', 'UPDATED']);
+                    for (const missing of [
+                        { ...lists, whole: false, movies: 3 },
+                        null,
+                    ])
+                        expect(await press(missing)).toEqual([
+                            'UPDATING',
+                            'NOT_READ',
+                        ]);
+                    expect(await press({ ...lists, series: 1 })).toEqual([
+                        'UPDATING',
+                        'UPDATED_NEW',
+                    ]);
+                    view.next();
+                    expect(navigate).toHaveBeenLastCalledWith(
+                        ['/workspace', 'xtreams', ACCOUNT._id, 'series'],
+                        expect.anything()
+                    );
+                    prepareKeptLists.mockClear();
+                    expect(
+                        await press(lists, {
+                            ...ACCOUNT,
+                            xtreamContentTypes: [],
+                        })
+                    ).toEqual(['NOTHING_SELECTED']);
+                    expect(prepareKeptLists).not.toHaveBeenCalled();
+                });
+
+                it('is not offered with the PC’s server, nor in a web page, nor for a Stalker portal', async () => {
+                    await openPage(true);
+                    expect(poster()?.canPrepare()).toBe(false);
+
+                    fixture.destroy();
+                    fixture = TestBed.createComponent(
+                        WorkspaceSourcesComponent
+                    );
+                    delete phone.AuroraPhone;
+                    await openPage();
+                    expect(poster()?.canPrepare()).toBe(false);
+
+                    fixture.destroy();
+                    fixture = TestBed.createComponent(
+                        WorkspaceSourcesComponent
+                    );
+                    phone.AuroraPhone = { tell: jest.fn() };
+                    setPlaylists([STALKER]);
+                    await openPage();
+                    expect(poster()?.canPrepare()).toBe(false);
+                });
             });
 
             it('on the PC, counts in its base and never asks the route', async () => {

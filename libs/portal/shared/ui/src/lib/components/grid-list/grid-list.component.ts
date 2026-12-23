@@ -53,7 +53,6 @@ import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
 import { createGridTopTitleKeeper } from './grid-top-title-keeper';
-import { createGridFirstScreen } from './grid-first-screen';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridRows } from './grid-near-rows.controller';
 import { LogoLoadedDirective } from './logo-loaded.directive';
@@ -269,25 +268,13 @@ export class GridListComponent {
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
     /**
-     * Direct's own grid, its scroll container: the first list is drawn in two,
-     * what the window holds, then the rest ({@link createGridFirstScreen}).
-     */
-    readonly firstScreenFirst = input(false);
-    private readonly firstScreen = createGridFirstScreen(this.items, {
-        active: () => this.firstScreenFirst() && !this.isLoading(),
-        size: () => this.settingsStore.coverSize?.(),
-        listRows: () => this.listRows(),
-    });
-    /** Some tiles are still to be drawn: no next page is asked for yet. */
-    readonly filling = this.firstScreen.filling;
-    /**
      * Films and Series, PC and phone: only the rows near the screen stay in
      * the page, each with its own height (`grid-near-rows.ts`).
      */
     readonly nearRows = input(false);
     /** The rows drawn: those, the TV shell's (`grid-window.ts`), or all. */
     protected readonly gridWindow = createGridRows(
-        this.firstScreen.rendered,
+        this.items,
         this.isLoading,
         this.nearRows
     );

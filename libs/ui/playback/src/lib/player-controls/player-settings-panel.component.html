@@ -402,33 +402,31 @@
                             }}
                         </p>
                     }
-                    <!-- Idea 18: for the same lines as the delay, never pictures. -->
-                    @if (!pictureSubtitles()) {
-                        <button
-                            type="button"
-                            class="player-settings__option"
-                            data-test-id="player-controls-subtitle-dialogue-only"
-                            [class.player-settings__option--selected]="
-                                state().subtitleStyle.dialogueOnly
-                            "
-                            [attr.aria-pressed]="
-                                state().subtitleStyle.dialogueOnly === true
-                            "
-                            [matTooltip]="
-                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DIALOGUE_ONLY_HINT'
-                                    | translate
-                            "
-                            (click)="subtitleSettings().toggleDialogueOnly()"
-                        >
-                            <span>{{
-                                'EMBEDDED_MPV.PLAYER.SUBTITLE_DIALOGUE_ONLY'
-                                    | translate
-                            }}</span>
-                            @if (state().subtitleStyle.dialogueOnly) {
-                                <mat-icon svgIcon="check" />
-                            }
-                        </button>
-                    }
+                    <!-- Idea 18: for the same lines as the delay. -->
+                    <button
+                        type="button"
+                        class="player-settings__option"
+                        data-test-id="player-controls-subtitle-dialogue-only"
+                        [class.player-settings__option--selected]="
+                            state().subtitleStyle.dialogueOnly
+                        "
+                        [attr.aria-pressed]="
+                            state().subtitleStyle.dialogueOnly === true
+                        "
+                        [matTooltip]="
+                            'EMBEDDED_MPV.PLAYER.SUBTITLE_DIALOGUE_ONLY_HINT'
+                                | translate
+                        "
+                        (click)="subtitleSettings().toggleDialogueOnly()"
+                    >
+                        <span>{{
+                            'EMBEDDED_MPV.PLAYER.SUBTITLE_DIALOGUE_ONLY'
+                                | translate
+                        }}</span>
+                        @if (state().subtitleStyle.dialogueOnly) {
+                            <mat-icon svgIcon="check" />
+                        }
+                    </button>
                 </div>
             }
 

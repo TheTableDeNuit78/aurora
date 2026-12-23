@@ -188,10 +188,6 @@ export function pairXtreamRows(kept: KeptRow[], values: XtreamContentValue[]) {
  * `acceptShrunk` (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »): Hugo clicked
  * « Appliquer quand même » in the refusal of « Rafraîchir »; the short list
  * applies. Only that guard is lifted: an empty list still changes nothing.
- *
- * `apart` (5-ACTUALISER-CATALOGUE-A-PART-F3): run beside the app's worker, in
- * one of its own. A first import never is: its single transaction would keep
- * a star or a position waiting past SQLite's patience.
  */
 export async function syncXtreamCatalog(
     db: AppDatabase,
@@ -200,7 +196,7 @@ export async function syncXtreamCatalog(
     categories: XtreamCategoryInput[],
     streams: Array<Record<string, unknown>>,
     control?: OperationControl,
-    options: { readonly acceptShrunk?: boolean; readonly apart?: boolean } = {}
+    options: { readonly acceptShrunk?: boolean } = {}
 ): Promise<XtreamCatalogSyncResult> {
     const dbType = type === 'movie' ? 'movies' : type;
     const status = await getAppState(
@@ -246,8 +242,6 @@ export async function syncXtreamCatalog(
         isNeverImportedStatus(status) &&
         (kept.length === 0 || !(await hasCatalogTitles(db, playlistId, type)))
     ) {
-        // Emptied since `canSyncCatalogApart`: the next update imports it.
-        if (options.apart) return emptyResult('not-imported');
         const written = await importXtreamCatalogFirst(
             db,
             playlistId,
@@ -418,10 +412,7 @@ export async function syncXtreamCatalog(
         return patch ? [{ id: row.id, patch }] : [];
     });
     const writePatch = contentPatchWriter(db);
-    for (const chunk of chunkValues(
-        patches,
-        control?.rowsPerTransaction ?? CONTENT_ROWS_PER_TRANSACTION
-    )) {
+    for (const chunk of chunkValues(patches, CONTENT_ROWS_PER_TRANSACTION)) {
         await checkpointOperation(control);
         db.transaction(() => {
             for (const { id, patch } of chunk) writePatch(id, patch);

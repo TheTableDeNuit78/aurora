@@ -162,23 +162,6 @@ turn. That second worker prepares no search and starts no deletion, and what it
 writes that the long-lived worker keeps in memory is read again there
 (`DB_RELOAD_HEARD_FRENCH`).
 
-« Actualiser » and the daily update of an Xtream catalog run in a worker of
-their own too (`DB_SYNC_XTREAM_CATALOG_APART`,
-`services/xtream-catalog-sync-apart.ts`): reading the provider's list, then
-every title kept, and comparing them is one go no click can cut (665 ms for
-106,522 films, 21 Dec 2026). That worker commits 1,000 rows at a time, with a
-pause between two. The long-lived one is told when it begins and when it ends
-(`DB_BEGIN_CATALOG_SYNC_APART`, `DB_END_CATALOG_SYNC_APART`), for it keeps the
-revision the lists read ahead are judged on (`workers/catalog-revision.ts`):
-none in between, a new one at the end, even after a failure. A first import
-stays in the long-lived worker (`DB_SYNC_XTREAM_CATALOG`): its single
-transaction would keep a star or a position from being saved.
-
-Two connections then write at the same time. SQLite makes a transaction that
-begins wait for its turn (`busy_timeout`), but refuses at once one that has read
-and then writes. So every transaction of a database worker begins IMMEDIATE
-(`takeWriteLockFirst`, `workers/database.worker-connection.ts`).
-
 ### Packaged worker bootstrap
 
 Packaged Electron builds do not load worker scripts and native modules from the

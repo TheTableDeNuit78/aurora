@@ -8,27 +8,21 @@
  * film had been read. With `-frag_duration`, a fragment at least every 0.25 s.
  * After a jump between two keyframes, the picture's edit list still skips to
  * the jump: Chromium starts exactly there (`audio-relay-args.ts`).
- *
- * 5-LECTEUR-GESTES-F5: a jump served from what the relay already converted
- * (`audio-relay-kept.ts`) gives the element the same pictures, at the same
- * instants, as an ffmpeg started there.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
-    copyFileSync,
     createReadStream,
     existsSync,
     mkdtempSync,
     rmSync,
     statSync,
 } from 'node:fs';
-import { createServer, get, type Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
 import { buildAudioRelayArgs } from './audio-relay-args';
-import { AudioRelayServer } from './audio-relay.server';
 
 // Read from the package, not through the app's resolveBundledFfmpeg (its own
 // spec tests it): no app code runs while the file loads or in a beforeAll.
@@ -99,8 +93,10 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
     let server: Server;
     let filmUrl = '';
 
-    /** Next to `filmUrl`: an H.264 picture and an AC-3 sound. */
-    function makeFilm(name: string, seconds: number, picture: string[] = []) {
+    beforeAll(async () => {
+        expect(FFMPEG).toBeTruthy();
+        folder = mkdtempSync(join(tmpdir(), 'aurora-relay-'));
+        const film = join(folder, 'film-ac3.mkv');
         const made = spawnSync(
             FFMPEG as string,
             [
@@ -117,12 +113,11 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
                 '-i',
                 'sine=frequency=440:sample_rate=48000',
                 '-t',
-                String(seconds),
+                String(FILM_SECONDS),
                 '-c:v',
                 'libx264',
                 '-preset',
                 'ultrafast',
-                ...picture,
                 '-pix_fmt',
                 'yuv420p',
                 // One keyframe every 4 s, as in a provider's film.
@@ -134,31 +129,21 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
                 '0',
                 '-c:a',
                 'ac3',
-                join(folder, name),
+                film,
             ],
             { windowsHide: true }
         );
         expect(made.status).toBe(0);
-    }
-
-    beforeAll(async () => {
-        expect(FFMPEG).toBeTruthy();
-        folder = mkdtempSync(join(tmpdir(), 'aurora-relay-'));
-        makeFilm('film-ac3.mkv', FILM_SECONDS);
 
         // Over HTTP, as a provider serves it (the relay's `-reconnect`
         // options are the HTTP protocol's), with byte ranges for `-ss`.
         server = createServer((req, res) => {
-            const film = join(folder, basename(req.url ?? ''));
             const size = statSync(film).size;
             const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
             const start = range ? Number(range[1]) : 0;
             const end = range && range[2] ? Number(range[2]) : size - 1;
             res.writeHead(range ? 206 : 200, {
-                // Said of another film, ffmpeg would take it for a Matroska.
-                ...(film.endsWith('.mkv')
-                    ? { 'Content-Type': 'video/x-matroska' }
-                    : {}),
+                'Content-Type': 'video/x-matroska',
                 'Accept-Ranges': 'bytes',
                 'Content-Length': end - start + 1,
                 ...(range
@@ -178,15 +163,11 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
         if (folder) rmSync(folder, { recursive: true, force: true });
     });
 
-    function relay(
-        startSeconds: number,
-        url = filmUrl,
-        convertVideo = false
-    ): Promise<Buffer> {
+    function relay(startSeconds: number): Promise<Buffer> {
         return new Promise((done, fail) => {
             const child = spawn(
                 FFMPEG as string,
-                buildAudioRelayArgs({ url, convertVideo }, startSeconds),
+                buildAudioRelayArgs({ url: filmUrl }, startSeconds),
                 { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
             );
             const chunks: Buffer[] = [];
@@ -233,213 +214,5 @@ describe('the audio relay with the bundled ffmpeg (5-5)', () => {
         expect(
             boxes.filter((box) => box.type === 'moof').length
         ).toBeGreaterThanOrEqual(12);
-    }, 60000);
-
-    /** A track's frames and their instants, as `read` has them decoded. */
-    function decoded(mp4: Buffer, track: string, read: string[] = []) {
-        const { stdout } = spawnSync(
-            FFMPEG as string,
-            [
-                ...['-hide_banner', '-loglevel', 'error', '-copyts'],
-                ...[...read, '-i', 'pipe:0', '-map', track],
-                // Each picture as it is, none added nor dropped.
-                ...(track === '0:v:0' ? ['-fps_mode', 'passthrough'] : []),
-                ...['-f', 'framemd5', '-'],
-            ],
-            { input: mp4, windowsHide: true, maxBuffer: 1 << 28 }
-        );
-        const text = stdout.toString();
-        const [, over, under] = /#tb 0: (\d+)\/(\d+)/.exec(text) ?? [];
-        const tick = (1000 * Number(over)) / Number(under);
-        return text
-            .split('\n')
-            .filter((line) => /^\d+,/.test(line))
-            .map((line) => line.split(/,\s*/))
-            .map(([, , at, , , md5]) => ({
-                ms: Math.round(Number(at) * tick),
-                md5,
-            }));
-    }
-
-    it('a converted picture has a keyframe every 2 s of film: a jump inside it decodes no more than that for nothing', async () => {
-        const mp4 = await relay(0, filmUrl, true);
-        const keyframes = decoded(mp4, '0:v:0', ['-skip_frame', 'nokey']);
-        expect(keyframes.map(({ ms }) => ms)).toEqual([0, 2000, 4000]);
-    }, 60000);
-
-    /** What the element shows: each picture and its instant; the sound's. */
-    function shown(mp4: Buffer) {
-        const sound = decoded(mp4, '0:a:0').map(({ ms }) => ms);
-        return {
-            // Before 0: decoded for what follows, never shown.
-            pictures: decoded(mp4, '0:v:0').filter(({ ms }) => ms >= 0),
-            soundFrom: sound[0],
-            soundTo: sound[sound.length - 1],
-        };
-    }
-
-    it('a jump inside what the relay converted shows what an ffmpeg started there shows, without starting one', async () => {
-        // Pictures decoded in another order than shown, as a provider's.
-        makeFilm('film-b.mkv', 10, ['-bf', '3']);
-        const url = filmUrl.replace('film-ac3', 'film-b');
-        let started = 0;
-        const player = new AudioRelayServer({
-            binary: () => FFMPEG,
-            keepConverted: true,
-            spawnProcess: (binary, args) => {
-                started += 1;
-                return spawn(binary, args, {
-                    windowsHide: true,
-                    stdio: ['ignore', 'pipe', 'pipe'],
-                });
-            },
-        });
-        const opened = await player.open({ url }, 1);
-        const ask = (start: number) =>
-            new Promise<Buffer>((done, fail) => {
-                get(`${opened?.url}?start=${start}`, (response) => {
-                    const chunks: Buffer[] = [];
-                    response.on('data', (chunk: Buffer) => chunks.push(chunk));
-                    response.on('end', () => done(Buffer.concat(chunks)));
-                }).on('error', fail);
-            });
-        try {
-            // The request that starts ffmpeg: its bytes, untouched.
-            expect((await ask(1.3)).equals(await relay(1.3, url))).toBe(true);
-            // Between two keyframes, on the picture before one, on it, just after.
-            for (const start of [2.5, 3.96, 4, 4.04, 6.7]) {
-                const kept = shown(await ask(start));
-                const restarted = shown(await relay(start, url));
-                expect(kept.pictures.length).toBeGreaterThan(50);
-                expect(kept.pictures).toEqual(restarted.pictures);
-                expect(kept.soundFrom).toBe(0);
-                // Encoded from another instant: one AAC frame apart at most.
-                expect(
-                    Math.abs(kept.soundTo - restarted.soundTo)
-                ).toBeLessThanOrEqual(22);
-            }
-            expect(started).toBe(1);
-            // Before its start: the picture is there from the keyframe, the
-            // sound was never converted.
-            await ask(1);
-            expect(started).toBe(2);
-        } finally {
-            player.shutdown();
-        }
-    }, 60000);
-
-    // 5-REPRISE-RELAYEE-IMAGE-CLE-F3 (C658 B): exact, a resume waited for all
-    // that lies between the keyframe and its second.
-    it('asked near a second, starts on the keyframe before it, its sound with it, and says which', async () => {
-        makeFilm('film-b.mkv', 10, ['-bf', '3']);
-        const url = filmUrl.replace('film-ac3', 'film-b');
-        const made = spawnSync(
-            FFMPEG as string,
-            [
-                ...['-y', '-i', join(folder, 'film-b.mkv'), '-map', '0:a'],
-                ...['-c', 'copy', join(folder, 'sound.mka')],
-            ],
-            { windowsHide: true }
-        );
-        expect(made.status).toBe(0);
-        let started = 0;
-        const opened = async (url: string) => {
-            const player = new AudioRelayServer({
-                binary: () => FFMPEG,
-                keepConverted: true,
-                spawnProcess: (binary, args) => {
-                    started += 1;
-                    return spawn(binary, args, {
-                        windowsHide: true,
-                        stdio: ['ignore', 'pipe', 'pipe'],
-                    });
-                },
-            });
-            const film = await player.open({ url }, 1);
-            const ask = (query: string) =>
-                new Promise<Buffer>((done, fail) => {
-                    get(`${film?.url}?start=${query}`, (response) => {
-                        const chunks: Buffer[] = [];
-                        response.on('data', (chunk: Buffer) =>
-                            chunks.push(chunk)
-                        );
-                        response.on('end', () => done(Buffer.concat(chunks)));
-                    }).on('error', fail);
-                });
-            return { player, ask };
-        };
-        const saidBy = (mp4: Buffer) =>
-            /aurora-start:([\d.]{10})/.exec(mp4.toString('latin1'))?.[1];
-        const exact = shown(await relay(4, url));
-        // 4 itself, where the last visit started, never the keyframe before.
-        for (const second of ['6.7', '4']) {
-            const { player, ask } = await opened(url);
-            started = 0;
-            try {
-                const mp4 = await ask(`${second}&near=1`);
-                expect(saidBy(mp4)).toBe('000004.000');
-                const near = shown(mp4);
-                expect(near.pictures).toEqual(exact.pictures);
-                // Kept from the keyframe: thrown away up to 6.7, it began at 2700.
-                expect(near.soundFrom).toBeLessThanOrEqual(40);
-                expect(
-                    Math.abs(near.soundTo - exact.soundTo)
-                ).toBeLessThanOrEqual(22);
-                // Converted already: exact, and its own second said.
-                expect(saidBy(await ask('5'))).toBe('000005.000');
-                expect(started).toBe(1);
-            } finally {
-                player.shutdown();
-            }
-        }
-
-        // No picture to start on: its second, as asked, and none said.
-        const { player, ask } = await opened(
-            url.replace('film-b.mkv', 'sound.mka')
-        );
-        try {
-            const mp4 = await ask('6.7&near=1');
-            expect(saidBy(mp4)).toBeUndefined();
-            const heard = decoded(mp4, '0:a:0').map(({ ms }) => ms);
-            expect(heard[0]).toBeLessThanOrEqual(40);
-            expect(heard[heard.length - 1]).toBeGreaterThan(3000);
-        } finally {
-            player.shutdown();
-        }
-
-        // MPEG-TS is entered between two keyframes: its first picture is at
-        // 8, past the second asked. Nothing is skipped to reach it, whether
-        // its address says what it is (exact) or not.
-        const ts = join(folder, 'film-b.ts');
-        const wrapped = spawnSync(
-            FFMPEG as string,
-            ['-y', '-i', join(folder, 'film-b.mkv'), '-c', 'copy', ts],
-            { windowsHide: true }
-        );
-        expect(wrapped.status).toBe(0);
-        copyFileSync(ts, join(folder, 'film-b.bin'));
-        for (const [name, said] of [
-            ['film-b.bin', '000006.700'],
-            ['film-b.ts', undefined],
-        ] as const) {
-            const address = url.replace('film-b.mkv', name);
-            const today = shown(await relay(6.7, address));
-            expect(today.pictures[0].ms).toBeGreaterThan(1000);
-            const { player, ask } = await opened(address);
-            try {
-                const mp4 = await ask('6.7&near=1');
-                expect(saidBy(mp4)).toBe(said);
-                const near = shown(mp4);
-                expect(near.pictures.map(({ md5 }) => md5)).toEqual(
-                    today.pictures.map(({ md5 }) => md5)
-                );
-                expect(
-                    Math.abs(near.pictures[0].ms - today.pictures[0].ms)
-                ).toBeLessThanOrEqual(10);
-                expect(near.soundFrom).toBeLessThanOrEqual(150);
-            } finally {
-                player.shutdown();
-            }
-        }
     }, 60000);
 });

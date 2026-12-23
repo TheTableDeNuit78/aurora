@@ -33,7 +33,6 @@ export interface HtmlVideoElementSessionConfig {
     timeline?: () => {
         readonly offsetSeconds: number;
         readonly durationSeconds: number;
-        readonly audioCodec?: string;
     } | null;
     /**
      * 3R-TEL-REPRISE-1MIN-F4: at `ended`, true when the audio relay's stream
@@ -352,9 +351,6 @@ export class HtmlVideoElementSession {
                     ? timeline.durationSeconds
                     : video.duration,
             playing,
-            ...(timeline?.audioCodec
-                ? { audioCodec: timeline.audioCodec }
-                : {}),
         };
     }
 
@@ -406,16 +402,13 @@ export class HtmlVideoElementSession {
             letGo: () => this.letGoOfCutFilm(),
             closedInPause: (at) => this.rest.closed(at),
         });
-        // The PC alone: on the phone no download waits in this page.
-        const canRest = () =>
-            !!window.electron &&
-            config.isFilm?.() === true &&
-            this.readsItself();
         this.rest = new HtmlVideoRest({
             video: config.video,
-            canRest,
+            // The PC alone: on the phone no download waits in this page.
             mayRest: () =>
-                canRest() &&
+                !!window.electron &&
+                config.isFilm?.() === true &&
+                this.readsItself() &&
                 config.video.paused &&
                 !this.cutInPause &&
                 document.pictureInPictureElement !== config.video,
@@ -502,14 +495,11 @@ export class HtmlVideoElementSession {
                 : report.currentTime,
             durationSeconds: report.duration,
             positionBuffered: isBuffered(video.buffered, video.currentTime),
-            ...(this.pausedByHand() ? { paused: true as const } : {}),
+            // The element is paused at its end too: nobody paused it.
+            ...(this.played && video.paused && !video.ended
+                ? { paused: true as const }
+                : {}),
         };
-    }
-
-    /** The element is paused at its end too: nobody paused it. */
-    pausedByHand(): boolean {
-        const { video } = this.config;
-        return this.played && video.paused && !video.ended;
     }
 
     play(): void {

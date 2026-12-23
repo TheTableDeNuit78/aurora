@@ -14,7 +14,6 @@ import {
     importCatalog,
     rows,
 } from './xtream-catalog-sync-fixtures';
-import { apart } from './xtream-catalog-sync-apart-scenario';
 import { deleted } from './xtream-catalog-sync-deletion-scenario';
 import { history } from './xtream-catalog-sync-history-scenario';
 import { replaced } from './xtream-catalog-sync-replaced-scenario';
@@ -356,7 +355,7 @@ async function accepted(db: AppDatabase) {
             bytes(categories),
             bytes(streams),
             undefined,
-            { acceptShrunk }
+            acceptShrunk
         );
 
     assert.equal((await send(films.slice(0, 47), false)).skipped, 'shrunk');
@@ -399,7 +398,6 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
     history,
     replaced,
     deleted,
-    apart,
     prepares,
     importPrepares,
 };

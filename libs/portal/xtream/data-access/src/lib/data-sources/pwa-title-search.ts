@@ -1,6 +1,5 @@
 import {
     createSearchTitleMatcher,
-    rankedByShortTerm,
     titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -218,15 +217,6 @@ function gluedNameOf(title: string): string | null {
     const { name, language } = titleLanguageLabel(title);
     return language === null ? null : normalizeGluedSearchText(name);
 }
-
-/**
- * Idea 117 (« M6 »), over what every list found: two letters are the start of
- * a name, the whole word first. The rows as they are for a longer term.
- */
-export const rankTwoLetters = <T extends TitledRow>(
-    rows: T[],
-    term: string
-): T[] => rankedByShortTerm(rows, term, titleOf);
 
 /** The rows the term finds, the best first, the list's order among equals. */
 export async function searchTitles<T extends TitledRow>(
