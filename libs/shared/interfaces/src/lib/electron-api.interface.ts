@@ -25,6 +25,11 @@ import type {
 } from './catchup-download.interface';
 import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
+import type {
+    ElectronDownloadFoundFile,
+    ElectronDownloadRelocationProgress,
+    ElectronDownloadRelocationResult,
+} from './download-relocation.interface';
 import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
@@ -798,6 +803,8 @@ export interface ElectronDownloadItem {
     filePath?: string;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
+    /** Its pictures kept on this PC (idea 138): the address, its `file:`. */
+    keptImages?: Readonly<Record<string, string>>;
     status: ElectronBridgeDownloadStatus;
     fileAvailability: ElectronDownloadFileAvailability;
     bytesDownloaded?: number;
@@ -1003,9 +1010,8 @@ export interface ElectronBridgeApi
     ) => () => void;
     /**
      * Aurora: fires when the window's close button hid the app in the
-     * notification area instead of quitting (Windows), and when the PC locks
-     * or goes to sleep. Playback pauses — it does not stop — so the window
-     * comes back to the same moment.
+     * notification area instead of quitting (Windows). Playback pauses —
+     * it does not stop — so the window comes back to the same moment.
      */
     onWindowHiddenToTray?: (callback: () => void) => () => void;
     /**
@@ -1040,11 +1046,6 @@ export interface ElectronBridgeApi
     onFilmRedemand?: (
         mayGoOn: (url: string, cut: boolean) => Promise<boolean>
     ) => void;
-    /**
-     * IDEE-160: the film of these addresses fell asleep in a long pause, its
-     * place given back: its next request asks `onFilmRedemand` too.
-     */
-    filmsRested?: (urls: readonly string[]) => void;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -1178,11 +1179,6 @@ export interface ElectronBridgeApi
      * stubs may leave it out.
      */
     resetAllHostConnectivityGuards?: () => Promise<ElectronBridgeResult>;
-    /**
-     * Puts the errors kept on this PC in the clipboard, everything personal
-     * hidden (IDEE-199), and says how many they are. Optional, as above.
-     */
-    copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;
@@ -1732,6 +1728,21 @@ export interface ElectronBridgeApi
      * anything else `false`; older preloads lack it (this PC's folder stays).
      */
     downloadsFolderExists?: (folder: string) => Promise<boolean>;
+    /**
+     * Idea 145: Windows' own dialog opens, then these downloads' files go to
+     * the chosen folder and their rows follow; for a lost file, its row takes
+     * the one shown there. Older preloads lack them.
+     */
+    downloadsRelocateFiles?: (
+        downloadIds: number[]
+    ) => Promise<ElectronDownloadRelocationResult>;
+    downloadsStopRelocation?: () => Promise<void>;
+    downloadsFindFile?: (
+        downloadId: number
+    ) => Promise<ElectronDownloadFoundFile>;
+    onDownloadsRelocateProgress?: (
+        callback: (progress: ElectronDownloadRelocationProgress) => void
+    ) => () => void;
     /**
      * Idea 132: the free space of the download folder's disk, and the
      * downloads waiting for room that fit again. Older preloads lack it.

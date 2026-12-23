@@ -59,3 +59,49 @@ describe('settings store — the top bar order (4-20)', () => {
         expect(snapshotSettings(older as Settings).barOrder).toEqual(origin);
     });
 });
+
+/** Idea 195: the order of Home's rails, stored the same way. */
+describe('settings store — the order of the rails (idea 195)', () => {
+    const origin = [
+        'continueWatching',
+        'recentlyWatchedLive',
+        'liveFavorites',
+        'favoriteMoviesAndSeries',
+        'xtreamRecentlyAdded',
+        'tmdbRecommendations',
+        'tmdbTrending',
+    ];
+    const chosen = [
+        'liveFavorites',
+        ...origin.filter((key) => key !== 'liveFavorites'),
+    ];
+
+    it('starts in the order of origin', () => {
+        expect(DEFAULT_SETTINGS.dashboardRailOrder).toEqual(origin);
+    });
+
+    it('normalizes a written order, and leaves it alone when not written', () => {
+        expect(
+            normalizeSettingsPatch({
+                dashboardRailOrder: ['hero', 'liveFavorites', ...chosen],
+            } as never).dashboardRailOrder
+        ).toEqual(chosen);
+        expect(
+            'dashboardRailOrder' in normalizeSettingsPatch({ barOrder: [] })
+        ).toBe(false);
+    });
+
+    it('saves the whole order, an older profile without one as the origin', () => {
+        expect(
+            snapshotSettings({
+                ...DEFAULT_SETTINGS,
+                dashboardRailOrder: chosen,
+            } as Settings).dashboardRailOrder
+        ).toEqual(chosen);
+        const older = { ...DEFAULT_SETTINGS } as Partial<Settings>;
+        delete older.dashboardRailOrder;
+        expect(snapshotSettings(older as Settings).dashboardRailOrder).toEqual(
+            origin
+        );
+    });
+});

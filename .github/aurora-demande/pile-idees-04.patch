@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -88,7 +88,7 @@ export function createSettingsForm(
+         }),
+         // Idea 195: a control of its own, like `barOrder` below.
+         dashboardRailOrder: new FormControl<DashboardRailKey[]>(
+-            [...DASHBOARD_RAIL_DEFAULT_ORDER],
++            [...DASHBOARD_RAIL_DEFAULT_ORDER].slice(7),
+             { nonNullable: true }
+         ),
+         startupBehavior: StartupBehavior.FirstView,

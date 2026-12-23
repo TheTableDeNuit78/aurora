@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/settings.interface.ts b/libs/shared/interfaces/src/lib/settings.interface.ts
+--- a/libs/shared/interfaces/src/lib/settings.interface.ts
++++ b/libs/shared/interfaces/src/lib/settings.interface.ts
+@@ -177,8 +177,8 @@ export type DashboardRailKey = Exclude<keyof DashboardRailsSettings, 'hero'>;
+  * 20:22), then the old Aurora's order.
+  */
+ export const DASHBOARD_RAIL_DEFAULT_ORDER: readonly DashboardRailKey[] = [
+-    'continueWatching',
+     'recentlyWatchedLive',
++    'continueWatching',
+     'liveFavorites',
+     'favoriteMoviesAndSeries',
+     'xtreamRecentlyAdded',

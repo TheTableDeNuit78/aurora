@@ -161,10 +161,8 @@
                     [label]="
                         (isAddingDownload()
                             ? 'DOWNLOADS.MOVIE_ADDING'
-                            : downloadSize()
-                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
-                              : 'DOWNLOADS.DOWNLOAD'
-                        ) | translate: { size: downloadSize() }
+                            : 'DOWNLOADS.DOWNLOAD'
+                        ) | translate
                     "
                     [disabled]="previewing || isAddingDownload()"
                     testId="vod-download-start"

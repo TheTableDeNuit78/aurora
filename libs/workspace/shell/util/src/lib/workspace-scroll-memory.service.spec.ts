@@ -243,6 +243,14 @@ describe('WorkspaceScrollMemoryService', () => {
     });
 
     it('opens home at the top on a new visit, wherever another page left the scroller', () => {
+        // Its lock (5-LANCEMENT-PAGE-MISE-EN-FORME-POUR-RIEN-F4): the shell
+        // hears only the end of the navigation that renders it, and leaves its
+        // new scroller alone.
+        const set = jest.spyOn(container, 'scrollTop', 'set');
+        leafData = home;
+        events.next(new NavigationEnd(nextId++, '/page', '/page'));
+        expect(set).not.toHaveBeenCalled();
+
         navigate({});
         container.scrollTop = 1200;
         navigate(home);

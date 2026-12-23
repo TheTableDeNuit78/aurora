@@ -177,13 +177,6 @@ seule puce (`arm64-v8a`).
   que l'app coûte cachée, une minute ; `ASLEEP_SECONDS=660` attend aussi que les boutons d'un film en pause s'en aillent.
 - `node mobile-shell/tools/measure-page-copy.mjs emulator-5554` : l'ouverture avec et sans la copie que la page d'Android
   garde de nos fichiers ; une mesure, elle ne refuse rien.
-- `node mobile-shell/tests/android-counts.mjs emulator-5554` : le relevé de chaque version, avec son propre faux
-  fournisseur : ce que l'app demande, les images qu'elle dessine, les cartes qu'elle garde. Un compte qui bouge refuse la
-  version.
-- `node mobile-shell/tools/judge-memory.mjs <nuits.json> <relevé>...` : la mémoire, la nuit. Douze passages de
-  `android-counts.mjs` (trois téléphones neufs, quatre fois chacun) contre les dix nuits d'avant : 8 Mo de plus, il
-  prévient ; 12, deux nuits de suite, il refuse. L'histoire est dans `<nuits.json>` ; une hausse voulue s'y écrit
-  (`"wanted": "<pourquoi>"`, sur sa nuit) et devient la mesure.
 
 ## Publier une version plus neuve
 

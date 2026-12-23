@@ -6,7 +6,7 @@ import {
     createMovieDownloadSnapshot,
     withPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
-import { DownloadsService, injectByteSizeText } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -28,7 +28,7 @@ import {
     type MovieQueueOutcome,
 } from './vod-details-download-queue';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
-import { vodFileBytes, vodLengthSeconds } from './vod-chips.util';
+import { vodLengthSeconds } from './vod-chips.util';
 import { vodSubtitleDownloads } from './vod-subtitles.util';
 
 function textList(value: string | undefined): string[] | undefined {
@@ -89,14 +89,6 @@ export class VodDetailsDownloadsService {
      * its way to the queue. A second press meanwhile is not sent.
      */
     readonly isAdding = this.adding.asReadonly();
-
-    private readonly byteSize = injectByteSizeText();
-    /** Idea 133: « 1,4 Go », the copy that would be downloaded. */
-    readonly sizeText = computed(() => {
-        const item = this.selection.playableVodItem();
-        const bytes = item ? vodFileBytes(getXtreamVodInfo(item)) : null;
-        return bytes === null ? null : this.byteSize(bytes);
-    });
 
     constructor() {
         // The Films showcase's download round: the page it opens presses

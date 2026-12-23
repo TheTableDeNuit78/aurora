@@ -5,7 +5,9 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+    DASHBOARD_RAIL_DEFAULT_ORDER,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    type DashboardRailKey,
     type DashboardRailsSettings,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -26,12 +28,13 @@ function fakeHost() {
             tmdbRecommendations: true,
             tmdbTrending: true,
         }),
+        order: signal<readonly DashboardRailKey[]>(
+            DASHBOARD_RAIL_DEFAULT_ORDER
+        ),
         recentLive: signal<unknown[]>([]),
-        recentContentLoading: signal(false),
-        upcoming: signal<unknown[]>([]),
-        upcomingExpected: signal(false),
+        liveFavorites: signal<unknown[]>([]),
         liveFavoritesLoading: signal(false),
-        favoriteVod: signal<unknown[]>([]),
+        recentContentLoading: signal(false),
         xtreamPlaylists: signal(0),
         xtreamLoading: signal(false),
         trendingLoading: signal(false),
@@ -39,14 +42,12 @@ function fakeHost() {
     const empty = () => [];
     const host: DashboardRailSkeletonHost = {
         dashboardRails: () => s.rails(),
+        railOrder: () => s.order(),
+        recentContentRail: () => 'continueWatching',
         continueWatchingCards: empty,
-        liveFavoriteCards: empty,
+        liveFavoriteCards: () => s.liveFavorites(),
         recentLiveCards: () => s.recentLive(),
-        upcoming: {
-            cards: () => s.upcoming(),
-            expected: () => s.upcomingExpected(),
-        },
-        favoriteMoviesAndSeriesCards: () => s.favoriteVod(),
+        favoriteMoviesAndSeriesCards: empty,
         xtreamRecentlyAddedCards: empty,
         recommendationCards: empty,
         trendingCards: empty,
@@ -78,37 +79,51 @@ describe('createDashboardRailSkeletons', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
-    // The order of the page: what he resumes, his series' week (idea 77),
-    // then his favorites (Hugo, 17 Nov 2026 at 20:22: « les trucs reprendre
-    // (direct , film et series ) il faudrait le smettres tout en haut »).
-    it('keeps the places under the channels watched last while these are there already', () => {
-        const { s, gates, settle } = fakeHost();
-        s.recentLive.set([{}]);
-        s.upcomingExpected.set(true);
-        s.liveFavoritesLoading.set(true);
-        settle(GRACE);
+    // Idea 195: « below » follows the page's own order.
+    it('suppresses the live favorites skeleton once a row he put below it has cards, not one above it', () => {
+        const waits = (order: readonly DashboardRailKey[]) => {
+            const { s, gates, settle } = fakeHost();
+            s.order.set(order);
+            s.recentLive.set([{}]);
+            s.liveFavoritesLoading.set(true);
+            settle(GRACE);
+            return gates.liveFavorites();
+        };
 
-        expect([gates.upcoming(), gates.liveFavorites()]).toEqual([true, true]);
-
-        s.upcoming.set([{}]);
-        s.upcomingExpected.set(false);
-        settle();
-        expect(gates.upcoming()).toBe(false);
+        // In the order of origin, the channels watched last stand above.
+        expect(waits(DASHBOARD_RAIL_DEFAULT_ORDER)).toBe(true);
+        expect(
+            waits([
+                'liveFavorites',
+                ...DASHBOARD_RAIL_DEFAULT_ORDER.filter(
+                    (key) => key !== 'liveFavorites'
+                ),
+            ])
+        ).toBe(false);
     });
 
-    it('keeps no place above his favorites once these are there', () => {
-        const { s, gates, settle } = fakeHost();
-        s.favoriteVod.set([{}]);
-        s.recentContentLoading.set(true);
-        s.upcomingExpected.set(true);
-        s.liveFavoritesLoading.set(true);
-        settle(GRACE);
+    // The list had kept the order of before 17 Nov 2026: on a slow base, the
+    // skeleton opened above favourites already there and pushed them down.
+    it('never opens the skeleton of what to resume above rows already there', () => {
+        const waits = (order: readonly DashboardRailKey[]) => {
+            const { s, gates, settle } = fakeHost();
+            s.order.set(order);
+            s.liveFavorites.set([{}]);
+            s.recentContentLoading.set(true);
+            settle(GRACE);
+            return gates.recentContent();
+        };
 
-        expect([
-            gates.recentContent(),
-            gates.upcoming(),
-            gates.liveFavorites(),
-        ]).toEqual([false, false, false]);
+        expect(waits(DASHBOARD_RAIL_DEFAULT_ORDER)).toBe(false);
+        // « Reprendre » put last: nothing is under it to push.
+        expect(
+            waits([
+                ...DASHBOARD_RAIL_DEFAULT_ORDER.filter(
+                    (key) => key !== 'continueWatching'
+                ),
+                'continueWatching',
+            ])
+        ).toBe(true);
     });
 
     it('shows the live favorites skeleton on a slow load when nothing below has cards', () => {

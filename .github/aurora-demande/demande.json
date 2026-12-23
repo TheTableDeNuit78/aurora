@@ -1,893 +1,853 @@
 {
- "source": "35e614969454590ae6479bb3fd8d5ee20f64347f",
+ "source": "72d1b1d99693e40781e5a8525a0d3233d128f92f",
  "lots": [
-  "commit",
-  "longue-pause.cjs",
-  "journal-erreurs.cjs"
+  "f4",
+  "pile-idees.json"
  ],
- "base": "284de1304b4eeeb7f58d9456c3e0d4263e4f0c69",
- "copie": null,
+ "base": "40a4383961e32c93b71ac64aaac474ebeb4b4091",
+ "copie": "f4",
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [
-    "longue-pause-avant.png",
-    "longue-pause-endormi.png"
-   ]
+    "accueil-rangees-origine.png",
+    "reglages-ordre-des-rangees.png",
+    "accueil-rangees-choisies.png"
+   ],
+   "captures": "apres"
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "error-report.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "longue-pause-endort",
-   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "le film n'est pas rendu petit : Chromium garde sa connexion",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-    "de": 390,
-    "a": 392
-   }
+   "telephone": false
   },
   {
-   "id": "journal-erreurs-muet",
-   "e2e": "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "nom": "la page donne ses erreurs telles quelles : « [object Object] »",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
-    "de": 95,
-    "a": 110
-   }
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-library-disk-removal.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-library-progress.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/download-safety.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-preservation.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-track-languages.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
+   "apps/electron-backend/src/app/api/main.preload.lifecycle.spec.ts",
    "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/events/error-report.events.spec.ts",
-   "apps/electron-backend/src/app/services/error-journal-install.spec.ts",
-   "apps/electron-backend/src/app/services/error-journal.spec.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-cleanup.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-finalize.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-journal.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-limits.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-recovery.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-removal.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-reservation.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-runtime.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-stats.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-directory-authorization.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-availability.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-deletion.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-deletion.subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-path.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-sheet.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-finalize.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-finalize.subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-folder-exists.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-idle-timeout.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-kept-artwork.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-media-boundary.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-metadata-snapshot.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-metadata.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-move-request.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-partial-cleanup.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-order.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-recovery.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-redownload.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-removal-requests.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-request-headers.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-request-identity.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-request-options.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-requests.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-requests.subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reserve.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-speed-test.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-speed-test.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-startup-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-subtitles-record.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-subtitles-store.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-errors.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-idle.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads-actions.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads-file-availability.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads.events.startup-resume.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts",
+   "apps/electron-backend/src/app/services/native-strings.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-bootstrap.spec.ts",
    "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
    "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/services/page-errors-in-words.spec.ts",
-   "apps/web/src/app/settings/settings-error-report.component.spec.ts",
+   "apps/web/src/app/settings/settings-activity-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-appearance-section.bar-order.spec.ts",
+   "apps/web/src/app/settings/settings-backup-download-folder.spec.ts",
+   "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-backup.facade.spec.ts",
+   "apps/web/src/app/settings/settings-cards-height.spec.ts",
+   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
+   "apps/web/src/app/settings/settings-delete-all-playlists-dialog.component.spec.ts",
+   "apps/web/src/app/settings/settings-epg-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-epg.facade.spec.ts",
+   "apps/web/src/app/settings/settings-favorites-conflicts.spec.ts",
+   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-fields.look.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.cancel.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.import-offer.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.key-changed.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-backup.password.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-password.component.spec.ts",
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
+   "apps/web/src/app/settings/settings-french-switch.spec.ts",
    "apps/web/src/app/settings/settings-general-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts",
+   "apps/web/src/app/settings/settings-history-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-hosted-phone-code.component.spec.ts",
+   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
+   "apps/web/src/app/settings/settings-options.spec.ts",
+   "apps/web/src/app/settings/settings-overview-cards.component.spec.ts",
+   "apps/web/src/app/settings/settings-overview.spec.ts",
+   "apps/web/src/app/settings/settings-page-head-phone.spec.ts",
+   "apps/web/src/app/settings/settings-page-head.component.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
+   "apps/web/src/app/settings/settings-playlist-reset.facade.spec.ts",
+   "apps/web/src/app/settings/settings-search-hint.spec.ts",
    "apps/web/src/app/settings/settings-search-registry.spec.ts",
+   "apps/web/src/app/settings/settings-search-results.component.spec.ts",
+   "apps/web/src/app/settings/settings-search.facade.spec.ts",
+   "apps/web/src/app/settings/settings-server-section.code.spec.ts",
+   "apps/web/src/app/settings/settings-server-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-server-section.phone.spec.ts",
+   "apps/web/src/app/settings/settings-switch.look.spec.ts",
+   "apps/web/src/app/settings/settings-sync-blocks.spec.ts",
+   "apps/web/src/app/settings/settings-sync-status.component.spec.ts",
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-track-languages.spec.ts",
+   "apps/web/src/app/settings/settings-trial-panel.component.spec.ts",
+   "apps/web/src/app/settings/settings-unload-guard.service.spec.ts",
+   "apps/web/src/app/settings/settings-unsaved-changes-dialog.component.spec.ts",
+   "apps/web/src/app/settings/settings-unsaved-changes.guard.spec.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "apps/web/src/app/translate-fakes-stay-silent.spec.ts",
+   "apps/web/src/aurora-icons.spec.ts",
+   "apps/web/src/aurora-name.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-folder-path.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library-navigation.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.move.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloaded-series-dialog.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads-list-refresh.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal-dialog.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-layout.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.progress.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/library-disk-summary.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata-refresh.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata.mapper.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.look.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts",
+   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.look.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-rate-line.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/throughput-format.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.spec.ts",
+   "libs/portal/shared/util/src/lib/downloads/download-metadata-snapshot.spec.ts",
+   "libs/portal/shared/util/src/lib/navigation/download-on-arrival.spec.ts",
    "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-place-gate.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
    "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.phone.spec.ts",
    "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
-   "libs/shared/logging/src/lib/describe-for-report.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-download-metadata.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-own-selection.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/xtream-series-download.adapter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-favorite-told.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-chips.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-primary-action-position.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-subtitles.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-failed-title-check.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/services/src/lib/byte-size/byte-amount.spec.ts",
+   "libs/services/src/lib/byte-size/byte-size-text.spec.ts",
+   "libs/services/src/lib/download-file-deletion.service.spec.ts",
+   "libs/services/src/lib/download-queue-order.service.spec.ts",
+   "libs/services/src/lib/download-speed-test.service.spec.ts",
+   "libs/services/src/lib/download-speed-verdict.spec.ts",
+   "libs/services/src/lib/download-throughput-tracker.spec.ts",
+   "libs/services/src/lib/download-throughput.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/no-recordings.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
+   "libs/services/src/lib/settings-opt-out.util.spec.ts",
+   "libs/services/src/lib/settings-save-runs.spec.ts",
+   "libs/services/src/lib/settings-shared.spec.ts",
+   "libs/services/src/lib/settings-storage.spec.ts",
+   "libs/services/src/lib/settings-store.backup.spec.ts",
+   "libs/services/src/lib/settings-store.bar-order.spec.ts",
+   "libs/services/src/lib/settings-store.epg-save-overlap.spec.ts",
+   "libs/services/src/lib/settings-store.language-save-failure.spec.ts",
+   "libs/services/src/lib/settings-store.retired-player.spec.ts",
+   "libs/services/src/lib/settings-store.service.spec.ts",
+   "libs/shared/database/src/lib/download-schema.spec.ts",
+   "libs/shared/interfaces/src/lib/no-recordings.spec.ts",
+   "libs/shared/interfaces/src/lib/settings-bar-order.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/cast-crew.util.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-action-button.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-action-phone.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-action-shapes.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-credits.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rail-look.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rail-shapes.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-section-header.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-similar-source.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/meta-chip.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-info-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item-look.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-meta-state.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-meta.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-skeleton.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-utils.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container-look.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.progress-colour.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-description.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-watch-toggle.util.spec.ts",
+   "libs/ui/icons/src/lib/aurora-icons.spec.ts",
+   "libs/ui/icons/src/lib/icon-templates.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-browser-support.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.browser-support.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-server-busy.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-source-stopped.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-summary.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-offline.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-recommendation-view.util.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-cleared-toast.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-vignette.directive.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-empty.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-title.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-titles-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-title-display.util.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/rails-source-text.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "longue-pause-1",
+    "id": "pile-idees-00",
+    "specs": [
+     "libs/shared/interfaces/src/lib/settings-bar-order.spec.ts"
+    ],
+    "tombe": "keeps a chosen order; unknown names out, a missing rail back",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-01",
+    "specs": [
+     "libs/shared/interfaces/src/lib/settings-bar-order.spec.ts"
+    ],
+    "tombe": "is the order Home had before the choice, without a value",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-02",
+    "specs": [
+     "libs/services/src/lib/settings-store.bar-order.spec.ts"
+    ],
+    "tombe": "normalizes a written order, and leaves it alone when not written",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-03",
+    "specs": [
+     "libs/services/src/lib/settings-store.bar-order.spec.ts"
+    ],
+    "tombe": "saves the whole order, an older profile without one as the origin",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-04",
+    "specs": [
+     "apps/web/src/app/settings/settings-form.utils.spec.ts"
+    ],
+    "tombe": "defaults the order of the rails to the one of origin and saves a chosen one",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-05",
+    "specs": [
+     "apps/web/src/app/settings/settings-form.utils.spec.ts"
+    ],
+    "tombe": "defaults the order of the rails to the one of origin and saves a chosen one",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-06",
+    "specs": [
+     "apps/web/src/app/settings/settings-change-tracking.spec.ts"
+    ],
+    "tombe": "maps a changed path to the page it is edited on",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-07",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "moves a rail by its arrows, then puts back the order of origin",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-08",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "moves a rail by its arrows, then puts back the order of origin",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-09",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "moves a rail by its arrows, then puts back the order of origin",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-10",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "lists the rails switched on; one switched off keeps its place",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-11",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "lists the rails switched on; one switched off keeps its place",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-12",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "shows no list with nothing to put in order",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-13",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "shows no list with nothing to put in order",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-14",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts"
+    ],
+    "tombe": "suppresses the live favorites skeleton once a row he put below it has cards, not one above it",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-15",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts"
+    ],
+    "tombe": "never opens the skeleton of what to resume above rows already there",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-16",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts"
+    ],
+    "tombe": "reads which rail is below in the order the page has when the skeleton would open",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-17",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "forgets where each row stood once they are",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-18",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "forgets where each row stood once they are",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-19",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts"
+    ],
+    "tombe": "puts the rows in the old Aurora's order, everything to resume first, unless he chose another",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-20",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts"
+    ],
+    "tombe": "waits for Continue Watching while that rail is still loading, for the channels otherwise",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-21",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "copies to another disk, and deletes the old film only once its row says the new place",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-22",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "takes the file he shows, its subtitle, and the episodes that left with it",
+    "dit": ""
+   },
+   {
+    "id": "pile-idees-23",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
-    "dit": "un film endormi compte encore une connexion"
+    "tombe": "gives its downloads running with what its players read, each address once — none queued, paused or done, their progress waking nothing (4-IDEE-13 téléchargements)",
+    "dit": ""
    },
    {
-    "id": "longue-pause-2",
+    "id": "pile-idees-24",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
-    "dit": "un film endormi garde sa place"
+    "tombe": "gives what its players read with the stops, a refused one left out — the stops alone once they read nothing (4-IDEE-13 2/2)",
+    "dit": ""
    },
    {
-    "id": "longue-pause-3",
+    "id": "pile-idees-25",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
     ],
-    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
-    "dit": "ses arrêts d’avant cachent encore un parent"
-   },
-   {
-    "id": "longue-pause-4",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
-    ],
-    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
-    "dit": "réveillé, il reste sans connexion"
-   },
-   {
-    "id": "longue-pause-5",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts"
-    ],
-    "tombe": "adds what the phone reads to what this app reads, for the downloads’ pause",
-    "dit": "partout, un film endormi compte encore"
-   },
-   {
-    "id": "longue-pause-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
-    ],
-    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
-    "dit": "au réveil, les téléchargements continuent"
-   },
-   {
-    "id": "longue-pause-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
-    ],
-    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
-    "dit": "un téléchargement ajouté pendant le sommeil est arrêté"
-   },
-   {
-    "id": "longue-pause-8",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
-    ],
-    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
-    "dit": "ce qu’il a relancé n’est plus remis en pause au réveil"
-   },
-   {
-    "id": "longue-pause-9",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
-    ],
-    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
-    "dit": "un téléchargement repris à la main endort encore le film"
-   },
-   {
-    "id": "longue-pause-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
-    ],
-    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
-    "dit": "un téléchargement qui repart seul attend encore un film endormi"
-   },
-   {
-    "id": "longue-pause-11",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is left as it is when no download waits",
-    "dit": "un film s’endort sans téléchargement qui attend"
-   },
-   {
-    "id": "longue-pause-12",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "that had closed by itself is said when a download waits, nothing touched",
-    "dit": "un film fermé seul est dit sans téléchargement qui attend"
-   },
-   {
-    "id": "longue-pause-13",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "gives its place back after fifteen minutes, its picture untouched",
-    "dit": "l’image reste toute petite"
-   },
-   {
-    "id": "longue-pause-14",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "gives its place back after fifteen minutes, its picture untouched",
-    "dit": "la copie de l’image reste posée"
-   },
-   {
-    "id": "longue-pause-15",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "gives its place back after fifteen minutes, its picture untouched",
-    "dit": "le sommeil redit à chaque fin"
-   },
-   {
-    "id": "longue-pause-16",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is back as it was at once: forty seconds with its connection open",
-    "dit": "une connexion jamais fermée laisse l’image petite"
-   },
-   {
-    "id": "longue-pause-17",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "waits fifteen more minutes after a jump",
-    "dit": "un saut arrête l’attente pour de bon"
-   },
-   {
-    "id": "longue-pause-18",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is left as it is when it is on the phone",
-    "dit": "le téléphone endort ses films"
-   },
-   {
-    "id": "longue-pause-19",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is left as it is when it is a channel",
-    "dit": "une chaîne s’endort"
-   },
-   {
-    "id": "longue-pause-20",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is left as it is when the audio relay reads it",
-    "dit": "un film au son converti s’endort"
-   },
-   {
-    "id": "longue-pause-21",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is left as it is when it was cut meanwhile",
-    "dit": "un film coupé en pause s’endort"
-   },
-   {
-    "id": "longue-pause-22",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "is left as it is when it is in its small window",
-    "dit": "la petite fenêtre s’endort"
-   },
-   {
-    "id": "longue-pause-23",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "he jumped in it, the end of the request before heard after",
-    "dit": "un saut en pause passe pour une fermeture"
-   },
-   {
-    "id": "longue-pause-24",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "leaves a cut on the PC to Electron, which holds the request",
-    "dit": "au PC, la page coupe le film avant Electron"
-   },
-   {
-    "id": "longue-pause-25",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
-    ],
-    "tombe": "Electron holds its request, on the PC",
-    "dit": "au PC, la page retient aussi la demande"
-   },
-   {
-    "id": "longue-pause-26",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "asks no more for its next request, but does after a cut",
-    "dit": "« Lecture » ne demande pas la place"
-   },
-   {
-    "id": "longue-pause-27",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
-    "dit": "la place demandée deux fois"
-   },
-   {
-    "id": "longue-pause-28",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
-    "dit": "la place reprise avant la réponse"
-   },
-   {
-    "id": "longue-pause-29",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "asks no more for its next request, but does after a cut",
-    "dit": "réveillé, il redemande et se croit plein"
-   },
-   {
-    "id": "longue-pause-30",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "asks no more for its next request, but does after a cut",
-    "dit": "une vraie coupure après le réveil passe sans demander"
-   },
-   {
-    "id": "longue-pause-31",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "asks no more for its next request, but does after a cut",
-    "dit": "le laissez-passer sert encore après une vraie coupure"
-   },
-   {
-    "id": "longue-pause-32",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "says « Compte plein » while the place is counted, and waits until his own is forgotten",
-    "dit": "l’attente s’arrête avant que sa place soit oubliée"
-   },
-   {
-    "id": "longue-pause-33",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "is forgotten once he opens another film",
-    "dit": "un autre film hérite du sommeil"
-   },
-   {
-    "id": "longue-pause-34",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "says nothing of a film that never played",
-    "dit": "un film jamais lu s’endort"
-   },
-   {
-    "id": "longue-pause-35",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "says nothing of Direct",
-    "dit": "une chaîne rend sa place"
-   },
-   {
-    "id": "longue-pause-36",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "says nothing of a film cut in his pause",
-    "dit": "un film coupé en pause est dit endormi"
-   },
-   {
-    "id": "longue-pause-37",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
-    "dit": "Electron n’apprend pas le sommeil"
-   },
-   {
-    "id": "longue-pause-38",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
-    "dit": "le lecteur ne sait pas qu’un téléchargement attend"
-   },
-   {
-    "id": "longue-pause-39",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "put to sleep by the page (",
-    "dit": "la demande d’un film endormi part sans la page"
-   },
-   {
-    "id": "longue-pause-40",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "put to sleep by the page (",
-    "dit": "un film réveillé redemande à chaque saut"
-   },
-   {
-    "id": "longue-pause-41",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "put to sleep by the page (",
-    "dit": "l’autre adresse d’un film endormi pas reconnue"
-   },
-   {
-    "id": "longue-pause-42",
-    "specs": [
-     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
-    ],
-    "tombe": "asks about the films the page put to sleep, whatever else it says",
-    "dit": "un message mal formé fait tomber la garde"
-   },
-   {
-    "id": "journal-erreurs-1",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "hides every value of a write the database failed",
-    "dit": "les valeurs d’une écriture ratée dans la base sont dites"
-   },
-   {
-    "id": "journal-erreurs-2",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "hides a received text quoted by JSON.parse, quotes inside it",
-    "dit": "une citation qui va à la ligne est dite"
-   },
-   {
-    "id": "journal-erreurs-3",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "says a text given beside the message only when it is a failure",
-    "dit": "un titre donné à côté du message est dit"
-   },
-   {
-    "id": "journal-erreurs-4",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "says the sentence given after the name of who speaks",
-    "dit": "la phrase après le nom de qui parle est cachée"
-   },
-   {
-    "id": "journal-erreurs-5",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "hides the file of a download: Unhandled error for Les Évadés.ts:",
-    "dit": "le fichier d’un téléchargement est dit"
-   },
-   {
-    "id": "journal-erreurs-6",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "hides what is personal in: rtmp://hugo59:motdepasse@192.168.1.4/live",
-    "dit": "une adresse est dite"
-   },
-   {
-    "id": "journal-erreurs-7",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "hides what is personal in: getaddrinfo ENOTFOUND monfournisseur.example.tv",
-    "dit": "le nom d’un serveur est dit"
-   },
-   {
-    "id": "journal-erreurs-8",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "hides what is personal in: password=motdepasse; next",
-    "dit": "un mot de passe nommé est dit"
-   },
-   {
-    "id": "journal-erreurs-9",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "hides what is personal in: Liste « Les Évadés » refusée",
-    "dit": "un texte entre guillemets est dit"
-   },
-   {
-    "id": "journal-erreurs-10",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "hides what is personal in: Refused 4f9a1c07be2d4e6f8a90b1c2d3e4",
-    "dit": "une clé longue est dite"
-   },
-   {
-    "id": "journal-erreurs-11",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "hides what is personal in: ",
-    "dit": "un chemin du disque est dit"
-   },
-   {
-    "id": "journal-erreurs-12",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "keeps the first sentence and what failed, with the place in the code",
-    "dit": "la place dans le code est cachée avec le reste"
-   },
-   {
-    "id": "journal-erreurs-13",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "leaves a cause as it is: getaddrinfo ENOTFOUND api.themoviedb.org",
-    "dit": "le nom de TMDB est caché aussi"
-   },
-   {
-    "id": "journal-erreurs-14",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "names an object by its keys, never by its texts",
-    "dit": "les textes d’un objet sont dits"
-   },
-   {
-    "id": "journal-erreurs-15",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "names an object by its keys, never by its texts",
-    "dit": "une clé d’objet qui est un titre est dite"
-   },
-   {
-    "id": "journal-erreurs-16",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "stays short, whatever it is given",
-    "dit": "une ligne sans fin est lue en entier"
-   },
-   {
-    "id": "journal-erreurs-17",
-    "specs": [
-     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
-    ],
-    "tombe": "stays short, whatever it is given",
-    "dit": "une cause qui se cite elle-même est suivie plus loin"
-   },
-   {
-    "id": "journal-erreurs-18",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "touches no file before three seconds, then writes without being waited for",
-    "dit": "le journal écrit avant ses trois secondes"
-   },
-   {
-    "id": "journal-erreurs-19",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "touches no file before three seconds, then writes without being waited for",
-    "dit": "l’app attend le disque"
-   },
-   {
-    "id": "journal-erreurs-20",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "says a repeated error once, with its count, and its next lines set back",
-    "dit": "une erreur répétée est écrite à chaque fois"
-   },
-   {
-    "id": "journal-erreurs-21",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "hides what is personal, whoever says it",
-    "dit": "le journal croit celui qui parle sur parole"
-   },
-   {
-    "id": "journal-erreurs-22",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "counts what loops instead of keeping it, and stops reading it",
-    "dit": "une erreur qui boucle est mise en mots sans fin"
-   },
-   {
-    "id": "journal-erreurs-23",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "never holds more than a megabyte, the oldest thrown away",
-    "dit": "le journal grossit sans fin"
-   },
-   {
-    "id": "journal-erreurs-24",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "says at its next start that Aurora stopped without closing, once",
-    "dit": "un arrêt sans fermeture ne se dit pas"
-   },
-   {
-    "id": "journal-erreurs-25",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "closes once, and hears nothing after",
-    "dit": "le journal écoute encore après la fermeture"
-   },
-   {
-    "id": "journal-erreurs-26",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "never breaks the app: a folder gone, a file held, words that throw",
-    "dit": "un dossier disparu fait tomber l’app"
-   },
-   {
-    "id": "journal-erreurs-27",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal.spec.ts"
-    ],
-    "tombe": "never breaks the app: a folder gone, a file held, words that throw",
-    "dit": "des mots qui lèvent font tomber l’app"
-   },
-   {
-    "id": "journal-erreurs-28",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
-    ],
-    "tombe": "hears the console of the PC, which still says it as it was",
-    "dit": "les avertissements du PC ne sont pas entendus"
-   },
-   {
-    "id": "journal-erreurs-29",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
-    ],
-    "tombe": "hears the console of the PC, which still says it as it was",
-    "dit": "la console du PC se tait"
-   },
-   {
-    "id": "journal-erreurs-30",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
-    ],
-    "tombe": "hears the errors and the warnings of the page, with their place",
-    "dit": "tout ce que dit la page est gardé"
-   },
-   {
-    "id": "journal-erreurs-31",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
-    ],
-    "tombe": "hears the threads of the database and of the guide",
-    "dit": "les tâches de fond ne sont pas entendues"
-   },
-   {
-    "id": "journal-erreurs-32",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
-    ],
-    "tombe": "writes at once what may be the last thing: an error, a page that falls",
-    "dit": "l’erreur qui arrête l’app attend trois secondes"
-   },
-   {
-    "id": "journal-erreurs-33",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
-    ],
-    "tombe": "writes at once what may be the last thing: an error, a page that falls",
-    "dit": "la page tombée attend trois secondes"
-   },
-   {
-    "id": "journal-erreurs-34",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
-    ],
-    "tombe": "says which process fell, never the one that ended well",
-    "dit": "un processus bien fini passe pour tombé"
-   },
-   {
-    "id": "journal-erreurs-35",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
-    ],
-    "tombe": "closes when Windows shuts down, or when the app has quit",
-    "dit": "Windows qui s’éteint passe pour un arrêt"
-   },
-   {
-    "id": "journal-erreurs-36",
-    "specs": [
-     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
-    ],
-    "tombe": "closes when Windows shuts down, or when the app has quit",
-    "dit": "Aurora fermée passe pour un arrêt"
-   },
-   {
-    "id": "journal-erreurs-37",
-    "specs": [
-     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
-    ],
-    "tombe": "looks once more for the values of his accounts",
-    "dit": "les vraies valeurs des comptes ne sont plus cherchées"
-   },
-   {
-    "id": "journal-erreurs-38",
-    "specs": [
-     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
-    ],
-    "tombe": "does not wait for ever for a database that never answers",
-    "dit": "le rapport attend une base muette"
-   },
-   {
-    "id": "journal-erreurs-39",
-    "specs": [
-     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
-    ],
-    "tombe": "goes without them when the database fails, and says so",
-    "dit": "une base en panne empêche le rapport"
-   },
-   {
-    "id": "journal-erreurs-40",
-    "specs": [
-     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
-    ],
-    "tombe": "keeps the last entries, whole, in a text he can paste",
-    "dit": "le rapport est trop long pour être collé"
-   },
-   {
-    "id": "journal-erreurs-41",
-    "specs": [
-     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
-    ],
-    "tombe": "copies the journal under the version, and counts its errors",
-    "dit": "une erreur répétée compte pour une"
-   },
-   {
-    "id": "journal-erreurs-42",
-    "specs": [
-     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
-    ],
-    "tombe": "says which commit the app was built from, when it is known",
-    "dit": "le rapport ne dit pas sa construction"
-   },
-   {
-    "id": "journal-erreurs-43",
-    "specs": [
-     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
-    ],
-    "tombe": "says when another program holds the clipboard",
-    "dit": "un presse-papiers pris passe pour une copie"
-   },
-   {
-    "id": "journal-erreurs-44",
-    "specs": [
-     "apps/web/src/app/services/page-errors-in-words.spec.ts"
-    ],
-    "tombe": "gives the console one text, with the error and its place in the code",
-    "dit": "la page donne ses erreurs telles quelles"
-   },
-   {
-    "id": "journal-erreurs-45",
-    "specs": [
-     "apps/web/src/app/services/page-errors-in-words.spec.ts"
-    ],
-    "tombe": "says an error nobody can read, and throws nothing",
-    "dit": "une erreur illisible en fait une de plus"
-   },
-   {
-    "id": "journal-erreurs-46",
-    "specs": [
-     "apps/web/src/app/settings/settings-error-report.component.spec.ts"
-    ],
-    "tombe": "says that nothing was copied: the clipboard held",
-    "dit": "le bouton dit copié sans l’être"
-   },
-   {
-    "id": "journal-erreurs-47",
-    "specs": [
-     "apps/web/src/app/settings/settings-error-report.component.spec.ts"
-    ],
-    "tombe": "says that nothing was copied: the PC in error",
-    "dit": "le PC en erreur laisse le bouton gris"
-   },
-   {
-    "id": "journal-erreurs-48",
-    "specs": [
-     "apps/web/src/app/settings/settings-error-report.component.spec.ts"
-    ],
-    "tombe": "says nothing before the click, then waits for the PC, once",
-    "dit": "deux clics demandent deux rapports"
-   },
-   {
-    "id": "journal-erreurs-49",
-    "specs": [
-     "apps/web/src/app/settings/settings-general-section.component.spec.ts"
-    ],
-    "tombe": "offers « Copier le rapport » last, in the app on the PC only",
-    "dit": "la carte se montre dans un navigateur"
-   },
-   {
-    "id": "journal-erreurs-50",
-    "specs": [
-     "apps/web/src/app/settings/settings-search-registry.spec.ts"
-    ],
-    "tombe": "registers every anchored row exactly once",
-    "dit": "la recherche des Réglages ne connaît pas la ligne"
-   },
-   {
-    "id": "journal-erreurs-51",
-    "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
-    ],
-    "tombe": "never loads the updater, and still registers every other group",
-    "dit": "le PC n’écoute pas la demande"
-   },
-   {
-    "id": "journal-erreurs-52",
-    "specs": [
-     "apps/electron-backend/src/app/api/main.preload.spec.ts"
-    ],
-    "tombe": "with the expected arguments",
-    "dit": "la page demande sur un autre canal"
+    "tombe": "keeps the PC page’s stops in memory, for its server once ready, then at each change (C407 D)",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-   "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
-   "apps/electron-backend-e2e/src/sound-film.fixture.ts",
-   "apps/electron-backend-e2e/src/support/slow-xtream-portal.ts",
-   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/events/error-report.events.spec.ts",
-   "apps/electron-backend/src/app/events/error-report.events.ts",
-   "apps/electron-backend/src/app/services/aurora-build.ts",
-   "apps/electron-backend/src/app/services/error-journal-install.spec.ts",
-   "apps/electron-backend/src/app/services/error-journal-install.ts",
-   "apps/electron-backend/src/app/services/error-journal.spec.ts",
-   "apps/electron-backend/src/app/services/error-journal.ts",
-   "apps/electron-backend/src/app/services/error-report.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.ts",
-   "apps/electron-backend/src/main.ts",
-   "apps/web/src/app/services/page-errors-in-words.spec.ts",
-   "apps/web/src/app/services/page-errors-in-words.ts",
-   "apps/web/src/app/settings/settings-error-report.component.spec.ts",
-   "apps/web/src/app/settings/settings-error-report.component.ts",
-   "apps/web/src/app/settings/settings-general-section.component.html",
-   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-general-section.component.ts",
+   "apps/electron-backend-e2e/src/settings.e2e.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-row.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads.events.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/local-film/local-film.server.ts",
+   "apps/web/src/app/settings/settings-appearance-section.component.html",
+   "apps/web/src/app/settings/settings-appearance-section.component.ts",
+   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
+   "apps/web/src/app/settings/settings-change-tracking.ts",
+   "apps/web/src/app/settings/settings-dashboard-section.component.html",
+   "apps/web/src/app/settings/settings-dashboard-section.component.ts",
+   "apps/web/src/app/settings/settings-form.facade.ts",
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "apps/web/src/app/settings/settings-form.utils.ts",
+   "apps/web/src/app/settings/settings-order-list.component.html",
+   "apps/web/src/app/settings/settings-order-list.component.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
    "apps/web/src/app/settings/settings.component.html",
+   "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "apps/web/src/main.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/ipc-commands.ts",
-   "libs/shared/logging/src/lib/describe-for-report.spec.ts",
-   "libs/shared/logging/src/lib/describe-for-report.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-rest.ts",
-   "libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts",
+   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
+   "libs/services/src/lib/settings-store.bar-order.spec.ts",
+   "libs/services/src/lib/settings-store.defaults.ts",
+   "libs/services/src/lib/settings-store.service.ts",
+   "libs/shared/interfaces/src/lib/settings-bar-order.spec.ts",
+   "libs/shared/interfaces/src/lib/settings.interface.ts",
+   "libs/workspace/dashboard/feature/README.md",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.utils.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts",
    "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts"
   ]
  }

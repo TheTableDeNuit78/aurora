@@ -1,16 +1,20 @@
 import {
     BAR_SCREEN_DEFAULT_ORDER,
+    DASHBOARD_RAIL_DEFAULT_ORDER,
     DEFAULT_APP_LANGUAGE,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
     DEFAULT_TMDB_SETTINGS,
     normalizeAppLanguage,
     normalizeBarOrder,
+    normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
+    normalizeStartPictureFormat,
     normalizeStartupWindowMode,
     normalizeXtreamUpdatePeriod,
     Settings,
+    type StartPictureFormat,
     StartupBehavior,
     StreamFormat,
     VideoPlayer,
@@ -34,6 +38,10 @@ export const DEFAULT_SETTINGS = {
     // Idea 36 (C105): no preferred track language, the stream's own default.
     preferredAudioLanguage: '',
     preferredSubtitleLanguage: '',
+    // Idea 4: the whole picture, as before the setting.
+    filmPictureFormat: 'no',
+    seriesPictureFormat: 'no',
+    channelPictureFormat: 'no',
     m3uVodDetails: true,
     streamFormat: StreamFormat.AutoStreamFormat,
     // Choice C33 A (Hugo, 16 Nov 2026): Aurora opens in French.
@@ -63,6 +71,8 @@ export const DEFAULT_SETTINGS = {
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,
     dashboardRails: DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    // Idea 195: Home's rails in their order of origin.
+    dashboardRailOrder: [...DASHBOARD_RAIL_DEFAULT_ORDER],
     preferUploadedEpgOverXtream: false,
     trustedPrivateNetworkEpgUrls: [],
     trustedInsecureTlsHosts: [],
@@ -214,6 +224,10 @@ export function normalizeSettingsPatch(
                   ),
               }
             : {}),
+        ...startPictureFormats(
+            settings,
+            PICTURE_FORMAT_SETTINGS.filter((name) => name in settings)
+        ),
         ...('xtreamUpdatePeriod' in settings
             ? {
                   xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
@@ -223,6 +237,13 @@ export function normalizeSettingsPatch(
             : {}),
         ...('barOrder' in settings
             ? { barOrder: normalizeBarOrder(settings.barOrder) }
+            : {}),
+        ...('dashboardRailOrder' in settings
+            ? {
+                  dashboardRailOrder: normalizeDashboardRailOrder(
+                      settings.dashboardRailOrder
+                  ),
+              }
             : {}),
     };
 }
@@ -244,6 +265,25 @@ export function normalizePreferredTrackLanguages(settings: Partial<Settings>): {
             settings.preferredSubtitleLanguage
         ),
     };
+}
+
+const PICTURE_FORMAT_SETTINGS = [
+    'filmPictureFormat',
+    'seriesPictureFormat',
+    'channelPictureFormat',
+] as const;
+type PictureFormatSetting = (typeof PICTURE_FORMAT_SETTINGS)[number];
+
+/** The start formats of idea 4, each one of `START_PICTURE_FORMATS`. */
+function startPictureFormats(
+    settings: Partial<Settings>,
+    names: readonly PictureFormatSetting[]
+): Partial<Record<PictureFormatSetting, StartPictureFormat>> {
+    const formats: Partial<Record<PictureFormatSetting, StartPictureFormat>> =
+        {};
+    for (const name of names)
+        formats[name] = normalizeStartPictureFormat(settings[name]);
+    return formats;
 }
 
 const settingsKeys = Object.keys(DEFAULT_SETTINGS) as Array<
@@ -298,7 +338,11 @@ export function snapshotSettings(current: Settings) {
             dashboardRails: normalizeDashboardRailsSettings(
                 current.dashboardRails
             ),
+            dashboardRailOrder: normalizeDashboardRailOrder(
+                current.dashboardRailOrder
+            ),
             barOrder: normalizeBarOrder(current.barOrder),
+            ...startPictureFormats(current, PICTURE_FORMAT_SETTINGS),
         },
         normalizePreferredTrackLanguages(current)
     );

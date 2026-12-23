@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -202,9 +202,7 @@ export function createSettingsFromFormValue(
+         subtitlesAfterBack: value.subtitlesAfterBack !== false,
+         showDashboard: value.showDashboard ?? true,
+         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
+-        dashboardRailOrder: normalizeDashboardRailOrder(
+-            value.dashboardRailOrder
+-        ),
++        dashboardRailOrder: value.dashboardRailOrder,
+         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
+         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
+         stripCountryPrefix: value.stripCountryPrefix ?? false,

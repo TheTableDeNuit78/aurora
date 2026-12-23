@@ -12,29 +12,30 @@ import {
     SeasonDownloadCoordinator,
     type EpisodeDownloadCandidate,
     type SeasonDownloadResult,
+    type SeasonEpisodeDownloadAdapter,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    batchFileBytes,
-    episodeFileBytes,
-    isEpisodeDownloadEligible,
-} from '@iptvnator/portal/shared/util';
+import { isEpisodeDownloadEligible } from '@iptvnator/portal/shared/util';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
-import {
-    DownloadsService,
-    injectByteSizeText,
-    type DownloadItem,
-} from '@iptvnator/services';
-import type { SeriesDownloadMenuExtras } from '../detail-ui/series-download-menu';
-import {
-    EPISODE_DOWNLOAD_ACTIONS,
-    EPISODE_DOWNLOAD_STATES,
-    type EpisodeDownloadPresentation,
-} from './episode-download-presentation';
+import { DownloadsService, type DownloadItem } from '@iptvnator/services';
 import { SeasonDiskActions } from './season-disk-actions';
-import { SeriesDownload, type SeriesDownloadSources } from './series-download';
 
-export { EPISODE_DOWNLOAD_ACTIONS };
-export type { EpisodeDownloadPresentation };
+export const EPISODE_DOWNLOAD_ACTIONS = {
+    Blocked: 'blocked',
+    Download: 'download',
+    Pending: 'pending',
+    Play: 'play',
+    Resume: 'resume',
+} as const;
+
+type EpisodeDownloadAction =
+    (typeof EPISODE_DOWNLOAD_ACTIONS)[keyof typeof EPISODE_DOWNLOAD_ACTIONS];
+
+export interface EpisodeDownloadPresentation {
+    readonly action: EpisodeDownloadAction;
+    readonly ariaKey: string;
+    readonly disabled: boolean;
+    readonly icon: string;
+}
 
 export interface SeasonEpisodeDownloadRow {
     readonly candidate: EpisodeDownloadCandidate | null;
@@ -44,7 +45,8 @@ export interface SeasonEpisodeDownloadRow {
     readonly presentation: EpisodeDownloadPresentation;
 }
 
-export interface SeasonDownloadPresenterSources extends SeriesDownloadSources {
+export interface SeasonDownloadPresenterSources {
+    readonly adapter: Signal<SeasonEpisodeDownloadAdapter | null>;
     readonly downloadsEnabled: Signal<boolean>;
     readonly isLoading: Signal<boolean>;
     readonly selectedEpisodes: Signal<readonly XtreamSerieEpisode[]>;
@@ -77,6 +79,42 @@ export function seasonQueueResultKey(result: SeasonDownloadResult): string {
         : 'DOWNLOADS.SEASON_QUEUE_RESULT';
 }
 
+const EPISODE_DOWNLOAD_STATES: Record<
+    EpisodeDownloadAction,
+    EpisodeDownloadPresentation
+> = {
+    blocked: {
+        action: EPISODE_DOWNLOAD_ACTIONS.Blocked,
+        ariaKey: 'DOWNLOADS.EPISODE_DOWNLOAD_ARIA',
+        disabled: true,
+        icon: 'block',
+    },
+    download: {
+        action: EPISODE_DOWNLOAD_ACTIONS.Download,
+        ariaKey: 'DOWNLOADS.EPISODE_DOWNLOAD_ARIA',
+        disabled: false,
+        icon: 'download',
+    },
+    pending: {
+        action: EPISODE_DOWNLOAD_ACTIONS.Pending,
+        ariaKey: 'DOWNLOADS.EPISODE_DOWNLOAD_PENDING_ARIA',
+        disabled: true,
+        icon: 'downloading',
+    },
+    play: {
+        action: EPISODE_DOWNLOAD_ACTIONS.Play,
+        ariaKey: 'DOWNLOADS.PLAY_LOCAL',
+        disabled: false,
+        icon: 'folder_open',
+    },
+    resume: {
+        action: EPISODE_DOWNLOAD_ACTIONS.Resume,
+        ariaKey: 'DOWNLOADS.ARIA.RESUME',
+        disabled: false,
+        icon: 'play_arrow',
+    },
+};
+
 @Injectable()
 export class SeasonDownloadPresenter {
     private readonly coordinator = inject(SeasonDownloadCoordinator);
@@ -86,11 +124,9 @@ export class SeasonDownloadPresenter {
     private readonly sources = signal<SeasonDownloadPresenterSources | null>(
         null
     );
-    /** What is being queued. */
-    private readonly batch = signal<'season' | 'series' | null>(null);
-    private readonly byteSize = injectByteSizeText();
+    private readonly batchInFlight = signal(false);
 
-    readonly batchRunning = computed(() => this.batch() !== null);
+    readonly batchRunning = this.batchInFlight.asReadonly();
     readonly presentationVisible = computed(() => {
         const sources = this.sources();
         return Boolean(
@@ -209,45 +245,6 @@ export class SeasonDownloadPresenter {
         batchRunning: this.batchRunning,
     });
 
-    /** Idea 141: « Toute la série ». */
-    readonly series = new SeriesDownload({
-        sources: this.sources,
-        visible: this.presentationVisible,
-        held: computed(
-            () =>
-                Boolean(this.sources()?.isLoading()) ||
-                this.batchRunning() ||
-                this.disk.running()
-        ),
-        queue: (candidates) => this.queue('series', candidates),
-    });
-
-    /** Ideas 133 and 141: what « Télécharger ▾ » says beside the season. */
-    readonly menuExtras = computed<SeriesDownloadMenuExtras>(() => {
-        const offer = this.series.offer();
-        const left = this.rows().filter((row) => row.eligible);
-        return {
-            downloadSize: this.sizeText(
-                batchFileBytes(left.map((row) => episodeFileBytes(row.episode)))
-            ),
-            series: offer && {
-                count: offer.count,
-                size: this.sizeText(offer.bytes),
-                disabled: offer.disabled,
-                busy: this.batch() === 'series',
-            },
-        };
-    });
-
-    /** « environ 1,4 Go »; nothing for a size nobody knows. */
-    sizeText(bytes: number | null): string | null {
-        return bytes === null
-            ? null
-            : this.translate.instant('DOWNLOADS.ABOUT_SIZE', {
-                  size: this.byteSize(bytes),
-              });
-    }
-
     readonly seasonDisabled = computed(() => {
         const sources = this.sources();
         return (
@@ -320,24 +317,13 @@ export class SeasonDownloadPresenter {
             return;
         }
 
-        await this.queue(
-            'season',
-            this.rows().map((row) => row.candidate)
-        );
-    }
-
-    private async queue(
-        batch: 'season' | 'series',
-        candidates: readonly (EpisodeDownloadCandidate | null)[]
-    ): Promise<void> {
-        // Asked before: another batch may have started since.
-        if (this.batchRunning()) return;
-        this.batch.set(batch);
+        const candidates = this.rows().map((row) => row.candidate);
+        this.batchInFlight.set(true);
         try {
             const result = await this.coordinator.enqueueSeason(candidates);
             this.notify(seasonQueueResultKey(result), result);
         } finally {
-            this.batch.set(null);
+            this.batchInFlight.set(false);
         }
     }
 

@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/settings-store.defaults.ts b/libs/services/src/lib/settings-store.defaults.ts
+--- a/libs/services/src/lib/settings-store.defaults.ts
++++ b/libs/services/src/lib/settings-store.defaults.ts
+@@ -338,9 +338,6 @@ export function snapshotSettings(current: Settings) {
+             dashboardRails: normalizeDashboardRailsSettings(
+                 current.dashboardRails
+             ),
+-            dashboardRailOrder: normalizeDashboardRailOrder(
+-                current.dashboardRailOrder
+-            ),
+             barOrder: normalizeBarOrder(current.barOrder),
+             ...startPictureFormats(current, PICTURE_FORMAT_SETTINGS),
+         },

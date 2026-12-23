@@ -29,6 +29,9 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     vodAutoFailover: 'playback',
     preferredAudioLanguage: 'playback',
     preferredSubtitleLanguage: 'playback',
+    filmPictureFormat: 'playback',
+    seriesPictureFormat: 'playback',
+    channelPictureFormat: 'playback',
     epgEnabled: 'epg',
     epgUrl: 'epg',
     epgViewMode: 'epg',
@@ -36,6 +39,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     preferUploadedEpgOverXtream: 'epg',
     showDashboard: 'dashboard',
     dashboardRails: 'dashboard',
+    dashboardRailOrder: 'dashboard',
     tmdb: 'tmdb',
     ageRatingCountry: 'tmdb',
     m3uVodDetails: 'tmdb',
@@ -81,6 +85,11 @@ export function diffSettingsValues(
         : [path];
 }
 
+/** Two chosen orders (the bar's screens, Home's rails) hold the same keys. */
+export function sameOrder(a: readonly string[], b: readonly string[]): boolean {
+    return a.length === b.length && a.every((key, index) => key === b[index]);
+}
+
 /** Section page of a changed path, `null` for an unmapped control. */
 export function sectionOfSettingsPath(path: string): string | null {
     return SETTINGS_CONTROL_SECTIONS[path.split('.')[0]] ?? null;
@@ -110,7 +119,6 @@ const SETTINGS_PATH_ROWS: Readonly<Record<string, string | null>> = {
     'dashboardRails.recentlyWatchedLive': 'dashboard-rail-recent-live',
     'dashboardRails.favoriteMoviesAndSeries': 'dashboard-rail-favorite-vod',
     'dashboardRails.xtreamRecentlyAdded': 'dashboard-rail-xtream-added',
-    'dashboardRails.upcomingEpisodes': 'dashboard-rail-upcoming',
     'dashboardRails.tmdbTrending': 'dashboard-rail-tmdb-trending',
     'dashboardRails.tmdbRecommendations': 'dashboard-rail-tmdb-recommendations',
 };

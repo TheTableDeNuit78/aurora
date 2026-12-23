@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { Socket } from 'node:net';
 import { join } from 'node:path';
@@ -185,17 +185,6 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
         const refusing = await episodeServer('/series/u/p/921627.mkv');
         const forbidding = await episodeServer('/series/u/p/921628.mkv');
         const shared = await episodeServer('/series/u/p/921629.mkv');
-        // A site of pictures that moved (idea 55): Electron keeps one listener
-        // for them and for the cut films, which must still be held below.
-        mkdirSync(join(dataDir, 'config'), { recursive: true });
-        writeFileSync(
-            join(dataDir, 'config', 'config.json'),
-            JSON.stringify({
-                MOVED_PICTURE_SITES: {
-                    'http://ancien.invalid': 'http://neuf.invalid',
-                },
-            })
-        );
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         const banner = page.getByTestId('playback-diagnostic-banner');

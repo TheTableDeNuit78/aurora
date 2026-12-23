@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -7,6 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import {
+    normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
@@ -65,7 +67,6 @@ import {
     dashboardTmdbCardCatalog,
     dashboardTmdbCardSubtitle,
 } from './dashboard-tmdb-rails';
-import { injectDashboardUpcoming } from './dashboard-upcoming';
 import { connectDashboardRecentlyAdded } from './dashboard-recently-added-reload';
 import { injectNewTitlesLink } from './dashboard-new-titles-link';
 import { connectDashboardSeenPositions } from './dashboard-rail-seen';
@@ -97,7 +98,7 @@ import {
     CONTINUE_WATCHING_RAIL_LIMIT,
     liveRailTitleKeyForSource,
     RAIL_ITEM_LIMIT,
-    recentContentSkeletonLayout,
+    recentContentSkeletonRail,
     recentlyAddedSeeAllLink,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
@@ -124,6 +125,7 @@ export const CLEAR_RECENT_UNDO_MS = 10_000;
         DashboardRailSkeletonComponent,
         EmptyStateComponent,
         MatIcon,
+        NgTemplateOutlet,
         RouterLink,
         TranslatePipe,
     ],
@@ -169,6 +171,10 @@ export class WorkspaceDashboardRailsComponent {
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;
     readonly dashboardRails = computed(() =>
         normalizeDashboardRailsSettings(this.settingsStore.dashboardRails?.())
+    );
+    /** The rows' order, his own once chosen (idea 195). */
+    readonly railOrder = computed(() =>
+        normalizeDashboardRailOrder(this.settingsStore.dashboardRailOrder?.())
     );
 
     readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
@@ -224,8 +230,9 @@ export class WorkspaceDashboardRailsComponent {
         )
     );
 
-    readonly recentContentSkeletonLayout = computed(() =>
-        recentContentSkeletonLayout(
+    /** The row that skeleton waits for: it stands in that row's place. */
+    readonly recentContentRail = computed(() =>
+        recentContentSkeletonRail(
             this.dashboardRails(),
             this.recentContentLoading()
         )
@@ -362,17 +369,6 @@ export class WorkspaceDashboardRailsComponent {
             : this.t('WORKSPACE.DASHBOARD.TMDB_RECOMMENDED');
     });
 
-    /** Idea 77: « Cette semaine dans tes séries »; see injectDashboardUpcoming. */
-    readonly upcoming = injectDashboardUpcoming({
-        rails: this.dashboardRails,
-        data: this.data,
-        languageTick: this.languageTick,
-        seriesCard: (series) =>
-            series.from === 'recent'
-                ? this.toRecentCard(series.item)
-                : this.toFavoriteCard(series.item),
-    });
-
     /** Per-rail skeleton gates; see createDashboardRailSkeletons. */
     readonly railSkeletons = createDashboardRailSkeletons(this);
 
@@ -390,7 +386,6 @@ export class WorkspaceDashboardRailsComponent {
                 () =>
                     rails.recentlyWatchedLive &&
                     this.recentLiveCardsEnriched().length > 0,
-                () => this.upcoming.cards().length > 0,
                 () =>
                     rails.liveFavorites &&
                     this.liveFavoriteCardsEnriched().length > 0,
@@ -727,12 +722,6 @@ export class WorkspaceDashboardRailsComponent {
             id: this.recentCardId(item),
             catalogStatus: item.catalogStatus,
             title: item.title,
-            // Idea 76, where a new title says « NOUVEAU ».
-            posterBadge: this.data.hasNewEpisode(item)
-                ? this.translate.instant(
-                      'WORKSPACE.DASHBOARD.NEW_EPISODE_BADGE'
-                  )
-                : null,
             imageUrl: dashboardPosterUrl(item.poster_url),
             icon: this.typeIcon(item.type),
             contentType: item.type,

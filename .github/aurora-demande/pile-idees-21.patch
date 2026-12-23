@@ -1,0 +1,9 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-relocate-row.ts b/apps/electron-backend/src/app/events/database/download-relocate-row.ts
+--- a/apps/electron-backend/src/app/events/database/download-relocate-row.ts
++++ b/apps/electron-backend/src/app/events/database/download-relocate-row.ts
+@@ -96,5 +96,4 @@ export async function pointRowAt(
+         if (changes !== 1) throw new DownloadRowChangedError();
+         if (movedProof) moveArchiveProof(tx, id, movedProof);
+     });
+-    localFilms.follow(film.from, film.to);
+ }

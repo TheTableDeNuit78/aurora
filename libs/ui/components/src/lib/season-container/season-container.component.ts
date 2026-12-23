@@ -356,8 +356,6 @@ export class SeasonContainerComponent implements OnInit {
             selectedEpisodes: this.selectedSeasonEpisodes,
             selectedSeason: this.selectedSeason,
             foundEpisodes: this.episodeSearch.matches,
-            seasons: this.seasons,
-            hasUnloadedSeasons: this.hasUnloadedSeasons,
         });
 
         this.watchPresenter.connect({

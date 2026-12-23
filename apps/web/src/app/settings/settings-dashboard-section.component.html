@@ -178,27 +178,6 @@
                 </div>
             </div>
 
-            <div class="setting-item" data-setting-id="dashboard-rail-upcoming">
-                <div class="setting-item__meta">
-                    <h4 id="dashboard-rail-upcoming-label">
-                        {{ 'SETTINGS.DASHBOARD_RAIL_UPCOMING' | translate }}
-                    </h4>
-                    <p>
-                        {{
-                            'SETTINGS.DASHBOARD_RAIL_UPCOMING_DESCRIPTION'
-                                | translate
-                        }}
-                    </p>
-                </div>
-                <div class="setting-item__control setting-item__toggle">
-                    <mat-slide-toggle
-                        formControlName="upcomingEpisodes"
-                        aria-labelledby="dashboard-rail-upcoming-label"
-                        data-test-id="toggle-dashboard-rail-upcoming"
-                    ></mat-slide-toggle>
-                </div>
-            </div>
-
             <div
                 class="setting-item"
                 data-setting-id="dashboard-rail-tmdb-trending"
@@ -253,4 +232,41 @@
             </div>
         </div>
     </section>
+
+    <!-- Idea 195: the rails switched on above, in his order, each moved by its
+         arrows as in Appearance; one switched off keeps its place. -->
+    @let rails = shownRails();
+    @if (rails.length > 1) {
+        <section class="settings-section">
+            <div class="settings-card">
+                <div
+                    class="setting-item setting-item--full-control"
+                    data-setting-id="dashboard-rail-order"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="dashboard-rail-order-label">
+                            {{ 'SETTINGS.DASHBOARD_RAIL_ORDER' | translate }}
+                        </h4>
+                        <p id="dashboard-rail-order-description">
+                            {{
+                                'SETTINGS.DASHBOARD_RAIL_ORDER_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <app-settings-order-list
+                        class="setting-item__control bar-order"
+                        testId="dashboard-rail-order"
+                        labelledBy="dashboard-rail-order-label"
+                        describedBy="dashboard-rail-order-description"
+                        [order]="railOrder()"
+                        [shown]="rails"
+                        [origin]="railOrigin"
+                        [labelKeys]="railLabelKeys"
+                        (orderChange)="railOrderChange.emit($event)"
+                    />
+                </div>
+            </div>
+        </section>
+    }
 </section>

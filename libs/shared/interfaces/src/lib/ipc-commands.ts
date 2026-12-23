@@ -63,9 +63,6 @@ export const PORTAL_DEBUG_EVENT = 'PORTAL_DEBUG_EVENT';
  */
 export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 
-// IDEE-199: the errors kept on this PC, put in the clipboard
-export const ERROR_REPORT_COPY = 'ERROR_REPORT:COPY';
-
 // Display sleep: while a built-in video player is playing, the renderer asks
 // the main process to hold a powerSaveBlocker so the screen stays awake
 export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
@@ -81,9 +78,6 @@ export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 // no)
 export const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 export const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-// IDEE-160: a film asleep in a long pause gave its place back (its addresses):
-// its next request asks too, however soon
-export const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
 // launch, where the title bar is hidden.
@@ -114,9 +108,8 @@ export const WINDOW_SET_CLOSE_GUARD = 'WINDOW:SET_CLOSE_GUARD';
 export const WINDOW_CONFIRM_CLOSE = 'WINDOW:CONFIRM_CLOSE';
 export const WINDOW_CANCEL_CLOSE = 'WINDOW:CANCEL_CLOSE';
 export const WINDOW_CLOSE_REQUESTED = 'WINDOW:CLOSE_REQUESTED';
-// Aurora: the close button hid the window in the notification area (Windows),
-// or the PC locked or went to sleep; the renderer pauses what was playing so
-// it resumes where it was left.
+// Aurora: the close button hid the window in the notification area (Windows);
+// the renderer pauses what was playing so it resumes where it was left.
 export const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
 // Aurora (idea 15, 4-15-B): Windows' notification for the titles he was
 // waiting for, shown by the main process only when the window is not in

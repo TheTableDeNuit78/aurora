@@ -479,6 +479,36 @@ describe('main preload DB IPC contract', () => {
         );
     });
 
+    it('asks Windows for a folder, a stop or the lost file, and hears the copy until told not to (idea 145)', async () => {
+        const api = getExposedApi();
+        mockIpcRenderer.invoke.mockClear();
+        await api.downloadsRelocateFiles?.([1, 2]);
+        await api.downloadsStopRelocation?.();
+        await api.downloadsFindFile?.(3);
+        expect(mockIpcRenderer.invoke.mock.calls).toEqual([
+            ['DOWNLOADS_RELOCATE_FILES', [1, 2]],
+            ['DOWNLOADS_STOP_RELOCATION'],
+            ['DOWNLOADS_FIND_FILE', 3],
+        ]);
+
+        const heard: unknown[] = [];
+        const off = api.onDownloadsRelocateProgress?.((progress) =>
+            heard.push(progress)
+        );
+        const [channel, handler] = mockIpcRenderer.on.mock.calls.at(-1) as [
+            string,
+            (event: unknown, progress: unknown) => void,
+        ];
+        const progress = { downloadId: 1, movedBytes: 2, totalBytes: 4 };
+        handler({}, progress);
+        expect(heard).toEqual([progress]);
+        off?.();
+        expect([channel, mockIpcRenderer.off.mock.calls.at(-1)]).toEqual([
+            'DOWNLOADS_RELOCATE_PROGRESS',
+            ['DOWNLOADS_RELOCATE_PROGRESS', handler],
+        ]);
+    });
+
     it('forwards the folder the folder dialog opens on, and undefined without one', async () => {
         const api = getExposedApi();
         mockIpcRenderer.invoke.mockClear();

@@ -151,15 +151,14 @@ needs the base waiting. The long reads no click asked for run in a second
 worker of the same bundle, gone once it answers
 (`services/database-worker-of-its-own.ts`): the two checks of the base
 (`DB_CHECK_OPERATIONS`), the choices of the titles to listen to and of the
-files to read, the sites the logos and posters come from
-(`services/moved-pictures.ts`), the catalog the PC puts on its server for the
-phone, and the titles heard read back from Firebase (`DB_LONG_READ_OPERATIONS`).
-That catalog (`DB_PHONE_CATALOG`) comes back as text, in pieces whose memory is
-handed over: no row is copied, or rebuilt, in the main process.
-`DB_READ_BACK_HEARD` writes up to 100,000 rows: by short IMMEDIATE transactions
-with a pause between two, so the other connections never wait long for their
-turn. That second worker prepares no search and starts no deletion, and what it
-writes that the long-lived worker keeps in memory is read again there
+files to read, the catalog the PC puts on its server for the phone, and the
+titles heard read back from Firebase (`DB_LONG_READ_OPERATIONS`). That catalog
+(`DB_PHONE_CATALOG`) comes back as text, in pieces whose memory is handed over:
+no row is copied, or rebuilt, in the main process. `DB_READ_BACK_HEARD` writes
+up to 100,000 rows: by short IMMEDIATE transactions with a pause between two, so
+the other connections never wait long for their turn. That second worker
+prepares no search and starts no deletion, and what it writes that the
+long-lived worker keeps in memory is read again there
 (`DB_RELOAD_HEARD_FRENCH`).
 
 ### Packaged worker bootstrap

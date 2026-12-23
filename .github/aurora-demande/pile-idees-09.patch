@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings-order-list.component.ts b/apps/web/src/app/settings/settings-order-list.component.ts
+--- a/apps/web/src/app/settings/settings-order-list.component.ts
++++ b/apps/web/src/app/settings/settings-order-list.component.ts
+@@ -90,7 +90,7 @@ export class SettingsOrderListComponent<Key extends string> {
+ 
+     reset(): void {
+         this.moved.set(null);
+-        this.orderChange.emit([...this.origin()]);
++        this.orderChange.emit([...this.order()]);
+     }
+ 
+     private focusMove(key: Key, step: -1 | 1): void {

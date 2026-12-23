@@ -23,6 +23,7 @@ import {
     type DownloadItem,
     DownloadsService,
     HeardFrenchTitles,
+    keptImage,
     onContentLanguageChange,
     RuntimeCapabilitiesService,
     SettingsStore,
@@ -623,7 +624,7 @@ export class SearchResultsComponent implements AfterViewInit {
             playlist_id: playlistId,
             playlist_name: '',
             title: item.title,
-            poster_url: item.posterUrl,
+            poster_url: keptImage([item], item.posterUrl) ?? item.posterUrl,
             type: item.contentType === 'episode' ? 'series' : 'movie',
             open: () =>
                 void this.router.navigate(

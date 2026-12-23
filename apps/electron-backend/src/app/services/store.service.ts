@@ -67,11 +67,7 @@ export const HOSTED_MIRROR_DEVICE = 'HOSTED_MIRROR_DEVICE';
 /** C277 b1: what the PC and its server last agreed on for « Retirer de ton accueil ». */
 export const HOSTED_MIRROR_HOME_HIDDEN = 'HOSTED_MIRROR_HOME_HIDDEN';
 
-/** Idea 55: the picture sites that moved, each with its new one (`moved-pictures.ts`). */
-export const MOVED_PICTURE_SITES = 'MOVED_PICTURE_SITES';
-
 export type StoreType = {
-    [MOVED_PICTURE_SITES]: import('./moved-pictures').MovedSites;
     [HOSTED_SERVER_LAN_ADDRESS]: string;
     [HOSTED_SERVER_PREVIOUS_LAN_ADDRESS]: string;
     [HOSTED_MIRROR_LINKS]: Record<string, { remoteId: string; digest: string }>;

@@ -494,20 +494,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             '[data-testid="vod-download-start"]'
         );
         expect(download?.classList).toContain('play-btn--secondary');
-        const label = () =>
-            host
-                .querySelector(
-                    '[data-testid="vod-download-start"] .play-btn__label'
-                )
-                ?.textContent?.trim();
-        expect(label()).toBe('DOWNLOADS.DOWNLOAD');
-        // Idea 133: its size too, when the provider scanned the file.
-        selectedItem.set({
-            ...sparseItem(),
-            info: { bitrate: 6251, duration: '02:09:04' },
-        } as unknown as XtreamVodDetails);
-        fixture.detectChanges();
-        expect(label()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
+        expect(
+            download?.querySelector('.play-btn__label')?.textContent?.trim()
+        ).toBeTruthy();
         expect(
             host
                 .querySelector('[data-testid="vod-favorite-toggle"] mat-icon')

@@ -11,5 +11,4 @@ export * from './lib/dashboard-recommendations.util';
 export * from './lib/dashboard-title-lookups';
 export * from './lib/dashboard-tmdb-lookup.util';
 export * from './lib/dashboard-trending.service';
-export * from './lib/dashboard-upcoming.service';
 export * from './lib/dashboard-xtream-favorite';

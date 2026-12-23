@@ -67,6 +67,7 @@ import type {
     ElectronBridgeDbOperationEvent,
     ElectronBridgeDownloadStartPayload,
     ElectronDownloadMovePlacement,
+    ElectronDownloadRelocationProgress,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgGuideWindow,
     ElectronBridgeEpgLookupOptions,
@@ -127,7 +128,6 @@ const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // Always answered: before any player is there, nothing holds a request back.
 type FilmMayGoOn = (url: string, cut: boolean) => Promise<boolean>;
@@ -556,8 +556,6 @@ const electronApi: ElectronBridgeApi = {
     onFilmRedemand: (mayGoOn: FilmMayGoOn) => {
         filmMayGoOn = mayGoOn;
     },
-    filmsRested: (urls: readonly string[]) =>
-        ipcRenderer.send(PLAYBACK_FILMS_RESTED, urls),
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -692,7 +690,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { url }),
     resetAllHostConnectivityGuards: () =>
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { all: true }),
-    copyErrorReport: () => ipcRenderer.invoke('ERROR_REPORT:COPY'),
     xtreamRequest: (payload: {
         userAgent?: string;
         probe?: SourceProbeContext;
@@ -1226,6 +1223,22 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_SPEED_TEST_CANCEL'),
     downloadsDeleteFiles: (downloadIds: number[]) =>
         ipcRenderer.invoke('DOWNLOADS_DELETE_FILES', downloadIds),
+    downloadsRelocateFiles: (downloadIds: number[]) =>
+        ipcRenderer.invoke('DOWNLOADS_RELOCATE_FILES', downloadIds),
+    downloadsStopRelocation: () =>
+        ipcRenderer.invoke('DOWNLOADS_STOP_RELOCATION'),
+    downloadsFindFile: (downloadId: number) =>
+        ipcRenderer.invoke('DOWNLOADS_FIND_FILE', downloadId),
+    onDownloadsRelocateProgress: (
+        callback: (progress: ElectronDownloadRelocationProgress) => void
+    ) => {
+        const handler = (
+            _event: unknown,
+            progress: ElectronDownloadRelocationProgress
+        ) => callback(progress);
+        ipcRenderer.on('DOWNLOADS_RELOCATE_PROGRESS', handler);
+        return () => ipcRenderer.off('DOWNLOADS_RELOCATE_PROGRESS', handler);
+    },
     downloadsRemoveFile: (downloadId: number, mode: 'trash' | 'permanent') =>
         ipcRenderer.invoke('DOWNLOADS_REMOVE_FILE', downloadId, mode),
     downloadsRedownloadFile: (downloadId: number) =>
