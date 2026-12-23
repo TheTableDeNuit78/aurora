@@ -6,18 +6,29 @@ interface BrowserConnection {
     readonly saveData?: boolean;
 }
 
-const browserConnection = (): BrowserConnection | undefined =>
-    (navigator as Navigator & { connection?: BrowserConnection }).connection;
+/**
+ * The page's browser. Typed by hand: the server (`apps/web-backend`) compiles
+ * this library too, without the browser's types.
+ */
+const browser = () =>
+    (
+        globalThis as {
+            navigator?: {
+                readonly onLine?: boolean;
+                readonly connection?: BrowserConnection;
+            };
+        }
+    ).navigator;
 
 /**
- * What is heavy and can wait does, never what he asks for himself. The phone
- * app's word (4.16): his « Mettre à jour en Wi-Fi seulement », abroad, data
- * saved. Anywhere else the browser's: a page that cannot tell counts as Wi-Fi.
+ * The network is paid by the gigabyte: what is heavy and can wait does.
+ * Android's word in the phone app (4.38), the browser's anywhere else; a page
+ * that cannot tell counts as Wi-Fi.
  */
-export function heavyWaits(): boolean {
+export function onCountedNetwork(): boolean {
     const network = phoneApp()?.network;
-    if (network) return network.waits;
-    const connection = browserConnection();
+    if (network) return network.counted || network.abroad;
+    const connection = browser()?.connection;
     return connection?.type === 'cellular' || connection?.saveData === true;
 }
 
@@ -27,8 +38,7 @@ export function heavyWaits(): boolean {
  */
 export function lacksInternet(): boolean {
     return (
-        globalThis.navigator?.onLine === false ||
-        phoneApp()?.network?.state === 'signIn'
+        browser()?.onLine === false || phoneApp()?.network?.state === 'signIn'
     );
 }
 
@@ -43,5 +53,5 @@ export function internetWorks(): boolean {
 /** Data saved on purpose: nothing heavy plays by itself. */
 export function savesData(): boolean {
     const network = phoneApp()?.network;
-    return network ? network.saving : browserConnection()?.saveData === true;
+    return network ? network.saving : browser()?.connection?.saveData === true;
 }

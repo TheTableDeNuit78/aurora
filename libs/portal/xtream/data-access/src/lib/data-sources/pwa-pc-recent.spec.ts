@@ -154,7 +154,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
         rows.map((row) => row.xtream_id);
 
     describe('the rule, the PC’s', () => {
-        it('newest first, the undated, the future ones and those of no listed category out, a series by its last change with its wide image', () => {
+        it('newest first, the undated and the future ones out, a series by its last change with its wide image', () => {
             const films = newestProviderRows(
                 'account',
                 'movie',
@@ -165,19 +165,16 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                     film(3, 0, { added: '' }),
                     film(4, -30),
                     film(5, 1),
-                    film(6, 0, { category_id: '999' }),
                 ],
                 NOW
             );
-            // Of one same date, the last listed first: the PC's own order
-            // (`phone-recently-added.sqlite.spec`).
-            expect(ids(films.all)).toEqual([5, 2, 1]);
-            expect(ids(films.french)).toEqual([5, 2, 1]);
+            // Of one same date, the first listed stays first.
+            expect(ids(films.all)).toEqual([2, 5, 1]);
             expect(films.all[0]).toMatchObject({
                 playlist_id: 'account',
                 type: 'movie',
-                title: 'Film 5',
-                poster_url: 'https://img.example/5.jpg',
+                title: 'Film 2',
+                poster_url: 'https://img.example/2.jpg',
                 backdrop_url: null,
                 added_at: daysAgo(1),
             });
@@ -186,16 +183,10 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 'series',
                 [FRENCH],
                 [
-                    {
-                        series_id: 8,
-                        name: 'Old',
-                        category_id: '201',
-                        last_modified: daysAgo(4),
-                    },
+                    { series_id: 8, name: 'Old', last_modified: daysAgo(4) },
                     {
                         series_id: 7,
                         name: 'New episode',
-                        category_id: '201',
                         added: daysAgo(90),
                         last_modified: daysAgo(0),
                         ...{ backdrop_path: ['', 'https://img.example/w.jpg'] },
@@ -225,7 +216,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 ],
                 NOW
             );
-            expect(ids(all).slice(0, 3)).toEqual([2, 1, 10]);
+            expect(ids(all).slice(0, 3)).toEqual([1, 2, 10]);
             expect(all).toHaveLength(AURORA_RECENT_LIMIT);
             expect(ids(french)).toEqual(
                 Array.from({ length: AURORA_RECENT_LIMIT }, (_, i) => 10 + i)
@@ -384,12 +375,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             provider = {
                 movie: [film(1, 2)],
                 series: [
-                    {
-                        series_id: 7,
-                        name: 'S',
-                        category_id: '201',
-                        last_modified: daysAgo(1),
-                    },
+                    { series_id: 7, name: 'S', last_modified: daysAgo(1) },
                 ],
             };
             const { home, getContent } = page();

@@ -246,13 +246,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['phone-app'],
     },
     {
-        id: 'phone-wifi-only',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.WIFI_ONLY',
-        keywords: ['wifi', 'forfait', 'mobile data', 'roaming', '4g', '5g'],
-        requires: ['phone-app'],
-    },
-    {
         id: 'phone-space',
         section: 'phone-app',
         labelKey: 'SETTINGS.PHONE_APP.SPACE',

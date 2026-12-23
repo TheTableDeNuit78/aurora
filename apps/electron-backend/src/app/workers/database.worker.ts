@@ -67,6 +67,7 @@ import {
     getContent,
     countContentByType,
     getContentByXtreamId,
+    getContentByXtreamIds,
     getGlobalRecentlyAdded,
     hasContent,
     saveContent,
@@ -799,6 +800,20 @@ async function executeRequest(
                 payload.contentType,
                 payload.identity,
                 payload.categoryId
+            );
+        }
+
+        case 'DB_GET_CONTENT_BY_XTREAM_IDS': {
+            const payload = message.payload as {
+                xtreamIds: number[];
+                playlistId: string;
+                contentType: 'live' | 'movie' | 'series';
+            };
+            return getContentByXtreamIds(
+                db,
+                payload.xtreamIds,
+                payload.playlistId,
+                payload.contentType
             );
         }
 

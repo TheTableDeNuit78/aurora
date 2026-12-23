@@ -99,9 +99,8 @@ export class VodDetailsSimilarService {
     });
 
     /** Recommendations found in the user's OTHER portals (Electron only). */
-    private readonly crossPortalItems = trackOtherAccountsSimilar(
-        'movie',
-        () => this.recommendations()
+    private readonly crossPortalItems = trackOtherAccountsSimilar('movie', () =>
+        this.recommendations()
     );
 
     readonly similarInPortals = computed<CrossPortalSimilarItem[]>(() => {

@@ -105,11 +105,6 @@ plein écran se couche d'elle-même. L'heure se voit partout sauf dans le grand 
 le lecteur couché (`_phone-notch.scss`) ; celle du bas et du clavier est à la page. Un moteur de page d'avant le 144 ne lui en dit
 rien : l'app garde alors tout elle-même.
 
-**Une liste du fournisseur est gardée une seule fois** (la plus grosse de Hugo : 106 623 films, 44 Mo) : dans les morceaux où
-elle est arrivée, vérifiée au passage (`JsonCheck`), servie à la page depuis eux. Chacune a droit au quart de la mémoire de
-l'app ; une liste M3U, lue comme un texte, au huitième. La page qui n'attend plus (« Arrêter la synchronisation ») ferme sa
-connexion : le téléchargement s'arrête aussi chez le fournisseur (`Caller`).
-
 **Le petit serveur ne répond qu'à sa page** : toute app du téléphone peut joindre `127.0.0.1`. Un code neuf à chaque
 lancement (`PageKey`) est posé en cookie juste avant d'ouvrir la page (`MainActivity.show()`) ; sans lui, tout est refusé (403),
 les fichiers de la page compris. Un essai qui parle au serveur passe donc par la page.
@@ -130,8 +125,6 @@ pas changé de forme : le jour où `libs/shared/interfaces/src/lib/indexed-db.co
 seconde. L'app en fait la carte d'Android : `PagePlayer` y tient la place de la vidéo, sans jamais demander le son à Android ; la
 page le tient déjà, et le film s'arrêterait et repartirait sans fin. En pause, la carte reste 10 minutes au plus. Cachée, l'app ne
 peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte n'a plus de bouton, la toucher ouvre l'app et relance le film.
-Des écouteurs débranchés, le téléphone qui sonne ou un appel qui commence : « pause ». L'appel fini, Android rend le son et le
-moteur de la page relancerait le film seul ; `phone.js` n'accepte alors que les départs demandés par la page (C643).
 La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
 la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app.
 
@@ -147,11 +140,8 @@ feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, auc
 
 **Le réseau** (`PhoneNetwork`) : la page sait seulement qu'il y en a un. L'app lui dit (« network »), quand ça change et à chaque
 page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
-compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé, et si les gros envois attendent (`waits`). Un VPN
-sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()` et `savesData()` (`phone-network.ts`),
-jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; allumé d'origine) fait attendre les listes du
-catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
-demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
+compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé. Un VPN sur un Wi-Fi n'est pas compté, une 5G
+illimitée non plus. La page le lit par `onCountedNetwork()` et `savesData()` (`phone-network.ts`), jamais « Wi-Fi ou pas ».
 
 Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
 
@@ -179,7 +169,7 @@ faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEY
 une base de données (`ScreenThread.java`) : un essai la voit alors tomber, et sa panne dit où. L'app vise Android 16, accepte Android 14 et plus, pour une
 seule puce (`arm64-v8a`).
 
-- `./gradlew :backend:check` : les suites du serveur.
+- `./gradlew :backend:check` : les quatorze suites du serveur.
 - `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
 - `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
   porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une

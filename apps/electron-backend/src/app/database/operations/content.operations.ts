@@ -13,7 +13,10 @@ import {
     frenchContentCondition,
     frenchContentConditionOf,
 } from '../content-language-filter';
-export { getContentByXtreamId } from './content-identity-lookup';
+export {
+    getContentByXtreamId,
+    getContentByXtreamIds,
+} from './content-identity-lookup';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';

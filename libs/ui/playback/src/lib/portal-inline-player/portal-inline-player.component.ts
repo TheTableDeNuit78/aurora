@@ -71,6 +71,7 @@ import { InlinePlayerFullscreen } from './inline-player-fullscreen';
 import { InlinePlayerMiniComponent } from './inline-player-mini.component';
 import { InlinePlayerMiniDesktopComponent } from './inline-player-mini-desktop.component';
 import { InlinePlayerMiniLink } from './inline-player-mini-link';
+import { QuietMoveDirective } from '../player-controls/quiet-move.directive';
 
 @Component({
     selector: 'app-portal-inline-player',
@@ -89,6 +90,7 @@ import { InlinePlayerMiniLink } from './inline-player-mini-link';
         InlinePlayerMiniComponent,
         InlinePlayerMiniDesktopComponent,
         NgTemplateOutlet,
+        QuietMoveDirective,
         FullscreenEpisodePanelComponent,
         MatButtonModule,
         MatIconModule,
@@ -470,9 +472,9 @@ export class PortalInlinePlayerComponent {
         }
     }
 
-    onViewportActivity(): void {
+    /** A function of its own: `appQuietMove` is handed it. */
+    readonly onViewportActivity = (): void =>
         this.headerControls.notifyActivity();
-    }
 
     onTimeUpdate(event: PlayerTimeUpdate): void {
         this.timeUpdate.emit(event);

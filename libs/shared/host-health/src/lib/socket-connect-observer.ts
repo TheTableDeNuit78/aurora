@@ -40,6 +40,7 @@ export function observeRequestSocketConnect(
  * axios config. Never install this on a shared agent such as
  * `http.globalAgent`: the callback belongs to one request, and a second
  * install on the same agent stacks on the first rather than replacing it.
+ * Install it on {@link oneRequestViewOfAgent} of that agent instead.
  */
 export function observeAgentSocketConnections<TAgent extends object>(
     agent: TAgent,
@@ -56,4 +57,24 @@ export function observeAgentSocketConnections<TAgent extends object>(
         return original.call(this, request, ...rest);
     };
     return agent;
+}
+
+/**
+ * A stand-in for `shared` that one request can carry and an observer can be
+ * installed on: it reads everything from the shared agent and hands the
+ * request over to it, so the connection comes from, and goes back to, the
+ * shared pool while the shared agent itself is never modified.
+ */
+export function oneRequestViewOfAgent<TAgent extends object>(
+    shared: TAgent
+): TAgent {
+    const target = shared as unknown as RequestAcceptingAgent;
+    return Object.create(shared, {
+        addRequest: {
+            configurable: true,
+            writable: true,
+            value: (request: ClientRequest, ...rest: unknown[]) =>
+                target.addRequest(request, ...rest),
+        },
+    }) as TAgent;
 }

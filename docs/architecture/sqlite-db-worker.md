@@ -210,7 +210,8 @@ Each enabled request gets a fresh event-loop-delay histogram and records:
 
 Histogram arming waits until the histogram has a sample; flushing waits for its
 sample count to advance after work ends. Both waits use condition-based timer
-polling. Arming permits the two poll turns that `monitorEventLoopDelay()` needs
+polling, and read the histogram once the timers of the turn have all run.
+Arming permits the two poll turns that `monitorEventLoopDelay()` needs
 before its first sample, then applies the 50 ms elapsed deadline; it always
 stops by the 50-poll ceiling. Flushing has no poll floor and stops after 50 ms
 or 50 polls. The waits have separate caps, and timer scheduling may overshoot
@@ -595,9 +596,11 @@ boundary if a handler becomes heavy enough to block the main process.
 2. `DB_GET_CONTENT`
 3. `DB_SAVE_CONTENT`
 4. `DB_GET_CONTENT_BY_XTREAM_ID`
-5. `DB_SEARCH_CONTENT`
-6. `DB_GET_GLOBAL_RECENTLY_ADDED`
-7. `DB_SEARCH_PROGRAMMES`
+5. `DB_GET_CONTENT_BY_XTREAM_IDS`: several titles of one kind in one request,
+   each the row the previous one gives (« Nouveautés », the update's message)
+6. `DB_SEARCH_CONTENT`
+7. `DB_GET_GLOBAL_RECENTLY_ADDED`
+8. `DB_SEARCH_PROGRAMMES`
 
 `DB_SEARCH_PROGRAMMES` (idea 57, « À la télé » in the search page) reads the
 guide's titles by their word index (`epg_programs_fts`), from the first

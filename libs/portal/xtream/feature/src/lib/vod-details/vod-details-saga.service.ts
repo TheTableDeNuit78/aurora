@@ -141,9 +141,8 @@ export class VodDetailsSagaService {
         })
     );
 
-    private readonly crossPortalItems = trackOtherAccountsSimilar(
-        'movie',
-        () => this.parts()
+    private readonly crossPortalItems = trackOtherAccountsSimilar('movie', () =>
+        this.parts()
     );
 
     /** Deduplicated as « Similaires » does: one card per title. */
