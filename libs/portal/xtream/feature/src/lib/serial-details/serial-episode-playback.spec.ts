@@ -120,6 +120,7 @@ describe('buildSerialEpisodePlayback (3R-REPRISE-BANDEAU-ABSENT, the length know
         ['with an unusable one (Infinity)', Number.POSITIVE_INFINITY],
         ['with -Infinity', Number.NEGATIVE_INFINITY],
         ['with a negative one', -5],
+        ['with the 1 s « mark watched » saves', 1],
     ])('carries no length key %s', (_label, knownDurationSeconds) => {
         const { playback } = buildSerialEpisodePlayback({
             ...request(undefined),
@@ -129,4 +130,26 @@ describe('buildSerialEpisodePlayback (3R-REPRISE-BANDEAU-ABSENT, the length know
         expect(playback).not.toHaveProperty('knownDurationSeconds');
         expect(playback.startTime).toBe(90);
     });
+
+    // 3R-REPRENDRE-PC-VERIFIE-F1: without a length, the relay's stream cut
+    // after 2 s was the episode's end: saved at 2 s of 2 s, watched.
+    it.each([
+        ['at a first viewing', undefined, '00:43:21', 2601],
+        ['over the 1 s « mark watched » saves', 1, '00:43:21', 2601],
+        ['over a cut stream’s 2 s', 2, '00:43:21', 2601],
+        ['never over a measured one', 2598, '00:43:21', 2598],
+        ['but no rounded « 43 min »', undefined, '43 min', undefined],
+        ['but no empty clock', undefined, '00:00:00', undefined],
+    ])(
+        'carries the length the provider states, %s',
+        (_label, knownDurationSeconds, duration, expected) => {
+            const { playback } = buildSerialEpisodePlayback({
+                // TMDB's rounded runtime, where the provider states none.
+                ...request({ duration, duration_secs: 2640 }),
+                knownDurationSeconds,
+            });
+
+            expect(playback.knownDurationSeconds).toBe(expected);
+        }
+    );
 });

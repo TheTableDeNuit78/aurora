@@ -162,10 +162,13 @@ describe('WindowEvents', () => {
             on: (event: string, listener: (...args: unknown[]) => void) =>
                 handlers.set(event, listener),
         };
-        attachMiniFloat({
-            webContents: sender,
-            on: jest.fn(),
-        } as never);
+        attachMiniFloat(
+            {
+                webContents: sender,
+                on: jest.fn(),
+            } as never,
+            { keepWidth: jest.fn(), pointer: () => ({ x: 0, y: 0 }) }
+        );
         let onTop = true;
         const float = {
             isDestroyed: () => false,
@@ -287,7 +290,7 @@ describe('WindowEvents', () => {
         expect(win.setFullScreen).toHaveBeenLastCalledWith(false);
     });
 
-    it('settles against the state the event conveys, not a stale getter', () => {
+    it('settles against the state the event conveys, not a stale getter, so a press before the getter updates is the exit', () => {
         const win = createFakeWindow({ asyncFullScreen: true });
         mockFromWebContents.mockReturnValue(win);
         const toggle = mockHandlers.get('WINDOW:TOGGLE_FULLSCREEN')!;
@@ -299,25 +302,9 @@ describe('WindowEvents', () => {
         // place to misdirect the next press.
         expect(win.isFullScreen()).toBe(false);
         win.emit('enter-full-screen');
-
-        toggle(fakeEvent);
-        expect(win.setFullScreen.mock.calls).toEqual([[true], [false]]);
-    });
-
-    it('decides a press that lands between the event and the getter update from the tracked state', () => {
-        const win = createFakeWindow({ asyncFullScreen: true });
-        mockFromWebContents.mockReturnValue(win);
-        const toggle = mockHandlers.get('WINDOW:TOGGLE_FULLSCREEN')!;
-
-        toggle(fakeEvent);
-        // The enter event landed and settled the pending target …
-        win.emit('enter-full-screen');
-        // … but the getter has not caught up yet (Windows).
         expect(win.isFullScreen()).toBe(false);
 
         toggle(fakeEvent);
-
-        // Decided against the event-fed state: this press is the exit.
         expect(win.setFullScreen.mock.calls).toEqual([[true], [false]]);
     });
 

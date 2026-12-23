@@ -1,0 +1,12 @@
+diff --git a/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.ts b/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.ts
+index 0c907ed4..68558db9 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.ts
+@@ -291,7 +291,6 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
+         report?: (update: EpgGuideSearchUpdate) => void,
+         typed?: Promise<void>
+     ): Promise<EpgGuideSearchHit[]> {
+-        await typed;
+         const programs =
+             (await this.epgBridge.searchPrograms(query, SEARCH_LIMIT)) ?? [];
+         const byKey = new Map<string, EpgGuideChannel>();

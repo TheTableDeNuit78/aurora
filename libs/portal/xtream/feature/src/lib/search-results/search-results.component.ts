@@ -1,14 +1,17 @@
 import {
+    afterNextRender,
     AfterViewInit,
     ChangeDetectionStrategy,
     Component,
     computed,
     effect,
+    ElementRef,
     inject,
     Injector,
     linkedSignal,
     signal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -22,6 +25,7 @@ import {
     type DownloadItem,
     DownloadsService,
     HeardFrenchTitles,
+    keptImage,
     onContentLanguageChange,
     RuntimeCapabilitiesService,
     SettingsStore,
@@ -50,14 +54,22 @@ import {
     injectLiveSectionTitlesShown,
     isLiveSectionTitle,
     SearchFilters,
+    withoutTitlesHiddenByHand,
 } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
-import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
+import { CastCrewRowComponent } from '@iptvnator/ui/components';
+import {
+    GLOBAL_SEARCH_MIN_LENGTH,
+    withoutForeignLanguageTitles,
+} from '@iptvnator/shared/interfaces';
 import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
+import { injectHeldAnswer, withoutUntickedTypes } from './search-held-answer';
 import { orderedForPhone, searchPhoneGroups } from './search-phone';
+import { injectSearchOnTv } from './search-on-tv';
+import { injectSearchPeople } from './search-people';
 import { SearchWaitComponent } from './search-wait.component';
 
 import {
@@ -115,6 +127,7 @@ const IN_PORTAL_RESULTS_CHUNK = 60;
     selector: 'app-search-results',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        CastCrewRowComponent,
         ContentCardComponent,
         FormsModule,
         MatCheckboxModule,
@@ -157,8 +170,13 @@ export class SearchResultsComponent implements AfterViewInit {
     private static readonly EXCLUDE_HIDDEN_STORAGE_KEY =
         'xtream-search-exclude-hidden';
 
-    /** A term shorter than this searches nothing. */
-    readonly minSearchLength = 3;
+    /** A term shorter than this searches nothing: « M6 » does (idea 117). */
+    readonly minSearchLength = GLOBAL_SEARCH_MIN_LENGTH;
+    /**
+     * Shorter, a term that finds nothing is one still being typed: the page
+     * keeps its start, never « Aucun résultat » between two letters.
+     */
+    readonly minNotFoundLength = 3;
 
     /** Nothing of the portal's catalog is loading or importing any more. */
     private readonly isCatalogReady = computed(
@@ -168,7 +186,10 @@ export class SearchResultsComponent implements AfterViewInit {
             !this.xtreamStore.isImporting()
     );
 
-    /** Whether to exclude content from hidden categories */
+    /**
+     * « Sans ce que tu as caché »: the hidden categories, left out by the
+     * database, and the titles hidden by hand (`shownSearchResults`).
+     */
     readonly excludeHidden = signal(
         localStorage.getItem(
             SearchResultsComponent.EXCLUDE_HIDDEN_STORAGE_KEY
@@ -319,14 +340,55 @@ export class SearchResultsComponent implements AfterViewInit {
      * them, so the next page's offset still counts them.
      */
     private readonly sectionTitlesShown = injectLiveSectionTitlesShown();
-    readonly shownSearchResults = computed(() => {
+    readonly foundSearchResults = computed(() => {
         const rows = this.xtreamStore.searchResults();
-        if (this.sectionTitlesShown()) return rows;
-        const kept = rows.filter(
-            (row) => row.type !== 'live' || !isLiveSectionTitle(row)
+        const kept = this.sectionTitlesShown()
+            ? rows
+            : rows.filter(
+                  (row) => row.type !== 'live' || !isLiveSectionTitle(row)
+              );
+        return withoutUntickedTypes(
+            kept.length === rows.length ? rows : kept,
+            this.filters()
         );
-        return kept.length === rows.length ? rows : kept;
     });
+
+    /**
+     * C637 (Hugo, 22 Dec 2026 at 18:56): « Sans ce que tu as caché » ticked,
+     * the films and series hidden by hand stay out too, as from Films and
+     * Series. Unticked, the search finds them all: it answers what is typed.
+     */
+    readonly shownSearchResults = computed(() =>
+        this.excludeHidden()
+            ? withoutTitlesHiddenByHand(
+                  this.foundSearchResults(),
+                  this.xtreamStore.hiddenTitleKeys()
+              )
+            : this.foundSearchResults()
+    );
+
+    /**
+     * Idea 115: nothing holds the term as typed, the titles found are the
+     * nearest to it (« intersteler » → Interstellar).
+     */
+    readonly nearOnly = computed(
+        () => this.xtreamStore.searchResults()[0]?.nearMatch === true
+    );
+    /** What answers the term itself: never a title only near it. */
+    readonly exactResults = computed(() =>
+        this.nearOnly() ? [] : this.foundSearchResults()
+    );
+
+    /**
+     * The catalog a search reads is still loading, and gave nothing yet. Two
+     * letters keep the start of the page meanwhile, as when they find nothing.
+     */
+    private readonly waitsForCatalog = computed(
+        () =>
+            this.xtreamStore.isLoadingContent() &&
+            this.searchTerm().length >= this.minNotFoundLength &&
+            this.shownSearchResults().length === 0
+    );
 
     /**
      * A search runs, or the catalog it reads is still being loaded and gave
@@ -334,12 +396,46 @@ export class SearchResultsComponent implements AfterViewInit {
      * about to come (the search runs again once the catalog is in).
      */
     readonly isSearchPending = computed(
-        () =>
-            this.xtreamStore.isSearching() ||
-            (this.xtreamStore.isLoadingContent() &&
-                this.searchTerm().length >= this.minSearchLength &&
-                this.shownSearchResults().length === 0)
+        () => this.xtreamStore.isSearching() || this.waitsForCatalog()
     );
+
+    /** The last answer stays on screen while the next one is read. */
+    private readonly heldAnswer = injectHeldAnswer(
+        this.xtreamStore,
+        this.waitsForCatalog
+    );
+    /** The term the screen answers (`searchTerm` is the one asked). */
+    readonly shownTerm = this.heldAnswer.term;
+    /** The page has no answer to show: it waits. */
+    readonly isWaitShown = computed(
+        () => this.isSearchPending() && !this.heldAnswer.holds()
+    );
+    private readonly layout = viewChild(SearchLayoutComponent);
+    private readonly layoutElement = viewChild<
+        SearchLayoutComponent,
+        ElementRef<HTMLElement>
+    >(SearchLayoutComponent, { read: ElementRef });
+
+    /** Idea 116: whoever's name is typed, their photo above the titles. */
+    readonly people = injectSearchPeople({
+        term: this.searchTerm,
+        answeredTerm: this.xtreamStore.searchResultsTerm,
+        found: this.foundSearchResults,
+        filters: this.filters,
+        isScrolled: () => (this.layout()?.getResultsScrollTop() ?? 0) > 0,
+    });
+
+    /**
+     * Idea 57: « À la télé », the programmes on now or to come. Under every
+     * other group: the guide answers after the titles, and nothing moves.
+     */
+    readonly onTv = injectSearchOnTv({
+        term: this.searchTerm,
+        answeredTerm: this.xtreamStore.searchResultsTerm,
+        playlistId: () => this.xtreamStore.playlistId?.(),
+        live: () => this.filters().live,
+        excludeHidden: this.excludeHidden,
+    });
 
     /** Resets to the first chunk whenever a new result set replaces the old. */
     private readonly inPortalVisibleCount = linkedSignal({
@@ -399,13 +495,34 @@ export class SearchResultsComponent implements AfterViewInit {
     readonly searchResetIdentity = computed(() => {
         const filters = this.filters();
         return [
-            this.searchTerm(),
+            this.shownTerm(),
             String(filters.live),
             String(filters.movie),
             String(filters.series),
             String(this.excludeHidden()),
         ].join('|');
     });
+
+    /**
+     * Down to « À la télé ». Every title is drawn first: a chunk drawn on the
+     * way would push the group away again.
+     */
+    showOnTv(): void {
+        const total = this.shownSearchResults().length;
+        this.inPortalVisibleCount.update((count) => Math.max(count, total));
+        afterNextRender(
+            () => {
+                const group = this.layoutElement()?.nativeElement.querySelector(
+                    '[data-test-id="search-group-tv"]'
+                );
+                group?.scrollIntoView({ block: 'start' });
+                group
+                    ?.querySelector<HTMLElement>('button')
+                    ?.focus({ preventScroll: true });
+            },
+            { injector: this.injector }
+        );
+    }
 
     onResultsNearEnd(): void {
         const total = this.shownSearchResults().length;
@@ -420,22 +537,33 @@ export class SearchResultsComponent implements AfterViewInit {
         // Created first so a route `q` reaches the store before the search
         // effect's first run: a term left in the store by an earlier visit
         // must not be queried on the way to the route's term.
-        effect(() => {
-            const queryTerm = this.routeSearchTerm();
-            if (queryTerm === untracked(this.searchTerm)) {
-                return;
-            }
-
-            this.xtreamStore.setSearchTerm(queryTerm);
-        });
+        // Once, as the page opens: from then on the shell gives the store
+        // every term, the URL's own included (Back, a link: its
+        // `setSearchState`). It searches at each letter and writes `q` once
+        // the typing pauses: a `q` that lands a letter late must not bring
+        // the older term back.
+        effect(() =>
+            untracked(() => {
+                const opened = this.routeSearchTerm();
+                if (opened !== this.searchTerm()) {
+                    this.xtreamStore.setSearchTerm(opened);
+                }
+                // What an earlier visit found shows at once for the same
+                // term (Back from a sheet), never under another.
+                if (opened !== this.xtreamStore.searchResultsTerm()) {
+                    this.xtreamStore.forgetSearchAnswer();
+                }
+            })
+        );
 
         // One effect for both triggers, so a term and the end of catalog
         // loading arriving in the same flush run one search, not two.
-        // - A new term runs at once: typed terms arrive already debounced by
-        //   the workspace shell (SEARCH_INPUT_DEBOUNCE_MS), and a term from
-        //   the URL or a filter change is a single deliberate change. A newer
-        //   term supersedes an older query still in flight (the store's
-        //   request versions).
+        // - A new term runs at once: the workspace shell decides when a
+        //   typed one is searched (each letter on the PC, whose database
+        //   answers; after SEARCH_INPUT_DEBOUNCE_MS elsewhere), and a term
+        //   from the URL or a filter change is a single deliberate change. A
+        //   newer term supersedes an older query still in flight (the
+        //   store's request versions).
         // - A prefilled search (a reload or deep link with `q`) can run while
         //   the portal's catalog is still loading, and the search reads that
         //   catalog: it runs again once loading has finished.
@@ -453,11 +581,36 @@ export class SearchResultsComponent implements AfterViewInit {
             }
             untracked(() => {
                 if (term.length >= this.minSearchLength) {
+                    // Nothing found while the catalog was loading says
+                    // nothing: the page waits, never « Aucun résultat ».
+                    // Two letters never say it: their start stays.
+                    if (
+                        becameReady &&
+                        term.length >= this.minNotFoundLength &&
+                        this.shownSearchResults().length === 0
+                    ) {
+                        this.xtreamStore.forgetSearchAnswer();
+                    }
                     this.executeSearch();
                 } else if (termChanged) {
                     this.clearResultsOnly();
                 }
             });
+        });
+
+        // Another answer starts at the top: the list no longer empties in
+        // between, which used to bring it back there.
+        effect(() => {
+            this.searchResetIdentity();
+            untracked(() => this.layout()?.restoreResultsScrollTop(0));
+        });
+
+        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the lists are read, so their
+        // titles get ready while the page is idle, before the first letter.
+        effect(() => {
+            if (this.isCatalogReady()) {
+                untracked(() => this.xtreamStore.prepareSearch());
+            }
         });
 
         // "Show French content only" changed: the results on screen were
@@ -551,7 +704,7 @@ export class SearchResultsComponent implements AfterViewInit {
             playlist_id: playlistId,
             playlist_name: '',
             title: item.title,
-            poster_url: item.posterUrl,
+            poster_url: keptImage([item], item.posterUrl) ?? item.posterUrl,
             type: item.contentType === 'episode' ? 'series' : 'movie',
             open: () =>
                 void this.router.navigate(
@@ -639,6 +792,8 @@ export class SearchResultsComponent implements AfterViewInit {
             term: this.searchTerm(),
             types,
             excludeHidden,
+            // The very title may still be on its way with the catalog.
+            nearly: this.isCatalogReady(),
         });
     }
 

@@ -13,6 +13,8 @@ describe('playerKeyAction', () => {
         ['ArrowDown', 'volume-down'],
         ['m', 'mute-audio'],
         ['M', 'mute-audio'],
+        ['z', 'picture-format'],
+        ['Z', 'picture-format'],
     ])('runs %j as %s', (key, action) => {
         expect(playerKeyAction({ key })).toBe(action);
     });

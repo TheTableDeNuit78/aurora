@@ -23,6 +23,15 @@ export interface TmdbSearchResult {
     poster_path?: string | null;
 }
 
+/** A person found by their name (idea 116), with what they are known for. */
+export interface TmdbPersonSearchResult {
+    id: number;
+    name: string;
+    profile_path?: string | null;
+    popularity?: number;
+    known_for?: TmdbSearchResult[];
+}
+
 /** One dashboard-ready trending title (movie or series) */
 export interface TmdbTrendingEntry {
     tmdbId: number;
@@ -44,6 +53,13 @@ export interface TmdbTrendingEntry {
 
 export interface TmdbSearchResponse {
     results?: TmdbSearchResult[];
+    total_pages?: number;
+}
+
+/** A platform TMDB offers in one country (`/watch/providers/…`). */
+export interface TmdbPlatformRow {
+    readonly provider_id: number;
+    readonly provider_name: string;
 }
 
 export interface TmdbCastMember {
@@ -305,4 +321,11 @@ export interface TmdbEnrichmentQuery {
     providerPoster?: string | null;
     /** The item as its list names it: its label tells the title's language. */
     matchIdentity?: { title?: string | null };
+    /**
+     * 5-FICHES-F4: told a show's number before its page is asked, so what
+     * needs only that number is asked beside the page: the one its card
+     * already has, then the one the search (or the user) matched — most often
+     * the same. Never a provider's own number, which may be another title's.
+     */
+    onShowMatched?: (tmdbId: number) => void;
 }

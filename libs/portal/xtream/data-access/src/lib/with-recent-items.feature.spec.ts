@@ -464,6 +464,10 @@ describe('withRecentItems', () => {
     });
 
     it('removes recent items through the active data source in Electron mode', async () => {
+        // A refused removal first: the next one still goes through.
+        dataSource.removeRecentItem.mockRejectedValueOnce(new Error('busy'));
+        store.removeRecentItem({ itemId: 1, playlistId: 'playlist-1' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
         store.removeRecentItem({ itemId: 3941697, playlistId: 'playlist-1' });
         await new Promise((resolve) => setTimeout(resolve, 0));
 

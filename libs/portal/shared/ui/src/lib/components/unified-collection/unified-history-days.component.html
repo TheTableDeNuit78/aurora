@@ -74,6 +74,8 @@
                         [attr.title]="card.item.name"
                         (click)="resume(card)"
                         (keydown.enter)="onResumeKey($event, card)"
+                        appSheetPrefetch
+                        (sheetPrefetch)="prefetch(card.item, $event.urgent)"
                     >
                         <span
                             class="hist-poster hist-resume__poster"
@@ -99,13 +101,20 @@
                                 }
                             }
                             <span class="hist-fallback">{{
-                                initials(card.item.name)
+                                initials(card.item)
                             }}</span>
                         </span>
                         <span class="hist-resume__text">
-                            <span class="hist-resume__name">{{
-                                card.item.name
-                            }}</span>
+                            <span class="hist-resume__name">
+                                @if (titleLanguage(card.item); as lang) {
+                                    <span
+                                        class="hist-lang"
+                                        data-test-id="history-title-language"
+                                        >{{ lang }}</span
+                                    >
+                                }
+                                <span>{{ name(card.item) }}</span></span
+                            >
                             <span class="hist-resume__when">
                                 @if (card.episode; as ep) {
                                     <span class="hist-resume__episode">{{
@@ -175,6 +184,11 @@
                                 class="hist-main"
                                 [disabled]="unavailable"
                                 (click)="open(item)"
+                                appSheetPrefetch
+                                [sheetPrefetchOff]="
+                                    unavailable || item.contentType === 'live'
+                                "
+                                (sheetPrefetch)="prefetch(item, $event.urgent)"
                             >
                                 <span
                                     class="hist-poster"
@@ -205,7 +219,7 @@
                                         }
                                     }
                                     <span class="hist-fallback">{{
-                                        initials(item.name)
+                                        initials(item)
                                     }}</span>
                                     @if (share !== null) {
                                         <!-- A started title: its thin bar
@@ -221,9 +235,16 @@
                                     }
                                 </span>
                                 <span class="hist-info">
-                                    <strong class="hist-title">{{
-                                        item.name
-                                    }}</strong>
+                                    <strong class="hist-title">
+                                        @if (titleLanguage(item); as lang) {
+                                            <span
+                                                class="hist-lang"
+                                                data-test-id="history-title-language"
+                                                >{{ lang }}</span
+                                            >
+                                        }
+                                        <span>{{ name(item) }}</span></strong
+                                    >
                                     <span class="hist-time"
                                         >{{ time(item) }}
                                         @if (left) {
@@ -282,7 +303,7 @@
                                         ('WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY'
                                             | translate) +
                                         ' — ' +
-                                        item.name
+                                        name(item)
                                     "
                                     (click)="removed.emit(item)"
                                 >

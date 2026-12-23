@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
+index 3b251aa4..db941557 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
+@@ -52,7 +52,7 @@ export class EpgGuideSearchController {
+         const term = query.trim();
+         const search = this.search;
+         const isAsked = term.length >= EPG_GUIDE_SEARCH_MIN_LENGTH && !!search;
+-        if (!isTyping || !isAsked) this.results.set([]);
++        this.results.set([]);
+         if (!isAsked) {
+             this.status.set('idle');
+             return;

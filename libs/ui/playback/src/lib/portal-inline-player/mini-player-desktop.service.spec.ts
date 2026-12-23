@@ -240,6 +240,14 @@ describe('MiniPlayerService on a PC (4b-1, the mini one puts where one wants)', 
         });
         expect(service.leavePage()).toBe(false);
         expect(service.state()).toBe('full');
+        // Cut while it plays: failed too.
+        Object.defineProperty(player.video, 'error', {
+            configurable: true,
+            value: { code: 2 },
+        });
+        const paused = jest.spyOn(player.video, 'paused', 'get');
+        paused.mockReturnValue(false);
+        expect(service.leavePage()).toBe(false);
 
         // No <video> at all (the provider sent nothing to play).
         player.video.remove();
@@ -247,6 +255,18 @@ describe('MiniPlayerService on a PC (4b-1, the mini one puts where one wants)', 
         expect(
             document.querySelector('.mini-parking')?.children.length ?? 0
         ).toBe(0);
+    });
+
+    it('keeps a film cut while he had it paused: still a paused film', () => {
+        service.open(player);
+        setReadyState(player.video, 4);
+        Object.defineProperty(player.video, 'error', {
+            configurable: true,
+            value: { code: 2 },
+        });
+        expect(player.video.paused).toBe(true);
+        expect(service.leavePage()).toBe(true);
+        expect(service.state()).toBe('mini');
     });
 
     it('lets a film that is over go with its page; started again, it is the mini', () => {
@@ -298,6 +318,40 @@ describe('MiniPlayerService on a PC (4b-1, the mini one puts where one wants)', 
         leaveSheet(navigation, playback);
         expect(playback.closeInlinePlayer).toHaveBeenCalledTimes(1);
         service.release(phone);
+    });
+
+    it('goes on small when its sheet closes in its own page, and has that page show it again', () => {
+        const back = jest.fn(() => true);
+        const elsewhere = document.createElement('div');
+        service.open(player);
+        expect(service.leaveInPlace(elsewhere, back)).toBe(false);
+        expect(service.state()).toBe('full');
+
+        setReadyState(player.video, 1);
+        expect(service.leaveInPlace(sheet, back)).toBe(false);
+        expect(service.state()).toBe('full');
+
+        setReadyState(player.video, 2);
+        expect(service.leaveInPlace(sheet, back)).toBe(true);
+        expect(service.state()).toBe('mini');
+        expect(sheet.contains(player.element)).toBe(false);
+        // Small already, it is still this page's, never another's.
+        expect(service.leaveInPlace(elsewhere, back)).toBe(false);
+        expect(service.leaveInPlace(sheet, back)).toBe(true);
+
+        const navigate = jest.spyOn(router, 'navigateByUrl');
+        service.expand();
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(navigate).not.toHaveBeenCalled();
+        service.settle();
+        expect(service.state()).toBe('full');
+        expect(sheet.contains(player.element)).toBe(true);
+
+        // Its page left too: its address first, as for any other.
+        service.leaveInPlace(sheet, () => false);
+        sheet.remove();
+        service.expand();
+        expect(navigate).toHaveBeenCalledWith('/films/5?from=grid');
     });
 
     it('follows the mouse, aims at the nearest corner, settles there when let go, and keeps it', () => {

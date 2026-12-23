@@ -38,17 +38,15 @@ function makeDock(height: number, bottom: string): HTMLElement {
 }
 
 describe('dockClearance — the room the dock takes (3R-ST-SOUS-LA-BARRE)', () => {
-    it('adds the dock height and its gap to the bottom edge', () => {
-        expect(dockClearance(makeDock(96, '22px'))).toBe(118);
-    });
-
     it('reads no gap when the dock has none, and never goes below 0', () => {
         expect(dockClearance(makeDock(64, ''))).toBe(64);
         expect(dockClearance(makeDock(0, '-40px'))).toBe(0);
     });
 
-    it('ignores the slide-in transform: layout values only', () => {
+    it('adds the dock height and its gap to the bottom edge, whatever the slide-in transform: layout values only', () => {
         const dock = makeDock(96, '22px');
+        expect(dockClearance(dock)).toBe(118);
+
         dock.style.transform = 'translateY(8px)';
         expect(dockClearance(dock)).toBe(118);
     });

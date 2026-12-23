@@ -3,6 +3,7 @@ import {
     Component,
     ElementRef,
     afterRenderEffect,
+    computed,
     effect,
     inject,
     input,
@@ -10,17 +11,30 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { MatTooltip } from '@angular/material/tooltip';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { UNKNOWN_TIME_TEXT, formatTime } from './controls-format.utils';
+import { type LiveHeldView, liveBarOf } from './controls-live-held';
+import { ControlsLiveProgramme } from './controls-live-programme';
 import type { ControlsTimeline } from './controls-timeline';
 import {
     type ControlsTimelineLabel,
     clampTimelineLabelLeft,
 } from './controls-timeline-label';
+import {
+    segmentFillPercent,
+    type TimelineSegmentView,
+} from './controls-timeline-segments';
+import type { FilmPicture } from './film-picture';
+import { PLAYER_COMING_FILM } from './player-coming-film.component';
+import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
 
 /**
  * The dock's timeline row: current time, the drawn segment track with its
- * knob and label, and the remaining time (or LIVE / `--:--`).
+ * knob and label, and the remaining time (or LIVE / `--:--`). On a live
+ * channel whose host knows its guide, the programme on air: its start, how
+ * far the broadcast is, its end, then LIVE (5-BARRE-PROGRAMME-F5); and how
+ * far back one can go in what the player holds (idea 43).
  * Presentation only — scrub state lives in
  * {@link ControlsTimeline}, and the range input's `input`/`change` events
  * go back to the controls component, which owns reveal and seeking.
@@ -32,7 +46,7 @@ import {
         './player-timeline.component.scss',
         './player-timeline-phone.scss',
     ],
-    imports: [TranslatePipe],
+    imports: [MatTooltip, TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'player-controls__timeline' },
 })
@@ -40,6 +54,8 @@ export class PlayerTimelineComponent {
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
     readonly timeline = input.required<ControlsTimeline>();
     readonly label = input.required<ControlsTimelineLabel>();
+    /** The film at the moment the label points to (idea 36); null hides it. */
+    readonly picture = input<FilmPicture | null>(null);
     /** The engine can seek at all; without it the track is not drawn. */
     readonly seekable = input(false);
     /** Seeking is possible right now. */
@@ -50,6 +66,8 @@ export class PlayerTimelineComponent {
      * worth « Revenir au direct »; null keeps the LIVE badge (idea 10).
      */
     readonly liveLag = input<string | null>(null);
+    /** Live: what the player holds; null where one cannot go back. */
+    readonly held = input<LiveHeldView | null>(null);
     /** `−7:03`, or null without a finite duration. */
     readonly remaining = input<string | null>(null);
     /** « fini à 21:32 » (idea 25), the clock already formatted; null hides it. */
@@ -61,9 +79,36 @@ export class PlayerTimelineComponent {
     readonly formatTime = formatTime;
     readonly unknownTime = UNKNOWN_TIME_TEXT;
 
+    private readonly translate = inject(TranslateService);
+    /** The programme on air, on a live channel (C351 c). */
+    readonly programme = new ControlsLiveProgramme({
+        host: inject(PLAYER_LIVE_PROGRAMME, { optional: true }),
+        isLive: this.isLive,
+        canSeek: this.canSeek,
+        locale: () => this.translate.currentLang,
+    });
+    /** The live bar, nothing to drag; null leaves the LIVE badge alone. */
+    readonly liveBar = computed(() =>
+        this.isLive() && !this.canSeek()
+            ? liveBarOf(this.programme.view(), this.held())
+            : null
+    );
+
+    private readonly film = inject(PLAYER_COMING_FILM, { optional: true });
+    /** Idea 131: how much of one segment is on the disk; 0 for any other film. */
+    arrivedPercent(segment: TimelineSegmentView): number {
+        const arrived = this.film?.rest()?.arrived ?? 0;
+        return segmentFillPercent(
+            segment,
+            arrived * this.timeline().duration()
+        );
+    }
+
     private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
     private readonly labelElement =
         viewChild<ElementRef<HTMLElement>>('labelElement');
+    private readonly pictureFrame =
+        viewChild<ElementRef<HTMLElement>>('pictureFrame');
     /**
      * Bumped when the bar or the player resizes: the label's pixel `left`
      * is stale then, even with its anchor and text unchanged (a paused
@@ -87,15 +132,23 @@ export class PlayerTimelineComponent {
             }
             onCleanup(() => observer.disconnect());
         });
+        effect(() => {
+            const canvas = this.picture()?.canvas;
+            const frame = this.pictureFrame()?.nativeElement;
+            if (canvas && frame) {
+                frame.replaceChildren(canvas);
+            }
+        });
         // The stylesheet centres the label on its anchor; once laid out, it
         // is moved by its measured width to stay inside the player, which a
         // long programme title would otherwise overflow.
         afterRenderEffect({
             earlyRead: () => {
                 const percent = this.label().percent();
-                // A new title or time changes the width to clamp, and a
-                // resize the room it is clamped into.
+                // A new title, time or picture changes the width to clamp,
+                // and a resize the room it is clamped into.
                 this.label().text();
+                this.picture();
                 this.resized();
                 const label = this.labelElement()?.nativeElement;
                 const bar = this.bar()?.nativeElement;

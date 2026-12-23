@@ -1,12 +1,13 @@
 import { defineConfig } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
+import { machineFaultRetries } from '@iptvnator/shared/testing';
 
 /**
  * The end-of-test screenshots with animations stopped (3O-C530-CAPTURES-
  * ANIMATIONS-FIGEES-F4): finite ones are run to their end, infinite ones put
  * back to their start, so two runs of the same test give the same picture
  * instead of a fade caught half-way. Playwright passes this
- * object as it is to page.screenshot (playwright 1.64, lib/index.js:637-641),
+ * object as it is to page.screenshot (playwright 1.66.1, lib/index.js:638-642),
  * but its type only names fullPage and omitBackground: a separate constant,
  * not an object literal in `use`, so the extra key is not refused.
  */
@@ -27,8 +28,9 @@ export default defineConfig({
     fullyParallel: false,
     /* Fail the build on CI if you accidentally left test.only in the source code */
     forbidOnly: !!process.env['CI'],
-    /* Retry on CI only */
-    retries: process.env['CI'] ? 2 : 0,
+    /* Retry on CI only, and only when the machine let go: a failed check is
+     * red at once (libs/shared/testing, machine-fault-retries.ts) */
+    retries: machineFaultRetries(),
     /* Single worker since we're testing an Electron app */
     workers: 1,
     /* Reporter to use */

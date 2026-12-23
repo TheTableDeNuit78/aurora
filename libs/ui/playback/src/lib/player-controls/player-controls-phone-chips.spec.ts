@@ -104,24 +104,39 @@ describe('the subtitle and speed chips on a turned phone', () => {
 
         const chip = declarations(blocks[0].body, CHIP);
         expect(chip['box-sizing']).toBe('border-box');
+        expect(chip['width']).toBe('44px');
         expect(chip['height']).toBe('44px');
-        expect(chip['padding']).toBe('0 12px');
+        expect(chip['padding']).toBe('0');
+        // The mobile app, 3.31: 48 px under the finger.
+        const zone = declarations(blocks[0].body, `${CHIP}::after`);
+        expect(chip['position']).toBe('relative');
+        expect(zone['width']).toBe('max(100%, 48px)');
+        expect(zone['height']).toBe('max(100%, 48px)');
     });
 
-    it('caps them so the widest row fits the threshold, « Désactivés » whole', () => {
+    // 3R-TEL-LIRE-AU-MILIEU-COUCHE-F4 (C627 B): their word pushed Play off
+    // the middle. Hidden, it stays the buttons' name for a screen reader.
+    it('hides their word, kept in the name, so a film’s Play stays in the middle', () => {
         const [block] = chipBlocks();
-        const cap = declarations(block.body, CHIP)['max-width'];
-        const match = /^min\(150px,\s*(?:calc\()?100cqw - (\d+)px\)?\)$/.exec(
-            cap
+        expect(declarations(block.body, `${CHIP}-label`)['display']).toBe(
+            'none'
         );
-        expect(match).not.toBeNull();
-        // An episode's row besides the subtitle chip (insets, volume,
-        // transport, tune/PiP/fullscreen, gaps: 628) and the speed chip
-        // (« 0.75× », ~83) with a margin; ControlsLayout says why.
-        const rest = Number(match?.[1]);
-        expect(rest).toBeGreaterThanOrEqual(628 + 83);
-        // At the threshold the subtitle chip still holds « Désactivés »:
-        // 12 + icon 19 + 6 + ~67 + 12 px.
-        expect(PHONE_TURNED_CHIPS_MIN_WIDTH - rest).toBeGreaterThanOrEqual(116);
+        for (const [name, value] of [
+            ['SUBTITLES_TOOLTIP', 'subtitles: subtitleValue'],
+            ['SPEED_TOOLTIP', 'speed: settings.speedLabel()'],
+        ]) {
+            const label = template
+                .split('[attr.aria-label]="')
+                .find((part) =>
+                    part.trimStart().startsWith(`'EMBEDDED_MPV.PLAYER.${name}'`)
+                );
+            expect(label?.slice(0, label.indexOf('"'))).toContain(value);
+        }
+        // At the threshold: the dock's 32 px insets, a film's transport (172)
+        // and its 8 px gaps leave each side what the six buttons on the
+        // right (subtitles, speed, format, tune, PiP, fullscreen) take.
+        const side = (PHONE_TURNED_CHIPS_MIN_WIDTH - 2 * 32 - 172) / 2 - 8;
+        const button = parseInt(declarations(block.body, CHIP)['width'], 10);
+        expect(6 * button + 5 * 4).toBeLessThanOrEqual(side);
     });
 });

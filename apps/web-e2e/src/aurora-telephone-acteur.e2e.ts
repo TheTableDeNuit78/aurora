@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
+import { tropPetits } from './touch-target.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -15,8 +16,14 @@ import {
  * la barre posée dessus ; le portrait 104 px chevauche son pied, « Distribution
  * de… », la carrière et le nom calés à côté de lui ; puis les puces, la
  * biographie, « Dans ton IPTV » en rangée jusqu'aux bords et toute la
- * filmographie en grille de trois. Le PC ne change pas (Hugo, 7 déc. 2026 à
- * 19:53, #2170 : « fait les autres ecrans de telephone »).
+ * filmographie en grille de trois, le nom de chaque titre sous son affiche
+ * (C265 A). Le PC ne change pas (Hugo, 7 déc. 2026 à 19:53, #2170 : « fait les
+ * autres ecrans de telephone »).
+ *
+ * Capture (`CAPTURE_DIR`, `CAPTURE_TAG`) :
+ * 3R-TEL-ACTEUR-NOM-SOUS-AFFICHE-F6-<tag>.png, la rangée « Dans ton IPTV ».
+ * Et recherche-personne-<ecran>.png, rangées par l'essai : son nom tapé dans la
+ * Recherche (l'idée 116).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @telephone`.
  */
@@ -33,6 +40,18 @@ const BIO =
     'au cinéma comme à la télévision, et a fondé un studio qui a reçu plusieurs prix. ' +
     'Elle a aussi écrit le scénario de plusieurs films, dont un film d’horreur remarqué. ' +
     'Elle vit entre Paris et Montréal.';
+
+/** Qui TMDB trouve par son nom : la page garde celui que le mot tapé nomme. */
+const TROUVES = [
+    { id: PERSONNE, name: 'Mara Venn', connuPour: 'Black Harbor' },
+    { id: 7001, name: 'Nadia Harbor', connuPour: 'Crimson Skylark' },
+].map(({ id, name, connuPour }) => ({
+    id,
+    name,
+    profile_path: '/photo.jpg',
+    popularity: 8,
+    known_for: [{ id: ORIGINE, title: connuPour, vote_count: 5000 }],
+}));
 
 const film = (
     id: number,
@@ -65,7 +84,11 @@ async function servirTmdb(page: Page): Promise<void> {
     await page.route('https://api.themoviedb.org/**', (route) => {
         const chemin = new URL(route.request().url()).pathname;
         if (!chemin.includes('/person/'))
-            return route.fulfill({ json: { results: [] } });
+            return route.fulfill({
+                json: {
+                    results: chemin.endsWith('/search/person') ? TROUVES : [],
+                },
+            });
         return route.fulfill({
             json: {
                 id: PERSONNE,
@@ -166,6 +189,72 @@ async function boite(locator: Locator) {
     return b;
 }
 
+/**
+ * L'idée 116 : « tu tapes « Jason Statham » : sa photo sort en haut des
+ * résultats, et un clic ouvre sa fiche, avec ses films qui sont chez toi ».
+ * Une partie du nom, au-dessus des titres trouvés, son titre à `marge` px de
+ * leur bord ; puis le nom entier, sans « Aucun résultat », et sa fiche.
+ */
+async function chercherParSonNom(
+    page: Page,
+    marge: number,
+    ecran: 'telephone' | 'pc'
+): Promise<void> {
+    const recherche = page.url().replace(/\/actor\/.*$/, '/search');
+    const rangee = page.getByTestId('search-people');
+    const personnes = rangee.locator('.person');
+
+    await page.goto(`${recherche}?q=harbor`);
+    const affiche = page
+        .locator('app-search-results .results-grid app-content-card')
+        .first();
+    await expect(affiche).toBeVisible({ timeout: 30_000 });
+    await expect(personnes).toHaveCount(1);
+    await expect(personnes).toContainText('Nadia Harbor');
+    await expect(personnes).toContainText('Crimson Skylark');
+    const titre = rangee.getByRole('heading');
+    await expect(titre).toHaveText('Acteurs et réalisateurs');
+    const [t, r, a] = [
+        await boite(titre),
+        await boite(rangee),
+        await boite(affiche),
+    ];
+    expect(Math.round(t.x - a.x)).toBe(marge);
+    expect(r.y + r.height).toBeLessThan(a.y);
+    // Une rangée de fiche va jusqu'aux bords : ici, la liste ne glisse pas.
+    // read once: la page est posée, ses boîtes viennent d’être lues.
+    expect(
+        await page
+            .locator('app-search-results .results-container')
+            .evaluate((liste) => liste.scrollWidth - liste.clientWidth)
+    ).toBe(0);
+    await page.screenshot({
+        path: test.info().outputPath(`recherche-personne-${ecran}.png`),
+    });
+
+    await page.goto(`${recherche}?q=mara%20venn`);
+    await expect(personnes).toContainText('Mara Venn', { timeout: 30_000 });
+    await expect(page.locator('app-search-results')).not.toContainText(
+        'Aucun résultat'
+    );
+    await personnes.click();
+    await expect(page).toHaveURL(new RegExp(`/actor/${PERSONNE}$`));
+    await expect(page.locator('app-actor-view h1')).toHaveText('Mara Venn', {
+        timeout: 20_000,
+    });
+}
+
+/** La capture de la case (avant : sur l'ancien code ; après : le neuf). */
+async function capture(page: Page, rangee: Locator): Promise<void> {
+    const dir = process.env['CAPTURE_DIR'];
+    if (!dir) return;
+    const tag = process.env['CAPTURE_TAG'] ?? 'apres';
+    await rangee.scrollIntoViewIfNeeded();
+    await page.screenshot({
+        path: `${dir}/3R-TEL-ACTEUR-NOM-SOUS-AFFICHE-F6-${tag}.png`,
+    });
+}
+
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page, request }) => {
@@ -228,8 +317,15 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             for (const texte of [dou, carriere, n]) expect(texte.x).toBe(136);
             expect(dou.y).toBeLessThan(carriere.y);
             expect(carriere.y).toBeLessThan(n.y);
+            // Sa dernière ligne, sans la place des queues (g, p…) gardée dessous
+            // et reprise sur la marge (`_tight-lines.scss`).
+            const queues = await nom.evaluate((h1) =>
+                parseFloat(getComputedStyle(h1).paddingBottom)
+            );
             expect(
-                Math.abs(n.y + n.height - (portrait.y + portrait.height))
+                Math.abs(
+                    n.y + n.height - queues - (portrait.y + portrait.height)
+                )
             ).toBeLessThan(1);
             await expect(nom).toHaveCSS('font-size', '28px');
             // Dessus l'image, pas dessous.
@@ -273,6 +369,7 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             // la marge, jusqu'au bord de l'écran ; « ▶ Lire » 32 px sur la
             // carte ; la rangée ne redit pas « Dans ton IPTV » sur chacune.
             const rangee = vue.locator('.actor-view__row--iptv');
+            await capture(page, rangee);
             const rang = await boite(rangee.locator('.actor-view__cards'));
             expect(rang).toMatchObject({ x: 0, width: 390 });
             const cartes = rangee.locator('.actor-card');
@@ -289,15 +386,24 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             await expect(
                 rangee.locator('.actor-card__iptv').first()
             ).toBeHidden();
-            // Le titre n'est plus écrit sous l'affiche, mais le bouton garde son
-            // nom pour le lecteur d'écran.
+            // Le nom SOUS l'affiche, à 6 px, comme le PC (C265 A,
+            // 3R-TEL-ACTEUR-NOM-SOUS-AFFICHE-F6), et la ligne grise dessous.
             await expect(
                 cartes.first().locator('.actor-card__open')
             ).toHaveAccessibleName(/Black Harbor/);
-            expect(
-                (await boite(cartes.first().locator('.actor-card__title')))
-                    .width
-            ).toBeLessThanOrEqual(1);
+            const titre = cartes.first().locator('.actor-card__title');
+            await expect(titre).toHaveText('Black Harbor');
+            await expect(titre).toHaveCSS('font-size', '13px');
+            const affiche = await boite(
+                cartes.first().locator('.actor-card__poster')
+            );
+            const t = await boite(titre);
+            expect(t).toMatchObject({ x: 16, width: 112 });
+            expect(Math.round(t.y - (affiche.y + affiche.height))).toBe(6);
+            const grise = await boite(
+                cartes.first().locator('.actor-card__sub')
+            );
+            expect(Math.round(grise.y - (t.y + t.height))).toBe(6);
 
             // La filmographie : trois colonnes, 10 px entre elles ; les pastilles
             // de la maquette sur leur ligne (34 px) ; un titre absent à 0,45.
@@ -330,11 +436,20 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             const onglet = await boite(page.locator('a.bottom-tab').first());
             const derniere = await boite(grille.last());
             expect(derniere.y + derniere.height).toBeLessThanOrEqual(onglet.y);
+
+            // Chaque bouton se touche sur 48 points (l'app mobile, 3.31).
+            await expect
+                .poll(() => tropPetits(page), { message: 'trop petits' })
+                .toEqual([]);
+        });
+
+        await test.step('son nom tapé dans la Recherche : sa photo au-dessus des titres, puis sa fiche', async () => {
+            await chercherParSonNom(page, 0, 'telephone');
         });
     });
 });
 
-test('@telephone sur le PC, la fiche d’un acteur ne change pas', async ({
+test('@telephone sur le PC, la fiche d’un acteur ne change pas, et son nom tapé dans la Recherche l’ouvre', async ({
     page,
 }) => {
     test.setTimeout(90_000);
@@ -350,4 +465,5 @@ test('@telephone sur le PC, la fiche d’un acteur ne change pas', async ({
         (await boite(vue.locator('.actor-view__row--iptv .actor-card').first()))
             .width
     ).toBe(132);
+    await chercherParSonNom(page, 8, 'pc');
 });

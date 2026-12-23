@@ -1,9 +1,5 @@
 import { CastChannel, type CastSocket } from './cast-channel';
-import {
-    type CastItem,
-    CastSession,
-    type CastStatus,
-} from './cast-session';
+import { type CastItem, CastSession, type CastStatus } from './cast-session';
 import { FakeCastReceiver } from './testing/fake-cast-receiver';
 
 /**
@@ -38,7 +34,11 @@ async function connectTv() {
         heartbeatMs: 60_000,
     });
     openChannels.push(channel);
-    return { tv, channel, dropTv: () => listeners['close'].forEach((l) => l()) };
+    return {
+        tv,
+        channel,
+        dropTv: () => listeners['close'].forEach((l) => l()),
+    };
 }
 
 async function until(check: () => boolean, label: string): Promise<void> {
@@ -54,7 +54,11 @@ const film: CastItem = {
     title: 'Stardust',
     startSeconds: 600,
     durationSeconds: 7600,
-    contentInfo: { playlistId: 'pl-1', contentXtreamId: 42, contentType: 'vod' },
+    contentInfo: {
+        playlistId: 'pl-1',
+        contentXtreamId: 42,
+        contentType: 'vod',
+    },
 };
 
 function episode(n: number, durationSeconds: number | null): CastItem {
@@ -75,7 +79,8 @@ function episode(n: number, durationSeconds: number | null): CastItem {
 }
 
 /** The relay's progressive stream, from that second. */
-const relay = (start: number) => `http://192.168.1.20:5000/audio-relay/t?start=${start}`;
+const relay = (start: number) =>
+    `http://192.168.1.20:5000/audio-relay/t?start=${start}`;
 /** The relay's HLS list of the whole film (C275 b). */
 const HLS_LIST = 'http://192.168.1.20:5000/audio-relay/t/index.m3u8';
 const HLS_TYPE = 'application/x-mpegURL';
@@ -88,11 +93,24 @@ interface SessionOptions {
     readonly tv?: (tv: FakeCastReceiver) => void;
 }
 
-async function startSession(queue: CastItem[], index = 0, options: SessionOptions = {}) {
+async function startSession(
+    queue: CastItem[],
+    index = 0,
+    options: SessionOptions = {}
+) {
     const { tv, channel, dropTv } = await connectTv();
     options.tv?.(tv);
-    const opened: Array<{ title: string; subtitle?: string | null; start: number }> = [];
-    const positions: Array<{ id: number; at: number; duration: number | null; final: boolean }> = [];
+    const opened: Array<{
+        title: string;
+        subtitle?: string | null;
+        start: number;
+    }> = [];
+    const positions: Array<{
+        id: number;
+        at: number;
+        duration: number | null;
+        final: boolean;
+    }> = [];
     const statuses: CastStatus[] = [];
     let streamsClosed = 0;
     const session = new CastSession({
@@ -100,7 +118,9 @@ async function startSession(queue: CastItem[], index = 0, options: SessionOption
         deviceName: 'Salon',
         pollMs: 10,
         positionEveryMs: 0,
-        ...(options.hlsFallbackMs ? { hlsFallbackMs: options.hlsFallbackMs } : {}),
+        ...(options.hlsFallbackMs
+            ? { hlsFallbackMs: options.hlsFallbackMs }
+            : {}),
         openStream: async (item, start) => {
             opened.push({ title: item.title, subtitle: item.subtitle, start });
             return {
@@ -114,24 +134,41 @@ async function startSession(queue: CastItem[], index = 0, options: SessionOption
         },
         onStatus: (status) => statuses.push(status),
         onPosition: (item, at, duration, final) =>
-            positions.push({ id: item.contentInfo?.contentXtreamId ?? 0, at, duration, final }),
+            positions.push({
+                id: item.contentInfo?.contentXtreamId ?? 0,
+                at,
+                duration,
+                final,
+            }),
     });
     await session.start(queue, index);
     const last = () => statuses[statuses.length - 1];
-    return { tv, session, opened, positions, statuses, last, dropTv, closed: () => streamsClosed };
+    return {
+        tv,
+        session,
+        opened,
+        positions,
+        statuses,
+        last,
+        dropTv,
+        closed: () => streamsClosed,
+    };
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('CastSession (C228 d) — against a fake TV, never the real one', () => {
     it('plays a film from its resume point, follows it, and saves the exact last second at stop', async () => {
-        const { tv, session, opened, positions, last, closed } = await startSession([film]);
+        const { tv, session, opened, positions, statuses, last, closed } =
+            await startSession([film]);
         expect(tv.received.slice(0, 3)).toEqual([
             'receiver-0 CONNECT',
             'receiver-0 LAUNCH',
             'web-7 CONNECT',
         ]);
-        expect(opened).toEqual([{ title: 'Stardust', subtitle: undefined, start: 600 }]);
+        expect(opened).toEqual([
+            { title: 'Stardust', subtitle: undefined, start: 600 },
+        ]);
         expect(tv.loads[0]).toMatchObject({
             contentId: 'http://192.168.1.20:5000/audio-relay/t?start=600',
             contentType: 'video/mp4',
@@ -142,8 +179,16 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
         await until(() => last().state === 'playing', 'playing');
 
         tv.advance(37.4);
-        await until(() => last().positionSeconds === 637.4, 'position followed');
+        await until(
+            () => last().positionSeconds === 637.4,
+            'position followed'
+        );
         expect(positions.some((p) => !p.final && p.at === 637.4)).toBe(true);
+        // Said again at each question, unchanged too: a page opened again
+        // gets the TV's bar back from it alone (tv-bar-watch.ts).
+        const said = statuses.length;
+        await until(() => statuses.length >= said + 2, 'the same state again');
+        expect(statuses[said + 1]).toEqual(statuses[said]);
 
         await session.stop();
         expect(positions.filter((p) => p.final)).toEqual([
@@ -173,7 +218,10 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
             deviceName: 'Salon',
             pollMs: 10,
             positionEveryMs: 0,
-            openStream: async () => ({ url: 'http://192.168.1.20:5000/audio-relay/t', durationSeconds: null }),
+            openStream: async () => ({
+                url: 'http://192.168.1.20:5000/audio-relay/t',
+                durationSeconds: null,
+            }),
             closeStream: () => (closed += 1),
             onStatus: (s) => statuses.push(s),
             onPosition: () => undefined,
@@ -181,12 +229,17 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
         await session.start([film]);
         await new Promise((resolve) => setTimeout(resolve, 60)); // several polls answered « IDLE / LOADING »
         expect(statuses[statuses.length - 1].state).toBe('loading');
-        expect(statuses.some((s) => s.state === 'stopped' || s.state === 'error')).toBe(false);
+        expect(
+            statuses.some((s) => s.state === 'stopped' || s.state === 'error')
+        ).toBe(false);
         expect(closed).toBe(0);
         expect(tv.received).not.toContain('web-7 STOP');
 
         tv.startPlaying();
-        await until(() => statuses[statuses.length - 1].state === 'playing', 'playing once the TV is ready');
+        await until(
+            () => statuses[statuses.length - 1].state === 'playing',
+            'playing once the TV is ready'
+        );
         await session.stop();
         expect(closed).toBe(1);
     });
@@ -199,7 +252,10 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
         await session.seekBy(30);
         expect(opened[1].start).toBe(640);
         tv.advance(5);
-        await until(() => last().positionSeconds === 645, 'at 645 after the jump');
+        await until(
+            () => last().positionSeconds === 645,
+            'at 645 after the jump'
+        );
         await session.stop();
     });
 
@@ -210,7 +266,9 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
         ]);
         await until(() => last().state === 'playing', 'E1 playing');
         // The page learns what the TV reads: the provider's address, never the relay's.
-        expect(last().streamUrl).toBe('http://provider.example/series/u/p/1.mkv');
+        expect(last().streamUrl).toBe(
+            'http://provider.example/series/u/p/1.mkv'
+        );
         tv.advance(1460);
         await until(() => last().positionSeconds === 1460, 'E1 near its end');
         tv.finish();
@@ -218,12 +276,25 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
         expect(positions.filter((p) => p.final)).toEqual([
             { id: 101, at: 1500, duration: 1500, final: true },
         ]);
-        expect(opened[1]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E2', start: 0 });
+        expect(opened[1]).toEqual({
+            title: 'Malfaisante',
+            subtitle: 'S1 E2',
+            start: 0,
+        });
         // An episode goes as GENERIC (0) with its subtitle: as TV_SHOW (2) the
         // Freebox showed the series name only (Hugo, 1 Dec. 2026 at 13:51).
-        expect(tv.loads[0]).toMatchObject({ title: 'Malfaisante', subtitle: 'S1 E1', metadataType: 0 });
-        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
-        expect(last().streamUrl).toBe('http://provider.example/series/u/p/2.mkv');
+        expect(tv.loads[0]).toMatchObject({
+            title: 'Malfaisante',
+            subtitle: 'S1 E1',
+            metadataType: 0,
+        });
+        await until(
+            () => last().state === 'playing' && last().index === 1,
+            'E2 playing'
+        );
+        expect(last().streamUrl).toBe(
+            'http://provider.example/series/u/p/2.mkv'
+        );
 
         tv.advance(1310);
         await until(() => last().positionSeconds === 1310, 'E2 at its end');
@@ -246,7 +317,11 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
             2
         );
         await until(() => last().state === 'playing', 'E3 playing');
-        expect(opened[0]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E3', start: 0 });
+        expect(opened[0]).toEqual({
+            title: 'Malfaisante',
+            subtitle: 'S1 E3',
+            start: 0,
+        });
         expect(last().index).toBe(2);
         tv.advance(300);
         await until(() => last().positionSeconds === 300, 'E3 at 5 min');
@@ -270,24 +345,46 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
         await until(() => last().positionSeconds === 850, 'E1 at 850');
 
         await session.playEpisode(1);
-        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
+        await until(
+            () => last().state === 'playing' && last().index === 1,
+            'E2 playing'
+        );
         // E1 saved where it was left, E2 from its start.
         expect(positions.filter((p) => p.final)).toEqual([
             { id: 101, at: 850, duration: 1500, final: true },
         ]);
-        expect(opened[1]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E2', start: 0 });
+        expect(opened[1]).toEqual({
+            title: 'Malfaisante',
+            subtitle: 'S1 E2',
+            start: 0,
+        });
 
         tv.advance(60);
         await until(() => last().positionSeconds === 60, 'E2 at 1 min');
         await session.playEpisode(0);
-        await until(() => last().state === 'playing' && last().index === 0, 'E1 again');
+        await until(
+            () => last().state === 'playing' && last().index === 0,
+            'E1 again'
+        );
         // Back to E1: where it was left in this session, not where it was sent from.
-        expect(opened[2]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E1', start: 850 });
-        expect(last().queue?.[1]).toEqual({ label: 'S1 E2', season: 1, seen: false, progress: 0.04 });
+        expect(opened[2]).toEqual({
+            title: 'Malfaisante',
+            subtitle: 'S1 E1',
+            start: 850,
+        });
+        expect(last().queue?.[1]).toEqual({
+            label: 'S1 E2',
+            season: 1,
+            seen: false,
+            progress: 0.04,
+        });
 
         // A seen episode starts over; the one playing, or one out of the run, does nothing.
         await session.playEpisode(2);
-        await until(() => last().state === 'playing' && last().index === 2, 'E3 playing');
+        await until(
+            () => last().state === 'playing' && last().index === 2,
+            'E3 playing'
+        );
         expect(opened[3].start).toBe(0);
         const loads = tv.loads.length;
         await session.playEpisode(2);
@@ -370,12 +467,12 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
             started.push(id);
             return id;
         }) as unknown as typeof setInterval);
-        const clearSpy = jest.spyOn(global, 'clearInterval').mockImplementation(((
-            id: Parameters<typeof clearInterval>[0]
-        ) => {
-            cleared.add(id);
-            realClear(id);
-        }) as unknown as typeof clearInterval);
+        const clearSpy = jest
+            .spyOn(global, 'clearInterval')
+            .mockImplementation(((id: Parameters<typeof clearInterval>[0]) => {
+                cleared.add(id);
+                realClear(id);
+            }) as unknown as typeof clearInterval);
         try {
             const { tv, channel } = await connectTv();
             tv.failNextLoad = true;
@@ -384,13 +481,19 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
             const session = new CastSession({
                 channel,
                 deviceName: 'Salon',
-                openStream: async () => ({ url: 'http://192.168.1.20:5000/x', durationSeconds: null }),
+                openStream: async () => ({
+                    url: 'http://192.168.1.20:5000/x',
+                    durationSeconds: null,
+                }),
                 closeStream: () => (closed += 1),
                 onStatus: (s) => statuses.push(s),
                 onPosition: () => undefined,
             });
             await session.start([film]);
-            expect(statuses[statuses.length - 1]).toMatchObject({ state: 'error', error: 'load-failed' });
+            expect(statuses[statuses.length - 1]).toMatchObject({
+                state: 'error',
+                error: 'load-failed',
+            });
             expect(closed).toBe(1);
             expect(channel.isClosed).toBe(true);
             expect(started.length).toBeGreaterThan(0); // the channel's heartbeat
@@ -411,13 +514,20 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
  * falls back to the stream of today.
  */
 describe('CastSession in HLS (C275 b) — against a fake TV, never the real one', () => {
-    const contentTypes = (tv: FakeCastReceiver) => tv.loads.map((load) => load.contentType);
+    const contentTypes = (tv: FakeCastReceiver) =>
+        tv.loads.map((load) => load.contentType);
     const ended = (statuses: CastStatus[]) =>
         statuses.some((s) => s.state === 'error' || s.state === 'stopped');
 
     it('a film with a list goes whole, from its resume point, and the TV’s clock is the film’s', async () => {
-        const { tv, session, opened, positions, last } = await startSession([film], 0, { hls: true });
-        expect(opened).toEqual([{ title: 'Stardust', subtitle: undefined, start: 600 }]);
+        const { tv, session, opened, positions, last } = await startSession(
+            [film],
+            0,
+            { hls: true }
+        );
+        expect(opened).toEqual([
+            { title: 'Stardust', subtitle: undefined, start: 600 },
+        ]);
         expect(tv.loads).toHaveLength(1);
         expect(tv.loads[0]).toMatchObject({
             contentId: HLS_LIST,
@@ -434,7 +544,10 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
         // The TV says 600 s: the film is at 600 s, not 600 + 600.
         expect(last().positionSeconds).toBe(600);
         tv.advance(37);
-        await until(() => last().positionSeconds === 637, 'the TV clock, as is');
+        await until(
+            () => last().positionSeconds === 637,
+            'the TV clock, as is'
+        );
         expect(last().durationSeconds).toBe(7600);
         await session.stop();
         expect(positions.filter((p) => p.final)).toEqual([
@@ -443,12 +556,16 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('the length the TV reads in the list fills an unknown one, the resume point not added', async () => {
-        const { tv, session, last } = await startSession([{ ...film, durationSeconds: null }], 0, {
-            hls: true,
-            tv: (t) => {
-                t.listDuration = 7600;
-            },
-        });
+        const { tv, session, last } = await startSession(
+            [{ ...film, durationSeconds: null }],
+            0,
+            {
+                hls: true,
+                tv: (t) => {
+                    t.listDuration = 7600;
+                },
+            }
+        );
         // Nothing to tell the TV: it reads the length in the list.
         expect(tv.loads[0].duration).toBeNull();
         await until(() => last().state === 'playing', 'playing');
@@ -458,7 +575,9 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('a jump is one SEEK in the list: no new LOAD, no new stream, the bar there at once', async () => {
-        const { tv, session, opened, last } = await startSession([film], 0, { hls: true });
+        const { tv, session, opened, last } = await startSession([film], 0, {
+            hls: true,
+        });
         await until(() => last().state === 'playing', 'playing');
         tv.advance(100);
         await until(() => last().positionSeconds === 700, 'at 700');
@@ -468,17 +587,26 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
         await jumped;
         await until(() => tv.seeks.length === 1, 'the SEEK reached the TV');
         expect(tv.seeks).toEqual([
-            { mediaSessionId: 1, currentTime: 400, resumeState: 'PLAYBACK_START' },
+            {
+                mediaSessionId: 1,
+                currentTime: 400,
+                resumeState: 'PLAYBACK_START',
+            },
         ]);
         tv.advance(5);
-        await until(() => last().positionSeconds === 405, 'the clock counts from 400');
+        await until(
+            () => last().positionSeconds === 405,
+            'the clock counts from 400'
+        );
         expect(tv.loads).toHaveLength(1);
         expect(opened).toHaveLength(1);
         await session.stop();
     });
 
     it('a status the TV sent before it acted on the SEEK does not move the bar back', async () => {
-        const { tv, session, statuses, last } = await startSession([film], 0, { hls: true });
+        const { tv, session, statuses, last } = await startSession([film], 0, {
+            hls: true,
+        });
         await until(() => last().state === 'playing', 'playing');
         tv.advance(100);
         await until(() => last().positionSeconds === 700, 'at 700');
@@ -497,7 +625,9 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('two quick jumps (« 30 secondes, plus loin »): two SEEKs, the second counted from the first', async () => {
-        const { tv, session, last } = await startSession([film], 0, { hls: true });
+        const { tv, session, last } = await startSession([film], 0, {
+            hls: true,
+        });
         await until(() => last().state === 'playing', 'playing');
         void session.seekTo(400);
         void session.seekBy(30);
@@ -536,15 +666,23 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('the TV refuses the list: the stream of today at the same second, no error, nothing saved as final', async () => {
-        const { tv, session, opened, positions, statuses, last, closed } = await startSession([film], 0, {
-            hls: true,
-            tv: (t) => {
-                t.refusesHls = true;
-            },
-        });
-        await until(() => last().state === 'playing', 'playing the stream of today');
+        const { tv, session, opened, positions, statuses, last, closed } =
+            await startSession([film], 0, {
+                hls: true,
+                tv: (t) => {
+                    t.refusesHls = true;
+                },
+            });
+        await until(
+            () => last().state === 'playing',
+            'playing the stream of today'
+        );
         expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
-        expect(tv.loads[1]).toMatchObject({ contentId: relay(600), streamType: 'LIVE', currentTime: 0 });
+        expect(tv.loads[1]).toMatchObject({
+            contentId: relay(600),
+            streamType: 'LIVE',
+            currentTime: 0,
+        });
         expect(opened.map((o) => o.start)).toEqual([600, 600]);
         expect(ended(statuses)).toBe(false);
         expect(positions.filter((p) => p.final)).toEqual([]);
@@ -555,7 +693,10 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
         // A jump is a LOAD again.
         await session.seekTo(1000);
         expect(tv.seeks).toEqual([]);
-        expect(tv.loads[2]).toMatchObject({ contentId: relay(1000), contentType: 'video/mp4' });
+        expect(tv.loads[2]).toMatchObject({
+            contentId: relay(1000),
+            contentType: 'video/mp4',
+        });
         await session.stop();
     });
 
@@ -565,16 +706,20 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     ])(
         'the TV opens the list, then its player $what before playing it: the stream of today goes',
         async ({ how }) => {
-            const { tv, session, opened, positions, statuses, last } = await startSession([film], 0, {
-                hls: true,
-                tv: (t) => {
-                    t.loadsSlowly = true;
-                },
-            });
+            const { tv, session, opened, positions, statuses, last } =
+                await startSession([film], 0, {
+                    hls: true,
+                    tv: (t) => {
+                        t.loadsSlowly = true;
+                    },
+                });
             expect(last().state).toBe('loading');
             tv.loadsSlowly = false;
             tv[how]();
-            await until(() => last().state === 'playing', 'playing the stream of today');
+            await until(
+                () => last().state === 'playing',
+                'playing the stream of today'
+            );
             expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
             expect(opened.map((o) => o.start)).toEqual([600, 600]);
             expect(ended(statuses)).toBe(false);
@@ -584,14 +729,18 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     );
 
     it('the TV opens the list but does not play it in time: the stream of today goes', async () => {
-        const { tv, session, opened, positions, statuses, last } = await startSession([film], 0, {
-            hls: true,
-            hlsFallbackMs: 50,
-            tv: (t) => {
-                t.loadsSlowly = true;
-            },
-        });
-        await until(() => tv.loads.length === 2, 'the stream of today after the wait');
+        const { tv, session, opened, positions, statuses, last } =
+            await startSession([film], 0, {
+                hls: true,
+                hlsFallbackMs: 50,
+                tv: (t) => {
+                    t.loadsSlowly = true;
+                },
+            });
+        await until(
+            () => tv.loads.length === 2,
+            'the stream of today after the wait'
+        );
         expect(tv.loads[1]).toMatchObject({
             contentId: relay(600),
             contentType: 'video/mp4',
@@ -622,7 +771,9 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('played, then an error: an error, as with the stream of today — no fallback', async () => {
-        const { tv, opened, positions, last } = await startSession([film], 0, { hls: true });
+        const { tv, opened, positions, last } = await startSession([film], 0, {
+            hls: true,
+        });
         await until(() => last().state === 'playing', 'playing');
         tv.advance(30);
         await until(() => last().positionSeconds === 630, 'at 630');
@@ -637,17 +788,24 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('after a fallback, the next episode goes straight as the stream of today', async () => {
-        const { tv, session, last } = await startSession([episode(1, 1500), episode(2, 1500)], 0, {
-            hls: true,
-            tv: (t) => {
-                t.refusesHls = true;
-            },
-        });
+        const { tv, session, last } = await startSession(
+            [episode(1, 1500), episode(2, 1500)],
+            0,
+            {
+                hls: true,
+                tv: (t) => {
+                    t.refusesHls = true;
+                },
+            }
+        );
         await until(() => last().state === 'playing', 'E1 playing');
         tv.advance(1460);
         await until(() => last().positionSeconds === 1460, 'E1 near its end');
         tv.finish();
-        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
+        await until(
+            () => last().state === 'playing' && last().index === 1,
+            'E2 playing'
+        );
         // No list tried again: the TV refused one in this session.
         expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4', 'video/mp4']);
         await session.stop();
@@ -685,7 +843,9 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('« stop » while a LOAD is on its way: stopped it stays, the relay closed once', async () => {
-        const { tv, session, statuses, last, closed } = await startSession([film]);
+        const { tv, session, statuses, last, closed } = await startSession([
+            film,
+        ]);
         await until(() => last().state === 'playing', 'playing');
         tv.answersLoadAfterMs = 100;
         void session.seekTo(1000);
@@ -700,15 +860,22 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('a slow TV that refuses the list after the wait: one fallback, and its late refusal ends nothing', async () => {
-        const { tv, session, opened, statuses, last } = await startSession([film], 0, {
-            hls: true,
-            hlsFallbackMs: 30,
-            tv: (t) => {
-                t.refusesHls = true;
-                t.answersLoadAfterMs = 150;
-            },
-        });
-        await until(() => last().state === 'playing', 'playing the stream of today');
+        const { tv, session, opened, statuses, last } = await startSession(
+            [film],
+            0,
+            {
+                hls: true,
+                hlsFallbackMs: 30,
+                tv: (t) => {
+                    t.refusesHls = true;
+                    t.answersLoadAfterMs = 150;
+                },
+            }
+        );
+        await until(
+            () => last().state === 'playing',
+            'playing the stream of today'
+        );
         expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
         expect(opened).toHaveLength(2);
         expect(ended(statuses)).toBe(false);
@@ -730,7 +897,11 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('a list cut long before the end loads the list again from there, not a SEEK', async () => {
-        const { tv, session, opened, positions, last } = await startSession([film], 0, { hls: true });
+        const { tv, session, opened, positions, last } = await startSession(
+            [film],
+            0,
+            { hls: true }
+        );
         await until(() => last().state === 'playing', 'playing');
         tv.advance(900);
         await until(() => last().positionSeconds === 1500, 'at 1500');
@@ -759,9 +930,16 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
         tv.advance(1460);
         await until(() => last().positionSeconds === 1460, 'E1 near its end');
         tv.finish();
-        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
+        await until(
+            () => last().state === 'playing' && last().index === 1,
+            'E2 playing'
+        );
         expect(contentTypes(tv)).toEqual([HLS_TYPE, HLS_TYPE]);
-        expect(tv.loads[1]).toMatchObject({ subtitle: 'S1 E2', currentTime: 0, duration: 1500 });
+        expect(tv.loads[1]).toMatchObject({
+            subtitle: 'S1 E2',
+            currentTime: 0,
+            duration: 1500,
+        });
         expect(positions.filter((p) => p.final)).toEqual([
             { id: 101, at: 1500, duration: 1500, final: true },
         ]);
@@ -771,19 +949,30 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
     });
 
     it('a jump while the fallback loads: the stream of today goes from the jump, with no error', async () => {
-        const { tv, session, opened, statuses, last } = await startSession([film], 0, {
-            hls: true,
-            tv: (t) => {
-                t.refusesHls = true;
-                t.answersLoadAfterMs = 80;
-            },
-        });
-        await until(() => tv.loads.length === 2, 'the fallback LOAD on its way');
+        const { tv, session, opened, statuses, last } = await startSession(
+            [film],
+            0,
+            {
+                hls: true,
+                tv: (t) => {
+                    t.refusesHls = true;
+                    t.answersLoadAfterMs = 80;
+                },
+            }
+        );
+        await until(
+            () => tv.loads.length === 2,
+            'the fallback LOAD on its way'
+        );
         await session.seekTo(1000);
         await until(() => last().state === 'playing', 'playing');
         expect(last().positionSeconds).toBe(1000);
         expect(opened.map((o) => o.start)).toEqual([600, 600, 1000]);
-        expect(tv.loads.map((l) => l.contentId)).toEqual([HLS_LIST, relay(600), relay(1000)]);
+        expect(tv.loads.map((l) => l.contentId)).toEqual([
+            HLS_LIST,
+            relay(600),
+            relay(1000),
+        ]);
         expect(tv.seeks).toEqual([]);
         // The answer to the replaced LOAD has come back meanwhile: nothing moved.
         await sleep(120);

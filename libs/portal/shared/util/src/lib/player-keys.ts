@@ -5,7 +5,8 @@ export type PlayerKeyAction =
     | 'seek-forward'
     | 'volume-up'
     | 'volume-down'
-    | 'mute-audio';
+    | 'mute-audio'
+    | 'picture-format';
 
 /**
  * The player's keys, the same for everyone: choosing them, in the keyboard
@@ -21,6 +22,7 @@ const PLAYER_KEYS: ReadonlyMap<string, PlayerKeyAction> = new Map([
     ['ArrowUp', 'volume-up'],
     ['ArrowDown', 'volume-down'],
     ['M', 'mute-audio'],
+    ['Z', 'picture-format'],
 ]);
 
 /**

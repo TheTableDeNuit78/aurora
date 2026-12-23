@@ -1,3 +1,5 @@
+import { once } from 'events';
+import type { ReadStream } from 'fs';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -119,6 +121,24 @@ describe('openEpgSourceStream', () => {
         await expect(
             readAll(await openEpgSourceStream(file, LOCAL))
         ).rejects.toThrow();
+    });
+
+    it('closes only once the file is closed, even interrupted half-way', async () => {
+        const file = join(dir, 'guide.xml');
+        writeFileSync(file, xmltv.padEnd(1024 * 1024));
+        const open = jest.spyOn(
+            jest.requireActual<typeof import('fs')>('fs'),
+            'createReadStream'
+        );
+        const stream = await openEpgSourceStream(file, LOCAL);
+        const source = open.mock.results[0].value as ReadStream;
+        open.mockRestore();
+
+        await once(stream, 'data');
+        stream.destroy();
+        await once(stream, 'close');
+
+        expect(source.closed).toBe(true);
     });
 
     it('routes remote links through the validated HTTP client', async () => {

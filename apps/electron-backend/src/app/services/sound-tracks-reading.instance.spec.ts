@@ -2,6 +2,8 @@ import { HEARD_FRENCH_CHANGED_EVENT } from '@iptvnator/shared/interfaces';
 
 const mockHandlers = new Map<string, () => unknown>();
 const mockSend = jest.fn();
+/** The database worker of its own the choice is asked to, and its end. */
+const mockOwn = { request: jest.fn(), shutdown: jest.fn() };
 let mockDownloads = false;
 let mockFfmpeg: string | null = 'C:/synthetic/ffmpeg.exe';
 jest.mock('electron', () => ({
@@ -23,6 +25,10 @@ jest.mock('../app', () => ({
 }));
 jest.mock('./database-worker-client', () => ({
     databaseWorkerClient: { request: jest.fn() },
+    DatabaseWorkerClient: class {
+        request = (...asked: unknown[]) => mockOwn.request(...asked);
+        shutdown = () => mockOwn.shutdown();
+    },
 }));
 jest.mock('./french-audio-listening.instance', () => ({
     readSheet: jest.fn(),
@@ -55,11 +61,9 @@ describe('the reading of the sound tracks, in the app', () => {
         const { databaseWorkerClient } =
             await import('./database-worker-client');
         const request = databaseWorkerClient.request as jest.Mock;
-        request
-            .mockReset()
-            .mockImplementation(async (operation: string) =>
-                operation === 'DB_SOUND_TRACKS_TO_READ' ? [ACCOUNT] : true
-            );
+        request.mockReset().mockResolvedValue(true);
+        mockOwn.request.mockReset().mockResolvedValue([ACCOUNT]);
+        mockOwn.shutdown.mockReset().mockResolvedValue(undefined);
         const { readSheet } = await import('./french-audio-listening.instance');
         (readSheet as jest.Mock)
             .mockReset()
@@ -90,8 +94,13 @@ describe('the reading of the sound tracks, in the app', () => {
         const url =
             'http://synthetic.example:8080/movie/synthetic-user/synthetic-pass/12.mkv';
         expect(await pass()).toBe(url);
-        expect(request.mock.calls).toEqual([
+        // 5-BASE-TRAVAUX-DE-FOND-A-PART: every verdict is weighed in a worker
+        // of its own, gone after; the one the clicks wait for writes only.
+        expect(mockOwn.request.mock.calls).toEqual([
             ['DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] }],
+        ]);
+        expect(mockOwn.shutdown).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls).toEqual([
             [
                 'DB_NOTE_SOUND_TRACKS',
                 {
@@ -117,6 +126,7 @@ describe('the reading of the sound tracks, in the app', () => {
         const off = await start(false);
         expect(await off.pass()).toBeNull();
         expect(off.request).not.toHaveBeenCalled();
+        expect(mockOwn.request).not.toHaveBeenCalled();
 
         mockDownloads = true;
         const busy = await start(true);

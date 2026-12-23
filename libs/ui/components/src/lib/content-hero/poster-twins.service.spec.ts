@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { PHONE_UPRIGHT_MEDIA } from '../season-container/phone-upright';
+import { phonePosterWidth } from './phone-picture';
 import { PosterTwins, tmdbPosterTwin } from './poster-twins.service';
 
 const DEAD =
@@ -56,6 +60,121 @@ describe('tmdbPosterTwin (C160 b)', () => {
     });
 });
 
+// 3.23: a phone keeps 100 MB of posters. At the size its cards draw, they are
+// 3 128; at the size the provider gives, 1 297.
+describe('PosterTwins.cardAddresses, on a phone (3.23)', () => {
+    const tmdb = (size: string) =>
+        `https://image.tmdb.org/t/p/${size}/4eovOD3B1W4EpPGFdLezjYesVfz.jpg`;
+    const GIVEN = tmdb('w600_and_h900_bestv2');
+    const real = {
+        matchMedia: window.matchMedia,
+        width: Object.getOwnPropertyDescriptor(window.screen, 'width'),
+        dots: window.devicePixelRatio,
+    };
+    function device(width: number, dots: number, phone = true): PosterTwins {
+        window.matchMedia = ((query: string) => ({
+            matches: phone && query === PHONE_UPRIGHT_MEDIA,
+        })) as unknown as typeof window.matchMedia;
+        Object.defineProperty(window.screen, 'width', {
+            configurable: true,
+            value: width,
+        });
+        window.devicePixelRatio = dots;
+        return new PosterTwins();
+    }
+    /** Hugo's Galaxy A55. */
+    const a55 = () => device(384, 2.8125);
+
+    afterEach(() => {
+        window.matchMedia = real.matchMedia;
+        if (real.width)
+            Object.defineProperty(window.screen, 'width', real.width);
+        else delete (window.screen as { width?: number }).width;
+        window.devicePixelRatio = real.dots;
+    });
+
+    it('asks TMDB for the size of the card first, then as given', () => {
+        const twins = a55();
+        expect(twins.cardAddresses(GIVEN)).toEqual([tmdb('w342'), GIVEN]);
+        expect(twins.cardAddresses(tmdb('w500'))).toEqual([
+            tmdb('w342'),
+            tmdb('w500'),
+        ]);
+        expect(twins.cardAddresses(tmdb('original'))).toEqual([
+            tmdb('w342'),
+            tmdb('original'),
+        ]);
+        // 6 103 series are given narrower than the card: blurred.
+        expect(twins.cardAddresses(tmdb('w154'))).toEqual([
+            tmdb('w342'),
+            tmdb('w154'),
+        ]);
+    });
+
+    it('asks once when the given size is the right one, and touches no other site', () => {
+        const twins = a55();
+        expect(twins.cardAddresses(tmdb('w342'))).toEqual([tmdb('w342')]);
+        const other = 'http://example.org/t/p/w500/poster.jpg';
+        expect(twins.cardAddresses(other)).toEqual([other]);
+        expect(twins.cardAddresses(' ')).toEqual([]);
+        expect(twins.cardAddresses(undefined)).toEqual([]);
+    });
+
+    it('sizes the twin of a dead site too', () => {
+        const twins = a55();
+        expect(twins.cardAddresses(DEAD)).toEqual([DEAD, tmdb('w342'), TWIN]);
+        for (const dead of [DEAD, DEAD_2, DEAD_3]) twins.broke(dead);
+        expect(twins.cardAddresses(DEAD)).toEqual([tmdb('w342'), TWIN, DEAD]);
+    });
+
+    it('stays sharp on a phone with wider cards, and on a wide card', () => {
+        // 360 points wide: two columns of 159, 477 dots.
+        expect(device(360, 3).cardAddresses(GIVEN)).toEqual([
+            tmdb('w500'),
+            GIVEN,
+        ]);
+        // Given sharp enough, and lighter than TMDB's next size: kept.
+        expect(device(360, 3.5).cardAddresses(GIVEN)).toEqual([GIVEN]);
+        // « Reprendre »: 252 points, 709 dots.
+        expect(a55().cardAddresses(tmdb('w1280'), 252)).toEqual([
+            tmdb('w780'),
+            tmdb('w1280'),
+        ]);
+    });
+
+    it('changes nothing on a PC', () => {
+        expect(device(1920, 1, false).cardAddresses(GIVEN)).toEqual([GIVEN]);
+        expect(device(1920, 1, false).cardAddresses(DEAD)).toEqual([
+            DEAD,
+            TWIN,
+        ]);
+    });
+
+    it('counts the columns as the sheets draw them', () => {
+        expect(phonePosterWidth(412)).toBe((412 - 32 - 2 * 10) / 3);
+        expect(phonePosterWidth(360)).toBe((360 - 32 - 10) / 2);
+        // Home's poster, wider than the grid's 110.7 and 104.5.
+        expect(phonePosterWidth(384)).toBe(112);
+        expect(phonePosterWidth(480)).toBe(112);
+        // From the workspace root: the ESM runner has no `__dirname`.
+        const sheet = (path: string) =>
+            readFileSync(resolve(process.cwd(), path), 'utf8');
+        for (const grid of [
+            'libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.scss',
+            'libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.scss',
+        ]) {
+            expect(sheet(grid)).toMatch(
+                /repeat\(auto-fill, minmax\(104px, 1fr\)\);\s*gap: 14px 10px;/
+            );
+        }
+        expect(
+            sheet(
+                'libs/workspace/dashboard/feature/src/lib/rails/_dashboard-rail-geometry.scss'
+            )
+        ).toContain('$phone-poster-width: 112px;');
+    });
+});
+
 describe('PosterTwins (C160 b)', () => {
     it('tries the poster first, then its twin; a poster without twin alone; a blank none', () => {
         const twins = new PosterTwins();
@@ -65,16 +184,6 @@ describe('PosterTwins (C160 b)', () => {
         ]);
         expect(twins.addresses('  ')).toEqual([]);
         expect(twins.addresses(undefined)).toEqual([]);
-    });
-
-    it('puts the twin first once a site had 3 broken posters and none drawn', () => {
-        const twins = new PosterTwins();
-        twins.broke(DEAD);
-        twins.broke(DEAD_2);
-        expect(twins.addresses(DEAD_4)).toEqual([DEAD_4, TWIN_4]);
-        twins.broke(DEAD_3);
-        // The twin first, the poster's own address still after it.
-        expect(twins.addresses(DEAD_4)).toEqual([TWIN_4, DEAD_4]);
     });
 
     it('keeps a site alive once one of its posters was drawn', () => {
@@ -88,7 +197,7 @@ describe('PosterTwins (C160 b)', () => {
         expect(twins.addresses(DEAD_4)).toEqual([DEAD_4, TWIN_4]);
     });
 
-    it('counts neither posters without a twin, nor TMDB drawing, nor another site', () => {
+    it('puts the twin first at the 3rd broken poster of a site, counting neither those without a twin, nor TMDB drawing, nor another site', () => {
         const twins = new PosterTwins();
         for (let i = 0; i < 5; i++)
             twins.broke(`http://dino.proxytx.cloud:80/p${i}.jpg`);
@@ -106,7 +215,9 @@ describe('PosterTwins (C160 b)', () => {
         twins.drew(TWIN);
         twins.broke(DEAD);
         twins.broke(DEAD_2);
+        expect(twins.addresses(DEAD_4)).toEqual([DEAD_4, TWIN_4]);
         twins.broke(DEAD_3);
+        // The twin first, the poster's own address still after it.
         expect(twins.addresses(DEAD_4)).toEqual([TWIN_4, DEAD_4]);
     });
 });

@@ -111,8 +111,8 @@ export function castSeasonGroups(
  * slid to the very place (Hugo, 1 Dec. 2026 at 19:17). When several TVs
  * answered « Sur la télé », it asks which one first. Nothing here reaches the
  * TV without a click (Hugo, 30 Nov 2026 at 18:28: « n'envoie pas auto des
- * trucs a la tele »). Mounted `@defer (on idle)` (the PC, or the phone
- * through the PC: C249 b), so the launch does not carry it.
+ * trucs a la tele »). Its code comes only once it has something to show
+ * (`TvBarGate`, `startTvBarWatch`), so the launch never carries it.
  */
 @Component({
     selector: 'app-tv-cast-bar',

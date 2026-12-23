@@ -1,0 +1,16 @@
+@use '../../../../../../../ui/styles/context-menu-panel' as context-menu;
+
+:host {
+    display: contents;
+}
+
+// A zero-size point the menu opens from, placed at the pointer.
+.catalog-card-menu-anchor {
+    position: fixed;
+    width: 0;
+    height: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+@include context-menu.panel('catalog-card-menu-panel');

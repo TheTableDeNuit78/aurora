@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    inject,
     input,
     output,
 } from '@angular/core';
@@ -9,6 +10,8 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
+import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
+import { VOD_SOURCE_AHEAD } from './vod-source-ahead';
 import { buildVodSourceTags, sourceNeedsCheck } from './vod-source-tags';
 import { VodSourceTagListComponent } from './vod-source-tag-list.component';
 import { playlistDisplayLabel } from '@iptvnator/shared/interfaces';
@@ -25,7 +28,13 @@ import { playlistDisplayLabel } from '@iptvnator/shared/interfaces';
     templateUrl: './vod-source-row.component.html',
     styleUrls: ['./vod-source-row.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIcon, MatTooltip, TranslatePipe, VodSourceTagListComponent],
+    imports: [
+        MatIcon,
+        MatTooltip,
+        SheetPrefetchDirective,
+        TranslatePipe,
+        VodSourceTagListComponent,
+    ],
 })
 export class VodSourceRowComponent {
     readonly source = input.required<VodSourceDescriptor>();
@@ -38,6 +47,9 @@ export class VodSourceRowComponent {
      * and again after the player is closed.
      */
     readonly playbackLive = input(false);
+
+    /** « Play here » reached: its account is asked before the click. */
+    protected readonly ahead = inject(VOD_SOURCE_AHEAD, { optional: true });
 
     readonly playRequested = output<string>();
     readonly pinRequested = output<string>();

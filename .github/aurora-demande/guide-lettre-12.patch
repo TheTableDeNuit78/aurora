@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+index adf28b72..aba19a40 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+@@ -184,7 +184,6 @@ export async function searchXtreamGuide(
+         report?.({ matches: hits.slice(), checked: 0, total: size });
+     }
+     // Full: no channel has a line to add.
+-    if (isFull(scoped.length > 0)) return hits;
+     if (typed) {
+         await typed;
+         checkCurrent();

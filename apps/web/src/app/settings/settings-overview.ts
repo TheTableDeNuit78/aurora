@@ -22,6 +22,7 @@ export const SETTINGS_SECTION_ICONS: Readonly<Record<string, string>> = {
     tmdb: 'loyalty',
     server: 'refresh',
     backup: 'storage',
+    'phone-app': 'smartphone',
 };
 
 /**
@@ -37,15 +38,17 @@ export const SETTINGS_PHONE_SECTION_ICONS: Readonly<Record<string, string>> = {
  * A section's line under its head on a phone (reglages.html:116, :126, :140,
  * `.sec-sous`): the page's subtitle, which the PC keeps for screen readers.
  * A section without one has no line. « Connexion au PC » has the phone's
- * own (reglages.html:167): the head that shows it is the phone's alone.
+ * own (reglages.html:167), and « Apparence » too, which has no titles switch
+ * there: the head that shows it is the phone's alone.
  */
 export const SETTINGS_SECTION_SUBTITLES: Readonly<Record<string, string>> = {
     general: 'SETTINGS.GENERAL_SUBTITLE',
-    appearance: 'SETTINGS.APPEARANCE_SUBTITLE',
+    appearance: 'SETTINGS.APPEARANCE_PHONE_SUBTITLE',
     playback: 'SETTINGS.PLAYBACK_SUBTITLE',
     epg: 'SETTINGS.EPG_SUBTITLE',
     dashboard: 'SETTINGS.DASHBOARD_SUBTITLE',
     server: 'SETTINGS.SERVER_PHONE_SUBTITLE',
+    'phone-app': 'SETTINGS.PHONE_APP.SUBTITLE',
 };
 
 export interface SettingsOverviewCard {

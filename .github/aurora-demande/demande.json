@@ -1,71 +1,162 @@
 {
- "source": "3dcd4a893595254cc118ebb35b6d68a5e4412b25",
- "lots": [],
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
+ "source": "dc1e45cf0e521a57b351a48e8a5a70f5ef0996f0",
+ "lots": [
+  "f1",
+  "guide-lettre.cjs"
  ],
- "fausses": [
-  {
-   "id": "rp1-0",
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Stalker, la catégorie ouverte 60 ms après le clic, l’essai d’avant",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
-    "de": 212,
-    "a": 217
+ "base": "86e7d7c7cb720e5829b0945e7f0144cbeff37eac",
+ "copie": "f1",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/channel-entry-identity.util.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "guide-lettre-1",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts"
+    ],
+    "tombe": "asks at each letter, keeps the last answer until the next one, and says when the typing pauses",
+    "dit": "la demande attend encore la pause"
+   },
+   {
+    "id": "guide-lettre-2",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "renders search hits at the display-offset time",
+    "dit": "à l’écran, la ligne attend encore la pause"
+   },
+   {
+    "id": "guide-lettre-3",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts"
+    ],
+    "tombe": "asks at each letter, keeps the last answer until the next one, and says when the typing pauses",
+    "dit": "la liste vidée à chaque lettre"
+   },
+   {
+    "id": "guide-lettre-4",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts"
+    ],
+    "tombe": "asks at each letter, keeps the last answer until the next one, and says when the typing pauses",
+    "dit": "sans réponse, les vieilles lignes restent après la pause"
+   },
+   {
+    "id": "guide-lettre-5",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts"
+    ],
+    "tombe": "asks at each letter, keeps the last answer until the next one, and says when the typing pauses",
+    "dit": "le même mot redemandé garde les vieilles lignes"
+   },
+   {
+    "id": "guide-lettre-6",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts"
+    ],
+    "tombe": "asks at each letter, keeps the last answer until the next one, and says when the typing pauses",
+    "dit": "l’attente dite à chaque lettre pousse les lignes"
+   },
+   {
+    "id": "guide-lettre-7",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts"
+    ],
+    "tombe": "asks at each letter, keeps the last answer until the next one, and says when the typing pauses",
+    "dit": "répondue avant la pause, elle se redit en attente"
+   },
+   {
+    "id": "guide-lettre-8",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts"
+    ],
+    "tombe": "distinguishes a failed provider search from a successful search with no results",
+    "dit": "en panne avant la pause, elle se redit en attente"
+   },
+   {
+    "id": "guide-lettre-9",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts"
+    ],
+    "tombe": "distinguishes a failed provider search from a successful search with no results",
+    "dit": "en panne, les vieilles lignes restent"
+   },
+   {
+    "id": "guide-lettre-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+    ],
+    "tombe": "answers from this PC while the letters are typed, and reads the channels once they pause",
+    "dit": "le fournisseur demandé à chaque lettre"
+   },
+   {
+    "id": "guide-lettre-11",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+    ],
+    "tombe": "answers from this PC while the letters are typed, and reads the channels once they pause",
+    "dit": "une recherche abandonnée lit quand même les chaînes"
+   },
+   {
+    "id": "guide-lettre-12",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+    ],
+    "tombe": "asks the guide on this PC first, and the provider nothing once it filled the list",
+    "dit": "liste pleine, elle attend encore"
+   },
+   {
+    "id": "guide-lettre-13",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+    ],
+    "tombe": "searches eligible channels outside the current scope and never queries hidden channels",
+    "dit": "le guide d’un compte ne transmet pas la pause"
+   },
+   {
+    "id": "guide-lettre-14",
+    "specs": [
+     "libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts"
+    ],
+    "tombe": "forwards programme search to the bridge, once the typing pauses",
+    "dit": "le guide d’une liste M3U n’attend pas la pause"
    }
-  },
-  {
-   "id": "rp1-1",
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Stalker, la catégorie ouverte 120 ms après le clic, l’essai d’avant",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
-    "de": 212,
-    "a": 217
-   }
-  },
-  {
-   "id": "rp1-2",
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Stalker, témoin (doit PASSER) : 120 ms après le clic, l’attente gardée",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
-    "de": 212,
-    "a": 217
-   }
-  },
-  {
-   "id": "rp1-3",
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "Stalker, le clic n’ouvre plus la page de la catégorie",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/stalker.e2e.ts",
-    "de": 199,
-    "a": 204
-   }
-  }
- ],
- "tours": [
-  {
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 181,
-   "fois": 20,
-   "workers": 2
-  }
- ]
+  ],
+  "formes": [
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+  ]
+ }
 }

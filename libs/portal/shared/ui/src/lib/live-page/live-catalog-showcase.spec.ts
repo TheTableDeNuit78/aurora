@@ -73,12 +73,9 @@ describe('createLiveCatalogShowcase', () => {
     // router destroys Films and creates Direct with no detection between,
     // so a page that says so as it is created keeps the shell's column — it
     // was built twice at each tab (a plain column, then Films' again).
-    it('tells the shell as soon as the page is created, before its first render', () => {
+    it('lays the page out as the old Direct from its creation, before its first render, and while its grid shows, the column never rising', () => {
         expect(layout.active()).toBe(true);
         expect(layout.fixedLead()).toBe(true);
-    });
-
-    it('lays the page out as the old Direct while its grid shows, the column never rising', () => {
         fixture.detectChanges();
 
         expect(fixture.componentInstance.showcase.mode()).toBe(true);
@@ -113,26 +110,26 @@ describe('createLiveCatalogShowcase', () => {
 
     // 3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4: the signal alone
     // moved the column at the next detection, a frame after the page had
-    // been drawn; the measure now lands on the shell's element in the
+    // been drawn; the measure now lands on the column the shell lends, in the
     // ResizeObserver's own callback, where the same frame lays it out.
     it("places the shell's column in the frame of the measure, before any detection", () => {
-        const shell = document.createElement('div');
-        const handBack = layout.attachShell(shell);
+        const column = document.createElement('div');
+        const handBack = layout.attachColumn(column);
         fixture.detectChanges();
 
         measure(190);
-        expect(shell.style.getPropertyValue('--catalog-lead-height')).toBe(
+        expect(column.style.getPropertyValue('--catalog-lead-height')).toBe(
             '190px'
         );
         measure(212);
-        expect(shell.style.getPropertyValue('--catalog-lead-height')).toBe(
+        expect(column.style.getPropertyValue('--catalog-lead-height')).toBe(
             '212px'
         );
 
         // Handed back (the shell gone): a measure no longer writes on it.
         handBack();
         measure(240);
-        expect(shell.style.getPropertyValue('--catalog-lead-height')).toBe(
+        expect(column.style.getPropertyValue('--catalog-lead-height')).toBe(
             '212px'
         );
         expect(layout.leadHeight()).toBe(240);

@@ -45,6 +45,15 @@
         <div class="channel-details">
             <div class="channel-name-row">
                 <div class="channel-name">{{ displayName() }}</div>
+                @if (showEpg() ? null : seenQuality(); as seen) {
+                    <!-- The guide off, the row has this line only. -->
+                    <span
+                        class="epg-time epg-seen"
+                        data-test-id="channel-seen-quality"
+                        [attr.title]="'CHANNELS.SEEN_QUALITY' | translate"
+                        >{{ seen }}</span
+                    >
+                }
                 @if (showEpg() && catchupAvailable()) {
                     <mat-icon
                         class="catchup-badge"
@@ -68,7 +77,20 @@
                     <div class="epg-title epg-title--now">
                         {{ program.title }}
                     </div>
-                    <div class="epg-timeline">
+                    <div
+                        class="epg-timeline"
+                        [class.epg-timeline--seen]="seenQuality()"
+                    >
+                        @if (seenQuality(); as seen) {
+                            <span
+                                class="epg-time epg-seen"
+                                data-test-id="channel-seen-quality"
+                                [attr.title]="
+                                    'CHANNELS.SEEN_QUALITY' | translate
+                                "
+                                >{{ seen }}</span
+                            >
+                        }
                         <span class="epg-time">{{
                             programDisplayMs(
                                 program.start,
@@ -92,6 +114,16 @@
                     </div>
                 } @else {
                     <div class="epg-placeholder">
+                        @if (seenQuality(); as seen) {
+                            <span
+                                class="epg-seen"
+                                data-test-id="channel-seen-quality"
+                                [attr.title]="
+                                    'CHANNELS.SEEN_QUALITY' | translate
+                                "
+                                >{{ seen }}</span
+                            >
+                        }
                         {{ 'EPG.NO_PROGRAM_INFO' | translate }}
                     </div>
                 }
@@ -108,6 +140,9 @@
                 <button
                     mat-icon-button
                     class="favorite-button"
+                    [class.slot-empty]="isFavorite() === null"
+                    [disabled]="isFavorite() === null"
+                    [attr.aria-hidden]="isFavorite() === null || null"
                     [matTooltip]="
                         (isFavorite()
                             ? 'CHANNELS.REMOVE_FAVORITE'

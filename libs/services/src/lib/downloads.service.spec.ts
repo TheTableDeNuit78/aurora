@@ -12,13 +12,17 @@ import type {
     ElectronBridgeDownloadStartPayload,
     ElectronBridgeDownloadStartResult,
 } from '@iptvnator/shared/interfaces';
+import { TranslateService } from '@ngx-translate/core';
 import { DownloadListLoadState } from './download-list-load-state';
+import { DownloadPlaceService } from './download-place.service';
 import { DownloadThroughputTracker } from './download-throughput-tracker';
 import { DownloadItem, DownloadsService } from './downloads.service';
+import { LazySnackBar } from './lazy-snack-bar/lazy-snack-bar';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 type TestDownloadsService = {
     downloads: WritableSignal<DownloadItem[]>;
+    isPaused: DownloadsService['isPaused'];
     downloadFolder: WritableSignal<string>;
     isAvailable: () => boolean;
     isLoadingDownloads: Signal<boolean>;
@@ -34,6 +38,7 @@ type TestDownloadsService = {
     updateMetadata: DownloadsService['updateMetadata'];
     downloadListLoadState: DownloadListLoadState;
     throughput: DownloadThroughputTracker;
+    waits: { follow: jest.Mock; stop: jest.Mock };
 };
 
 type DownloadsElectronStub = {
@@ -46,6 +51,10 @@ type DownloadsElectronStub = {
         Promise<{ success: boolean; error?: string }>,
         [number, DownloadMetadataSnapshot]
     >;
+    downloadsOpenFileHere?: jest.Mock<
+        Promise<{ success: boolean; url?: string }>,
+        [string]
+    >;
     downloadsPause?: jest.Mock<Promise<{ success: boolean }>, [number]>;
     downloadsRedownloadMissing?: jest.Mock<
         Promise<{ success: boolean; recovered?: boolean }>,
@@ -55,11 +64,17 @@ type DownloadsElectronStub = {
         Promise<{ success: boolean }>,
         [number, string]
     >;
+    downloadsRetry?: jest.Mock<Promise<{ success: boolean }>, [number, string]>;
     downloadsSelectFolder?: jest.Mock<
         Promise<string | null>,
         [defaultPath?: string]
     >;
     downloadsGetList: jest.Mock<Promise<DownloadItem[]>, []>;
+    downloadsDiskSpace?: jest.Mock<
+        Promise<{ freeBytes: number | null; ready: number[] }>,
+        []
+    >;
+    onDownloadsUpdate?: (callback: () => void) => () => void;
 };
 
 const metadataSnapshot: DownloadMetadataSnapshot = {
@@ -130,12 +145,14 @@ describe('DownloadsService', () => {
         Object.assign(service, {
             downloads,
             downloadFolder,
+            resumingIds: signal<readonly number[]>([]),
             isAvailable: () => true,
             downloadListLoadState,
             isLoadingDownloads: downloadListLoadState.isLoading,
             hasAuthoritativeDownloadList:
                 downloadListLoadState.hasAuthoritativeList,
             hasLoadedDownloads: downloadListLoadState.hasLoaded,
+            waits: { follow: jest.fn(), stop: jest.fn() },
             throughput: new DownloadThroughputTracker(
                 { now: () => 0, every: () => () => undefined },
                 { load: () => 0, save: () => undefined }
@@ -323,7 +340,10 @@ describe('DownloadsService', () => {
         testWindow.electron = electron;
         const service = createService();
 
-        await expect(service.selectFolder()).resolves.toBe('/selected');
+        const selected = service.selectFolder();
+        // 5-AUTRES-ECRANS-F1: nothing is waited for before the dialog opens.
+        expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
+        await expect(selected).resolves.toBe('/selected');
         expect(service.downloadFolder()).toBe('/selected');
         expect(electron.downloadsSelectFolder).toHaveBeenCalledTimes(1);
     });
@@ -458,6 +478,34 @@ describe('DownloadsService', () => {
         expect(electron.downloadsSelectFolder.mock.calls[0][0]).toBeUndefined();
     });
 
+    it('opens for the app’s own player only the formats it reads (idea 130)', async () => {
+        const opened = {
+            success: true,
+            url: 'http://127.0.0.1:50000/film/t/film.mkv',
+        };
+        const open = jest.fn(async (_filePath: string) => opened);
+        testWindow.electron = {
+            downloadsGetList: jest.fn(),
+            downloadsOpenFileHere: open,
+        };
+        const service = createService() as unknown as DownloadsService;
+        const left = { success: false, error: 'Not played here' };
+
+        await expect(
+            service.openDownloadHere('C:/Films/7.MKV')
+        ).resolves.toEqual(opened);
+        await expect(
+            service.openDownloadHere('C:/Films/7.avi')
+        ).resolves.toEqual(left);
+        expect(open.mock.calls).toEqual([['C:/Films/7.MKV']]);
+
+        // An older preload.
+        testWindow.electron = { downloadsGetList: jest.fn() };
+        await expect(
+            service.openDownloadHere('C:/Films/7.MKV')
+        ).resolves.toEqual(left);
+    });
+
     it('forwards pause requests to the main process', async () => {
         const electron = {
             downloadsGetList: jest.fn(async () => []),
@@ -474,24 +522,317 @@ describe('DownloadsService', () => {
         expect(electron.downloadsPause).toHaveBeenCalledWith(42);
     });
 
-    it('resolves the authorized folder before resuming a paused download', async () => {
+    it('shows a download resumed from the click, paused again when refused, its true status kept', async () => {
+        const paused: DownloadItem = {
+            ...createDownload(42),
+            status: 'paused',
+        };
+        let rows = [paused];
+        let answer = createDeferred<{ success: boolean }>();
         const electron = {
             downloadsGetDefaultFolder: jest.fn(async () => '/downloads'),
-            downloadsGetList: jest.fn(async () => []),
-            downloadsResume: jest.fn(
-                async (downloadId: number, downloadFolder: string) => ({
-                    success:
-                        downloadId === 42 && downloadFolder === '/downloads',
-                })
-            ),
+            downloadsGetList: jest.fn(async () => rows),
+            downloadsResume: jest.fn<
+                Promise<{ success: boolean }>,
+                [number, string]
+            >(() => answer.promise),
         };
         testWindow.electron = electron;
-        const service = createService();
+        const service = createService(rows);
+        const isPaused = () => service.isPaused(42, 'playlist-1', 'vod');
 
-        await expect(service.resumeDownload(42)).resolves.toEqual({
-            success: true,
-        });
+        const refused = service.resumeDownload(42);
+        expect(isPaused()).toBe(false);
+        answer.resolve({ success: false });
+        await expect(refused).resolves.toEqual({ success: false });
+        expect(isPaused()).toBe(true);
+
+        answer = createDeferred<{ success: boolean }>();
+        const resuming = service.resumeDownload(42);
+        // Another download's progress reads the list meanwhile.
+        await service.loadDownloads();
+        expect(isPaused()).toBe(false);
+        // What the guard of an account's places reads: it runs nowhere yet.
+        expect(service.downloads()[0].status).toBe('paused');
+        answer.resolve({ success: true });
+        await expect(resuming).resolves.toEqual({ success: true });
         expect(electron.downloadsResume).toHaveBeenCalledWith(42, '/downloads');
+        // Nor is it paused again before the list is read.
+        expect(isPaused()).toBe(false);
+
+        rows = [{ ...paused, status: 'downloading' }];
+        await service.loadDownloads();
+        rows = [paused];
+        await service.loadDownloads();
+        // Paused by hand since: « Reprendre » is there again.
+        expect(isPaused()).toBe(true);
+    });
+
+    // Idea 132: the engine pauses what the disk has no room for; the page
+    // resumes it, since it knows whether a film is playing.
+    describe('downloads that start again on their own', () => {
+        const waiting = (id: number): DownloadItem => ({
+            ...createDownload(id),
+            status: 'paused',
+            errorMessage: `DOWNLOAD_WAITS_FOR_SPACE (${1.5 * 1024 ** 3}): Free`,
+        });
+        /** Long enough for whatever must not happen to have happened. */
+        const settled = () =>
+            new Promise<void>((resolve) => setTimeout(resolve, 20));
+        const until = async (done: () => boolean) => {
+            for (let i = 0; i < 400 && !done(); i++) await settled();
+            expect(done()).toBe(true);
+        };
+        let injector: EnvironmentInjector;
+        afterEach(() => injector.destroy());
+
+        async function open(first: DownloadItem[]) {
+            let rows = first;
+            const looks: (() => void)[] = [];
+            jest.spyOn(globalThis, 'setInterval').mockImplementation(((
+                look: () => void,
+                ms: number
+            ) => {
+                if (ms === 20_000) looks.push(look);
+                return 0;
+            }) as never);
+            const space = jest.fn(async () => ({
+                freeBytes: 5,
+                ready: [1, 2],
+            }));
+            const resume = jest.fn(async (_id: number, _folder: string) => ({
+                success: true,
+            }));
+            const retry = jest.fn(async (_id: number, _folder: string) => ({
+                success: true,
+            }));
+            testWindow.electron = {
+                downloadsRetry: retry,
+                downloadsDiskSpace: space,
+                downloadsGetDefaultFolder: jest.fn(async () => '/downloads'),
+                downloadsGetList: jest.fn(async () => rows),
+                downloadsResume: resume,
+                onDownloadsUpdate: () => () => undefined,
+            };
+            const notice = jest.fn();
+            injector = createEnvironmentInjector(
+                [
+                    DownloadsService,
+                    DownloadPlaceService,
+                    { provide: LazySnackBar, useValue: { open: notice } },
+                    {
+                        provide: RuntimeCapabilitiesService,
+                        useValue: { supportsDownloads: true },
+                    },
+                    {
+                        provide: TranslateService,
+                        useValue: {
+                            currentLang: 'fr',
+                            instant: (key: string, words?: object) =>
+                                words ? `${key} ${JSON.stringify(words)}` : key,
+                        },
+                    },
+                ],
+                Injector.NULL as unknown as EnvironmentInjector
+            );
+            const service = injector.get(DownloadsService);
+            const show = async (next: DownloadItem[]) => {
+                rows = next;
+                await service.loadDownloads();
+                await settled();
+            };
+            await until(() => service.hasLoadedDownloads());
+            return {
+                looks,
+                notice,
+                place: injector.get(DownloadPlaceService),
+                resume,
+                retry,
+                show,
+                space,
+                times: () => [...service.retryTimes()],
+            };
+        }
+
+        it('resumes them once their disk has room, never while a film plays', async () => {
+            const t = await open([waiting(1), createDownload(2)]);
+            // Read every 20 s, for as long as one waits.
+            await until(() => t.looks.length === 1);
+            t.place.taken.set(true);
+            t.looks[0]();
+            await settled();
+            expect(t.space).not.toHaveBeenCalled();
+
+            t.place.taken.set(false);
+            t.looks[0]();
+            await until(() => t.resume.mock.calls.length > 0);
+            await settled();
+            // The second one is finished: its place in the answer is old.
+            expect(t.resume.mock.calls).toEqual([[1, '/downloads']]);
+
+            // The film started while the disk was being read.
+            t.space.mockImplementationOnce(async () => {
+                t.place.taken.set(true);
+                return { freeBytes: 5, ready: [1] };
+            });
+            window.dispatchEvent(new Event('focus'));
+            await settled();
+            expect(t.space).toHaveBeenCalledTimes(2);
+            expect(t.resume).toHaveBeenCalledTimes(1);
+
+            // None waits any more: nothing is read.
+            t.place.taken.set(false);
+            await t.show([createDownload(1)]);
+            window.dispatchEvent(new Event('focus'));
+            await settled();
+            expect(t.space).toHaveBeenCalledTimes(2);
+        });
+
+        it('says it once when a film starts waiting, not at the next opening', async () => {
+            const t = await open([waiting(1)]);
+            await until(() => t.looks.length === 1);
+            expect(t.notice).not.toHaveBeenCalled();
+
+            await t.show([waiting(1), waiting(2)]);
+            expect(t.notice).toHaveBeenCalledTimes(1);
+            expect(t.notice.mock.calls[0][0]).toBe(
+                'DOWNLOADS.SPACE.NOTICE {"title":"Movie 2","size":"1,5\u00a0DOWNLOADS.THROUGHPUT.UNIT.GB"}'
+            );
+            // The rest of a season: the list says it for each.
+            await t.show([waiting(1), waiting(2), waiting(3)]);
+            expect(t.notice).toHaveBeenCalledTimes(1);
+        });
+
+        // Idea 136.
+        describe('after a failure that may pass', () => {
+            const MINUTE = 60_000;
+            let now: number;
+            let online: jest.SpyInstance;
+            const failed = (
+                id: number,
+                changes: Partial<DownloadItem> = {}
+            ): DownloadItem => ({
+                ...createDownload(id),
+                bytesDownloaded: 1_000_000,
+                status: 'failed',
+                errorMessage:
+                    'DOWNLOAD_NETWORK_INTERRUPTED (ECONNRESET): Retry to continue from the saved partial file',
+                updatedAt: 'first',
+                ...changes,
+            });
+            const running = (id: number): DownloadItem => ({
+                ...createDownload(id),
+                status: 'downloading',
+            });
+            beforeEach(() => {
+                now = 1_800_000_000_000;
+                jest.spyOn(Date, 'now').mockImplementation(() => now);
+                online = jest.spyOn(navigator, 'onLine', 'get');
+                online.mockReturnValue(true);
+            });
+            /** Film 2 has just failed; its first try is a minute away. */
+            async function openWithOneFailed() {
+                const t = await open([running(2)]);
+                await t.show([failed(2)]);
+                await until(() => t.looks.length === 1);
+                return { ...t, look: t.looks[0] };
+            }
+
+            it('tries again later and later, four times, then leaves it to a click', async () => {
+                const t = await openWithOneFailed();
+                for (const [index, minutes] of [1, 5, 30, 120].entries()) {
+                    expect(t.times()).toEqual([[2, now + minutes * MINUTE]]);
+                    now += minutes * MINUTE - 1;
+                    t.look();
+                    await settled();
+                    expect(t.retry).toHaveBeenCalledTimes(index);
+                    now += 1;
+                    t.look();
+                    await until(() => t.retry.mock.calls.length === index + 1);
+                    expect(t.times()).toEqual([]);
+                    // It failed again before a list was read: its date tells.
+                    await t.show([failed(2, { updatedAt: `${index}` })]);
+                }
+                expect(t.retry).toHaveBeenLastCalledWith(2, '/downloads');
+                expect(t.times()).toEqual([]);
+            });
+
+            it('starts counting again once it has moved on, not on a server that starts over', async () => {
+                const t = await openWithOneFailed();
+                const failAgainAt = async (bytesDownloaded: number) => {
+                    const before = t.retry.mock.calls.length;
+                    now = t.times()[0][1];
+                    t.look();
+                    await until(() => t.retry.mock.calls.length > before);
+                    await t.show([running(2)]);
+                    await t.show([failed(2, { bytesDownloaded })]);
+                    return (t.times()[0][1] - now) / MINUTE;
+                };
+                expect(await failAgainAt(5_000_000)).toBe(1);
+                expect(await failAgainAt(2_000_000)).toBe(5);
+                // More than the last time, less than the most it ever had.
+                expect(await failAgainAt(4_000_000)).toBe(30);
+                expect(await failAgainAt(9_000_000)).toBe(1);
+            });
+
+            it('waits for the film to end and for the network, then goes at once', async () => {
+                const t = await openWithOneFailed();
+                now += MINUTE;
+                t.place.taken.set(true);
+                t.look();
+                await settled();
+                expect(t.times()).toEqual([[2, 0]]);
+
+                t.place.taken.set(false);
+                online.mockReturnValue(false);
+                t.look();
+                await settled();
+                expect(t.times()).toEqual([[2, 0]]);
+                expect(t.retry).not.toHaveBeenCalled();
+
+                online.mockReturnValue(true);
+                window.dispatchEvent(new Event('online'));
+                await until(() => t.retry.mock.calls.length === 1);
+
+                // The next one is 5 min away: the network back is enough.
+                await t.show([failed(2, { updatedAt: 'second' })]);
+                // The list is read again before the answer comes.
+                t.retry.mockImplementationOnce(async () => {
+                    await t.show([failed(2, { updatedAt: 'second' })]);
+                    return { success: false };
+                });
+                window.dispatchEvent(new Event('online'));
+                // Not even queued: a try like the others, and still watched.
+                await until(() => t.times()[0]?.[1] === now + 30 * MINUTE);
+                expect(t.retry).toHaveBeenCalledTimes(2);
+                window.dispatchEvent(new Event('online'));
+                await until(() => t.retry.mock.calls.length === 3);
+            });
+
+            it('leaves to a click what will not pass, an archive, and what failed another day', async () => {
+                const t = await open(
+                    [1, 3, 4, 5, 6].map(running).concat(failed(2))
+                );
+                await t.show([
+                    failed(1, {
+                        errorMessage: 'Request failed with status code 404',
+                    }),
+                    failed(2),
+                    failed(3, { errorMessage: 'DOWNLOAD_NOT_A_FILM: A page' }),
+                    failed(4, { contentType: 'catchup' }),
+                    failed(5, {
+                        errorMessage: 'Request failed with status code 503',
+                    }),
+                    running(6),
+                ]);
+                await until(() => t.looks.length === 1);
+                expect(t.times()).toEqual([[5, now + MINUTE]]);
+
+                // Tried by hand meanwhile: the app no longer has to.
+                await t.show([failed(1), failed(2), running(5)]);
+                expect(t.times()).toEqual([]);
+            });
+        });
     });
 
     it('re-downloads a missing completed file by managed id', async () => {

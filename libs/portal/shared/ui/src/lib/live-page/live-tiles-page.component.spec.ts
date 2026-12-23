@@ -160,6 +160,102 @@ describe('LiveTilesPageComponent', () => {
         expect(page().items()).toHaveLength(120);
     });
 
+    // The lock of 5-DIRECT-F5's cause: fifty tiles were built before Direct's
+    // first picture, fifteen of them on screen.
+    describe('its first picture', () => {
+        const { innerWidth, innerHeight } = window;
+        let frames: FrameRequestCallback[];
+        const tiles = () =>
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                'app-grid-list mat-card'
+            ).length;
+        /** Runs the frame's callbacks, the page's own and the grid's. */
+        const frame = () => {
+            for (const callback of frames.splice(0)) callback(0);
+            fixture.detectChanges();
+        };
+        const quiet = async () => {
+            await new Promise((resolve) => setTimeout(resolve));
+            fixture.detectChanges();
+        };
+        const open = (loading = false) => {
+            fixture.destroy();
+            frames = [];
+            fixture = TestBed.createComponent(HostComponent);
+            host = fixture.componentInstance;
+            host.loading.set(loading);
+            // A page waits only while it has no channel at all.
+            if (loading) host.rows.set([]);
+            fixture.detectChanges();
+        };
+
+        beforeEach(() => {
+            frames = [];
+            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+                (callback) => frames.push(callback)
+            );
+            // The app's startup window.
+            Object.assign(window, { innerWidth: 1264, innerHeight: 681 });
+        });
+        afterEach(() => {
+            jest.restoreAllMocks();
+            Object.assign(window, { innerWidth, innerHeight });
+        });
+
+        it('draws what the window holds, then the rest, without asking for a next page meanwhile', async () => {
+            open();
+            expect(tiles()).toBe(24);
+            expect(page().items()).toHaveLength(50);
+            // In jsdom the grid's bottom is always near: only the wait for
+            // the rest keeps the next page from being asked for.
+            frame();
+            expect(tiles()).toBe(24);
+            expect(page().items()).toHaveLength(50);
+
+            await quiet();
+            expect(tiles()).toBe(50);
+            expect(page().items()).toHaveLength(50);
+            // The grid's end is its own again.
+            frame();
+            expect(page().items()).toHaveLength(100);
+            expect(tiles()).toBe(100);
+        });
+
+        it('waits for the channels, then draws them the same way', async () => {
+            open(true);
+            frame();
+            await quiet();
+            expect(tiles()).toBe(0);
+
+            host.rows.set(rows(120));
+            host.loading.set(false);
+            fixture.detectChanges();
+            expect(tiles()).toBe(24);
+            frame();
+            await quiet();
+            expect(tiles()).toBe(50);
+        });
+
+        it('draws every later list whole', async () => {
+            open();
+            frame();
+            await quiet();
+            host.sort.set('name-asc');
+            fixture.detectChanges();
+            expect(tiles()).toBe(50);
+            toolbar()?.viewChange.emit('list');
+            fixture.detectChanges();
+            expect(tiles()).toBe(50);
+        });
+
+        it('draws nothing more once left', async () => {
+            open();
+            const cancelled = jest.spyOn(window, 'cancelAnimationFrame');
+            fixture.destroy();
+            expect(cancelled).toHaveBeenCalled();
+        });
+    });
+
     it('tells the channels it draws, a page at a time, before any is scrolled to', () => {
         expect(host.drawn.at(-1)).toEqual(host.rows().slice(0, 50));
         expect(host.visible).toEqual([]);

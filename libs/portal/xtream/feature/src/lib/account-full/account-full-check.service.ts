@@ -1,4 +1,5 @@
-import { inject, Injectable } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { inject, Injectable, untracked } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import {
     isXtreamAccountStreamUrl,
@@ -22,7 +23,9 @@ import {
     accountFullDialogConfig,
     AccountFullSheetComponent,
 } from './account-full-sheet.component';
+import { AccountPlaceAhead } from './account-place-ahead';
 import { readAccountUserInfo } from './account-user-info';
+import { ConnectionAhead } from './connection-ahead';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 export { ACCOUNT_FULL_CHECK_TIMEOUT_MS } from './account-user-info';
@@ -39,6 +42,13 @@ export interface StartWanted {
     /** Aborted when the caller drops the start. */
     readonly dropped?: AbortSignal;
 }
+
+/**
+ * How long a start on the phone still waits for its PC once the provider has
+ * answered ({@link AccountFullCheckService}, `read`). At home the PC answers
+ * first; out on 4G it never does, and no start must pay for it.
+ */
+export const PC_LOSSES_WAIT_MS = 300;
 
 /** The Xtream account a title would start on. */
 export interface AccountFullTarget {
@@ -71,6 +81,53 @@ export class AccountFullCheckService {
     private readonly streams = inject(PlayingStreamsService);
     private readonly anywhere = inject(PlayingAnywhereService);
     private readonly pauses = inject(PlaybackDownloadPauseService);
+    /** The account read before the click (5-LECTEUR-F5). */
+    private readonly ahead = new AccountPlaceAhead();
+    /** The connection its film starts on, opened then too (idea 172). */
+    private readonly connection = new ConnectionAhead(inject(DOCUMENT));
+
+    /**
+     * 5-LECTEUR-F5: reads the account of a fiche before its click, so that
+     * the start waits for nothing when a place is free. Nothing is asked
+     * while a player of this app reads from it: its start asks nothing.
+     */
+    askAhead(playlist: AccountFullPlaylist | null | undefined): void {
+        if (!playlist) return;
+        const account = { ...playlist, _id: playlist.id };
+        if (this.holds(account)) return;
+        this.connection.open(account.serverUrl);
+        this.ahead.ask(accountKey(account), this.heldKey(account), () =>
+            this.read(account)
+        );
+    }
+
+    /**
+     * The account's places. When stops count as ours there, its PC is asked
+     * too, on the phone, whether it lost a place since
+     * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1, the 4th window, 23 Dec 2026): a
+     * film closed on the phone, one opened on the PC and cut by a parent —
+     * the phone's next start took the parent for its own film and cut them.
+     * Both at once; the PC waited for only when a stop alone would let the
+     * start go, {@link PC_LOSSES_WAIT_MS} at most.
+     */
+    private async read(account: AccountFullTarget) {
+        const reading = readAccountUserInfo(this.api, account);
+        if (!this.letGo(account)) return reading;
+        const pc = this.anywhere.refreshElsewhereStops();
+        const userInfo = await reading;
+        if (untracked(() => this.weigh(account, userInfo, 0).sheet)) {
+            const enough = new Promise<void>((resolve) =>
+                setTimeout(resolve, PC_LOSSES_WAIT_MS)
+            );
+            await Promise.race([pc, enough]);
+        }
+        return userInfo;
+    }
+
+    /** Stops the provider may still count are taken for ours there. */
+    private letGo(account: AccountFullTarget): boolean {
+        return untracked(() => this.held(account).released.length > 0);
+    }
 
     /**
      * `true` to start: a place is free, « Lancer quand même » was chosen, or
@@ -83,14 +140,19 @@ export class AccountFullCheckService {
         account: AccountFullTarget,
         wanted?: StartWanted
     ): Promise<boolean> {
-        return this.holds(account) || this.askPlace(account, wanted);
+        return (
+            this.holds(account) ||
+            this.startsOnKnown(account) ||
+            this.askPlace(account, wanted)
+        );
     }
 
     /**
      * A fiche's start (a film, an episode): `true` at once — nothing awaited,
      * the start as fast as before — when the stream is not on the page's
-     * account (another provider's copy) or a player of this app reads from
-     * that account now; otherwise {@link confirmStart}'s answer.
+     * account (another provider's copy), a player of this app reads from
+     * that account now, or the account read ahead of the click has a free
+     * place ({@link askAhead}); otherwise {@link confirmStart}'s answer.
      */
     beforeStart(
         playlist: AccountFullPlaylist | null | undefined,
@@ -101,7 +163,8 @@ export class AccountFullCheckService {
         const account = { ...playlist, _id: playlist.id };
         if (
             this.holds(account) ||
-            !isXtreamAccountStreamUrl(streamUrl, account)
+            !isXtreamAccountStreamUrl(streamUrl, account) ||
+            this.startsOnKnown(account)
         ) {
             return true;
         }
@@ -111,19 +174,61 @@ export class AccountFullCheckService {
     /**
      * A player of this app reads from this account now: a new title takes its
      * place, so a zap never waits for the provider (Direct asks this first,
-     * synchronously).
+     * synchronously). Not one whose film the provider cut: its place went to
+     * somebody else (3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1), so the next
+     * start asks.
      */
     holds(account: AccountFullTarget): boolean {
+        const lost = new Set(this.streams.lostUrls());
         return this.streams
             .playingUrls()
-            .some((url) => isXtreamAccountStreamUrl(url, account));
+            .some(
+                (url) =>
+                    !lost.has(url) && isXtreamAccountStreamUrl(url, account)
+            );
+    }
+
+    /**
+     * The account read ahead of the click has a free place: the start goes
+     * ahead in this same tick. An answer that calls for the sheet is never
+     * believed — the place may be free again since —: the click asks anew.
+     */
+    private startsOnKnown(account: AccountFullTarget): boolean {
+        // Untracked: an effect that starts a channel must not run again for
+        // a download that moved — the read it waited for never made it so.
+        return untracked(() => {
+            const userInfo = this.ahead.known(
+                accountKey(account),
+                this.heldKey(account)
+            );
+            if (!userInfo) return false;
+            const { sheet, others } = this.weigh(account, userInfo);
+            return !sheet && this.goes(account, userInfo, others);
+        });
+    }
+
+    /**
+     * C226 b: the start goes ahead — the account's downloads that would go
+     * over its plan, beside the places someone else holds, pause while this
+     * app's player reads from it. It takes a place, wherever it plays (his TV
+     * too): what was read before it lets no other start go.
+     */
+    private goes(
+        account: AccountFullTarget,
+        userInfo: Awaited<ReturnType<typeof readAccountUserInfo>>,
+        others: number
+    ): true {
+        this.ahead.forget();
+        this.pauses.beforeStart(account, userInfo, others);
+        return true;
     }
 
     /**
      * The account read once: the sheet when someone else holds the place, or
      * the start. A read that does not answer starts, as before. A start its
      * caller dropped (`wanted`) ends there: no sheet on the page he went to,
-     * no download paused for nothing.
+     * no download paused for nothing. A read ahead still on its way was asked
+     * 2 s ago at most: its answer is this click's, sheet included.
      */
     private async askPlace(
         account: AccountFullTarget,
@@ -131,7 +236,10 @@ export class AccountFullCheckService {
     ): Promise<boolean> {
         const stillWanted = () =>
             !wanted || (!wanted.dropped?.aborted && wanted.still());
-        const userInfo = await readAccountUserInfo(this.api, account);
+        const onItsWay = untracked(() =>
+            this.ahead.onItsWay(accountKey(account), this.heldKey(account))
+        );
+        const userInfo = await (onItsWay ?? this.read(account));
         if (!stillWanted()) return false;
         let { sheet, others } = this.weigh(account, userInfo);
         // C407 D, the other way: on the phone, the film Hugo just closed
@@ -142,20 +250,13 @@ export class AccountFullCheckService {
             if (!stillWanted()) return false;
             ({ sheet, others } = this.weigh(account, userInfo));
         }
-        // C226 b: the start goes ahead — the account's downloads that would
-        // go over its plan, beside the places someone else holds, pause while
-        // this app's player reads from it.
-        if (!sheet) {
-            this.pauses.beforeStart(account, userInfo, others);
-            return true;
-        }
+        if (!sheet) return this.goes(account, userInfo, others);
         const ref = this.dialog.open(
             AccountFullSheetComponent,
             accountFullDialogConfig(sheet)
         );
         const go = (await firstValueFrom(ref.afterClosed())) === true;
-        if (go) this.pauses.beforeStart(account, userInfo, others);
-        return go;
+        return go && this.goes(account, userInfo, others);
     }
 
     /**
@@ -171,41 +272,21 @@ export class AccountFullCheckService {
      * phone's streams on the account stay someone else's for the sheet, as
      * the provider sees them; the pause already counts them among its
      * players, so they are taken out of its `others`.
+     *
+     * `recentlyReleased`: 0 to weigh as if nothing had just been let go.
      */
     private weigh(
         account: AccountFullTarget,
-        userInfo: Awaited<ReturnType<typeof readAccountUserInfo>>
+        userInfo: Awaited<ReturnType<typeof readAccountUserInfo>>,
+        recentlyReleased = this.held(account).released.length
     ): { sheet: AccountFullSheet | null; others: number } {
-        const ours = (url: string) => isXtreamAccountStreamUrl(url, account);
-        const nowMs = Date.now();
-        // This app's stops, and those Hugo's phone said (C407 D): the
-        // provider keeps either's place a while — his, not someone else's.
-        // One per stop: the phone's never pass by this app's list.
-        const released = [
-            ...this.streams.stoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs),
-            ...this.anywhere.elsewhereStoppedWithin(
-                RELEASED_STREAM_GRACE_MS,
-                nowMs
-            ),
-        ];
-        const pulling = downloadsPulling(
-            this.downloads.downloads(),
-            account._id
-        );
-        const recentlyReleased = released.filter(ours).length;
-        // What Hugo's phone reads on the account now: the sheet names it
-        // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-        const phone = this.anywhere.elsewhereNow().filter(ours).length;
-        // On the phone, what its PC said it reads, in the same read as its
-        // stops (2/2: « ton PC »); none on the PC. Left in `others`: the
-        // pause never counts the PC's players among its own.
-        const pc = this.anywhere.pcReadingNow().filter(ours).length;
+        const { pulling, phone, pc } = this.held(account);
         const sheet = accountFullSheet(userInfo, {
             player: false,
             pulling,
             recentlyReleased,
-            phone,
-            pc,
+            phone: phone.length,
+            pc: pc.length,
         });
         const others =
             xtreamConnectionState(userInfo, {
@@ -213,6 +294,62 @@ export class AccountFullCheckService {
                 downloads: pulling.length,
                 recentlyReleased,
             })?.others ?? 0;
-        return { sheet, others: Math.max(0, others - phone) };
+        return { sheet, others: Math.max(0, others - phone.length) };
     }
+
+    /** What this app, Hugo's phone and his PC hold or just left on the account. */
+    private held(account: AccountFullTarget) {
+        const ours = (url: string) => isXtreamAccountStreamUrl(url, account);
+        const nowMs = Date.now();
+        // This app's stops, and those Hugo's phone said (C407 D): the
+        // provider keeps either's place a while — his, not someone else's.
+        // One per stop: the phone's never pass by this app's list.
+        const stopped = this.streams
+            .stoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs)
+            .filter(ours);
+        const said = this.anywhere
+            .elsewhereStoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs)
+            .filter(ours);
+        return {
+            stopped,
+            said,
+            released: [...stopped, ...said],
+            pulling: downloadsPulling(this.downloads.downloads(), account._id),
+            // What Hugo's phone reads on the account now: the sheet names it
+            // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1). Not a film cut
+            // there: whoever cut it holds the place, not his phone
+            // (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1).
+            phone: this.anywhere.elsewhereHeldNow().filter(ours),
+            // On the phone, what its PC said it reads, in the same read as
+            // its stops (2/2: « ton PC »); none on the PC. Left in `others`:
+            // the pause never counts the PC's players among its own.
+            pc: this.anywhere.pcReadingNow().filter(ours),
+        };
+    }
+
+    /**
+     * The same, to compare: a read ahead counts while it has not changed. On
+     * the phone, what its PC says comes with that very read ({@link read}):
+     * it never makes it too old, or the click would wait for the provider
+     * again. On the PC, its phone's stops come by themselves, after it.
+     */
+    private heldKey(account: AccountFullTarget): string {
+        const { stopped, said, pulling, phone } = this.held(account);
+        return JSON.stringify([
+            stopped,
+            window.electron ? said : [],
+            pulling.map(({ id }) => id),
+            phone,
+        ]);
+    }
+}
+
+/** One account, as its provider tells them apart. */
+function accountKey(account: AccountFullTarget): string {
+    return JSON.stringify([
+        account._id,
+        account.serverUrl,
+        account.username,
+        account.password,
+    ]);
 }

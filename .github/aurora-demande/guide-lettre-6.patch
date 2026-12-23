@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
+index 3b251aa4..dd9ff539 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
+@@ -61,7 +61,7 @@ export class EpgGuideSearchController {
+         this.request = request;
+         // Said above the lines: at each letter, it would push them down and up.
+         this.status.update((said) =>
+-            said === 'idle' && this.results().length > 0 ? said : 'loading'
++            said === 'error' ? 'loading' : 'loading'
+         );
+         let isAnswered = false;
+         const show = (hits: readonly EpgGuideSearchHit[]) => {

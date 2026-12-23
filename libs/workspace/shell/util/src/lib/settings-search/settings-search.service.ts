@@ -3,7 +3,8 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { touchPhone } from '../touch-phone';
+import { phoneApp } from '@iptvnator/shared/interfaces';
+import { fingerPhone, touchPhone } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { rankSearchMatch, tokenizeSearchQuery } from './settings-search-rank';
 import {
@@ -32,6 +33,8 @@ export class SettingsSearchService {
     private readonly translate = inject(TranslateService);
     /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
     private readonly phone = touchPhone();
+    /** That phone without a stylus nor a mouse (`FINGER_PHONE_MEDIA`). */
+    private readonly fingerPhone = fingerPhone();
 
     private readonly revealRequest = signal<SettingsRevealRequest | null>(null);
     private revealNonce = 0;
@@ -58,6 +61,8 @@ export class SettingsSearchService {
                 runtime.supportsPortalConnectivityGuard,
             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
             'pc-layout': !this.phone(),
+            'hover-pointer': !this.fingerPhone(),
+            'phone-app': phoneApp() !== null,
         };
     }
 
@@ -101,6 +106,15 @@ export class SettingsSearchService {
             : entry.labelKey;
     }
 
+    /** A row's description where it is shown, as `entryLabelKey`. */
+    private entryDescriptionKey(
+        entry: SettingsSearchEntry
+    ): string | undefined {
+        return this.phone()
+            ? (entry.phoneDescriptionKey ?? entry.descriptionKey)
+            : entry.descriptionKey;
+    }
+
     /** A section's name where it is shown (« Connexion au PC » on a phone). */
     sectionLabelKey(
         section: Pick<
@@ -132,10 +146,11 @@ export class SettingsSearchService {
                 continue;
             }
 
-            // The names the page shows here: the phone's where they differ.
+            // The texts the page shows here: the phone's where they differ.
             const label = this.translate.instant(this.entryLabelKey(entry));
-            const description = entry.descriptionKey
-                ? this.translate.instant(entry.descriptionKey)
+            const descriptionKey = this.entryDescriptionKey(entry);
+            const description = descriptionKey
+                ? this.translate.instant(descriptionKey)
                 : '';
             const sectionLabel = this.translate.instant(
                 this.sectionLabelKey(section)

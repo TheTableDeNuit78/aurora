@@ -27,6 +27,7 @@ function measurement(
             longTasks: 2,
             recentInputLayoutShiftScore: 0,
         },
+        domMutationSlices: { '200': { 'app-root childList': 480 } },
         final: true,
         firstCardPaintEpochMs: 2_650,
         idle: {
@@ -35,6 +36,20 @@ function measurement(
             startEpochMs: 3_200,
             status: 'done',
             ticks: 31,
+            tickTrace: [
+                {
+                    hosts: ['lib-dashboard-hero attributes'],
+                    hostsAfterMs: 1.26,
+                    sinceIdleStartMs: 5_400.04,
+                    sinceStartMs: 8_100.26,
+                },
+                {
+                    hosts: [],
+                    hostsAfterMs: null,
+                    sinceIdleStartMs: 9_000,
+                    sinceStartMs: 11_700.22,
+                },
+            ],
         },
         installed: {
             bridgePresent: true,
@@ -55,8 +70,23 @@ function measurement(
         preStart: { domMutations: 0, lastMutationEpochMs: null },
         schemaVersion: 1,
         sentinel: { epochMs: 2_601, status: 'sent' },
-        shiftCount: 0,
-        shifts: [],
+        shiftCount: 21,
+        shifts: [
+            {
+                hadRecentInput: false,
+                sinceStartMs: 240.04,
+                sources: [
+                    {
+                        deltaHeight: 0,
+                        deltaWidth: 0,
+                        deltaX: 0,
+                        deltaY: 12,
+                        node: 'div.dashboard-hero',
+                    },
+                ],
+                value: 0.12345678,
+            },
+        ],
         settle: {
             domMutations: 37,
             epochMs: 3_180.06,
@@ -184,6 +214,27 @@ test('maps the probe, IPC capture and main counters to exact counters and spawn-
         '+getSettings',
         '-dbGetAppPlaylists',
     ]);
+    assert.deepEqual(record.evidence['domMutationSlices'], {
+        '200': { 'app-root childList': 480 },
+    });
+    assert.deepEqual(record.evidence['layoutShift'], {
+        shiftCount: 21,
+        shifts: [
+            {
+                sinceStartMs: 240,
+                sources: [
+                    {
+                        deltaHeight: 0,
+                        deltaWidth: 0,
+                        deltaX: 0,
+                        deltaY: 12,
+                        node: 'div.dashboard-hero',
+                    },
+                ],
+                value: 0.1235,
+            },
+        ],
+    });
     assert.deepEqual(record.evidence['longTaskDurationsMs'], [71.3, 120]);
     assert.equal(record.evidence['ipcCallsAfterFirstCard'], 3);
     assert.deepEqual(record.evidence['mainCountersAtRead'], {
@@ -233,6 +284,20 @@ test('maps the probe, IPC capture and main counters to exact counters and spawn-
         domMutations: 12,
         durationMs: 30_000,
         settledToIdleStartMs: 19.9,
+        ticks: [
+            {
+                hosts: ['lib-dashboard-hero attributes'],
+                hostsAfterMs: 1.3,
+                sinceIdleStartMs: 5_400,
+                sinceStartMs: 8_100.3,
+            },
+            {
+                hosts: [],
+                hostsAfterMs: null,
+                sinceIdleStartMs: 9_000,
+                sinceStartMs: 11_700.2,
+            },
+        ],
     });
 });
 

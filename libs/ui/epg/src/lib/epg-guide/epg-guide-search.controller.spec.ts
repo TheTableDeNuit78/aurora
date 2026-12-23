@@ -5,18 +5,83 @@ describe('EpgGuideSearchController', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
+    const match: EpgGuideSearchHit = {
+        channelId: 'synthetic',
+        program: {
+            channel: 'synthetic',
+            title: 'Synthetic Programme',
+            start: '2026-11-10T10:00:00Z',
+            stop: '2026-11-10T11:00:00Z',
+            desc: null,
+            category: null,
+        },
+    };
+
+    // The lock of the cause (5-GUIDE-RECHERCHE-CHAQUE-LETTRE-F1).
+    it('asks at each letter, keeps the last answer until the next one, and says when the typing pauses', async () => {
+        const next = { ...match, channelId: 'next' };
+        const asked: string[] = [];
+        const paused: string[] = [];
+        let answer!: (hits: EpgGuideSearchHit[]) => void;
+        let finish!: (hits: EpgGuideSearchHit[]) => void;
+        const controller = new EpgGuideSearchController(
+            (term, _signal, report, typed) => {
+                asked.push(term);
+                answer = (matches) =>
+                    report({ matches, checked: 0, total: 3 });
+                void typed.then(() => paused.push(term));
+                return new Promise((resolve) => (finish = resolve));
+            }
+        );
+        controller.setQuery('new');
+        expect(asked).toEqual(['new']);
+        answer([match]);
+        controller.setQuery('news');
+        expect(asked).toEqual(['new', 'news']);
+        expect(controller.results()).toEqual([match]);
+        expect(controller.status()).toBe('loading');
+        answer([next]);
+        expect(controller.results()).toEqual([next]);
+        await jest.advanceTimersByTimeAsync(299);
+        expect(paused).toEqual([]);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(paused).toEqual(['news']);
+        expect(controller.results()).toEqual([next]);
+        finish([next]);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(controller.status()).toBe('idle');
+
+        // Nothing answers this one: the old lines leave at the pause, and the
+        // wait is said then only (above them, it would push them at a letter).
+        controller.setQuery('newsx');
+        await jest.advanceTimersByTimeAsync(299);
+        expect(controller.results()).toEqual([next]);
+        expect(controller.status()).toBe('idle');
+        await jest.advanceTimersByTimeAsync(1);
+        expect(controller.results()).toEqual([]);
+        expect(controller.status()).toBe('loading');
+
+        // Answered before the pause: nothing is waited for after it.
+        controller.setQuery('newsy');
+        finish([match]);
+        await jest.advanceTimersByTimeAsync(300);
+        expect(controller.results()).toEqual([match]);
+        expect(controller.status()).toBe('idle');
+        expect(paused).toEqual(['news', 'newsx']);
+        controller.setQuery('newsx');
+
+        // Asked again (another scope), then the field emptied: at once.
+        answer([match]);
+        controller.setQuery('newsx');
+        expect(controller.results()).toEqual([]);
+        answer([match]);
+        controller.setQuery('n');
+        expect(controller.results()).toEqual([]);
+        expect(controller.status()).toBe('idle');
+        controller.destroy();
+    });
+
     it('publishes matches and progress while the provider is still scanning', async () => {
-        const match: EpgGuideSearchHit = {
-            channelId: 'synthetic',
-            program: {
-                channel: 'synthetic',
-                title: 'Synthetic Programme',
-                start: '2026-11-10T10:00:00Z',
-                stop: '2026-11-10T11:00:00Z',
-                desc: null,
-                category: null,
-            },
-        };
         let finish!: (hits: EpgGuideSearchHit[]) => void;
         const controller = new EpgGuideSearchController((...[, , report]) => {
             report({ matches: [match], checked: 1, total: 4000 });
@@ -60,11 +125,16 @@ describe('EpgGuideSearchController', () => {
     it('distinguishes a failed provider search from a successful search with no results', async () => {
         const search = jest
             .fn<Promise<EpgGuideSearchHit[]>, unknown[]>()
+            .mockResolvedValueOnce([match])
             .mockRejectedValue(new Error('synthetic outage'));
         const controller = new EpgGuideSearchController(search);
+        controller.setQuery('sampl');
+        await jest.advanceTimersByTimeAsync(0);
+        expect(controller.results()).toEqual([match]);
         controller.setQuery('sample');
         await jest.advanceTimersByTimeAsync(300);
         expect(controller.status()).toBe('error');
+        expect(controller.results()).toEqual([]);
         search.mockResolvedValue([]);
         controller.setQuery('sample');
         await jest.advanceTimersByTimeAsync(300);

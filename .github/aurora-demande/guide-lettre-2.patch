@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
+index 3b251aa4..e4844978 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.ts
+@@ -100,7 +100,7 @@ export class EpgGuideSearchController {
+                 this.status.set('error');
+             }
+         };
+-        void ask();
++        void typed.then(ask);
+     }
+ 
+     destroy(): void {

@@ -1,10 +1,12 @@
 import {
     createEpisodeDownloadIdentityKey,
+    indexEpisodeDownloads,
     isEpisodeDownloadEligible,
     resolveEpisodeDownload,
     type EpisodeDownloadIdentity,
     type EpisodeDownloadRecord,
 } from './episode-download-identity';
+import { batchFileBytes, episodeFileBytes } from './file-size-estimate';
 
 const identity: EpisodeDownloadIdentity = {
     playlistId: 'playlist-1',
@@ -32,6 +34,16 @@ function row(
     };
 }
 
+/** The list read whole, and by episode (idea 141): always the same answer. */
+function resolveBothWays(
+    asked: EpisodeDownloadIdentity,
+    rows: readonly EpisodeDownloadRecord[]
+) {
+    const resolution = resolveEpisodeDownload(asked, rows);
+    expect(indexEpisodeDownloads(rows)(asked)).toEqual(resolution);
+    return resolution;
+}
+
 describe('episode download identity', () => {
     it('does not match coordinates owned by another explicit identity scope', () => {
         const scopedIdentity = {
@@ -43,7 +55,7 @@ describe('episode download identity', () => {
             episodeIdentityScope: 'stalker-lazy-vod',
         } as Partial<EpisodeDownloadRecord>);
 
-        expect(resolveEpisodeDownload(scopedIdentity, [otherMode])).toEqual({
+        expect(resolveBothWays(scopedIdentity, [otherMode])).toEqual({
             kind: 'missing',
         });
     });
@@ -55,7 +67,7 @@ describe('episode download identity', () => {
         } as EpisodeDownloadIdentity;
         const legacyRow = row({ xtreamId: 999 });
 
-        expect(resolveEpisodeDownload(scopedIdentity, [legacyRow])).toEqual({
+        expect(resolveBothWays(scopedIdentity, [legacyRow])).toEqual({
             kind: 'conflict',
         });
     });
@@ -70,7 +82,7 @@ describe('episode download identity', () => {
             seriesXtreamId: null,
         } as Partial<EpisodeDownloadRecord>);
 
-        expect(resolveEpisodeDownload(scopedIdentity, [otherMode])).toEqual({
+        expect(resolveBothWays(scopedIdentity, [otherMode])).toEqual({
             kind: 'conflict',
         });
     });
@@ -78,7 +90,7 @@ describe('episode download identity', () => {
     it('returns a canonical row when the same row also owns the coordinates', () => {
         const canonical = row();
 
-        expect(resolveEpisodeDownload(identity, [canonical])).toEqual({
+        expect(resolveBothWays(identity, [canonical])).toEqual({
             kind: 'match',
             download: canonical,
         });
@@ -93,7 +105,7 @@ describe('episode download identity', () => {
         (_label, override) => {
             const canonical = row(override);
 
-            expect(resolveEpisodeDownload(identity, [canonical])).toEqual({
+            expect(resolveBothWays(identity, [canonical])).toEqual({
                 kind: 'match',
                 download: canonical,
             });
@@ -105,7 +117,7 @@ describe('episode download identity', () => {
         const canonical = row();
 
         expect(
-            resolveEpisodeDownload(identity, [coordinateFallback, canonical])
+            resolveBothWays(identity, [coordinateFallback, canonical])
         ).toEqual({ kind: 'conflict' });
     });
 
@@ -114,10 +126,7 @@ describe('episode download identity', () => {
         const incompleteCanonical = row({ seriesXtreamId: undefined });
 
         expect(
-            resolveEpisodeDownload(identity, [
-                coordinateFallback,
-                incompleteCanonical,
-            ])
+            resolveBothWays(identity, [coordinateFallback, incompleteCanonical])
         ).toEqual({ kind: 'conflict' });
     });
 
@@ -130,7 +139,7 @@ describe('episode download identity', () => {
         });
 
         expect(
-            resolveEpisodeDownload(identity, [
+            resolveBothWays(identity, [
                 coordinateFallback,
                 conflictingCanonical,
             ])
@@ -140,7 +149,7 @@ describe('episode download identity', () => {
     it('falls back to complete matching episode coordinates', () => {
         const coordinateFallback = row({ xtreamId: 999 });
 
-        expect(resolveEpisodeDownload(identity, [coordinateFallback])).toEqual({
+        expect(resolveBothWays(identity, [coordinateFallback])).toEqual({
             kind: 'match',
             download: coordinateFallback,
         });
@@ -150,7 +159,7 @@ describe('episode download identity', () => {
         const first = row({ id: 2, xtreamId: 999 });
         const second = row({ id: 3, xtreamId: 998 });
 
-        const resolution = resolveEpisodeDownload(identity, [first, second]);
+        const resolution = resolveBothWays(identity, [first, second]);
 
         expect(resolution).toEqual({ kind: 'conflict' });
         expect(isEpisodeDownloadEligible(resolution)).toBe(false);
@@ -165,15 +174,38 @@ describe('episode download identity', () => {
             row({ contentType: 'vod', xtreamId: 995 }),
         ];
 
-        expect(resolveEpisodeDownload(identity, candidates)).toEqual({
+        expect(resolveBothWays(identity, candidates)).toEqual({
             kind: 'missing',
         });
     });
 
+    it('looks for an episode among its own rows, not through the whole list', () => {
+        let read = 0;
+        // Defined after: a spread beside a getter is compiled to a copy of
+        // its value, which counts nothing.
+        const others = Array.from({ length: 500 }, (_, index) =>
+            Object.defineProperty(
+                row({ xtreamId: 1000 + index, episodeNumber: 10 + index }),
+                'playlistId',
+                {
+                    get: () => {
+                        read += 1;
+                        return identity.playlistId;
+                    },
+                }
+            )
+        );
+        const resolve = indexEpisodeDownloads([...others, row()]);
+        read = 0;
+
+        expect(resolve(identity).kind).toBe('match');
+        expect(read).toBe(0);
+    });
+
     it('allows an episode with no existing download', () => {
-        expect(
-            isEpisodeDownloadEligible(resolveEpisodeDownload(identity, []))
-        ).toBe(true);
+        expect(isEpisodeDownloadEligible(resolveBothWays(identity, []))).toBe(
+            true
+        );
     });
 
     it.each([
@@ -228,5 +260,43 @@ describe('episode download identity', () => {
                 episodeIdentityScope: 'stalker-lazy-vod',
             })
         );
+    });
+});
+
+// Ideas 133 and 141: « environ 1,4 Go » before a download starts.
+describe('a file’s size before its download', () => {
+    it('is its bitrate over its length, as the real file weighs', () => {
+        // Hugo's provider, 23 Dec 2026: this episode's file is 0.188 GB.
+        expect(
+            episodeFileBytes({
+                info: { bitrate: 1138, duration: '00:23:37' },
+            })
+        ).toBe(201_568_250);
+        // The same as text, with its seconds alone.
+        expect(
+            episodeFileBytes({
+                info: { bitrate: '1138', duration_secs: '1417' },
+            })
+        ).toBe(201_568_250);
+    });
+
+    it.each([
+        ['no scan', undefined],
+        ['an empty list for none', []],
+        ['no bitrate', { duration: '00:23:37' }],
+        ['a bitrate of zero', { bitrate: 0, duration: '00:23:37' }],
+        ['an empty bitrate', { bitrate: ' ', duration: '00:23:37' }],
+        ['a bitrate in bits', { bitrate: 1_138_000, duration: '00:23:37' }],
+        ['no length', { bitrate: 1138, duration: '00:00:00' }],
+        ['minutes as seconds', { bitrate: 1138, duration_secs: '42' }],
+    ])('is not said with %s', (_what, info) => {
+        expect(episodeFileBytes({ info })).toBeNull();
+    });
+
+    it('counts the unknown ones as the others, never from fewer than half', () => {
+        expect(batchFileBytes([10, 20])).toBe(30);
+        expect(batchFileBytes([10, null, 20, null])).toBe(60);
+        expect(batchFileBytes([10, null, null])).toBeNull();
+        expect(batchFileBytes([])).toBeNull();
     });
 });

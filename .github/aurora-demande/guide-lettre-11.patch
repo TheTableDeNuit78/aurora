@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+index adf28b72..037111c6 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+@@ -187,7 +187,6 @@ export async function searchXtreamGuide(
+     if (isFull(scoped.length > 0)) return hits;
+     if (typed) {
+         await typed;
+-        checkCurrent();
+     }
+ 
+     const catalog = new Map<

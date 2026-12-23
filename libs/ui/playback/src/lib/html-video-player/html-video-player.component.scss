@@ -6,9 +6,66 @@
     overflow: hidden;
 }
 
+// The picture's place, the whole player: a size container, so the formats
+// below follow a resized player without a line of script. One 100 % cell: the
+// element never takes the file's own size.
+.html-video-player-picture {
+    // The subtitles that are pictures are placed in it.
+    position: relative;
+    display: grid;
+    grid-template: 100% / 100%;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    container-type: size;
+    // A finger sliding sideways is the player's (`ControlsPictureSlide`): the
+    // browser keeps the page's scroll, up and down, and the pinch.
+    touch-action: pan-y pinch-zoom;
+}
+
+// A phone's big player covers the page: the way down is the player's too
+// (`InlinePlayerPull`), and the browser neither scrolls nor reloads the page.
+:host-context(.player-shell--phone) .html-video-player-picture {
+    touch-action: pinch-zoom;
+}
+
 #video-player {
     width: 100%;
     height: 100%;
+}
+
+// 3R-FORMAT-IMAGE-LECTEUR-F1: the formats of `picture-format.ts`. Never a
+// `transform`: the element draws its subtitle lines itself, and would cut
+// them with the picture.
+#video-player[data-picture-format='cover'],
+#video-player[data-picture-format='zoom'] {
+    object-fit: cover;
+}
+
+// Without the bars drawn inside the file.
+#video-player[data-picture-format='zoom'] {
+    object-view-box: inset(var(--picture-cut, 0%) 0);
+}
+
+#video-player[data-picture-format='fill'],
+#video-player[data-picture-format='16:9'],
+#video-player[data-picture-format='4:3'] {
+    object-fit: fill;
+}
+
+// The largest frame of that shape the player holds.
+#video-player[data-picture-format='16:9'],
+#video-player[data-picture-format='4:3'] {
+    width: min(100cqw, calc(100cqh * var(--picture-shape)));
+    height: min(100cqh, calc(100cqw / var(--picture-shape)));
+}
+
+#video-player[data-picture-format='16:9'] {
+    --picture-shape: 1.7778;
+}
+
+#video-player[data-picture-format='4:3'] {
+    --picture-shape: 1.3333;
 }
 
 // 3R-ST-SOUS-LA-BARRE: the element draws the subtitle lines itself, 3em up

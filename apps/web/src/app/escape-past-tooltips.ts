@@ -22,6 +22,27 @@ const isTooltip = (overlayRef: OverlayRef): boolean =>
  */
 @Injectable()
 export class EscapePastTooltipsDispatcher extends OverlayKeyboardDispatcher {
+    /** Told when an overlay comes or goes (the phone's back). */
+    changed: (() => void) | null = null;
+
+    override add(overlayRef: OverlayRef): void {
+        super.add(overlayRef);
+        this.changed?.();
+    }
+
+    override remove(overlayRef: OverlayRef): void {
+        super.remove(overlayRef);
+        this.changed?.();
+    }
+
+    /** Whether something open, no tooltip, waits for Escape. */
+    closesOnEscape(): boolean {
+        return this._attachedOverlays.some(
+            (overlayRef) =>
+                !isTooltip(overlayRef) && overlayRef._keydownEvents.observed
+        );
+    }
+
     protected override canReceiveEvent<T>(
         overlayRef: OverlayRef,
         event: Event,

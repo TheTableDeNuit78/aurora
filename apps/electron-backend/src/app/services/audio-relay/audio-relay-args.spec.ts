@@ -195,6 +195,15 @@ describe('buildAudioRelayArgs', () => {
 
         expect(after(args, '-reconnect')).toBe('1');
         expect(after(args, '-reconnect_streamed')).toBe('1');
+
+        // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: on a shared account, the
+        // player asks for the place first. Nothing else differs, to the byte.
+        const at = args.indexOf('-reconnect');
+        expect(args[at + 6]).toBe('-i');
+        expect(buildAudioRelayArgs({ url: URL }, 0, false, [], true)).toEqual([
+            ...args.slice(0, at),
+            ...args.slice(at + 6),
+        ]);
     });
 });
 

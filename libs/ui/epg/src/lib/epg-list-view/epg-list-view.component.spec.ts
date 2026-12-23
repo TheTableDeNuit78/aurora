@@ -30,6 +30,14 @@ function localDateKey(iso: string): string {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// jsdom has no Element.scrollTo, and the list places itself as it renders.
+beforeAll(() => {
+    if (typeof HTMLElement.prototype.scrollTo !== 'function') {
+        HTMLElement.prototype.scrollTo = (() =>
+            undefined) as HTMLElement['scrollTo'];
+    }
+});
+
 describe('EpgListViewComponent', () => {
     let fixture: ComponentFixture<EpgListViewComponent>;
     let component: EpgListViewComponent;
@@ -120,6 +128,49 @@ describe('EpgListViewComponent', () => {
         expect(ringed()).toBe(true);
     });
 
+    // 5-GUIDE-DIRECT-PLACE-1RE-IMAGE-F7: two frames later, each channel opened
+    // showed the top of its day, then jumped.
+    it('opens each channel on the programme on air before any frame runs', () => {
+        jest.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+        const scrollTo = jest
+            .spyOn(HTMLElement.prototype, 'scrollTo')
+            .mockImplementation(() => undefined);
+        jest.spyOn(
+            Element.prototype,
+            'getBoundingClientRect'
+        ).mockImplementation(function (this: Element) {
+            const top = !this.matches('.g-row')
+                ? 0
+                : this.textContent?.includes('Second')
+                  ? 900
+                  : 600;
+            return { top, bottom: top + 60, height: 60 } as DOMRect;
+        });
+        try {
+            setInputs({ programs: [programAt(-1, 120, 'First')] });
+            fixture.detectChanges();
+            expect(scrollTo).toHaveBeenLastCalledWith({
+                top: 592,
+                behavior: 'auto',
+            });
+
+            // Left scrolled away from its programme, its strip shown.
+            component.nowStripVisible.set(true);
+            setInputs({
+                programs: [programAt(-2, 120, 'Second')],
+                channelName: 'Other',
+            });
+            fixture.detectChanges();
+            expect(scrollTo).toHaveBeenLastCalledWith({
+                top: 892,
+                behavior: 'auto',
+            });
+            expect(component.nowStripVisible()).toBe(false);
+        } finally {
+            jest.restoreAllMocks();
+        }
+    });
+
     it('shows the loading state regardless of programmes', () => {
         setInputs({ programs: [programAt(0, 60)], loading: true });
         expect(component.renderState()).toBe('loading');
@@ -135,11 +186,6 @@ describe('EpgListViewComponent', () => {
         expect(component.renderState()).toBe('provider-no-epg');
     });
 
-    it('reports empty-day when programmes exist but not for the viewed day', () => {
-        setInputs({ programs: [programAt(3 * 1440, 60)] });
-        expect(component.renderState()).toBe('empty-day');
-    });
-
     it('honours a controlled non-today selectedDate', () => {
         const future = programAt(3 * 1440, 60);
         setInputs({
@@ -149,7 +195,7 @@ describe('EpgListViewComponent', () => {
         expect(component.renderState()).toBe('list');
     });
 
-    it('follows a programmatic selectedDate change from the host', () => {
+    it('reports empty-day for a day without programmes, and follows a programmatic selectedDate change from the host', () => {
         const future = programAt(3 * 1440, 60);
         setInputs({ programs: [future] });
         expect(component.renderState()).toBe('empty-day');

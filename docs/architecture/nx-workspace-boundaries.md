@@ -398,6 +398,8 @@ off the launch path without changing the module-boundary rules.
 season requests do not pull their response handling into eager metadata imports.
 The shared root barrel retains its type only; Angular and TV consumers use the
 explicit entry for construction.
+`@iptvnator/shared/tmdb/people-and-platforms` holds what the search and the platforms'
+page ask, off the launch path the same way.
 
 `@iptvnator/shared/tmdb/matcher` likewise exposes the pure confidence matcher
 without re-exporting its runtime functions from the eager shared/services
@@ -426,7 +428,7 @@ project also loads dynamically.
 
 The lazy `/workspace` route is entered at every start, so the workspace shell
 follows the same rule: it imports `PlayingAnywhereService` from
-`@iptvnator/ui/playback/playing-streams` and re-exports the global
+`@iptvnator/ui/playback/playing-anywhere` and re-exports the global
 favourites list from `@iptvnator/portal/shared/ui/global-favorites-list`.
 Either barrel puts the web player and its engines (hls.js, mpegts.js, Shaka)
 on the first route; a `no-restricted-imports` block in
