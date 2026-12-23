@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-find-file.ts b/apps/electron-backend/src/app/events/database/download-find-file.ts
+--- a/apps/electron-backend/src/app/events/database/download-find-file.ts
++++ b/apps/electron-backend/src/app/events/database/download-find-file.ts
+@@ -132,7 +132,7 @@ async function adoptNeighbours(
+         .map(({ id }) => id);
+     let count = 0;
+     for (const row of (await readDeletableRows(ids)).values()) {
+-        if (!isFinished(row) || row.busy || !(await isGone(row.filePath)))
++        if (!isFinished(row) || row.busy)
+             continue;
+         const refused = await adopt(
+             row,

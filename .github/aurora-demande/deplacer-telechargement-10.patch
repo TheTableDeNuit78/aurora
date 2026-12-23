@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-relocate-files.ts b/apps/electron-backend/src/app/events/database/download-relocate-files.ts
+--- a/apps/electron-backend/src/app/events/database/download-relocate-files.ts
++++ b/apps/electron-backend/src/app/events/database/download-relocate-files.ts
+@@ -66,7 +66,7 @@ export async function relocateFilesRequest(
+     ids: unknown,
+     ask: RelocationAsk
+ ): Promise<ElectronDownloadRelocationResult> {
+-    if (running) return { outcome: 'busy' };
++    if (running?.signal.aborted) return { outcome: 'busy' };
+     running = new AbortController();
+     try {
+         const wanted = Array.isArray(ids) ? [...new Set(ids)] : [];

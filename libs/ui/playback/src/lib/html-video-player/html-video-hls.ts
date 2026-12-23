@@ -1,6 +1,5 @@
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
-import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
 import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
 import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
 import {
@@ -27,10 +26,7 @@ export class HtmlVideoHls {
      * media attachment and loading.
      */
     start(url: string, beforeLoad: (hls: Hls) => void): void {
-        const hls = new Hls({
-            ...hlsWorkerConfig(),
-            ...(this.config.isLive() ? HLS_LIVE_HELD : {}),
-        });
+        const hls = new Hls(hlsWorkerConfig());
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
             url,

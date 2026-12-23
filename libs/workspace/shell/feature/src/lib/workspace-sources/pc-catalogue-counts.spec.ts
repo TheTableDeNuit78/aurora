@@ -10,7 +10,6 @@ import {
 } from '@angular/common/http/testing';
 import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import {
     CONNECTION_KEY,
     prepareSourceConnection,
@@ -72,12 +71,9 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
     let http: HttpTestingController;
     /** What the app's interceptor saw: the request goes its way. */
     let intercepted: string[];
-    /** The lists the phone app keeps. */
-    let countKeptLists: jest.Mock;
 
     beforeEach(() => {
         intercepted = [];
-        countKeptLists = jest.fn();
         const sign: HttpInterceptorFn = (request, next) => {
             intercepted.push(request.url);
             return next(
@@ -88,10 +84,6 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
             providers: [
                 provideHttpClient(withInterceptors([sign])),
                 provideHttpClientTesting(),
-                {
-                    provide: PwaXtreamDataSource,
-                    useValue: { countKeptLists },
-                },
             ],
         });
         http = TestBed.inject(HttpTestingController);
@@ -295,38 +287,6 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
             http.expectNone(() => true);
             expect(pc.counted()).toBeNull();
             expect(phone.counted()).toBeNull();
-            expect(countKeptLists).not.toHaveBeenCalled();
-        });
-
-        it('in the phone app, without the PC: counted in the lists it keeps, « — » until they are all there (3.54)', async () => {
-            const phone = globalThis as { AuroraPhone?: unknown };
-            phone.AuroraPhone = { tell: jest.fn() };
-            try {
-                countKeptLists
-                    .mockResolvedValueOnce({ live: 2, movie: 5, series: 1 })
-                    .mockResolvedValueOnce(null);
-                const t = page();
-                t.open(XTREAM);
-                await settle();
-                expect(t.counted()).toEqual({
-                    id: XTREAM._id,
-                    counts: { movies: 5, series: 1, live: 2 },
-                });
-                t.open(BUREAU);
-                await settle();
-                expect(t.counted()).toEqual({
-                    id: BUREAU._id,
-                    counts: 'unknown',
-                });
-                t.open(STALKER);
-                await settle();
-                expect(countKeptLists.mock.calls).toEqual([
-                    [XTREAM._id],
-                    [BUREAU._id],
-                ]);
-            } finally {
-                delete phone.AuroraPhone;
-            }
         });
     });
 });

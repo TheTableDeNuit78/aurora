@@ -1,4 +1,9 @@
-import { inject, Injector, provideEnvironmentInitializer } from '@angular/core';
+import {
+    EnvironmentInjector,
+    inject,
+    Injector,
+    provideEnvironmentInitializer,
+} from '@angular/core';
 import { Route, UrlMatcher } from '@angular/router';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import { firstValueFrom, isObservable } from 'rxjs';
@@ -104,7 +109,9 @@ type CodeLoader = () => unknown;
  * sheet's own step that draws the provider's answer — a chunk its first
  * opening fetched after the click, even with the route's code warm (the e2e
  * `aurora-sheet-code-warm` named it, 27 Nov 2026). The sheet prefetch is
- * asked for only when the warm-up runs, not when the space opens.
+ * asked for only when the warm-up runs, not when the space opens. Last, a
+ * sheet drawn once outside the page (`rehearseSheet`): loaded, the code had
+ * still never run, and the first click paid for it.
  */
 export function xtreamSpaceWarmLoaders(
     injector: Injector
@@ -112,6 +119,10 @@ export function xtreamSpaceWarmLoaders(
     return [
         ...XTREAM_SHEET_LOADERS,
         () => injector.get(XtreamSheetPrefetch).warmSheetCode(),
+        () =>
+            import('./sheet-rehearsal.component').then(({ rehearseSheet }) =>
+                rehearseSheet(injector.get(EnvironmentInjector))
+            ),
     ];
 }
 

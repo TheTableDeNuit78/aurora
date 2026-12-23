@@ -19,12 +19,18 @@ import fr.aurora.telephone.Crashes;
 import fr.aurora.telephone.ShellApp;
 import fr.aurora.telephone.backend.Json;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,10 +46,9 @@ import java.util.concurrent.TimeoutException;
  *   closed in front of the user        a crash, an empty battery: Android says nothing, « seen » does
  *   the page's own process gone        the app still stands, the record with it
  *
- * Swiped away, or stopped from Android's settings, the app starts over on its first screen. The record is
- * the page's own words, handed to the next one, which takes its steps again (phone-steps.ts) and puts the
- * film back, paused at its second (phone-reopen.ts). Not Android's own restoreState(): each step it gives
- * back is another page, read again on Back.
+ * Swiped away, or stopped from Android's settings, the app starts over on its first screen. The film that
+ * played comes back paused at its second: the page does it (phone-reopen.ts), from what it told
+ * (phone-app-film.ts).
  */
 final class Reopen extends PhonePart {
     private static final String SEEN = "seen";
@@ -52,11 +57,15 @@ final class Reopen extends PhonePart {
 
     private static final String STEPS_FILE = "reopen-steps";
     private static final String FILM_FILE = "reopen-film";
-    /** Far more than some fifty steps; the page leaves the oldest out. */
-    private static final int LIMIT = 256 * 1024;
+    private static final int STEPS_VERSION = 1;
+    /** Far more than some fifty steps; the oldest go first. */
+    private static final int STEPS_LIMIT = 512 * 1024;
+    private static final int FILM_LIMIT = 256 * 1024;
     /** Reading both takes a few ms, begun long before the page is made. */
     private static final long READ_LIMIT_MS = 1_000;
 
+    /** A step often comes with others, and its state right after. */
+    private static final long STEP_DELAY_MS = 500;
     /** Alive this long, what was opened again is not what closes the app. */
     private static final long ALIVE_MS = 60_000;
     /** Closed in front of the user, in a row: the same page, then the first one, then the error screen. */
@@ -65,8 +74,21 @@ final class Reopen extends PhonePart {
     /** Back in front of the user, a page that says nothing for this long is dead. */
     private static final long ANSWER_LIMIT_MS = 10_000;
 
+    /** The page's steps, as its engine writes them. */
+    private static final class Steps {
+        final String base;
+        final String url;
+        final Map<String, byte[]> state;
+
+        Steps(String base, String url, Map<String, byte[]> state) {
+            this.base = base;
+            this.url = url;
+            this.state = state;
+        }
+    }
+
     private static final class Kept {
-        String steps;
+        Steps steps;
         String film;
     }
 
@@ -78,18 +100,19 @@ final class Reopen extends PhonePart {
     private static boolean started;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable take = this::take;
     private final Runnable alive = () -> settings().edit().putInt(DEATHS, 0).apply();
     private final Runnable silent = this::endSilentPage;
 
+    private String base;
     private boolean reopens;
     private int deaths;
-    /** Nothing was asked of this page yet. */
+    /** Nothing was asked of this page yet: its engine takes steps back only then, and closes the app otherwise. */
     private boolean untouched;
-    /** Asked for with what it was handed, and no answer yet. */
+    private boolean restored;
     private boolean asked;
     /** Opened by its address, and not ready yet: it has no step of the user's. */
     private boolean byAddress;
-    private ScriptHandler steps;
     private ScriptHandler film;
 
     Reopen(MainActivity app) {
@@ -133,86 +156,119 @@ final class Reopen extends PhonePart {
     @Override
     void onPage(WebView page) {
         untouched = true;
+        restored = false;
         asked = false;
         byAddress = false;
-        steps = null;
         film = null;
     }
 
     /** Opens the page where it was, else on its first screen; or opens it once more. */
     void open(WebView page, String address) {
-        if (untouched) {
-            untouched = false;
-            awaitReading();
-            if (reopens && kept.steps != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                steps = hand(page, address, "AuroraReopenSteps", kept.steps);
-                if (kept.film != null) film = hand(page, address, "AuroraReopenFilm", kept.film);
+        base = address;
+        if (!untouched) {
+            // No answer yet: the same page once more, then the first one.
+            if (restored && !asked) {
                 asked = true;
+                page.reload();
+            } else {
+                restored = false;
+                // Without the film: its page may be what never answers.
+                if (film != null) film.remove();
+                film = null;
+                openAddress(page, base);
             }
-        } else if (asked) {
-            asked = false;
-            page.reload(); // no answer yet: the same page once more, then the first one
             return;
-        } else {
-            takeAway(); // what it was handed may be what never answers
         }
-        byAddress = steps == null;
+        untouched = false;
+        awaitReading();
+        Steps steps = kept.steps;
+        if (!reopens || steps == null || !steps.base.equals(base)) {
+            openAddress(page, base);
+            return;
+        }
+        handFilm(page);
+        Bundle state = new Bundle();
+        for (Map.Entry<String, byte[]> part : steps.state.entrySet()) state.putByteArray(part.getKey(), part.getValue());
+        restored = page.restoreState(state) != null;
+        // Another version of Android's engine wrote them: the page itself, without its steps.
+        if (!restored) openAddress(page, steps.url);
+    }
+
+    private void openAddress(WebView page, String address) {
+        byAddress = true;
         page.loadUrl(address);
     }
 
-    /** Said to the page before any script of its own runs, each time it is read until it is ready. */
-    private static ScriptHandler hand(WebView page, String address, String name, String told) {
-        return WebViewCompat.addDocumentStartJavaScript(page, "window." + name + "=" + Json.write(told) + ";",
-            Collections.singleton(address.substring(0, address.length() - 1)));
-    }
-
-    private void takeAway() {
-        if (steps != null) steps.remove();
-        if (film != null) film.remove();
-        steps = null;
-        film = null;
-    }
-
     /**
-     * True until the page is ready, and never again: a page that reads itself again says it is ready too,
-     * and the steps before it must stay ({@link PhoneBack}).
+     * True until the page is ready, and never again: a step given back is a page that the engine reads
+     * again on Back. It says it is ready too, and the steps before it must stay ({@link PhoneBack}).
      */
     boolean byAddress() {
         return byAddress;
     }
 
+    private void handFilm(WebView page) {
+        if (kept.film == null || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
+        film = WebViewCompat.addDocumentStartJavaScript(page, "window.AuroraReopenFilm=" + Json.write(kept.film) + ";",
+            Collections.singleton(base.substring(0, base.length() - 1)));
+    }
+
     @Override
     void onPageReady() {
+        restored = false;
         byAddress = false;
-        asked = false;
-        if (film == null) kept.film = keep(FILM_FILE, null); // its player is gone with the page before
-        takeAway(); // read again, this page starts without them
+        if (film != null) film.remove(); // read again, this page starts without it
+        else keepFilm(null); // its player is gone with the page before
+        film = null;
+        take();
         handler.removeCallbacks(alive);
         handler.postDelayed(alive, ALIVE_MS);
     }
 
     // ------------------------------------------------------- the record kept
-    /** In the page's own words: its steps, the one it is on last; and the film that plays, or null. */
     @Override
-    boolean onOrder(String order, List<?> args) {
-        Object told = args.isEmpty() ? null : args.get(0);
-        switch (order) {
-            case "steps":
-                kept.steps = keep(STEPS_FILE, told);
-                return true;
-            case "film":
-                kept.film = keep(FILM_FILE, told);
-                return true;
-            default:
-                return false;
-        }
+    void onHistory() {
+        handler.removeCallbacks(take);
+        handler.postDelayed(take, STEP_DELAY_MS);
     }
 
-    private String keep(String name, Object told) {
-        String text = told instanceof String && ((String) told).length() <= LIMIT ? (String) told : null;
+    private void take() {
+        handler.removeCallbacks(take);
+        WebView page = app.page();
+        String url = page == null || !app.pageReady() ? null : page.getUrl();
+        if (url == null || !url.startsWith(base)) return;
+        Bundle state = new Bundle();
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)) {
+            WebViewCompat.saveState(page, state, STEPS_LIMIT, false);
+        } else {
+            page.saveState(state);
+        }
+        Map<String, byte[]> parts = new HashMap<>();
+        for (String key : state.keySet()) {
+            byte[] part = state.getByteArray(key);
+            if (part == null) return; // an engine that writes them otherwise: nothing half kept
+            parts.put(key, part);
+        }
+        if (parts.isEmpty()) return;
+        Steps steps = new Steps(base, url, parts);
+        kept.steps = steps;
         File folder = app.getNoBackupFilesDir();
-        DISK.execute(() -> write(folder, name, text == null ? null : text.getBytes(StandardCharsets.UTF_8)));
-        return text;
+        DISK.execute(() -> write(folder, STEPS_FILE, bytes(steps)));
+    }
+
+    /** {@code film}: the one that plays and its second, in the page's own words, or null. */
+    @Override
+    boolean onOrder(String order, List<?> args) {
+        if (!order.equals("film")) return false;
+        Object told = args.isEmpty() ? null : args.get(0);
+        keepFilm(told instanceof String && ((String) told).length() <= FILM_LIMIT ? (String) told : null);
+        return true;
+    }
+
+    private void keepFilm(String told) {
+        kept.film = told;
+        File folder = app.getNoBackupFilesDir();
+        DISK.execute(() -> write(folder, FILM_FILE, told == null ? null : told.getBytes(StandardCharsets.UTF_8)));
     }
 
     /** The next opening is on the first screen. */
@@ -246,6 +302,7 @@ final class Reopen extends PhonePart {
 
     @Override
     void onStop() {
+        take();
         handler.removeCallbacks(silent);
         handler.removeCallbacks(alive);
         settings().edit().putBoolean(SEEN, false).putInt(DEATHS, 0).apply();
@@ -276,17 +333,42 @@ final class Reopen extends PhonePart {
 
     private static Kept read(File folder) {
         Kept found = new Kept();
-        found.steps = text(folder, STEPS_FILE);
-        found.film = text(folder, FILM_FILE);
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(file(folder, STEPS_FILE).readFully()))) {
+            if (in.readInt() == STEPS_VERSION) {
+                String base = in.readUTF();
+                String url = in.readUTF();
+                Map<String, byte[]> state = new HashMap<>();
+                for (int left = in.readInt(); left > 0; left--) {
+                    String key = in.readUTF();
+                    byte[] part = new byte[Math.min(in.readInt(), in.available())];
+                    in.readFully(part);
+                    state.put(key, part);
+                }
+                found.steps = new Steps(base, url, state);
+            }
+            found.film = new String(file(folder, FILM_FILE).readFully(), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) {
+            // Never written, or no film: what was read before stands.
+        }
         return found;
     }
 
-    private static String text(File folder, String name) {
-        try {
-            return new String(file(folder, name).readFully(), StandardCharsets.UTF_8);
+    private static byte[] bytes(Steps steps) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeInt(STEPS_VERSION);
+            out.writeUTF(steps.base);
+            out.writeUTF(steps.url);
+            out.writeInt(steps.state.size());
+            for (Map.Entry<String, byte[]> part : steps.state.entrySet()) {
+                out.writeUTF(part.getKey());
+                out.writeInt(part.getValue().length);
+                out.write(part.getValue());
+            }
         } catch (IOException e) {
-            return null; // never written, or taken away
+            return null; // an address too long to be one
         }
+        return bytes.toByteArray();
     }
 
     /** The whole of it or the one before, whenever the phone goes off; null takes it away. */

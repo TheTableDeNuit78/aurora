@@ -14,12 +14,25 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
-import { StreamFormat } from '@iptvnator/shared/interfaces';
+import {
+    type StartPictureFormat,
+    StreamFormat,
+} from '@iptvnator/shared/interfaces';
 import { trackLanguageOptions } from './settings-track-languages';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { SettingChangedDirective } from './setting-changed.directive';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
+
+/** The formats a title can start in (idea 4), under their player names. */
+const PICTURE_FORMAT_OPTIONS: ReadonlyArray<{
+    readonly value: StartPictureFormat;
+    readonly labelKey: string;
+}> = [
+    { value: 'no', labelKey: 'EMBEDDED_MPV.PLAYER.ASPECT_DEFAULT' },
+    { value: 'cover', labelKey: 'EMBEDDED_MPV.PLAYER.ASPECT_FILLED' },
+    { value: 'zoom', labelKey: 'EMBEDDED_MPV.PLAYER.ASPECT_ENLARGED' },
+];
 
 @Component({
     selector: 'app-settings-playback-section',
@@ -51,6 +64,8 @@ export class SettingsPlaybackSectionComponent {
      */
     readonly supportsVodMultiSource = input(false);
 
+    readonly pictureFormats = PICTURE_FORMAT_OPTIONS;
+
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     /**
@@ -81,11 +96,6 @@ export class SettingsPlaybackSectionComponent {
 
     /** The Up next card is part of the shared controls. */
     supportsUpNextCard(): boolean {
-        return this.usesSharedControls();
-    }
-
-    /** So are the subtitles that come by themselves (idea 16). */
-    supportsHelpSubtitles(): boolean {
         return this.usesSharedControls();
     }
 

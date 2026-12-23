@@ -1,0 +1,15 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-relocate-files.ts b/apps/electron-backend/src/app/events/database/download-relocate-files.ts
+--- a/apps/electron-backend/src/app/events/database/download-relocate-files.ts
++++ b/apps/electron-backend/src/app/events/database/download-relocate-files.ts
+@@ -264,10 +264,7 @@ async function freePlaces(
+             suffix === 0 ? name + ext : `${name} (${suffix})${ext}`
+         );
+         const files = filesAt(film, film.subtitles, to);
+-        const paths = files.flatMap((f) => [
+-            f.to,
+-            getPartialDownloadPath(f.to),
+-        ]);
++        const paths = [getPartialDownloadPath(to), ...files.map((f) => f.to)];
+         if (!(await isAnyThere(paths)) && !(await isPathClaimed(to, film.id)))
+             return files;
+     }

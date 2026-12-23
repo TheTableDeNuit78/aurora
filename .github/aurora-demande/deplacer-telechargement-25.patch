@@ -1,0 +1,12 @@
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-relocation.ts b/libs/portal/downloads/feature/src/lib/library/download-relocation.ts
+--- a/libs/portal/downloads/feature/src/lib/library/download-relocation.ts
++++ b/libs/portal/downloads/feature/src/lib/library/download-relocation.ts
+@@ -72,7 +72,7 @@ export function relocationMessage(
+         }
+         unmoved++;
+         const reason = translate.instant(UNMOVED_REASON_KEYS[entry.reason]);
+-        if (!reasons.includes(reason)) reasons.push(reason);
++        reasons.push(reason);
+     }
+     const parts: string[] = [];
+     if (moved > 0)

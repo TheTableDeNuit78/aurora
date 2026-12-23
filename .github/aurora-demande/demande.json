@@ -1,0 +1,532 @@
+{
+ "source": "2744e6e54b91d1ea5ed32129edcd5e148a826448",
+ "lots": [
+  "f4",
+  "repetition-fiche.json",
+  "deplacer-telechargement.json",
+  "f4-disque-retrait-e2e.json"
+ ],
+ "base": "b541de9c82ee696a3e9e35e48bf10525eefcf1f1",
+ "copie": "f4",
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-library-disk-removal.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "bibliotheque-retirer-du-disque.png",
+    "bibliotheque-apres-retrait.png",
+    "telechargements-retrouver-le-fichier.png",
+    "telechargements-disque-deplacement.png",
+    "telechargements-disque-deplacer-vers.png"
+   ]
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/api/main.preload.lifecycle.spec.ts",
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-cleanup.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-finalize.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-journal.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-limits.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-recovery.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-removal.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-reservation.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-runtime.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-stats.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-directory-authorization.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-availability.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-deletion.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-deletion.subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-path.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-sheet.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-finalize.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-finalize.subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-folder-exists.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-idle-timeout.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-kept-artwork.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-media-boundary.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-metadata-snapshot.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-metadata.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-move-request.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-partial-cleanup.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-order.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-recovery.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-redownload.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-removal-requests.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-request-headers.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-request-identity.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-request-options.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-requests.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-requests.subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reserve.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-speed-test.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-speed-test.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-startup-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-subtitles-record.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-subtitles-store.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-errors.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-idle.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads-actions.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads-file-availability.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads.events.startup-resume.spec.ts",
+   "apps/electron-backend/src/app/services/native-strings.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/global-collection-route.component.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "apps/web/src/app/translate-fakes-stay-silent.spec.ts",
+   "apps/web/src/aurora-icons.spec.ts",
+   "apps/web/src/aurora-name.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-folder-path.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library-navigation.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.move.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloaded-series-dialog.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads-list-refresh.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal-dialog.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-layout.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.progress.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/library-disk-summary.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata-refresh.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata.mapper.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.look.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.look.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-rate-line.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts",
+   "libs/portal/shared/util/src/lib/downloads/download-metadata-snapshot.spec.ts",
+   "libs/portal/shared/util/src/lib/navigation/download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/services/src/lib/download-file-deletion.service.spec.ts",
+   "libs/services/src/lib/download-queue-order.service.spec.ts",
+   "libs/services/src/lib/download-speed-test.service.spec.ts",
+   "libs/services/src/lib/download-speed-verdict.spec.ts",
+   "libs/services/src/lib/download-throughput-tracker.spec.ts",
+   "libs/services/src/lib/download-throughput.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/no-recordings.spec.ts",
+   "libs/shared/database/src/lib/download-schema.spec.ts",
+   "libs/shared/interfaces/src/lib/no-recordings.spec.ts",
+   "libs/ui/icons/src/lib/aurora-icons.spec.ts",
+   "libs/ui/icons/src/lib/icon-templates.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "repetition-fiche-00",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "is never in the page, takes no focus and claims neither its Back nor its top",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-01",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "is never in the page, takes no focus and claims neither its Back nor its top",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-02",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "is never in the page, takes no focus and claims neither its Back nor its top",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-03",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "waits for the page to be idle, and again before each of its three parts",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-04",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "waits for the page to be idle, and again before each of its three parts",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-05",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "is thrown away once drawn: no listener nor observer is left",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-06",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "drops a failure half-way, and throws away what was drawn",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-07",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "drops a failure half-way, and throws away what was drawn",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-08",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts"
+    ],
+    "tombe": "draws every part of a film’s sheet, and fetches nothing",
+    "dit": ""
+   },
+   {
+    "id": "repetition-fiche-09",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+    ],
+    "tombe": "then draws a sheet once, outside the page, with the space’s own injector",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-00",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "copies to another disk, and deletes the old film only once its row says the new place",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-01",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "keeps the old film when it changed during its copy",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-02",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "takes the film and its subtitle to the chosen folder, its row follows, nothing there is replaced",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-03",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "takes the film and its subtitle to the chosen folder, its row follows, nothing there is replaced",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-04",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "takes the film and its subtitle to the chosen folder, its row follows, nothing there is replaced",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-05",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "takes the film and its subtitle to the chosen folder, its row follows, nothing there is replaced",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-06",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "moves nothing without the room for all of them, and says how much it takes",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-07",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "« Arrêter »: the film on its way goes back, the one before stays moved, the next one never leaves",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-08",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "« Arrêter »: the film on its way goes back, the one before stays moved, the next one never leaves",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-09",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "copies to another disk, and deletes the old film only once its row says the new place",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-10",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "says why a film stays, never opens Windows for nothing, and moves one lot at a time",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-11",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "says why a film stays, never opens Windows for nothing, and moves one lot at a time",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-12",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "tells an old film a player still holds, and deletes it at the next start",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-13",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "ends at the next start the moves the PC cut: one place each, the one its row says",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-14",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "ends at the next start the moves the PC cut: one place each, the one its row says",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-15",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "moves a TV archive with the proof that it is ours",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-16",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "refuses a file that is not the lost one, and says why",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-17",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "takes the file he shows, its subtitle, and the episodes that left with it",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-18",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-relocate.spec.ts"
+    ],
+    "tombe": "takes the file he shows, its subtitle, and the episodes that left with it",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-19",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "ends a move the last session left half-done once the downloads are reset, never waited for (idea 145)",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-20",
+    "specs": [
+     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+    ],
+    "tombe": "asks Windows for a folder, a stop or the lost file, and hears the copy until told not to (idea 145)",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-21",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
+    ],
+    "tombe": "moves the chosen files, busy until the PC answers, the film on its way named, one lot at a time",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-22",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
+    ],
+    "tombe": "moves the chosen files, busy until the PC answers, the film on its way named, one lot at a time",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-23",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
+    ],
+    "tombe": "offers nothing without the PC side, and says a bridge that fails",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-24",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
+    ],
+    "tombe": "moves the chosen files, busy until the PC answers, the film on its way named, one lot at a time",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-25",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
+    ],
+    "tombe": "says what moved, the old file still held, what stayed and why",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-26",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "moves files from « Sur le disque », the copy shown in both tabs, and looks for a lost one (idea 145)",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-27",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts"
+    ],
+    "tombe": "moves a film, a whole series or the ticked rows to another folder (idea 145)",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-28",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts"
+    ],
+    "tombe": "moves a film, a whole series or the ticked rows to another folder (idea 145)",
+    "dit": ""
+   },
+   {
+    "id": "deplacer-telechargement-29",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
+    ],
+    "tombe": "renders a missing completed file with « Download again » and « Remove from list »",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-library-disk-removal.e2e.ts",
+   "apps/electron-backend-e2e/src/performance/journey-renderer-probe.spec.ts",
+   "apps/electron-backend-e2e/src/performance/journey-renderer-probe.ts",
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/events/database.events.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-journal.ts",
+   "apps/electron-backend/src/app/events/database/download-disk-space.ts",
+   "apps/electron-backend/src/app/events/database/download-file-deletion.ts",
+   "apps/electron-backend/src/app/events/database/download-find-file.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-copy.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-files.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-journal.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate-row.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate.events.ts",
+   "apps/electron-backend/src/app/events/database/download-relocate.spec.ts",
+   "apps/electron-backend/src/app/services/native-strings.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/downloads/feature/src/lib/download-library.component.html",
+   "libs/portal/downloads/feature/src/lib/download-library.component.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.html",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.ts",
+   "libs/portal/downloads/feature/src/lib/download-relocation-actions.service.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.html",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.html",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.html",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.scss",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-relocation-bar.component.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-relocation.ts",
+   "libs/portal/downloads/feature/src/lib/testing/downloads-relocation.cases.ts",
+   "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/sheet-rehearsal.component.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts",
+   "libs/services/src/index.ts",
+   "libs/services/src/lib/download-relocation.service.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/download-relocation.interface.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/ui/icons/src/lib/lucide-icon-bodies.ts",
+   "libs/ui/icons/src/lib/material-icon-names.ts"
+  ]
+ }
+}

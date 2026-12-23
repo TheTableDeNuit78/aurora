@@ -46,6 +46,18 @@
                                 {{ downloadFolderParts().tail }}
                             </span>
                         </span>
+                        @if (freeSpace(); as free) {
+                            <span
+                                class="downloads__folder-free"
+                                data-test-id="downloads-free-space"
+                                [class.is-low]="free.low"
+                            >
+                                {{
+                                    'DOWNLOADS.SPACE.FREE'
+                                        | translate: { size: free.size }
+                                }}
+                            </span>
+                        }
                     } @else {
                         <span>{{ 'DOWNLOADS.NO_FOLDER' | translate }}</span>
                     }
@@ -129,17 +141,28 @@
         </div>
     }
 
+    <!-- Idea 145: a copy to another disk, seen from both tabs. -->
+    @if (relocation.progress(); as moving) {
+        <app-download-relocation-bar
+            [progress]="moving"
+            [title]="relocation.title()"
+            (stopped)="relocation.stop()"
+        />
+    }
+
     @if (diskTab() && isAvailable()) {
         <app-download-disk-tab
             [entities]="model().disk"
             [loaded]="libraryLoaded()"
             [pendingIds]="pendingIds()"
             [rescanState]="rescanState()"
+            [canRelocate]="relocation.canRelocate()"
             (itemAction)="runAction($event)"
             (openRequested)="openOfflineDetail($event)"
             (episodesOpened)="openDownloadedSeries($event)"
             (rescanRequested)="rescanLibrary()"
             (removeMany)="removeLibraryItems($event)"
+            (relocateMany)="relocation.relocate($event)"
         />
     } @else {
         <div
@@ -310,10 +333,12 @@
                         [pendingIds]="pendingIds()"
                         [rateOf]="rateOf"
                         [canMove]="canMove()"
+                        [canFindFile]="relocation.canRelocate()"
                         [waitsBehindActive]="waitsBehindActive()"
                         (itemAction)="runAction($event)"
                         (openRequested)="openInLibrary($event)"
                         (offlineRequested)="openOfflineDetail($event)"
+                        (findRequested)="relocation.findFile($event)"
                     />
                 }
             </main>

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-relocate-journal.ts b/apps/electron-backend/src/app/events/database/download-relocate-journal.ts
+--- a/apps/electron-backend/src/app/events/database/download-relocate-journal.ts
++++ b/apps/electron-backend/src/app/events/database/download-relocate-journal.ts
+@@ -114,7 +114,7 @@ export async function settleMove(
+ ): Promise<boolean> {
+     let settled = true;
+     for (const file of move.files) {
+-        if (!(await settleFile(file, kept))) settled = false;
++        await settleFile(file, kept);
+     }
+     if (settled) {
+         const done = JSON.stringify(move);

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-relocate-journal.ts b/apps/electron-backend/src/app/events/database/download-relocate-journal.ts
+--- a/apps/electron-backend/src/app/events/database/download-relocate-journal.ts
++++ b/apps/electron-backend/src/app/events/database/download-relocate-journal.ts
+@@ -134,7 +134,7 @@ async function settleFile(
+     const keptPath = kept === 'from' ? file.from : file.to;
+     const otherPath = kept === 'from' ? file.to : file.from;
+     try {
+-        await unlink(getPartialDownloadPath(file.to)).catch(ignoreMissing);
++        await unlink(getPartialDownloadPath(file.from)).catch(ignoreMissing);
+         if (!(await isThatFile(otherPath, file.bytes))) return true;
+         if (await isThatFile(keptPath, file.bytes)) await unlink(otherPath);
+         else await rename(otherPath, keptPath);

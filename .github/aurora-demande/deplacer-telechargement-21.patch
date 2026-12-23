@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/download-relocation.service.ts b/libs/services/src/lib/download-relocation.service.ts
+--- a/libs/services/src/lib/download-relocation.service.ts
++++ b/libs/services/src/lib/download-relocation.service.ts
+@@ -39,7 +39,7 @@ export class DownloadRelocationService {
+             : undefined;
+         if (!move) return { outcome: 'unavailable' };
+         // Said here: a second ask must not close the first one's listener.
+-        if (this.moving) return { outcome: 'busy' };
++        if (this.moving && ids.length === 0) return { outcome: 'busy' };
+         this.moving = true;
+         const stopListening = window.electron.onDownloadsRelocateProgress?.(
+             (progress) => this.copy.set(progress)

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts
+--- a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts
++++ b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts
+@@ -148,7 +148,7 @@ export class DownloadDiskTabComponent {
+     /** The list's bar: the chosen files to delete from the disk (C66 3 B). */
+     readonly removeMany = output<readonly DownloadItem[]>();
+     /** « Déplacer vers… » (idea 145), where the app's PC side knows it. */
+-    readonly canRelocate = input(false);
++    readonly canRelocate = input(true);
+     readonly relocateMany = output<readonly DownloadItem[]>();
+ 
+     readonly query = signal('');

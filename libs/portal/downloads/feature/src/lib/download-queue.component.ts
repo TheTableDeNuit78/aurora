@@ -15,11 +15,15 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     formatByteAmount,
     formatByteAmountLike,
+    injectByteSizeText,
     injectTranslationTick,
     type DownloadItem,
     type FormattedAmount,
 } from '@iptvnator/services';
-import type { ElectronDownloadMovePlacement } from '@iptvnator/shared/interfaces';
+import {
+    spaceNeeded,
+    type ElectronDownloadMovePlacement,
+} from '@iptvnator/shared/interfaces';
 import type {
     DownloadItemAction,
     DownloadItemActionType,
@@ -106,6 +110,9 @@ export class DownloadQueueComponent {
     readonly rateOf = input<DownloadRateReader | null>(null);
     /** 4-22: ↑ ↓ and « Télécharger en premier » on each waiting line. */
     readonly canMove = input(false);
+    /** « Retrouver le fichier… » on a file that left its place (idea 145). */
+    readonly canFindFile = input(false);
+    readonly findRequested = output<DownloadItem>();
     /**
      * 4-22: put first, these wait for the running download (its id), whose
      * server cannot resume (`DownloadManagerActionsService`).
@@ -120,6 +127,7 @@ export class DownloadQueueComponent {
     readonly offlineRequested = output<DownloadItem>();
 
     readonly failureKey = downloadFailureKey;
+    private readonly sizeText = injectByteSizeText();
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();
     private readonly language = computed(() => {
@@ -231,6 +239,12 @@ export class DownloadQueueComponent {
             this.waitsBehindActive().get(row.item.id) === running.item.id
             ? running.item.title
             : null;
+    }
+
+    /** Idea 132: the free space it waits for, « 5,4 Go ». */
+    spaceWaitedFor(item: DownloadItem): string | null {
+        const needed = spaceNeeded(item);
+        return needed === null ? null : this.sizeText(needed);
     }
 
     private emitMove(

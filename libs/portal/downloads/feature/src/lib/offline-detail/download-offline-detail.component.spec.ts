@@ -279,6 +279,12 @@ describe('DownloadOfflineDetailComponent', () => {
         return (fixture.nativeElement as HTMLElement).textContent ?? '';
     }
 
+    function all(selector: string): HTMLElement[] {
+        return Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(selector)
+        );
+    }
+
     function button(testId: string): HTMLButtonElement {
         // The shared « ⋯ » marks its rows `data-test-id`.
         const selector = `[data-testid="${testId}"], [data-test-id="${testId}"]`;
@@ -296,11 +302,7 @@ describe('DownloadOfflineDetailComponent', () => {
         await render();
 
         expect(downloads.loadDownloads).toHaveBeenCalledTimes(1);
-        expect(
-            (fixture.nativeElement as HTMLElement).querySelector(
-                '[data-test-id="hero-skeleton"]'
-            )
-        ).toBeTruthy();
+        expect(all('[data-test-id="hero-skeleton"]')).not.toHaveLength(0);
         expect(text()).not.toContain('Download not found');
     });
 
@@ -334,21 +336,17 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(text()).toContain('Ada Actor');
         expect(text()).toContain('Cora Creator');
         // No actor page offline: the shared cast row renders plain entries.
-        const person = (fixture.nativeElement as HTMLElement).querySelector(
-            'app-cast-crew-row .person'
-        );
-        expect(person).not.toBeNull();
-        expect(person?.getAttribute('role')).toBeNull();
+        const person = all('app-cast-crew-row .person')[0];
+        expect(person).toBeDefined();
+        expect(person.getAttribute('role')).toBeNull();
         expect(text()).toContain('2\u00a0KB');
         expect(text()).not.toContain('{{size}}');
         // Défaut croisé #19: the size follows the language shown, no longer
         // the service's fixed English « 2 KB ».
         expect(downloads.formatBytes).not.toHaveBeenCalled();
         expect(
-            (fixture.nativeElement as HTMLElement).querySelector(
-                'img[src="https://images.example.test/fallback.jpg"]'
-            )
-        ).toBeTruthy();
+            all('img[src="https://images.example.test/fallback.jpg"]')
+        ).not.toHaveLength(0);
         expect(button('offline-play').textContent).toContain('Play offline');
         expect(button('view-in-portal').textContent).toContain(
             'View in portal'
@@ -459,16 +457,8 @@ describe('DownloadOfflineDetailComponent', () => {
 
         expect(text()).toContain('Northwind');
         expect(button('view-in-portal')).toBeTruthy();
-        expect(
-            (fixture.nativeElement as HTMLElement).querySelector(
-                '[data-testid="offline-play"]'
-            )
-        ).toBeNull();
-        const seasons = Array.from(
-            (fixture.nativeElement as HTMLElement).querySelectorAll(
-                '[data-testid^="offline-season-"]'
-            )
-        ) as HTMLButtonElement[];
+        expect(all('[data-testid="offline-play"]')).toHaveLength(0);
+        const seasons = all('[data-testid^="offline-season-"]');
         expect(seasons).toHaveLength(2);
         expect(seasons[0].getAttribute('aria-selected')).toBe('true');
         expect(seasons[0].tabIndex).toBe(0);
@@ -487,11 +477,7 @@ describe('DownloadOfflineDetailComponent', () => {
         // 00:42 dans l'exe, sur la page hors ligne de Tulsa King).
         expect(seasons[1].textContent).toContain('1 downloaded episode');
         expect(seasons[1].textContent).not.toContain('1 downloaded episodes');
-        const firstSeasonEpisodes = Array.from(
-            (fixture.nativeElement as HTMLElement).querySelectorAll(
-                '[data-testid^="offline-episode-"]'
-            )
-        ) as HTMLElement[];
+        const firstSeasonEpisodes = all('[data-testid^="offline-episode-"]');
         expect(
             firstSeasonEpisodes.map(({ dataset }) => dataset['testid'])
         ).toEqual(['offline-episode-19', 'offline-episode-18']);
@@ -517,21 +503,13 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(seasons[1].getAttribute('aria-selected')).toBe('true');
         expect(text()).toContain('S02E01');
         expect(text()).not.toContain('Missing');
-        const panel = (fixture.nativeElement as HTMLElement).querySelector(
-            '[role="tabpanel"]'
-        );
-        expect(panel?.getAttribute('aria-labelledby')).toBe(
+        const panel = all('[role="tabpanel"]')[0];
+        expect(panel.getAttribute('aria-labelledby')).toBe(
             'offline-season-2-tab'
         );
     });
 
     describe('drawn as the sheet it stands for (Hugo, 19 Dec 2026 at 01:12)', () => {
-        const all = (selector: string) =>
-            Array.from(
-                (fixture.nativeElement as HTMLElement).querySelectorAll(
-                    selector
-                )
-            ) as HTMLElement[];
         const episode = (
             id: number,
             episodeNumber: number,
@@ -615,14 +593,47 @@ describe('DownloadOfflineDetailComponent', () => {
             ]);
         });
 
-        it('falls back to the poster, then to the number, without Internet', async () => {
+        // Idea 138 (Hugo's pick, 23 Dec 2026): « hors ligne, tes films
+        // téléchargés gardent leur affiche au lieu d'une case vide ».
+        it('wears the poster and the backdrop kept on this PC', async () => {
+            const posterUrl = 'https://images.example.test/poster.jpg';
+            const backdropUrl = 'https://images.example.test/backdrop.jpg';
             await render([
-                episode(17, 4, 'Arrival', {
-                    stillUrl: 'https://images.example.test/still.jpg',
+                download(17, {
+                    metadataSnapshot: snapshot('movie', 'Moonrise', {
+                        posterUrl,
+                        backdropUrl,
+                    }),
+                    keptImages: {
+                        [posterUrl]: 'file:///kept/poster',
+                        [backdropUrl]: 'file:///kept/backdrop',
+                    },
                 }),
+            ]);
+
+            expect(fixture.componentInstance.posterUrl()).toBe(
+                'file:///kept/poster'
+            );
+            expect(fixture.componentInstance.backdropUrl()).toBe(
+                'file:///kept/backdrop'
+            );
+        });
+
+        it('falls back to the poster, then to the number, without Internet', async () => {
+            const stillUrl = 'https://images.example.test/still.jpg';
+            await render([
+                {
+                    ...episode(17, 4, 'Arrival', { stillUrl }),
+                    keptImages: { [stillUrl]: 'file:///kept/still' },
+                },
             ]);
             const still = () => all('.offline-detail__thumb img')[0];
 
+            // Kept on this PC first (idea 138).
+            expect(still().getAttribute('src')).toBe('file:///kept/still');
+            still().dispatchEvent(new Event('error'));
+            await fixture.whenStable();
+            expect(still().getAttribute('src')).toBe(stillUrl);
             still().dispatchEvent(new Event('error'));
             await fixture.whenStable();
             expect(still().getAttribute('src')).toBe(
@@ -729,12 +740,7 @@ describe('DownloadOfflineDetailComponent', () => {
                 title: `Northwind season ${seasonNumber}`,
             });
         await render([episode(17, 1), episode(18, 2)]);
-        const tabs = () =>
-            Array.from(
-                (fixture.nativeElement as HTMLElement).querySelectorAll(
-                    '[role="tab"]'
-                )
-            ) as HTMLButtonElement[];
+        const tabs = () => all('[role="tab"]');
 
         for (const [key, expected] of [
             ['ArrowRight', 1],

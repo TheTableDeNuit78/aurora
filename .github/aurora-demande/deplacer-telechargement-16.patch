@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-find-file.ts b/apps/electron-backend/src/app/events/database/download-find-file.ts
+--- a/apps/electron-backend/src/app/events/database/download-find-file.ts
++++ b/apps/electron-backend/src/app/events/database/download-find-file.ts
+@@ -73,7 +73,7 @@ async function adopt(
+     if (!stats.isFile()) return 'not-a-file';
+     const size = await recordedSize(row);
+     if (size === null) return 'size-unknown';
+-    if (stats.size !== size) return 'size-changed';
++    if (stats.size > size) return 'size-changed';
+     if (await isPathClaimed(path, row.id)) return 'shared-path';
+ 
+     const [film, ...subtitles] = filesAt(

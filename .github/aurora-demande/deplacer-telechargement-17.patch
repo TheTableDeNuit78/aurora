@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-find-file.ts b/apps/electron-backend/src/app/events/database/download-find-file.ts
+--- a/apps/electron-backend/src/app/events/database/download-find-file.ts
++++ b/apps/electron-backend/src/app/events/database/download-find-file.ts
+@@ -127,7 +127,7 @@ async function adoptNeighbours(
+     const ids = others
+         .filter(
+             ({ filePath }) =>
+-                filePath && relative(oldFolder, dirname(filePath)) === ''
++                filePath && relative(folder, dirname(filePath)) === ''
+         )
+         .map(({ id }) => id);
+     let count = 0;

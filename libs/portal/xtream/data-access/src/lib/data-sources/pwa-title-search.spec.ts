@@ -1,150 +1,63 @@
-import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { PlaylistsService, SettingsStore } from '@iptvnator/services';
 import {
     createSearchTitleMatcher,
     searchTextForms,
 } from '@iptvnator/shared/interfaces';
-import { of } from 'rxjs';
-import {
-    XtreamApiService,
-    type XtreamCredentials,
-} from '../services/xtream-api.service';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
-import { followTitles, prepareTitles, searchTitles } from './pwa-title-search';
-import { PwaXtreamDataSource } from './pwa-xtream-data-source';
-import type { XtreamContentItem } from './xtream-data-source.interface';
+import { searchTitles } from './pwa-title-search';
 
 const named = (names: readonly string[]): XtreamCachedContentItem[] =>
     names.map((name) => ({ name }));
 const namesOf = (list: readonly XtreamCachedContentItem[]) =>
     list.map(({ name }) => name);
 
-// 5-TEL-RECHERCHE-REPLIE-TOUT-F8, then 3.47: the PC's rule, on titles folded
-// once for as long as their list is kept.
+// 5-TEL-RECHERCHE-REPLIE-TOUT-F8 — each title folded once finds what folding
+// it at each search found (`createSearchTitleMatcher`), no more, no less.
 describe('searchTitles', () => {
-    afterEach(() => {
-        jest.restoreAllMocks();
-        delete (globalThis as { requestIdleCallback?: unknown })
-            .requestIdleCallback;
-    });
-
-    // Hugo, 9 Dec 2026: « si je mets pas d'accent ou de ' par exemple a l'homme
-    // … il ne trouve pas le film » ; 23 Dec at 03:13, on his phone: « copie pas
-    // exactement mission impossible comme tu l'as écrit, je ne trouve pas les 3
-    // français » (the term was read as one block, its signs included).
-    it('finds a title word by word, its accents and signs aside, the best first', async () => {
-        const amelie = 'Le Fabuleux Destin d’Amélie Poulain';
-        const laughs = 'À l’homme qui rit';
-        const reckoning =
-            'FR - Mission : Impossible - Dead Reckoning Partie 1 (2023)';
-        const almost = 'FR - Une mission presque impossible';
-        const robbers = 'FR - Le Lion et les Trois Brigands (2022)';
-        const list = named([
-            amelie,
-            laughs,
-            'Spider-Man',
-            'Homme de fer',
-            almost,
-            robbers,
-            reckoning,
-            'Retour à l’Hôtel',
-            'FR - Up (2009)',
-            'FR - Le Roi lion (1994)',
-            'Super Upgrade',
-            'FR - Alba Elena',
-            'FR - A&E',
-        ]);
-        const terms: [string, string[]][] = [
-            [reckoning, [reckoning]],
-            [reckoning.slice('FR - '.length), [reckoning]],
-            ['mission: impossible dead reckoning', [reckoning]],
-            ['reckoning mission', [reckoning]],
-            ['amelie', [amelie]],
-            ["d'amelie", [amelie]],
-            ["a l'homme", [laughs]],
-            ['a l homme', [laughs]],
-            ['a lhomme', [laughs]],
-            ['A LHOMME', [laughs]],
-            ['spiderman', ['Spider-Man']],
-            ['spider man', ['Spider-Man']],
-            ['homme', [laughs, 'Homme de fer']],
-            ['   ', []],
-            // The name that starts with it before the one that only holds it.
-            ['mission impossible', [reckoning, almost]],
-            ['le roi lion', ['FR - Le Roi lion (1994)', robbers]],
-            // Two letters start a name; a word typed halfway in the middle of
-            // a title is still found, last.
-            ['up', ['FR - Up (2009)']],
-            ["a l'ho", [laughs, 'Retour à l’Hôtel']],
-            // A letter alone is a word of the title, not the start of any;
-            // after a real word, still being typed, it may start one.
-            ['a&e', ['FR - A&E']],
-            ['reckoning m', [reckoning]],
-        ];
-        for (const [term, titles] of terms) {
-            const found = namesOf(await searchTitles(list, term));
-            expect([term, found]).toEqual([term, titles]);
-        }
-    });
-
-    it('loses nothing the rule of before found, the term as one block', async () => {
+    it('finds the titles of the rule itself, in the same order', () => {
         // Always the same draws: a red one can be read again.
         let seed = 20261222;
         const draw = (count: number) => {
             seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
             return (seed >>> 8) % count;
         };
-        const oneOf = (all: readonly string[]) => all[draw(all.length)];
-        const words =
-            "Été L’ami d'Or Cœur Spider-Man MISSION Impossible Roi lion à Les Île A&E 1999 ᴴᴰ Up".split(
-                ' '
-            );
-        const signs = [' ', ' ', ' ', ' - ', ' : ', ', ', '-', '’', '\u2011'];
-        const names = Array.from({ length: 300 }, () => {
-            let name = oneOf(words);
-            for (let more = draw(5); more > 0; more -= 1)
-                name += oneOf(signs) + oneOf(words);
-            return name;
-        });
+        // Few letters, so that terms do meet titles; every joiner, a full
+        // width hyphen (it folds into a plain one), marks, letters of two.
+        const signs = [..."aabbeeéÉœ1 --'’ \u2011\uff0dᴴÎ"];
+        const text = (longest: number) =>
+            Array.from(
+                { length: 1 + draw(longest) },
+                () => signs[draw(signs.length)]
+            ).join('');
+        const names = Array.from({ length: 1500 }, () => text(9));
         const list = named(names);
-        // A slow phone: the list takes more than one slice to fold.
-        let clock = 0;
-        jest.spyOn(performance, 'now').mockImplementation(() => (clock += 50));
 
         let met = 0;
         let twoForms = 0;
         for (let round = 0; round < 1500; round += 1) {
-            // What is copied of a title, or left of one being typed.
-            const name = oneOf(names);
-            const from = draw(name.length);
-            const term = name.slice(from, from + 3 + draw(14));
-            if (term.replace(/[^\p{L}\p{N}]/gu, '').length < 3) continue;
+            const term = text(4);
             const matches = createSearchTitleMatcher(term);
-            const found = new Set(namesOf(await searchTitles(list, term)));
-            const lost = names.filter(
-                (title) => matches(title) && !found.has(title)
-            );
-            if (lost.length > 0) {
-                expect({ term, lost }).toEqual({ term, lost: [] });
+            const expected = names.filter((name) => matches(name));
+            const found = namesOf(searchTitles(list, term));
+            if (found.join('|') !== expected.join('|')) {
+                expect({ term, found }).toEqual({ term, found: expected });
             }
-            met += 1;
+            met += expected.length > 0 ? 1 : 0;
             const { spaced, glued } = searchTextForms(term);
             twoForms += spaced !== glued ? 1 : 0;
         }
-        // The draws say something: most terms are read, many have two forms.
+        // The draws say something: most terms meet, many have two forms.
         expect(met).toBeGreaterThan(750);
         expect(twoForms).toBeGreaterThan(75);
     });
 
-    it('never meets a glued term by the spaced form of a title', async () => {
+    it('never meets a glued term by the spaced form of a title', () => {
         const list = named(['Lami-E', 'L’ami est là', 'Mon ami']);
-        expect(namesOf(await searchTitles(list, 'l’ami e'))).toEqual([
+        expect(namesOf(searchTitles(list, 'l’ami e'))).toEqual([
             'L’ami est là',
         ]);
     });
 
-    it('reads the name, else the title, else the name of the stream', async () => {
+    it('reads the name, else the title, else the name of the stream', () => {
         const list: XtreamCachedContentItem[] = [
             { name: 'Dune' },
             { name: '', title: 'Dune II' },
@@ -152,192 +65,8 @@ describe('searchTitles', () => {
             { title: 'Autre' },
             {},
         ];
-        expect(await searchTitles(list, 'dune')).toEqual(list.slice(0, 3));
-        expect(await searchTitles(list, ' - ')).toEqual([]);
-        expect(await searchTitles([], 'dune')).toEqual([]);
-    });
-
-    // A row replaced by the same title with more told about it: the list is
-    // another array, its titles are not another text.
-    it('a list goes on from what was folded of the one it replaces', async () => {
-        const idle: ((deadline: { timeRemaining(): number }) => void)[] = [];
-        Object.assign(globalThis, {
-            requestIdleCallback: (run: (typeof idle)[0]) => idle.push(run),
-        });
-        const run = (ms: number) => idle.shift()?.({ timeRemaining: () => ms });
-        let reads = 0;
-        const list = Array.from({ length: 500 }, (_, at) => ({
-            get name() {
-                reads += 1;
-                return `Film ${at}`;
-            },
-        }));
-
-        // Not begun: the waiting list gives its place.
-        prepareTitles(list);
-        const second = [...list];
-        followTitles(list, second);
-        run(0);
-        expect(reads).toBe(200);
-
-        // Begun: the other goes on from there.
-        const third = [...second];
-        followTitles(second, third);
-        run(50);
-        expect(reads).toBe(500);
-        expect(idle).toHaveLength(0);
-
-        // Done: asked again, nothing is left to fold, and a search finds the
-        // new list's rows.
-        const last: XtreamCachedContentItem[] = [...third];
-        last[499] = { name: 'Film 499' };
-        followTitles(third, last);
-        prepareTitles(last);
-        expect(idle).toHaveLength(0);
-        const found = await searchTitles(last, 'film 499');
-        expect(found).toHaveLength(1);
-        expect(found[0]).toBe(last[499]);
-        expect(reads).toBe(500);
-    });
-});
-
-// 5-TEL-RECHERCHE-REPLIE-TOUT-F8 — every title was folded again at every
-// search. The lock of the cause: a title is read once for as long as its
-// list is kept, a sheet opened in between included.
-describe('PwaXtreamDataSource, each title folded once', () => {
-    let dataSource: PwaXtreamDataSource;
-    let cache: Map<string, XtreamContentItem[]>;
-    let reads: number;
-
-    /** Each read of a listed title, counted from here on. */
-    const countReads = (type: string) => {
-        for (const row of cache.get(`p-${type}-content`) ?? []) {
-            const name = row.name;
-            Object.defineProperty(row, 'name', {
-                configurable: true,
-                enumerable: true,
-                get: () => {
-                    reads += 1;
-                    return name;
-                },
-            });
-        }
-    };
-
-    beforeEach(async () => {
-        reads = 0;
-        const getStreams = async (_: XtreamCredentials, type: string) =>
-            [1, 2, 3].map((id) => ({
-                ...(type === 'series' ? { series_id: id } : { stream_id: id }),
-                name: `Été ${type} ${id}`,
-            }));
-        const playlists = {
-            getPlaylistById: () => of(undefined),
-            transformPlaylistMeta: () => of(null),
-        };
-        TestBed.configureTestingModule({
-            providers: [
-                PwaXtreamDataSource,
-                { provide: XtreamApiService, useValue: { getStreams } },
-                { provide: PlaylistsService, useValue: playlists },
-                {
-                    provide: SettingsStore,
-                    useValue: { showFrenchContentOnly: signal(true) },
-                },
-            ],
-        });
-        dataSource = TestBed.inject(PwaXtreamDataSource);
-        cache = (dataSource as unknown as { contentCache: typeof cache })
-            .contentCache;
-        for (const type of ['live', 'movie', 'series'] as const) {
-            await dataSource.getContent(
-                'p',
-                {
-                    serverUrl: 'http://localhost:3211',
-                    username: 'demo',
-                    password: 'secret',
-                },
-                type
-            );
-            countReads(type);
-        }
-    });
-
-    afterEach(() => {
-        delete (globalThis as { requestIdleCallback?: unknown })
-            .requestIdleCallback;
-    });
-
-    it('a second search folds no title again', async () => {
-        expect(
-            await dataSource.searchContent('p', 'ete movie', ['movie'])
-        ).toHaveLength(3);
-        reads = 0;
-        const found = await dataSource.searchContent('p', 'movie 2', ['movie']);
-        // The one found alone, for the language label before its name.
-        expect(reads).toBe(1);
-        expect(found).toHaveLength(1);
-        expect(found[0]).toBe(cache.get('p-movie-content')?.[1]);
-    });
-
-    it('nor does a search after a sheet told more about a title', async () => {
-        await dataSource.searchContent('p', 'ete', ['movie', 'series']);
-        const movies = cache.get('p-movie-content');
-        const series = cache.get('p-series-content');
-        const patch = { tmdbId: 100, backdropUrl: 'https://e.com/b.png' };
-        await dataSource.setContentMetadataIfMissing(
-            { id: 2, type: 'movie' },
-            'p',
-            patch
-        );
-
-        // The store holds the old list: it is replaced, never changed.
-        const enriched = cache.get('p-movie-content');
-        expect(enriched).not.toBe(movies);
-        expect(movies?.[1].tmdb_id).toBeUndefined();
-        expect(enriched?.[1].tmdb_id).toBe(100);
-        expect(cache.get('p-series-content')).toBe(series);
-
-        reads = 0;
-        const [found] = await dataSource.searchContent('p', 'movie 2', [
-            'movie',
-        ]);
-        expect(found).toBe(enriched?.[1]);
-        expect(reads).toBe(0);
-
-        // The same sheet again tells nothing new: the list stays.
-        await dataSource.setContentMetadataIfMissing(
-            { id: 2, type: 'movie' },
-            'p',
-            patch
-        );
-        expect(cache.get('p-movie-content')).toBe(enriched);
-    });
-
-    it('the three lists are folded ahead, the page idle, before a search', async () => {
-        const idle: ((deadline: unknown) => void)[] = [];
-        Object.assign(globalThis, {
-            requestIdleCallback: (run: (typeof idle)[0]) => idle.push(run),
-        });
-        dataSource.prepareSearch('p');
-        await new Promise((done) => setTimeout(done));
-        expect(idle).toHaveLength(1);
-        expect(reads).toBe(0);
-        idle[0]({ timeRemaining: () => 50 });
-        expect(reads).toBe(9);
-
-        reads = 0;
-        const found = await dataSource.searchContent('p', 'ete', [
-            'live',
-            'movie',
-            'series',
-        ]);
-        // Each one found, for its label alone: folded again, twice.
-        expect(reads).toBe(9);
-        expect(found.map(({ type }) => type)).toEqual([
-            ...Array(3).fill('live'),
-            ...Array(3).fill('movie'),
-            ...Array(3).fill('series'),
-        ]);
+        expect(searchTitles(list, 'dune')).toEqual(list.slice(0, 3));
+        expect(searchTitles(list, ' - ')).toEqual([]);
+        expect(searchTitles([], 'dune')).toEqual([]);
     });
 });

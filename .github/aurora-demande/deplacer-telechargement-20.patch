@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -1237,7 +1237,7 @@ const electronApi: ElectronBridgeApi = {
+             progress: ElectronDownloadRelocationProgress
+         ) => callback(progress);
+         ipcRenderer.on('DOWNLOADS_RELOCATE_PROGRESS', handler);
+-        return () => ipcRenderer.off('DOWNLOADS_RELOCATE_PROGRESS', handler);
++        return () => undefined;
+     },
+     downloadsRemoveFile: (downloadId: number, mode: 'trash' | 'permanent') =>
+         ipcRenderer.invoke('DOWNLOADS_REMOVE_FILE', downloadId, mode),

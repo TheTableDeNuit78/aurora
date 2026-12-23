@@ -82,6 +82,11 @@ export class WorkspaceScrollMemoryService {
     private readonly router = inject(Router);
     private readonly positions = new Map<number, WorkspaceScrollPosition>();
     private lastId = 0;
+    /**
+     * Whether a navigation started since the shell listens. The one that ends
+     * before rendered the shell: its scroller is new, at its top already.
+     */
+    private startHeard = false;
     private popstate = false;
     private restoredId = 0;
     /** The phone app's: the place kept with the entry being shown. */
@@ -111,6 +116,7 @@ export class WorkspaceScrollMemoryService {
         }
         const subscription = this.router.events.subscribe((event) => {
             if (event instanceof NavigationStart) {
+                this.startHeard = true;
                 this.restoring?.stop();
                 const element = container();
                 if (element) this.remember(this.lastId, snapshot(element));
@@ -138,8 +144,10 @@ export class WorkspaceScrollMemoryService {
                 } else if (element && !this.popstate) {
                     // A new visit opens at the top, as the window's own
                     // restoration does: never where another page left the
-                    // shared scroller.
-                    element.scrollTop = 0;
+                    // shared scroller. Not a scroller just rendered: set, it
+                    // had the app laid out at once, then again with its page
+                    // (13 ms of a launch, traced on 23 Dec 2026).
+                    if (this.startHeard) element.scrollTop = 0;
                 }
             }
         });

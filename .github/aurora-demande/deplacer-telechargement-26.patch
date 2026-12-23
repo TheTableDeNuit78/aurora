@@ -1,0 +1,12 @@
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.html b/libs/portal/downloads/feature/src/lib/downloads.component.html
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.html
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.html
+@@ -142,7 +142,7 @@
+     }
+ 
+     <!-- Idea 145: a copy to another disk, seen from both tabs. -->
+-    @if (relocation.progress(); as moving) {
++    @if (diskTab() && relocation.progress(); as moving) {
+         <app-download-relocation-bar
+             [progress]="moving"
+             [title]="relocation.title()"
