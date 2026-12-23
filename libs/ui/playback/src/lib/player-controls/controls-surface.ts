@@ -1,3 +1,8 @@
+import { ControlsPictureSlide } from './controls-picture-slide';
+import {
+    ControlsPictureTaps,
+    type PictureTouches,
+} from './controls-picture-taps';
 import {
     blurFocusedControl,
     clickPointerOrigin,
@@ -22,26 +27,33 @@ export interface ControlsSurfaceHandlers {
     /** Close popovers on an outside pointer-down. */
     closePopovers: () => void;
     /**
-     * Toggle play/pause on a single click on the viewport (optional). When
-     * provided, a single click on a non-interactive area of the surface toggles
-     * playback after a short delay so a double-click (fullscreen) can cancel it.
+     * Toggle play/pause on a click on the viewport (optional): at once, on a
+     * non-interactive area of the surface. A double-click calls it a second
+     * time, which puts playback back as it was, before the fullscreen.
      */
     togglePlay?: () => void;
-    /** Whether a viewport click may currently queue a play/pause toggle. */
+    /**
+     * Whether a viewport click may toggle playback now. Not asked again when
+     * a double-click undoes the toggle its first click made.
+     */
     canTogglePlay?: () => boolean;
+    /**
+     * Whether the film is over: the toggle then restarts it from the start,
+     * the one thing a second toggle cannot undo.
+     */
+    isEnded?: () => boolean;
     /** Whether a popover/menu is currently open (guards click-to-pause). */
     isMenuOpen?: () => boolean;
     /** Whether the controls overlay is currently visible (touch semantics). */
     controlsVisible?: () => boolean;
     /** Hide the controls if the owner's auto-hide policy permits it. */
     hideControls?: () => void;
+    /**
+     * What two touches of a finger do, and one that slides; without it, they
+     * are single ones.
+     */
+    touches?: PictureTouches;
 }
-
-/**
- * The pause is deferred so a double-click (fullscreen) can cancel it before it
- * runs.
- */
-const VIEWPORT_CLICK_PAUSE_DELAY_MS = 250;
 
 /**
  * How long after a pointerdown a focus/click event is still attributed to
@@ -49,6 +61,12 @@ const VIEWPORT_CLICK_PAUSE_DELAY_MS = 250;
  * pointerType) and focus handlers, which never carry a pointer type.
  */
 const POINTER_ATTRIBUTION_WINDOW_MS = 1000;
+
+/**
+ * How long a click on a finished film waits for a second one before it
+ * restarts the film: the longest double-click Windows accepts by default.
+ */
+const ENDED_CLICK_WAIT_MS = 500;
 
 const INTERACTIVE_SELECTOR = 'button, input, [role="slider"]';
 
@@ -67,7 +85,10 @@ interface PointerPress {
 export class ControlsSurface {
     private surface: HTMLElement | null = null;
     private surfaceCleanup: (() => void) | null = null;
-    private clickPauseTimer: ReturnType<typeof setTimeout> | null = null;
+    /** The last click on the picture toggled playback: a double-click undoes it. */
+    private clickToggledPlay = false;
+    /** A click on a finished film, waiting for a possible second one. */
+    private restartTimer: ReturnType<typeof setTimeout> | undefined;
     private lastTouchPointerDownAt: number | null = null;
     /** The most recent press, answered once by the focus event it moved. */
     private lastPointerDown: PointerPress | null = null;
@@ -75,6 +96,8 @@ export class ControlsSurface {
     private lastPointerDownClick: PointerPress | null = null;
     /** Set while {@link releasePointerFocus} dispatches its `focusout`. */
     private pointerFocusRelease = false;
+    private readonly taps: ControlsPictureTaps;
+    private readonly slide: ControlsPictureSlide;
 
     private readonly onDocumentPointerDown = (event: PointerEvent) => {
         const now = Date.now();
@@ -84,11 +107,15 @@ export class ControlsSurface {
         this.lastPointerDown = press;
         this.lastPointerDownClick = press;
         const path = event.composedPath();
-        if (
-            !this.surface ||
-            path.includes(this.surface) ||
-            (this.insideRoot !== null && path.includes(this.insideRoot))
-        ) {
+        if (!this.surface || path.includes(this.surface)) {
+            return;
+        }
+        // A press elsewhere ends the click on the picture: a button that goes
+        // away under the pointer leaves the picture the second click of a
+        // double-click, and that one has nothing of its own to undo.
+        this.clickToggledPlay = false;
+        this.taps.forget();
+        if (this.insideRoot !== null && path.includes(this.insideRoot)) {
             return;
         }
         this.handlers.closePopovers();
@@ -109,6 +136,21 @@ export class ControlsSurface {
         /** Additional root whose descendants count as inside for dismissal. */
         private readonly insideRoot: HTMLElement | null = null
     ) {
+        this.taps = new ControlsPictureTaps(handlers);
+        this.slide = new ControlsPictureSlide({
+            onPicture: (event) =>
+                !this.isInsideRoot(event) &&
+                !(event.target as HTMLElement | null)?.closest(
+                    INTERACTIVE_SELECTOR
+                ) &&
+                !handlers.isMenuOpen?.(),
+            noTouch: () => {
+                this.taps.forget();
+                // However long it slid: see `isEmulatedHover`.
+                this.lastTouchPointerDownAt = Date.now();
+            },
+            slide: handlers.touches?.slide,
+        });
         if (typeof document !== 'undefined') {
             document.addEventListener(
                 'pointerdown',
@@ -122,7 +164,9 @@ export class ControlsSurface {
 
     /** Rebind the per-surface listeners; returns a cleanup for the effect. */
     attachSurface(surface: HTMLElement | null): () => void {
-        this.clearClickPauseTimer();
+        this.clickToggledPlay = false;
+        this.taps.forget();
+        clearTimeout(this.restartTimer);
         this.surfaceCleanup?.();
         this.surfaceCleanup = null;
         this.surface = surface;
@@ -138,15 +182,22 @@ export class ControlsSurface {
             }
             this.handlers.reveal();
         };
+        // As the page changes under a lifted finger, Chromium enters what lies
+        // there as a mouse would (see `isEmulatedHover`).
+        const enter = (event: PointerEvent) => {
+            if (!this.hadRecentTouchPress()) reveal(event);
+        };
         const click = (event: MouseEvent) => this.onClick(event);
         const dblclick = (event: MouseEvent) => this.onDblClick(event);
         surface.addEventListener('pointermove', reveal, { passive: true });
-        surface.addEventListener('pointerenter', reveal);
+        surface.addEventListener('pointerenter', enter);
         surface.addEventListener('click', click);
         surface.addEventListener('dblclick', dblclick);
+        const detachSlide = this.slide.attach(surface);
         this.surfaceCleanup = () => {
+            detachSlide();
             surface.removeEventListener('pointermove', reveal);
-            surface.removeEventListener('pointerenter', reveal);
+            surface.removeEventListener('pointerenter', enter);
             surface.removeEventListener('click', click);
             surface.removeEventListener('dblclick', dblclick);
         };
@@ -154,7 +205,8 @@ export class ControlsSurface {
     }
 
     dispose(): void {
-        this.clearClickPauseTimer();
+        this.taps.forget();
+        clearTimeout(this.restartTimer);
         this.surfaceCleanup?.();
         this.surfaceCleanup = null;
         if (typeof document !== 'undefined') {
@@ -303,6 +355,10 @@ export class ControlsSurface {
     }
 
     private onClick(event: MouseEvent): void {
+        const secondOfDouble = event.detail === 2;
+        if (!secondOfDouble) {
+            this.clickToggledPlay = false;
+        }
         const touch = this.wasTouchInteraction(event);
         // Capture before revealing: a touch tap's semantics depend on whether
         // the controls were visible when the tap landed.
@@ -314,6 +370,7 @@ export class ControlsSurface {
         }
         if (this.isInsideRoot(event) || !this.handlers.togglePlay) {
             if (touch) {
+                this.taps.forget();
                 this.handlers.reveal();
             }
             return;
@@ -321,44 +378,57 @@ export class ControlsSurface {
         const target = event.target as HTMLElement | null;
         if (target?.closest(INTERACTIVE_SELECTOR)) {
             if (touch) {
+                this.taps.forget();
                 this.handlers.reveal();
             }
             return;
         }
         // A click while a menu is open dismisses it instead of toggling.
         if (this.handlers.isMenuOpen?.()) {
+            this.taps.forget();
             this.handlers.closePopovers();
             return;
         }
         if (touch) {
             // Touch viewport taps toggle the overlay instead of playback:
             // the first tap on a hidden overlay must never pause the video.
-            if (controlsWereVisible) {
-                this.handlers.hideControls?.();
-            } else {
-                this.handlers.reveal();
-            }
+            this.taps.tap(event, this.surface, controlsWereVisible);
             return;
         }
-        if (this.handlers.canTogglePlay?.() === false) {
+        // The second click of a double-click never toggles: the `dblclick` that
+        // follows it at once settles what the first one did.
+        if (secondOfDouble || this.handlers.canTogglePlay?.() === false) {
             return;
         }
-        this.clearClickPauseTimer();
-        this.clickPauseTimer = setTimeout(() => {
-            this.clickPauseTimer = null;
-            this.handlers.togglePlay?.();
-        }, VIEWPORT_CLICK_PAUSE_DELAY_MS);
+        if (this.handlers.isEnded?.()) {
+            clearTimeout(this.restartTimer);
+            this.restartTimer = setTimeout(() => {
+                // A key or the next episode may have started playback since.
+                if (this.handlers.isEnded?.()) {
+                    this.handlers.togglePlay?.();
+                }
+            }, ENDED_CLICK_WAIT_MS);
+            return;
+        }
+        this.clickToggledPlay = true;
+        this.handlers.togglePlay();
     }
 
     private onDblClick(event: MouseEvent): void {
-        // Cancel a pending single-click pause so a dblclick only fullscreens.
-        this.clearClickPauseTimer();
-        if (this.isInsideRoot(event)) {
+        // A finger's touches were answered one by one (`ControlsPictureTaps`).
+        if (this.wasTouchInteraction(event) || this.isInsideRoot(event)) {
             return;
         }
         const target = event.target as HTMLElement | null;
         if (target?.closest(INTERACTIVE_SELECTOR)) {
             return;
+        }
+        clearTimeout(this.restartTimer);
+        // However slow the double-click was, playback goes back to what it was
+        // before its first click.
+        if (this.clickToggledPlay) {
+            this.clickToggledPlay = false;
+            this.handlers.togglePlay?.();
         }
         this.handlers.toggleFullscreen();
     }
@@ -373,12 +443,5 @@ export class ControlsSurface {
             path.includes(this.insideRoot) ||
             (target !== null && this.insideRoot.contains(target))
         );
-    }
-
-    private clearClickPauseTimer(): void {
-        if (this.clickPauseTimer !== null) {
-            clearTimeout(this.clickPauseTimer);
-            this.clickPauseTimer = null;
-        }
     }
 }

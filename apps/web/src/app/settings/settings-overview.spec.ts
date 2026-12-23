@@ -152,6 +152,7 @@ describe('buildSettingsOverview', () => {
             tmdb: 'loyalty',
             server: 'refresh',
             backup: 'storage',
+            'phone-app': 'smartphone',
         });
         // A section the table does not know keeps its navigation icon.
         expect(
@@ -221,15 +222,17 @@ describe('a section on a phone held upright (3R-TEL-REGLAGES-F5)', () => {
     });
 
     // reglages.html:116, :126, :140, :167: a line under the head, for these
-    // only — « Connexion au PC » its phone's own.
+    // only — « Connexion au PC » its phone's own, and « Apparence », which
+    // has no titles switch there.
     it('gives a line under its head to the sections that have a subtitle', () => {
         expect(SETTINGS_SECTION_SUBTITLES).toEqual({
             general: 'SETTINGS.GENERAL_SUBTITLE',
-            appearance: 'SETTINGS.APPEARANCE_SUBTITLE',
+            appearance: 'SETTINGS.APPEARANCE_PHONE_SUBTITLE',
             playback: 'SETTINGS.PLAYBACK_SUBTITLE',
             epg: 'SETTINGS.EPG_SUBTITLE',
             dashboard: 'SETTINGS.DASHBOARD_SUBTITLE',
             server: 'SETTINGS.SERVER_PHONE_SUBTITLE',
+            'phone-app': 'SETTINGS.PHONE_APP.SUBTITLE',
         });
     });
 });

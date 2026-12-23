@@ -46,20 +46,22 @@ export function newListScrollTop(grid: HTMLElement): number | null {
 /**
  * Scrolls `grid` for a new list and tells `placed` the offset it set, or
  * `null` when the page stays where it is. Without a lead, at once to the top,
- * as before. With one, in the next frame: the new list is drawn by then — a
- * search hides the showcase (D558), and the lead measured before would be the
- * old, taller one.
+ * as before. With one, once the new list is drawn — a search hides the
+ * showcase (D558), and the lead measured before would be the old, taller one —
+ * but before it is painted: a frame later, it first showed as far down as the
+ * old one had gone (5-FILMS-LISTE-NEUVE-PLACE-1RE-IMAGE-F7).
  */
 export function scrollForNewList(
     grid: HTMLElement | null,
-    placed: (top: number | null) => void
+    placed: (top: number | null) => void,
+    afterRender: (run: () => void) => void
 ): void {
     if (!grid?.querySelector(LEAD)) {
         placed(0);
         grid?.scrollTo?.({ top: 0 });
         return;
     }
-    requestAnimationFrame(() => {
+    afterRender(() => {
         const top = newListScrollTop(grid);
         placed(top);
         if (top !== null) grid.scrollTo?.({ top });

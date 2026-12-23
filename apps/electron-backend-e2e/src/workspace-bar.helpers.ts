@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { navigateWithinWorkspace } from './workspace-route.e2e-support';
+import { openAuroraOnceReady } from './xtream-import-wait';
 
 /**
  * The old Aurora's single top bar (Hugo, 17 Nov 2026 at 14:09: "tu fais
@@ -64,6 +65,7 @@ export async function openAddPlaylist(page: Page): Promise<void> {
     const bar = page.locator('nav.rail-scroller, .rail-pinned');
     const greyed = bar.locator('a.bar-tab[aria-disabled="true"]');
     for (let attempt = 1; ; attempt++) {
+        await openAuroraOnceReady(page);
         await page
             .locator(LOADING_OVER_PAGE)
             .waitFor({ state: 'detached', timeout: 60_000 });

@@ -4,6 +4,9 @@
 // mock-up `notes/maquettes-appareils/maquettes/fiche-acteur.html` (Hugo, 7 Dec
 // 2026 at 19:53, #2170: « fait les autres ecrans de telephone »).
 
+@use '../../../../styles/tight-lines';
+@use '../../../../styles/touch-zone';
+
 // ============================================================================
 // A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
 // ============================================================================
@@ -145,11 +148,11 @@
         grid-column: 2;
         grid-row: 4;
         margin: 4px 0 0;
+        @include tight-lines.whole-tails(1.08);
         overflow: hidden;
         overflow-wrap: anywhere;
         font-size: 28px;
         letter-spacing: -0.02em;
-        line-height: 1.08;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
     }
@@ -192,6 +195,14 @@
         flex-wrap: wrap;
         gap: 8px;
         margin-top: 8px;
+    }
+
+    // 36, 34 px drawn, 48 under the finger.
+    .actor-view__resume,
+    .actor-view__bio-toggle,
+    .actor-view__pill {
+        @include touch-zone.zone;
+        position: relative;
     }
 
     // Not in the mock-up, kept (C469): « ▶ Reprendre », a `.bouton.petit`.
@@ -279,12 +290,13 @@
         font-weight: 600;
     }
 
-    // `.pastilles`: one line, scrolled sideways to the screen's edges.
+    // `.pastilles`: one line, scrolled sideways to the screen's edges. The
+    // 7 px above and below are the pills' room under the finger, given back.
     .actor-view__pills {
         display: flex;
         gap: 8px;
-        margin: 0 -16px 12px;
-        padding: 0 16px 2px;
+        margin: -7px -16px 7px;
+        padding: 7px 16px;
         overflow-x: auto;
         scrollbar-width: none;
 
@@ -326,10 +338,11 @@
     }
 
     // `.rang`: 12 px apart, to the screen's edges, the first on the margin.
+    // 10 px below: « Lire »'s room under the finger, 8 of them given back.
     .actor-view__cards--rail {
         gap: 12px;
-        margin: 0 -16px;
-        padding: 0 16px 2px;
+        margin: 0 -16px -8px;
+        padding: 0 16px 10px;
         scroll-padding: 0 16px;
         scroll-snap-type: x proximity;
         scrollbar-width: none;
@@ -350,9 +363,9 @@
         gap: 14px 10px;
     }
 
-    // `.carte-role`: the poster, its grey line, then whether the IPTV has
-    // it, 6 px apart; 112 px in the row, its column's width in the grid. No
-    // lift: a touch would leave it lifted.
+    // `.carte-role`: the poster, its name, its grey line, then whether the
+    // IPTV has it, 6 px apart; 112 px in the row, its column's width in the
+    // grid. No lift: a touch would leave it lifted.
     .actor-card {
         display: grid;
         align-content: start;
@@ -386,7 +399,7 @@
         aspect-ratio: 2 / 3;
     }
 
-    // `.affiche-titre`: the name on a drawn poster.
+    // Without an image, the PC's drawn poster and its name.
     .actor-card__name {
         display: -webkit-box;
         right: 10px;
@@ -395,7 +408,7 @@
         overflow: hidden;
         overflow-wrap: anywhere;
         font-size: 14px;
-        line-height: 1.15;
+        @include tight-lines.whole-tails(1.15);
         -webkit-line-clamp: 3;
         -webkit-box-orient: vertical;
     }
@@ -421,21 +434,26 @@
         }
     }
 
-    // The mock-up names the title on its poster: the line under it is for
-    // the screen reader only (the button's name).
+    // The name UNDER the poster, as the PC and the phone's other posters
+    // (C265 A; Hugo, 1 Dec 2026 at 12:29, #1496: « Le choix 265A » — « titre
+    // dessous […] sur toutes les pages des maquettes »): `.affiche-titre`,
+    // 13 px on two lines, 6 px under the poster and over its grey line.
     .actor-card__meta {
-        position: relative;
+        display: grid;
+        gap: 6px;
         width: auto;
         margin-top: 0;
     }
 
     .actor-card__title {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
+        display: -webkit-box;
+        overflow-wrap: anywhere;
+        font-size: 13px;
+        font-weight: 400;
+        line-height: 1.35;
+        white-space: normal;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
     }
 
     // `.carte-sous`
@@ -479,8 +497,11 @@
         white-space: normal;
     }
 
-    // `.carte-role .bouton.petit`: « ▶ Lire » across the card.
+    // `.carte-role .bouton.petit`: « ▶ Lire » across the card. 48 px under the
+    // finger: the 6 px up to the card's words, 10 below.
     .actor-card__play {
+        @include touch-zone.sides(-7px -1px -11px);
+        position: relative;
         width: 100%;
         height: 32px;
         padding: 0 10px;
@@ -497,11 +518,16 @@
         }
     }
 
-    // `.carte-role.absente`: the poster at 0.45, its line still grey.
+    // `.carte-role.absente`: the poster at 0.45, its name and its line as
+    // the others'.
     .actor-card--off {
         .actor-card__poster {
             filter: none;
             opacity: 0.45;
+        }
+
+        .actor-card__title {
+            color: var(--actor-ink);
         }
 
         .actor-card__sub {

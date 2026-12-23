@@ -44,6 +44,32 @@ describe('NetworkStatusService', () => {
         expect(network.online()).toBe(true);
     });
 
+    // APK-MOBILE.md, 4.37: the browser is « online » on a hotel's Wi-Fi.
+    it('in the phone app, a Wi-Fi to sign in to first is no Internet, until Android says otherwise', () => {
+        const says = (state: string) => {
+            Object.assign(window, {
+                AuroraPhone: { tell: jest.fn(), network: { state } },
+            });
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', { detail: { order: 'network' } })
+            );
+        };
+        onLine.mockReturnValue(true);
+        const network = TestBed.inject(NetworkStatusService);
+        try {
+            says('signIn');
+            expect([network.online(), network.signIn()]).toEqual([false, true]);
+            says('internet');
+            expect([network.online(), network.signIn()]).toEqual([true, false]);
+
+            TestBed.resetTestingModule();
+            says('signIn');
+            expect(network.online()).toBe(true);
+        } finally {
+            Reflect.deleteProperty(window, 'AuroraPhone');
+        }
+    });
+
     // 4-27-RESEAU-UN-SEUL-SERVICE-F1: the time the network went, the
     // player's (injectNetworkState of 4-27, now this service).
     describe('offlineSince (4-27)', () => {
@@ -54,13 +80,6 @@ describe('NetworkStatusService', () => {
             jest.spyOn(Date, 'now').mockImplementation(() => clock);
         });
 
-        it('online at first: online, no time', () => {
-            onLine.mockReturnValue(true);
-            const network = TestBed.inject(NetworkStatusService);
-            expect(network.online()).toBe(true);
-            expect(network.offlineSince()).toBeNull();
-        });
-
         it('offline at first: the time it was read', () => {
             onLine.mockReturnValue(false);
             const network = TestBed.inject(NetworkStatusService);
@@ -68,9 +87,11 @@ describe('NetworkStatusService', () => {
             expect(network.offlineSince()).toBe(1_000);
         });
 
-        it('« offline » keeps its first time, « online » clears it', () => {
+        it('online at first, no time; « offline » keeps its first time, « online » clears it', () => {
             onLine.mockReturnValue(true);
             const network = TestBed.inject(NetworkStatusService);
+            expect(network.online()).toBe(true);
+            expect(network.offlineSince()).toBeNull();
             onLine.mockReturnValue(false);
             window.dispatchEvent(new Event('offline'));
             expect(network.offlineSince()).toBe(1_000);

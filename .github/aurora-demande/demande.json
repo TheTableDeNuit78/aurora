@@ -1,195 +1,27 @@
 {
- "source": "38533aac5a0acde7bce0268d2668f33eaf78778a",
- "lots": [],
+ "source": "8ff61bfc216af30c78ef15e1884da16aa44d28cb",
+ "lots": [
+  "commit",
+  "main.spec.ts",
+  "depart-e2e.json"
+ ],
+ "base": "5a6a68a6ed6c060562a58cc77b573ec00a1a4b02",
+ "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/hosted-server.e2e.ts",
    "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-home-category-language.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-frames.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-play-view.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/category-management.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/file-import.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/providers.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/search-card-language.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/sources.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/startup-preparing-library.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/dash-clearkey.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/inline-player-layout.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/stalker-portals-setting.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-favorites-availability.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-live-sidebar.e2e.ts",
-   "sorte": "web",
    "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "rv1-aurora-live-previous-channel",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "lecteur de Direct, « Revenir au direct » : la lecture reprend sans avancer",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
-    "de": 264,
-    "a": 312
-   }
-  }
- ]
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/main.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "libs/shared/interfaces/src/lib/phone-network.ts"
+  ]
+ }
 }

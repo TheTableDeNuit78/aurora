@@ -70,6 +70,7 @@ describe('PlaybackDiagnosticPanelComponent offline (4-27)', () => {
         isAvailable: ReturnType<typeof signal<boolean>>;
         downloads: ReturnType<typeof signal<DownloadItem[]>>;
         loadDownloads: jest.Mock;
+        playDownload: jest.Mock;
     };
     let navigateByUrl: jest.Mock;
 
@@ -122,6 +123,7 @@ describe('PlaybackDiagnosticPanelComponent offline (4-27)', () => {
             isAvailable: signal(true),
             downloads: signal<DownloadItem[]>([]),
             loadDownloads: jest.fn(() => Promise.resolve()),
+            playDownload: jest.fn(() => Promise.resolve({ success: true })),
         };
         navigateByUrl = jest.fn(() => Promise.resolve(true));
         await TestBed.configureTestingModule({
@@ -147,6 +149,67 @@ describe('PlaybackDiagnosticPanelComponent offline (4-27)', () => {
         fixture.componentRef.setInput('isDesktop', true);
         fixture.componentRef.setInput('playbackExternallyTransferable', false);
     }
+
+    it('offers Windows for a downloaded file it cannot read, never its address (idea 130)', () => {
+        const shown = (id: string) =>
+            (
+                fixture.nativeElement as HTMLElement
+            ).querySelector<HTMLButtonElement>(`[data-test-id="${id}"]`);
+        fixture.detectChanges();
+        expect(shown('playback-open-outside')).toBeNull();
+        expect(shown('playback-copy-url')).not.toBeNull();
+
+        fixture.componentRef.setInput('playback', {
+            ...PLAYBACK,
+            localFile: 'C:/Films/7.mkv',
+        });
+        fixture.detectChanges();
+        expect(shown('playback-copy-url')).toBeNull();
+        shown('playback-open-outside')?.click();
+        expect(downloads.playDownload).toHaveBeenCalledWith('C:/Films/7.mkv');
+
+        // Idea 131: half of it is there, Windows would read it no better.
+        downloads.downloads.set([
+            {
+                ...item('downloading'),
+                filePath: 'C:/Films/7.mkv',
+                totalBytes: 100,
+            },
+        ]);
+        fixture.detectChanges();
+        expect(shown('playback-open-outside')).toBeNull();
+        expect(shown('playback-copy-url')).toBeNull();
+
+        // Idea 137: a film of its PC, on the phone: nothing here opens it.
+        downloads.downloads.set([]);
+        downloads.isAvailable.set(false);
+        fixture.componentRef.setInput('playback', {
+            ...PLAYBACK,
+            localFile: 'pc:17',
+        });
+        fixture.detectChanges();
+        expect(shown('playback-open-outside')).toBeNull();
+        expect(shown('playback-copy-url')).toBeNull();
+        // Its PC stopped sending it: the provider has no part in it.
+        const said = () =>
+            ['badge', 'headline', 'description', 'player-hint'].map((name) =>
+                text(`.web-player-diagnostic__${name}`).trim()
+            );
+        const pcSaid = [
+            'PLAYBACK_DIAGNOSTICS.PC_SILENT.TITLE',
+            'PLAYBACK_DIAGNOSTICS.PC_SILENT.HEADLINE',
+            'PLAYBACK_DIAGNOSTICS.PC_SILENT.DESCRIPTION',
+            'PLAYBACK_DIAGNOSTICS.PC_SILENT.RETRY_HINT',
+        ];
+        expect(said()).toEqual(pcSaid);
+        // Not for a file the phone had and could not read.
+        fixture.componentRef.setInput('diagnostic', {
+            ...FAILED,
+            code: PlaybackDiagnosticCode.MediaDecodeError,
+        });
+        fixture.detectChanges();
+        expect(said().some((words) => pcSaid.includes(words))).toBe(false);
+    });
 
     afterEach(() => {
         // The window outlives each test: give it its network back.
@@ -183,6 +246,37 @@ describe('PlaybackDiagnosticPanelComponent offline (4-27)', () => {
             'PLAYBACK_DIAGNOSTICS.OFFLINE.RETRY_HINT'
         );
         expect(report()).toMatchObject({ deviceOffline: true });
+    });
+
+    // APK-MOBILE.md, 4.37: what Android alone knows.
+    it('in the phone app: a Wi-Fi to sign in to first, then a provider silent though the Internet works', () => {
+        const says = (state: string) => {
+            Object.assign(window, {
+                AuroraPhone: { tell: jest.fn(), network: { state } },
+            });
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', { detail: { order: 'network' } })
+            );
+            fixture.detectChanges();
+        };
+        const description = () => text('.web-player-diagnostic__description');
+        probes.heard = { httpStatus: 0, unreachable: true, at: Date.now() };
+        try {
+            says('unproven');
+            expect(description().trim()).toBe(
+                'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE.DESCRIPTION'
+            );
+            says('signIn');
+            expect(text('.web-player-diagnostic__headline').trim()).toBe(
+                'PLAYBACK_DIAGNOSTICS.OFFLINE.HEADLINE_SIGN_IN'
+            );
+            says('internet');
+            expect(description().trim()).toBe(
+                'PLAYBACK_DIAGNOSTICS.PROVIDER_UNREACHABLE.DESCRIPTION_ONLY'
+            );
+        } finally {
+            Reflect.deleteProperty(window, 'AuroraPhone');
+        }
     });
 
     it('a server that answered since the device went offline proves the connection: not offline', () => {

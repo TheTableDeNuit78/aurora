@@ -23,14 +23,22 @@ export function elementPlace(video: HTMLVideoElement): {
 
 /** Where the relay's 0 is, for the controls and the progress; null: none. */
 export function relayTimeline(
-    active: { offsetSeconds: number; durationSeconds: number } | null
-): { offsetSeconds: number; durationSeconds: number } | null {
+    active: RelayTimeline | null
+): RelayTimeline | null {
     return active
         ? {
               offsetSeconds: active.offsetSeconds,
               durationSeconds: active.durationSeconds,
+              ...(active.audioCodec ? { audioCodec: active.audioCodec } : {}),
           }
         : null;
+}
+
+/** The film's clock while relayed, and the sound its resume row keeps. */
+export interface RelayTimeline {
+    readonly offsetSeconds: number;
+    readonly durationSeconds: number;
+    readonly audioCodec?: string;
 }
 
 /**
@@ -100,9 +108,10 @@ export function restoreElementSource(
     const resume = () => {
         video.removeEventListener('loadedmetadata', resume);
         // The session, heard first, may have put it there already: a
-        // second write would be a second jump to the same second.
-        if (!isCurrent() || position <= 0 || video.currentTime === position)
-            return;
+        // second write would be a second jump to the same second. 0 counts:
+        // « Recommencer », its relay refused, went back to the resume point
+        // the session had just written (3R-RECOMMENCER-PAS-A-ZERO-F1).
+        if (!isCurrent() || video.currentTime === position) return;
         try {
             video.currentTime = position;
         } catch {

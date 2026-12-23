@@ -12,21 +12,22 @@
         @let primary = hero.primaryAction();
         <app-detail-action-button
             [label]="
-                awaitingDetail()
-                    ? ('XTREAM.PLAY_OPENING' | translate)
-                    : primary.label
+                opening() ? ('XTREAM.PLAY_OPENING' | translate) : primary.label
             "
-            [meta]="awaitingDetail() ? null : primary.meta"
-            [tooltip]="awaitingDetail() ? null : primary.tooltip"
+            [meta]="opening() ? null : primary.meta"
+            [tooltip]="opening() ? null : primary.tooltip"
             [icon]="primary.icon"
             [state]="primary.state"
             [disabled]="
-                awaitingDetail() ||
+                opening() ||
                 startBlocked() ||
                 (!previewing && !playableItem && !isDownloaded()) ||
                 (previewFailed && !isDownloaded())
             "
             testId="vod-primary-action"
+            appSheetPrefetch
+            [sheetPrefetchOff]="isDownloaded()"
+            (sheetPrefetch)="multiSource.askPinnedAhead()"
             (pressed)="
                 previewing && !previewFailed
                     ? playWhenDetailArrives()
@@ -86,6 +87,8 @@
                     icon="play_arrow"
                     [disabled]="previewing || startBlocked()"
                     testId="vod-play-provider"
+                    appSheetPrefetch
+                    (sheetPrefetch)="multiSource.askPinnedAhead()"
                     (pressed)="playFromProviderSource(playableItem)"
                 />
             } @else if (isDownloading()) {
@@ -158,8 +161,10 @@
                     [label]="
                         (isAddingDownload()
                             ? 'DOWNLOADS.MOVIE_ADDING'
-                            : 'DOWNLOADS.DOWNLOAD'
-                        ) | translate
+                            : downloadSize()
+                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
+                              : 'DOWNLOADS.DOWNLOAD'
+                        ) | translate: { size: downloadSize() }
                     "
                     [disabled]="previewing || isAddingDownload()"
                     testId="vod-download-start"
@@ -460,6 +465,10 @@
                     {{ 'DOWNLOADS.OFFLINE' | translate }}
                 </app-meta-chip>
             }
+            <app-pc-film-chip
+                [movieId]="selectedVodId()"
+                [playlistId]="accountId()"
+            />
         </ng-template>
 
         <!-- « Réalisation : … » / « Avec : … » under the summary, as on the
@@ -538,6 +547,7 @@
             <app-cast-crew-row
                 [cast]="hero.castMembers()"
                 [directors]="hero.directorMembers()"
+                (personPrefetch)="prefetchActor($event)"
                 (personSelected)="openActor($event)"
             />
         </div>
@@ -591,6 +601,10 @@
                     {{ 'DOWNLOADS.OFFLINE' | translate }}
                 </app-meta-chip>
             }
+            <app-pc-film-chip
+                [movieId]="selectedVodId()"
+                [playlistId]="accountId()"
+            />
         </ng-template>
 
         <!-- The old `p.detailManquant.muted.small` (MovieDetailPage.tsx

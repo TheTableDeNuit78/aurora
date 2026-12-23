@@ -32,6 +32,8 @@ export interface DownloadItem {
     fileAvailability?: ElectronDownloadFileAvailability;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
+    /** Its pictures kept on this PC (idea 138): the address, its `file:`. */
+    keptImages?: Readonly<Record<string, string>>;
     status: DownloadStatus;
     bytesDownloaded?: number;
     totalBytes?: number;
@@ -40,4 +42,17 @@ export interface DownloadItem {
     queuePosition?: number | null;
     createdAt?: string;
     updatedAt?: string;
+}
+
+/**
+ * The picture of this address kept on this PC, there without Internet, if one
+ * of the rows has it: a series' poster may come from any of its episodes.
+ */
+export function keptImage(
+    rows: readonly DownloadItem[],
+    url: string | null | undefined
+): string | undefined {
+    const address = url?.trim();
+    if (!address) return undefined;
+    return rows.find((row) => row.keptImages?.[address])?.keptImages?.[address];
 }

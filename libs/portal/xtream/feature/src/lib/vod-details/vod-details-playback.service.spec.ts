@@ -193,9 +193,10 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                     referrer: 'https://portal.example/player',
                     origin: 'https://portal.example',
                 });
-                service.routePlaybackPosition.set(
-                    positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120)
-                );
+                service.routePlaybackPosition.set({
+                    ...positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120),
+                    audioCodec: 'ac3',
+                });
 
                 await service[action](movie);
 
@@ -205,6 +206,8 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                         referer: 'https://portal.example/player',
                         origin: 'https://portal.example',
                         knownDurationSeconds: 7744,
+                        // 5-FILM-SON-RETENU: the provider names no sound.
+                        audioCodec: 'ac3',
                         ...(action === 'resumeVod' ? { startTime: 120 } : {}),
                         contentInfo: {
                             playlistId: ROUTE_PLAYLIST,
@@ -602,12 +605,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         }
     );
 
-    it('owns a session launched for the route’s own stream', () => {
-        activeSession.set(sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID));
-
-        expect(service.matchedExternalPlayback()).not.toBeNull();
-    });
-
     it('owns a session launched for the alternative it switched to', () => {
         // Same movie, other playlist, other stream id: still this film's
         // session, which « Sur la télé » closes before the TV takes the account.
@@ -640,7 +637,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         expect(service.matchedExternalPlayback()).toBeNull();
     });
 
-    it('disowns the previous movie’s session when the routed movie changes', () => {
+    it('owns the session of the route’s own stream, and disowns it when the routed movie changes', () => {
         activeSession.set(sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID));
         expect(service.matchedExternalPlayback()).not.toBeNull();
 

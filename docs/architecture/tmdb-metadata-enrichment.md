@@ -77,7 +77,7 @@ refer to the shared core; `*.service.ts` and provider merges to the facade):
 
 | File                         | Responsibility                                                                                                                               |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tmdb-config.ts`             | API/image base URLs, empty default API key placeholder, cache TTLs, app-language → TMDB-language mapping                                              |
+| `tmdb-config.ts`             | API/image base URLs, empty default API key placeholder, cache TTLs, app-language → TMDB-language mapping                                     |
 | `tmdb.types.ts`              | TMDB v3 response shapes (search, details with credits)                                                                                       |
 | `tmdb-api.service.ts`        | Thin `fetch`-based client (TMDB supports CORS; works in Electron renderer and PWA). Accepts v3 keys (`api_key` param) and v4 tokens (Bearer) |
 | `tmdb-matcher.ts`            | Title normalization, year extraction, and the match-confidence gate (pure functions)                                                         |
@@ -383,7 +383,11 @@ two-tier (`normalizeTitleKeys`): exact normalized titles compare first
 (a trailing year in a TMDB title is part of the title — "Blade Runner
 2049"); the provider's year-stripped form only counts when its stripped
 year tag is compatible (±1) with the TMDB year, so "Blade Runner" (1982)
-never claims a catalog "Blade Runner 2049". The rail navigates
+never claims a catalog "Blade Runner 2049". Each catalog's titles are
+normalized and filed under their keys while the app is idle
+(`warmCatalogTitleKeysWhenIdle`): a sheet's rows and an actor's page take
+the few rows that can answer, and walk only those the warm-up has not
+reached. The rail navigates
 to the matched item — the detail components re-initialize on route param
 changes (reactive `routeParams` signal) because the router reuses the
 component for detail→detail navigation.
@@ -447,6 +451,30 @@ detail views lazily fetch `/tv/{tmdbId}/season/{n}` via
   empty provider fields; durations stay provider-owned
 - episodes without a TMDB counterpart (by episode number) pass through
   untouched
+
+An Xtream show's sheet asks its pages side by side, not one after the other.
+While the search runs, `TmdbMetadataClient` already asks the page of the number
+the title's card has (`cardTitle:` row, `askCardMatchAhead`), a film's too; the
+search alone decides what the sheet shows, and two askers of one page share one
+answer. As soon as a show's number is known (that card's, the search's or the
+user's choice, never the provider's own), `onShowMatched` has the season its
+sheet opens on asked too (`TmdbSeasonClient.askAhead`); the next `getSeason`
+takes that answer once, and asks again if it had failed. A season's missing text
+is still filled by `getSeason`, once the show's original language is known.
+
+That season is the season container's own choice, not the provider's first: both
+read `season-auto-select.util.ts` (`@iptvnator/portal/shared/util`), the sheet
+through `resolveAutoSelectedSeason`, what is asked ahead — at the opening and at
+the hover (`XtreamSheetPrefetch`) — through `openingSeasonKey`, from the rows of
+`XtreamStore.seriesRowsAhead` (in memory for the open playlist, else one local
+read).
+
+A season chosen later is enriched before its click too: its tab, or its row of
+the season menu, rested on for 0.15 s or pressed (`seasonPrefetch`, on the sheet
+and in the fullscreen episode panel) runs the same enrichment
+(`SerialDetailsSeasonsService.prepare`), so the click draws the season whole.
+`TmdbSeasonClient` shares a season on its way: the click takes the hover's
+request. Stalker does not listen to `seasonPrefetch`.
 
 Season enrichment re-fires from the serial detail view after every
 selection write, so its own write is convergent: a repeat cache-served run
@@ -732,6 +760,12 @@ tmdb_metadata (
 )
 ```
 
+The cards' names (`cardTitle:<provider's name>` rows with a payload) have a
+partial index of their own, `tmdb_metadata_card_titles`: they are the first
+read of every start (`getTmdbCardTitles`), and Home waits behind it. SQLite
+takes that index only for a query that writes its condition out (the two key
+bounds and `payload IS NOT NULL`); a `LIKE 'cardTitle:%'` walks the table.
+
 TTLs (enforced at read time in `TmdbCacheService.isFresh`): details and
 positive matches 30 days, negative matches 7 days.
 
@@ -886,6 +920,18 @@ since shipped.)
   (the rail is hidden in the PWA). The load fires only after the
   dashboard's own recent/favorites data is in, so it never competes for
   the worker at startup, and runs once per app session.
+- **Upcoming episodes rail** (« Cette semaine dans tes séries », idea 77,
+  `dashboardRails.upcomingEpisodes` toggle): the episodes TMDB announces
+  within seven days for the series of the history, then of the favorites
+  (60 at most). `DashboardUpcomingService`
+  (`libs/workspace/dashboard/data-access`) asks about each series once a
+  day, one at a time, after the dashboard's own reads: its show through the
+  enrichment facade, then its next episode through `TmdbAiringService`, as
+  the series sheet. The answers stay in localStorage
+  (`aurora:dashboard-upcoming-episodes`) and show at the next visit, so no
+  row comes in while the page is open; a series TMDB does not answer for
+  keeps its last answer. It needs no title matching: a card opens the
+  series it was made from.
 - **Recommendations rail** ("Because you watched",
   `dashboardRails.tmdbRecommendations` toggle): TMDB has no account-free
   "recommendations for you" endpoint, so `DashboardRecommendationsService`

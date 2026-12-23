@@ -10,6 +10,7 @@
 @use '../../../../../../ui/styles/focus-ring';
 @use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
 @use '../../../../../../ui/styles/showcase-phone-geometry' as geometry;
+@use '../../../../../../ui/styles/tight-lines';
 
 // The host renders nothing when there is no slide and no skeleton; with
 // `display: contents` it then adds no flex gap to the rails page either.
@@ -364,9 +365,9 @@
 // the channel's programme and the watch bar add nothing of their own.
 .hero__title {
     margin: 0 0 12px;
+    @include tight-lines.whole-tails(1.1, $below: 12px);
     font-size: 32px;
     font-weight: 700;
-    line-height: 1.1;
     letter-spacing: -0.01em;
     color: var(--hero-heading);
     text-shadow:
@@ -586,6 +587,11 @@
     &:focus-visible {
         @include focus-ring.focus-ring-declarations($offset: 1px);
     }
+
+    // One title in, the others on their way: its place is kept.
+    &--waiting {
+        visibility: hidden;
+    }
 }
 
 .hero__dots {
@@ -633,6 +639,11 @@
             font-weight: 600;
         }
     }
+
+    // Its wide image is on its way: the grey ground, nothing to click.
+    &--waiting {
+        pointer-events: none;
+    }
 }
 
 .hero__vignette {
@@ -644,7 +655,7 @@
     background: rgba(238, 238, 242, 0.08);
     opacity: 0.62;
     outline: 1px solid rgba(238, 238, 242, 0.15);
-    transition: opacity 0.3s var(--hero-ease);
+    transition: opacity 0.3s var(--hero-ease) -16ms;
 
     img {
         display: block;
@@ -668,8 +679,8 @@
     background: rgba(238, 238, 242, 0.22);
     overflow: hidden;
 
-    // Not rotating (stopped, reduced motion): the shown title's rail is full.
-    .hero:not(.hero--rotating) .hero__dot--active & {
+    // Reduced motion, nothing rotates: the shown title's rail is full.
+    .hero__controls--still .hero__dot--active & {
         background: var(--hero-pink);
     }
 }

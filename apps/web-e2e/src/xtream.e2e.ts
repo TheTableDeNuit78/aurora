@@ -2,7 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import axe from 'axe-core';
-import { expectNavigationFocus } from './navigation-focus.fixture';
+import {
+    expectNavigationFocus,
+    expectWholeRing,
+} from './navigation-focus.fixture';
 import { rasterTextContrast } from './ui-consistency.fixture';
 import {
     expectActiveSource,
@@ -807,6 +810,19 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
         );
     });
     expect(Math.abs(headerGap)).toBeLessThanOrEqual(1);
+    // Taller than its column, the list had its last channel cut under it.
+    const listBox = () =>
+        viewport.evaluate((el) => {
+            const list = el.getBoundingClientRect();
+            const column = el.closest('.sidebar')!.getBoundingClientRect();
+            return { height: list.height, cut: list.bottom - column.bottom };
+        });
+    await expect
+        .poll(
+            async () => (await listBox()).cut,
+            'The list ends with its column'
+        )
+        .toBeLessThanOrEqual(0);
     // axe judges a hovered row too, once its tint has settled: its count
     // read at 3.86:1 there, the grey of a row at rest (20 Dec 2026).
     const hovered = page.locator('.context-panel .category-item').nth(1);
@@ -850,6 +866,7 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
         .poll(() => viewport.evaluate((el) => el.scrollTop))
         .toBeGreaterThan(position);
     await waitForScrollIdle(viewport);
+    await expectWholeRing(viewport);
     await page.keyboard.press('Home');
     await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(0);
     // The scroll is back before its rows: until the next frame the list still
@@ -888,6 +905,15 @@ test('@xtream navigation: channel focus and separate scrollbar', async ({
         body: JSON.stringify({ contrast }),
         contentType: 'application/json',
     });
+    // Narrow, the column takes its height from the list: it keeps its rows.
+    await page.setViewportSize({ width: 600, height: 900 });
+    await expect
+        .poll(async () => (await listBox()).cut, 'The narrow list ends too')
+        .toBeLessThanOrEqual(0);
+    expect(
+        (await listBox()).height,
+        'The narrow list keeps its rows'
+    ).toBeGreaterThan(100);
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.screenshot({
         path: testInfo.outputPath('live-panels.png'),

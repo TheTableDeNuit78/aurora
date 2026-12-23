@@ -11,14 +11,22 @@ import {
 
 test.use({ serviceWorkers: 'block' });
 
-/** The page's floating way back against its title, and the page's width. */
+/**
+ * The page's floating way back against its title, and the page's width, read
+ * after a push sideways. The page's halos run 40px past its right edge: while
+ * it only hid them, a click retried under the start screen (Playwright brings
+ * its target into view) slid the page by those 40px, for good, the title under
+ * the button (GitHub's run 32, 22 Dec 2026).
+ */
 function headerGeometry() {
     const button = document.querySelector(
         '.content-container > .sidebar-restore'
     );
     const title = document.querySelector('[data-test-id="live-page-title"]');
-    if (!button || !title)
+    const content = title?.closest('.live-all-items-content');
+    if (!button || !title || !content)
         throw new Error('Overview header controls are missing');
+    content.scrollLeft = 100;
     const b = button.getBoundingClientRect();
     const text = document.createRange();
     text.selectNodeContents(title);

@@ -79,8 +79,23 @@ function measurement(
         preStart: { domMutations: 53, lastMutationEpochMs: 8_900 },
         schemaVersion: 1,
         sentinel: { epochMs: 10_350, status: 'sent' },
-        shiftCount: 0,
-        shifts: [],
+        shiftCount: 21,
+        shifts: [
+            {
+                hadRecentInput: true,
+                sinceStartMs: 41.26,
+                sources: [
+                    {
+                        deltaHeight: 0,
+                        deltaWidth: 0,
+                        deltaX: 0,
+                        deltaY: 2,
+                        node: 'div.epg-panel',
+                    },
+                ],
+                value: 0.00061,
+            },
+        ],
         settle: {
             domMutations: 0,
             epochMs: null,
@@ -148,6 +163,7 @@ function measurement(
             beforeClick: [
                 request(0, '/player_api.php?action=get_live_streams', 8_000),
             ],
+            rendererClock: { aheadMs: 6.44, roundTripMs: 0.8 },
             toPlaying: [
                 request(7, STREAM_ROUTE, 10_020),
                 request(
@@ -233,6 +249,29 @@ test('maps the media-terminated probe, IPC window and mock ledger to exact count
     assert.deepEqual(record.evidence['domMutationSlices'], {
         '0': { 'app-root childList': 6_000 },
         '300': { 'app-epg-item characterData': 188 },
+    });
+    // What moved the layout shift score, and when.
+    assert.deepEqual(record.evidence['layoutShift'], {
+        recentInput: 0.001,
+        // More shifts were counted than listed.
+        shiftCount: 21,
+        shifts: [
+            {
+                hadRecentInput: true,
+                sinceStartMs: 41.3,
+                sources: [
+                    {
+                        deltaHeight: 0,
+                        deltaWidth: 0,
+                        deltaX: 0,
+                        deltaY: 2,
+                        node: 'div.epg-panel',
+                    },
+                ],
+                value: 0.0006,
+            },
+        ],
+        withoutRecentInput: 0,
     });
     assert.equal(record.evidence['externalArtworkCancelled'], 8);
     assert.equal(record.evidence['ipcCallsAfterPlaying'], 3);
@@ -419,7 +458,7 @@ test('rejects activity that moved between the settle snapshot and the click', ()
                     preStart: { domMutations: 54, lastMutationEpochMs: 1 },
                 },
             }),
-        /activity-before-click-dom-ipc-http/
+        /activity-before-click-dom-ipc-http, \/player_api\.php\?action=get_live_streams 2000 ms before, clock 6\.4 ms ahead/
     );
 });
 

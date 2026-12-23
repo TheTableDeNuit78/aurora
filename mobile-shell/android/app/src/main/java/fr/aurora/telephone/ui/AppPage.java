@@ -1,0 +1,216 @@
+package fr.aurora.telephone.ui;
+
+import android.app.AlertDialog;
+import android.app.usage.NetworkStats;
+import android.app.usage.NetworkStatsManager;
+import android.app.usage.StorageStats;
+import android.app.usage.StorageStatsManager;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.os.Bundle;
+import android.os.Debug;
+import android.os.Process;
+import android.os.SystemClock;
+import android.os.storage.StorageManager;
+import android.util.Log;
+import android.webkit.CookieManager;
+import android.webkit.WebStorage;
+
+import androidx.webkit.WebStorageCompat;
+import androidx.webkit.WebViewFeature;
+
+import fr.aurora.telephone.Crashes;
+import fr.aurora.telephone.Prefs;
+import fr.aurora.telephone.R;
+import fr.aurora.telephone.ShellApp;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * « L'app », a section of the page's own settings (APK-MOBILE.md, 3.16): what Aurora takes on the phone,
+ * how it is doing, and the few settings the app keeps itself. « Gérer l'espace », in Android's settings,
+ * opens it instead of erasing everything. All of it stays on the phone; what Android does not tell is
+ * left out, and the page then has no line for it.
+ */
+final class AppPage extends PhonePart {
+    private static final String ADDRESS = "/workspace/settings/phone-app";
+    /** MainActivity's second name in the manifest. */
+    private static final String MANAGE_SPACE = ".ManageSpace";
+
+    private Prefs prefs;
+    /** Asked for by « Gérer l'espace » while the page was not there yet. */
+    private boolean wanted;
+
+    AppPage(MainActivity app) {
+        super(app);
+    }
+
+    // ------------------------------------------------------ « Gérer l'espace »
+    @Override
+    void onCreate(Bundle saved) {
+        prefs = new Prefs(app);
+        // The error screen has it too: there, « Gérer l'espace » leads to a page that does not open.
+        app.findViewById(R.id.error_clear).setOnClickListener(v -> confirmClear());
+        // Made again by Android, the app comes back where it was, not where it was once asked for.
+        if (saved == null) onNewIntent(app.getIntent());
+    }
+
+    @Override
+    void onNewIntent(Intent intent) {
+        ComponentName asked = intent == null ? null : intent.getComponent();
+        if (asked == null || !asked.getClassName().endsWith(MANAGE_SPACE)) return;
+        wanted = true;
+        if (app.pageReady()) show();
+    }
+
+    @Override
+    void onPageReady() {
+        if (wanted) show();
+    }
+
+    /** One step more in the page, as a link would: Back returns to what was there. */
+    private void show() {
+        wanted = false;
+        app.js("if(location.pathname!=='" + ADDRESS + "'){history.pushState(null,'','" + ADDRESS + "');"
+            + "dispatchEvent(new PopStateEvent('popstate',{state:null}))}");
+    }
+
+    // -------------------------------------------------------------- the orders
+    @Override
+    boolean onOrder(String order, List<?> args) {
+        switch (order) {
+            case "askApp":
+                // Android counts files and bytes: up to a second, never on the screen's thread.
+                new Thread(() -> {
+                    Map<String, Object> state = state();
+                    app.runOnUiThread(() -> app.tell("appState", state));
+                }, "app-state").start();
+                return true;
+            case "setApp":
+                if (args.size() == 2) set(String.valueOf(args.get(0)), args.get(1));
+                return true;
+            case "clearData":
+                confirmClear();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void set(String name, Object value) {
+        switch (name) {
+            case "otherPlayer":
+                prefs.setPromptExternalOnError(Boolean.TRUE.equals(value));
+                break;
+            case "player":
+                prefs.setExternalPlayerPackage(value instanceof String ? (String) value : null);
+                break;
+            case "webDebug":
+                prefs.setWebDebug(Boolean.TRUE.equals(value));
+                app.applyWebDebug();
+                break;
+            default:
+                Log.w(ShellApp.TAG, "setting nobody knows: " + name);
+        }
+    }
+
+    // --------------------------------------------------------------- the state
+    /** In the words of settings-phone-app-section.component.ts. */
+    private Map<String, Object> state() {
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("version", Crashes.version(app));
+        state.put("openedAt", System.currentTimeMillis() - (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()));
+        // The app's own: the page's process is Android's, and what it takes is not told.
+        state.put("memory", Debug.getPss() * 1024);
+        state.put("diagnostics", app.diagnostics());
+        state.put("pageBefore", ShellApp.pages().hasBefore());
+        putSpace(state);
+        putNetwork(state, "wifiBytes", ConnectivityManager.TYPE_WIFI);
+        putNetwork(state, "mobileBytes", ConnectivityManager.TYPE_MOBILE);
+        state.put("smallWindow", prefs.smallWindowAuto());
+        state.put("otherPlayer", prefs.promptExternalOnError());
+        state.put("wifiOnly", prefs.wifiOnly());
+        state.put("webDebug", prefs.webDebug());
+        List<Object> players = new ArrayList<>();
+        String chosen = ""; // one that is gone: asked each time
+        for (ExternalPlayer.Candidate candidate : ExternalPlayer.installedPlayers(app)) {
+            Map<String, Object> player = new LinkedHashMap<>();
+            player.put("id", candidate.packageName);
+            player.put("label", candidate.label);
+            players.add(player);
+            if (candidate.packageName.equals(prefs.externalPlayerPackage())) chosen = candidate.packageName;
+        }
+        state.put("players", players);
+        state.put("player", chosen);
+        return state;
+    }
+
+    private void putSpace(Map<String, Object> state) {
+        try {
+            StorageStats space = app.getSystemService(StorageStatsManager.class)
+                .queryStatsForPackage(StorageManager.UUID_DEFAULT, app.getPackageName(), Process.myUserHandle());
+            state.put("appBytes", space.getAppBytes());
+            // The images are the cache, which Android counts among the data too.
+            state.put("dataBytes", Math.max(0, space.getDataBytes() - space.getCacheBytes()));
+            state.put("imageBytes", space.getCacheBytes());
+        } catch (Exception e) { // not told on this phone
+            Log.w(ShellApp.TAG, "space taken not known (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    /** This month's, both ways. An app may ask for its own without any permission. */
+    private void putNetwork(Map<String, Object> state, String name, int network) {
+        long month = LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        try (NetworkStats taken = app.getSystemService(NetworkStatsManager.class)
+            .queryDetailsForUid(network, null, month, System.currentTimeMillis(), Process.myUid())) {
+            long bytes = 0;
+            NetworkStats.Bucket part = new NetworkStats.Bucket();
+            while (taken.getNextBucket(part)) bytes += part.getRxBytes() + part.getTxBytes();
+            state.put(name, bytes);
+        } catch (RuntimeException e) { // not told on this phone
+            Log.w(ShellApp.TAG, name + " not known (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    // ------------------------------------------------ « Effacer les données »
+    /** Always asked by Android's own window: nothing in the page can answer it. */
+    private void confirmClear() {
+        new AlertDialog.Builder(app)
+            .setTitle(R.string.reset_title)
+            .setMessage(R.string.reset_message)
+            .setPositiveButton(R.string.reset_confirm, (dialog, which) -> clear())
+            .setNegativeButton(R.string.external_prompt_cancel, null)
+            .show();
+    }
+
+    /** The page goes first: alive, it could write back what is being erased. Then a new one opens. */
+    private void clear() {
+        app.dropPage();
+        prefs.reset();
+        Runnable done = () -> {
+            app.toast(app.getString(R.string.reset_done));
+            if (!app.isDestroyed()) app.recreate();
+        };
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
+                WebStorageCompat.deleteBrowsingData(WebStorage.getInstance(), done);
+                return;
+            }
+            WebStorage.getInstance().deleteAllData();
+            CookieManager.getInstance().removeAllCookies(null);
+            CookieManager.getInstance().flush();
+        } catch (RuntimeException e) { // Android's WebView is missing, off or being updated
+            Log.w(ShellApp.TAG, "data not erased", e);
+            app.toast(app.getString(R.string.webview_unavailable));
+            app.recreate();
+            return;
+        }
+        done.run();
+    }
+}

@@ -50,6 +50,28 @@ describe('SerialDetailsSeasonsService', () => {
         expect(service.metadataLoading()).toBe(true);
     });
 
+    // 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: the season waited for TMDB
+    // after the click only.
+    it('enriches a season before it is chosen, unless it is whole or the show has no TMDB number yet', () => {
+        pendingSeasons.add('2');
+        const shown = signal(item());
+        service.bind({ selectedItem: shown, detailSeasonKey: signal('1') });
+
+        service.prepare('1');
+        expect(store.enrichSelectedSerialSeason).not.toHaveBeenCalled();
+        service.prepare('2');
+        expect(store.enrichSelectedSerialSeason.mock.calls).toEqual([['2']]);
+        // The rows on screen are season 1's: they stay.
+        expect(service.metadataLoading()).toBe(false);
+
+        shown.set({
+            info: {},
+            episodes: { '1': [], '2': [] },
+        } as unknown as XtreamSerieDetailsView);
+        service.prepare('2');
+        expect(store.enrichSelectedSerialSeason).toHaveBeenCalledTimes(1);
+    });
+
     it('stands in with the lowest season before the container reports one', () => {
         pendingSeasons.add('1');
         service.bind({ selectedItem: item });

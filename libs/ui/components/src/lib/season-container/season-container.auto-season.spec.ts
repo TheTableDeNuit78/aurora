@@ -112,16 +112,6 @@ describe('SeasonContainerComponent default-season fallback', () => {
         expect(component.selectedSeason()).toBe('2');
     });
 
-    it('keeps the first season without positions', () => {
-        setRequiredInputs({
-            '1': [createEpisode()],
-            '2': [createEpisode({ id: '201', season: 2 })],
-        });
-        fixture.detectChanges();
-
-        expect(component.selectedSeason()).toBe('1');
-    });
-
     it('keeps the first-season fallback while lazy seasons are still unloaded', () => {
         // Stalker lazy VOD: unhydrated seasons have unknown watched state,
         // so a watched season 1 must not push the selection past them.
@@ -159,7 +149,7 @@ describe('SeasonContainerComponent default-season fallback', () => {
         expect(component.selectedSeason()).toBe('2');
     });
 
-    it('keeps the selected season when a local watched toggle fills the positions map', () => {
+    it('keeps the first season without positions, and still when a local watched toggle fills the positions map', () => {
         // Marking season 1 watched on a fresh profile flips the positions
         // map empty→non-empty; that echo of the user's own action must not
         // re-resolve the selection and jump to season 2 (issue #1441 CI

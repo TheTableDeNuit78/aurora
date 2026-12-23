@@ -6,6 +6,8 @@ import {
     announceContentLanguageChange,
 } from '@iptvnator/services';
 import type { TmdbTrendingEntry } from '@iptvnator/services';
+import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
+import { hiddenTitleKeysOf } from '@iptvnator/portal/xtream/data-access';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
 import {
@@ -46,8 +48,14 @@ describe('DashboardTrendingService', () => {
     let isEnabled: jest.Mock;
     /** The accounts being deleted, or gone (3B-SUPPR-COMPTE-RAILS). */
     const gone = signal<ReadonlySet<string>>(new Set());
-    const data: Pick<DashboardDataService, 'isPresentSource'> = {
+    /** The titles hidden by hand from Films or Series. */
+    const hidden = signal(hiddenTitleKeysOf([]));
+    const data: Pick<
+        DashboardDataService,
+        'isPresentSource' | 'hiddenTitleKeys'
+    > = {
         isPresentSource: (playlistId) => !playlistId || !gone().has(playlistId),
+        hiddenTitleKeys: hidden,
     };
 
     function createService(
@@ -74,6 +82,7 @@ describe('DashboardTrendingService', () => {
 
     beforeEach(() => {
         gone.set(new Set());
+        hidden.set(hiddenTitleKeysOf([]));
         isEnabled = jest.fn().mockReturnValue(true);
         getTrendingWeek = jest.fn().mockResolvedValue([entry()]);
         matchTitles = jest.fn().mockResolvedValue([match()]);
@@ -206,6 +215,38 @@ describe('DashboardTrendingService', () => {
         });
     });
 
+    // 3R-ACCUEIL-TMDB-TITRE-MASQUE-F3: C77 A took a title hidden by hand
+    // off the new additions and the showcase only; this rail showed it again.
+    it('gives the place of a title hidden by hand to the next found, until it is shown again', async () => {
+        const titles = Array.from({ length: 19 }, (_, i) => `Title ${i + 1}`);
+        getTrendingWeek.mockResolvedValue(
+            titles.map((title, i) =>
+                entry({ tmdbId: i + 1, title, year: 2026 })
+            )
+        );
+        matchTitles.mockResolvedValue(
+            titles.map((title, i) =>
+                match({
+                    queryTitle: title,
+                    xtreamId: i + 1,
+                    catalogTitle: `FR - ${title} (2026)`,
+                })
+            )
+        );
+        const service = createService();
+        await service.load();
+        const shown = () => service.items().map((item) => item.title);
+        expect(shown()).toEqual(titles.slice(0, TRENDING_SHOWN));
+
+        hidden.set(
+            hiddenTitleKeysOf([{ type: 'vod', name: 'FR - Title 3 (2026)' }])
+        );
+        expect(shown()).toEqual(titles.filter((title) => title !== 'Title 3'));
+
+        hidden.set(hiddenTitleKeysOf([]));
+        expect(shown()).toEqual(titles.slice(0, TRENDING_SHOWN));
+    });
+
     it('picks the year-compatible row when the catalog holds several', async () => {
         // Two year-stripped rows share one key; the wrong one arrives
         // first. Collapsing before the year check would discard the right
@@ -330,6 +371,27 @@ describe('DashboardTrendingService', () => {
 
         await service.load();
         expect(matchTitles).toHaveBeenCalledTimes(2);
+    });
+
+    // 3.51: on a first launch, the phone app's lists come after its Home.
+    it('in the phone app, matches again once new lists are kept; never on the PC', async () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        const listsCome = () =>
+            window.dispatchEvent(new Event(XTREAM_CATALOG_CHANGED_EVENT));
+        matchTitles.mockResolvedValueOnce([]);
+        const service = createService();
+        await service.load();
+        listsCome();
+        await service.load();
+        expect(matchTitles).toHaveBeenCalledTimes(1);
+
+        app.AuroraPhone = { tell: jest.fn() };
+        listsCome();
+        delete app.AuroraPhone;
+        await service.load();
+        await service.load();
+        expect(matchTitles).toHaveBeenCalledTimes(2);
+        expect(service.items()).toHaveLength(1);
     });
 
     it('loads again when the option changed while a load ran', async () => {

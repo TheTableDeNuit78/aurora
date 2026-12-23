@@ -1,5 +1,5 @@
 import { ListRange } from '@angular/cdk/collections';
-import { DestroyRef } from '@angular/core';
+import { DestroyRef, effect, untracked } from '@angular/core';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, Subscription, take } from 'rxjs';
@@ -53,6 +53,23 @@ export class EpgGuideViewportController {
     private placed = false;
 
     constructor(private readonly host: EpgGuideViewportHost) {}
+
+    /**
+     * Watch the viewport from the moment it is there; `arrive` runs once, after
+     * its first rows are drawn. Call it in an injection context.
+     */
+    follow(destroyRef: DestroyRef, arrive: () => void): void {
+        effect(() => {
+            const viewport = this.host.viewport();
+            if (!viewport) return;
+            untracked(() => {
+                this.watch(viewport, destroyRef);
+                this.whenRowsRendered(viewport, destroyRef, () =>
+                    this.host.afterRender(arrive)
+                );
+            });
+        });
+    }
 
     /**
      * Reload as the viewport renders new rows, mirror its horizontal offset and
@@ -148,7 +165,34 @@ export class EpgGuideViewportController {
         };
         const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
         const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);
-        this.host.ensureLoaded(rows.slice(start, end));
+        this.host.ensureLoaded(this.onScreenFirst(rows, start, end));
+    }
+
+    /**
+     * The rows on screen ahead of those drawn or buffered around them: a
+     * source that reads one channel at a time (Xtream's) fills what is looked
+     * at first, not the hidden rows above it.
+     */
+    private onScreenFirst(
+        rows: readonly EpgGuideChannel[],
+        start: number,
+        end: number
+    ): readonly EpgGuideChannel[] {
+        const asked = rows.slice(start, end);
+        const viewport = this.host.viewport();
+        const height = viewport?.elementRef.nativeElement.clientHeight ?? 0;
+        if (!viewport || height <= 0) return asked;
+        const rowHeight = this.host.rowHeightPx();
+        const top = viewport.measureScrollOffset('top');
+        const first = Math.floor(top / rowHeight) - start;
+        const last = Math.ceil((top + height) / rowHeight) - start;
+        // Nothing above them, or none of them asked: the order is right.
+        if (first <= 0 || first >= asked.length) return asked;
+        return [
+            ...asked.slice(first, last),
+            ...asked.slice(last),
+            ...asked.slice(0, first),
+        ];
     }
 
     /**

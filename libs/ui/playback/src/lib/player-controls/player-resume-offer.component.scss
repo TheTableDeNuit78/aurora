@@ -1,6 +1,7 @@
 @use 'phone-above-dock';
+@use '../../../../styles/touch-zone';
 
-// « Reprise à … — Recommencer depuis le début » (C143 a): the old player's
+// « Tu reprends à … — Recommencer à 0:00 » (C143 a): the old player's
 // `.phResume` (`styles.css:6922-6937`) with its dark theme's values
 // (`--border-strong` #3a3a47, `--r-md` 14px, `--shadow-2`, `--motion` 220ms).
 // The old one sat at 24 px from the left and 96 px from the bottom, above its
@@ -22,7 +23,7 @@
     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
     font-size: 13px;
     pointer-events: auto;
-    animation: player-resume-offer-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+    animation: player-resume-offer-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 }
 
 :host(.player-resume-offer--compact) {
@@ -102,6 +103,25 @@
     height: 14px;
     font-size: 14px;
     line-height: 14px;
+}
+
+// Under a finger, 48 px high in the box; the two meet in the middle of the
+// 12 px between them.
+@media (hover: none) and (pointer: coarse) {
+    .player-resume-offer__restart {
+        @include touch-zone.zone(calc(100% + 12px));
+        position: relative;
+    }
+
+    .player-resume-offer__close {
+        @include touch-zone.zone;
+        position: relative;
+
+        &::after {
+            left: -6px;
+            transform: translateY(-50%);
+        }
+    }
 }
 
 .player-resume-offer__restart:focus-visible,

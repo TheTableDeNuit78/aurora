@@ -6,7 +6,12 @@ import {
 } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+    TranslateLoader,
+    TranslateModule,
+    TranslateService,
+    type TranslationObject,
+} from '@ngx-translate/core';
 import {
     PlaylistActions,
     selectPlaylistsLoadFailed,
@@ -14,6 +19,7 @@ import {
 } from '@iptvnator/m3u-state';
 import { provideRouter, Router } from '@angular/router';
 import { keepStartupBar } from '@iptvnator/workspace/shell/util';
+import { Subject } from 'rxjs';
 import { AppStartupStatusComponent } from './app-startup-status.component';
 
 describe('AppStartupStatusComponent', () => {
@@ -118,6 +124,61 @@ describe('AppStartupStatusComponent', () => {
         });
     });
 
+    // 5-LANCEMENT-COMPTEURS-REMONTES-F2: drawn before the language file was
+    // read, the box grew by 445 px under the eye once its words came.
+    describe('before its words are there', () => {
+        const start = () => {
+            const words = new Subject<TranslationObject>();
+            TestBed.overrideProvider(TranslateLoader, {
+                useValue: { getTranslation: () => words },
+            });
+            TestBed.inject(TranslateService).use('fr');
+            const fixture = TestBed.createComponent(AppStartupStatusComponent);
+            fixture.detectChanges();
+            const box = (): HTMLElement | null =>
+                fixture.nativeElement.querySelector('.startup-box');
+            return { fixture, words, box };
+        };
+
+        it('draws the Accueil alone, then the box with its words at once', () => {
+            const { fixture, words, box } = start();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[role="status"] .startup-outline'
+                )
+            ).not.toBeNull();
+            expect(box()).toBeNull();
+            words.next({
+                STARTUP: {
+                    PREPARING: 'Préparation',
+                    STEP_SOURCES: 'Comptes',
+                    STEP_SETTINGS: 'Réglages',
+                },
+            });
+            words.complete();
+            fixture.detectChanges();
+            expect(box()?.querySelector('h1')?.textContent).toBe('Préparation');
+            expect(
+                Array.from(box()?.querySelectorAll('li') ?? []).map((li) =>
+                    li.textContent?.trim()
+                )
+            ).toEqual(['Comptes', 'Réglages']);
+        });
+
+        it.each(['late', 'checkingDatabase'] as const)(
+            'keeps the box once the wait is long, words or not (%s)',
+            (why) => {
+                const { fixture, box } = start();
+                fixture.componentInstance[why].set(true);
+                fixture.detectChanges();
+                expect(box()?.querySelector('p')).not.toBeNull();
+                expect(box()?.querySelectorAll('button')).toHaveLength(
+                    why === 'late' ? 1 : 0
+                );
+            }
+        );
+    });
+
     // 3R-DEMARRAGE-ET-SECOURS-TROP-DE-VIDE-F5 (C588 B; Hugo, 19 Dec
     // 2026 at 20:20: « 57B », « il y a trop de vide »): the Accueil drawn in grey, with the
     // screens of his own bar.
@@ -214,6 +275,65 @@ describe('AppStartupStatusComponent', () => {
             expect(names).toEqual(['HOME', 'MOVIES', 'SERIES', 'LIVE']);
             expect(open).toBe('');
             expect(home).toBe(true);
+        });
+    });
+
+    // 4-24C-MESURE-RECONSTRUCTION-F4: a damaged base is mended before anything
+    // opens it, and the steps turned with no word of why.
+    describe('while a damaged base is being mended', () => {
+        const page = window as unknown as { electron?: unknown };
+        const electron = page.electron;
+
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => {
+            jest.useRealTimers();
+            page.electron = electron;
+        });
+
+        const start = (databaseCheckRunning: () => Promise<boolean>) => {
+            page.electron = { databaseCheckRunning };
+            const fixture = TestBed.createComponent(AppStartupStatusComponent);
+            fixture.detectChanges();
+            const after = async (ms: number) => {
+                await jest.advanceTimersByTimeAsync(ms);
+                fixture.detectChanges();
+                return fixture.nativeElement
+                    .querySelector('[role="status"] .startup-why')
+                    ?.textContent.trim();
+            };
+            return { fixture, after };
+        };
+
+        it('says it under the steps, once the wait is long', async () => {
+            const running = jest.fn().mockResolvedValue(true);
+            const { after } = start(running);
+            expect(await after(7_999)).toBeUndefined();
+            expect(running).not.toHaveBeenCalled();
+            expect(await after(1)).toBe('STARTUP.CHECKING_DATABASE');
+            expect(await after(60_000)).toBe('STARTUP.CHECKING_DATABASE');
+            expect(running).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            ['nothing is being checked', () => Promise.resolve(false)],
+            ['no answer comes', () => Promise.reject(new Error('no handler'))],
+        ])('says nothing when %s', async (_name, running) => {
+            expect(await start(running).after(60_000)).toBeUndefined();
+        });
+
+        it('never asks once the app is there, nor after it is gone', async () => {
+            const running = jest.fn().mockResolvedValue(true);
+            TestBed.inject(MockStore).overrideSelector(
+                selectPlaylistsLoadingFlag,
+                true
+            );
+            const ready = start(running);
+            ready.fixture.componentRef.setInput('routeReady', true);
+            await ready.after(60_000);
+            const closed = start(running);
+            closed.fixture.destroy();
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(running).not.toHaveBeenCalled();
         });
     });
 

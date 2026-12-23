@@ -250,13 +250,26 @@ services:
    actions, and refresh action state. It has no clear action: clearing
    recently viewed or favorites belongs to the collection page.
 5. `WorkspaceShellXtreamImportService` owns the loading screen
-   (`aurora-loading-screen`) of an Xtream import or refresh. Remote import
-   phases and refresh preparation of the shown playlist (of any playlist on
-   the dashboard) show it once they outlast `AURORA_LOADING_SCREEN_DELAY_MS`
-   (450 ms), at once for an account added in this session. A session that has
-   only read the saved catalog (`loading-cached`, `isImporting` still false)
-   never covers the window, however long it takes: each page shows its own
-   wait, and the rest of the app stays open.
+   (`aurora-loading-screen`) and the bar's ring of an Xtream import or
+   refresh. Only an account's first import (`isFirstImport` in the Xtream
+   store: none of its enabled catalogs ever finished) covers a page that waits
+   for its content, once it outlasts `AURORA_LOADING_SCREEN_DELAY_MS` (450 ms),
+   at once for an account added in this session. A session that has only read
+   the saved catalog (`loading-cached`, `isImporting` still false) never
+   covers the window, however long it takes: each page shows its own wait, and
+   the rest of the app stays open.
+
+    Any other work leaves the pages free (idea 111). `workRing` says it in the
+    bar, 450 ms after it starts and until as long after its end, so that a
+    refresh's preparation and the import that follows are one ring: with the
+    import's percentage, its click opens the loading screen over any page
+    (`openLoadingScreen()`); an update in place has no percentage and only
+    turns. The day's update at launch stays silent. Such an import starts with
+    the open page's type, looked up again at each turn
+    (`with-content.feature.ts`), where a first import keeps the order its
+    screen lists. A full refresh sends the import statuses back to `idle`
+    before it imports again: `SourceActivityService.markCatalogEmptied()`
+    remembers for the session that the account had a catalog.
 
 When adding shell behavior, prefer placing it in the service that owns the
 nearest existing state. Keep `WorkspaceShellFacade` as a stable re-export layer
@@ -516,7 +529,11 @@ Search is shell-owned and route-aware:
    selects the header search input of the page open; it no longer navigates.
 4. Enabled for supported Xtream and Stalker content/search views.
 5. Placeholder text and search handling vary by provider and section.
-6. Input changes are debounced before route/store updates are applied.
+6. Input changes are debounced (`SEARCH_INPUT_DEBOUNCE_MS`) before
+   route/store updates are applied — except where the app answers from what it
+   already holds: Films, Séries and Direct of an Xtream account, and its
+   Recherche on the PC (its database). Those follow each letter at once; only
+   the URL waits for the typing to pause.
 7. An account's search page (`/workspace/xtreams/:id/search`,
    `/workspace/stalker/:id/search`) uses the header input as its field
    (C218 a, lent through `CATALOG_LIST_SEARCH`) and writes the term to the

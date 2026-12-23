@@ -16,8 +16,14 @@
 // did not all measure the same window (its CSS px and density), nothing is judged — a bigger window paints more, so its slower
 // times would make a lock fall on the window, not on the app (on the screen switched off, the hidden desktop is 1024×768: C541).
 // A series measured before the « vue » existed is judged as before.
-// Exit: 0 all pass · 1 a lock fell · 2 unreadable input · 3 a witness is over its ceiling (absolute ceilings not judged), or the
-// window changed from one pass to another (nothing judged): run again.
+// The sheet measured (measure.cjs's « pending », window 4, 22 Dec 2026, 5-SONDE-FICHE-TETE-OU-ENTIERE-F4): printed too. A film the
+// profile's copy already keeps is drawn whole at once, a film never opened shows its head alone first: two drawings, two times. From
+// 28 Nov on, the copy kept the film of the « fiche » tour, and ceilings posed on the head alone judged the whole sheet. A lock may now
+// say the sheet its ceiling was measured on (`fiche`: 'tete' or 'entiere'): on the other one it is not judged, and that is said; nor
+// is any lock of a tour whose passes did not all measure the same sheet. A measure needs a lock judged on the sheet really seen (two
+// locks, one per sheet, always give one): without it, exit 3. A series measured before « pending » is judged as before.
+// Exit: 0 all pass · 1 a lock fell · 2 unreadable input · 3 a witness is over its ceiling (absolute ceilings not judged), the
+// window changed from one pass to another (nothing judged): run again; or a measure has no lock for the sheet measured (said).
 // Its test: node --test tools/aurora-speed/check-speed-locks.test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,20 +50,23 @@ export function readPasses(dir) {
     );
 }
 
+/** The step of one pass that a lock reads; the launch is no step: `ecran: 'demarrage'` reads the pass's `demarrage`. */
+function stepOf(pass, { ecran, tour }) {
+    return ecran === 'demarrage'
+        ? pass.demarrage
+        : pass.etapes.find(
+              (e) => e.ecran === ecran && Number(e.tour) === Number(tour)
+          );
+}
+
 /**
- * Median, min and max of one measure over the passes; null when one pass saw nothing. The launch is no step: `ecran:
- * 'demarrage'` reads each pass's `demarrage` (premierRegard, accueilContenu, accueilComplet: ms from the window's
- * start), so the launch's speed-ups — the database worker started with the window (5521bd4f0), the theme before
- * Angular (6b3c336c4) — have their ceiling too (C148 a).
+ * Median, min and max of one measure over the passes; null when one pass saw nothing. The launch's own measures
+ * (premierRegard, accueilContenu, accueilComplet: ms from the window's start) are read the same way, so its
+ * speed-ups — the database worker started with the window (5521bd4f0), the theme before Angular (6b3c336c4) —
+ * have their ceiling too (C148 a).
  */
 export function stat(passes, { ecran, tour, mesure }) {
-    const steps = passes.map((p) =>
-        ecran === 'demarrage'
-            ? p.demarrage
-            : p.etapes.find(
-                  (e) => e.ecran === ecran && Number(e.tour) === Number(tour)
-              )
-    );
+    const steps = passes.map((p) => stepOf(p, { ecran, tour }));
     if (steps.some((e) => !e || e.erreur || typeof e[mesure] !== 'number'))
         return null;
     const v = steps.map((e) => e[mesure]);
@@ -104,7 +113,44 @@ export function windows(passes) {
     };
 }
 
-/** Judges one ceilings file against a normal and a reduced series. */
+/** What a sheet's state is called in the command's output. */
+const SHEETS = { tete: 'la tête seule', entiere: 'la fiche entière' };
+
+/**
+ * The sheet the passes measured on a « fiche » tour, as its title showed (measure.cjs's `pending`): how many saw « tete », the head
+ * alone, how many « entiere », the whole sheet at once, how many do not say (`unknown`, measured before it was read), and the cards
+ * opened. `state` is the sheet every pass measured, « inconnue » when none says (judged as before), « melange » when they differ — a
+ * known one beside an unknown one proves nothing —, null when no pass saw a sheet, or when the screen is no « fiche » tour.
+ */
+export function sheetSeen(passes, { ecran, tour }) {
+    const seen = { tete: 0, entiere: 0, unknown: 0, cartes: [] };
+    for (const p of ecran === 'fiche' ? passes : []) {
+        const step = stepOf(p, { ecran, tour });
+        if (typeof step?.contenu !== 'number') continue;
+        if (typeof step.pending !== 'boolean') seen.unknown++;
+        else seen[step.pending ? 'tete' : 'entiere']++;
+        if (step.carte && !seen.cartes.includes(step.carte))
+            seen.cartes.push(step.carte);
+    }
+    const known = Object.keys(SHEETS).filter((s) => seen[s]);
+    let state = known[0] ?? (seen.unknown ? 'inconnue' : null);
+    if (known.length + (seen.unknown ? 1 : 0) > 1) state = 'melange';
+    return { ...seen, state };
+}
+
+/** Why a lock says nothing of the sheet measured; null when it judges it. */
+function sheetMismatch(state, lock) {
+    if (state === 'melange')
+        return 'les passages n’ont pas tous mesuré la même fiche';
+    if (!lock.fiche || !SHEETS[state] || lock.fiche === state) return null;
+    return `son plafond vaut pour ${SHEETS[lock.fiche]}, la mesure a vu ${SHEETS[state]}`;
+}
+
+/**
+ * Judges one ceilings file against a normal and a reduced series. A row whose lock was measured on another sheet has its reason in
+ * `notJudged` and no fault; `covered` says that another lock judged the same measure on the sheet really seen. `unjudged` is true when
+ * a measure has none: whoever reads the rows must not take it for held.
+ */
 export function judge(normalPasses, reducedPasses, ceilings) {
     const w = ceilings.temoin;
     const ws = stat(reducedPasses, w);
@@ -115,6 +161,22 @@ export function judge(normalPasses, reducedPasses, ceilings) {
         const faults = [];
         if (!n || !r) faults.push('rien mesuré');
         const cost = n && r ? n.med - r.med : null;
+        const mismatch = sheetMismatch(
+            sheetSeen([...normalPasses, ...reducedPasses], lock).state,
+            lock
+        );
+        // A pass that saw nothing is a fault on any sheet.
+        const notJudged = faults.length ? null : mismatch;
+        if (mismatch)
+            return {
+                lock,
+                normal: n,
+                reduced: r,
+                cost,
+                faults,
+                quiet: false,
+                notJudged,
+            };
         if (
             cost !== null &&
             typeof lock.coutMax === 'number' &&
@@ -141,12 +203,32 @@ export function judge(normalPasses, reducedPasses, ceilings) {
             faults.push(
                 `au calme (témoin ${ws.med} ≤ ${calm.temoinMax}) sans animations ${r.med} > ${calm.reduitMax}`
             );
-        return { lock, normal: n, reduced: r, cost, faults, quiet };
+        return {
+            lock,
+            normal: n,
+            reduced: r,
+            cost,
+            faults,
+            quiet,
+            notJudged,
+        };
     });
+    for (const row of rows)
+        row.covered =
+            !row.notJudged ||
+            rows.some(
+                (o) =>
+                    !o.notJudged &&
+                    o.lock.fiche &&
+                    ['ecran', 'tour', 'mesure'].every(
+                        (k) => o.lock[k] === row.lock[k]
+                    )
+            );
     return {
         witness: { ...w, stat: ws, loaded },
         rows,
         fell: rows.some((r) => r.faults.length),
+        unjudged: rows.some((r) => !r.covered),
     };
 }
 
@@ -205,8 +287,22 @@ function main(argv) {
         );
         return 3;
     }
+    for (const tour of [1, 2]) {
+        const s = sheetSeen([...normal, ...reduced], { ecran: 'fiche', tour });
+        if (!s.state) continue;
+        const seen = [
+            ...Object.keys(SHEETS)
+                .filter((k) => s[k])
+                .map((k) => `${SHEETS[k]} (${s[k]})`),
+            ...(s.unknown ? [`inconnue (${s.unknown})`] : []),
+        ];
+        console.log(
+            `fiche mesurée, tour ${tour}, par passage : ${seen.join(' ; ')} — ${s.cartes.join(' ; ') || 'carte sans nom'}`
+        );
+    }
     let fell = false;
     let loaded = false;
+    let unjudged = false;
     for (const file of files) {
         const result = judge(
             normal,
@@ -236,20 +332,27 @@ function main(argv) {
                 }) | ${
                     r.faults.length
                         ? `**TOMBE** : ${r.faults.join(' ; ')}`
-                        : 'passe'
+                        : r.notJudged
+                          ? `${r.covered ? 'pas jugé' : '**PAS JUGÉ**'} : ${r.notJudged}${r.covered ? ' (un autre verrou la juge)' : ''}`
+                          : 'passe'
                 } |`
             );
         }
         fell ||= result.fell;
         loaded ||= w.loaded;
+        unjudged ||= result.unjudged;
     }
+    if (unjudged)
+        console.log(
+            '\nUNE MESURE N’EST PAS JUGÉE : aucun plafond ne vaut pour la fiche mesurée. La refaire n’y change rien : ouvrir la fiche que le verrou attend, ou poser le plafond de l’autre (« fiche » : « tete » ou « entiere »). Passages mélangés : la copie du profil a changé pendant la série, à refaire.'
+        );
     if (fell) {
         console.log(
             '\nUN VERROU TOMBE : lire la lenteur, puis la corriger ; un plafond ne se relève que sur une raison écrite.'
         );
         return 1;
     }
-    return loaded ? 3 : 0;
+    return loaded || unjudged ? 3 : 0;
 }
 
 if (

@@ -53,4 +53,13 @@ describe('SourceActivityService coordination', () => {
         expect(activity.isLeaving('gone')).toBe(false);
         expect(activity.leavingIds().size).toBe(0);
     });
+
+    it('remembers for the session that a refresh emptied a finished catalog (idea 111)', () => {
+        const activity = TestBed.inject(SourceActivityService);
+        expect(activity.hadCatalog('source')).toBe(false);
+        activity.markCatalogEmptied('source');
+        expect(activity.hadCatalog('source')).toBe(true);
+        expect(activity.hadCatalog('other')).toBe(false);
+        expect(activity.isBusy('source')).toBe(false);
+    });
 });

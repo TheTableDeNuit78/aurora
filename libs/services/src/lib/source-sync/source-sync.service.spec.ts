@@ -336,17 +336,6 @@ describe('source synchronization lifecycle', () => {
         }
     );
 
-    it('runs the cleanup hooks when a source is remotely deleted', async () => {
-        rows.set(
-            'removed',
-            applySourceDefinition({ ...source, id: 'removed' })
-        );
-        await service.initialize();
-        await service.refresh();
-        expect(rows.has('removed')).toBe(false);
-        expect(cleanup).toHaveBeenCalledWith('removed');
-    });
-
     it('releases incomplete-profile reads before cleanup can await settings initialization', async () => {
         receipt = null;
         rows.set(

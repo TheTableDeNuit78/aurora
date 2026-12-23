@@ -3,6 +3,7 @@ import type {
     PlayerControlsState,
     PlayerPreset,
 } from './player-controls.model';
+import { PICTURE_FORMATS } from './picture-format';
 import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
 
 export const DEFAULT_PLAYER_CAPABILITIES: PlayerControlsCapabilities = {
@@ -30,14 +31,6 @@ export const DEFAULT_SPEED_PRESETS: ReadonlyArray<PlayerPreset<number>> = [
     { value: 2, label: '2×' },
 ];
 
-export const DEFAULT_ASPECT_PRESETS: ReadonlyArray<PlayerPreset<string>> = [
-    { value: 'no', label: 'Default' },
-    { value: '16:9', label: '16:9' },
-    { value: '4:3', label: '4:3' },
-    { value: '21:9', label: '21:9' },
-    { value: '2.35:1', label: '2.35:1' },
-];
-
 export function createEmptyControlsState(): PlayerControlsState {
     return {
         status: 'idle',
@@ -58,7 +51,7 @@ export function createEmptyControlsState(): PlayerControlsState {
         playbackSpeed: 1,
         speedPresets: DEFAULT_SPEED_PRESETS,
         aspectRatio: 'no',
-        aspectPresets: DEFAULT_ASPECT_PRESETS,
+        aspectPresets: PICTURE_FORMATS,
         pictureInPictureActive: false,
         canPictureInPicture: false,
         canPreviousEpisode: false,

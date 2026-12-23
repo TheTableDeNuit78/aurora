@@ -61,6 +61,12 @@ export class ChannelListItemComponent {
      */
     readonly starting = input(false);
     readonly statusLabel = input('');
+    /**
+     * Idea 50: what the channel really sent when it was watched here
+     * (« 1080p · 50 i/s »), at the start of the row's last line: the name's
+     * is cut already. Null: never watched, nothing is said.
+     */
+    readonly seenQuality = input<string | null>(null);
     /** The name without its frames (idea 7, C104 A: « FR - TF1 FHD ◉ »). */
     private readonly shownName = computed(() =>
         channelNameWithoutFrames(this.name())
@@ -77,7 +83,8 @@ export class ChannelListItemComponent {
     readonly showAuxActionButton = input(false);
     readonly showProgramInfoButton = input(true);
     readonly showDetailsContextMenu = input(false);
-    readonly isFavorite = input(false);
+    /** `null`: not read yet, the star's place is kept without it. */
+    readonly isFavorite = input<boolean | null>(false);
     readonly selected = input(false);
     readonly showEpg = input(true);
     /** Shows the provider catch-up (archive) badge next to the channel name */

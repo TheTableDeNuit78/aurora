@@ -16,6 +16,7 @@ import {
     clearPlayOnArrival,
     createInlinePlaybackPositionWriter,
     getSeriesQuickStartAction,
+    portalStartSeconds,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -24,6 +25,7 @@ import {
     SettingsStore,
 } from '@iptvnator/services';
 import {
+    type LocalFilmCopy,
     PlaybackPositionData,
     ResolvedPortalPlayback,
     XtreamSerieDetails,
@@ -44,6 +46,7 @@ import {
     injectXtreamRecentHistory,
     xtreamPlayedDetail,
 } from '../xtream-recent-history';
+import { SerialDetailsLocalEpisodes } from './serial-details-local-episodes';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
 import {
@@ -72,6 +75,16 @@ let pageInstances = 0;
  */
 @Injectable()
 export class SerialDetailsPlaybackService {
+    /** Idea 130: the episodes on the disk, in this same player. */
+    private readonly local = new SerialDetailsLocalEpisodes({
+        playlistId: () => this.currentPlaylistId(),
+        visit: () => this.pageToken(),
+        readsDisk: () => !!this.inlinePlayback()?.localFile,
+        positionOf: (id) => this.episodePlaybackPositions().get(id) ?? null,
+        showStarting: (episode) => void this.showStarting(episode, {}),
+        start: (episode, fromStart, copy) =>
+            this.startEpisode(episode, fromStart, null, copy),
+    });
     private readonly route = inject(ActivatedRoute);
     private readonly xtreamStore = inject(XtreamStore);
     /**
@@ -116,7 +129,7 @@ export class SerialDetailsPlaybackService {
         () => this.xtreamStore.currentPlaylist()?.id ?? ''
     );
     private readonly playbackPositionState =
-        new SerialDetailsPlaybackPositionState();
+        new SerialDetailsPlaybackPositionState(() => this.selectedItem());
     private readonly watchToggles = new SerialDetailsWatchToggles({
         playbackPositions: this.playbackPositions,
         seasonWatch: this.seasonWatch,
@@ -142,7 +155,8 @@ export class SerialDetailsPlaybackService {
         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
     /**
      * 3R-EPISODE-ROND-DEMARRAGE-F4 (C507 B): the episode whose start waits —
-     * on « Compte plein »'s answer, then on its first picture — spinning on
+     * on « Compte plein »'s answer, then on its first picture, or on the end
+     * of its file while it downloads (idea 131) — spinning on
      * its row, as a channel does in Direct (3R-CASE-ROND-SONDE). A start that
      * asks nothing (this app already reads from the account) shows none, as
      * a zap in Direct: its player takes it in the same tick.
@@ -268,7 +282,8 @@ export class SerialDetailsPlaybackService {
 
     /**
      * `fromStart` starts at 0 despite the saved position (the episode menu's
-     * "Play from beginning"); only its offset is dropped, its measured length
+     * "Play from beginning"), as a watched episode does
+     * (`portalStartSeconds`); only its offset is dropped, its measured length
      * still goes to the inline player, whose sound relay falls back on it
      * (3R-REPRISE-BANDEAU-ABSENT).
      */
@@ -276,7 +291,15 @@ export class SerialDetailsPlaybackService {
         episode: XtreamSerieEpisode,
         fromStart = false
     ): Promise<void> | void {
-        return this.startEpisode(episode, fromStart, null);
+        return this.local.play(episode, fromStart);
+    }
+
+    /** Idea 130: « Lire localement »; false leaves it to the system. */
+    playDownloaded(
+        episode: XtreamSerieEpisode,
+        localFile: string
+    ): Promise<boolean> {
+        return this.local.playFile(episode, localFile);
     }
 
     /**
@@ -287,34 +310,32 @@ export class SerialDetailsPlaybackService {
     private startEpisode(
         episode: XtreamSerieEpisode,
         fromStart: boolean,
-        answered: object | null
+        answered: object | null,
+        copy: LocalFilmCopy | null = null
     ): Promise<void> | void {
+        this.local.started();
         const playlist = this.xtreamStore.currentPlaylist();
         const selectedItem = this.selectedItem();
         if (!playlist || !selectedItem) {
             return;
         }
 
-        const streamUrl = this.xtreamStore.constructEpisodeStreamUrl(episode);
+        const streamUrl =
+            copy?.streamUrl ??
+            this.xtreamStore.constructEpisodeStreamUrl(episode);
         // « Compte plein » (the mock-up of 17 Nov 2026): the first start on
         // the account asks before the history or the player change, so
         // « Annuler » leaves both as they were; the next episode, while this
         // app reads from the account, starts in the same tick as before.
         const mark = {};
         const asking = this.place.ask(playlist, streamUrl, () =>
-            this.startEpisode(episode, fromStart, mark)
+            this.startEpisode(episode, fromStart, mark, copy)
         );
         if (asking) {
-            this.dropStarting();
-            this.startingFor = mark;
-            this.startingEpisodeId.set(Number(episode.id));
             // « Annuler », a newer start or another visit: nothing started,
             // so its mark goes — a newer start's own stays.
             return asking.then(
-                () => {
-                    if (this.startingFor === mark && !this.startingPlayback)
-                        this.dropStarting();
-                },
+                this.showStarting(episode, mark),
                 (error: unknown) => {
                     if (this.startingFor === mark) this.dropStarting();
                     throw error;
@@ -327,14 +348,15 @@ export class SerialDetailsPlaybackService {
         const position = this.episodePlaybackPositions().get(
             Number(episode.id)
         );
-        const { playback, episodeState } = buildSerialEpisodePlayback({
+        const { playback: built, episodeState } = buildSerialEpisodePlayback({
             playlist,
             selectedItem,
             episode,
             streamUrl,
-            startTime: fromStart ? 0 : position?.positionSeconds,
+            startTime: fromStart ? 0 : portalStartSeconds(position),
             knownDurationSeconds: position?.durationSeconds,
         });
+        const playback = copy ? { ...built, ...copy } : built;
         this.startPlayback(playback, episodeState);
         if (keepsMark) this.startingPlayback = playback;
     }
@@ -348,6 +370,17 @@ export class SerialDetailsPlaybackService {
     handleInlinePlaybackFailed(): void {
         if (this.startingPlayback === this.inlinePlayback())
             this.dropStarting();
+    }
+
+    /** Its row spins until what this returns — its own mark, not a newer one's. */
+    private showStarting(episode: XtreamSerieEpisode, mark: object) {
+        this.dropStarting();
+        this.startingFor = mark;
+        this.startingEpisodeId.set(Number(episode.id));
+        return () => {
+            if (this.startingFor === mark && !this.startingPlayback)
+                this.dropStarting();
+        };
     }
 
     private dropStarting(): void {

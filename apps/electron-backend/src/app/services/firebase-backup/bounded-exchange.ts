@@ -4,14 +4,20 @@
  * with a `TimeoutError` once the time is up (3R-FIREBASE-ENVOI-BLOQUE: an
  * engine that sent nothing for an hour, without a single connection, while
  * « Envoyer maintenant » said the backup was still starting). A body past
- * 1 MiB gets more time (`timeoutFor`).
+ * 1 MiB gets more time (`timeoutFor`). `raw`: the body of an answer that
+ * worked is given as its bytes, not decoded (`readBytes`).
  */
 export async function boundedExchange(
     send: typeof fetch,
     url: string,
     init: RequestInit,
-    timeoutMs: number
-): Promise<{ readonly status: number; readonly text: string }> {
+    timeoutMs: number,
+    raw = false
+): Promise<{
+    readonly status: number;
+    readonly text: string;
+    readonly bytes?: Uint8Array;
+}> {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const allowedMs = timeoutFor(timeoutMs, init.body);
@@ -28,7 +34,12 @@ export async function boundedExchange(
             ...init,
             signal: controller.signal,
         });
-        return { status: response.status, text: await response.text() };
+        const { status, ok } = response;
+        if (raw && ok) {
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            return { status, text: '', bytes };
+        }
+        return { status, text: await response.text() };
     })();
     // Lost to the timer, it may still fail later: nobody waits for it.
     exchanged.catch(() => undefined);

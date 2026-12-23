@@ -3,9 +3,10 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
-    trackCrossPortalSimilar,
 } from '@iptvnator/services';
 import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
+import { trackOtherAccountsSimilar } from '../other-accounts-similar';
+import { injectShownRecommendations } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
     matchRecommendationsToCatalog,
@@ -47,10 +48,16 @@ export class SerialDetailsSimilarService {
         if (bindings.leaveOut) this.leaveOut = bindings.leaveOut;
     }
 
+    /** Without the shows hidden by hand (3R-SIMILAIRES-TITRE-MASQUE-F3). */
+    private readonly recommendations = injectShownRecommendations(
+        'series',
+        () => this.selectedItem()?.info?.tmdb_recommendations
+    );
+
     readonly similarItems = computed<SimilarCatalogItem[]>(() => {
         const item = this.selectedItem();
-        const recommendations = item?.info?.tmdb_recommendations;
-        if (!recommendations?.length) {
+        const recommendations = this.recommendations();
+        if (!recommendations.length) {
             return [];
         }
         return matchRecommendationsToCatalog(
@@ -64,13 +71,9 @@ export class SerialDetailsSimilarService {
     });
 
     /** Recommendations found in the user's OTHER portals (Electron only) */
-    private readonly crossPortalItems = trackCrossPortalSimilar(
-        this.crossPortalSimilar,
-        () => ({
-            recommendations: this.selectedItem()?.info?.tmdb_recommendations,
-            type: 'series',
-            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
-        })
+    private readonly crossPortalItems = trackOtherAccountsSimilar(
+        'series',
+        () => this.recommendations()
     );
 
     readonly similarInPortals = computed<CrossPortalSimilarItem[]>(() => {

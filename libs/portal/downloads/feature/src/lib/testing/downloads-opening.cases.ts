@@ -1,9 +1,16 @@
 import type { WritableSignal } from '@angular/core';
-import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { convertToParamMap, type ParamMap } from '@angular/router';
-import type { DownloadItem } from '@iptvnator/services';
+import { MockStore } from '@ngrx/store/testing';
+import {
+    selectAllPlaylistsMeta,
+    selectPlaylistsLoadFailed,
+    selectPlaylistsLoadingFlag,
+} from '@iptvnator/m3u-state';
+import { type DownloadItem, PlaylistsService } from '@iptvnator/services';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import type { BehaviorSubject } from 'rxjs';
-import type { DownloadsComponent } from '../downloads.component';
+import { DownloadsComponent } from '../downloads.component';
 import { LIBRARY_VIEW_STORAGE_KEY } from '../library/download-disk-tab.component';
 import { deferred, download } from './download-item.fixture';
 
@@ -20,8 +27,11 @@ export interface DownloadsOpeningState {
     };
     readonly downloads: WritableSignal<DownloadItem[]>;
     readonly downloadsService: {
+        readonly isLoadingDownloads: WritableSignal<boolean>;
+        readonly hasAuthoritativeDownloadList: WritableSignal<boolean>;
         readonly pauseDownload: jest.Mock;
         readonly playDownload: jest.Mock;
+        readonly revealFile: jest.Mock;
     };
     readonly navigation: {
         readonly canOpen: jest.Mock;
@@ -41,6 +51,110 @@ export interface DownloadsOpeningState {
  * stays under the file-length budget (eslint max-lines, 1200 for tests).
  */
 export function registerOpeningCases(state: () => DownloadsOpeningState) {
+    // 5-AUTRES-ECRANS-F1: each visit drew its skeleton until the database had
+    // said again the accounts the app already holds.
+    describe('the page opened again', () => {
+        const account = (id: string, title: string) =>
+            ({ _id: id, title }) as PlaylistMeta;
+
+        /** A new page, on what the app's store says of the accounts. */
+        function open(
+            accounts: PlaylistMeta[],
+            read: 'read' | 'reading' | 'failed',
+            items: DownloadItem[]
+        ) {
+            state().fixture.destroy();
+            const store = TestBed.inject(MockStore);
+            const hold = (held: PlaylistMeta[]) => {
+                store.overrideSelector(selectAllPlaylistsMeta, held);
+                store.refreshState();
+            };
+            store.overrideSelector(selectPlaylistsLoadingFlag, read === 'read');
+            store.overrideSelector(
+                selectPlaylistsLoadFailed,
+                read === 'failed'
+            );
+            hold(accounts);
+            state().downloads.set(items);
+            const page = TestBed.createComponent(DownloadsComponent);
+            page.detectChanges();
+            const shows = (selector: string) =>
+                page.nativeElement.querySelector(selector) !== null;
+            const row = (id: number) =>
+                page.nativeElement.querySelector(
+                    `[data-test-id="download-queue-item-${id}"]`
+                ) as HTMLElement | null;
+            const sources = () =>
+                page.componentInstance
+                    .model()
+                    .active.map(({ sourceName }) => sourceName);
+            return { hold, page, row, shows, sources };
+        }
+        const running = () => [download(26, { status: 'downloading' })];
+
+        it('shows its rows at once with the accounts the app holds, and follows them', () => {
+            const { hold, page, row, shows, sources } = open(
+                [account('playlist-a', 'Alpha source')],
+                'read',
+                running()
+            );
+            expect(shows('.downloads__skeleton')).toBe(false);
+            expect(row(26)).not.toBeNull();
+            expect(sources()).toEqual(['Alpha source']);
+            expect(
+                TestBed.inject(PlaylistsService).getAllPlaylists
+            ).not.toHaveBeenCalled();
+
+            hold([account('playlist-a', 'Renamed source')]);
+            expect(sources()).toEqual(['Renamed source']);
+            page.destroy();
+        });
+
+        it('waits for the first read of the accounts, not for a later one', () => {
+            const first = open([], 'reading', running());
+            expect(first.shows('.downloads__skeleton')).toBe(true);
+            first.page.destroy();
+
+            const later = open(
+                [account('playlist-a', 'Alpha source')],
+                'reading',
+                running()
+            );
+            expect(later.shows('.downloads__skeleton')).toBe(false);
+            expect(later.row(26)).not.toBeNull();
+            later.page.destroy();
+        });
+
+        it('opens after a failed read of the accounts, without saying there are none', () => {
+            const { page, row, shows } = open([], 'failed', running());
+            expect(row(26)).not.toBeNull();
+
+            state().downloads.set([]);
+            page.detectChanges();
+            expect(shows('app-empty-state')).toBe(false);
+            expect(shows('[data-test-id="downloads-empty"]')).toBe(true);
+            page.destroy();
+        });
+
+        it('keeps saying the list is empty while it reads it again', () => {
+            const { downloadsService } = state();
+            downloadsService.isLoadingDownloads.set(true);
+            const { page, shows } = open(
+                [account('playlist-a', 'Alpha source')],
+                'read',
+                []
+            );
+            expect(shows('.downloads__skeleton')).toBe(false);
+            expect(shows('[data-test-id="downloads-empty"]')).toBe(true);
+
+            // The read before it failed: nothing is known yet.
+            downloadsService.hasAuthoritativeDownloadList.set(false);
+            page.detectChanges();
+            expect(shows('.downloads__skeleton')).toBe(true);
+            page.destroy();
+        });
+    });
+
     it('uses the isolated navigation seam and reports a rejected route', async () => {
         const { component, navigation, snackBar } = state();
         const item = download(12);
@@ -112,10 +226,15 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         playButton.click();
         await fixture.whenStable();
 
-        expect(downloadsService.playDownload).toHaveBeenCalledWith(
-            item.filePath
-        );
-        expect(router.navigate).not.toHaveBeenCalled();
+        // Idea 130: the sheet, which has the app's own player, plays at once.
+        expect(router.navigate).toHaveBeenCalledWith(['17'], {
+            relativeTo: activatedRoute,
+            state: {
+                playOnArrival: true,
+                returnUrl: '/workspace/downloads?q=signal',
+            },
+        });
+        expect(downloadsService.playDownload).not.toHaveBeenCalled();
         expect(navigation.open).not.toHaveBeenCalled();
 
         document
@@ -208,6 +327,23 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         await action;
     });
 
+    it('reports a missing file path as a typed file-missing result', async () => {
+        const { component, downloadsService, snackBar } = state();
+        await expect(
+            component.runAction({
+                type: 'reveal',
+                item: download(18, { filePath: undefined }),
+            })
+        ).resolves.toBe('file-missing');
+
+        expect(downloadsService.revealFile).not.toHaveBeenCalled();
+        expect(snackBar.open).toHaveBeenCalledWith(
+            'File not found',
+            undefined,
+            expect.objectContaining({ duration: 3000 })
+        );
+    });
+
     it('does not navigate an item whose source playlist is missing', async () => {
         const { component, navigation, snackBar } = state();
         const item = download(13, { playlistId: 'removed-playlist' });
@@ -272,7 +408,11 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         const { downloads, downloadsService, fixture, router } = state();
         // « Sur le disque », in its list: the row's round « Lire ».
         localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, 'list');
-        const item = download(25, { title: 'Signal' });
+        // A format the app does not read (idea 130): Windows, as before.
+        const item = download(25, {
+            title: 'Signal',
+            filePath: '/downloads/25.avi',
+        });
         downloads.set([item]);
         await fixture.whenStable();
         fixture.detectChanges();

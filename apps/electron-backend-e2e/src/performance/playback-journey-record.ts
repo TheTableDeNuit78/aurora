@@ -8,6 +8,7 @@ import {
     countJourneyMockRoutes,
     type JourneyMockRequest,
 } from './journey-mock-request-ledger';
+import type { JourneyRendererClock } from './journey-renderer-clock';
 import type { JourneyRendererProbeState } from './journey-renderer-probe';
 import type { JourneyIterationRecord } from './journey-summary';
 
@@ -57,6 +58,8 @@ export interface PlaybackJourneyMeasurement {
         readonly afterSettleBeforeClick: number;
         /** Mock requests from the spawn (J1, navigation, settling). */
         readonly beforeClick: readonly JourneyMockRequest[];
+        /** What every arrival here was moved by. */
+        readonly rendererClock: JourneyRendererClock;
         /** Mock requests from the click stamp until `playing`. */
         readonly toPlaying: readonly JourneyMockRequest[];
     };
@@ -72,8 +75,8 @@ const LIVE_STREAM_ROUTE = /^\/live\/:username\/:password\/[^/]+\.ts$/;
 /**
  * Distance of the nearest ledger request to a boundary on either side
  * (null when there is none). The ledger and the renderer stamp with
- * different processes' clocks; a small margin flags a count that a clock
- * difference could move across the boundary.
+ * different processes' clocks; a margin under half of the clock reading's
+ * round trip flags a count that could still be on the wrong side.
  */
 function boundaryMarginMs(
     before: readonly JourneyMockRequest[],
@@ -138,8 +141,19 @@ export function toPlaybackIterationRecord(
         preStartDomMutations: renderer.preStart.domMutations,
     });
     if (lateActivity.length > 0) {
+        const late =
+            http.afterSettleBeforeClick > 0
+                ? http.beforeClick.slice(-http.afterSettleBeforeClick)
+                : [];
         throw new Error(
-            `playback-journey-record-activity-before-click-${lateActivity.join('-')}`
+            [
+                `playback-journey-record-activity-before-click-${lateActivity.join('-')}`,
+                ...late.map(
+                    (entry) =>
+                        `${entry.route} ${roundTenth(start.epochMs - entry.epochMs)} ms before`
+                ),
+                `clock ${roundTenth(http.rendererClock.aheadMs)} ms ahead`,
+            ].join(', ')
         );
     }
     const cdTicks = renderer.counters.changeDetectionTicks;
@@ -189,6 +203,7 @@ export function toPlaybackIterationRecord(
                 http.beforeClick
             ),
             httpRequestsByRoute: countJourneyMockRoutes(http.toPlaying),
+            rendererClock: http.rendererClock,
             httpBoundaryMarginsMs: Object.freeze({
                 click: boundaryMarginMs(
                     http.beforeClick,
@@ -213,6 +228,17 @@ export function toPlaybackIterationRecord(
             layoutShift: Object.freeze({
                 recentInput: roundThousandth(
                     renderer.counters.recentInputLayoutShiftScore
+                ),
+                // Every counted shift; `shifts` lists the first 20 and the
+                // nodes that moved, as in J2.
+                shiftCount: renderer.shiftCount,
+                shifts: renderer.shifts.map((shift) =>
+                    Object.freeze({
+                        hadRecentInput: shift.hadRecentInput,
+                        sinceStartMs: roundTenth(shift.sinceStartMs),
+                        sources: shift.sources,
+                        value: Math.round(shift.value * 10_000) / 10_000,
+                    })
                 ),
                 withoutRecentInput: roundThousandth(
                     renderer.counters.layoutShiftScore

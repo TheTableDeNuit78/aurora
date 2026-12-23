@@ -156,7 +156,12 @@ it('hydrates a cold PWA receiver once per type across concurrent reads', async (
     expect(load).toHaveBeenCalledWith(
         'source',
         expect.objectContaining({ serverUrl: 'https://synthetic.invalid' }),
-        'movie'
+        'movie',
+        undefined,
+        undefined,
+        // 3.38: a favorite of a title « Show French content only » leaves out
+        // keeps its poster and its category.
+        { everyLanguage: true }
     );
     expect(f.set).not.toHaveBeenCalled();
 });

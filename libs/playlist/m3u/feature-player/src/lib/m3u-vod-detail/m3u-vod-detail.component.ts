@@ -12,6 +12,7 @@ import {
     untracked,
     ChangeDetectionStrategy,
 } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     tmdbBackdropUrl,
@@ -74,6 +75,7 @@ import {
 export class M3uVodDetailComponent {
     private readonly metadata = inject(M3uVodMetadataService);
     private readonly translate = inject(TranslateService);
+    private readonly snackBar = inject(MatSnackBar);
     /** Read by the worded labels below, so a language switch re-words them. */
     private readonly languageTick = injectTranslationTick();
 
@@ -225,5 +227,14 @@ export class M3uVodDetailComponent {
     startPlayback(): void {
         this.playbackStarted.emit();
         this.playerDismissed.set(false);
+    }
+
+    /** The player's « copy the link » is answered, as on every other sheet. */
+    showCopyNotification(): void {
+        this.snackBar.open(
+            this.translate.instant('PORTALS.STREAM_URL_COPIED'),
+            undefined,
+            { duration: 2000 }
+        );
     }
 }

@@ -27,7 +27,7 @@ export interface HtmlPlayerInternals {
         setSource(source: ControlsSource): void;
     } | null;
     controlsSource: ControlsSource | null;
-    hls: MockHls | null;
+    hls: { player: MockHls | null };
     mpegTs: { player: MockMpegTsPlayer | null };
 }
 
@@ -86,7 +86,7 @@ export class MockHls {
     readonly swapAudioCodec = jest.fn();
     media: HTMLMediaElement | null = null;
 
-    constructor() {
+    constructor(readonly config: unknown = {}) {
         hlsInstances.push(this);
     }
 
@@ -134,8 +134,7 @@ export class MockMpegTsPlayer {
 export const mpegTsCreatePlayer = jest.fn(() => new MockMpegTsPlayer());
 export const mpegTsIsSupported = jest.fn(() => false);
 
-const actualHlsModule =
-    jest.requireActual<typeof import('hls.js')>('hls.js');
+const actualHlsModule = jest.requireActual<typeof import('hls.js')>('hls.js');
 
 jest.unstable_mockModule('hls.js', () => ({
     ...actualHlsModule,

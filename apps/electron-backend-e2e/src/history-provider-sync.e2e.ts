@@ -76,10 +76,8 @@ for (const provider of ['xtream', 'stalker'] as const)
             const { instanceId } = await (
                 await fetch(`${server.apiUrl}/v1/instance`)
             ).json();
-            const inventory = await (
-                await fetch(`${server.apiUrl}/v1/sources`)
-            ).json();
-            const id = inventory.entries[0].source.id;
+            const source = await server.firstSource();
+            const { id } = source;
             const read = async () =>
                 await (
                     await fetch(`${server.apiUrl}/v1/history/sources/${id}`, {
@@ -256,7 +254,6 @@ for (const provider of ['xtream', 'stalker'] as const)
                     contentCardByTitle(native, retainedTitle)
                 ).toBeVisible({ timeout: 30000 });
                 const beforeRestore = JSON.stringify((await read()).state);
-                const source = inventory.entries[0].source;
                 const backup: PlaylistBackupManifestV1 = {
                     kind: 'iptvnator-playlist-backup',
                     version: 1,
@@ -284,8 +281,8 @@ for (const provider of ['xtream', 'stalker'] as const)
                             title: 'Synthetic shared history',
                             autoRefresh: false,
                             connection: {
-                                serverUrl: source.serverUrl,
-                                username: source.username,
+                                serverUrl: source.serverUrl as string,
+                                username: source.username as string,
                                 password: source.password,
                             },
                             userState: {

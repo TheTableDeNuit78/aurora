@@ -2,6 +2,7 @@ import {
     getPartialDownloadSize,
     type ReservedPartialDownloadFile,
 } from './download-file-path';
+import { SlowConnectionError } from './download-slow-relaunch';
 import type { TransferProgress } from './download-task';
 
 /**
@@ -26,12 +27,59 @@ export class TruncatedTransferError extends Error {
 export class InterruptedTransferError extends Error {
     constructor(
         readonly progress: TransferProgress,
-        networkCode: string
+        networkCode: string,
+        /** This app closed a connection that was still receiving. */
+        readonly letGo = false
     ) {
         super(
             `DOWNLOAD_NETWORK_INTERRUPTED (${networkCode}): Retry to continue from the saved partial file`
         );
     }
+}
+
+/** Idea 131: this app closed it, to ask for the film's end by its one place. */
+export class FilmEndAskedError extends Error {
+    readonly code = 'ETIMEDOUT';
+
+    constructor() {
+        super('Download connection reopened: the player waits for the end');
+    }
+}
+
+/**
+ * An archive that ended before it was whole. Without an announced size, a cut
+ * ends the answer cleanly: nothing else tells it from the provider's own end.
+ */
+export class ArchiveCutError extends Error {}
+
+/**
+ * The request that continues a partial got no film: the provider refused it
+ * (account full, forbidden, unknown for now), or no answer could be read. That
+ * says nothing about the bytes on the disk, so they stay for a later retry.
+ */
+export class RefusedTransferError extends Error {
+    readonly status: number | undefined;
+
+    constructor(
+        readonly progress: TransferProgress,
+        cause: unknown
+    ) {
+        const status = answeredStatus(cause);
+        super(
+            status === undefined
+                ? describeError(cause)
+                : `DOWNLOAD_REFUSED (${status}): Retry to continue from the saved partial file`
+        );
+        this.status = status;
+    }
+}
+
+/** The status of a request the server answered and refused. */
+export function answeredStatus(error: unknown): number | undefined {
+    return error instanceof RefusedTransferError
+        ? error.status
+        : (error as { response?: { status?: number } } | null)?.response
+              ?.status;
 }
 
 /**
@@ -62,6 +110,45 @@ export function getNetworkErrorCode(error: unknown): string {
 
 export function isRetainableNetworkCode(code: string): boolean {
     return RETAINABLE_NETWORK_ERROR_CODES.has(code);
+}
+
+/**
+ * What the list says of a download that kept nothing. A provider out of reach
+ * is told by its code: Node's own words give its address away.
+ */
+export function describeFailure(error: unknown): string {
+    const networkCode = getNetworkErrorCode(error);
+    return isRetainableNetworkCode(networkCode)
+        ? `DOWNLOAD_UNREACHABLE (${networkCode}): Check the connection, then Retry`
+        : describeError(error);
+}
+
+/**
+ * Null when nothing was on the disk yet, or when the network failed before any
+ * answer: an interruption, which {@link toRetainedInterruption} keeps.
+ */
+export function toRefusedTransfer(
+    error: unknown,
+    retainedBytes: number,
+    totalBytes: number | null | undefined
+): RefusedTransferError | null {
+    if (
+        retainedBytes === 0 ||
+        isRetainableNetworkCode(getNetworkErrorCode(error))
+    ) {
+        return null;
+    }
+    return new RefusedTransferError(
+        {
+            bytesDownloaded: retainedBytes,
+            // Never N/N: the completed-partial shortcut would finalize it.
+            totalBytes:
+                totalBytes != null && retainedBytes < totalBytes
+                    ? totalBytes
+                    : null,
+        },
+        error
+    );
 }
 
 export type RangeNotSatisfiableAction = 'complete' | 'restart' | 'retain';
@@ -121,36 +208,17 @@ export function isRangeNotSatisfiable(error: unknown): boolean {
 }
 
 /**
- * Wraps a request-phase failure (no response, e.g. a refused reconnect) into
- * the same retained-partial interruption as a mid-transfer reset, so the
- * bytes already on disk survive the failure. Returns null when the error or
- * the on-disk state does not justify retention.
+ * A mid-transfer reset, or a request-phase failure (no response, e.g. a
+ * refused reconnect), as an interruption that keeps the bytes already on
+ * disk. `initialBytes`: where the response started. Returns null when the
+ * error or the on-disk state does not justify retention.
  */
 export function toRetainedInterruption(
     error: unknown,
     reservation: ReservedPartialDownloadFile,
-    totalBytes: number | null | undefined
+    totalBytes: number | null | undefined,
+    initialBytes = 0
 ): InterruptedTransferError | null {
-    const interrupted = getInterruptedTransferProgress(
-        error,
-        reservation,
-        0,
-        totalBytes ?? null
-    );
-    return interrupted
-        ? new InterruptedTransferError(
-              interrupted.progress,
-              interrupted.networkCode
-          )
-        : null;
-}
-
-export function getInterruptedTransferProgress(
-    error: unknown,
-    reservation: ReservedPartialDownloadFile,
-    initialBytes: number,
-    totalBytes: number | null
-): { networkCode: string; progress: TransferProgress } | null {
     const networkCode = getNetworkErrorCode(error);
     if (!RETAINABLE_NETWORK_ERROR_CODES.has(networkCode)) {
         return null;
@@ -160,14 +228,17 @@ export function getInterruptedTransferProgress(
     if (bytesDownloaded === 0 || bytesDownloaded < initialBytes) {
         return null;
     }
-    if (totalBytes !== null && bytesDownloaded < totalBytes) {
-        return { networkCode, progress: { bytesDownloaded, totalBytes } };
-    }
     // Retention needs no further evidence: since overlap verification owns
     // resume correctness, the next attempt can safely prove, resume, or
     // restart over ANY retained partial — deleting bytes is the only
     // unrecoverable outcome. A total the bytes on disk have falsified is
     // persisted as unknown, never as the falsified value, which would let
     // the completed-partial shortcut finalize unverified bytes.
-    return { networkCode, progress: { bytesDownloaded, totalBytes: null } };
+    const known = totalBytes != null && bytesDownloaded < totalBytes;
+    return new InterruptedTransferError(
+        { bytesDownloaded, totalBytes: known ? totalBytes : null },
+        networkCode,
+        error instanceof FilmEndAskedError ||
+            (error instanceof SlowConnectionError && error.receiving)
+    );
 }
