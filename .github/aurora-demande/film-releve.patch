@@ -1,0 +1,56 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
+index 9b78bce..c257a77 100644
+--- a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
+@@ -147,7 +147,50 @@ test.describe("Films' showcase download round", () => {
+                 .first();
+             const at = () =>
+                 video.evaluate((el: HTMLVideoElement) => el.currentTime);
+-            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(0);
++            const parti = await expect
++                .poll(at, { timeout: 30_000 })
++                .toBeGreaterThan(0)
++                .then(() => true)
++                .catch(() => false);
++            if (!parti) {
++                await page.screenshot({
++                    path: test.info().outputPath('film-pas-parti.png'),
++                });
++                const vu = await video.evaluate(async (el: HTMLVideoElement) => {
++                    const demande = async (range: string) => {
++                        try {
++                            const r = await fetch(el.currentSrc, {
++                                headers: { Range: range },
++                                signal: AbortSignal.timeout(5000),
++                            });
++                            return [r.status, r.headers.get('content-range'), r.headers.get('content-type')].join(' ');
++                        } catch (e) {
++                            return String(e);
++                        }
++                    };
++                    return {
++                        adresse: el.currentSrc,
++                        pret: el.readyState,
++                        reseau: el.networkState,
++                        erreur: el.error ? el.error.code + ' ' + el.error.message : 'aucune',
++                        pause: el.paused,
++                        duree: String(el.duration),
++                        taille: el.videoWidth + 'x' + el.videoHeight,
++                        garde: Array.from({ length: el.buffered.length }, (_, i) => el.buffered.start(i) + '-' + el.buffered.end(i)).join(' ') || 'rien',
++                        debut: await demande('bytes=0-1023'),
++                        index: await demande('bytes=530000-530100'),
++                    };
++                });
++                expect({
++                    ...vu,
++                    videos: await page.locator('video').count(),
++                    ecran: (await page.locator('body').innerText()).split(/[\s]+/).join(' ').slice(0, 1500),
++                    page: page.url().slice(-80),
++                    demandes: portal.mediaRanges.join(' ; '),
++                    lignes: JSON.stringify(await vodDownloads(page)),
++                    film: JSON.stringify({ octets: film.bytes.length, index: film.indexAt, retenu: film.heldFrom }),
++                }).toEqual({ rien: 1 });
++            }
+             await expect
+                 .poll(() =>
+                     video.evaluate((el: HTMLVideoElement) => el.currentSrc)

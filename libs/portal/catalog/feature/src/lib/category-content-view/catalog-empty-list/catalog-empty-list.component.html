@@ -50,28 +50,6 @@
             </button>
         </div>
     </div>
-} @else if (platforms?.chosen(); as platform) {
-    <div
-        class="catalog-empty-genre"
-        data-test-id="catalog-empty-platform"
-        role="status"
-    >
-        <h2>
-            {{
-                'WORKSPACE.PLATFORMS.EMPTY'
-                    | translate: { name: platform.label }
-            }}
-        </h2>
-        <div class="catalog-empty-genre__actions">
-            <button
-                type="button"
-                class="catalog-empty-genre__button is-primary"
-                (click)="platforms?.choose(null)"
-            >
-                {{ 'WORKSPACE.PLATFORMS.SHOW_ALL' | translate }}
-            </button>
-        </div>
-    </div>
 } @else {
     <div class="catalog-empty" data-test-id="catalog-empty" role="status">
         <mat-icon svgIcon="search" />

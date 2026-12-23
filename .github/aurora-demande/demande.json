@@ -1,105 +1,53 @@
 {
- "source": "380db68e7e7245dd000b3075e6a44879dd3e6c12",
+ "source": "7a804495e3013126460b053e5c885faf4b084379",
  "lots": [
-  "commit",
-  "plateformes-vide.cjs",
-  "longue-pause-electron-2.json",
-  "plateformes-ecran.json"
+  "f2",
+  "lot-dix.json",
+  "e2e.json"
  ],
- "base": "02cb9f7ec0c50f68cad65cea522ee5528750c33a",
- "copie": null,
+ "base": "fc48c72865547b4cfed2326b895745c923750e5d",
+ "copie": "f2",
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "longue-pause-avant.png",
-    "longue-pause-endormi.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
    "sorte": "web",
-   "telephone": false,
-   "images": [
-    "plateformes-tel-toutes.png",
-    "plateformes-tel-feuille.png",
-    "plateformes-tel-netflix.png",
-    "plateformes-pc-toutes.png",
-    "plateformes-pc-netflix.png",
-    "plateformes-pc-rien.png"
-   ]
+   "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "longue-pause-endort",
-   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "id": "film-releve",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "le film n'est pas rendu petit : Chromium garde sa connexion",
+   "nom": "le relevé : pourquoi le film ne part pas",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
-    "de": 409,
-    "a": 412
-   }
+    "fichier": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+    "de": 148,
+    "a": 205
+   },
+   "images": [
+    "film-pas-parti.png"
+   ],
+   "captures": "avant"
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+   "apps/xtream-mock-server/src/app/live-format-fixture.spec.ts",
+   "apps/xtream-mock-server/src/app/looping-live.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "plateformes-vide-1",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
-    ],
-    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
-    "dit": "sans vitrine, une plateforme sans rien ici ne le dit pas"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-paths.ts",
-   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts",
-   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.html",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts",
-   "libs/portal/shared/util/src/lib/portal-catalog-facade.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.ts",
-   "libs/shared/tmdb/src/lib/tmdb.types.ts"
+   "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "apps/xtream-mock-server/src/app/live-format-fixture.spec.ts",
+   "apps/xtream-mock-server/src/app/looping-live.spec.ts",
+   "apps/xtream-mock-server/src/app/looping-live.ts"
   ]
  }
 }

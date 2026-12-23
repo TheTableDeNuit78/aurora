@@ -114,9 +114,7 @@ export function createCatalogShowcaseToolbar(page: {
             }
             const count = Number(subtitle.params['count'] ?? 0);
             return {
-                key: subtitle.key.endsWith('_MORE')
-                    ? 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS_MORE'
-                    : 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS',
+                key: 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS',
                 params: { count: formatCount(count, language()) },
             };
         }),

@@ -1061,11 +1061,6 @@ export interface ElectronBridgeApi
     onFilmRedemand?: (
         mayGoOn: (url: string, cut: boolean) => Promise<boolean>
     ) => void;
-    /**
-     * IDEE-160: the film of these addresses fell asleep in a long pause, its
-     * place given back: its next request asks `onFilmRedemand` too.
-     */
-    filmsRested?: (urls: readonly string[]) => void;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -1199,11 +1194,6 @@ export interface ElectronBridgeApi
      * stubs may leave it out.
      */
     resetAllHostConnectivityGuards?: () => Promise<ElectronBridgeResult>;
-    /**
-     * Puts the errors kept on this PC in the clipboard, everything personal
-     * hidden (IDEE-199), and says how many they are. Optional, as above.
-     */
-    copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;
