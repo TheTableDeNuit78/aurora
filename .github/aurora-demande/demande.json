@@ -1,11 +1,127 @@
 {
- "source": "d5cf36293e6db5d9f3a267b50080abff8144833e",
- "lots": [],
+ "source": "3c1c1d8b1ac1675b6856256c4f70ea5673423b97",
+ "lots": [
+  "commit",
+  "film-puis-parent.json",
+  "f5-film-parent-e2e.json"
+ ],
+ "base": "065bcac10f578822f4e7fda945bc07202bda4dbf",
+ "copie": null,
  "verts": [
-  { "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts", "sorte": "electron", "telephone": false }
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "telechargements-attente.png"
+   ]
+  }
  ],
  "fausses": [],
- "tours": [
-  { "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts", "sorte": "electron", "telephone": false, "ligne": 36, "fois": 40, "workers": 2 }
- ]
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/events/database/download-catchup-cleanup.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-finalize.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-journal.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-limits.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-recovery.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-removal.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-reservation.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-runtime.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-stats.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-directory-authorization.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-availability.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-deletion.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-deletion.subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-path.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-file-sheet.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-finalize.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-finalize.subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-folder-exists.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-idle-timeout.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-media-boundary.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-metadata-snapshot.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-metadata.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-move-request.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-partial-cleanup.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-order.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-recovery.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-redownload.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-removal-requests.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-request-headers.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-request-identity.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-request-options.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-requests.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-requests.subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reserve.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-speed-test.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-speed-test.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-startup-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-subtitles-record.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-subtitles-store.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-subtitles.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-errors.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-idle.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads-actions.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads-file-availability.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/downloads.events.startup-resume.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "film-puis-parent-1",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+    ],
+    "tombe": "opens nothing at its start",
+    "dit": "compte juste plein, un film fermé il y a une minute est encore ôté"
+   },
+   {
+    "id": "film-puis-parent-2",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+    ],
+    "tombe": "does not take the place of the one just stopped",
+    "dit": "au-delà de la formule, un film fermé il y a une minute n’est plus ôté"
+   },
+   {
+    "id": "film-puis-parent-3",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+    ],
+    "tombe": "cut by a film Hugo closes",
+    "dit": "un film fermé à l’instant fait attendre le téléchargement"
+   },
+   {
+    "id": "film-puis-parent-4",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+    ],
+    "tombe": "finished, leaves its place at its last byte",
+    "dit": "la place rendue seulement une fois le film rangé"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+   "apps/electron-backend/src/app/events/database/download-place.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-runtime.ts",
+   "apps/electron-backend/src/app/services/streams-let-go.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json"
+  ]
+ }
 }

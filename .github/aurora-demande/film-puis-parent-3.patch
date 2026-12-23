@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index 56585fb..a877808 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -45,7 +45,7 @@ const ANSWER_TIMEOUT_MS = 10_000;
+  * had the time to come since. More than the 3 s a download paused for a film
+  * waits after it (`PLAYBACK_PAUSE_RELEASE_DELAY_MS`).
+  */
+-const JUST_STOPPED_MS = 10_000;
++const JUST_STOPPED_MS = 500;
+ /** A pause or a cancel asked during a wait is heard within this. */
+ const WAIT_STEP_MS = 250;
+ 

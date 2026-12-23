@@ -1,0 +1,384 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
+index a791b516..79ffc490 100644
+--- a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
+@@ -334,7 +334,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
+             ).toContainText('En file');
+             const said = waiting.locator('.download-queue__error');
+             await expect(said).toHaveText(
+-                'Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.'
++                'Ton compte est occupé. Il repartira tout seul dès que la place sera libre.'
+             );
+             await expect(said).toHaveCSS('color', 'rgb(242, 179, 74)');
+             await page.screenshot({
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index 56585fb3..d3c4c2eb 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -40,25 +40,9 @@ export const WAITS_FOR_PLACE =
+ /** How often a full account is asked again (the old Aurora's « Me prévenir »). */
+ export const PLACE_CHECK_EVERY_MS = 30_000;
+ const ANSWER_TIMEOUT_MS = 10_000;
+-/**
+- * A stream of this app's that stopped this lately is the place counted: nobody
+- * had the time to come since. More than the 3 s a download paused for a film
+- * waits after it (`PLAYBACK_PAUSE_RELEASE_DELAY_MS`).
+- */
+-const JUST_STOPPED_MS = 10_000;
+ /** A pause or a cancel asked during a wait is heard within this. */
+ const WAIT_STEP_MS = 250;
+ 
+-/** What the account said, and when it was asked. */
+-interface PlacesSaid {
+-    readonly account: StreamAccount;
+-    readonly askedAt: number;
+-    readonly places: number;
+-    readonly taken: number;
+-    /** An answer before this one, in the same wait, was « full ». */
+-    readonly wasFull: boolean;
+-}
+-
+ export function isStopped(task: DownloadTask): boolean {
+     return !!task.cancelRequested || !!task.pauseRequested;
+ }
+@@ -84,15 +68,6 @@ function losePlace(task: DownloadTask): void {
+     task.hasPlace = false;
+ }
+ 
+-/**
+- * Its last byte is here: a download leaves the place it had now, not once its
+- * file is moved and its subtitles written, which may take minutes.
+- */
+-export function leavePlace(task: DownloadTask): void {
+-    if (task.hasPlace) noteDownloadStop(task.url);
+-    task.hasPlace = false;
+-}
+-
+ /** This download failed with `error`: is its place somebody else's? */
+ export function failedWithPlace(task: DownloadTask, error: unknown): void {
+     if (losesPlace(task, error)) losePlace(task);
+@@ -120,13 +95,8 @@ function losesPlace(task: DownloadTask, error: unknown): boolean {
+ }
+ 
+ /**
+- * Before the first request: the places this app's own streams left, which the
+- * provider still counts for some 5 min, are taken out. But an account may
+- * never say more than its plan: Hugo's says « 1 » with two streams open
+- * (measured on 22 Dec 2026). Exactly full, a film he closed a minute ago hides
+- * the parent who came since: only a stream stopped just now is taken out, and
+- * the download waits until the provider forgets the older ones
+- * (3R-TELECHARGEMENT-APRES-UN-FILM-COUPE-UN-PARENT-F5).
++ * Before the first request: the places this app's own streams left a moment
++ * ago, which the provider still counts, are taken out — as before any start.
+  * Without an answer it starts, as a film does, except when a download has just
+  * lost its place on this account: whoever took it may still have it.
+  */
+@@ -137,10 +107,7 @@ export function waitForPlaceToStart(
+     return waitWhileFull(
+         db,
+         task,
+-        ({ account, askedAt, places, taken }) =>
+-            taken > places
+-                ? streamsLetGo(account)
+-                : streamsLetGo(account, askedAt, JUST_STOPPED_MS),
++        (account) => streamsLetGo(account),
+         placeLostLately
+     );
+ }
+@@ -158,7 +125,7 @@ export function waitForPlaceAfterCut(
+     task: DownloadTask,
+     letGo = false
+ ): Promise<Place> {
+-    return waitWhileFull(db, task, ({ wasFull }) =>
++    return waitWhileFull(db, task, (_account, wasFull) =>
+         letGo && !wasFull ? 1 : 0
+     );
+ }
+@@ -171,8 +138,7 @@ export function waitForPlaceAfterCut(
+ async function waitWhileFull(
+     db: DownloadsDatabase,
+     task: DownloadTask,
+-    /** How many of the places taken this app left. */
+-    ours: (said: PlacesSaid) => number,
++    ours: (account: StreamAccount, wasFull: boolean) => number,
+     /** Without an answer, may somebody have the place? */
+     taken: (account: StreamAccount) => boolean = () => false
+ ): Promise<Place> {
+@@ -183,8 +149,7 @@ async function waitWhileFull(
+     if (!account) return 'unknown';
+ 
+     let wasFull = false;
+-    const ask = () =>
+-        askPlace(task, account, (said) => ours({ ...said, wasFull }));
++    const ask = () => askPlace(task, account, (asked) => ours(asked, wasFull));
+     let place = await ask();
+     // Once it was full, no answer since says nothing of the place.
+     while (
+@@ -217,7 +182,7 @@ async function waitWhileFull(
+ async function askPlace(
+     task: DownloadTask,
+     account: StreamAccount,
+-    ours: (said: Omit<PlacesSaid, 'wasFull'>) => number
++    ours: (account: StreamAccount) => number
+ ): Promise<Place> {
+     const url = new URL(`${account.serverUrl}/player_api.php`);
+     url.searchParams.set('username', account.username);
+@@ -225,7 +190,6 @@ async function askPlace(
+     // What a pause or a cancel aborts.
+     const abort = new AbortController();
+     task.abortController = abort;
+-    const askedAt = Date.now();
+     try {
+         const { data, status } = await requestWithValidatedRedirects<{
+             user_info?: { active_cons?: unknown; max_connections?: unknown };
+@@ -249,10 +213,10 @@ async function askPlace(
+         const places = count(data?.user_info?.max_connections);
+         // A plan that does not say its places, or how many are taken.
+         if (taken === null || !places) return 'unknown';
+-        const own = ours({ account, askedAt, places, taken });
++        const own = ours(account);
+         if (taken - own < places) return 'free';
+-        // What was not taken out, a film Hugo closed, may be what fills it, and
+-        // nobody else.
++        // After a cut nothing is taken out: a film Hugo has closed since may be
++        // what fills it, and nobody else.
+         return own > 0 || taken - streamsLetGo(account) >= places
+             ? 'theirs'
+             : 'full';
+diff --git a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
+index 42cb119a..6291c7d8 100644
+--- a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
+@@ -15,12 +15,9 @@ import { createTask } from './download.test-helpers';
+ // waiting downloads in the queue's order, and the running one steps aside for
+ // one put first only when its server can resume it.
+ 
+-// By the clock (some cases replace `Date.now`), not by turns of the event loop:
+-// 200 of them are a few milliseconds, too short on a busy machine (GitHub,
+-// 23 Dec 2026).
+ async function waitUntil(check: () => boolean): Promise<void> {
+-    const giveUpAt = performance.now() + 5_000;
+-    while (!check() && performance.now() < giveUpAt) {
++    for (let attempt = 0; attempt < 200; attempt++) {
++        if (check()) return;
+         await new Promise<void>((resolve) => setImmediate(resolve));
+     }
+     expect(check()).toBe(true);
+@@ -81,15 +78,12 @@ async function loadRuntime(options: {
+     taken?: () => number | null;
+     /** The status that refuses a film's file. */
+     refuses?: (url: string) => number | null;
+-    /** A download's row is written. */
+-    writes?: (row: Record<string, unknown>) => void;
+ }) {
+     jest.resetModules();
+     const set = jest.fn<{ where: jest.Mock }, [Record<string, unknown>]>(
+-        (row) => {
+-            options.writes?.(row);
+-            return { where: jest.fn().mockResolvedValue(undefined) };
+-        }
++        () => ({
++            where: jest.fn().mockResolvedValue(undefined),
++        })
+     );
+     const db = { update: jest.fn(() => ({ set })) };
+     const partialSizes = new Map<string, number>();
+@@ -428,12 +422,6 @@ describe('a download waits while somebody has its account’s place', () => {
+         url: `http://panel.example/movie/u/p/${id}.mkv`,
+     });
+ 
+-    /** After `loadRuntime`: Hugo closed film 9 that long ago. */
+-    const closedHisFilm = async (agoMs: number) => {
+-        const { noteStops } = await import('../../services/streams-let-go');
+-        noteStops('pc', [{ url: film(9).url, at: Date.now() - agoMs }]);
+-    };
+-
+     it('opens nothing at its start, nor the next one, then starts on its own', async () => {
+         let taken = 1;
+         const { runtime, statuses, urls } = await loadRuntime({
+@@ -441,9 +429,6 @@ describe('a download waits while somebody has its account’s place', () => {
+             queueOrder: async () => [42, 43],
+             taken: () => taken,
+         });
+-        // A film Hugo closed a minute ago hides whoever came since: the
+-        // account never says more than its one place.
+-        await closedHisFilm(60_000);
+         runtime.enqueueDownload(film(42));
+         runtime.enqueueDownload(film(43));
+         await waitUntil(() => statuses().includes('queued'));
+@@ -473,10 +458,8 @@ describe('a download waits while somebody has its account’s place', () => {
+         });
+         runtime.enqueueDownload(film(42));
+         await waitUntil(() => urls().length === 1);
+-        // The provider counts it for some 5 min after its end, beside a film
+-        // closed a minute ago: over the plan, its count is a true one.
+-        taken = 2;
+-        await closedHisFilm(60_000);
++        // The provider counts it for some 5 min after its end.
++        taken = 1;
+         runtime.enqueueDownload(film(43));
+         await runtime.pauseDownload(42);
+ 
+@@ -484,10 +467,10 @@ describe('a download waits while somebody has its account’s place', () => {
+         expect(urls()[1]).toBe(film(43).url);
+         expect(statuses()).not.toContain('queued');
+ 
+-        // 3R-PARENT-ARRIVE-PENDANT-ATTENTE-F5: somebody comes beside these
+-        // three, which the provider then forgets: the place still counted is
+-        // theirs.
+-        taken = 4;
++        // 3R-PARENT-ARRIVE-PENDANT-ATTENTE-F5: somebody comes beside the two
++        // just stopped, which the provider then forgets: the place still
++        // counted is theirs.
++        taken = 3;
+         runtime.enqueueDownload(film(44));
+         await runtime.pauseDownload(43);
+         await waitUntil(() => statuses().includes('queued'));
+@@ -496,42 +479,12 @@ describe('a download waits while somebody has its account’s place', () => {
+         expect(urls()).toHaveLength(2);
+ 
+         // It was a film of Hugo's, closed while the download waited.
+-        await closedHisFilm(-60_000);
++        const { noteStops } = await import('../../services/streams-let-go');
++        noteStops('pc', [{ url: film(9).url, at: Date.now() + 60_000 }]);
+         await waitUntil(() => urls().length === 3);
+         expect(urls()[2]).toBe(film(44).url);
+     });
+ 
+-    it('finished, leaves its place at its last byte: whoever comes while its file is moved keeps theirs', async () => {
+-        let clock = Date.now();
+-        const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+-        try {
+-            let taken = 0;
+-            const { partialSizes, runtime, statuses, streams, urls } =
+-                await loadRuntime({
+-                    headers: RESUMABLE,
+-                    queueOrder: async () => [43],
+-                    taken: () => taken,
+-                    // Its end is written a minute after its last byte.
+-                    writes: ({ status }) => {
+-                        if (status === 'completed' || status === 'failed')
+-                            clock += 60_000;
+-                    },
+-                });
+-            runtime.enqueueDownload(film(42));
+-            await waitUntil(() => urls().length === 1);
+-            runtime.enqueueDownload(film(43));
+-            taken = 1;
+-            partialSizes.set('/downloads/film-42.mp4', 100);
+-            streams[0].end(Buffer.alloc(100, 1));
+-            await waitUntil(() => !runtime.hasRuntimeDownload(42));
+-            await waitUntil(() => statuses().includes('queued'));
+-            await settle();
+-            expect(urls()).toEqual([film(42).url]);
+-        } finally {
+-            now.mockRestore();
+-        }
+-    });
+-
+     it('cut, then stopped while it waits: the place is whoever cut it’s, the next one waits too', async () => {
+         let taken = 0;
+         const { partialSizes, runtime, statuses, streams, urls } =
+diff --git a/apps/electron-backend/src/app/events/database/download-runtime.ts b/apps/electron-backend/src/app/events/database/download-runtime.ts
+index ad4ff57f..f25f65e6 100644
+--- a/apps/electron-backend/src/app/events/database/download-runtime.ts
++++ b/apps/electron-backend/src/app/events/database/download-runtime.ts
+@@ -14,6 +14,7 @@ import { transferCatchupToPartialFile } from './download-catchup-transfer';
+ import { eq, sql } from 'drizzle-orm';
+ import { getDatabase } from '../../database/connection';
+ import * as schema from '../../database/schema';
++import { noteDownloadStop } from '../../services/streams-let-go';
+ import { broadcastDownloadUpdate } from './download-broadcast';
+ import type { ReservedPartialDownloadFile } from './download-file-path';
+ import {
+@@ -22,7 +23,7 @@ import {
+     handleDownloadFailure,
+     removePartialFile,
+ } from './download-finalize';
+-import { leavePlace, waitForPlaceToStart } from './download-place';
++import { waitForPlaceToStart } from './download-place';
+ import { transferWithReconnects } from './download-reconnect';
+ import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
+ import {
+@@ -385,7 +386,6 @@ async function startDownload(task: DownloadTask): Promise<void> {
+         const progress = await (task.catchup
+             ? transferCatchupToPartialFile(db, task, reservation)
+             : transferWithReconnects(db, task, reservation));
+-        leavePlace(task);
+         if (await settleStop(db, task)) return;
+ 
+         await completeDownloadFromPartial(db, task, reservation, progress);
+@@ -394,7 +394,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
+ 
+         await handleDownloadFailure(db, task, reservation, error);
+     } finally {
+-        leavePlace(task);
++        if (task.hasPlace) noteDownloadStop(task.url);
+         task.abortController = undefined;
+         finishTask(task);
+     }
+diff --git a/apps/electron-backend/src/app/services/streams-let-go.ts b/apps/electron-backend/src/app/services/streams-let-go.ts
+index 5b68b90e..c8fe73c2 100644
+--- a/apps/electron-backend/src/app/services/streams-let-go.ts
++++ b/apps/electron-backend/src/app/services/streams-let-go.ts
+@@ -52,19 +52,11 @@ export function noteDownloadStop(
+  * How many of them the provider may still count on this account. Those from
+  * before a stream of Hugo's lost its place there count no more: the provider
+  * keeps the newest connection, so what it counts since is whoever cut it.
+- * `withinMs`: only those stopped that lately.
+  */
+-export function streamsLetGo(
+-    account: Account,
+-    now = Date.now(),
+-    withinMs = AURORA_PLAYING_STOPPED_MS
+-): number {
++export function streamsLetGo(account: Account, now = Date.now()): number {
+     const lostAt = lastLoss(account, now);
+     return [...said.pc, ...said.phone, ...downloads].filter(
+-        (stop) =>
+-            isRecent(stop, now, withinMs) &&
+-            stop.at > lostAt &&
+-            isOn(account, stop)
++        (stop) => isRecent(stop, now) && stop.at > lostAt && isOn(account, stop)
+     ).length;
+ }
+ 
+@@ -107,10 +99,6 @@ function isOn(account: Account, { url }: AuroraElsewhereStop): boolean {
+     );
+ }
+ 
+-function isRecent(
+-    { at }: AuroraElsewhereStop,
+-    now: number,
+-    withinMs = AURORA_PLAYING_STOPPED_MS
+-): boolean {
+-    return now - at < withinMs;
++function isRecent({ at }: AuroraElsewhereStop, now: number): boolean {
++    return now - at < AURORA_PLAYING_STOPPED_MS;
+ }
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 742fe46b..e6cb12be 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1967,7 +1967,7 @@
+             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
+             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
+             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
+-            "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
++            "ACCOUNT_IN_USE": "Your account is in use. It starts again on its own as soon as the place is free.",
+             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
+         },
+         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 2a58a657..d8d28d0a 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1967,7 +1967,7 @@
+             "NOT_FOUND": "Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.",
+             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
+             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
+-            "ACCOUNT_IN_USE": "Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.",
++            "ACCOUNT_IN_USE": "Ton compte est occupé. Il repartira tout seul dès que la place sera libre.",
+             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
+         },
+         "ARCHIVE_RESTART_NOTE": "Après une interruption, le téléchargement de l’archive reprend depuis le début.",

@@ -8,7 +8,6 @@ export const LOOPING_LIVE_PERIOD_MS = 6_000;
 let fixture: Buffer | null = null;
 /** The lives still being sent, for `cutLoopingLives`. */
 const sending = new Set<Response>();
-const facts = new Map<Response, { url: string; at: number; by: string }>();
 
 /**
  * Drops every live still being sent, mid-stream, as a network cut does to
@@ -23,14 +22,7 @@ export function cutLoopingLives(): number {
 
 /** `POST /cut-live`: the lives a player reads, broken off as by a cut. */
 export function answerCutLive(_request: Request, response: Response): void {
-    const lives = [...sending].map((live) => ({
-        ...facts.get(live),
-        age: Date.now() - (facts.get(live)?.at ?? 0),
-        destroyed: live.destroyed,
-        ended: live.writableEnded,
-        socketGone: live.socket?.destroyed ?? 'none',
-    }));
-    response.json({ cut: cutLoopingLives(), lives });
+    response.json({ cut: cutLoopingLives() });
 }
 
 /**
@@ -70,11 +62,6 @@ export function streamLoopingLive(
     request.once('close', stop);
     response.once('close', stop);
     sending.add(response);
-    facts.set(response, {
-        url: request.originalUrl,
-        at: Date.now(),
-        by: String(request.headers['user-agent']).slice(-60),
-    });
     response
         .status(200)
         .type('video/mp2t')
