@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/ceilings-f4.json b/tools/aurora-speed/ceilings-f4.json
+--- a/tools/aurora-speed/ceilings-f4.json
++++ b/tools/aurora-speed/ceilings-f4.json
+@@ -83,7 +83,7 @@
+             "nom": "H26 4-9, C156 b : une série survolée 1 s puis ouverte depuis Séries, la grille gardée au plus 0,15 s avant la 1re image de la fiche",
+             "ecran": "fiche-survol-serie",
+             "tour": 1,
+-            "mesure": "dessin",
++            "mesure": "contenu",
+             "normalMax": 116,
+             "reduitMax": 125,
+             "commit": "H26-4-9 (53239dbd4)",

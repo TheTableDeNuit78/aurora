@@ -1,84 +1,49 @@
 {
- "source": "d4f718a6e4d8cc8aa57ff0584b380d239815dd53",
+ "source": "50b9269201f652ed2a47fc2e13e7aa1489c9e2e6",
  "lots": [
   "commit",
-  "page-tel.json"
+  "plafond.json"
  ],
- "base": "03887f947bdb6106d293066dadb9ec39fbc89b8a",
+ "base": "e3e30398d46b46d03f9af883b443de45f58e6cd3",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/phone-page.test.mjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "tools/aurora-speed/backdrop-fill-ceiling.test.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ],
   "fausses": [
    {
-    "id": "page-tel-poids-excuse",
+    "id": "plafond-attente-comptee",
     "specs": [
-     "tools/aurora-speed/phone-page.test.mjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "a loaded machine excuses a time, never what the PC sends, and never undoes a pass",
+    "tombe": "the C156 b lock of today reads the drawing alone: a later answer never moves it, a slower drawing makes it fall",
     "dit": ""
    },
    {
-    "id": "page-tel-demandes-pas-jugees",
+    "id": "plafond-sans-adresse",
     "specs": [
-     "tools/aurora-speed/phone-page.test.mjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "passes at every ceiling; one value above its own is enough to fall, at either opening",
+    "tombe": "the C156 b lock of today reads the drawing alone: a later answer never moves it, a slower drawing makes it fall",
     "dit": ""
    },
    {
-    "id": "page-tel-redemarrage-pas-juge",
+    "id": "plafond-depuis-le-clic",
     "specs": [
-     "tools/aurora-speed/phone-page.test.mjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "passes at every ceiling; one value above its own is enough to fall, at either opening",
-    "dit": ""
-   },
-   {
-    "id": "page-tel-place-fausse",
-    "specs": [
-     "tools/aurora-speed/phone-page.test.mjs"
-    ],
-    "tombe": "the page comes out of the archive byte for byte, its folders too, and nothing else of the archive",
-    "dit": ""
-   },
-   {
-    "id": "page-tel-dossiers-oublies",
-    "specs": [
-     "tools/aurora-speed/phone-page.test.mjs"
-    ],
-    "tombe": "Aurora starts: every file of the page, in its folders too, takes the time of that start",
-    "dit": ""
-   },
-   {
-    "id": "page-tel-tombe-sans-le-dire",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the code of a part that fell comes out, alone or among all",
-    "dit": ""
-   },
-   {
-    "id": "page-tel-sans-plafond-mesure",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "a part without its ceilings says so, measures nothing and holds no other part back",
+    "tombe": "the C156 b lock of today reads the drawing alone: a later answer never moves it, a slower drawing makes it fall",
     "dit": ""
    }
   ],
   "formes": [
-   "tools/aurora-speed/phone-page-ceiling.mjs",
-   "tools/aurora-speed/phone-page-server.mjs",
-   "tools/aurora-speed/phone-page-speed.mts",
-   "tools/aurora-speed/phone-page-speed.sh",
-   "tools/aurora-speed/phone-page.test.mjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "tools/aurora-speed/backdrop-fill-ceilings-f4.json",
+   "tools/aurora-speed/ceilings-f4.json",
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ]
  }
 }
