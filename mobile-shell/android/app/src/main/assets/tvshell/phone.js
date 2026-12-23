@@ -66,9 +66,8 @@
         'play',
         function (event) {
             if (!isMedia(event.target)) return;
-            // A player that starts late, the app already hidden; or one held in pause.
-            if (hidden || event.target.hasOwnProperty('play'))
-                event.target.pause();
+            // A player that starts late, the app already hidden.
+            if (hidden) event.target.pause();
             follow(event.target);
         },
         true
@@ -360,24 +359,6 @@
             });
     }
 
-    /**
-     * Only the page plays these again. A call over, Android gives the sound back and the browser goes on
-     * by itself with what the call cut: Hugo wants it paused (C643). The browser does not go through
-     * `play`, the page always does; another film in the same element is free.
-     */
-    function hold() {
-        allMedia().forEach(function (media) {
-            function free() {
-                delete media.play;
-            }
-            media.play = function () {
-                free();
-                return media.play();
-            };
-            media.addEventListener('emptied', free, { once: true });
-        });
-    }
-
     /** « Everything is cut, everything is written »: the app stops the page's timers on `quiet`. */
     function leave(turn) {
         hidden = true;
@@ -428,11 +409,9 @@
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
         else if (order === 'back') hidden = false;
-        // The headphones just went, or the phone rings: nothing goes on, now or after.
-        else if (order === 'pause') {
-            cut();
-            hold();
-        } else if (order === 'media') press(args[0], args[1]);
+        // The headphones just went: nothing goes on out loud.
+        else if (order === 'pause') cut();
+        else if (order === 'media') press(args[0], args[1]);
         else if (order === 'smallWindow') onSmallWindow(args[0]);
         else if (order === 'calm') onCalm(args[0]);
         else if (order === 'network') onNetwork(args[0]);

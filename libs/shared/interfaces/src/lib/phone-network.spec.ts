@@ -1,7 +1,7 @@
 import {
     internetWorks,
     lacksInternet,
-    heavyWaits,
+    onCountedNetwork,
     savesData,
 } from './phone-network';
 
@@ -28,9 +28,7 @@ const HOME = {
     counted: false,
     abroad: false,
     saving: false,
-    waits: false,
 };
-const OUTSIDE = { ...HOME, counted: true, waits: true };
 
 describe('phone-network', () => {
     afterEach(() => {
@@ -41,14 +39,14 @@ describe('phone-network', () => {
 
     it.each([
         ['the Wi-Fi at home', HOME, false, false],
-        ['a mobile network', OUTSIDE, true, false],
-        ['data saved', { ...OUTSIDE, saving: true }, true, true],
-        ['his mobile data allowed', { ...OUTSIDE, waits: false }, false, false],
-    ])('in the app, %s: the app’s word', (_, network, waits, saves) => {
+        ['a mobile network', { ...HOME, counted: true }, true, false],
+        ['data saved', { ...HOME, counted: true, saving: true }, true, true],
+        ['abroad, even free', { ...HOME, abroad: true }, true, false],
+    ])('in the app, %s: Android’s word', (_, network, counted, saves) => {
         // The browser's own guess says the opposite each time.
-        browserSays({ type: waits ? 'wifi' : 'cellular', saveData: !saves });
+        browserSays({ type: counted ? 'wifi' : 'cellular', saveData: !saves });
         inTheApp(network);
-        expect([heavyWaits(), savesData()]).toEqual([waits, saves]);
+        expect([onCountedNetwork(), savesData()]).toEqual([counted, saves]);
     });
 
     // 4.37: a hotel's Wi-Fi is « online » for the browser, and only Android
@@ -84,9 +82,9 @@ describe('phone-network', () => {
         ['data saved', { type: 'wifi', saveData: true }, true, true],
     ])('a browser that says %s', (_, connection, counted, saves) => {
         browserSays(connection);
-        expect([heavyWaits(), savesData()]).toEqual([counted, saves]);
+        expect([onCountedNetwork(), savesData()]).toEqual([counted, saves]);
         // The app, before Android's first word: the same.
         inTheApp();
-        expect([heavyWaits(), savesData()]).toEqual([counted, saves]);
+        expect([onCountedNetwork(), savesData()]).toEqual([counted, saves]);
     });
 });

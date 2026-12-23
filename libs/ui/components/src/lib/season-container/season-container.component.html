@@ -213,7 +213,7 @@
                 @for (
                     episode of found
                         ? episodeSearch.episodes()
-                        : firstRows.built();
+                        : selectedSeasonEpisodes();
                     track $index
                 ) {
                     <app-episode-item
@@ -240,14 +240,6 @@
                         (watchedToggled)="toggleWatched(episode)"
                         (infoRequested)="openEpisodeInfo($event, episode)"
                     />
-                }
-                <!-- The place of the rows built right after the first image. -->
-                @if (found ? null : firstRows.room(); as room) {
-                    <div
-                        class="episodes-room"
-                        aria-hidden="true"
-                        [style.height.px]="room"
-                    ></div>
                 }
             </div>
         }

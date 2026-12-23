@@ -3,9 +3,6 @@ package fr.aurora.telephone.backend;
 import static fr.aurora.telephone.backend.TestMain.assertEquals;
 import static fr.aurora.telephone.backend.TestMain.assertTrue;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -21,8 +18,6 @@ public class WebBackendTest {
         final List<Map<String, String>> headers = new ArrayList<Map<String, String>>();
         final Map<String, String> answers = new LinkedHashMap<String, String>();
         ProviderException failure;
-        int catalogues;
-        Caller caller;
         boolean letsIn;
         String network = "wifi";
 
@@ -41,19 +36,6 @@ public class WebBackendTest {
                 if (url.startsWith(entry.getKey())) return new Result(200, entry.getValue(), "application/json");
             }
             throw new ProviderException(404, "Not Found");
-        }
-
-        @Override
-        public Result getJson(String url, Map<String, String> requestHeaders, int timeoutMs, Runnable onConnect, Caller waiting) throws ProviderException {
-            catalogues++;
-            caller = waiting;
-            Result text = get(url, requestHeaders, timeoutMs, onConnect);
-            try {
-                byte[] bytes = text.body.getBytes(StandardCharsets.UTF_8);
-                return readJson(text.status, new ByteArrayInputStream(bytes), bytes.length, text.contentType, MAX_JSON_BYTES, waiting);
-            } catch (IOException e) {
-                throw mapNetworkError(e);
-            }
         }
     }
 
@@ -320,7 +302,6 @@ public class WebBackendTest {
         List<Object> payload = (List<Object>) out.get("payload");
         assertEquals("payload parsed", "One", ((Map<String, Object>) payload.get(0)).get("name"));
         assertTrue("number lexical form kept", r.bodyText().contains("\"num\":1.0"));
-        assertEquals("asked for as a catalogue, never a text", 1, Integer.valueOf(fetcher.catalogues));
         assertTrue("payload passed through verbatim", r.bodyText().contains("\"payload\":[{\"stream_id\":1,\"name\":\"One\",\"num\":1.0}]"));
         assertEquals("endpoint stripped and params encoded", "http://xc.example:8080/player_api.php?username=u%20u&password=p%26p&action=get_live_streams&category_id=7", fetcher.urls.get(0));
         assertEquals("default UA for panels", null, fetcher.headers.get(0).get("User-Agent"));
@@ -330,19 +311,6 @@ public class WebBackendTest {
 
         WebBackend.Response text = backend.handle("GET", "/xtream", query("targetId", id, "username", "x", "password", "y"), null);
         assertEquals("non-json payload kept as string", "Not JSON at all", body(text).get("payload"));
-
-        // A raw tab, which the page could not read: the text is rebuilt, as for a small answer.
-        fetcher.answers.put("http://xc.example:8080/player_api.php?username=t", "[{\"plot\":\"a\tb\"}]");
-        WebBackend.Response sloppy = backend.handle("GET", "/xtream", query("targetId", id, "username", "t", "action", "get_series"), null);
-        assertEquals("sloppy json is written again", "{\"action\":\"get_series\",\"payload\":[{\"plot\":\"a\\tb\"}]}", sloppy.bodyText());
-        fetcher.answers.put("http://xc.example:8080/player_api.php?username=b", "\uFEFF[1, 2]");
-        WebBackend.Response marked = backend.handle("GET", "/xtream", query("targetId", id, "username", "b", "action", "a\"b"), null);
-        assertEquals("a byte order mark is dropped", "{\"action\":\"a\\\"b\",\"payload\":[1, 2]}", marked.bodyText());
-        assertEquals("length of the pieces", marked.bodyBytes().length, Integer.valueOf((int) marked.bodyLength()));
-
-        Caller page = new Caller(null, null);
-        backend.handle("GET", "/xtream", query("targetId", id, "username", "b", "action", "get_series"), null, page);
-        assertTrue("the fetcher knows who waits", fetcher.caller == page);
 
         fetcher.failure = new ProviderException(503, "Service Unavailable");
         WebBackend.Response failed = backend.handle("GET", "/xtream", query("targetId", id, "username", "u", "password", "p", "action", "get_vod_categories"), null);

@@ -210,7 +210,8 @@ Each enabled request gets a fresh event-loop-delay histogram and records:
 
 Histogram arming waits until the histogram has a sample; flushing waits for its
 sample count to advance after work ends. Both waits use condition-based timer
-polling. Arming permits the two poll turns that `monitorEventLoopDelay()` needs
+polling, and read the histogram once the timers of the turn have all run.
+Arming permits the two poll turns that `monitorEventLoopDelay()` needs
 before its first sample, then applies the 50 ms elapsed deadline; it always
 stops by the 50-poll ceiling. Flushing has no poll floor and stops after 50 ms
 or 50 polls. The waits have separate caps, and timer scheduling may overshoot
