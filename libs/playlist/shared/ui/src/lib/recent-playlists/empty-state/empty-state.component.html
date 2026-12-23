@@ -65,17 +65,11 @@
 
 <!-- After a reinstall, on both first screens (under the left card of the
      welcome): the backup file brings everything back from Settings → Backup
-     and data, where Import lives. In the phone app, the Firebase backup of
-     the PC, taken on the same page (the mobile app, 4.2). -->
+     and data, where Import lives. -->
 <ng-template #restoreLine>
-    <p class="welcome-restore" [class.welcome-restore--phone-app]="isPhoneApp">
+    <p class="welcome-restore">
         <span class="welcome-restore__question">
-            {{
-                (isPhoneApp
-                    ? 'HOME.PLAYLISTS.PHONE_WELCOME_RESTORE_QUESTION'
-                    : 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_QUESTION'
-                ) | translate
-            }}
+            {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_QUESTION' | translate }}
         </span>
         <a
             class="welcome-restore__link"
@@ -86,12 +80,7 @@
             {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_LINK' | translate }}
         </a>
         <span class="welcome-restore__hint">
-            {{
-                (isPhoneApp
-                    ? 'HOME.PLAYLISTS.PHONE_WELCOME_RESTORE_HINT'
-                    : 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_HINT'
-                ) | translate
-            }}
+            {{ 'HOME.PLAYLISTS.SOURCES_WELCOME_RESTORE_HINT' | translate }}
         </span>
     </p>
 </ng-template>

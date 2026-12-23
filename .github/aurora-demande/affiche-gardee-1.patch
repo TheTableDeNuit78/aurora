@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-kept-artwork.ts b/apps/electron-backend/src/app/events/database/download-kept-artwork.ts
+index 363f3c20..25c0fd65 100644
+--- a/apps/electron-backend/src/app/events/database/download-kept-artwork.ts
++++ b/apps/electron-backend/src/app/events/database/download-kept-artwork.ts
+@@ -200,7 +200,7 @@ async function keepPicture(url: string): Promise<boolean> {
+     const response = await requestWithValidatedRedirects<ArrayBuffer>(
+         // Idea 55: the page's own requests go there by themselves, not this
+         // one. The file keeps the name of the address the rows say.
+-        pictureAddress(url),
++        url,
+         {
+             // Asked as the page asks for it: some hosts refuse an unknown agent.
+             headers: { 'User-Agent': session.defaultSession.getUserAgent() },

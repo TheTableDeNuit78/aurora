@@ -1,6 +1,6 @@
 import { mkdirSync } from 'fs';
 import { join } from 'path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -22,11 +22,17 @@ import { openDownloads } from './workspace-bar.helpers';
 // through the Downloads page as a user would — never the machine's Downloads.
 //
 // Idea 131: « Lecture », while the film downloads, plays it from the disk. Its
-// provider holds the rest back until the test lets it come.
+// provider holds the rest back until the test lets it come. Idea 36: so does
+// the picture above the bar, for any moment of the film.
 // ---------------------------------------------------------------------------
 
 /** What the app asks before the index of a film (`download-film-end.ts`). */
 const ASKED_BEFORE_INDEX = 64 * 1024;
+/**
+ * What it asks again to go on, and compares with the disk before it adds
+ * anything: this provider names no version of its film (`download-overlap.ts`).
+ */
+const CHECKED_AGAIN = 256 * 1024;
 
 async function vodDownloads(page: Page) {
     return page.evaluate(async () =>
@@ -34,6 +40,15 @@ async function vodDownloads(page: Page) {
             .filter((row) => row.contentType === 'vod')
             .map((row) => ({ status: row.status, filePath: row.filePath }))
     );
+}
+
+/** The pointer over the bar, at that share of the film. */
+async function pointAt(bar: Locator, share: number): Promise<void> {
+    const place = await bar.boundingBox();
+    if (!place) throw new Error('the bar is not on the screen');
+    await bar.hover({
+        position: { x: place.width * share, y: place.height / 2 },
+    });
 }
 
 test.describe("Films' showcase download round", () => {
@@ -148,21 +163,23 @@ test.describe("Films' showcase download round", () => {
             const at = () =>
                 video.evaluate((el: HTMLVideoElement) => el.currentTime);
             await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(0);
-            expect(
-                await video.evaluate((el: HTMLVideoElement) => el.currentSrc)
-            ).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
+            await expect
+                .poll(() =>
+                    video.evaluate((el: HTMLVideoElement) => el.currentSrc)
+                )
+                .toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
             // Its index, which ends it, then the rest where it was: never a
             // second connection, never one of the player's.
             const asked = [
                 'whole',
                 `bytes=${film.indexAt - ASKED_BEFORE_INDEX}-`,
-                `bytes=${film.heldFrom}-`,
+                `bytes=${film.heldFrom - CHECKED_AGAIN}-`,
             ];
             await expect.poll(() => portal.mediaRanges).toEqual(asked);
 
             // Past what is there, it waits and says what it waits for.
             await video.evaluate((el: HTMLVideoElement) => {
-                el.currentTime = 20;
+                el.currentTime = 25;
             });
             const coming = page.getByTestId('player-rest-coming');
             await expect(coming).toHaveText('The rest is on its way…', {
@@ -179,17 +196,41 @@ test.describe("Films' showcase download round", () => {
             await page.screenshot({
                 path: test.info().outputPath('film-en-cours.png'),
             });
-            expect(await vodDownloads(page)).toEqual([
-                expect.objectContaining({ status: 'downloading' }),
-            ]);
+            await expect
+                .poll(() => vodDownloads(page))
+                .toEqual([expect.objectContaining({ status: 'downloading' })]);
+
+            // Idea 36: the film under the pointer, read from the disk too —
+            // of what is there; the time alone for the rest.
+            const bar = page.locator('.player-controls__timeline-bar');
+            const label = page.getByTestId('player-controls-timeline-label');
+            const picture = page.getByTestId(
+                'player-controls-timeline-picture'
+            );
+            await pointAt(bar, 0.09);
+            await expect(label).toContainText('0:02');
+            await expect(picture).toBeVisible();
+            await pointAt(bar, 0.915);
+            await expect(label).toContainText('0:27');
+            await expect(picture).toHaveCount(0);
 
             portal.release();
-            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(20);
+            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(25);
             await expect(coming).toHaveCount(0);
+            await video.evaluate((el: HTMLVideoElement) => el.pause());
             await expect
                 .poll(() => vodDownloads(page), { timeout: 20_000 })
                 .toEqual([expect.objectContaining({ status: 'completed' })]);
             await expect(keep).toHaveAttribute('aria-label', 'Downloaded');
+            // The rest is there: so is its picture.
+            await pointAt(bar, 0.09);
+            await expect(label).toContainText('0:02');
+            await pointAt(bar, 0.915);
+            await expect(label).toContainText('0:27');
+            await expect(picture).toBeVisible();
+            await page.screenshot({
+                path: test.info().outputPath('image-au-dessus-de-la-barre.png'),
+            });
             expect(portal.mediaRanges).toEqual(asked);
         } finally {
             portal.release();

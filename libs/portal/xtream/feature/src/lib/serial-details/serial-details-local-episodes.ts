@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService, PcFilmsService } from '@iptvnator/services';
 import {
     comingFilePath,
     type LocalFilmCopy,
@@ -32,6 +32,7 @@ interface LocalEpisodesPage {
  */
 export class SerialDetailsLocalEpisodes {
     private readonly downloads = inject(DownloadsService);
+    private readonly pcFilms = inject(PcFilmsService);
     /** Only the newest start plays, once its file is open. */
     private starts = 0;
 
@@ -46,6 +47,7 @@ export class SerialDetailsLocalEpisodes {
      * On from a downloaded episode, one that is on the disk too plays from it
      * — the next one, or any other picked meanwhile. Idea 131: so does one
      * downloading now, there up to where it goes on from; else the provider's.
+     * Idea 137: on the phone, always from its PC's disk when it is there.
      */
     play(
         episode: XtreamSerieEpisode,
@@ -62,30 +64,40 @@ export class SerialDetailsLocalEpisodes {
                 this.downloads.getDownloadByContent(id, playlistId, 'episode'),
                 fromStart ? null : this.page.positionOf(id)
             );
-        if (!file) return this.page.start(episode, fromStart, null);
+        const film = this.pcFilms.find('episode', id, playlistId);
+        const copy = file
+            ? () => this.openFile(file)
+            : film && (() => this.pcFilms.open(film));
+        if (!copy) return this.page.start(episode, fromStart, null);
         // The end of one still coming may be asked for first, 2 to 3 s.
         if (!whole) this.page.showStarting(episode);
-        return this.playFile(episode, file, fromStart).then((here) =>
+        return this.playCopy(episode, copy, fromStart).then((here) =>
             here ? undefined : this.page.start(episode, fromStart, null)
         );
     }
 
     /** `false`: a file gone, or of a format this player does not read. */
-    async playFile(
+    playFile(episode: XtreamSerieEpisode, localFile: string): Promise<boolean> {
+        return this.playCopy(episode, () => this.openFile(localFile), false);
+    }
+
+    private async playCopy(
         episode: XtreamSerieEpisode,
-        localFile: string,
-        fromStart = false
+        open: () => Promise<LocalFilmCopy | null>,
+        fromStart: boolean
     ): Promise<boolean> {
         const visit = this.page.visit();
         const mine = ++this.starts;
-        const { url } = await this.downloads.openDownloadHere(localFile);
+        const copy = await open();
         // A newer start, or another page: nothing more to open for this one.
         if (mine !== this.starts || visit !== this.page.visit()) return true;
-        if (!url) return false;
-        await this.page.start(episode, fromStart, {
-            localFile,
-            streamUrl: url,
-        });
+        if (!copy) return false;
+        await this.page.start(episode, fromStart, copy);
         return true;
+    }
+
+    private async openFile(localFile: string): Promise<LocalFilmCopy | null> {
+        const { url } = await this.downloads.openDownloadHere(localFile);
+        return url ? { localFile, streamUrl: url } : null;
     }
 }

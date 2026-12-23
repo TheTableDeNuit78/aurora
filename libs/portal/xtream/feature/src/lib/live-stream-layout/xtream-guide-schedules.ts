@@ -8,6 +8,7 @@ import {
     createFoldedTextFilter,
     type EpgItem,
     type EpgProgram,
+    searchTextForms,
 } from '@iptvnator/shared/interfaces';
 import type { EpgGuideSearchHit, EpgGuideWindow } from '@iptvnator/ui/epg';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
@@ -36,6 +37,9 @@ export function scheduleKey(item: XtreamLiveChannelItem): string {
     return `${item.xtream_id}:${item.epg_channel_id ?? ''}`;
 }
 
+const programmeText = ({ title, desc }: EpgProgram): string =>
+    `${title} ${desc ?? ''}`;
+
 /**
  * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the programmes whose title or description
  * holds the term, through `foldSearchText` on both sides, each schedule folded
@@ -43,9 +47,38 @@ export function scheduleKey(item: XtreamLiveChannelItem): string {
  * the schedules read so far come back from the cache in one go, the page held
  * meanwhile. A schedule's index goes with it (the array the cache keeps).
  */
-export const searchGuideProgrammes = createFoldedTextFilter<EpgProgram>(
-    ({ title, desc }) => `${title} ${desc ?? ''}`
+const searchGlued = createFoldedTextFilter<EpgProgram>(programmeText);
+/** The same, a hyphen or an apostrophe read as a space, not taken out. */
+const searchSpaced = createFoldedTextFilter<EpgProgram>(
+    (program) => searchTextForms(programmeText(program)).spaced
 );
+
+/**
+ * Idea 57: « koh lanta » finds « Koh-Lanta », which the first form alone reads
+ * « kohlanta ». Both are looked in, as for a title of the catalogue
+ * (`createSearchTitleMatcher`). A word alone is in the first whenever it is
+ * in the second, which is then never folded.
+ */
+export function searchGuideProgrammes(
+    programs: readonly EpgProgram[],
+    query: string
+): readonly EpgProgram[] {
+    const glued = searchGlued(programs, query);
+    const { spaced } = searchTextForms(query);
+    if (!spaced.includes(' ')) return glued;
+    const found = new Set([...glued, ...searchSpaced(programs, spaced)]);
+    return programs.filter((program) => found.has(program));
+}
+
+/** One title at the same hours, whatever the channel. */
+export function isSameAiring(one: EpgProgram, other: EpgProgram): boolean {
+    return (
+        one.title === other.title &&
+        (one.startTimestamp ?? one.start) ===
+            (other.startTimestamp ?? other.start) &&
+        (one.stopTimestamp ?? one.stop) === (other.stopTimestamp ?? other.stop)
+    );
+}
 
 /** Whether a programme found is not already among the hits, from a copy. */
 export function isNewGuideSearchMatch(
@@ -55,12 +88,7 @@ export function isNewGuideSearchMatch(
 ): boolean {
     return !hits.some(
         ({ channelId: id, program: previous }) =>
-            id === channelId &&
-            previous.title === program.title &&
-            (previous.startTimestamp ?? previous.start) ===
-                (program.startTimestamp ?? program.start) &&
-            (previous.stopTimestamp ?? previous.stop) ===
-                (program.stopTimestamp ?? program.stop)
+            id === channelId && isSameAiring(previous, program)
     );
 }
 

@@ -5,7 +5,10 @@ import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
 export interface CastCrewEntry {
     readonly key: string;
     readonly name: string;
-    /** Character for actors, a translated "Director" for crew, else null. */
+    /**
+     * Character for actors, a translated "Director" for crew, the title a
+     * person found by name is known for, else null.
+     */
     readonly role: string | null;
     readonly profileUrl: string | null;
     readonly initials: string;
@@ -45,7 +48,8 @@ export function castMembersFromNames(
 /**
  * Director first, then the cast, one entry per person: a director who also
  * acts keeps the single "Director" avatar. A role is TMDB's, its own words
- * worded in `language` (S2-16: « Uncle Jules » in a French app).
+ * worded in `language` (S2-16: « Uncle Jules » in a French app). People found
+ * by name (`knownFor`) are each their own, namesakes included.
  */
 export function buildCastCrewEntries(
     cast: readonly TmdbEnrichedCastMember[],
@@ -56,7 +60,9 @@ export function buildCastCrewEntries(
     const seen = new Set<string>();
     const entries: CastCrewEntry[] = [];
     const push = (member: TmdbEnrichedCastMember, role: string | null) => {
-        const key = normalizePersonName(member.name);
+        const name = normalizePersonName(member.name);
+        const key =
+            name && member.knownFor ? `${name}|${member.tmdbPersonId}` : name;
         if (!key || seen.has(key)) {
             return;
         }
@@ -73,7 +79,12 @@ export function buildCastCrewEntries(
     directors.forEach((member) => push(member, directorRole));
     cast.forEach((member) => {
         const character = member.character?.trim();
-        push(member, character ? sheetRoleName(character, language) : null);
+        push(
+            member,
+            character
+                ? sheetRoleName(character, language)
+                : (member.knownFor ?? null)
+        );
     });
     return entries;
 }

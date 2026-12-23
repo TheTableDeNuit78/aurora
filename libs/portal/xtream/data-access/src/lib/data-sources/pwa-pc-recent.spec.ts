@@ -5,7 +5,6 @@ import {
     sourceConnection,
 } from '@iptvnator/services/source-sync/connection';
 import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
-import { keepPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import {
     AURORA_RECENT_LIMIT,
     type AuroraRecentRow,
@@ -223,23 +222,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 Array.from({ length: AURORA_RECENT_LIMIT }, (_, i) => 10 + i)
             );
         });
-
-        it('none of a category he hides; one of another language he shows by hand is with the French ones (4.5)', () => {
-            const { french, all } = newestProviderRows(
-                'account',
-                'movie',
-                [FRENCH, ENGLISH],
-                [
-                    film(1, 0, { category_id: '9' }),
-                    film(2, 1, { category_id: '2' }),
-                    film(3, 2),
-                ],
-                NOW,
-                { key: '', hidden: new Set([9]), shownByHand: new Set([2]) }
-            );
-            expect(ids(all)).toEqual([2, 3]);
-            expect(ids(french)).toEqual([2, 3]);
-        });
     });
 
     describe('on the phone', () => {
@@ -249,6 +231,8 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
         let provider: Record<'movie' | 'series', object[]>;
         let account: XtreamPlaylistData;
         let heard: jest.Mock;
+        /** What plays, until it is closed. */
+        let playing: Promise<void> | undefined;
 
         /** The little of IndexedDB these lists use, kept from page to page. */
         const database = {
@@ -299,7 +283,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 getCategories: async (id: string, _: unknown, type: string) =>
                     categoryCache.set(`${id}-${type}-categories`, [FRENCH]),
                 getPlaylist: async () => account,
-                catalogReloadGate: async () => undefined,
+                catalogReloadGate: async () => playing,
                 auroraCatalogKit: async () => ({ store }),
                 injector: {
                     get: (token: unknown) =>
@@ -343,6 +327,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             jest.useFakeTimers({ now: NOW });
             app.AuroraPhone = { tell: jest.fn() };
             records = new Map();
+            playing = undefined;
             provider = { movie: [], series: [] };
             account = {
                 id: 'account',
@@ -358,7 +343,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
 
         afterEach(() => {
             window.removeEventListener(XTREAM_CATALOG_CHANGED_EVENT, heard);
-            localStorage.clear();
             delete app.AuroraPhone;
             delete (navigator as { connection?: unknown }).connection;
         });
@@ -387,7 +371,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             expect(heard).toHaveBeenCalledTimes(2);
         });
 
-        it('none kept yet: asked behind, once a page, when no finger touches; the Home then reads them', async () => {
+        it('none kept yet: asked behind, once a page, when no finger touches and nothing plays; the Home then reads them', async () => {
             provider = {
                 movie: [film(1, 2)],
                 series: [
@@ -399,7 +383,13 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             await pass(UNTOUCHED_MS - 200);
             document.dispatchEvent(new Event('pointerdown'));
             await pass(UNTOUCHED_MS - 200);
+            // This finger launched a film, watched without another.
+            let closeFilm: () => void = () => undefined;
+            playing = new Promise((resolve) => (closeFilm = resolve));
+            await pass(UNTOUCHED_MS * 3);
             expect(getContent).not.toHaveBeenCalled();
+            playing = undefined;
+            closeFilm();
             await pass(UNTOUCHED_MS * 3);
             expect(heard).toHaveBeenCalledTimes(2);
             const lists = await home();
@@ -425,6 +415,18 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             await pass(UNTOUCHED_MS * 4);
             expect(getContent).not.toHaveBeenCalled();
 
+            // Out of the house before anything was asked, then back.
+            network.type = 'wifi';
+            const left = page();
+            await left.home();
+            network.type = 'cellular';
+            await pass(UNTOUCHED_MS * 4);
+            expect(left.getContent).not.toHaveBeenCalled();
+            network.type = 'wifi';
+            await left.home();
+            await pass(UNTOUCHED_MS * 4);
+            expect(left.getContent).toHaveBeenCalledTimes(2);
+
             network.type = 'wifi';
             expect(ids((await home())?.movies)).toEqual([1]);
             await pass(UNTOUCHED_MS * 4);
@@ -433,41 +435,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             await home();
             await pass(UNTOUCHED_MS * 4);
             expect(getContent).toHaveBeenCalledTimes(2);
-        });
-
-        it('a category he hides leaves at once, others take its place behind; shown again, it is back (4.5)', async () => {
-            const hide = (hidden: number[]) => {
-                heard.mockClear();
-                keepPhoneCategories(localStorage, account.id, 'movies', {
-                    hidden,
-                    shownByHand: [],
-                });
-                // The open Home reads again.
-                expect(heard).toHaveBeenCalledTimes(1);
-            };
-            const horror = Array.from({ length: AURORA_RECENT_LIMIT }, (_, i) =>
-                film(1 + i, 1 + i, { category_id: '9' })
-            );
-            provider.movie = [...horror, film(100, 60)];
-            await filmsCome(provider.movie);
-            const { home, getContent } = page();
-            const firstOf = async () => ids((await home())?.movies)[0];
-            await expect(firstOf()).resolves.toBe(1);
-
-            // As often as he changes his mind.
-            for (let time = 0; time < 2; time++) {
-                hide([9]);
-                await expect(firstOf()).resolves.toBeUndefined();
-                await pass(UNTOUCHED_MS * 4);
-                expect(ids((await home())?.movies)).toEqual([100]);
-                hide([]);
-                await home();
-                await pass(UNTOUCHED_MS * 4);
-                await expect(firstOf()).resolves.toBe(1);
-            }
-            const asked = getContent.mock.calls.length;
-            await pass(UNTOUCHED_MS * 4);
-            expect(getContent).toHaveBeenCalledTimes(asked);
         });
 
         it('another provider under the same account shows none of the first’s; a deleted account takes them away', async () => {

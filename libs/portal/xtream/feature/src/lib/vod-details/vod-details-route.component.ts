@@ -61,6 +61,7 @@ import {
     XtreamVodInfo,
     xtreamVodListTitle,
 } from '@iptvnator/shared/interfaces';
+import { PcFilmChipComponent } from '../pc-film-chip.component';
 import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { FILM_PLAYER_DISK } from './film-player-disk';
 import { SheetCategoryLineComponent } from '../sheet-category-line.component';
@@ -81,7 +82,6 @@ import { createSheetFavoriteTeller } from './sheet-favorite-told';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { VodDetailsSimilarService } from './vod-details-similar.service';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
-import { createSheetTitleLists } from '../xtream-title-lists';
 
 @Component({
     templateUrl: './vod-details-route.component.html',
@@ -124,6 +124,7 @@ import { createSheetTitleLists } from '../xtream-title-lists';
         DetailCreditsComponent,
         DetailIconButtonComponent,
         MetaChipComponent,
+        PcFilmChipComponent,
         SheetCategoryLineComponent,
         SheetPrefetchDirective,
         SimilarRailComponent,
@@ -179,6 +180,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly isWatched = this.watched.isWatched;
     readonly canToggleWatched = this.watched.canToggle;
     readonly selectedVodId = this.selection.selectedVodId;
+    readonly accountId = computed(() => this.xtreamStore.currentPlaylist()?.id);
     readonly playbackSessionKey = this.selection.playbackSessionKey;
     readonly providerOnly = this.selection.providerOnly;
     readonly selectedItem = this.selection.selectedItem;
@@ -198,31 +200,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly selectedCatalogItem = this.selection.selectedCatalogItem;
     private readonly multiSourceMovie = this.selection.multiSourceMovie;
     readonly selectedVodInfo = this.selection.selectedVodInfo;
-    /** Idea 122: « Liste », by the name and the poster of the film's card. */
-    readonly titleLists = createSheetTitleLists('movie', () => {
-        const row = this.selectedCatalogItem();
-        // The head on screen: the detail's, or what the list and the base
-        // know of a film whose detail is late or never came.
-        const info = this.shownVodInfo();
-        const fallback = this.fallbackView();
-        return {
-            id: this.selectedVodId(),
-            names: [
-                row?.title,
-                row?.name,
-                xtreamVodListTitle(this.selectedItem()),
-                info?.name,
-                fallback?.title,
-            ],
-            posters: [
-                row?.poster_url,
-                row?.stream_icon,
-                info?.movie_image,
-                info?.cover_big,
-                fallback?.posterUrl,
-            ],
-        };
-    });
     /** C139 a: « Réessayer » on the line of a film sent without its detail. */
     readonly detailRetry = createVodDetailRetry({
         store: this.xtreamStore,
@@ -634,10 +611,11 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     /**
      * Idea 131: the film downloading now is the copy « Lecture » plays. Read
      * from the disk, it needs no second place and its download goes on.
+     * Idea 137: so is, on the phone, the film its PC has on the disk.
      */
     private playsAsItComes(): boolean {
         return (
-            this.isDownloading() &&
+            (this.isDownloading() || !!this.downloads.onPc()) &&
             !this.providerOnly() &&
             !this.startBlocked() &&
             !this.msUi.primaryIsPinnedCopy()

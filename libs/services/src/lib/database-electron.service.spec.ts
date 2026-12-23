@@ -139,6 +139,19 @@ describe('DatabaseService browser guards', () => {
         expect(lookup.mock.calls).toEqual([[42, 'synthetic-source', 'movie']]);
     });
 
+    // Idea 115: a word lost here, and a typo hides the film again.
+    it('forwards every word of a search, the titles near it too', async () => {
+        const dbSearchContent = jest.fn().mockResolvedValue([]);
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { dbSearchContent },
+        });
+        await service.searchXtreamContent('p1', 'news', ['live'], false, true);
+        expect(dbSearchContent.mock.calls).toEqual([
+            ['p1', 'news', ['live'], false, true],
+        ]);
+    });
+
     it('does not report success when the favorites worker rejects a conflicting identity', async () => {
         Object.defineProperty(window, 'electron', {
             configurable: true,

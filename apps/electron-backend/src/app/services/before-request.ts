@@ -10,6 +10,24 @@ type BeforeRequest = (
 const takers: { [kind in HeldKind]?: BeforeRequest } = {};
 
 /**
+ * Always an answer: without one, Electron holds the request for ever. When
+ * its taker fails, a film is dropped, as on any doubt about the account's
+ * place, and a picture leaves as it is.
+ */
+async function answerOf(
+    kind: HeldKind,
+    details: Electron.OnBeforeRequestListenerDetails
+): Promise<Electron.CallbackResponse> {
+    try {
+        return (await takers[kind]?.(details)) ?? {};
+    } catch (error) {
+        // Its text alone: the error may carry the address, and his password.
+        console.error(`[Requests] No answer for a ${kind}: ${error}`);
+        return { cancel: kind === 'media' };
+    }
+}
+
+/**
  * The app's only listener of `onBeforeRequest`. Electron keeps the last one
  * set on a session and drops the others without a word: the pictures sent to
  * their new site (`moved-pictures.ts`) would end the gate that keeps a film
@@ -32,8 +50,8 @@ export function beforeRequestsOf(
     webRequest.onBeforeRequest(
         { urls: ['http://*/*', 'https://*/*'], types },
         async (details, callback) => {
-            const take = takers[details.resourceType as HeldKind];
-            callback((await take?.(details)) ?? {});
+            const kind = details.resourceType as HeldKind;
+            callback(await answerOf(kind, details));
         }
     );
 }

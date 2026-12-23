@@ -1,7 +1,10 @@
+import { DOCUMENT } from '@angular/common';
 import {
     computed,
+    DestroyRef,
     effect,
     inject,
+    signal,
     untracked,
     type Signal,
 } from '@angular/core';
@@ -40,17 +43,37 @@ export interface DashboardUpcoming {
  * Idea 77: « Cette semaine dans tes séries », the next episodes of the
  * series he watches, by day. Drawn from what was known when the home page
  * opened: the days asked meanwhile show at the next visit, so no row comes
- * in under his eyes. Asked after the home page's own reads, as the TMDB rows
- * (`shouldLoadTmdbRail`). Call from an injection context.
+ * in under his eyes. Aurora coming back in front of him on another day is a
+ * visit too: the page left open is the same one, and would still say
+ * « Aujourd'hui » of yesterday's episode. Asked after the home page's own
+ * reads, as the TMDB rows (`shouldLoadTmdbRail`). Call from an injection
+ * context.
  */
 export function injectDashboardUpcoming(
     host: DashboardUpcomingHost
 ): DashboardUpcoming {
     const service = inject(DashboardUpcomingService);
     const translate = inject(TranslateService);
-    const answers = service.answers;
-    const today = localDay(new Date());
+    const document = inject(DOCUMENT);
+    /** The day of the visit, and what was known then. */
+    const visitNow = () => ({
+        today: localDay(new Date()),
+        answers: service.answers,
+    });
+    const visit = signal(visitNow());
     const shown = () => host.rails().upcomingEpisodes && service.isAvailable;
+
+    // Shown again, or in front again: a window left behind another one, or
+    // a PC that slept, never hid the page.
+    const onReturn = () => {
+        if (visit().today !== localDay(new Date())) visit.set(visitNow());
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    document.defaultView?.addEventListener('focus', onReturn);
+    inject(DestroyRef).onDestroy(() => {
+        document.removeEventListener('visibilitychange', onReturn);
+        document.defaultView?.removeEventListener('focus', onReturn);
+    });
 
     effect(() => {
         if (!shouldLoadTmdbRail(host.rails().upcomingEpisodes, host)) return;
@@ -58,12 +81,15 @@ export function injectDashboardUpcoming(
         // A series watched or starred since: asked about too.
         host.data.globalRecentVodItems();
         host.data.globalFavoriteItems();
+        // Each day's visit asks again.
+        visit();
         untracked(() => void service.load());
     });
 
     return {
         cards: computed(() => {
             host.languageTick();
+            const { answers, today } = visit();
             return shown()
                 ? service
                       .week(answers, today)
@@ -77,7 +103,10 @@ export function injectDashboardUpcoming(
                       )
                 : [];
         }),
-        expected: computed(() => shown() && service.isExpected(answers, today)),
+        expected: computed(() => {
+            const { answers, today } = visit();
+            return shown() && service.isExpected(answers, today);
+        }),
     };
 }
 

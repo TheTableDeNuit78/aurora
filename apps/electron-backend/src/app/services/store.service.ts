@@ -6,6 +6,12 @@ import type { NativeThemeMode } from './native-title-bar';
 export const WINDOW_BOUNDS = 'WINDOW_BOUNDS';
 
 /**
+ * Idea 2: the width the user gave the mini out of the app, its height
+ * following (`mini-float-window.ts`); absent means the mock-up's.
+ */
+export const MINI_FLOAT_KEPT_WIDTH = 'MINI_FLOAT_KEPT_WIDTH';
+
+/**
  * Window presentation at launch (`normal` / `maximized` / `fullscreen`).
  * Mirrored here from the renderer's settings by the SETTINGS_UPDATE handler
  * because `initMainWindow` needs it synchronously, before any renderer
@@ -15,6 +21,9 @@ export const STARTUP_WINDOW_MODE = 'STARTUP_WINDOW_MODE';
 
 /** Desktop portal request cooldown; absent means enabled. */
 export const PORTAL_CONNECTIVITY_GUARD = 'PORTAL_CONNECTIVITY_GUARD';
+
+/** Idea 148: downloads and updates wait while he plays; absent means on. */
+export const WAIT_DURING_GAMES = 'WAIT_DURING_GAMES';
 
 /**
  * "Show French content only"; absent means on (Hugo, 17 Nov 2026: « coché
@@ -80,8 +89,10 @@ export type StoreType = {
     [HOSTED_MIRROR_HOME_HIDDEN]: import('./hosted-mirror-home-hidden').HomeHiddenMirrorMemory;
     [HOSTED_SERVER_ENABLED]: boolean;
     [WINDOW_BOUNDS]: Electron.Rectangle;
+    [MINI_FLOAT_KEPT_WIDTH]: number;
     [STARTUP_WINDOW_MODE]: StartupWindowMode;
     [PORTAL_CONNECTIVITY_GUARD]: boolean;
+    [WAIT_DURING_GAMES]: boolean;
     [FRENCH_CONTENT_ONLY]: boolean;
     [NATIVE_THEME_MODE]: NativeThemeMode;
     [TRUSTED_LOCAL_EPG_SOURCES]: string[];

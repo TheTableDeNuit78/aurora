@@ -55,6 +55,8 @@ export interface XtreamContent {
     added_at?: string;
     viewed_at?: string;
     position?: number | null;
+    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
+    nearMatch?: boolean;
 }
 
 export interface XtreamPlaylist {
@@ -672,19 +674,22 @@ export class DatabaseService {
     }
 
     /**
-     * Search content within a playlist
+     * Search content within a playlist. `nearly`: when nothing holds the
+     * term as typed, the titles nearest to it (idea 115).
      */
     async searchXtreamContent(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        nearly?: boolean
     ): Promise<XtreamContent[]> {
         return await window.electron.dbSearchContent(
             playlistId,
             searchTerm,
             types,
-            excludeHidden
+            excludeHidden,
+            nearly
         );
     }
 

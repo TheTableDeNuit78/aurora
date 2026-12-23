@@ -97,8 +97,8 @@ function episodesAfter(
  * Idea 76: the account's catalog was updated. A series he started whose
  * change date moved is asked of the provider again, no other, one at a time;
  * what came after the episodes known is kept as arrived. A series met for the
- * first time only has its date written. One that cannot be read keeps the
- * date it had: the next update asks again.
+ * first time only has its date written. One that cannot be read, or whose
+ * sheet comes empty, keeps the date it had: the next update asks again.
  */
 export async function checkNewEpisodes(
     service: NewEpisodesService,
@@ -128,11 +128,13 @@ export async function checkNewEpisodes(
                 continue;
             }
             if (changed <= known.changed) continue;
-            const { fresh, last } = episodesAfter(
-                await source.episodes(seriesId),
-                known.changed,
-                { last: known.last, met }
-            );
+            const seasons = await source.episodes(seriesId);
+            if (!Object.values(seasons).some((list) => list.length > 0))
+                continue;
+            const { fresh, last } = episodesAfter(seasons, known.changed, {
+                last: known.last,
+                met,
+            });
             service.follow({
                 ...known,
                 changed,

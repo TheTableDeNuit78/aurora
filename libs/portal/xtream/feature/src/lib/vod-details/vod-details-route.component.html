@@ -193,23 +193,6 @@
             testId="vod-favorite-toggle"
             (pressed)="toggleFavorite()"
         />
-        <!-- Idea 122: his own lists, « À voir plus tard » among them. -->
-        <app-detail-action-button
-            variant="secondary"
-            [label]="'TITLE_LISTS.BAR' | translate"
-            [ariaLabel]="
-                (titleLists.listed()
-                    ? 'TITLE_LISTS.CHANGE_LISTS'
-                    : 'TITLE_LISTS.ADD'
-                ) | translate
-            "
-            [icon]="titleLists.listed() ? 'bookmark' : 'bookmark_border'"
-            tone="favorite"
-            [active]="titleLists.listed()"
-            [pressedState]="titleLists.listed()"
-            testId="vod-lists"
-            (pressed)="titleLists.press()"
-        />
         <app-detail-action-button
             variant="secondary"
             [label]="'PORTALS.DETAIL.BAR_WATCHED' | translate"
@@ -482,6 +465,10 @@
                     {{ 'DOWNLOADS.OFFLINE' | translate }}
                 </app-meta-chip>
             }
+            <app-pc-film-chip
+                [movieId]="selectedVodId()"
+                [playlistId]="accountId()"
+            />
         </ng-template>
 
         <!-- « Réalisation : … » / « Avec : … » under the summary, as on the
@@ -614,6 +601,10 @@
                     {{ 'DOWNLOADS.OFFLINE' | translate }}
                 </app-meta-chip>
             }
+            <app-pc-film-chip
+                [movieId]="selectedVodId()"
+                [playlistId]="accountId()"
+            />
         </ng-template>
 
         <!-- The old `p.detailManquant.muted.small` (MovieDetailPage.tsx

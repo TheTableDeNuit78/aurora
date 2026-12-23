@@ -9,6 +9,7 @@ import {
     type XtreamHistoryRecovery,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
+import { deleteGoneTitles, forgetGoneHistory } from './xtream-gone-titles';
 
 type HistoryDatabase = Pick<
     AppDatabase,
@@ -133,6 +134,36 @@ export function keepHistoryRecovery(
     });
 }
 
+/**
+ * A title found again under another number (idea 126): its old watch leaves
+ * the journal, else the next replay would bring it back; its date is the
+ * caller's to write under the new one. Null: the journal has none.
+ */
+export function takeRecoveredHistory(
+    db: HistoryDatabase,
+    playlistId: string,
+    contentType: XtreamContentType,
+    xtreamId: number
+): string | null {
+    const journal = readHistoryRecovery(db, playlistId);
+    if (!journal) return null;
+    const taken = identity({ contentType, xtreamId });
+    const row = journal.recentlyViewed.find((item) => identity(item) === taken);
+    if (!row) return null;
+    writeHistoryRecovery(db, playlistId, {
+        ...journal,
+        recentlyViewed: journal.recentlyViewed.filter((item) => item !== row),
+        ...(journal.resolved
+            ? {
+                  resolved: journal.resolved.filter(
+                      (item) => identity(item) !== taken
+                  ),
+              }
+            : {}),
+    });
+    return row.viewedAt;
+}
+
 /** Called inside the same transaction as the live watch-history write. */
 export function recordRecoveredHistory(
     db: HistoryDatabase,
@@ -247,7 +278,7 @@ export function clearRecoveredHistory(
                 removed: [],
                 cleared: true,
             });
-        return;
+        return forgetGoneHistory(db, playlistId);
     }
     for (const row of db
         .select()
@@ -263,12 +294,14 @@ export function clearRecoveredHistory(
             );
         }
     }
+    forgetGoneHistory(db);
 }
 
 export function deleteHistoryRecovery(
     db: HistoryDatabase,
     playlistId?: string
 ): void {
+    deleteGoneTitles(db, playlistId);
     db.delete(schema.appState)
         .where(
             playlistId

@@ -6,7 +6,11 @@ import {
     createMovieDownloadSnapshot,
     withPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
-import { DownloadsService, injectByteSizeText } from '@iptvnator/services';
+import {
+    DownloadsService,
+    PcFilmsService,
+    injectByteSizeText,
+} from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -74,6 +78,7 @@ export function durationMinutes(
 @Injectable()
 export class VodDetailsDownloadsService {
     private readonly downloadsService = inject(DownloadsService);
+    private readonly pcFilms = inject(PcFilmsService);
     private readonly xtreamStore = inject(XtreamStore);
     private readonly translateService = inject(TranslateService);
     private readonly dialogService = inject(DialogService);
@@ -122,6 +127,15 @@ export class VodDetailsDownloadsService {
         this.downloadsService.downloads();
         return playlistId ? { playlistId, vodId: this.routeContentId() } : null;
     });
+
+    /** Idea 137: on the phone, this film as its PC has it on the disk. */
+    readonly onPc = computed(() =>
+        this.pcFilms.find(
+            'vod',
+            this.routeContentId(),
+            this.xtreamStore.currentPlaylist()?.id
+        )
+    );
 
     readonly isDownloaded = computed(() => {
         const context = this.context();
@@ -375,14 +389,18 @@ export class VodDetailsDownloadsService {
     /**
      * Idea 130: the finished file for this sheet's own player; `null` when
      * it is gone, or of a format that player does not read. Idea 131: still
-     * downloading, it plays as it comes once it is there up to `at`.
+     * downloading, it plays as it comes once it is there up to `at`. Idea
+     * 137: the phone has no disk of its own, it plays its PC's.
      */
     async openLocal(
         at: PlaybackPositionData | null = null
     ): Promise<LocalFilmCopy | null> {
         const localFile =
             this.localFile() ?? comingFilePath(this.activeDownload(), at);
-        if (!localFile) return null;
+        if (!localFile) {
+            const film = this.onPc();
+            return film ? this.pcFilms.open(film) : null;
+        }
         const { url } = await this.downloadsService.openDownloadHere(localFile);
         return url ? { localFile, streamUrl: url } : null;
     }

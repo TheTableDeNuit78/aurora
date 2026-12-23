@@ -14,10 +14,6 @@ export const AURORA_WAITED_SEARCHES_STORAGE_KEY = 'aurora-waited-searches';
  * (`tmdbMatchTitleKey`, `tmdbMatchKey`): 3R-SAUVEGARDE-FICHES-CHOISIES-F1.
  */
 export const AURORA_SHEET_CHOICE_KEY_PREFIX = 'iptvnator:tmdb-match:v1:';
-/** His own lists of films and series (idea 122, `TitleListsService`). */
-export const AURORA_TITLE_LISTS_STORAGE_KEY = 'aurora-title-lists';
-/** Sent on `window` each time they change, here or read back. */
-export const AURORA_TITLE_LISTS_EVENT = 'aurora-title-lists-changed';
 /** Sent on `window` once a new PC took these lists from its backup. */
 export const AURORA_LISTS_TAKEN_EVENT = 'aurora-lists-taken';
 
@@ -29,6 +25,4 @@ export interface AuroraBackupLists {
     waitedSearches?: string;
     /** The TMDB sheets chosen by hand: `[[key, text], …]`; `[]`: none left. */
     sheetChoices?: string;
-    /** His own lists of films and series (`aurora-title-lists.ts`). */
-    titleLists?: string;
 }
