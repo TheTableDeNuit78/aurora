@@ -1,341 +1,95 @@
 diff --git a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
-index bc7dea86..73a67d9d 100644
+index f6872f98..9b78bce5 100644
 --- a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
 +++ b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
-@@ -1,6 +1,6 @@
- import { mkdirSync } from 'fs';
- import { join } from 'path';
--import type { Locator, Page } from '@playwright/test';
-+import type { Page } from '@playwright/test';
- import {
-     addXtreamPortal,
-     closeElectronApp,
-@@ -22,8 +22,7 @@ import { openDownloads } from './workspace-bar.helpers';
- // through the Downloads page as a user would — never the machine's Downloads.
- //
- // Idea 131: « Lecture », while the film downloads, plays it from the disk. Its
--// provider holds the rest back until the test lets it come. Idea 36: so does
--// the picture above the bar, for any moment of the film.
-+// provider holds the rest back until the test lets it come.
- // ---------------------------------------------------------------------------
+@@ -27,11 +27,6 @@ import { openDownloads } from './workspace-bar.helpers';
  
  /** What the app asks before the index of a film (`download-film-end.ts`). */
-@@ -37,15 +36,6 @@ async function vodDownloads(page: Page) {
-     );
- }
+ const ASKED_BEFORE_INDEX = 64 * 1024;
+-/**
+- * What it asks again to go on, and compares with the disk before it adds
+- * anything: this provider names no version of its film (`download-overlap.ts`).
+- */
+-const CHECKED_AGAIN = 256 * 1024;
  
--/** The pointer over the bar, at that share of the film. */
--async function pointAt(bar: Locator, share: number): Promise<void> {
--    const place = await bar.boundingBox();
--    if (!place) throw new Error('the bar is not on the screen');
--    await bar.hover({
--        position: { x: place.width * share, y: place.height / 2 },
--    });
--}
--
- test.describe("Films' showcase download round", () => {
-     test('downloads the featured film once, from its own page, and only on Films; plays it while it downloads, by the one connection', async ({
-         dataDir,
-@@ -193,37 +183,13 @@ test.describe("Films' showcase download round", () => {
-                 expect.objectContaining({ status: 'downloading' }),
-             ]);
+ async function vodDownloads(page: Page) {
+     return page.evaluate(async () =>
+@@ -163,13 +158,13 @@ test.describe("Films' showcase download round", () => {
+             const asked = [
+                 'whole',
+                 `bytes=${film.indexAt - ASKED_BEFORE_INDEX}-`,
+-                `bytes=${film.heldFrom - CHECKED_AGAIN}-`,
++                `bytes=${film.heldFrom}-`,
+             ];
+             await expect.poll(() => portal.mediaRanges).toEqual(asked);
  
--            // Idea 36: the film under the pointer, read from the disk too —
--            // of what is there; the time alone for the rest.
--            const bar = page.locator('.player-controls__timeline-bar');
--            const label = page.getByTestId('player-controls-timeline-label');
--            const picture = page.getByTestId(
--                'player-controls-timeline-picture'
--            );
--            await pointAt(bar, 0.09);
--            await expect(label).toContainText('0:02');
--            await expect(picture).toBeVisible();
--            await pointAt(bar, 0.52);
--            await expect(label).toContainText('0:15');
--            await expect(picture).toHaveCount(0);
--
+             // Past what is there, it waits and says what it waits for.
+             await video.evaluate((el: HTMLVideoElement) => {
+-                el.currentTime = 25;
++                el.currentTime = 20;
+             });
+             const coming = page.getByTestId('player-rest-coming');
+             await expect(coming).toHaveText('The rest is on its way…', {
+@@ -191,7 +186,7 @@ test.describe("Films' showcase download round", () => {
+                 .toEqual([expect.objectContaining({ status: 'downloading' })]);
+ 
              portal.release();
-             await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(20);
--            await video.evaluate((el: HTMLVideoElement) => el.pause());
+-            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(25);
++            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(20);
              await expect(coming).toHaveCount(0);
              await expect
                  .poll(() => vodDownloads(page), { timeout: 20_000 })
-                 .toEqual([expect.objectContaining({ status: 'completed' })]);
-             await expect(keep).toHaveAttribute('aria-label', 'Downloaded');
--            // The film went over 0:15 without playing it.
--            await pointAt(bar, 0.09);
--            await expect(label).toContainText('0:02');
--            await pointAt(bar, 0.52);
--            await expect(label).toContainText('0:15');
--            await expect(picture).toBeVisible();
--            await page.screenshot({
--                path: test.info().outputPath('image-au-dessus-de-la-barre.png'),
--            });
-             expect(portal.mediaRanges).toEqual(asked);
-         } finally {
-             portal.release();
-diff --git a/apps/web-e2e/src/inline-player-image-fit.e2e.ts b/apps/web-e2e/src/inline-player-image-fit.e2e.ts
-index 3d8e6550..0eee9b45 100644
---- a/apps/web-e2e/src/inline-player-image-fit.e2e.ts
-+++ b/apps/web-e2e/src/inline-player-image-fit.e2e.ts
-@@ -1,7 +1,6 @@
- import { readFileSync } from 'node:fs';
- import { join } from 'node:path';
- import type { Locator, Page } from '@playwright/test';
--import { pictureForCase } from './case-picture.helpers';
- import { expect, test } from './fixtures';
- import { createPwaMockIdentity, resetPwaMockServers } from './pwa-mock-state';
- import {
-@@ -143,35 +142,15 @@ async function fullscreen(page: Page, player: Locator): Promise<void> {
-  * The brightest channel (0 to 255) drawn near the top of the screen, in the
-  * middle, the controls left out: a black bar, or the film.
+diff --git a/apps/electron-backend-e2e/src/support/late-index-film.fixture.ts b/apps/electron-backend-e2e/src/support/late-index-film.fixture.ts
+index 61f5bb2a..6161c2a3 100644
+--- a/apps/electron-backend-e2e/src/support/late-index-film.fixture.ts
++++ b/apps/electron-backend-e2e/src/support/late-index-film.fixture.ts
+@@ -9,22 +9,18 @@ const TABLE_BYTES = 58;
+ /** Its last entry, 15 bytes, ends the table: the place of the jumps (`Cues`). */
+ const CUES_ENTRY_BYTES = 15;
+ const AFTER_TABLE_PADDING = 209;
+-/**
+- * Its fifth group of pictures, 44 of them before it: under 5 images a second,
+- * the player reads 40 to know their pace before it opens a film.
+- */
+-const PICTURES_AT_22_SECONDS = 1576;
++const PICTURES_AT_11_SECONDS = 1030;
+ const CUES_AT = 1978;
+ 
+ /**
+- * The same film as heavy as a real one, its first 22 seconds apart from the
++ * The same film as heavy as a real one, its first 11 seconds apart from the
+  * others, and its index the last thing in it — as most `.mkv` are.
   */
--function lightAtTheTop(page: Page): Promise<number> {
--    return lightAt(
--        page,
--        { x: SCREEN.width / 2, y: SCREEN.height * 0.05 },
--        'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }'
--    );
--}
--
--/** Where it is on the screen, which has to show it. */
--async function placeOf(shown: Locator) {
--    const place = await shown.boundingBox();
--    if (!place) throw new Error('not on the screen');
--    return place;
--}
--
--/** The pointer over the bar, at that share of the film. */
--async function pointAt(bar: Locator, share: number): Promise<void> {
--    const { width, height } = await placeOf(bar);
--    await bar.hover({ position: { x: width * share, y: height / 2 } });
--}
--
--async function lightAt(
--    page: Page,
--    point: { x: number; y: number },
--    style?: string
--): Promise<number> {
-+async function lightAtTheTop(page: Page): Promise<number> {
-     const shot = await page.screenshot({
--        clip: { ...point, width: 1, height: 1 },
--        style,
-+        clip: {
-+            x: SCREEN.width / 2,
-+            y: SCREEN.height * 0.05,
-+            width: 1,
-+            height: 1,
-+        },
-+        style: 'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }',
-     });
-     return page.evaluate(
-         async (bytes) => {
-@@ -254,7 +233,7 @@ function effectsOnThePicture(video: Locator): Promise<string[]> {
+ export function lateIndexFilm(): {
+     readonly bytes: Buffer;
+     /** The place of its index. */
+     readonly indexAt: number;
+-    /** Within what separates its first 22 seconds from the rest. */
++    /** In the middle of what separates its first 11 seconds from the rest. */
+     readonly heldFrom: number;
+ } {
+     const clip = readFileSync(
+@@ -53,20 +49,18 @@ export function lateIndexFilm(): {
+         clip.subarray(0, TABLE_AT),
+         table,
+         padding(AFTER_TABLE_PADDING - TABLE_AT - table.length),
+-        clip.subarray(AFTER_TABLE_PADDING, PICTURES_AT_22_SECONDS),
++        clip.subarray(AFTER_TABLE_PADDING, PICTURES_AT_11_SECONDS),
+     ]);
+     head.writeUIntBE(clip.length - SEGMENT_FROM + added, SEGMENT_SIZE_AT, 6);
+     return {
+         bytes: Buffer.concat([
+             head,
+             beforeRest,
+-            clip.subarray(PICTURES_AT_22_SECONDS, CUES_AT),
++            clip.subarray(PICTURES_AT_11_SECONDS, CUES_AT),
+             beforeIndex,
+             clip.subarray(CUES_AT),
+         ]),
+-        // More than what the app checks again before it goes on (256 KB): less,
+-        // and it would ask for the whole film to check it.
+-        heldFrom: 356 * 1024,
++        heldFrom: 100 * 1024,
+         indexAt,
+     };
  }
- 
- test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)', () => {
--    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away and the bar shows what was seen', async ({
-+    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away', async ({
-         page,
-         request,
-     }, testInfo) => {
-@@ -450,30 +429,5 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
-         await format.click();
-         await expect(format).toHaveAccessibleName('Picture format: Whole');
-         await expect.poll(() => lightAtTheTop(page)).toBeLessThan(40);
--
--        // 5. Idea 36: over the bar, the film at the moment under the pointer
--        // where it was already seen — its first seconds; elsewhere, the time.
--        const bar = page.locator('.player-controls__timeline-bar');
--        const label = page.getByTestId('player-controls-timeline-label');
--        await pointAt(bar, 0.09);
--        await expect(label).toHaveText('0:02');
--        await pictureForCase(page, 'IDEE-36-image-au-dessus-de-la-barre');
--        const picture = page.getByTestId('player-controls-timeline-picture');
--        await expect(picture).toBeVisible();
--        const seen = await placeOf(picture);
--        expect(seen).toMatchObject({ width: 192, height: 108 });
--        const middle = seen.x + seen.width / 2;
--        // Red between the bars drawn in the file: the film, whole.
--        await expect
--            .poll(() =>
--                lightAt(page, { x: middle, y: seen.y + seen.height / 2 })
--            )
--            .toBeGreaterThan(100);
--        await expect
--            .poll(() => lightAt(page, { x: middle, y: seen.y + 4 }))
--            .toBeLessThan(40);
--        await pointAt(bar, 0.915);
--        await expect(label).toHaveText('0:27');
--        await expect(picture).toHaveCount(0);
-     });
- });
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-index 953a92ba..30e9e6ab 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-@@ -184,7 +184,6 @@
-         <app-player-timeline
-             [timeline]="timeline"
-             [label]="timelineLabel"
--            [picture]="timelinePicture.picture()"
-             [seekable]="capabilities().seek"
-             [canSeek]="state().canSeek"
-             [isLive]="state().isLive"
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
-index 8c709792..4ef975d6 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
-@@ -32,7 +32,6 @@ import { ControlsShortcuts } from './controls-shortcuts';
- import { ControlsSurface } from './controls-surface';
- import { ControlsTimeline } from './controls-timeline';
- import { ControlsTimelineLabel } from './controls-timeline-label';
--import { ControlsTimelinePicture } from './controls-timeline-picture';
- import { ControlsPauseScreen, pauseScreenOf } from './controls-pause-screen';
- import { ControlsFingerJumps } from './controls-picture-taps';
- import { ControlsJumps, jumpsOf } from './controls-jumps';
-@@ -228,8 +227,6 @@ export class PlayerControlsComponent implements OnDestroy {
-         value: this.timeline.value,
-         scrubbing: computed(() => this.scrubPosition() !== null),
-     });
--    /** The film at the moment under the pointer, above the bar (idea 36). */
--    readonly timelinePicture = new ControlsTimelinePicture(this);
-     /** `−7:03` while a finite duration is known; the dock prefers it to the total. */
-     readonly remainingTimeText = computed(() =>
-         formatRemainingTime(this.timeline.value(), this.timeline.duration())
-diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
-index b7afd457..10ccaca3 100644
---- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
-+++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
-@@ -129,29 +129,18 @@
-                 data-test-id="player-controls-timeline-label"
-                 aria-hidden="true"
-             >
--                @if (picture(); as picture) {
--                    <div
--                        #pictureFrame
--                        class="player-controls__timeline-picture"
--                        [style.width.px]="picture.width"
--                        [style.height.px]="picture.height"
--                        data-test-id="player-controls-timeline-picture"
--                    ></div>
--                }
--                <div class="player-controls__timeline-label-text">
--                    @if (text.title) {
--                        <span
--                            class="player-controls__timeline-label-title"
--                            data-test-id="player-controls-timeline-label-title"
--                            >{{ text.title }}</span
--                        >
--                    }
-+                @if (text.title) {
-                     <span
--                        class="player-controls__timeline-label-time"
--                        data-test-id="player-controls-timeline-label-time"
--                        >{{ text.time }}</span
-+                        class="player-controls__timeline-label-title"
-+                        data-test-id="player-controls-timeline-label-title"
-+                        >{{ text.title }}</span
-                     >
--                </div>
-+                }
-+                <span
-+                    class="player-controls__timeline-label-time"
-+                    data-test-id="player-controls-timeline-label-time"
-+                    >{{ text.time }}</span
-+                >
-             </div>
-         }
-         <input
-diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
-index ee4df344..020ff88d 100644
---- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
-@@ -158,8 +158,7 @@
-     left: clamp(28px, var(--anchor-x), calc(100% - 28px));
-     transform: translateX(-50%);
-     display: flex;
--    flex-direction: column;
--    align-items: center;
-+    align-items: baseline;
-     box-sizing: border-box;
-     width: max-content;
-     // The player's width less `TIMELINE_LABEL_EDGE_PX` on each side.
-@@ -175,21 +174,6 @@
-     pointer-events: none;
- }
- 
--// Idea 36: the film at that moment, above its time.
--.player-controls__timeline-picture {
--    flex: none;
--    margin: 0 -3px 5px;
--    overflow: hidden;
--    background: #000000;
--    border-radius: 4px;
--}
--
--.player-controls__timeline-label-text {
--    display: flex;
--    align-items: baseline;
--    max-width: 100%;
--}
--
- .player-controls__timeline-label-title {
-     min-width: 0;
-     max-width: min(320px, 60cqw);
-diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
-index 808ae823..441d3b85 100644
---- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
-+++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
-@@ -25,7 +25,6 @@ import {
-     segmentFillPercent,
-     type TimelineSegmentView,
- } from './controls-timeline-segments';
--import type { FilmPicture } from './film-picture';
- import { PLAYER_COMING_FILM } from './player-coming-film.component';
- import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
- 
-@@ -54,8 +53,6 @@ export class PlayerTimelineComponent {
-     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
-     readonly timeline = input.required<ControlsTimeline>();
-     readonly label = input.required<ControlsTimelineLabel>();
--    /** The film at the moment the label points to (idea 36); null hides it. */
--    readonly picture = input<FilmPicture | null>(null);
-     /** The engine can seek at all; without it the track is not drawn. */
-     readonly seekable = input(false);
-     /** Seeking is possible right now. */
-@@ -107,8 +104,6 @@ export class PlayerTimelineComponent {
-     private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
-     private readonly labelElement =
-         viewChild<ElementRef<HTMLElement>>('labelElement');
--    private readonly pictureFrame =
--        viewChild<ElementRef<HTMLElement>>('pictureFrame');
-     /**
-      * Bumped when the bar or the player resizes: the label's pixel `left`
-      * is stale then, even with its anchor and text unchanged (a paused
-@@ -132,23 +127,15 @@ export class PlayerTimelineComponent {
-             }
-             onCleanup(() => observer.disconnect());
-         });
--        effect(() => {
--            const canvas = this.picture()?.canvas;
--            const frame = this.pictureFrame()?.nativeElement;
--            if (canvas && frame) {
--                frame.replaceChildren(canvas);
--            }
--        });
-         // The stylesheet centres the label on its anchor; once laid out, it
-         // is moved by its measured width to stay inside the player, which a
-         // long programme title would otherwise overflow.
-         afterRenderEffect({
-             earlyRead: () => {
-                 const percent = this.label().percent();
--                // A new title, time or picture changes the width to clamp,
--                // and a resize the room it is clamped into.
-+                // A new title or time changes the width to clamp, and a
-+                // resize the room it is clamped into.
-                 this.label().text();
--                this.picture();
-                 this.resized();
-                 const label = this.labelElement()?.nativeElement;
-                 const bar = this.bar()?.nativeElement;

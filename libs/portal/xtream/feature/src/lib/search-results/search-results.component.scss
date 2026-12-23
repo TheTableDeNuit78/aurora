@@ -24,43 +24,6 @@
     margin-bottom: 1.5rem;
 }
 
-// Idea 116: whoever's name is typed, a group of its own over the others.
-.search-people {
-    margin-bottom: 1.5rem;
-    padding: 0 8px;
-}
-
-// Idea 57: « À la télé (6) », beside the types: the way down to the group.
-.search-on-tv {
-    padding: 4px 12px;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 999px;
-    background: var(--mat-sys-surface-container-low);
-    color: var(--mat-sys-on-surface);
-    font: inherit;
-    font-size: 0.875rem;
-    white-space: nowrap;
-    cursor: pointer;
-
-    &:hover,
-    &:focus-visible {
-        background: var(--mat-sys-surface-container-high);
-    }
-
-    &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: 2px;
-    }
-}
-
-// Idea 115: « Rien d’exact, peut-être : », over the titles near the term.
-.search-near {
-    margin: 0 0 1rem;
-    padding: 0 8px;
-    font-size: 1rem;
-    color: var(--mat-sys-on-surface);
-}
-
 .search-group__title {
     display: flex;
     align-items: baseline;

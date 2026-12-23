@@ -33,10 +33,6 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", () 
             By.directive(StubGridListComponent)
         ).componentInstance as StubGridListComponent;
         expect(grid.tilePrograms()).toEqual(new Map());
-        // Idea 50: what each channel sent when it was watched here.
-        expect(grid.seenQuality()).toBe(
-            fixture.componentInstance.seenQualityText
-        );
 
         grid.visibleItemsChange.emit([channel]);
         const start = Math.floor(Date.now() / 1000) - 600;

@@ -39,21 +39,6 @@ describe('CastCrewRowComponent', () => {
         expect(personSelected).toHaveBeenCalledWith(ACTOR);
     });
 
-    it('is « Distribution et équipe » on a sheet, and what its host says elsewhere', () => {
-        const title = () => {
-            fixture.detectChanges();
-            return (fixture.nativeElement as HTMLElement)
-                .querySelector('h3')
-                ?.textContent?.trim();
-        };
-        expect(title()).toBe('PORTALS.DETAIL.CAST_AND_CREW');
-        fixture.componentRef.setInput(
-            'heading',
-            'PORTALS.SEARCH_VIEW.GROUP_PEOPLE'
-        );
-        expect(title()).toBe('PORTALS.SEARCH_VIEW.GROUP_PEOPLE');
-    });
-
     // 5-FICHES-ACTEUR-AVANT-LE-CLIC-F4: the actor page waited for TMDB after
     // the click; the person is told before it, as a card's sheet is.
     describe('a person asked before the click', () => {

@@ -59,7 +59,6 @@
                     : (badge?.text ?? null);
             @let starting = inTitleIds(startingIds(), item);
             @let unavailable = unavailableKey(item);
-            @let seen = seenQuality()?.(i.xtream_id);
             <mat-card
                 [attr.data-catalog-focus-key]="
                     i.id ??
@@ -84,15 +83,13 @@
                         ? channelTiles.rowLabel(
                               i,
                               title,
-                              tileNow?.program?.title,
-                              seen
+                              tileNow?.program?.title
                           )
                         : auroraTiles()
                           ? channelTiles.tileLabel(
                                 i,
                                 title,
-                                tileNow?.program?.title,
-                                seen
+                                tileNow?.program?.title
                             ) +
                             (unavailable
                                 ? ' · ' + (unavailable | translate)
@@ -182,16 +179,6 @@
                                     data-test-id="channel-row-4k"
                                     aria-hidden="true"
                                     >4K</span
-                                >
-                            }
-                            @if (seen) {
-                                &ngsp;<span
-                                    class="channel-row-seen"
-                                    data-test-id="channel-row-seen"
-                                    [attr.title]="
-                                        'CHANNELS.SEEN_QUALITY' | translate
-                                    "
-                                    >{{ seen }}</span
                                 >
                             }
                         </span>
@@ -388,17 +375,6 @@
                         >&ngsp;
                         @let program = tileNow?.program;
                         <span class="channel-tile-now">
-                            @if (seen) {
-                                <!-- Idea 50: never on the name's line, where
-                                     a long name is cut already. -->
-                                <span
-                                    class="channel-tile-seen"
-                                    data-test-id="channel-tile-seen"
-                                    [attr.title]="
-                                        'CHANNELS.SEEN_QUALITY' | translate
-                                    "
-                                    >{{ seen }}</span>&ngsp;
-                            }
                             @if (program) {
                                 <!-- Its whole title on hover, cut by « … »
                                      (the old `.nnNow`, direct.md § 3). -->
