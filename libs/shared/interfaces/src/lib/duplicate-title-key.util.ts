@@ -4,10 +4,6 @@ import {
     normalizeTitleKeys,
     WRAPPED_TAG_PREFIX,
 } from './title-normalization.util';
-import {
-    titleLanguagePrefix,
-    unambiguousCategoryLanguage,
-} from './vod-source-language.util';
 
 /** Shorter names are too bare to call two rows one title (the old Aurora's rule). */
 const MIN_DUPLICATE_NAME_LENGTH = 3;
@@ -55,87 +51,6 @@ export function duplicateTitleKey(raw: string | null | undefined): string {
         year ?? '',
         extractSeasonFromTitle(raw) ?? '',
     ].join('|');
-}
-
-/** The picture's quality: all that may tell two copies of one film apart. */
-const PICTURE_WORDS: ReadonlySet<string> = new Set([
-    '4k',
-    'uhd',
-    'fhd',
-    'hd',
-    'sd',
-    'hdr',
-    'hdr10',
-    'hevc',
-    'h264',
-    'h265',
-    'x264',
-    'x265',
-    '480p',
-    '720p',
-    '1080p',
-    '2160p',
-]);
-/** The title index reads three letters at a time. */
-const MIN_INDEXED_WORD_LENGTH = 3;
-
-/** A film as its copies share it. */
-export interface FilmCopy {
-    readonly key: string;
-    /** Its name, folded as `normalizeTitleKeys` folds it. */
-    readonly name: string;
-    /** The year its title says, or ''. */
-    readonly year: string;
-}
-
-/**
- * The film two catalog rows are copies of (idea 118, Hugo, 23 Dec 2026): the
- * search shows one, « Sources » on its sheet offers the others. Null when the
- * row must never merge.
- *
- * Nobody asked for it, unlike « Sans doublons »: stricter than
- * `duplicateTitleKey`, which it is built on. Only the picture's quality may
- * differ. The language is the title's own, else its category's: an English
- * copy never stands for the French one. Any other word stays in the key —
- * « VOSTFR » beside « VF », « (ES) », « Director's Cut ». A name without a
- * word of three letters has none: the title index could not find its copies.
- */
-export function filmCopyOf(
-    title: string | null | undefined,
-    categoryName: string | null | undefined
-): FilmCopy | null {
-    const duplicateKey = duplicateTitleKey(title);
-    if (!title || !duplicateKey) {
-        return null;
-    }
-    const [, name, year] = duplicateKey.split('|');
-    const nameWords = name.split(' ');
-    if (nameWords.every((word) => word.length < MIN_INDEXED_WORD_LENGTH)) {
-        return null;
-    }
-    // Folded as `normalizeTitleKeys` does, for the name's words to leave.
-    const others = title
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/ς/g, 'σ')
-        .split(/[^\p{L}\p{N}]+/u)
-        .filter((word) => word !== '' && !PICTURE_WORDS.has(word));
-    for (const word of [...nameWords, year]) {
-        const at = others.indexOf(word);
-        if (at >= 0) {
-            others.splice(at, 1);
-        }
-    }
-    const language =
-        titleLanguagePrefix(title) ??
-        unambiguousCategoryLanguage([categoryName]) ??
-        '';
-    return {
-        key: [duplicateKey, language, others.sort().join(' ')].join('|'),
-        name,
-        year,
-    };
 }
 
 /**

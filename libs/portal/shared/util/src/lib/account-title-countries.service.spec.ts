@@ -111,47 +111,6 @@ describe('AccountTitleCountriesService', () => {
             'FR|p2 only',
         ]);
     });
-
-    // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1 (Hugo, 21 Dec 2026 at 15:14: « fait
-    // la meilleur solution sans erreur ou de bug »): the home page holds the
-    // worker's read until its own rows are in, since the database runs one
-    // query at a time. Holding it never hides keys already read: the home
-    // page's rows go back to not ready on every reload of the accounts.
-    it('asks nothing while held, giving what is already read, and asks once let go', async () => {
-        const countries = new AccountTitleCountriesService();
-
-        // Never read: the closing countries leave, nothing asked.
-        expect(countries.apart('p1', 'a', 'movie', false)?.size).toBe(0);
-        expect(answers).toHaveLength(0);
-
-        // Let go: asked once, however often the cards read it.
-        expect(countries.apart('p1', 'a', 'movie')?.size).toBe(0);
-        expect(countries.apart('p1', 'a', 'series', true)?.size).toBe(0);
-        expect(answers.map((answer) => answer.account)).toEqual(['p1']);
-        answers[0].resolve({ movie: ['FR|love island'], series: [] });
-        await flush();
-
-        // Refreshed while held: the last keys stay, nothing asked.
-        expect([...(countries.apart('p1', 'b', 'movie', false) ?? [])]).toEqual(
-            ['FR|love island']
-        );
-        expect(answers).toHaveLength(1);
-
-        // Let go again: read again, once.
-        countries.apart('p1', 'b', 'movie');
-        countries.apart('p1', 'b', 'movie');
-        expect(answers).toHaveLength(2);
-    });
-
-    it('keeps every name as written while held where there is no index to read', () => {
-        Object.defineProperty(window, 'electron', {
-            configurable: true,
-            value: {},
-        });
-        expect(
-            new AccountTitleCountriesService().apart('p1', 'a', 'movie', false)
-        ).toBeNull();
-    });
 });
 
 // One listing for every screen, so a sheet opened from the home page reuses

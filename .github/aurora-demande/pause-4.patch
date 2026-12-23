@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 6bb1c52..75ab743 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -181,7 +181,6 @@ export class WebPlayerCutRestart {
+         }
+         if (issue.moment?.paused) {
+             this.held = { issue, at: Date.now() };
+-            this.taken = false;
+             this.finish('paused');
+             return true;
+         }

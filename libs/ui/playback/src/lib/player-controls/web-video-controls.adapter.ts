@@ -19,6 +19,7 @@ import type {
     PlayerTrack,
 } from './player-controls.model';
 import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
+import { followPhoneUpright } from './touch-phone';
 import {
     injectSubtitleFallback,
     interfaceLocale,
@@ -114,6 +115,13 @@ export class WebVideoControlsAdapter implements PlayerController {
     /** One of `pictureFormats`; a new player starts with the whole picture. */
     private pictureFormat = 'no';
     private readonly pictureFormats = supportedPictureFormats();
+    /**
+     * 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53: « ne pas
+     * le faire en vertical juste en horitontal »): held upright, a phone shows
+     * the whole picture and offers no format; the one chosen comes back when
+     * it lies down.
+     */
+    private upright = false;
 
     /** Bumped whenever DOM or engine-specific state must be re-read. */
     private readonly tick = signal(0);
@@ -171,7 +179,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 (this.opts.canAdjustSubtitleDelay?.() ?? true),
             subtitleStyle: typeof this.opts.setSubtitleStyle === 'function',
             qualityLevels: hasQualityLevels,
-            aspectRatio: true,
+            aspectRatio: !this.upright,
             pictureInPicture: pictureInPicture.supported,
             seriesNavigation: !isLive && this.seriesNavigation() !== null,
         };
@@ -343,7 +351,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 return;
             }
             this.pictureFormat = value;
-            applyPictureFormat(this.video, value);
+            this.drawPicture(this.video);
             this.refresh();
         },
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
@@ -363,20 +371,28 @@ export class WebVideoControlsAdapter implements PlayerController {
 
         const onEvent = () => {
             if (this.video === video && this.bindingGeneration === generation) {
-                applyPictureFormat(video, this.pictureFormat);
+                this.drawPicture(video);
                 this.refresh();
             }
         };
         for (const eventName of WEB_VIDEO_EVENTS) {
             video.addEventListener(eventName, onEvent);
         }
+        // Says it at once, which primes the initial snapshot.
+        const stopFollowing = followPhoneUpright((upright) => {
+            this.upright = upright;
+            onEvent();
+        });
         this.detachFn = () => {
+            stopFollowing();
             for (const eventName of WEB_VIDEO_EVENTS) {
                 video.removeEventListener(eventName, onEvent);
             }
         };
-        // Prime the initial snapshot.
-        onEvent();
+    }
+
+    private drawPicture(video: HTMLVideoElement): void {
+        applyPictureFormat(video, this.upright ? 'no' : this.pictureFormat);
     }
 
     /**

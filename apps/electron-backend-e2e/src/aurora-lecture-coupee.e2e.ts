@@ -48,12 +48,41 @@ const BYTES_PER_SECOND = 6000;
  * closed (03:49, 03:50; a no-store header and a memory-pressure signal did
  * not change it). Hugo's episode, 26 minutes into a large file, no longer
  * had its start there — a one-time address stands for that.
+ *
+ * `account.taken`: the places taken of its one place, as `player_api.php`
+ * says them; `null`, its account does not answer. `heard`: what it was
+ * asked, in order.
  */
 async function episodeServer(path: string) {
     const sockets = new Set<Socket>();
+    const account: { taken: number | null } = { taken: null };
+    const heard: ('film' | 'account')[] = [];
+    /** Set: every film request gets this status, with no body. */
+    let refused: number | null = null;
     let served = 0;
     const server = createServer((req, res) => {
         const asked = new URL(req.url ?? '/', 'http://127.0.0.1');
+        if (asked.pathname === '/player_api.php' && account.taken !== null) {
+            heard.push('account');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(
+                JSON.stringify({
+                    user_info: {
+                        auth: 1,
+                        status: 'Active',
+                        active_cons: String(account.taken),
+                        max_connections: '1',
+                    },
+                    server_info: {},
+                })
+            );
+            return;
+        }
+        if (refused !== null) {
+            res.writeHead(refused, { 'Content-Length': '0' });
+            res.end();
+            return;
+        }
         if (asked.pathname !== path) {
             res.writeHead(404);
             res.end();
@@ -65,6 +94,8 @@ async function episodeServer(path: string) {
             res.end();
             return;
         }
+        // Asked by either address: the film's own, or the one-time one.
+        heard.push('film');
         const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
         const start = range ? Number(range[1]) : 0;
         const end = range?.[2]
@@ -110,13 +141,15 @@ async function episodeServer(path: string) {
     let open = true;
     return {
         url: `http://127.0.0.1:${address.port}${path}`,
-        /** Every request from now on gets this status, with no body. */
+        account,
+        heard,
+        /** The film's connection let go, the server still there. */
+        cut: () => {
+            for (const socket of sockets) socket.destroy();
+        },
+        /** The film refused from now on; its account still answers. */
         answer: (status: number) => {
-            server.removeAllListeners('request');
-            server.on('request', (_req, res) => {
-                res.writeHead(status, { 'Content-Length': '0' });
-                res.end();
-            });
+            refused = status;
             for (const socket of sockets) socket.destroy();
         },
         close: () =>
@@ -140,10 +173,10 @@ async function episodeServer(path: string) {
 // not be loaded … Check the stream URL ».
 // ---------------------------------------------------------------------------
 
-test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PAR-EXTENSION-F5, 3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
+test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PAR-EXTENSION-F5, 3R-SAUT-BLOQUE-SANS-MESSAGE-F4, 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1)', () => {
     // One app, a server per film: the app keeps for two minutes that a server
     // let no connection in, by its port (`StreamProbeService`).
-    test('@electron @m3u @playback opened again, its provider refusing: not answering, never the container; stuck in a jump: the cut after 10 s, or at once on a 403', async ({
+    test('@electron @m3u @playback opened again, its provider refusing: not answering, never the container; stuck in a jump: the cut after 10 s, or after its tries on a 403; cut while it plays: the account asked before Chromium takes the place back; cut in a pause: nothing said before « Lecture »', async ({
         dataDir,
     }) => {
         test.setTimeout(300_000);
@@ -151,6 +184,7 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
         const other = await episodeServer('/series/u/p/921626.mkv');
         const refusing = await episodeServer('/series/u/p/921627.mkv');
         const forbidding = await episodeServer('/series/u/p/921628.mkv');
+        const shared = await episodeServer('/series/u/p/921629.mkv');
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         const banner = page.getByTestId('playback-diagnostic-banner');
@@ -196,6 +230,7 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
                     { name: 'Prison Break S01E12', url: other.url },
                     { name: 'Prison Break S01E13', url: refusing.url },
                     { name: 'Prison Break S01E14', url: forbidding.url },
+                    { name: 'Prison Break S01E15', url: shared.url },
                 ])
             );
             await importM3uPlaylistFromNativeDialog(app, playlist);
@@ -234,49 +269,138 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
             await refusing.close();
             const jumpedAt = Date.now();
             await jump();
-            // Chromium alone: stuck, no error. The message comes after the
-            // player's own count — never before it.
-            await expect(banner).toContainText('Playback was cut off', {
-                timeout: 20_000,
-            });
+            // The message comes after the player's own count (10 s), never
+            // before it; then its three tries, the account not answering. By
+            // then the app knows that nothing listens there, and says that.
+            await expect(banner).toContainText(
+                'Your provider is not answering',
+                { timeout: 30_000 }
+            );
             const saidAfter = Date.now() - jumpedAt;
             expect(saidAfter).toBeGreaterThanOrEqual(9_500);
-            expect(saidAfter).toBeLessThan(20_000);
-            await expect(banner).toContainText('It is not its format');
+            expect(saidAfter).toBeLessThan(30_000);
+            await expect(banner).toContainText(
+                'neither this file nor its format'
+            );
             await expect(banner).not.toContainText(/MPV|VLC|IINA/);
-            // No error of Chromium's: the player's own count said it.
-            await expect
-                .poll(() =>
-                    video.evaluate(
-                        (element) =>
-                            (element as HTMLVideoElement).error?.code ?? null
-                    )
-                )
-                .toBeNull();
             await details.locator('summary').click();
             await expect(details).toContainText('network-error');
             await page.screenshot({
                 path: test.info().outputPath('saut-bloque.png'),
             });
 
-            // A jump its provider answers 403: the cut said at once.
+            // A jump its provider answers 403, a place left on the account:
+            // tried again three times, then the cut said.
             await playedFor('Prison Break S01E14', forbidding.url, 2);
+            forbidding.account.taken = 0;
             forbidding.answer(403);
             await jump();
-            // Before the player's own count (10 s): Chromium's error 2.
             await expect(banner).toContainText('Playback was cut off', {
-                timeout: 8_000,
+                timeout: 30_000,
             });
             await expect(banner).not.toContainText(
                 'The stream could not be loaded'
             );
             await expect(banner).not.toContainText(/Check the stream URL/);
+
+            // 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1 (Hugo, 22 Dec 2026 at 21:35:
+            // « il y avait une deuxième personne sur le compte, donc un de mes
+            // parents »): the film cut while it plays, Chromium asks for the
+            // rest by itself — the account is asked before.
+            const second = () =>
+                video.evaluate(
+                    (element) => (element as HTMLVideoElement).currentTime
+                );
+            const reconnecting = page.getByTestId('player-reconnecting');
+            shared.account.taken = 0;
+            await playedFor('Prison Break S01E15', shared.url, 2);
+
+            // The place is free: the film goes on, the cut is not seen.
+            shared.heard.length = 0;
+            const cutAt = await second();
+            shared.cut();
+            await expect
+                .poll(() => shared.heard.slice(0, 2), { timeout: 10_000 })
+                .toEqual(['account', 'film']);
+            // Well past what the player held when it was cut.
+            await expect
+                .poll(second, { timeout: 60_000 })
+                .toBeGreaterThan(cutAt + 12);
+            await expect(banner).toHaveCount(0);
+            await expect(reconnecting).toHaveCount(0);
+
+            // Somebody took it: said, and nothing asked of the film.
+            shared.account.taken = 1;
+            shared.heard.length = 0;
+            shared.cut();
+            await expect(banner).toContainText('Account full', {
+                timeout: 20_000,
+            });
+            await page.screenshot({
+                path: test.info().outputPath('film-coupe-compte-plein.png'),
+            });
+            await page.waitForTimeout(3_000);
+            expect(shared.heard).not.toContain('film');
+
+            // The place given back: the film again, by itself.
+            shared.account.taken = 0;
+            const stoppedAt = await second();
+            await expect(banner).toHaveCount(0, { timeout: 30_000 });
+            await expect
+                .poll(second, { timeout: 30_000 })
+                .toBeGreaterThan(stoppedAt + 1);
+
+            // 3R-FILM-COUPE-EN-PAUSE-SANS-PANNEAU-F1: cut while he had it
+            // paused, somebody on the place: nothing said, nothing started.
+            const play = page.getByTestId('player-controls-play');
+            await video.evaluate((element) =>
+                (element as HTMLVideoElement).pause()
+            );
+            shared.account.taken = 1;
+            shared.heard.length = 0;
+            shared.cut();
+            await expect
+                .poll(
+                    () =>
+                        video.evaluate(
+                            (element) =>
+                                (element as HTMLVideoElement).error?.code
+                        ),
+                    { timeout: 60_000 }
+                )
+                .toBe(2);
+            const pausedAt = await second();
+            // The mouse on the picture: its buttons show.
+            const picture = await video.boundingBox();
+            if (!picture) throw new Error('The film has no picture.');
+            const [x, y] = [picture.x + 40, picture.y + 40];
+            await page.mouse.move(x, y);
+            await page.mouse.move(x + 20, y + 20);
+            await expect(play).toBeEnabled();
+            await expect(banner).toHaveCount(0);
+            await expect(reconnecting).toHaveCount(0);
+            expect(shared.heard).not.toContain('film');
+            await page.screenshot({
+                path: test.info().outputPath('film-coupe-en-pause.png'),
+            });
+
+            // His « Lecture », the place free: the same second, no error.
+            shared.account.taken = 0;
+            shared.heard.length = 0;
+            await play.click();
+            await expect
+                .poll(second, { timeout: 30_000 })
+                .toBeGreaterThan(pausedAt + 1);
+            expect(shared.heard[0]).toBe('account');
+            await expect(banner).toHaveCount(0);
+            await expect(reconnecting).toHaveCount(0);
         } finally {
             await closeElectronApp(app);
             await watched.close();
             await other.close();
             await refusing.close();
             await forbidding.close();
+            await shared.close();
         }
     });
 });

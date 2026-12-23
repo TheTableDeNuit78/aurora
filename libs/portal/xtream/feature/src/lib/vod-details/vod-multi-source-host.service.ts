@@ -396,6 +396,22 @@ export class VodMultiSourceHostService {
         });
     }
 
+    /**
+     * 5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4 (`VOD_SOURCE_AHEAD`): « Play
+     * here » reached, its account is asked before the click. Never at the
+     * menu's opening: that would ask one account per row.
+     */
+    askAhead(sourceId: string): void {
+        const candidate = this.controller.findSource(sourceId);
+        if (candidate) this.resolver.askAhead(candidate);
+    }
+
+    /** The sheet's « Play » reached: the pinned copy it would start. */
+    askPinnedAhead(): void {
+        const pinned = this.pendingPinnedSourceId();
+        if (pinned) this.askAhead(pinned);
+    }
+
     /** Play from a specific source once; does not change the pin. */
     async play(sourceId: string): Promise<boolean> {
         return (await this.runPlay(sourceId)) === 'played';

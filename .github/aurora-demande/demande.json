@@ -1,184 +1,193 @@
 {
- "source": "5cb7ec3ec9f6dae50c30fb8338b6d2e0269aa30f",
+ "source": "213dfdbb3f442186e227e43735cb5d28aaa93702",
  "lots": [
-  "f3",
-  "lot-film.json"
+  "f1",
+  "pause.cjs"
  ],
- "base": "7e893a20415ba2a902610d2375a76afbde4bae06",
- "copie": "f3",
- "verts": [],
- "fausses": [],
+ "base": "c63b47c3acc63dbea1f75e5ad2b2af570121ff8c",
+ "copie": "f1",
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "film-coupe-compte-plein.png",
+    "film-coupe-en-pause.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "pause-bouton-grise",
+   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "coupé en pause, « Lecture » ne se touche plus",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+    "de": 379,
+    "a": 379
+   }
+  },
+  {
+   "id": "pause-cru-reparti",
+   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "coupé en pause, « Lecture » ne fait rien : le film mort est cru reparti",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+    "de": 390,
+    "a": 393
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/also-in-french.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts",
-   "libs/shared/interfaces/src/lib/vod-source-language.util.spec.ts"
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ],
   "fausses": [
    {
-    "id": "film-vostfr-reunie",
+    "id": "pause-1",
     "specs": [
-     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "keeps apart another year, language, sound or cut",
-    "dit": ""
+    "tombe": "says nothing; his « Lecture » asks for the place, then starts it at the same second",
+    "dit": "le panneau pendant la pause, comme avant"
    },
    {
-    "id": "film-categorie-oubliee",
+    "id": "pause-2",
     "specs": [
-     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "keeps apart another year, language, sound or cut",
-    "dit": ""
+    "tombe": "says nothing; his « Lecture » asks for the place, then starts it at the same second",
+    "dit": "« Lecture » n'est pas entendu"
    },
    {
-    "id": "film-qualite-separe",
+    "id": "pause-3",
     "specs": [
-     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "meets copies that only the quality",
-    "dit": ""
+    "tombe": "says « Compte plein » at his « Lecture » only, and never starts before it",
+    "dit": "la redemande de Chromium demande encore le compte pendant la pause"
    },
    {
-    "id": "film-introuvable-reuni",
+    "id": "pause-4",
     "specs": [
-     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "never merges a name the title index cannot find again",
-    "dit": ""
+    "tombe": "forgets what the account said during the pause",
+    "dit": "la réponse de la pause gardée pour la coupure suivante"
    },
    {
-    "id": "film-places-perdues",
+    "id": "pause-5",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "gives the places of the copies left out to the next titles",
-    "dit": ""
+    "tombe": "has its three tries back at his « Lecture »",
+    "dit": "ses trois essais pas rendus"
    },
    {
-    "id": "film-nom-francais-perdu",
+    "id": "pause-6",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "gives the places of the copies left out to the next titles",
-    "dit": ""
+    "tombe": "stays paused when his network comes back; long after, a place counted is not his",
+    "dit": "son réseau coupé en pause : le panneau"
    },
    {
-    "id": "film-nom-francais-deux-fois",
+    "id": "pause-7",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "gives the places of the copies left out to the next titles",
-    "dit": ""
+    "tombe": "stays paused when his network comes back; long after, a place counted is not his",
+    "dit": "sa place crue à lui pour toujours"
    },
    {
-    "id": "film-copie-cachee-reunie",
+    "id": "pause-8",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
+    "tombe": "stays paused when his network comes back; long after, a place counted is not his",
+    "dit": "sa place dite perdue aussitôt : « Compte plein » de lui-même"
    },
    {
-    "id": "film-flux-deux-fois",
+    "id": "pause-9",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
+    "tombe": "forgets it when he leaves for another film",
+    "dit": "le film d'avant repris sous un autre"
    },
    {
-    "id": "film-series-reunies",
+    "id": "pause-10",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts"
     ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
+    "tombe": "takes no « playing » of a cut film for a film that plays",
+    "dit": "le film mort cru reparti"
    },
    {
-    "id": "film-la-sienne-oubliee",
+    "id": "pause-11",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts"
     ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
+    "tombe": "maps a film cut while paused",
+    "dit": "le bouton « Lecture » grisé"
    },
    {
-    "id": "film-derniere-lue",
+    "id": "pause-12",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts"
     ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
+    "tombe": "maps a film cut while it plays",
+    "dit": "un film coupé en pleine lecture dit en pause"
    },
    {
-    "id": "film-sans-index",
+    "id": "pause-13",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
     ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
-   },
-   {
-    "id": "film-sources-sans-copies",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
-    ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
-   },
-   {
-    "id": "film-sources-lui-meme",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
-    ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
-   },
-   {
-    "id": "film-sources-cachee",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
-    ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
-   },
-   {
-    "id": "film-sources-tout-lu",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
-    ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
+    "tombe": "keeps a film cut while he had it paused: still a paused film",
+    "dit": "quitter la page ferme le film en pause"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "apps/electron-backend/src/app/database/operations/search-one-per-film.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-own-copies.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-words.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources.operations.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts",
-   "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts",
-   "libs/shared/interfaces/src/lib/duplicate-title-key.util.ts"
+   "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
+   "apps/electron-backend/src/main.ts",
+   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "apps/web-e2e/src/sonde-coupure-2.e2e.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/ipc-commands.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-cut-in-pause.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts"
   ]
  }
 }
