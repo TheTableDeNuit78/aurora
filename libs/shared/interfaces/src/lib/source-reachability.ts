@@ -35,4 +35,6 @@ export interface SourceHealthHistoryEntry {
      * is not this source's any more.
      */
     connection?: string;
+    /** The day the account ends (Unix seconds); only while `ok`. */
+    expiresAtSeconds?: number;
 }

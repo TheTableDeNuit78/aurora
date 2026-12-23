@@ -96,6 +96,7 @@ export * from './lib/xtream-item.interface';
 export * from './lib/xtream-live-stream.interface';
 export * from './lib/xtream-portal.utils';
 export * from './lib/account-end.util';
+export * from './lib/account-takeover.interface';
 export * from './lib/xtream-backup-servers';
 export * from './lib/xtream-restore-state.util';
 export * from './lib/xtream-favorite.interface';
@@ -140,11 +141,11 @@ export * from './lib/hosted-server.interface';
 // the startup path (3R-OCTETS-DEMARRAGE-DEPASSE).
 export * from './lib/aurora-sync-keys';
 export * from './lib/aurora-list-keys';
+export * from './lib/aurora-pc-downloads';
 export * from './lib/aurora-pc-films';
 export * from './lib/aurora-playing';
 export * from './lib/playback-cut';
 export * from './lib/account-stream.util';
-export * from './lib/relay-start-name';
 export * from './lib/local-film.util';
 export * from './lib/aurora-catalog';
 export * from './lib/aurora-recent';
@@ -154,6 +155,7 @@ export * from './lib/phone-app';
 export * from './lib/phone-app-back';
 export * from './lib/phone-app-film';
 export * from './lib/phone-app-place';
+export * from './lib/phone-network';
 
 export * from './lib/playlist-source-identity.util';
 

@@ -20,8 +20,7 @@ import {
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
-import { Observable, of } from 'rxjs';
-import { barPageLoaders, loadBarPages } from './load-bar-pages';
+import { Observable } from 'rxjs';
 import {
     createXtreamRoutes,
     warmXtreamSheets,
@@ -266,93 +265,6 @@ describe('createXtreamRoutes', () => {
                 jest.clearAllTimers();
                 jest.useRealTimers();
             }
-        });
-    });
-
-    // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
-    // de l'application est réduit »): the first click on a page of the bar
-    // read its code from the disk.
-    describe('the pages of the bar loaded at idle', () => {
-        const page = (path: string) => ({
-            path,
-            loadComponent: jest.fn(async () => class {}),
-        });
-
-        it('takes the very loaders of the routes, the gate and Films first', () => {
-            const gate = createXtreamRoutes()[0].children?.find(
-                (route) => route.path === '' && route.loadComponent
-            );
-            const at = (path: string) =>
-                gate?.children?.find((route) => route.path === path);
-            const settings = page(':section');
-            const downloads = page('downloads');
-            const favorites = page('global-favorites');
-            const loaders = barPageLoaders([
-                { path: '', pathMatch: 'full', redirectTo: 'workspace' },
-                {
-                    path: 'workspace',
-                    children: [
-                        page('dashboard'),
-                        favorites,
-                        page('downloads/:downloadId'),
-                        downloads,
-                        {
-                            path: 'settings',
-                            children: [
-                                { path: '', redirectTo: 'overview' },
-                                settings,
-                            ],
-                        },
-                    ],
-                },
-            ]);
-
-            expect(loaders).toEqual([
-                gate?.loadComponent,
-                at('vod')?.children?.find((route) => route.matcher)
-                    ?.loadComponent,
-                gate?.children?.find((route) => route.matcher)?.loadComponent,
-                at('search')?.loadComponent,
-                ...XTREAM_SHEET_LOADERS,
-                settings.loadComponent,
-                downloads.loadComponent,
-                favorites.loadComponent,
-            ]);
-            expect(loaders).not.toContain(undefined);
-        });
-
-        it('loads one per idle moment, a failed one and a missing one left to the click', async () => {
-            const steps: string[] = [];
-            const step = (name: string) => () => {
-                steps.push(name);
-                return Promise.resolve(class {});
-            };
-            const failing = () => {
-                steps.push('fails');
-                return Promise.reject(new Error('offline'));
-            };
-            const observable = () => {
-                steps.push('observable');
-                return of(class {});
-            };
-            const idle = async () => void steps.push('idle');
-
-            await loadBarPages(
-                [step('films'), failing, undefined, observable, step('last')],
-                idle
-            );
-
-            expect(steps).toEqual([
-                'idle',
-                'films',
-                'idle',
-                'fails',
-                'idle',
-                'idle',
-                'observable',
-                'idle',
-                'last',
-            ]);
         });
     });
 

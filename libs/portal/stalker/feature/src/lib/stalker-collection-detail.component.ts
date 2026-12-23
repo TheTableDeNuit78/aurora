@@ -76,7 +76,7 @@ import {
                 (resumeClicked)="onVodResume($event)"
                 (favoriteToggled)="onVodFavoriteToggled($event)"
                 (watchedToggled)="playback.toggleSelectedVodWatched($event)"
-                (inlineTimeUpdated)="handleInlineTimeUpdate($event)"
+                [hearInlineTime]="handleInlineTimeUpdate"
                 (inlinePlaybackClosed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
                 (resetProgressRequested)="
@@ -259,12 +259,13 @@ export class StalkerCollectionDetailComponent {
         this.favorites.toggle(event);
     }
 
-    handleInlineTimeUpdate(event: {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly handleInlineTimeUpdate = (event: {
         currentTime: number;
         duration: number;
-    }): void {
+    }): void => {
         this.playback.handleInlineTimeUpdate(event);
-    }
+    };
 
     closeInlinePlayer(): void {
         this.playback.closeInlinePlayer();

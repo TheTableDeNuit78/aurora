@@ -126,7 +126,9 @@ public class ProtocolDiscoveryTest {
             assertEquals("explicit refusal permits probe", Boolean.TRUE,
                 WebBackend.describeConnectionFailure(HttpFetcher.mapNetworkError(new ConnectException(message))).get("canTryHttp"));
         }
-        for (String message : new String[] { "Network is unreachable", "isConnected failed: ENETUNREACH", "Connection timed out", "", "notECONNREFUSED", "ENETUNREACH (Connection refused)" }) {
+        String unexplained = "Failed to connect to /192.0.2.1:80";
+        assertEquals("Android gives no reason", "EHOSTUNREACH", HttpFetcher.codeOf(new ConnectException(unexplained)));
+        for (String message : new String[] { unexplained, "Network is unreachable", "isConnected failed: ENETUNREACH", "Connection timed out", "", "notECONNREFUSED", "ENETUNREACH (Connection refused)" }) {
             assertEquals("other connection failures cannot permit probe", Boolean.FALSE,
                 WebBackend.describeConnectionFailure(HttpFetcher.mapNetworkError(new ConnectException(message))).get("canTryHttp"));
         }

@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { runInNewContext } from 'node:vm';
-import { ScriptTarget, transpile } from 'typescript';
 
 const source = readFileSync(
     join(import.meta.dirname, 'm3u-refresh-main-capture.ts'),
@@ -146,32 +144,6 @@ describe('Xtream main capture integration', () => {
         assert.ok(xtreamMatch >= 0);
         assert.ok(m3uMatch >= 0);
         assert.ok(xtreamMatch < m3uMatch);
-    });
-
-    it('leaves out the worker that writes an update apart, never the one the clicks wait for', () => {
-        // The function goes to the app as text: it is run here as it is there.
-        const classify = runInNewContext(
-            `${transpile(
-                section(
-                    'const classifyRequest = (',
-                    'const readDatabasePlaylistId ='
-                ),
-                { target: ScriptTarget.ES2022 }
-            )}\nclassifyRequest`
-        ) as (message: Record<string, unknown>) => string | null;
-
-        assert.equal(
-            classify({ operation: 'DB_SYNC_XTREAM_CATALOG_APART' }),
-            null
-        );
-        for (const operation of [
-            'DB_BEGIN_CATALOG_SYNC_APART',
-            'DB_END_CATALOG_SYNC_APART',
-            'DB_SYNC_XTREAM_CATALOG',
-            'DB_GET_CONTENT',
-        ]) {
-            assert.equal(classify({ operation }), 'database.worker', operation);
-        }
     });
 
     it('merges stop-buffered Xtream events before timeline serialization', () => {

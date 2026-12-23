@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { EPISODE_ROW_STEP } from '../fullscreen-episode-panel/episode-rows-near-playing';
+import { upNextRailTallest } from './up-next-rail.component';
 
 // 3R-ECRANS-IPTVNATOR (Hugo, 19 Dec 2026 at 01:12): the player's two lists of
 // episodes, the « Up next » rail beside it and the fullscreen panel, are one
@@ -23,6 +25,9 @@ const compiled = (path: string): string =>
     }).css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const rail = compiled('portal-inline-player/up-next-rail.component.scss');
+const stage = compiled(
+    'portal-inline-player/portal-inline-player.component.scss'
+);
 const list = compiled(
     'fullscreen-episode-panel/fullscreen-episode-panel.component.scss'
 );
@@ -47,6 +52,8 @@ function rule(css: string, selector: string): string[] {
 }
 const only = (lines: string[], ...names: string[]): string[] =>
     lines.filter((line) => names.includes(line.split(':')[0]));
+const px = (lines: string[], name: string): number =>
+    parseFloat(only(lines, name)[0]?.split(': ')[1] ?? '');
 const without = (lines: string[], name: string): string[] =>
     lines.filter((line) => line.split(':')[0] !== name);
 
@@ -83,6 +90,29 @@ describe('the « Up next » rail wears the fullscreen list', () => {
         expect(only(row, 'grid-template-columns')).toEqual([
             'grid-template-columns: 112px minmax(0, 1fr)',
         ]);
+    });
+
+    // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: what the rail keeps for a row it has
+    // not built yet, and how many it builds first, are the sheets' own.
+    it('a row and the stage are as tall as the rail counts them', () => {
+        const row = rule(rail, '.up-next__item');
+        const still = px(row, 'grid-template-columns');
+        const [width, height] = (
+            only(rule(rail, '.up-next__thumb'), 'aspect-ratio')[0] ?? ''
+        )
+            .replace('aspect-ratio: ', '')
+            .split('/')
+            .map(Number);
+
+        expect(
+            2 * px(row, 'padding') +
+                (still * height) / width +
+                px(row, 'border-bottom')
+        ).toBe(EPISODE_ROW_STEP);
+        expect(
+            only(rule(stage, '.player-shell__viewport'), 'max-height')
+        ).toEqual(['max-height: min(70vh, 720px)']);
+        expect([800, 2000].map(upNextRailTallest)).toEqual([560, 720]);
     });
 
     it('the same frame and the same title as the fullscreen panel', () => {

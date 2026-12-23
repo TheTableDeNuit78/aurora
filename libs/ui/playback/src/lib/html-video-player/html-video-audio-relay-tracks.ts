@@ -73,12 +73,6 @@ export function listsOwnAudioTracks(video: HTMLVideoElement): boolean {
     return (video as { audioTracks?: unknown }).audioTracks !== undefined;
 }
 
-/** How many sound tracks the element lists; null: it cannot list them. */
-export function ownSoundTracks(video: HTMLVideoElement): number | null {
-    const { audioTracks } = video as { audioTracks?: { length?: number } };
-    return typeof audioTracks?.length === 'number' ? audioTracks.length : null;
-}
-
 /** What the film's sounds need of the relay (`HtmlVideoAudioRelay`). */
 export interface RelayFilmAudioHost {
     readonly video: HTMLVideoElement;

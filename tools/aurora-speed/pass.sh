@@ -46,8 +46,19 @@ mkdir -p "$OUT"
 if tasklist //FI "IMAGENAME eq Aurora.exe" //NH 2>/dev/null | grep -qi aurora.exe; then
     echo "un Aurora.exe tourne déjà : pas de mesure"; exit 3
 fi
-# joue: past the full-power note and an incomplete read (hugo-joue.sh). Without it, `if joue` would be false and the pass would measure
-# (window 4, 27 Nov 2026 at 18:05): no measure.
+# A step that failed in the first pass fails in the next ones (window 2, 23 Dec 2026, 5-MESURE-ETAPE-MANQUANTE-ARRET-F2; Hugo at 14:27: « fait tout
+# les trucs que tu peux pour regler nos freins »): of the 61 measures of three days, 13 had one, 12 of them to the last pass, none done at the
+# second — 58 min of tables with a hole that same day. The next passes do not start (8), and the step is said. PASS_MALGRE=1: they do, for who
+# wants the other steps (run-speed-locks.sh).
+if [ "$N" != 1 ] && [ -z "${PASS_MALGRE:-}" ] && [ -f "$OUT/passage-1.json" ]; then
+    MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/passage-1.json" 2>/dev/null)
+    if [ -n "$MANQUE" ]; then
+        echo "passage $N : pas parti — au passage 1, il manque : $MANQUE. À corriger d'abord (PASS_MALGRE=1 : mesurer quand même le reste)"
+        exit 8
+    fi
+fi
+# joue: past the full-power note and an incomplete read, and the pause for the short commands that wait (hugo-joue.sh). Without it, `if joue`
+# would be false and the pass would measure (window 4, 27 Nov 2026 at 18:05): no measure.
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
 if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
 # The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw

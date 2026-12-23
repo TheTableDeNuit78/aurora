@@ -254,7 +254,17 @@ describe('EpgGuideNowPlayingComponent, Idée 2', () => {
         expect(logo.getAttribute('alt')).toBe('');
         // The channel name is still the first span (the e2e reads it so).
         expect(text(eyebrow.querySelector(':scope > span'))).toBe('Nova Info');
-        logo.dispatchEvent(new Event('error'));
+        // 5-GUIDE-BANDEAU-LOGO-D-AVANT-F5: another channel, another picture;
+        // the same one kept the last logo beside the new name.
+        fixture.componentRef.setInput(
+            'channelLogo',
+            'https://logos.example.test/orbit.png'
+        );
+        fixture.detectChanges();
+        const next = host.querySelector('.now-playing__logo')!;
+        expect(next).not.toBe(logo);
+        expect(host.querySelectorAll('.now-playing__logo')).toHaveLength(1);
+        next.dispatchEvent(new Event('error'));
         fixture.detectChanges();
         expect(host.querySelector('.now-playing__logo')).toBeNull();
         TestBed.resetTestingModule();

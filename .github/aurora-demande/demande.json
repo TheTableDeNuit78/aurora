@@ -1,125 +1,66 @@
 {
- "source": "4111029b4aa682c06e6236a4b382aef37f46bc79",
+ "source": "13a7659d41c1449b9b54a88ca2e12c79b8660ed3",
  "lots": [
-  "f3",
-  "lot-reprise.json"
+  "commit",
+  "double-appui-direct.json"
  ],
- "base": "c39c7c520e900f5850b4279be6f21e6eda17f509",
- "copie": "f3",
+ "base": "c34017152faf5a23846e84256cee7d8db54a9888",
+ "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
-   "tools/aurora-speed/load-app-ts.test.cjs"
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
   ],
   "fausses": [
    {
-    "id": "rep-son-jete",
+    "id": "dad-jamais-en-direct",
     "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
     ],
-    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
+    "tombe": "two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before",
     "dit": ""
    },
    {
-    "id": "rep-sans-marge",
+    "id": "dad-un-cote-pour-les-deux",
     "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
     ],
-    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
+    "tombe": "two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before",
     "dit": ""
    },
    {
-    "id": "rep-en-tete-de-ffmpeg",
+    "id": "dad-plein-ecran-au-bout",
     "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
     ],
-    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
+    "tombe": "two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before",
     "dit": ""
    },
    {
-    "id": "rep-ts-sans-nom-saute",
+    "id": "dad-dit-le-dernier-saut-seul",
     "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
     ],
-    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
-    "dit": ""
-   },
-   {
-    "id": "rep-ts-pas-reconnu",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts"
-    ],
-    "tombe": "asked near a second, starts on the keyframe before it, its sound with it, and says which",
-    "dit": ""
-   },
-   {
-    "id": "rep-pas-a-pas-a-peu-pres",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts"
-    ],
-    "tombe": "a resume and a far place on the bar start on the keyframe before; the clock and the lines follow the second the stream says",
-    "dit": ""
-   },
-   {
-    "id": "rep-pres-a-peu-pres",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts"
-    ],
-    "tombe": "a resume and a far place on the bar start on the keyframe before; the clock and the lines follow the second the stream says",
-    "dit": ""
-   },
-   {
-    "id": "rep-seconde-pas-lue",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts"
-    ],
-    "tombe": "a resume and a far place on the bar start on the keyframe before; the clock and the lines follow the second the stream says",
+    "tombe": "two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
-   "apps/electron-backend-e2e/src/playable-stream-fixture.ts",
-   "apps/electron-backend-e2e/src/xtream-audio-relay.e2e.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept-boxes.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/relay-start-name.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts",
-   "tools/aurora-speed/audio-relay-ceilings-f5.json",
-   "tools/aurora-speed/audio-relay-start.cjs",
-   "tools/aurora-speed/load-app-ts.test.cjs",
-   "tools/aurora-speed/refresh-click-speed.mts"
+   "libs/ui/playback/src/lib/player-controls/controls-jumps.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
   ]
  }
 }

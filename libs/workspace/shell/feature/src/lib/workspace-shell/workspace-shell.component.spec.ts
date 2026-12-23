@@ -96,6 +96,8 @@ class MockWorkspaceShellHeaderComponent {
     readonly showContextDrawerToggle = input(false);
     readonly isContextDrawerOpen = input(false);
     readonly headerSidebarToggle = input<unknown>(null);
+    readonly workRing = input<unknown>(null);
+    readonly workRingOpened = output<void>();
     readonly backRequested = output<void>();
     readonly searchChanged = output<string>();
     readonly searchSubmitted = output<string>();
@@ -228,6 +230,8 @@ class MockWorkspaceShellFacade {
     readonly canRefreshPlaylist = signal(true);
     readonly isRefreshingPlaylist = signal(false);
     refreshCurrentPlaylist = jest.fn();
+    readonly workRing = signal(null);
+    openLoadingScreen = jest.fn();
 
     onSearchInput = jest.fn();
     onSearchEnter = jest.fn();

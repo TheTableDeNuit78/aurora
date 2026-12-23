@@ -9,7 +9,6 @@ export const DB_WORKER_OPERATIONS = [
     'DB_UPDATE_CATEGORY_VISIBILITY',
     'DB_HAS_CONTENT',
     'DB_COUNT_CONTENT_BY_TYPE',
-    'DB_GET_CATALOG_REVISION',
     'DB_TITLES_TOLD_APART_BY_COUNTRY',
     'DB_SEARCH_PROGRAMMES',
     'DB_GET_CONTENT',
@@ -17,6 +16,7 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SAVE_CONTENT',
     'DB_CLEAR_XTREAM_IMPORT_CACHE',
     'DB_GET_CONTENT_BY_XTREAM_ID',
+    'DB_GET_CONTENT_BY_XTREAM_IDS',
     'DB_SET_CONTENT_METADATA_IF_MISSING',
     'DB_SEARCH_CONTENT',
     'DB_CREATE_PLAYLIST',
@@ -77,6 +77,8 @@ export const DB_WORKER_OPERATIONS = [
     'DB_GET_TMDB_CARD_PROVIDER_SHEET',
     'DB_MATCH_TITLES',
     'DB_FIND_TITLE_SOURCES',
+    'DB_PREVIEW_ACCOUNT_TAKEOVER',
+    'DB_APPLY_ACCOUNT_TAKEOVER',
     'DB_GET_VOD_SOURCE_PIN',
     'DB_LIST_VOD_SOURCE_PINS',
     'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
@@ -95,8 +97,7 @@ export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
  * which never travel to the renderer (C142 a); so do the titles whose sound
  * tracks are read in their files (Hugo, 20 Dec 2026); so do the accounts whose
  * series wait for their list's backdrops, and the list itself (C158 a); so do
- * the provider's lists of a catalog update by difference (R5, C207 b), and the
- * marks around one written apart (5-ACTUALISER-CATALOGUE-A-PART-F3); so does
+ * the provider's lists of a catalog update by difference (R5, C207 b); so does
  * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT), and that
  * read-back itself (5-RELECTURE-TITRES-ECOUTES-F3); so does the catalog the PC
  * puts on its server for the phone (3R-TEL-CATALOGUE); so do the sites the
@@ -112,9 +113,6 @@ export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
     'DB_SERIES_BACKDROP_FILL_ACCOUNTS',
     'DB_FILL_SERIES_BACKDROPS',
     'DB_SYNC_XTREAM_CATALOG',
-    'DB_SYNC_XTREAM_CATALOG_APART',
-    'DB_BEGIN_CATALOG_SYNC_APART',
-    'DB_END_CATALOG_SYNC_APART',
     'DB_PHONE_CATALOG',
     'DB_PICTURE_SITES',
     'DB_CHECK_MARKED_DATABASE',
@@ -136,8 +134,7 @@ export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
  * The long reads asked of a database worker of their own, gone once it
  * answers (`database-worker-of-its-own.ts`): in the app's worker, the clicks
  * waited for their end; in the main process, every window did
- * (`DB_READ_BACK_HEARD`). That one and `DB_SYNC_XTREAM_CATALOG_APART` write
- * too, by short transactions.
+ * (`DB_READ_BACK_HEARD`, which writes too, by short transactions).
  */
 export const DB_LONG_READ_OPERATIONS = [
     'DB_FRENCH_AUDIO_CANDIDATES',
@@ -145,7 +142,6 @@ export const DB_LONG_READ_OPERATIONS = [
     'DB_PHONE_CATALOG',
     'DB_READ_BACK_HEARD',
     'DB_PICTURE_SITES',
-    'DB_SYNC_XTREAM_CATALOG_APART',
 ] as const satisfies readonly DbMainProcessWorkerOperation[];
 
 export type DbOwnWorkerOperation =

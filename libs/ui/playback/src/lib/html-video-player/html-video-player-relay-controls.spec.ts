@@ -111,10 +111,8 @@ describe('htmlVideoRelayControls — the relay as the shared controls reach it',
         );
 
         timeline?.seek?.(1200);
-        expect(fake.seek).toHaveBeenCalledWith(1200, undefined, undefined);
+        expect(fake.seek).toHaveBeenCalledWith(1200);
         expect(announceJump).toHaveBeenCalledTimes(1);
-        timeline?.seek?.(1200, true);
-        expect(fake.seek).toHaveBeenLastCalledWith(1200, undefined, true);
 
         timeline?.toggleRestartPlay?.();
         expect(fake.stream.toggleRestartPlay).toHaveBeenCalledTimes(1);
@@ -127,7 +125,7 @@ describe('htmlVideoRelayControls — the relay as the shared controls reach it',
         });
         const { controls, announceJump } = controlsOver(fake);
         controls.timeline?.()?.seek?.(1200);
-        expect(fake.seek).toHaveBeenCalledWith(1200, undefined, undefined);
+        expect(fake.seek).toHaveBeenCalledWith(1200);
         expect(announceJump).not.toHaveBeenCalled();
     });
 

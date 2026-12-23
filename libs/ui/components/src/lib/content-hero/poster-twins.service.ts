@@ -1,6 +1,10 @@
 import { Injectable, signal } from '@angular/core';
 import { PHONE_UPRIGHT_MEDIA } from '../season-container/phone-upright';
-import { phonePosterWidth, tmdbPictureOver } from './phone-picture';
+import {
+    PC_POSTER_WIDTH,
+    phonePosterWidth,
+    tmdbPictureOver,
+} from './phone-picture';
 
 /** TMDB's own image host: its posters have no twin to try. */
 const TMDB_IMAGE_HOST = 'image.tmdb.org';
@@ -85,27 +89,32 @@ export class PosterTwins {
     }
 
     /**
-     * 3.23: `addresses` for a card. On a phone, each TMDB picture comes first
-     * at the size the card draws, then as given — 92 % of Hugo's films give a
-     * 600x900 poster, 79 KB on average, for a card 311 dots wide: 33 KB at
-     * w342 (22 Dec 2026, `peser-affiches.cjs`). `width`, in CSS pixels, for a
-     * card that is not a poster's. The sheet asks as the cards do: its poster
-     * is narrower, and theirs is already there.
+     * 3.23, 5-AFFICHES-TAILLE-CARTE-PC-F8: `addresses` for a card. Each TMDB
+     * picture comes first at the size the cards draw, then as given — 92 % of
+     * Hugo's films give a 600x900 poster, 79 KB on average, for a card 311
+     * dots wide on his phone and 112 to 220 on his PC: 33 KB at w342 (22 Dec
+     * 2026, `peser-affiches.cjs`). `phoneWidth`, in CSS pixels, for a card
+     * that is not a poster's on a phone; a PC has one width for all. The
+     * sheet asks as the cards do: its poster is narrower, and theirs is
+     * already there.
      */
     cardAddresses(
         url: string | null | undefined,
-        width?: number
+        phoneWidth?: number
     ): readonly string[] {
         const given = this.addresses(url);
-        if (!this.phone?.matches) return given;
-        const pixels =
-            (width ?? phonePosterWidth(globalThis.screen.width)) *
-            globalThis.devicePixelRatio;
+        const width = this.phone?.matches
+            ? (phoneWidth ?? phonePosterWidth(globalThis.screen.width))
+            : PC_POSTER_WIDTH;
+        const pixels = width * globalThis.devicePixelRatio;
         const all: string[] = [];
         for (const address of given) {
             const sized = tmdbPictureOver(address, pixels);
             if (sized) all.push(sized);
-            all.push(address);
+            // One the app made (a twin, a poster found by its name): a file
+            // TMDB lacks is missing at every size, so one try.
+            if (!sized || !address.startsWith(TMDB_POSTER_BASE))
+                all.push(address);
         }
         return all;
     }

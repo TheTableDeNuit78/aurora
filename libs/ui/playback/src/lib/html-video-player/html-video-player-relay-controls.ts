@@ -26,9 +26,8 @@ export function htmlVideoRelayControls(
                 ? {
                       ...timeline,
                       // 3R-SAUT-RELAIS-FERME-AUSSITOT: heard now.
-                      seek: (seconds: number, pointed?: boolean) =>
-                          active.seek(seconds, undefined, pointed) &&
-                          announceJump(),
+                      seek: (seconds: number) =>
+                          active.seek(seconds) && announceJump(),
                       restarting: active.stream.restarting(),
                       restartPlays: active.stream.restartPlays(),
                       toggleRestartPlay: () =>

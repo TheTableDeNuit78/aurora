@@ -201,8 +201,6 @@ async function createAc3Portal(film: Buffer) {
 interface VideoReading {
     src: string;
     start: number | null;
-    /** The name of its picture track: a stream started near a second says it. */
-    said: string | null;
     currentTime: number;
     audioBytes: number;
     videoBytes: number;
@@ -216,12 +214,10 @@ function readVideo(element: HTMLVideoElement): VideoReading {
         webkitAudioDecodedByteCount?: number;
         webkitVideoDecodedByteCount?: number;
         audioTracks?: { length: number };
-        videoTracks?: ArrayLike<{ label?: string }>;
     };
     return {
         src,
         start: start === undefined ? null : Number(start),
-        said: counters.videoTracks?.[0]?.label ?? null,
         currentTime: element.currentTime,
         audioBytes: counters.webkitAudioDecodedByteCount ?? -1,
         videoBytes: counters.webkitVideoDecodedByteCount ?? -1,
@@ -394,10 +390,6 @@ test('@electron @xtream an AC-3 film plays with its sound through the relay: fro
             const relayed = await playThroughRelay();
             expect(relayed.start).toBeGreaterThanOrEqual(15);
             expect(relayed.start).toBeLessThan(16);
-            // 5-REPRISE-RELAYEE-IMAGE-CLE-F3: on the keyframe there (one per
-            // second), which Chromium reads in the picture track's name.
-            expect(relayed.src).toContain('&near=1');
-            expect((await read()).said).toBe('aurora-start:000015.000');
         });
 
         // 3R-ST-SAUT-LECTEUR-FERME (the 5th window, 5 Dec 2026 at 00:47): a

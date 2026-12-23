@@ -236,36 +236,45 @@
             <mat-icon aria-hidden="true" svgIcon="more_vert" />
         </button>
         <mat-menu #seriesMenu="matMenu" xPosition="before">
-            <app-download-source-menu-header [sourceName]="entity.sourceName" />
-            <button
-                mat-menu-item
-                type="button"
-                [attr.aria-label]="
-                    ('DOWNLOADS.OPEN_EPISODES' | translate) +
-                    ': ' +
-                    entity.title
-                "
-                (click)="openEpisodes(entity)"
-            >
-                <mat-icon aria-hidden="true" svgIcon="video_library" />
-                <span>{{ 'DOWNLOADS.OPEN_EPISODES' | translate }}</span>
-            </button>
-            @if (canRelocate()) {
+            <ng-template matMenuContent>
+                <app-download-source-menu-header
+                    [sourceName]="entity.sourceName"
+                />
                 <button
                     mat-menu-item
                     type="button"
-                    data-test-id="download-library-relocate"
                     [attr.aria-label]="
-                        ('DOWNLOADS.RELOCATE.ACTION' | translate) +
+                        ('DOWNLOADS.OPEN_EPISODES' | translate) +
                         ': ' +
                         entity.title
                     "
-                    (click)="relocateMany.emit(entity.members)"
+                    (click)="openEpisodes(entity)"
                 >
-                    <mat-icon aria-hidden="true" svgIcon="drive_file_move" />
-                    <span>{{ 'DOWNLOADS.RELOCATE.ACTION' | translate }}</span>
+                    <mat-icon aria-hidden="true" svgIcon="video_library" />
+                    <span>{{ 'DOWNLOADS.OPEN_EPISODES' | translate }}</span>
                 </button>
-            }
+                @if (canRelocate()) {
+                    <button
+                        mat-menu-item
+                        type="button"
+                        data-test-id="download-library-relocate"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.RELOCATE.ACTION' | translate) +
+                            ': ' +
+                            entity.title
+                        "
+                        (click)="relocateMany.emit(entity.members)"
+                    >
+                        <mat-icon
+                            aria-hidden="true"
+                            svgIcon="drive_file_move"
+                        />
+                        <span>{{
+                            'DOWNLOADS.RELOCATE.ACTION' | translate
+                        }}</span>
+                    </button>
+                }
+            </ng-template>
         </mat-menu>
     </article>
 </ng-template>
@@ -343,92 +352,94 @@
                 <mat-icon aria-hidden="true" svgIcon="more_vert" />
             </button>
             <mat-menu #itemMenu="matMenu" xPosition="before">
-                <app-download-source-menu-header
-                    [sourceName]="entity.sourceName"
-                />
-                <button
-                    mat-menu-item
-                    type="button"
-                    [disabled]="isPending(entity.item)"
-                    [attr.aria-label]="
-                        ('DOWNLOADS.PLAY' | translate) +
-                        ': ' +
-                        entity.item.title
-                    "
-                    (click)="emitAction('play', entity.item)"
-                >
-                    <mat-icon aria-hidden="true" svgIcon="play_arrow" />
-                    <span>{{ 'DOWNLOADS.PLAY' | translate }}</span>
-                </button>
-                <button
-                    mat-menu-item
-                    type="button"
-                    [disabled]="isPending(entity.item)"
-                    [attr.aria-label]="
-                        ('DOWNLOADS.REVEAL' | translate) +
-                        ': ' +
-                        entity.item.title
-                    "
-                    (click)="emitAction('reveal', entity.item)"
-                >
-                    <mat-icon aria-hidden="true" svgIcon="folder_open" />
-                    <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
-                </button>
-                @if (canRelocate()) {
+                <ng-template matMenuContent>
+                    <app-download-source-menu-header
+                        [sourceName]="entity.sourceName"
+                    />
                     <button
                         mat-menu-item
                         type="button"
-                        data-test-id="download-library-relocate"
                         [disabled]="isPending(entity.item)"
                         [attr.aria-label]="
-                            ('DOWNLOADS.RELOCATE.ACTION' | translate) +
+                            ('DOWNLOADS.PLAY' | translate) +
                             ': ' +
                             entity.item.title
                         "
-                        (click)="relocateMany.emit([entity.item])"
+                        (click)="emitAction('play', entity.item)"
                     >
-                        <mat-icon
-                            aria-hidden="true"
-                            svgIcon="drive_file_move"
-                        />
-                        <span>{{
-                            'DOWNLOADS.RELOCATE.ACTION' | translate
-                        }}</span>
+                        <mat-icon aria-hidden="true" svgIcon="play_arrow" />
+                        <span>{{ 'DOWNLOADS.PLAY' | translate }}</span>
                     </button>
-                }
-                <button
-                    mat-menu-item
-                    type="button"
-                    [disabled]="isPending(entity.item)"
-                    [attr.aria-label]="
-                        ('DOWNLOADS.COPY_URL' | translate) +
-                        ': ' +
-                        entity.item.title
-                    "
-                    (click)="emitAction('copy-url', entity.item)"
-                >
-                    <mat-icon aria-hidden="true" svgIcon="content_copy" />
-                    <span>{{ 'DOWNLOADS.COPY_URL' | translate }}</span>
-                </button>
-                <mat-divider />
-                <button
-                    mat-menu-item
-                    type="button"
-                    class="app-menu-item--danger"
-                    [disabled]="isPending(entity.item)"
-                    [attr.aria-label]="
-                        ('DOWNLOADS.REMOVE_FROM_DISK' | translate) +
-                        ': ' +
-                        entity.item.title
-                    "
-                    (click)="emitAction('remove', entity.item)"
-                >
-                    <!-- C214 a: a file on the disk leaves with its file. -->
-                    <mat-icon aria-hidden="true" svgIcon="delete_outline" />
-                    <span>
-                        {{ 'DOWNLOADS.REMOVE_FROM_DISK' | translate }}
-                    </span>
-                </button>
+                    <button
+                        mat-menu-item
+                        type="button"
+                        [disabled]="isPending(entity.item)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.REVEAL' | translate) +
+                            ': ' +
+                            entity.item.title
+                        "
+                        (click)="emitAction('reveal', entity.item)"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="folder_open" />
+                        <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
+                    </button>
+                    @if (canRelocate()) {
+                        <button
+                            mat-menu-item
+                            type="button"
+                            data-test-id="download-library-relocate"
+                            [disabled]="isPending(entity.item)"
+                            [attr.aria-label]="
+                                ('DOWNLOADS.RELOCATE.ACTION' | translate) +
+                                ': ' +
+                                entity.item.title
+                            "
+                            (click)="relocateMany.emit([entity.item])"
+                        >
+                            <mat-icon
+                                aria-hidden="true"
+                                svgIcon="drive_file_move"
+                            />
+                            <span>{{
+                                'DOWNLOADS.RELOCATE.ACTION' | translate
+                            }}</span>
+                        </button>
+                    }
+                    <button
+                        mat-menu-item
+                        type="button"
+                        [disabled]="isPending(entity.item)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.COPY_URL' | translate) +
+                            ': ' +
+                            entity.item.title
+                        "
+                        (click)="emitAction('copy-url', entity.item)"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="content_copy" />
+                        <span>{{ 'DOWNLOADS.COPY_URL' | translate }}</span>
+                    </button>
+                    <mat-divider />
+                    <button
+                        mat-menu-item
+                        type="button"
+                        class="app-menu-item--danger"
+                        [disabled]="isPending(entity.item)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.REMOVE_FROM_DISK' | translate) +
+                            ': ' +
+                            entity.item.title
+                        "
+                        (click)="emitAction('remove', entity.item)"
+                    >
+                        <!-- C214 a: a file on the disk leaves with its file. -->
+                        <mat-icon aria-hidden="true" svgIcon="delete_outline" />
+                        <span>
+                            {{ 'DOWNLOADS.REMOVE_FROM_DISK' | translate }}
+                        </span>
+                    </button>
+                </ng-template>
             </mat-menu>
         </div>
 

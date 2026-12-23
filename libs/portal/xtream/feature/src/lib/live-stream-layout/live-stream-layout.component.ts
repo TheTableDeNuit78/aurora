@@ -127,6 +127,7 @@ import {
     type PlaybackDiagnosticCode,
 } from '@iptvnator/playback/util';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
+import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { LiveStartSlowNotice } from './live-start-slow-notice';
 import { injectLiveSessionFailures } from './live-session-failures';
@@ -685,6 +686,13 @@ export class LiveStreamLayoutComponent
     });
 
     constructor() {
+        // The first channel's place, asked before its click — one clicked on
+        // the Accueil too, as Direct opens for it; nothing while one plays.
+        askPlaceAhead({
+            playlist: this.xtreamStore.currentPlaylist,
+            startable: signal(true),
+            channels: true,
+        });
         // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le
         // direct, je clique sur un direct et que je fais bouton de souris,
         // bah, ça me remet dans le direct et non pas dans Serie ou autre »):

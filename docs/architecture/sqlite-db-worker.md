@@ -162,23 +162,6 @@ turn. That second worker prepares no search and starts no deletion, and what it
 writes that the long-lived worker keeps in memory is read again there
 (`DB_RELOAD_HEARD_FRENCH`).
 
-« Actualiser » and the daily update of an Xtream catalog run in a worker of
-their own too (`DB_SYNC_XTREAM_CATALOG_APART`,
-`services/xtream-catalog-sync-apart.ts`): reading the provider's list, then
-every title kept, and comparing them is one go no click can cut (665 ms for
-106,522 films, 21 Dec 2026). That worker commits 1,000 rows at a time, with a
-pause between two. The long-lived one is told when it begins and when it ends
-(`DB_BEGIN_CATALOG_SYNC_APART`, `DB_END_CATALOG_SYNC_APART`), for it keeps the
-revision the lists read ahead are judged on (`workers/catalog-revision.ts`):
-none in between, a new one at the end, even after a failure. A first import
-stays in the long-lived worker (`DB_SYNC_XTREAM_CATALOG`): its single
-transaction would keep a star or a position from being saved.
-
-Two connections then write at the same time. SQLite makes a transaction that
-begins wait for its turn (`busy_timeout`), but refuses at once one that has read
-and then writes. So every transaction of a database worker begins IMMEDIATE
-(`takeWriteLockFirst`, `workers/database.worker-connection.ts`).
-
 ### Packaged worker bootstrap
 
 Packaged Electron builds do not load worker scripts and native modules from the
@@ -227,7 +210,8 @@ Each enabled request gets a fresh event-loop-delay histogram and records:
 
 Histogram arming waits until the histogram has a sample; flushing waits for its
 sample count to advance after work ends. Both waits use condition-based timer
-polling. Arming permits the two poll turns that `monitorEventLoopDelay()` needs
+polling, and read the histogram once the timers of the turn have all run.
+Arming permits the two poll turns that `monitorEventLoopDelay()` needs
 before its first sample, then applies the 50 ms elapsed deadline; it always
 stops by the 50-poll ceiling. Flushing has no poll floor and stops after 50 ms
 or 50 polls. The waits have separate caps, and timer scheduling may overshoot
@@ -612,9 +596,11 @@ boundary if a handler becomes heavy enough to block the main process.
 2. `DB_GET_CONTENT`
 3. `DB_SAVE_CONTENT`
 4. `DB_GET_CONTENT_BY_XTREAM_ID`
-5. `DB_SEARCH_CONTENT`
-6. `DB_GET_GLOBAL_RECENTLY_ADDED`
-7. `DB_SEARCH_PROGRAMMES`
+5. `DB_GET_CONTENT_BY_XTREAM_IDS`: several titles of one kind in one request,
+   each the row the previous one gives (« Nouveautés », the update's message)
+6. `DB_SEARCH_CONTENT`
+7. `DB_GET_GLOBAL_RECENTLY_ADDED`
+8. `DB_SEARCH_PROGRAMMES`
 
 `DB_SEARCH_PROGRAMMES` (idea 57, « À la télé » in the search page) reads the
 guide's titles by their word index (`epg_programs_fts`), from the first

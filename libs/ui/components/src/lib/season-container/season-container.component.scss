@@ -215,6 +215,11 @@
     background: var(--app-series-episodes-bg, var(--app-widget-bg));
 }
 
+// The rows still to build (`season-first-rows.ts`): never squeezed.
+.episodes-room {
+    flex: none;
+}
+
 // ============================================================================
 // A phone held upright — the shell's `TOUCH_PHONE_MEDIA`
 // ============================================================================

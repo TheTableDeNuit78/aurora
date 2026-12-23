@@ -211,8 +211,7 @@ const defaultSpawn: SpawnRelayProcess = (binary, args, extraPipes = 0) =>
  * user jumped) stops the older one first — a panel allowing one connection
  * per account would otherwise refuse the jump. With `keepConverted`, a jump
  * inside what is converted is served by the ffmpeg already running, asking
- * the panel for nothing; `&near=1` starts another on the keyframe before the
- * second asked (`serveRelayElement`). The token is 144 random bits,
+ * the panel for nothing. The token is 144 random bits,
  * and only http(s) sources the caller validated ever reach ffmpeg.
  */
 export class AudioRelayServer {
@@ -508,8 +507,7 @@ export class AudioRelayServer {
                 start,
                 sounds,
                 binary,
-                response,
-                url.searchParams.get('near') === '1'
+                response
             );
         if (session.subtitles?.tracks !== null) {
             run();

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts
+index db63fd5..c579f93 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts
+@@ -160,7 +160,7 @@ export class ControlsFingerJumps implements PictureTouches {
+ 
+     canJump(way: number): boolean {
+         const { jumps } = this.controls;
+-        return way < 0 ? jumps.canGoBack() : jumps.canGoForward();
++        return way !== 0 && jumps.canSeek();
+     }
+ 
+     jump(seconds: number, total: number): number {

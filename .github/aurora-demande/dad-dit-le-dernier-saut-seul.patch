@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-jumps.ts b/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
+index 6a9de7a..34a376f 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
+@@ -137,7 +137,7 @@ export class ControlsJumps {
+         const step = Math.sign(seconds) * Math.min(Math.abs(seconds), room);
+         this.deps.liveLag().jump(() => this.deps.commands().seekBy(step));
+         this.deps.jumped(from, step);
+-        this.say(total - seconds + step);
++        this.say(step);
+         return step;
+     }
+ 
