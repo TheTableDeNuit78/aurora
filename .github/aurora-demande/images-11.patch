@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-shelf.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-shelf.ts
+index 9695d23..8d1908b 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-shelf.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-shelf.ts
+@@ -122,7 +122,7 @@ export class SubtitlePictureShelf {
+         const list = this.tracks.get(track) ?? [];
+         this.tracks.set(track, list);
+         let kept = list.find(
+-            (one) => Math.abs(one.startSeconds - startSeconds) <= SAME_SECONDS
++            (one) => one.startSeconds === startSeconds
+         );
+         if (!kept) {
+             if (list.length >= MAX_PER_TRACK) return null;

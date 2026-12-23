@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-bluray.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-bluray.ts
+index 7411e61..8888328 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-bluray.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-bluray.ts
+@@ -177,7 +177,7 @@ export class BluraySubtitleReader {
+             // Sent before the second the film was started at: unknown here.
+             if (!object || !isDrawableSize(object.width, object.height))
+                 continue;
+-            const cropX = Math.min(crop?.x ?? 0, object.width);
++            const cropX = 0;
+             const cropY = Math.min(crop?.y ?? 0, object.height);
+             const width = Math.min(
+                 crop?.width ?? object.width,

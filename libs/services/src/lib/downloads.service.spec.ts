@@ -12,12 +12,9 @@ import type {
     ElectronBridgeDownloadStartPayload,
     ElectronBridgeDownloadStartResult,
 } from '@iptvnator/shared/interfaces';
-import { TranslateService } from '@ngx-translate/core';
 import { DownloadListLoadState } from './download-list-load-state';
-import { DownloadPlaceService } from './download-place.service';
 import { DownloadThroughputTracker } from './download-throughput-tracker';
 import { DownloadItem, DownloadsService } from './downloads.service';
-import { LazySnackBar } from './lazy-snack-bar/lazy-snack-bar';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 
 type TestDownloadsService = {
@@ -38,7 +35,6 @@ type TestDownloadsService = {
     updateMetadata: DownloadsService['updateMetadata'];
     downloadListLoadState: DownloadListLoadState;
     throughput: DownloadThroughputTracker;
-    spaceWaits: { follow: jest.Mock; stop: jest.Mock };
 };
 
 type DownloadsElectronStub = {
@@ -65,11 +61,6 @@ type DownloadsElectronStub = {
         [defaultPath?: string]
     >;
     downloadsGetList: jest.Mock<Promise<DownloadItem[]>, []>;
-    downloadsDiskSpace?: jest.Mock<
-        Promise<{ freeBytes: number | null; ready: number[] }>,
-        []
-    >;
-    onDownloadsUpdate?: (callback: () => void) => () => void;
 };
 
 const metadataSnapshot: DownloadMetadataSnapshot = {
@@ -147,7 +138,6 @@ describe('DownloadsService', () => {
             hasAuthoritativeDownloadList:
                 downloadListLoadState.hasAuthoritativeList,
             hasLoadedDownloads: downloadListLoadState.hasLoaded,
-            spaceWaits: { follow: jest.fn(), stop: jest.fn() },
             throughput: new DownloadThroughputTracker(
                 { now: () => 0, every: () => () => undefined },
                 { load: () => 0, save: () => undefined }
@@ -533,136 +523,6 @@ describe('DownloadsService', () => {
         await service.loadDownloads();
         // Paused by hand since: « Reprendre » is there again.
         expect(isPaused()).toBe(true);
-    });
-
-    // Idea 132: the engine pauses what the disk has no room for; the page
-    // resumes it, since it knows whether a film is playing.
-    describe('downloads waiting for room', () => {
-        const waiting = (id: number): DownloadItem => ({
-            ...createDownload(id),
-            status: 'paused',
-            errorMessage: `DOWNLOAD_WAITS_FOR_SPACE (${1.5 * 1024 ** 3}): Free`,
-        });
-        /** Long enough for whatever must not happen to have happened. */
-        const settled = () =>
-            new Promise<void>((resolve) => setTimeout(resolve, 20));
-        const until = async (done: () => boolean) => {
-            for (let i = 0; i < 400 && !done(); i++) await settled();
-            expect(done()).toBe(true);
-        };
-        let injector: EnvironmentInjector;
-        afterEach(() => injector.destroy());
-
-        async function open(first: DownloadItem[]) {
-            let rows = first;
-            const looks: (() => void)[] = [];
-            jest.spyOn(globalThis, 'setInterval').mockImplementation(((
-                look: () => void,
-                ms: number
-            ) => {
-                if (ms === 20_000) looks.push(look);
-                return 0;
-            }) as never);
-            const space = jest.fn(async () => ({
-                freeBytes: 5,
-                ready: [1, 2],
-            }));
-            const resume = jest.fn(async (_id: number, _folder: string) => ({
-                success: true,
-            }));
-            testWindow.electron = {
-                downloadsDiskSpace: space,
-                downloadsGetDefaultFolder: jest.fn(async () => '/downloads'),
-                downloadsGetList: jest.fn(async () => rows),
-                downloadsResume: resume,
-                onDownloadsUpdate: () => () => undefined,
-            };
-            const notice = jest.fn();
-            injector = createEnvironmentInjector(
-                [
-                    DownloadsService,
-                    DownloadPlaceService,
-                    { provide: LazySnackBar, useValue: { open: notice } },
-                    {
-                        provide: RuntimeCapabilitiesService,
-                        useValue: { supportsDownloads: true },
-                    },
-                    {
-                        provide: TranslateService,
-                        useValue: {
-                            currentLang: 'fr',
-                            instant: (key: string, words?: object) =>
-                                words ? `${key} ${JSON.stringify(words)}` : key,
-                        },
-                    },
-                ],
-                Injector.NULL as unknown as EnvironmentInjector
-            );
-            const service = injector.get(DownloadsService);
-            const show = async (next: DownloadItem[]) => {
-                rows = next;
-                await service.loadDownloads();
-                await settled();
-            };
-            await until(() => service.hasLoadedDownloads());
-            return {
-                looks,
-                notice,
-                place: injector.get(DownloadPlaceService),
-                resume,
-                show,
-                space,
-            };
-        }
-
-        it('resumes them once their disk has room, never while a film plays', async () => {
-            const t = await open([waiting(1), createDownload(2)]);
-            // Read every 20 s, for as long as one waits.
-            await until(() => t.looks.length === 1);
-            t.place.taken.set(true);
-            t.looks[0]();
-            await settled();
-            expect(t.space).not.toHaveBeenCalled();
-
-            t.place.taken.set(false);
-            t.looks[0]();
-            await until(() => t.resume.mock.calls.length > 0);
-            await settled();
-            // The second one is finished: its place in the answer is old.
-            expect(t.resume.mock.calls).toEqual([[1, '/downloads']]);
-
-            // The film started while the disk was being read.
-            t.space.mockImplementationOnce(async () => {
-                t.place.taken.set(true);
-                return { freeBytes: 5, ready: [1] };
-            });
-            window.dispatchEvent(new Event('focus'));
-            await settled();
-            expect(t.space).toHaveBeenCalledTimes(2);
-            expect(t.resume).toHaveBeenCalledTimes(1);
-
-            // None waits any more: nothing is read.
-            t.place.taken.set(false);
-            await t.show([createDownload(1)]);
-            window.dispatchEvent(new Event('focus'));
-            await settled();
-            expect(t.space).toHaveBeenCalledTimes(2);
-        });
-
-        it('says it once when a film starts waiting, not at the next opening', async () => {
-            const t = await open([waiting(1)]);
-            await until(() => t.looks.length === 1);
-            expect(t.notice).not.toHaveBeenCalled();
-
-            await t.show([waiting(1), waiting(2)]);
-            expect(t.notice).toHaveBeenCalledTimes(1);
-            expect(t.notice.mock.calls[0][0]).toBe(
-                'DOWNLOADS.SPACE.NOTICE {"title":"Movie 2","size":"1,5\u00a0DOWNLOADS.THROUGHPUT.UNIT.GB"}'
-            );
-            // The rest of a season: the list says it for each.
-            await t.show([waiting(1), waiting(2), waiting(3)]);
-            expect(t.notice).toHaveBeenCalledTimes(1);
-        });
     });
 
     it('re-downloads a missing completed file by managed id', async () => {

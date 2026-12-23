@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/hosted-audio-relay-answers.ts b/libs/services/src/lib/hosted-audio-relay-answers.ts
+index e4d2373..a14c83f 100644
+--- a/libs/services/src/lib/hosted-audio-relay-answers.ts
++++ b/libs/services/src/lib/hosted-audio-relay-answers.ts
+@@ -80,7 +80,7 @@ export function readSubtitleTracks(
+             language,
+             title,
+             // Idea 17: a Blu-ray's or a DVD's, which are pictures.
+-            ...(picture === 'bluray' || picture === 'dvd' ? { picture } : {}),
++            ...(picture === 'bluray' ? { picture } : {}),
+         });
+     }
+     return tracks;

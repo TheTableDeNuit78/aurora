@@ -49,6 +49,7 @@ public class ShellApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Crashes.watch(this);
         beside.execute(this::ensureServer);
         startPageEngine();
     }

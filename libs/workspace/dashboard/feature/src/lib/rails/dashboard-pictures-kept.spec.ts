@@ -11,7 +11,6 @@ import {
     DashboardDataService,
     DashboardRecommendationsService,
     DashboardTrendingService,
-    DashboardUpcomingService,
 } from '@iptvnator/workspace/dashboard/data-access';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import {
@@ -117,7 +116,6 @@ describe('the home page keeps its pictures once he leaves it', () => {
                     SettingsStore,
                     DashboardTrendingService,
                     DashboardRecommendationsService,
-                    DashboardUpcomingService,
                 ].map((provide) => ({ provide, useValue: {} })),
                 ...(host
                     ? [{ provide: ElementRef, useValue: new ElementRef(host) }]

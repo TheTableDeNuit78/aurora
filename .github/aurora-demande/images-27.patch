@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-place.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-place.ts
+index 9b1f78f..8f06000 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-place.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-place.ts
+@@ -52,7 +52,7 @@ export function subtitlePicturePlace(
+     const across =
+         (film.width * Math.max(1, plane / ratio)) / picture.planeWidth;
+     const down =
+-        (film.height * Math.max(1, ratio / plane)) / picture.planeHeight;
++        (film.height) / picture.planeHeight;
+ 
+     // The middle and the foot of the picture, from the plane's centre.
+     const middle =

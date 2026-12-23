@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/audio-relay/hosted-audio-relay-router.ts b/apps/web-backend/src/app/audio-relay/hosted-audio-relay-router.ts
+index fc85e5d..92fc272 100644
+--- a/apps/web-backend/src/app/audio-relay/hosted-audio-relay-router.ts
++++ b/apps/web-backend/src/app/audio-relay/hosted-audio-relay-router.ts
+@@ -203,7 +203,7 @@ export function createHostedAudioRelayRouter(
+         `${HOSTED_AUDIO_RELAY_STREAM_PATH}/:token/subtitle/:picture`,
+         (req, res) => {
+             const picture = req.params['picture'];
+-            if (typeof picture === 'string' && PICTURE.test(picture))
++            if (typeof picture === 'string')
+                 stream(req, res, picture);
+             else res.sendStatus(404);
+         }

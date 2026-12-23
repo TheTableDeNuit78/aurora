@@ -1,7 +1,14 @@
 import { DestroyRef, ElementRef, inject } from '@angular/core';
 import type { GridListComponent } from '@iptvnator/portal/shared/ui';
 import { readCatalogHeaderLine } from './catalog-header-line';
-import { CatalogTopTitleMemory } from './catalog-top-title-memory';
+import {
+    type CatalogPhoneList,
+    createCatalogPhonePlace,
+} from './catalog-phone-place';
+import {
+    type CatalogTopTitle,
+    CatalogTopTitleMemory,
+} from './catalog-top-title-memory';
 
 /** What the page does with its title at the top (4-12-RETOUR-REGLAGES-F4). */
 export interface CatalogTopTitleReturn {
@@ -36,17 +43,24 @@ export interface CatalogTopTitleReturn {
  * with the card's no longer matched it, and the px came back, on a page
  * made anew — the card cut under the header (1 traced run in 12, 21 Dec
  * 2026). Until a scroll ends, the offset saved with the card's note stands.
+ *
+ * In the phone app, each note is kept with the history entry too, for the
+ * page that opens it again (`catalog-phone-place.ts`).
  */
 export function createCatalogTopTitleReturn(
     gridList: () => GridListComponent | undefined,
-    list: () => string
+    list: () => string,
+    catalog: CatalogPhoneList
 ): CatalogTopTitleReturn {
     const memory = inject(CatalogTopTitleMemory);
     const host: HTMLElement = inject(ElementRef).nativeElement;
     let heldForDetail = false;
     const note = (grid: HTMLElement) => {
         const anchor = gridList()?.topTitle.anchor() ?? null;
-        memory.note(list(), anchor && { ...anchor, scrollTop: grid.scrollTop });
+        const { scrollTop } = grid;
+        const title = anchor && { ...anchor, scrollTop };
+        memory.note(list(), title);
+        keepPhonePlace(scrollTop, title);
     };
     const noteOnScrollEnd = (event: Event) => {
         const target = event.target;
@@ -64,6 +78,18 @@ export function createCatalogTopTitleReturn(
             capture: true,
         })
     );
+    const restore = (title: CatalogTopTitle | null, scrollTop: number) => {
+        // Its place is counted from the line under the header.
+        readCatalogHeaderLine(host);
+        const grid = gridList();
+        if (!title || !grid?.topTitle.restore(title)) {
+            grid?.restoreScrollPosition(scrollTop);
+        }
+    };
+    const keepPhonePlace = createCatalogPhonePlace(catalog, list, (place) => {
+        memory.note(place.list, place.title);
+        restore(memory.at(list(), place.top), place.top);
+    });
     return {
         note(grid) {
             note(grid);
@@ -75,14 +101,7 @@ export function createCatalogTopTitleReturn(
             // its offset is given back, the page leaving saves its own.
             heldForDetail = false;
             const title = memory.at(list(), scrollTop);
-            return () => {
-                // Its place is counted from the line under the header.
-                readCatalogHeaderLine(host);
-                const grid = gridList();
-                if (!title || !grid?.topTitle.restore(title)) {
-                    grid?.restoreScrollPosition(scrollTop);
-                }
-            };
+            return () => restore(title, scrollTop);
         },
     };
 }

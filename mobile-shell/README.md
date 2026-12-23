@@ -28,13 +28,15 @@ les morceaux communs ; `tv-shell/` ne change pas.
 des `PhonePart`, appelées à chaque moment de la vie de l'app (la liste : `PhonePart.java`). Changer un sujet, c'est changer
 SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 
-- `PhoneScreen` : l'écran, debout ou couché, et ce qu'Android montre autour ; `PhoneBack` : Retour ;
+- `PhoneScreen` : l'écran, debout ou couché, et ce qu'Android montre autour ; `PhoneBack` : Retour ; `PhoneLock` : le cadenas ;
 - `MediaButtons` (et son `MediaButtonsService`) : les boutons d'un casque et de l'écran verrouillé ; `SmallWindow` : la petite
   fenêtre par-dessus les autres apps ;
 - `Reopen` : où la page se rouvre ; `SettingsCopy` : la copie des réglages hors de la page ; `CrashScreen` : pourquoi l'app
   s'est fermée ;
+- `AppPage` : la page « L'app » des Réglages ;
 - `AppUpdate` : une version plus neuve, de la page ou de l'app ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide ;
 - `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
+- `TextSize` : la taille des caractères du téléphone, suivie jusqu'à 130 % (le texte seul, jamais les cadres ni les icônes) ;
 - `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink ») ; « openTrailer », une bande-annonce que YouTube
   refuse à la page : elle s'ouvre chez lui, ou la recherche des autres quand il ne la lit pas non plus (`YouTubeVideo`).
 
@@ -46,13 +48,52 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 **Retour se sait avant le geste** : Android montre l'accueil sous le doigt quand l'app n'a rien à faire de Retour. Ce qui
 s'ouvre dans la page (une feuille, un panneau du lecteur, le cadenas) le demande tant que c'est ouvert (`takePhoneBack`,
 `libs/shared/interfaces`) ; la page dit alors « takesBack », et l'app lui rend Retour par « takeBack » : le dernier ouvert
-répond. Sinon : sortir du plein écran, un pas en arrière, puis l'accueil du téléphone, l'app restant ouverte. Tant que les
+répond. Sinon : sortir du plein écran, un pas en arrière, puis l'accueil du téléphone, l'app restant ouverte (Android seul
+fermerait celle que son écran d'accueil n'a pas ouverte : « Ouvrir » après l'installation, « Gérer l'espace »). Tant que les
 commandes du lecteur sont là, « keepEdges » garde à sa barre les deux bords où commence le geste Retour.
+
+**Le cadenas du lecteur tient tout le téléphone** (`PhoneLock` ; la page dit « lock »), en deux couches. Aussitôt, sans rien
+demander : les barres d'Android s'effacent et l'écran ne tourne plus ; un doigt qui glisse ne fait que les remontrer un instant.
+Puis Android épingle l'app : Accueil, les récentes et les notifications ne répondent plus. Android seul peut épingler, et le demande
+à chaque fois ; « Non, merci » : la première couche tient seule. Notre rond enlève les deux. En rendant le téléphone, Android peut
+montrer son écran de verrouillage : c'est son réglage « Demander le code avant de retirer l'épingle », aucune app ne le change.
 
 **Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
 vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
 répond « quiet », et ses minuteries s'arrêtent. Sans réponse en 20 secondes, elles s'arrêtent quand même. L'écran partagé et la
 petite fenêtre n'arrêtent rien : la page y est encore visible.
+
+**L'app fermée se rouvre où elle en était** (`Reopen`) : le même écran, ses pas en arrière, la place dans la liste, et le film en
+pause à sa seconde, sans aucun son. Fermée par Android une fois cachée, fermée devant toi (une panne, la batterie vide) ou sa page
+morte : le même enregistrement sert aux trois, tenu à jour tant que la page vit (deux fichiers hors de toute sauvegarde). La page dit
+ses pas par « steps » (`phone-steps.ts`), le film par « film » (`phone-app-film.ts`) ; la suivante les reçoit avant son premier
+script (`AuroraReopenSteps`, `AuroraReopenFilm`), refait ses pas elle-même, puis reprend le film (`phone-reopen.ts`). Rendus par
+Android (`restoreState`), ils seraient autant de pages à relire : Retour serait lent, et couperait le film en petit. Tant qu'aucun
+doigt n'a touché la page, son moteur ne compte pas ces pas-là : elle répond pour eux (« stepsBehind », « stepBack »). Glissée hors
+des récentes, « Forcer l'arrêt », ou fermée deux fois de suite en moins d'une minute : l'Accueil. Trois fois : l'écran d'erreur,
+fait sans la page, qui offre de vider les images et de partager le rapport (`CrashScreen`).
+
+**Pourquoi l'app s'est fermée se lit dans le diagnostic** (`Crashes`) : sa propre panne, écrite avant qu'Android la ferme (la
+date, la version, l'erreur, sans adresse ni compte), et la raison qu'Android garde de la dernière fermeture. Le rapport ne part
+que par « Partager le rapport ».
+
+**« L'app » est une page des Réglages d'Aurora** (`AppPage`, `settings-phone-app-section.component.ts`), dans l'app seulement : la
+place prise, le lecteur à ouvrir quand Aurora ne lit pas, le carnet (rien n'est envoyé), et « Partager le rapport ». La page demande
+« askApp », l'app répond « appState » ; ce qu'Android ne dit pas n'y est pas, et la page n'a pas sa ligne. Un réglage part aussitôt
+(« setApp », le nom et la valeur) : l'app le garde, pas la page. « Gérer l'espace », dans les réglages d'Android, ouvre cette page au
+lieu de tout effacer. « clearData » efface tout, après une question posée par Android lui-même ; la page part AVANT ses données :
+vivante, elle les réécrirait. L'écran d'erreur a le même bouton : quand la page ne s'ouvre plus, « Gérer l'espace » n'y mène pas.
+
+**Android peut vider la page** quand la place manque, d'un bloc et sans le dire, et une page dans une app n'a pas le droit de
+demander à garder ses données. L'app en tient donc une copie dans ses fichiers (`SettingsCopy`, `phone-copy.ts`) : les comptes, les
+réglages, les favoris, l'historique ; le catalogue se retélécharge, et une liste de chaînes trop grosse pour un message (4 Mo) n'y est
+pas. Elle est refaite chaque fois que l'app est cachée (« keepCopy »). La page qui s'ouvre sans ce qu'elle avait la demande
+(« askCopy »), remet ce qui manque avant de démarrer, et recommence ; une copie qu'elle n'a pas pu lire n'est jamais écrasée.
+Sur un port de secours, la page se remplit de la copie, sans y écrire. « Effacer les données » l'efface avec le reste.
+
+**Une adresse porte le mot de passe du compte** (`Secrets`) : copiée dans la page, elle passe par l'app (« copySecret »), qui la
+marque « sensible » ; la bulle d'Android montre des points. Dans les récentes, l'image de l'app est vide sur Comptes et sur
+Sauvegarde, et là seulement. Les captures d'écran marchent partout.
 
 **Le premier dessin n'attend rien** : le moteur de la page et le petit serveur démarrent à côté (`ShellApp`) ; la page est faite
 quand les trois sont là. Un autre port est une autre adresse : une page neuve, jamais l'ancienne déplacée.
@@ -72,7 +113,8 @@ par heure au plus, l'app lit `aurora.json` sur GitHub, signé par la clé de l'a
 (`SignedUpdate`). **La page se remplace seule** : son zip arrive à côté (`files/page/`) et s'ouvre avec la page suivante que l'app
 fait, au prochain lancement ou au retour après 30 minutes cachée, jamais sous celle qui est ouverte. Elle est à l'essai tant
 qu'elle n'a pas dit « prête » : pas prête en 12 secondes à l'écran, ou fermée avec l'app, celle d'avant revient aussitôt ; au
-deuxième raté, elle n'est plus jamais ouverte. **L'app, elle, se propose seulement**, une fois par jour au plus, quand son code
+deuxième raté, elle n'est plus jamais ouverte. Même quand elle marche, celle d'avant reste à côté : « Revenir à la version d'avant »
+(« pageBefore », dans « L'app » et sur l'écran d'erreur) la rouvre, et celle qu'on quitte ne revient plus, la suivante si. **L'app, elle, se propose seulement**, une fois par jour au plus, quand son code
 Android a changé : le navigateur la télécharge, Android l'installe. Revenir à la page d'avant suppose que la base des listes n'a
 pas changé de forme : le jour où `libs/shared/interfaces/src/lib/indexed-db.config.ts` passe à la version 2, y penser d'abord.
 
@@ -88,6 +130,10 @@ la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
 « Lecture ». Un film garde sa source et sa place.
+
+**Le mode calme** (`CalmMode`) : 10 % de batterie ou moins sans chargeur, « Économie d'énergie », ou le téléphone chaud. Une page
+n'en sait rien : l'app le lui dit (« calm ») quand ça change, et à chaque page neuve. La page le lit dans `PHONE_CALM`, ses
+feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, aucune fiche demandée d'avance. Rien ne disparaît.
 
 Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
 
@@ -124,18 +170,11 @@ seule puce (`arm64-v8a`).
 - `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les autres `android-*.mjs`) : sur un téléphone
   simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` fabrique ses films avec `ffmpeg-static` et
   demande un téléphone qui donne les droits « root » (une image `google_apis`) ;
-  `android-media-buttons.mjs` n'a pas besoin du faux fournisseur. `android-page-update.mjs` non plus : il demande la clé
-  d'essai, « root », JDK 17 et le port 43390 libre, où il fait le faux GitHub. `android-asleep.mjs` compte ce que l'app
-  coûte cachée, une minute ; `ASLEEP_SECONDS=660` attend aussi que les boutons d'un film en pause s'en aillent.
+  `android-media-buttons.mjs` et `android-calm.mjs` n'ont pas besoin du faux fournisseur. `android-page-update.mjs` non plus :
+  il demande la clé d'essai, « root », JDK 17 et le port 43390 libre, où il fait le faux GitHub. `android-asleep.mjs` compte ce
+  que l'app coûte cachée, une minute ; `ASLEEP_SECONDS=660` attend aussi que les boutons d'un film en pause s'en aillent.
 - `node mobile-shell/tools/measure-page-copy.mjs emulator-5554` : l'ouverture avec et sans la copie que la page d'Android
   garde de nos fichiers ; une mesure, elle ne refuse rien.
-- `node mobile-shell/tests/android-counts.mjs emulator-5554` : le relevé de chaque version, avec son propre faux
-  fournisseur : ce que l'app demande, les images qu'elle dessine, les cartes qu'elle garde. Un compte qui bouge refuse la
-  version.
-- `node mobile-shell/tools/judge-memory.mjs <nuits.json> <relevé>...` : la mémoire, la nuit. Douze passages de
-  `android-counts.mjs` (trois téléphones neufs, quatre fois chacun) contre les dix nuits d'avant : 8 Mo de plus, il
-  prévient ; 12, deux nuits de suite, il refuse. L'histoire est dans `<nuits.json>` ; une hausse voulue s'y écrit
-  (`"wanted": "<pourquoi>"`, sur sa nuit) et devient la mesure.
 
 ## Publier une version plus neuve
 

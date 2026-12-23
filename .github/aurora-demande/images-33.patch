@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
+index 2e1c07a..e41be81 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
+@@ -95,7 +95,6 @@ export class SubtitlePictureLayer {
+         if (!picture) this.hide();
+         else if (picture.url !== this.due) this.bring(picture);
+         else if (this.shown) this.place();
+-        if (track) this.readAhead(track);
+     };
+ 
+     private bring(picture: SubtitleCuePicture): void {

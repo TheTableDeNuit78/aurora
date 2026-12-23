@@ -12,6 +12,7 @@
 // (max-width: 719px)`, which a phone held upright also matches).
 
 @use './phone-notch' as notch;
+@use '../../../../styles/touch-zone';
 
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
@@ -188,8 +189,11 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     // word hidden (C627 B). Six 44 px buttons and five 4 px gaps, 284 px, fit
     // the 296 px each side of a film's transport at 844: Play stays in the
     // middle of the screen. The word stays in each button's `aria-label`; on
-    // or modified, the icon keeps its violet.
+    // or modified, the icon keeps its violet. 48 px under the finger, as
+    // Material's own icon buttons beside them.
     :host-context(.player-shell--phone) .player-controls__chip {
+        @include touch-zone.zone;
+        position: relative;
         box-sizing: border-box;
         justify-content: center;
         width: 44px;

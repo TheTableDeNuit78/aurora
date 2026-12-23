@@ -195,12 +195,15 @@ describe('Direct’s player on a phone: its sheet', () => {
         ).toContain('display: none');
     });
 
-    it('draws ‹ as a 44 px glass round that alone takes a tap in its row', () => {
+    it('draws ‹ as a 44 px round that alone takes a tap in its row', () => {
         const back = declarations(sheet.both, '.live-player-phone__back');
         expect(back).toContain('width: 44px');
         expect(back).toContain('height: 44px');
         expect(back).toContain('border-radius: 50%');
         expect(back).toContain('pointer-events: auto');
+        // No blur: over a film, it would be made again at each image.
+        expect(back).toContain('background: rgba(20, 20, 28, 0.84)');
+        expect(back).not.toContain('backdrop-filter');
         expect(declarations(sheet.both, '.live-player-phone__top')).toContain(
             'pointer-events: none'
         );
@@ -554,6 +557,45 @@ describe('Direct’s player on a phone: big, then the mini', () => {
         expect(element.classList).not.toContain('live-player-phone--mini');
         expect(element.parentElement?.classList).not.toContain('mini-parking');
         expect(byTestId('live-player-phone-back')).not.toBeNull();
+        await historySettled();
+    });
+
+    // Idea 179; the gesture: `portal-inline-player-fullscreen-lock.spec.ts`.
+    it('goes small too, pulled down by its picture; taken by the phone on the way, stays big', async () => {
+        const { innerWidth, innerHeight } = window;
+        Object.assign(window, { innerWidth: 390, innerHeight: 800 });
+        mount(true);
+        const element = player();
+        const picture = element.querySelector('.picture');
+        picture?.classList.add('html-video-player-picture');
+        jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+            width: 390,
+            height: 800,
+        } as DOMRect);
+        const pullThen = (last: string) => {
+            for (const [type, clientY] of [
+                ['pointerdown', 100],
+                ['pointermove', 300],
+                [last, 300],
+            ] as const) {
+                const event = new MouseEvent(type, { bubbles: true, clientY });
+                Object.defineProperties(event, {
+                    pointerType: { value: 'touch' },
+                    pointerId: { value: 1 },
+                    isPrimary: { value: true },
+                });
+                picture?.dispatchEvent(event);
+            }
+            fixture.detectChanges();
+        };
+        pullThen('pointercancel');
+        expect(element.style.transform).toBe('none');
+        expect(service.state()).toBe('full');
+        pullThen('pointerup');
+        expect(element.style.transform).toBe('');
+        expect(service.state()).toBe('mini');
+        expect(host.closed).not.toHaveBeenCalled();
+        Object.assign(window, { innerWidth, innerHeight });
         await historySettled();
     });
 

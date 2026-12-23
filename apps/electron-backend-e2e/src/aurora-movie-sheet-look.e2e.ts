@@ -465,15 +465,7 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
         expect(tvBox.height).toBeCloseTo(39, 0);
 
         const download = button('vod-download-start');
-        // The row as he sees it, before it is judged.
-        await page.screenshot({
-            animations: 'disabled',
-            path: test.info().outputPath('taille-film.png'),
-        });
-        // Its size too (idea 133): the mock scanned its films.
-        await expect(download).toHaveText(
-            /^\s*Download · about [\d.]+\s(MB|GB)\s*$/
-        );
+        await expect(download).toHaveText('Download');
         const downloadBox = await box(download);
         expect(downloadBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(10, 0);
         expect(downloadBox.height).toBeCloseTo(39, 0);

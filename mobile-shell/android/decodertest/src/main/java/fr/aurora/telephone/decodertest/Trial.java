@@ -14,7 +14,6 @@ import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
-import androidx.media3.exoplayer.audio.AudioSink;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -36,11 +35,6 @@ final class Trial implements AnalyticsListener {
     private Format unreadPicture;
     private Format unreadSound;
     private long firstPictureMs = -1;
-    /** What makes pictures late: a jump asked, a sound whose times leap (the film's clock follows it), or missing. */
-    private int jumps;
-    private int soundLeaps;
-    private long longestLeapMs;
-    private int soundGaps;
     private PlaybackException error;
 
     Trial(Context context) {
@@ -76,24 +70,6 @@ final class Trial implements AnalyticsListener {
     @Override
     public void onRenderedFirstFrame(EventTime eventTime, Object output, long renderTimeMs) {
         if (firstPictureMs < 0) firstPictureMs = SystemClock.elapsedRealtime() - askedAt;
-    }
-
-    @Override
-    public void onPositionDiscontinuity(EventTime eventTime, Player.PositionInfo from, Player.PositionInfo to, int reason) {
-        if (reason == Player.DISCONTINUITY_REASON_SEEK) jumps++;
-    }
-
-    @Override
-    public void onAudioSinkError(EventTime eventTime, Exception audioSinkError) {
-        if (!(audioSinkError instanceof AudioSink.UnexpectedDiscontinuityException)) return;
-        AudioSink.UnexpectedDiscontinuityException leap = (AudioSink.UnexpectedDiscontinuityException) audioSinkError;
-        soundLeaps++;
-        longestLeapMs = Math.max(longestLeapMs, Math.abs(leap.actualPresentationTimeUs - leap.expectedPresentationTimeUs) / 1000);
-    }
-
-    @Override
-    public void onAudioUnderrun(EventTime eventTime, int bufferSize, long bufferSizeMs, long elapsedSinceLastFeedMs) {
-        soundGaps++;
     }
 
     @Override
@@ -144,9 +120,6 @@ final class Trial implements AnalyticsListener {
         if (firstPictureMs >= 0) {
             DecoderCounters pictures = player.getVideoDecoderCounters();
             out.append(context.getString(R.string.decodertest_first_picture, firstPictureMs, shown(pictures), lost(pictures))).append('\n');
-            if (lost(pictures) > 0 || soundLeaps > 0 || soundGaps > 0) {
-                out.append(context.getString(R.string.decodertest_lost, lostInARow(pictures), jumps, soundLeaps, longestLeapMs, soundGaps)).append('\n');
-            }
         }
         if (error != null) out.append(context.getString(R.string.decodertest_cause, cause()));
         return out.toString().trim();
@@ -189,11 +162,6 @@ final class Trial implements AnalyticsListener {
             out.put("firstPictureMs", firstPictureMs);
             out.put("shown", shown(player.getVideoDecoderCounters()));
             out.put("lost", lost(player.getVideoDecoderCounters()));
-            out.put("lostInARow", lostInARow(player.getVideoDecoderCounters()));
-            out.put("jumps", jumps);
-            out.put("soundLeaps", soundLeaps);
-            out.put("longestLeapMs", longestLeapMs);
-            out.put("soundGaps", soundGaps);
             out.put("heard", shown(player.getAudioDecoderCounters()));
         } catch (JSONException e) {
             return "{}"; // a number that is none: nothing here is
@@ -246,9 +214,5 @@ final class Trial implements AnalyticsListener {
 
     private static int lost(DecoderCounters counters) {
         return counters == null ? 0 : counters.droppedBufferCount;
-    }
-
-    private static int lostInARow(DecoderCounters counters) {
-        return counters == null ? 0 : counters.maxConsecutiveDroppedBufferCount;
     }
 }

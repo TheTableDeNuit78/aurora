@@ -11,7 +11,6 @@ import {
     type AuroraCatalogType,
     type AuroraRecentLists,
     type CatalogTitleMatch,
-    createSearchTitleMatcher,
     ContentMetadataPatch,
     phoneApp,
     Playlist,
@@ -747,7 +746,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     }
 
     // =========================================================================
-    // Search Operations (in-memory filter)
+    // Search Operations (in-memory, by the PC's rule)
     // =========================================================================
 
     async searchContent(
@@ -757,28 +756,34 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         excludeHidden?: boolean
     ): Promise<XtreamContentItem[]> {
         void excludeHidden;
-        const results: XtreamCachedContentItem[] = [];
-        // 3R-RECHERCHE-SANS-ACCENTS-F5: without its accents, its apostrophe
-        // or its hyphen, a title is found as on the PC (the fold it used,
-        // now `foldSearchCase`, kept them: « amelie » never met « Amélie »).
-        const matches = createSearchTitleMatcher(searchTerm);
-
+        const { searchTitles } = await import('./pwa-title-search');
+        let found: XtreamCachedContentItem[] = [];
+        // One list, then the next: the screen is drawn in between.
         for (const type of types) {
-            const cacheKey = `${playlistId}-${type}-content`;
-            const content = this.contentCache.get(cacheKey) || [];
-
-            const filtered = content.filter((item) => {
-                const title =
-                    item.name || item.title || item.stream_display_name || '';
-                return matches(title);
-            });
-
-            results.push(
-                ...(await this.contentUnderBox(playlistId, type, filtered))
+            const held = await searchTitles(
+                this.contentCache.get(`${playlistId}-${type}-content`) ?? [],
+                searchTerm
+            );
+            // The list is kept whole: the box applies to what it holds (3.38).
+            found = found.concat(
+                await this.contentUnderBox(playlistId, type, held)
             );
         }
+        return found as XtreamContentItem[];
+    }
 
-        return results as XtreamContentItem[];
+    /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */
+    prepareSearch(playlistId: string): void {
+        void import('./pwa-title-search').then(
+            ({ prepareTitles }) =>
+                XTREAM_CONTENT_TYPES.forEach((type) =>
+                    prepareTitles(
+                        this.contentCache.get(`${playlistId}-${type}-content`)
+                    )
+                ),
+            // The search asks for the module again, and tells its failure.
+            () => undefined
+        );
     }
 
     // =========================================================================
@@ -1649,16 +1654,15 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
 
     /**
      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the newest films and series of the PC's
-     * Home, as the phone's box says (`pwa-pc-recent`). Never throws.
+     * Home, or of the provider's lists in the phone app, as the phone's box
+     * says (`pwa-pc-recent`). Never throws.
      */
     async getPcRecentlyAdded(
         french: boolean
     ): Promise<AuroraRecentLists | null> {
         try {
-            const http = this.injector.get(HttpClient, null);
-            if (!http) return null;
-            const { fetchPcRecentlyAdded } = await import('./pwa-pc-recent');
-            return await fetchPcRecentlyAdded(http, french);
+            const { phoneRecentlyAdded } = await import('./pwa-pc-recent');
+            return await phoneRecentlyAdded(this, french);
         } catch {
             return null;
         }
@@ -1742,7 +1746,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     /**
      * 3R-TEL-ACCUEIL-TMDB-F5: which titles of the catalogs this device keeps
      * answer TMDB titles, under its own « Show French content only » — the
-     * phone's side of the PC's `DB_MATCH_TITLES` (`pwa-kept-title-match`).
+     * phone's side of the PC's `DB_MATCH_TITLES` (`pwa-kept-title-match`);
+     * in the phone app, without a PC, the provider's own lists it keeps (3.51).
      * No network; `[]` where nothing can be kept. Never throws.
      */
     async matchKeptTitles(
@@ -1759,7 +1764,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 store,
                 titles,
                 accounts,
-                kept.frenchOnlyBox(this.injector.get(SettingsStore))
+                kept.frenchOnlyBox(this.injector.get(SettingsStore)),
+                phoneApp() ? this : undefined
             );
         } catch (error) {
             this.logger.warn('The kept catalogs could not be matched', {

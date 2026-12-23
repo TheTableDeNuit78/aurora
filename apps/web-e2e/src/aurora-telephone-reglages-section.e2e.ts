@@ -203,6 +203,18 @@ test.describe('au téléphone tenu debout', () => {
         const i = await boite(interrupteur);
         expect(Math.round(i.width)).toBe(46);
         expect(Math.round(i.height)).toBe(28);
+        // L'idée 16 : le lecteur du téléphone n'a pas de bouton du son, seul
+        // le recul y amène des sous-titres.
+        await page
+            .locator('[data-setting-id="show-captions"]')
+            .evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await page.screenshot({
+            animations: 'disabled',
+            path: test.info().outputPath('reglages-lecture-telephone.png'),
+        });
+        await expect(
+            page.locator('[data-setting-id^="subtitles-"]')
+        ).toHaveCount(1);
 
         // Apparence : la taille des jaquettes en valeur et chevron, ses
         // quatre crans cachés ; la ligne ouvre le choix.

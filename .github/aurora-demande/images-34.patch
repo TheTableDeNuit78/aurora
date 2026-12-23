@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
+index 2e1c07a..ae4c0f0 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
+@@ -209,7 +209,7 @@ export class SubtitlePictureLayer {
+ function lastDue(track: TextTrack): SubtitleCuePicture | null {
+     let last: TextTrackCue | null = null;
+     for (const cue of Array.from(track.activeCues ?? [])) {
+-        if (!last || cue.startTime >= last.startTime) last = cue;
++        if (!last || cue.startTime < last.startTime) last = cue;
+     }
+     return last && pictureOfCue(last);
+ }

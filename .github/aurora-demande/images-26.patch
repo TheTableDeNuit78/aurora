@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-native-text-tracks.ts b/libs/ui/playback/src/lib/web-video-support/web-video-native-text-tracks.ts
+index 152d1a2..a75eb5a 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-native-text-tracks.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-native-text-tracks.ts
+@@ -94,7 +94,6 @@ export class WebVideoNativeTextTracks {
+             label: track.label || track.language || `Subtitle ${id + 1}`,
+             selected: track.mode === 'showing',
+             language: track.language || undefined,
+-            ...(isPictureSubtitleTrack(track) ? { picture: true } : {}),
+         }));
+     }
+ 

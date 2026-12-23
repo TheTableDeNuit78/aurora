@@ -26,7 +26,6 @@ const expectedDashboardRails = (
     continueWatching: true,
     liveFavorites: true,
     recentlyWatchedLive: true,
-    upcomingEpisodes: true,
     favoriteMoviesAndSeries: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
@@ -954,6 +953,19 @@ describe('SettingsStore dashboard rail settings', () => {
         await store.loadSettings();
 
         expect(store.getSettings().playerUpNextCard).toBe(false);
+    });
+
+    // Idea 16: on until turned off, each on its own.
+    it('keeps the help subtitles on until they are turned off', async () => {
+        storedSettings = { subtitlesAfterBack: false };
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.getSettings()).toMatchObject({
+            subtitlesWhenMuted: true,
+            subtitlesAfterBack: false,
+        });
     });
 
     it('defaults the fullscreen channel panel to true when the stored field is missing', async () => {

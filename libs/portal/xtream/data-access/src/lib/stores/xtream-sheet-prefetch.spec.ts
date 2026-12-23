@@ -1,6 +1,8 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import {
+    PHONE_CALM,
     RuntimeCapabilitiesService,
     TmdbAiringService,
     TmdbEnrichmentService,
@@ -108,9 +110,12 @@ function setUp(
         getSeason: jest.fn(async () => ({
             episodes: [{ episode_number: 1, name: 'Le premier' }],
         })),
+        askSagaAhead: jest.fn(),
+        askPersonAhead: jest.fn(),
     };
     const airing = { getAiring: jest.fn(async () => null) };
     let current: typeof playlist | null = playlist;
+    const calm = signal(false);
     const store = {
         currentPlaylist: () => current,
         vodCategories: () => [],
@@ -128,6 +133,7 @@ function setUp(
             { provide: TmdbAiringService, useValue: airing },
             { provide: XtreamApiService, useValue: api },
             { provide: XtreamStore, useValue: store },
+            { provide: PHONE_CALM, useValue: calm },
             {
                 provide: Store,
                 useValue: { selectSignal: () => () => options.playlists ?? [] },
@@ -156,6 +162,7 @@ function setUp(
         tmdb,
         airing,
         matches,
+        calm,
         leave: () => (current = null),
     };
 }
@@ -296,6 +303,30 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         prefetch.prefetch({ kind: 'series', id: 7 }, false);
         await settle();
         expect(dataSource.getPlaybackPosition).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks nobody ahead for a phone hot or short of battery, pressed or not: only what is read on the spot', async () => {
+        const { prefetch, api, tmdb, dataSource, calm } = setUp();
+        calm.set(true);
+        for (const urgent of [false, true]) {
+            prefetch.prefetch({ kind: 'vod', id: 42 }, urgent);
+            prefetch.prefetch({ kind: 'series', id: 7 }, urgent);
+        }
+        await settle();
+        expect(api.getVodInfo).not.toHaveBeenCalled();
+        expect(api.getSeriesInfo).not.toHaveBeenCalled();
+        expect(tmdb.enrichMovie).not.toHaveBeenCalled();
+        expect(tmdb.enrichTv).not.toHaveBeenCalled();
+        // Where the film was left, read on the spot each time.
+        const { getPlaybackPosition } = dataSource;
+        expect(getPlaybackPosition).toHaveBeenCalledTimes(2);
+        expect(getPlaybackPosition).toHaveBeenNthCalledWith(1, 'p', 42, 'vod');
+        expect(getPlaybackPosition).toHaveBeenNthCalledWith(2, 'p', 42, 'vod');
+
+        calm.set(false);
+        prefetch.prefetch({ kind: 'vod', id: 42 }, true);
+        await settle();
+        expect(api.getVodInfo).toHaveBeenCalledTimes(1);
     });
 
     it('H26 4-R9: a failed read keeps the row read before and stops nothing', async () => {
@@ -733,6 +764,45 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         prefetch.prefetch({ kind: 'vod', id: 42 }, false);
         await settle();
         expect(airing.getAiring).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks a hovered film's saga once its sheet is merged, a whole one's too (5-FICHES-SAGA-AVANT-LE-CLIC-F4)", async () => {
+        const { prefetch, tmdb } = setUp();
+        const merge = deferred<unknown>();
+        tmdb.enrichMovie.mockImplementationOnce(() => merge.promise as never);
+        prefetch.prefetch({ kind: 'vod', id: 42 }, false);
+        await settle();
+        expect(tmdb.askSagaAhead).not.toHaveBeenCalled();
+        merge.resolve({
+            id: 603,
+            overview: 'TMDB overview',
+            belongs_to_collection: { id: 2344, name: 'Synthetic - Saga' },
+        });
+        await settle();
+        const saga = { id: 2344, name: 'Synthetic - Saga' };
+        expect(tmdb.askSagaAhead.mock.calls).toEqual([[saga]]);
+        prefetch.prefetch({ kind: 'vod', id: 42 }, false);
+        await settle();
+        expect(tmdb.askSagaAhead.mock.calls).toEqual([[saga], [saga]]);
+        expect(tmdb.enrichMovie).toHaveBeenCalledTimes(1);
+        expect(tmdb.askPersonAhead).not.toHaveBeenCalled();
+    });
+
+    it("asks a hovered series' first two creators, those its row reads (5-FICHES-SAGA-AVANT-LE-CLIC-F4)", async () => {
+        const { prefetch, tmdb } = setUp();
+        tmdb.enrichTv.mockResolvedValue({
+            id: 1399,
+            overview: 'TMDB tv',
+            created_by: [
+                { id: 1, name: 'A' },
+                { id: 2, name: 'B' },
+                { id: 3, name: 'C' },
+            ],
+        } as never);
+        prefetch.prefetch({ kind: 'series', id: 7 }, false);
+        await settle();
+        expect(tmdb.askPersonAhead.mock.calls).toEqual([[1], [2]]);
+        expect(tmdb.askSagaAhead).not.toHaveBeenCalled();
     });
 
     it('asks the next episode beside the season, not after it', async () => {

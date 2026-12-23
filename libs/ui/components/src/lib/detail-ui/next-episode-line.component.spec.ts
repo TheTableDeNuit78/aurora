@@ -5,8 +5,10 @@ import { TmdbAiringService } from '@iptvnator/services';
 import { localDay, type TmdbAiring } from '@iptvnator/shared/tmdb';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-import { nextEpisodeDay } from './next-episode-day';
-import { NextEpisodeLineComponent } from './next-episode-line.component';
+import {
+    NextEpisodeLineComponent,
+    nextEpisodeDay,
+} from './next-episode-line.component';
 
 // Idea 9 (CHOISIES.md:41; Hugo, 22 Nov 2026 at 14:45): « Prochain épisode :
 // S03E07, le jeudi 26 nov. (États-Unis) » under a series' title.

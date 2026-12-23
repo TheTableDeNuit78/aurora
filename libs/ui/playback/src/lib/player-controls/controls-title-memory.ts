@@ -23,7 +23,7 @@ import type {
     PlayerControlsState,
     PlayerTrack,
 } from './player-controls.model';
-import { trackByLabel } from './track-by-label';
+import { keptLabel, trackByLabel } from './track-by-label';
 
 /** What the player view gives its controls: the title that plays. */
 export interface PlayerTitleSource {
@@ -202,6 +202,9 @@ export class ControlsTitleMemory {
         source: PlayerController;
         result: PlayerController;
     } | null = null;
+    private readonly subtitleChoices = signal(0);
+    /** Counts the subtitles chosen by hand, « none » too (idea 16). */
+    readonly subtitlesChosen = this.subtitleChoices.asReadonly();
 
     constructor(
         /** The engine's controller, as the controls receive it. */
@@ -324,6 +327,7 @@ export class ControlsTitleMemory {
     ): void {
         // Chosen by hand: neither the memory nor a preference replaces it.
         this.applied.add(field);
+        if (field === 'subtitles') this.subtitleChoices.update((n) => n + 1);
         const keys = untracked(this.keys);
         if (!keys || value === undefined) {
             return;
@@ -471,5 +475,6 @@ export class ControlsTitleMemory {
 }
 
 function labelOf(tracks: PlayerTrack[], id: number): string | undefined {
-    return tracks.find((track) => track.id === id)?.label;
+    const track = tracks.find((one) => one.id === id);
+    return track && keptLabel(track);
 }

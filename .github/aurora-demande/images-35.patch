@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
+index 2e1c07a..c4131e4 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
+@@ -199,7 +199,7 @@ export class SubtitlePictureLayer {
+         if (typeof MutationObserver === 'function') {
+             this.format ??= new MutationObserver(this.place);
+             this.format.observe(this.video, {
+-                attributeFilter: ['data-picture-format', 'style'],
++                attributeFilter: ['title'],
+             });
+         }
+     }

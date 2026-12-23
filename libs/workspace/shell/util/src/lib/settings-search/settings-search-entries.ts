@@ -268,14 +268,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     // No « Sources récemment utilisées » row: that rail never shows on the
     // Home page (Hugo, 17 Nov 2026 at 21:13).
     dashboardRail('xtream-added', 'XTREAM_ADDED', ['xtream', 'new']),
-    dashboardRail('upcoming', 'UPCOMING', [
-        'tmdb',
-        'next episode',
-        'upcoming',
-        'week',
-        'prochain épisode',
-        'semaine',
-    ]),
     dashboardRail('tmdb-trending', 'TMDB_TRENDING', ['tmdb', 'trending']),
     dashboardRail('tmdb-recommendations', 'TMDB_RECOMMENDATIONS', [
         'tmdb',
@@ -335,6 +327,55 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
         requires: ['pc-layout'],
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
+    },
+    {
+        id: 'phone-small-window',
+        section: 'phone-app',
+        labelKey: 'SETTINGS.PHONE_APP.SMALL_WINDOW',
+        keywords: ['small window', 'picture in picture', 'pip'],
+        requires: ['phone-app'],
+    },
+    {
+        id: 'phone-other-player',
+        section: 'phone-app',
+        labelKey: 'SETTINGS.PHONE_APP.OTHER_PLAYER',
+        keywords: ['vlc', 'player', 'external'],
+        requires: ['phone-app'],
+    },
+    {
+        id: 'phone-player',
+        section: 'phone-app',
+        labelKey: 'SETTINGS.PHONE_APP.PLAYER',
+        keywords: ['vlc', 'player', 'external'],
+        requires: ['phone-app'],
+    },
+    {
+        id: 'phone-space',
+        section: 'phone-app',
+        labelKey: 'SETTINGS.PHONE_APP.SPACE',
+        keywords: ['storage', 'cache', 'images', 'space', 'clear'],
+        requires: ['phone-app'],
+    },
+    {
+        id: 'phone-log',
+        section: 'phone-app',
+        labelKey: 'SETTINGS.PHONE_APP.LOG',
+        keywords: ['version', 'memory', 'data', 'wifi', '4g', '5g'],
+        requires: ['phone-app'],
+    },
+    {
+        id: 'phone-trouble',
+        section: 'phone-app',
+        labelKey: 'SETTINGS.PHONE_APP.TROUBLE',
+        keywords: ['crash', 'report', 'diagnostics', 'debug', 'update'],
+        requires: ['phone-app'],
+    },
+    {
+        id: 'phone-clear-data',
+        section: 'phone-app',
+        labelKey: 'SETTINGS.PHONE_APP.CLEAR_DATA',
+        keywords: ['reset', 'delete', 'erase', 'wipe'],
+        requires: ['phone-app'],
     },
     // The PC shares its library and never joins another server (C572 A): its
     // row is its own server; the phone’s is the address and the code.

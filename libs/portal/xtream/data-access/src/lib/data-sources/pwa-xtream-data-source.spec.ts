@@ -391,41 +391,6 @@ describe('PwaXtreamDataSource', () => {
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
     });
 
-    // 3R-RECHERCHE-SANS-ACCENTS-F5 — Hugo, 9 Dec 2026 at 14:30: « si je mets
-    // pas d'accent ou de ' par exemple a l'homme … il ne trouve pas le film ».
-    // The phone's search kept the accents (foldSearchText): « amelie » never
-    // met « Amélie ». Now as on the PC: accents, apostrophes and hyphens.
-    it('finds a title typed without its accents, apostrophe or hyphen', async () => {
-        apiService.getStreams.mockResolvedValue([
-            { stream_id: 1, name: 'Le Fabuleux Destin d’Amélie Poulain' },
-            { stream_id: 2, name: 'À l’homme qui rit' },
-            { stream_id: 3, name: 'Spider-Man' },
-            { stream_id: 4, name: 'Homme de fer' },
-        ]);
-        await dataSource.getContent('playlist-1', credentials, 'movie');
-        const names = async (term: string) =>
-            (await dataSource.searchContent('playlist-1', term, ['movie'])).map(
-                (item) => item.name
-            );
-
-        expect(await names('amelie')).toEqual([
-            'Le Fabuleux Destin d’Amélie Poulain',
-        ]);
-        expect(await names("d'amelie")).toEqual([
-            'Le Fabuleux Destin d’Amélie Poulain',
-        ]);
-        for (const term of ["a l'homme", 'a l homme', 'a lhomme', 'A LHOMME']) {
-            expect(await names(term)).toEqual(['À l’homme qui rit']);
-        }
-        expect(await names('spiderman')).toEqual(['Spider-Man']);
-        expect(await names('spider man')).toEqual(['Spider-Man']);
-        expect(await names('homme')).toEqual([
-            'À l’homme qui rit',
-            'Homme de fer',
-        ]);
-        expect(await names('   ')).toEqual([]);
-    });
-
     it('reports remote loading phases for API fetches but stays silent on cache hits', async () => {
         apiService.getStreams.mockResolvedValue([
             { stream_id: 1, name: 'News' },

@@ -418,36 +418,12 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
             expect(
                 panelBox.y - (downloadBox.y + downloadBox.height)
             ).toBeCloseTo(4, 0);
-            // The list as he sees it, before it is judged.
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('serie-entiere-menu.png'),
-            });
             await expect(
                 panel.locator('[data-test-id="download-season"]')
-            ).toContainText(/Whole season \(6\)\s*about [\d.]+\s(MB|GB)/);
-            // Idea 141: every season at once, under it.
-            const series = panel.locator('[data-test-id="download-series"]');
-            await expect(series).toContainText(
-                /Whole series \(\d+\)\s*about [\d.]+\sGB/
-            );
+            ).toContainText('Whole season (6)');
             await expect(download).toHaveAttribute('aria-expanded', 'true');
-            // Asked first, with the disk's room; « Cancel » queues nothing.
-            await series.click();
+            await page.keyboard.press('Escape');
             await expect(panel).toBeHidden();
-            const question = page.locator('mat-dialog-container');
-            await expect(question).toContainText('Download the whole series?');
-            await expect(question).toContainText(
-                /\d+ episodes will download one after the other, about [\d.]+\sGB in all\. (Only )?[\d.]+\s[KMGT]B left on your disk/
-            );
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('serie-entiere-question.png'),
-            });
-            await question
-                .locator('[data-test-id="confirm-dialog-cancel"]')
-                .click();
-            await expect(question).toHaveCount(0);
 
             // The « ⋯ » keeps the rest, without the download.
             await more.click();

@@ -98,7 +98,16 @@
                             "
                             (click)="selection().subtitleTrack(track.id)"
                         >
-                            <span>{{ track.label }}</span>
+                            <span
+                                >{{ track.label }}
+                                @if (track.picture) {
+                                    ·
+                                    {{
+                                        'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                            | translate
+                                    }}
+                                }
+                            </span>
                             @if (track.selected) {
                                 <mat-icon svgIcon="check" />
                             }
@@ -150,7 +159,16 @@
                             "
                             (click)="chooseFilmSubtitle(line.id)"
                         >
-                            <span>{{ line.label }}</span>
+                            <span
+                                >{{ line.label }}
+                                @if (line.picture) {
+                                    ·
+                                    {{
+                                        'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                            | translate
+                                    }}
+                                }
+                            </span>
                             @if (line.selected) {
                                 <mat-icon svgIcon="check" />
                             }
@@ -332,7 +350,7 @@
                 </div>
             }
 
-            @if (capabilities().subtitleStyle) {
+            @if (capabilities().subtitleStyle && !pictureSubtitles()) {
                 <div
                     class="player-settings__subsection"
                     data-test-id="player-controls-subtitle-style"

@@ -67,6 +67,18 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 // the main process to hold a powerSaveBlocker so the screen stays awake
 export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 
+// C647 B: a film its provider cut, for the main process to keep
+// (`coupures.jsonl`)
+export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
+
+// 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: Chromium asks by itself for the rest
+// of a film whose connection was cut, or closed long ago in a pause; the main
+// process holds that request and asks the page whether it may leave (a number,
+// the film's address, cut or not), the page answers (the same number, yes or
+// no)
+export const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
+export const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
+
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
 // launch, where the title bar is hidden.
 export const WINDOW_TOGGLE_FULLSCREEN = 'WINDOW:TOGGLE_FULLSCREEN';
@@ -96,9 +108,8 @@ export const WINDOW_SET_CLOSE_GUARD = 'WINDOW:SET_CLOSE_GUARD';
 export const WINDOW_CONFIRM_CLOSE = 'WINDOW:CONFIRM_CLOSE';
 export const WINDOW_CANCEL_CLOSE = 'WINDOW:CANCEL_CLOSE';
 export const WINDOW_CLOSE_REQUESTED = 'WINDOW:CLOSE_REQUESTED';
-// Aurora: the close button hid the window in the notification area (Windows),
-// or the PC locked or went to sleep; the renderer pauses what was playing so
-// it resumes where it was left.
+// Aurora: the close button hid the window in the notification area (Windows);
+// the renderer pauses what was playing so it resumes where it was left.
 export const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
 // Aurora (idea 15, 4-15-B): Windows' notification for the titles he was
 // waiting for, shown by the main process only when the window is not in

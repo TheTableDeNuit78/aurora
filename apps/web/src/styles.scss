@@ -585,6 +585,20 @@ body.dark-theme {
     }
 }
 
+// The phone app's phone is hot or short of battery (`phone.js` sets the class;
+// the mobile app, 3.22): nothing is blurred any more. What is under a blur is
+// blurred again at each image that moves there. Every one of them has its own
+// ground: a bar at 90 %, a dark veil. Guarded by
+// `styles.phone-scrollbar.spec.ts`.
+.phone-calm {
+    &,
+    *,
+    *::before,
+    *::after {
+        backdrop-filter: none !important;
+    }
+}
+
 // A phone held upright (the shell's `TOUCH_PHONE_MEDIA`) draws no scrollbar,
 // as its mock-ups (`notes/maquettes-appareils`): the PC's themed bars
 // (`.app-scrollbar`, `_page-scrollbar.scss`, `.dark-theme

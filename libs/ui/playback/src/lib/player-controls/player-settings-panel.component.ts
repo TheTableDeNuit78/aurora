@@ -82,6 +82,12 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly capabilities = computed(() => this.controller().capabilities());
     readonly groups = computed(() => this.settings().groups());
     readonly focusGroup = computed(() => this.settings().focusGroup());
+    /** Idea 17: what shows is pictures, drawn as they are on the disc. */
+    readonly pictureSubtitles = computed(() =>
+        this.state().subtitleTracks.some(
+            ({ selected, picture }) => selected && picture
+        )
+    );
     readonly defaultAspect = computed(() => this.settings().defaultAspect());
 
     readonly subtitleSizePresets = SUBTITLE_SIZE_PRESETS;

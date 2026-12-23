@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-place.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-place.ts
+index 9b1f78f..fcd130c 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-place.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-place.ts
+@@ -100,7 +100,7 @@ function planeRatio(
+     film: number
+ ): number {
+     if (planeHeight > DVD_LINES) return planeWidth / planeHeight;
+-    return film > WIDE_FILM ? 16 / 9 : 4 / 3;
++    return 16 / 9;
+ }
+ 
+ function within(value: number, most: number): number {

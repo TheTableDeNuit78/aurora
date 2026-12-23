@@ -657,6 +657,10 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             loading.detectChanges();
             routerEvents.next(new NavigationStart(3, '/dashboard'));
             loading.destroy();
+            // Its titles, read once it is gone, ask nothing of it.
+            expect(() =>
+                loading.componentInstance['left'].giveBack()
+            ).not.toThrow();
             expect(scrollTop(helped(await visit()))).toBe(down);
         });
 

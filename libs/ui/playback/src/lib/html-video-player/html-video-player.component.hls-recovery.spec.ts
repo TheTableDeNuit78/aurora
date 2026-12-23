@@ -48,7 +48,9 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
     }
 
     it('reloads a playing live channel whose segment answered 404, without the failure panel', () => {
-        const { hls, issues } = playLive();
+        const { component, hls, issues } = playLive();
+        const reconnecting = jest.fn();
+        component.playbackReconnecting.subscribe(reconnecting);
         hls.emit(MockHls.Events.FRAG_BUFFERED);
         hls.loadSource.mockClear();
 
@@ -58,6 +60,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             fatal: true,
             response: { code: 404, text: '' },
         });
+        expect(reconnecting).toHaveBeenCalledTimes(1);
         jest.runOnlyPendingTimers();
 
         expect(issues).toEqual([]);
@@ -94,7 +97,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
     });
 
     it('drops a pending reload when another channel starts', () => {
-        const { component, hls } = playLive();
+        const { component, hls, issues } = playLive();
         hls.emit(MockHls.Events.FRAG_BUFFERED);
         hls.emit(MockHls.Events.ERROR, {
             type: ErrorTypes.NETWORK_ERROR,
@@ -111,5 +114,49 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         jest.runOnlyPendingTimers();
 
         expect(hls.loadSource).not.toHaveBeenCalled();
+
+        // The replaced engine's late failure is not the new channel's.
+        hls.emit(MockHls.Events.ERROR, {
+            type: ErrorTypes.NETWORK_ERROR,
+            details: ErrorDetails.MANIFEST_LOAD_ERROR,
+            fatal: true,
+            response: { code: 404, text: '' },
+        });
+        expect(issues).toEqual([]);
+    });
+
+    it('names a codec the browser cannot play, never for a replaced engine', () => {
+        const mediaSource = Object.getOwnPropertyDescriptor(
+            globalThis,
+            'MediaSource'
+        );
+        Object.defineProperty(globalThis, 'MediaSource', {
+            configurable: true,
+            value: { isTypeSupported: () => false },
+        });
+        try {
+            const { component, hls, issues } = playLive();
+            const manifest = {
+                levels: [{ audioCodec: 'ac-3', videoCodec: 'avc1.64001f' }],
+            };
+
+            hls.emit(MockHls.Events.MANIFEST_PARSED, manifest);
+            expect(issues).toEqual([
+                expect.objectContaining({ code: 'unsupported-codec' }),
+            ]);
+
+            component.playChannel({
+                ...TEST_CHANNEL,
+                url: 'https://example.test/live/other.m3u8',
+            });
+            hls.emit(MockHls.Events.MANIFEST_PARSED, manifest);
+            expect(issues).toHaveLength(1);
+        } finally {
+            if (mediaSource) {
+                Object.defineProperty(globalThis, 'MediaSource', mediaSource);
+            } else {
+                Reflect.deleteProperty(globalThis, 'MediaSource');
+            }
+        }
     });
 });

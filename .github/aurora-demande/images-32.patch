@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
+index 2e1c07a..01f3602 100644
+--- a/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
++++ b/libs/ui/playback/src/lib/web-video-support/subtitle-picture-layer.ts
+@@ -108,7 +108,7 @@ export class SubtitlePictureLayer {
+                     if (this.due === url) this.show(picture);
+                 },
+                 () => {
+-                    if (this.due === url) this.clear();
++                    
+                 }
+             );
+     }

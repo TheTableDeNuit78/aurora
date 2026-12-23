@@ -102,11 +102,14 @@ export class HtmlVideoAudioRelay {
     private readonly cut = new RelayCutStream();
     /**
      * At the element's `ended`: true when the relay's stream was cut short
-     * of the film and restarts where it was — the film did not end
+     * of the film and restarts where it was, at once or once the account has
+     * a place ({@link resumeCut}) — the film did not end
      * ({@link RelayCutStream.restart}).
      */
     readonly restartCutStream = (): boolean =>
-        this.cut.restart(this, this.config.video);
+        this.cut.restart(this, this.config, this.source?.url);
+    /** The cut told by `onCut`, restarted; false: nothing to restart. */
+    readonly resumeCut = (): boolean => this.cut.resume(this);
 
     private readonly listeners: ReadonlyArray<
         readonly [event: string, listener: EventListener]
@@ -548,11 +551,9 @@ export class HtmlVideoAudioRelay {
         this.subtitlesAskOpening = false;
         this.opening = false;
         this.active = active;
-        const readSubtitles = bridge.readAudioRelaySubtitles;
-        if (typeof readSubtitles === 'function') {
-            this.filmSubtitles.start(result.token, start, (token, after) =>
-                readSubtitles.call(bridge, token, after)
-            );
+        const read = bridge.readAudioRelaySubtitles?.bind(bridge);
+        if (read) {
+            this.filmSubtitles.start(result.token, start, read, result.url);
         }
         this.stream.load(active, start, play);
         this.config.onChange();

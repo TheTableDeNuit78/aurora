@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-bluray.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-bluray.ts
+index 7411e61..cdf0504 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-bluray.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-picture-bluray.ts
+@@ -86,7 +86,7 @@ export class BluraySubtitleReader {
+         }
+         const open = this.open;
+         // A segment alone: the rest of its set comes in the next packets.
+-        if (!open || (!ended && segments < 2)) return null;
++        if (!open) return null;
+         this.open = null;
+         return {
+             startSeconds: open.seconds,

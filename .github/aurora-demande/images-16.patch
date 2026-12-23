@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+index bf64637..3ef4fe4 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts
+@@ -450,7 +450,7 @@ export class AudioRelayServer {
+         }
+         if (file) {
+             // Idea 17: beside the film being played, which goes on.
+-            serveSubtitlePicture(session.subtitles, file, request, response);
++            response.writeHead(404).end();
+             return;
+         }
+         if (request.method === 'HEAD') {

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/track-by-label.ts b/libs/ui/playback/src/lib/player-controls/track-by-label.ts
+index 16eac1a..0d20640 100644
+--- a/libs/ui/playback/src/lib/player-controls/track-by-label.ts
++++ b/libs/ui/playback/src/lib/player-controls/track-by-label.ts
+@@ -12,7 +12,7 @@ import { cleanTrackTitle } from '../web-video-support/web-video-track-title';
+  * only one of the two finds it all the same ({@link namedOnce}).
+  */
+ export function keptLabel({ label, picture }: PlayerTrack): string {
+-    return picture ? `${label} · PGS` : label;
++    return label;
+ }
+ 
+ /** The track a remembered line names (`TitleChoices`): by its exact name, else by an older one. */

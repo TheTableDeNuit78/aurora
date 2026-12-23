@@ -6,6 +6,8 @@
 export interface PhoneApp {
     /** Page to app: an order, taken by the part of the app that knows it. */
     tell(order: string, ...args: unknown[]): void;
+    /** The phone is hot or short of battery (`PHONE_CALM` follows it). */
+    readonly calm?: boolean;
     /** The phone's Android, by the number of its API (33: Android 13). */
     readonly android?: number;
 }

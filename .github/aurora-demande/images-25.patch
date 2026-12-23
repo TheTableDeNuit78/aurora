@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-tracks.ts b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-tracks.ts
+index 19ad39b..c5b918d 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-tracks.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-tracks.ts
+@@ -48,7 +48,6 @@ export function takeFilmSubtitleTrack(
+         if (
+             record.label === label &&
+             record.language === language &&
+-            record.pictures === pictures &&
+             retiredTracks.has(record.track)
+         ) {
+             retiredTracks.delete(record.track);

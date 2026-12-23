@@ -379,6 +379,12 @@ export interface IXtreamDataSource {
         excludeHidden?: boolean
     ): Promise<XtreamContentItem[]>;
 
+    /**
+     * The search page is open on lists already read: the phone folds their
+     * titles ahead. Absent on the PC, whose database has its own index.
+     */
+    prepareSearch?(playlistId: string): void;
+
     // =========================================================================
     // Favorites Operations
     // =========================================================================
@@ -422,8 +428,9 @@ export interface IXtreamDataSource {
 
     /**
      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the phone's only — the newest films and
-     * series its PC's Home reads, « French only » ticked (`french`) or not;
-     * `null` without a PC to ask, or none put. Never throws.
+     * series its PC's Home reads, or, in the phone app without a PC, those of
+     * the provider's lists (3.42), « French only » ticked (`french`) or not;
+     * `null`: a plain web page, or nothing put. Never throws.
      */
     getPcRecentlyAdded?(french: boolean): Promise<AuroraRecentLists | null>;
 

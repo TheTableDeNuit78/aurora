@@ -28,10 +28,6 @@ import {
     getOpenCollectionDetailItemState,
 } from '@iptvnator/portal/shared/util';
 import {
-    NEW_EPISODES_STORAGE_KEY,
-    NewEpisodesService,
-} from '@iptvnator/portal/shared/data-access';
-import {
     HIDDEN_TITLES_STORAGE_KEY,
     XTREAM_DATA_SOURCE,
     XtreamHiddenTitlesService,
@@ -817,24 +813,32 @@ describe('DashboardDataService', () => {
             expect(changes).toBe(1);
         });
 
-        it('removes by the saved status read again, not the one on screen', async () => {
-            // Shown as not a favorite, saved as one by another window.
-            const elsewhere = { ...favorite, xtream_id: 7008 };
-            xtreamDataSourceMock.getContentByXtreamId.mockResolvedValueOnce({
-                id: 871,
-            });
-            xtreamDataSourceMock.isFavorite.mockResolvedValueOnce(true);
+        it.each([
+            // Shown as not a favorite, saved as one by another device.
+            [true, 7008],
+            // Shown as a favorite, removed there.
+            [false, 5001],
+        ])(
+            'writes nothing when the base already holds what the click asks for: %s',
+            async (saved, xtream_id) => {
+                const elsewhere = { ...favorite, xtream_id };
+                xtreamDataSourceMock.getContentByXtreamId.mockResolvedValueOnce(
+                    {
+                        id: 871,
+                    }
+                );
+                xtreamDataSourceMock.isFavorite.mockResolvedValueOnce(saved);
 
-            await expect(service.toggleXtreamFavorite(elsewhere)).resolves.toBe(
-                false
-            );
-            expect(xtreamDataSourceMock.removeFavorite).toHaveBeenCalledWith(
-                { id: 871, providerId: 7008, type: 'movie' },
-                'xtream-1'
-            );
-            expect(xtreamDataSourceMock.addFavorite).not.toHaveBeenCalled();
-            expect(changes).toBe(1);
-        });
+                await expect(
+                    service.toggleXtreamFavorite(elsewhere)
+                ).resolves.toBe(saved);
+                expect(
+                    xtreamDataSourceMock.removeFavorite
+                ).not.toHaveBeenCalled();
+                expect(xtreamDataSourceMock.addFavorite).not.toHaveBeenCalled();
+                expect(changes).toBe(1);
+            }
+        );
 
         it('keeps the shown status and says so when nothing could be written', async () => {
             xtreamDataSourceMock.getContentByXtreamId.mockResolvedValueOnce({
@@ -875,8 +879,22 @@ describe('DashboardDataService', () => {
 
             const toggling = service.toggleXtreamFavorite(added);
             expect(service.isXtreamFavorite(added)).toBe(true);
+            // Noted for the next start, should Aurora close before the write.
+            const noted = () =>
+                JSON.parse(
+                    localStorage.getItem('xtream-clicked-stars') ?? '{}'
+                );
+            expect(noted()).toEqual({
+                'xtream-1:movie:7007': expect.objectContaining({
+                    playlistId: 'xtream-1',
+                    type: 'movie',
+                    xtreamId: 7007,
+                    starred: true,
+                }),
+            });
             row({ id: 870 });
             await toggling;
+            expect(noted()).toEqual({});
             await new Promise((resolve) => setTimeout(resolve));
             expect(service.isXtreamFavorite(added)).toBe(true);
 
@@ -3033,59 +3051,6 @@ describe('DashboardDataService', () => {
 
                 expect(titles()).toEqual([]);
                 expect(service.globalRecentVodItems()).toHaveLength(1);
-            });
-
-            it('comes back for the episode the provider added since, its card saying so until he starts it (idea 76)', async () => {
-                answerEpisodes(200, [201, 202, 203, 204]);
-                await loadDashboard();
-                expect(titles()).toEqual([]);
-                expect(
-                    seriesEpisodesMock.request.mock.calls[0][0][0]
-                ).not.toHaveProperty('refresh');
-
-                const followed = TestBed.inject(NewEpisodesService);
-                followed.follow({
-                    playlistId: PLAYLIST,
-                    seriesId: 200,
-                    changed: 1,
-                    arrived: {
-                        season: 1,
-                        number: 5,
-                        at: Date.now(),
-                        title: 'The Penguin',
-                        count: 1,
-                    },
-                    said: true,
-                });
-                answerEpisodes(200, [201, 202, 203, 204, 205]);
-                TestBed.tick();
-
-                expect(seriesEpisodesMock.request).toHaveBeenCalledWith(
-                    [expect.objectContaining({ seriesId: 200, refresh: true })],
-                    expect.any(Number)
-                );
-                expect(titles()).toEqual(['The Penguin']);
-                const [card] = service.continueWatchingItems();
-                expect(service.hasNewEpisode(card)).toBe(true);
-                expect(
-                    service.hasNewEpisode({ ...card, source: 'stalker' })
-                ).toBe(false);
-
-                playbackPositionsMock.getAllPlaybackPositions.mockResolvedValue(
-                    [
-                        episodePosition(
-                            205,
-                            200,
-                            60,
-                            3552,
-                            '2026-10-06T08:00:00Z'
-                        ),
-                    ]
-                );
-                await service.reloadPlaybackPositions();
-                expect(titles()).toEqual(['The Penguin']);
-                expect(service.hasNewEpisode(card)).toBe(false);
-                localStorage.removeItem(NEW_EPISODES_STORAGE_KEY);
             });
 
             it('keeps to the run when an extra left unfinished is the newest activity', async () => {

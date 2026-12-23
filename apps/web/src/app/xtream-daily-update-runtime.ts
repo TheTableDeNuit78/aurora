@@ -34,14 +34,22 @@ import {
     XtreamDailyRefreshService,
 } from '@iptvnator/services/xtream-daily-refresh';
 import type { PlaylistMetaUpdate } from '@iptvnator/shared/interfaces';
+import { WaitedSearchesService } from '@iptvnator/portal/shared/data-access';
+import {
+    XTREAM_DATA_SOURCE,
+    XtreamHiddenTitlesService,
+} from '@iptvnator/portal/xtream/data-access';
 import { filter, firstValueFrom, type Observable } from 'rxjs';
 import { followUse } from './xtream-daily-update-in-use';
 import {
     openXtreamNewTitlesToast,
     XtreamNewTitlesAnnouncer,
 } from './xtream-new-titles-notice';
-import { updateArrivals } from './xtream-update-arrivals';
 import { periodFor } from './xtream-update-period';
+import {
+    checkAfterUpdate,
+    queueWaitedArrivals,
+} from './xtream-waited-arrivals';
 
 /**
  * The new titles' count, text and « Voir » live in `@iptvnator/services`
@@ -305,8 +313,10 @@ export async function runXtreamDailyUpdate(
     const translate = inject(TranslateService);
     const router = inject(Router);
     const language = inject(XtreamNewTitlesLanguage);
-    // The searches he waits for (idea 15), the series he started (idea 76).
-    const arrivals = updateArrivals();
+    // Idea 15: the searches he waits for, run again after each update.
+    const waited = inject(WaitedSearchesService);
+    const source = inject(XTREAM_DATA_SOURCE, { optional: true });
+    const hiddenTitles = inject(XtreamHiddenTitlesService);
     const quiet = options.whenNothingPlays;
     const memory = options.memory;
     const period = options.period ?? XTREAM_DAILY_UPDATE_MS;
@@ -370,7 +380,13 @@ export async function runXtreamDailyUpdate(
                 playlistId: playlist._id,
                 ...xtreamNewTitleIds(result.outcome),
             });
-            await arrivals.check(playlist, result.outcome);
+            await checkAfterUpdate(
+                waited,
+                source,
+                playlist._id,
+                result.outcome,
+                hiddenTitles
+            ).catch(() => undefined);
             if (result.updateDate === undefined) memory?.failed(playlist._id);
             else memory?.forget(playlist._id);
             if (result.updateDate !== undefined) {
@@ -414,9 +430,13 @@ export async function runXtreamDailyUpdate(
         }
     }
 
-    // What he waited for, then the new episodes: said after this pass's
-    // « liste raccourcie », before the new titles' toast.
-    arrivals.queue(shrunkToasts, quiet);
+    // Idea 15: what he waited for, said after this pass's « liste
+    // raccourcie », before the new titles' toast (`queueWaitedArrivals`).
+    queueWaitedArrivals(
+        { snackBar, translate, router, waited },
+        shrunkToasts,
+        quiet
+    );
     if (newMovies + newSeries === 0) return;
     // Without a memory (one pass alone), its own: one toast all the same.
     const announcer = memory ?? new XtreamPassMemory();

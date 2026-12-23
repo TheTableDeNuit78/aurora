@@ -411,6 +411,9 @@ describe('the fiches’ player on a phone: its sheets', () => {
         expect(back).toContain('width: 44px');
         expect(back).toContain('height: 44px');
         expect(back).toContain('border-radius: 50%');
+        // No blur: over a film, it would be made again at each image.
+        expect(back).toContain('background: rgba(20, 20, 28, 0.84)');
+        expect(back).not.toContain('backdrop-filter');
         const copy = declarations(
             player.phone,
             '.player-shell__phone-corner > .mat-mdc-icon-button'
@@ -483,8 +486,12 @@ describe('the fiches’ player on a phone: its sheets', () => {
             '.web-player-diagnostic__utility-button',
             '.web-player-diagnostic__details summary',
         ]) {
-            expect(declarations(panel.phone, target)).toBe('min-height: 44px;');
+            const own = declarations(panel.phone, target);
+            expect(own).toContain('min-height: 44px;');
         }
+        // The two small ones, 4 px apart, answer over 48.
+        const zone = '.web-player-diagnostic__details summary::after';
+        expect(declarations(panel.phone, zone)).toContain('inset: -2px 0;');
         // The phone's rule comes after the 520 px one it outweighs.
         const css = compile(
             resolve(
