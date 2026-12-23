@@ -72,6 +72,18 @@ export function direDetail(parcours) {
     return lignes.join('\n');
 }
 
+/** Le repos : chaque rafraîchissement par passage, son heure et ce qu'il a changé (la 2, 23 déc. 2026, 06:58 ; a05f82c165 de la 4 : le 6e, 1 passage sur 5). */
+export function direRepos(parcours) {
+    const lignes = [];
+    for (const p of parcours.iterations.filter((i) => !i.warmup)) {
+        const repos = p.evidence?.idle;
+        if (!repos?.ticks) continue;
+        const dits = repos.ticks.map((t) => `${t.sinceIdleStartMs} (${t.hosts.slice(0, 3).join(' + ') || 'rien'}${t.hostsAfterMs === null ? '' : `, +${t.hostsAfterMs}`})`);
+        lignes.push(`passage ${p.index}, ${repos.ticks.length} en ${repos.durationMs} ms, repos ouvert à ${repos.ticks[0] ? Math.round(repos.ticks[0].sinceStartMs - repos.ticks[0].sinceIdleStartMs) : '?'} ms : ${dits.join(' | ')}`);
+    }
+    return lignes.join('\n');
+}
+
 /** Les références que ce résumé doit porter : toutes, sauf celle qui se mesure ailleurs. */
 export function aJuger(references) {
     return Object.entries(references.journeys)
@@ -99,8 +111,10 @@ function lire(fichier) {
     for (const [id, nom] of [['launch', 'Lancement'], ['playback', 'Lecture']]) {
         if (resume.journeys[id]) console.log(annotation('notice', `${nom}, le détail`, direDetail(resume.journeys[id]) || 'aucun détail'));
     }
+    const repos = resume.journeys.launch && direRepos(resume.journeys.launch);
+    if (repos) console.log(annotation('notice', 'Lancement, le repos', repos));
     const noms = aJuger(references);
-    const r = spawnSync(process.execPath, ['tools/performance/check-journey-ratchet.mjs', '--summary', fichier, ...noms.flatMap((n) => ['--only', n])], { encoding: 'utf8' });
+    const r =spawnSync(process.execPath, ['tools/performance/check-journey-ratchet.mjs', '--summary', fichier, ...noms.flatMap((n) => ['--only', n])], { encoding: 'utf8' });
     const sortie = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
     console.log(sortie);
     // la raison écrite d'une référence peut faire 2 000 lettres : chaque ligne garde son début, la dernière est le bilan
