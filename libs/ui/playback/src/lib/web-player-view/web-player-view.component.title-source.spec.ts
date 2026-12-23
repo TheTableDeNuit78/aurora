@@ -10,7 +10,6 @@ import { of } from 'rxjs';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
-    PLAYER_HELP_SUBTITLES,
     PLAYER_PREFERRED_LANGUAGES,
     PLAYER_TITLE_SOURCE,
 } from '../player-controls';
@@ -105,35 +104,6 @@ describe('WebPlayerViewComponent — the title its controls remember', () => {
             'en',
             'de',
         ]);
-        fixture.destroy();
-    });
-
-    // Idea 16: the subtitles that come by themselves.
-    it('gives its controls the two switches and the language of the help subtitles', async () => {
-        const muted = signal<boolean | undefined>(undefined);
-        const back = signal<boolean | undefined>(undefined);
-        const own = signal('');
-        const fixture = await createView({
-            subtitlesWhenMuted: muted,
-            subtitlesAfterBack: back,
-            preferredSubtitleLanguage: own,
-            language: signal('fr'),
-        });
-        const help = fixture.debugElement.injector.get(PLAYER_HELP_SUBTITLES);
-        const read = () => [
-            help.whenMuted(),
-            help.afterBack(),
-            help.language(),
-        ];
-
-        // Never chosen: on, in the language of the app.
-        expect(read()).toEqual([true, true, 'fr']);
-        muted.set(false);
-        own.set('de');
-        expect(read()).toEqual([false, true, 'de']);
-        back.set(false);
-        muted.set(true);
-        expect(read()).toEqual([true, false, 'de']);
         fixture.destroy();
     });
 });

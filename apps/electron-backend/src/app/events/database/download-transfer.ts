@@ -41,11 +41,12 @@ import { SLOW_RELAUNCH, watchDownloadSpeed } from './download-slow-relaunch';
 
 import {
     classifyRangeNotSatisfiable,
+    getInterruptedTransferProgress,
     getNetworkErrorCode,
+    InterruptedTransferError,
     isRangeNotSatisfiable,
     isRetainableNetworkCode,
     toRefusedTransfer,
-    toRetainedInterruption,
     TruncatedTransferError,
 } from './download-transfer-errors';
 
@@ -213,7 +214,7 @@ export async function transferToPartialFile(
         abandonAnswer(readable);
         throw error;
     }
-    task.hasPlace = true;
+    task.place = 'held';
 
     if (probingEof && effectiveOffset === resumeOffset) {
         // The EOF probe found MORE bytes at the offset the previous verified
@@ -423,19 +424,22 @@ export async function transferToPartialFile(
                 };
             }
         }
-        const interruption = toRetainedInterruption(
+        const interruptedProgress = getInterruptedTransferProgress(
             error,
             reservation,
-            provenTotal(),
-            effectiveOffset
+            effectiveOffset,
+            provenTotal()
         );
-        if (interruption) {
+        if (interruptedProgress) {
             // Keep the live task consistent with what is persisted: the next
             // automatic reconnect reuses it, and a stale falsified total
             // would make getResumeOffset reject the retained partial.
-            task.totalBytes = interruption.progress.totalBytes;
-            await persistProgress(db, task, interruption.progress);
-            throw interruption;
+            task.totalBytes = interruptedProgress.progress.totalBytes;
+            await persistProgress(db, task, interruptedProgress.progress);
+            throw new InterruptedTransferError(
+                interruptedProgress.progress,
+                interruptedProgress.networkCode
+            );
         }
         if (diskRefused()) {
             throw toDiskWriteError(error, task, reservation, {

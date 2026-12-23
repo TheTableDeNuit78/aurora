@@ -65,67 +65,6 @@
                 </div>
             </div>
 
-            @if (supportsHelpSubtitles()) {
-                <!-- Idea 16. A phone's player has no sound button to cut. -->
-                @if (!phone()) {
-                    <div
-                        class="setting-item"
-                        data-setting-id="subtitles-when-muted"
-                        data-test-id="subtitles-when-muted-setting"
-                    >
-                        <div class="setting-item__meta">
-                            <h4>
-                                {{
-                                    'SETTINGS.SUBTITLES_WHEN_MUTED' | translate
-                                }}
-                            </h4>
-                            <p>
-                                {{
-                                    'SETTINGS.SUBTITLES_WHEN_MUTED_DESCRIPTION'
-                                        | translate
-                                }}
-                            </p>
-                        </div>
-                        <div class="setting-item__control setting-item__toggle">
-                            <mat-slide-toggle
-                                [aria-label]="
-                                    'SETTINGS.SUBTITLES_WHEN_MUTED' | translate
-                                "
-                                formControlName="subtitlesWhenMuted"
-                                data-test-id="subtitles-when-muted-toggle"
-                            ></mat-slide-toggle>
-                        </div>
-                    </div>
-                }
-
-                <div
-                    class="setting-item"
-                    data-setting-id="subtitles-after-back"
-                    data-test-id="subtitles-after-back-setting"
-                >
-                    <div class="setting-item__meta">
-                        <h4>
-                            {{ 'SETTINGS.SUBTITLES_AFTER_BACK' | translate }}
-                        </h4>
-                        <p>
-                            {{
-                                'SETTINGS.SUBTITLES_AFTER_BACK_DESCRIPTION'
-                                    | translate
-                            }}
-                        </p>
-                    </div>
-                    <div class="setting-item__control setting-item__toggle">
-                        <mat-slide-toggle
-                            [aria-label]="
-                                'SETTINGS.SUBTITLES_AFTER_BACK' | translate
-                            "
-                            formControlName="subtitlesAfterBack"
-                            data-test-id="subtitles-after-back-toggle"
-                        ></mat-slide-toggle>
-                    </div>
-                </div>
-            }
-
             <!-- A details-page feature: shown for every player, not only the web ones. -->
             <div
                 class="setting-item"

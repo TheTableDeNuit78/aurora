@@ -44,10 +44,9 @@ $row: 56px;
 // The picture: the box less its row; the mini's surface takes the mouse. A
 // subtitle line stays over the title and its line, 68 px up from the
 // picture's foot (`.mini-desk__what`): written over it, neither could be read
-// (Hugo, 20 Dec 2026 at 16:19). A cut shows its round alone.
+// (Hugo, 20 Dec 2026 at 16:19).
 @mixin picture {
     --player-captions-floor: 74px;
-    --player-reconnecting-words: none;
 
     position: absolute;
     inset: 0 0 $row 0;

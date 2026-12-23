@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+@@ -182,8 +182,8 @@ export async function searchXtreamGuide(
+             hits.splice(last, 1);
+             scopedLines.splice(last, 1);
+         }
+-        hits.push(hitOf(channel, program));
+-        scopedLines.push(isScoped);
++        hits.unshift(hitOf(channel, program));
++        scopedLines.unshift(isScoped);
+     };
+ 
+     const here = asked ? await asked : [];

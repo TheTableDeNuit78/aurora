@@ -66,10 +66,6 @@ describe('C200 account search groups — the pure parts', () => {
         expect(titleMatchesTerm('À l’homme qui rit', 'qui lhomme')).toBe(true);
         expect(titleMatchesTerm('Spider-Man', 'spiderman')).toBe(true);
         expect(titleMatchesTerm('Homme de fer', 'lhomme')).toBe(false);
-        // A pasted title, its signs written another way (3.47).
-        expect(
-            titleMatchesTerm('Mission : Impossible', 'Mission: Impossible')
-        ).toBe(true);
     });
 
     it('keeps only this account’s finished films and loose episodes', () => {

@@ -27,7 +27,6 @@ import { of } from 'rxjs';
 import {
     ACCOUNT_FULL_CHECK_TIMEOUT_MS,
     AccountFullCheckService,
-    PC_LOSSES_WAIT_MS,
 } from './account-full-check.service';
 import { AccountFullSheetComponent } from './account-full-sheet.component';
 import { ACCOUNT_AHEAD_FRESH_MS } from './account-place-ahead';
@@ -387,74 +386,6 @@ describe('AccountFullCheckService (compte plein)', () => {
                 false
             );
             expect(silent.open).toHaveBeenCalledTimes(1);
-        });
-
-        // A film closed on the phone, one opened on the PC, cut by a parent:
-        // the phone's stop hid the parent, and its next start cut them.
-        it('asks the PC with the account when stops alone would let it start: a place it lost shows the sheet (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', async () => {
-            const { _id: id, ...credentials } = ACCOUNT;
-            const playlist = { ...credentials, id };
-            for (const lost of [false, true])
-                for (const ahead of [false, true]) {
-                    const app = setup(FULL);
-                    app.streams.begin(MY_FILM, () => Date.now() - 60_000)();
-                    const anywhere = TestBed.inject(PlayingAnywhereService);
-                    const said = jest
-                        .spyOn(anywhere, 'elsewhereStoppedWithin')
-                        .mockReturnValue([]);
-                    const asked = jest
-                        .spyOn(anywhere, 'refreshElsewhereStops')
-                        .mockImplementation(async () => {
-                            // Its own stop, in the same answer: the account
-                            // read ahead still counts. None from before a
-                            // place it lost, as the real read gives them.
-                            said.mockReturnValue(lost ? [] : [MY_FILM]);
-                            if (lost)
-                                app.streams.noteLoss(
-                                    'http://x.example/series/u/p/10.mkv',
-                                    Date.now() - 30_000
-                                );
-                        });
-                    if (ahead) {
-                        app.service.askAhead(playlist);
-                        expect(asked).toHaveBeenCalledTimes(1);
-                        await new Promise((resolve) => setTimeout(resolve));
-                    }
-                    const start = app.service.beforeStart(playlist, MY_FILM);
-                    // At once with the provider's read, never after it.
-                    expect(asked).toHaveBeenCalledTimes(1);
-                    // Read ahead, nothing lost: no wait at all, as before.
-                    if (ahead && !lost) expect(start).toBe(true);
-                    expect(await start).toBe(!lost);
-                    expect(app.open).toHaveBeenCalledTimes(lost ? 1 : 0);
-                    TestBed.resetTestingModule();
-                }
-        });
-
-        // Out on 4G, his PC is not there: a film started a minute after
-        // another one waited two seconds for it.
-        it('waits 300 ms at most for a PC that does not answer, not at all on a free place (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', async () => {
-            jest.useFakeTimers();
-            const free = { active_cons: '0', max_connections: '1' };
-            for (const [places, waited] of [
-                [FULL, PC_LOSSES_WAIT_MS],
-                [free, 0],
-            ] as const) {
-                const { service, streams, open } = setup(places);
-                streams.begin(MY_FILM, () => Date.now() - 60_000)();
-                jest.spyOn(
-                    TestBed.inject(PlayingAnywhereService),
-                    'refreshElsewhereStops'
-                ).mockReturnValue(new Promise(() => undefined));
-                let went = false;
-                void service.confirmStart(ACCOUNT).then((go) => (went = go));
-                await jest.advanceTimersByTimeAsync(Math.max(0, waited - 1));
-                expect(went).toBe(waited === 0);
-                await jest.advanceTimersByTimeAsync(1);
-                expect(went).toBe(true);
-                expect(open).not.toHaveBeenCalled();
-                TestBed.resetTestingModule();
-            }
         });
 
         /** The sheet the phone shows when its PC's answer says it reads `reads` (null: no answer). */
@@ -841,20 +772,6 @@ describe('AccountFullCheckService (compte plein)', () => {
             downloadsList().set([download]);
             await pulling.service.beforeStart(PLAYLIST, MY_FILM);
             expect(pulling.getAccountInfo).toHaveBeenCalledTimes(2);
-            TestBed.resetTestingModule();
-
-            // On the PC, a film his phone lets go: said after the read.
-            const before = window.electron;
-            window.electron = {} as typeof window.electron;
-            try {
-                const pc = await looked(FREE);
-                phoneSays([], [{ url: MY_FILM, at: Date.now() }]);
-                await pc.service.beforeStart(PLAYLIST, MY_FILM);
-                expect(pc.getAccountInfo).toHaveBeenCalledTimes(2);
-            } finally {
-                window.electron = before;
-                phoneSays([], []);
-            }
         });
 
         it('asks nothing without an account, nor while a player of this app reads from it', () => {

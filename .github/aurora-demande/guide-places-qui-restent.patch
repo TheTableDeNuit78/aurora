@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -267,7 +267,7 @@ export async function searchWholeGuide(
+             ...(await byIndex(
+                 sql`p.stop <= ${now}`,
+                 sql`p.start DESC`,
+-                limit - found.length
++                limit
+             ))
+         );
+     if (found.length > 0) return found;

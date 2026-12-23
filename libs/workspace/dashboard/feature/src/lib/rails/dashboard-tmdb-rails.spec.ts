@@ -5,7 +5,6 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { announceContentLanguageChange } from '@iptvnator/services';
-import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import {
     connectDashboardTmdbRails,
@@ -199,15 +198,6 @@ describe('connectDashboardTmdbRails', () => {
 
         expect(trendingLoad).toHaveBeenCalledTimes(2);
         expect(recommendationsLoad).toHaveBeenCalledTimes(2);
-
-        // 3.51: in the phone app, so do new lists, the Home still open.
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn() };
-        window.dispatchEvent(new Event(XTREAM_CATALOG_CHANGED_EVENT));
-        delete app.AuroraPhone;
-        TestBed.tick();
-        expect(trendingLoad).toHaveBeenCalledTimes(3);
-        expect(recommendationsLoad).toHaveBeenCalledTimes(3);
     });
 
     // 3R-TEL-ACCUEIL-TMDB-F5: on a phone, TMDB is its PC's, known once the

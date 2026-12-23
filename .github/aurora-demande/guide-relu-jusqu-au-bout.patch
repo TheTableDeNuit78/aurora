@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -282,7 +282,6 @@ export async function searchWholeGuide(
+         id += GUIDE_SLICE
+     ) {
+         await new Promise((resolve) => setImmediate(resolve));
+-        if (!isCurrent()) return [];
+         found.push(
+             ...((await db.all(sql`
+                 SELECT p.*, c.display_name AS channel_name

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -166,7 +166,7 @@ export async function searchProgrammes(
+             .map(([guide]) => guide)
+     );
+     const inOrder =
+-        guidesAhead.size > 0
++        guidesAhead.size < 0
+             ? [
+                   ...programmes.filter(({ guide }) => guidesAhead.has(guide)),
+                   ...programmes.filter(({ guide }) => !guidesAhead.has(guide)),

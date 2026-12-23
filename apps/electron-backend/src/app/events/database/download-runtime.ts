@@ -14,6 +14,7 @@ import { transferCatchupToPartialFile } from './download-catchup-transfer';
 import { eq, sql } from 'drizzle-orm';
 import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
+import { noteDownloadStop } from '../../services/streams-let-go';
 import { broadcastDownloadUpdate } from './download-broadcast';
 import type { ReservedPartialDownloadFile } from './download-file-path';
 import {
@@ -22,7 +23,7 @@ import {
     handleDownloadFailure,
     removePartialFile,
 } from './download-finalize';
-import { leavePlace, waitForPlaceToStart } from './download-place';
+import { waitForPlaceToStart } from './download-place';
 import { transferWithReconnects } from './download-reconnect';
 import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
 import {
@@ -385,7 +386,6 @@ async function startDownload(task: DownloadTask): Promise<void> {
         const progress = await (task.catchup
             ? transferCatchupToPartialFile(db, task, reservation)
             : transferWithReconnects(db, task, reservation));
-        leavePlace(task);
         if (await settleStop(db, task)) return;
 
         await completeDownloadFromPartial(db, task, reservation, progress);
@@ -394,7 +394,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
 
         await handleDownloadFailure(db, task, reservation, error);
     } finally {
-        leavePlace(task);
+        if (task.place) noteDownloadStop(task.url, task.place === 'lost');
         task.abortController = undefined;
         finishTask(task);
     }

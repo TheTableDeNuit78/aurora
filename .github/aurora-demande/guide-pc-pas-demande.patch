@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+@@ -150,7 +150,7 @@ export async function searchXtreamGuide(
+ ): Promise<EpgGuideSearchHit[]> {
+     const { query, scoped, items, reader, hitOf, report } = search;
+     const { order, read, checkCurrent } = reader;
+-    const asked = searchThisPc(search);
++    const asked = searchThisPc({ ...search, playlistId: undefined });
+     const catalog = new Map<
+         string,
+         { channel: XtreamLiveChannelItem; isScoped: boolean }

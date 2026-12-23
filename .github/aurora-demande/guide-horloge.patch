@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+@@ -371,7 +371,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+             query,
+             nowMs: epgProviderClockMs(
+                 Date.now(),
+-                this.settings.resolvedEpgOffsetMinutes()
++                0
+             ),
+             scoped: this.scopedItems(),
+             looksAtAll: this.scopeId() === ALL,

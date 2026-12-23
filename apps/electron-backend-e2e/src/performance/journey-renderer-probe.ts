@@ -323,11 +323,6 @@ export interface JourneyRendererProbeState {
         status: 'disabled' | 'done' | 'pending';
         /** Ticks during the window; null without a tick counter. */
         ticks: number | null;
-        /**
-         * Diagnosis only: the window's first 20 ticks. The probe always sets
-         * it; optional for the same reason as `domMutationSlices`.
-         */
-        readonly tickTrace?: readonly JourneyRendererProbeIdleTick[];
     };
     readonly installed: {
         readonly bridgePresent: boolean;
@@ -414,19 +409,6 @@ export interface JourneyRendererProbeState {
     } | null;
 }
 
-/** One tick of the idle window: when it came, and what it changed. */
-export interface JourneyRendererProbeIdleTick {
-    /**
-     * `<host> <record type>` of the first mutation batch after the tick, as
-     * in `domMutationSlices`; empty when nothing changed before the next one.
-     */
-    readonly hosts: string[];
-    /** From the tick to that batch: a long delay means it is not the tick's. */
-    hostsAfterMs: number | null;
-    readonly sinceIdleStartMs: number;
-    readonly sinceStartMs: number;
-}
-
 export interface JourneyRendererProbePhaseState {
     /** Milliseconds from the terminal epoch; null until reached. */
     afterFirstCardMs: number | null;
@@ -459,7 +441,6 @@ export function journeyRendererProbeScript(
     const companionSelectors = options.companionSelectors ?? [];
     const bridge = target['electron'] as Record<string, unknown> | undefined;
     const domMutationSlices: Record<string, Record<string, number>> = {};
-    const idleTicks: JourneyRendererProbeIdleTick[] = [];
     const state: JourneyRendererProbeState = {
         capabilities: {
             changeDetectionTicks: 'pending',
@@ -486,7 +467,6 @@ export function journeyRendererProbeScript(
             startEpochMs: null,
             status: idleOptions === null ? 'disabled' : 'pending',
             ticks: null,
-            tickTrace: idleTicks,
         },
         installed: {
             bridgePresent: typeof bridge === 'object' && bridge !== null,
@@ -823,19 +803,8 @@ export function journeyRendererProbeScript(
     // Opens when the settle window closes, so startup work that is still
     // landing does not count as idle work. Nothing touches the page.
     const startIdle = (idle: JourneyRendererProbeIdleOptions): void => {
-        let unnamedTick: JourneyRendererProbeIdleTick | null = null;
         const idleObserver = new MutationObserver((records) => {
             state.idle.domMutations += records.length;
-            if (unnamedTick === null) return;
-            unnamedTick.hostsAfterMs =
-                epoch() - idleStartEpochMs - unnamedTick.sinceIdleStartMs;
-            for (const record of records) {
-                const host = `${hostOf(record.target)} ${record.type}`;
-                if (!unnamedTick.hosts.includes(host)) {
-                    unnamedTick.hosts.push(host);
-                }
-            }
-            unnamedTick = null;
         });
         idleObserver.observe(document.documentElement ?? document, {
             attributes: true,
@@ -844,41 +813,9 @@ export function journeyRendererProbeScript(
             subtree: true,
         });
         const startTicks = readTicks();
-        const idleStartEpochMs = epoch();
-        state.idle.startEpochMs = idleStartEpochMs;
-        // The build adds one to a plain property: listening to that write
-        // dates each tick without polling, which would keep the page awake.
-        const counter = target[options.cdTickCounterKey] as object | undefined;
-        const holdCount = (descriptor: PropertyDescriptor): void => {
-            if (counter === undefined || startTicks === null) return;
-            Object.defineProperty(counter, 'count', {
-                configurable: true,
-                enumerable: true,
-                ...descriptor,
-            });
-        };
-        let count = startTicks;
-        holdCount({
-            get: () => count,
-            set: (next: number) => {
-                count = next;
-                if (idleTicks.length === 20) return;
-                const sinceIdleStartMs = epoch() - idleStartEpochMs;
-                unnamedTick = {
-                    hosts: [],
-                    hostsAfterMs: null,
-                    sinceIdleStartMs,
-                    sinceStartMs:
-                        idleStartEpochMs +
-                        sinceIdleStartMs -
-                        (state.start?.epochMs ?? performance.timeOrigin),
-                };
-                idleTicks.push(unnamedTick);
-            },
-        });
+        state.idle.startEpochMs = epoch();
         setTimeout(() => {
             const endTicks = readTicks();
-            holdCount({ value: endTicks, writable: true });
             state.idle.domMutations += idleObserver.takeRecords().length;
             idleObserver.disconnect();
             state.idle.endEpochMs = epoch();

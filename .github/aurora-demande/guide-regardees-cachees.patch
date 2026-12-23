@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+@@ -170,7 +170,7 @@ export async function searchXtreamGuide(
+     /** For each line of `hits`, whether its channel is one looked at. */
+     const scopedLines: boolean[] = [];
+     const isFull = (isScoped: boolean) =>
+-        (isScoped ? scopedLines.filter(Boolean) : scopedLines).length ===
++        (isScoped ? scopedLines : scopedLines).length ===
+         SEARCH_LIMIT;
+     const add = (
+         channel: XtreamLiveChannelItem,

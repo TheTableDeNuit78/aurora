@@ -23,6 +23,7 @@ import {
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
 import {
+    type EpgGuideSearchHit,
     EpgProgrammeDialogService,
     persistEpgGuideDockCollapsed,
     restoreEpgGuideDockCollapsed,
@@ -46,6 +47,12 @@ export class XtreamLiveGuideService {
     private returnFocus: HTMLElement | null = null;
 
     readonly isOpen = signal(false);
+    /** Idea 57: the programme it opened on; none when opened by hand. */
+    readonly arrival = signal<EpgGuideSearchHit | null>(null);
+    private readonly awaited = signal<{
+        readonly hit: EpgGuideSearchHit;
+        readonly isItsChannel: () => boolean;
+    } | null>(null);
     readonly collapsed = signal(restoreEpgGuideDockCollapsed());
     private readonly enabled = computed(
         () => this.runtime.supportsProviderEpg && this.preferences.enabled()
@@ -83,6 +90,16 @@ export class XtreamLiveGuideService {
         effect(() => {
             if (!this.available()) untracked(() => this.close());
         });
+        effect(() => {
+            const awaited = this.awaited();
+            if (!awaited || !this.available() || !awaited.isItsChannel())
+                return;
+            untracked(() => {
+                this.awaited.set(null);
+                this.open();
+                this.arrival.set(this.isOpen() ? awaited.hit : null);
+            });
+        });
         this.destroyRef.onDestroy(() => this.source.close());
     }
 
@@ -114,6 +131,15 @@ export class XtreamLiveGuideService {
         );
     }
 
+    /**
+     * On a programme found on « À la télé », once its channel has its place:
+     * an account's first start asks the provider before anything plays, and
+     * there is no guide over nothing. Another channel, a refusal: no guide.
+     */
+    openAt(hit: EpgGuideSearchHit, isItsChannel: () => boolean): void {
+        this.awaited.set({ hit, isItsChannel });
+    }
+
     close(): void {
         if (!this.isOpen()) return;
         const focused = document.activeElement;
@@ -125,6 +151,7 @@ export class XtreamLiveGuideService {
                     '.epg-guide-host, app-epg-guide-now-playing'
                 ));
         this.isOpen.set(false);
+        this.arrival.set(null);
         this.source.close();
         if (restoreFocus && !this.destroyRef.destroyed) {
             const previous = this.returnFocus;

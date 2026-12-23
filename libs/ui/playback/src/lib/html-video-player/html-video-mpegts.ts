@@ -2,7 +2,6 @@ import mpegts from 'mpegts.js';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
 import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
-import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
 
 export interface HtmlVideoMpegTsConfig {
@@ -13,16 +12,7 @@ export interface HtmlVideoMpegTsConfig {
     readonly emitPlaybackIssue: (issue: PlaybackDiagnostic) => void;
     /** A cut or closed channel starts again on the same URL (C96-2 B). */
     readonly onReconnecting?: () => void;
-    /** The question before each restart, read when a channel starts. */
-    readonly askPlace?: () => AskPlaceBeforeRestart | null;
 }
-
-/** What a stream the provider closed for good tells the panel. */
-const CLOSED_FOR_GOOD = {
-    type: 'NetworkError',
-    details: 'UnrecoverableEarlyEof',
-    info: { code: -1, msg: 'The provider closed the stream' },
-};
 
 /**
  * The HTML5 player's mpegts.js engine for a raw `.ts` stream. mpegts.js
@@ -60,7 +50,6 @@ export class HtmlVideoMpegTs {
             },
             secondsPlayed: () => secondsPlayed(this.config.video()),
             onReconnecting: () => this.config.onReconnecting?.(),
-            askPlace: this.config.askPlace?.(),
         });
         this.startEngine(url, beforeLoad);
     }
@@ -84,24 +73,19 @@ export class HtmlVideoMpegTs {
         beforeLoad?.();
         // A replaced engine's late events are not the channel's.
         const current = () => this.player === engine;
-        const fail = (error: {
-            type: string;
-            details: string;
-            info: unknown;
-        }): void =>
-            emitMpegTsPlaybackError(
-                url,
-                error,
-                this.config.emitPlaybackIssue,
-                engine.mediaInfo
-            );
         engine.on(
             mpegts.Events.ERROR,
             (type: string, details: string, info: unknown): void => {
                 if (!current()) return;
-                const failNow = () => fail({ type, details, info });
-                if (!this.recovery?.handleError(type, details, info, failNow))
-                    failNow();
+                if (this.recovery?.handleError(type, details, info)) {
+                    return;
+                }
+                emitMpegTsPlaybackError(
+                    url,
+                    { type, details, info },
+                    this.config.emitPlaybackIssue,
+                    engine.mediaInfo
+                );
             }
         );
         engine.on(mpegts.Events.MEDIA_INFO, () => {
@@ -113,7 +97,7 @@ export class HtmlVideoMpegTs {
             if (!current()) return;
             // Complete: a 2xx read to its end (a refusal is an ERROR).
             this.endedEmpty = !parsed;
-            this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
+            this.recovery?.handleEnd();
         });
         engine.load();
         this.config.play();

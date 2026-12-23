@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts
+@@ -80,7 +80,7 @@ function channelPicker(rows: Channels) {
+         channels,
+     }: ProgrammeSearchHit): XtreamLiveChannelItem | undefined => {
+         const listed = channels.filter(({ categoryId, xtreamId }) =>
+-            byPlace.has(place(categoryId, xtreamId))
++            !!place(categoryId, xtreamId)
+         );
+         const shown =
+             listed.find(({ title }) => !isHevcName(title)) ?? listed[0];

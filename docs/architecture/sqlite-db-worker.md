@@ -596,6 +596,13 @@ boundary if a handler becomes heavy enough to block the main process.
 4. `DB_GET_CONTENT_BY_XTREAM_ID`
 5. `DB_SEARCH_CONTENT`
 6. `DB_GET_GLOBAL_RECENTLY_ADDED`
+7. `DB_SEARCH_PROGRAMMES`
+
+`DB_SEARCH_PROGRAMMES` (idea 57, « À la télé » in the search page) reads the
+guide's titles by their word index (`epg_programs_fts`), from the first
+programme not over yet, then the account's channels each one is on. It never
+asks the provider. The guide of an account asks it too, before it reads the
+channels one by one, and names those it shows (`ahead`).
 
 `DB_GET_CONTENT` answers a whole list as one text when the page asks for
 `'columns'` (`xtream-content-columns.util.ts`): the rows are written by columns

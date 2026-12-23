@@ -84,11 +84,6 @@ export class SettingsPlaybackSectionComponent {
         return this.usesSharedControls();
     }
 
-    /** So are the subtitles that come by themselves (idea 16). */
-    supportsHelpSubtitles(): boolean {
-        return this.usesSharedControls();
-    }
-
     private usesSharedControls(): boolean {
         return this.form().value.webPlayerSharedControls !== false;
     }

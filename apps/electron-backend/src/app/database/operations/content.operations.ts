@@ -19,7 +19,10 @@ import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
+    createShortTermRank,
     getXtreamRecentlyAddedMaxEpochSeconds,
+    isUnderTwoLetters,
+    rankedByShortTerm,
     toXtreamRecentlyAddedEpochSeconds,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -37,9 +40,9 @@ import {
     buildLikePatterns,
     getSearchWordPlans,
     isShortSearchTokenGroup,
-    normalizeSearchMatchText,
 } from './content-search.util';
-import { readHeldTitles } from './content-search-held-titles';
+import { isOneOf, readHeldTitles } from './content-search-held-titles';
+import { readOnePerFilm } from './search-one-per-film';
 import type { OperationControl } from './operation-control';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
 import {
@@ -711,7 +714,7 @@ export async function searchContent(
     excludeHidden = false,
     capturePhase?: DatabaseOperationPerformancePhaseCapture
 ) {
-    if (!types || types.length === 0 || !normalizeSearchMatchText(searchTerm)) {
+    if (!types || types.length === 0 || isUnderTwoLetters(searchTerm)) {
         return [];
     }
 
@@ -799,12 +802,38 @@ export async function searchContent(
             )
             .limit(SEARCH_CANDIDATE_LIMIT);
     };
+    // Two letters (idea 117): the names they start, the whole word first. All
+    // the titles held are read, however many — « Jo » can be stored after more
+    // « Jobs » than there are places —, and the whole rows of the places alone.
+    const selectShortTerm = async (among: SQL) => {
+        const titles = await db
+            .select({ id: schema.content.id, title: schema.content.title })
+            .from(schema.content)
+            .innerJoin(
+                schema.categories,
+                eq(schema.content.categoryId, schema.categories.id)
+            )
+            .where(and(...sourceConditions, among, ...filterConditions))
+            .orderBy(asc(schema.content.type), asc(schema.content.id));
+        const ids = rankedByShortTerm(
+            titles,
+            searchTerm,
+            ({ title }) => title ?? ''
+        )
+            .slice(0, SEARCH_CANDIDATE_LIMIT)
+            .map(({ id }) => id);
+        if (ids.length === 0) return [];
+        const rows = await selectCandidates([isOneOf(ids)], ids.length);
+        return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    };
     const selectOwnNames = async () => {
         const held = await readHeldTitles(db, searchTerm);
         if (held?.count === 0) return [];
         if (held?.few) {
             try {
-                return await selectAmongFew(held.condition);
+                return createShortTermRank(searchTerm)
+                    ? await selectShortTerm(held.condition)
+                    : await selectAmongFew(held.condition);
             } catch {
                 // An index it cannot read: the search below, without it.
             }
@@ -854,7 +883,7 @@ export async function searchContent(
     // C144 a: the titles TMDB names in French are found by that name too, read
     // from the worker's memory within the query's phase.
     let frenchScores: ReadonlyMap<string, number> = new Map();
-    const runQuery = async () => {
+    const readCandidates = async () => {
         const own = await selectOwnNames();
         frenchScores = await providerTitlesNamedLike(searchTerm);
         if (frenchScores.size === 0) return own;
@@ -865,20 +894,26 @@ export async function searchContent(
         const seen = new Set(own.map((item) => item.id));
         return [...own, ...named.filter((item) => !seen.has(item.id))];
     };
+    const runQuery = async () => {
+        const rows = await readCandidates();
+        return { rows, onePerFilm: await readOnePerFilm(db, playlistId, rows) };
+    };
 
-    const candidates = capturePhase
+    const { rows: candidates, onePerFilm } = capturePhase
         ? await capturePhase.captureAsync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_SEARCH_QUERY,
               runQuery,
-              (rows) => ({ itemCount: rows.length })
+              ({ rows }) => ({ itemCount: rows.length })
           )
         : await runQuery();
 
+    const rank = () =>
+        rankSearchCandidates(candidates, searchTerm, frenchScores, onePerFilm);
     return capturePhase
         ? capturePhase.captureSync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.NORMALIZE_SEARCH_RANK,
-              () => rankSearchCandidates(candidates, searchTerm, frenchScores),
+              rank,
               (result) => ({ itemCount: result.length })
           )
-        : rankSearchCandidates(candidates, searchTerm, frenchScores);
+        : rank();
 }

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -270,7 +270,7 @@ export async function searchWholeGuide(
+                 limit - found.length
+             ))
+         );
+-    if (found.length > 0) return found;
++    if (found.length >= 0) return found;
+ 
+     const pattern = `%${term}%`;
+     const [{ first, last }] = (await db.all(

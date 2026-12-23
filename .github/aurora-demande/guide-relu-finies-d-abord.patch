@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -301,7 +301,7 @@ export async function searchWholeGuide(
+     return found
+         .sort((a, b) =>
+             isOver(a) !== isOver(b)
+-                ? Number(isOver(a)) - Number(isOver(b))
++                ? Number(isOver(b)) - Number(isOver(a))
+                 : isOver(a)
+                   ? b.start.localeCompare(a.start)
+                   : a.start.localeCompare(b.start)

@@ -94,8 +94,6 @@ export const DEFAULT_SETTINGS = {
     streamFormat: StreamFormat.AutoStreamFormat,
     language: Language.ENGLISH,
     showCaptions: false,
-    subtitlesWhenMuted: true,
-    subtitlesAfterBack: true,
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -224,7 +224,7 @@ interface GuideSearch {
+ }
+ 
+ /** The programmes read at a time where no index helps: 9 ms at most. */
+-const GUIDE_SLICE = 5_000;
++const GUIDE_SLICE = 5_000_000;
+ 
+ /**
+  * Idea 57: the programme search of a list's guide (M3U), over every guide on
