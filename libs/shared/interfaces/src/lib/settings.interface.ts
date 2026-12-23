@@ -1,5 +1,4 @@
 import { Language } from './language.enum';
-import type { StartPictureFormat } from './start-picture-format';
 import { StreamFormat } from './stream-format.enum';
 import { TmdbSettings } from './tmdb.interface';
 
@@ -252,15 +251,6 @@ export interface Settings {
      */
     preferredSubtitleLanguage?: string;
     /**
-     * The picture format a film, a series (its episodes) or a channel starts
-     * in (idea 4): one of `START_PICTURE_FORMATS`. A title whose format was
-     * chosen by hand in the player keeps its own. A missing value means the
-     * whole picture.
-     */
-    filmPictureFormat?: StartPictureFormat;
-    seriesPictureFormat?: StartPictureFormat;
-    channelPictureFormat?: StartPictureFormat;
-    /**
      * Present M3U entries recognized as movie files (by URL shape) in the
      * VOD detail view with TMDB metadata instead of the EPG zone. On by
      * default; missing values mean enabled. Only takes effect while TMDB
@@ -305,8 +295,6 @@ export interface Settings {
     downloadFolder?: string;
     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
     portalConnectivityGuard?: boolean;
-    /** Idea 148, Windows only: downloads and updates wait while he plays. Default on. */
-    waitDuringGames?: boolean;
     /**
      * Hide the categories and titles of another language from the catalog
      * lists, the dashboard, the search and the recently added rails (Hugo,

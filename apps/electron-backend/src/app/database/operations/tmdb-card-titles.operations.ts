@@ -3,9 +3,6 @@ import * as schema from '@iptvnator/shared/database/schema';
 import {
     CARD_POSTER_LOOKUP_PREFIX,
     CARD_TITLE_LOOKUP_PREFIX,
-    keepNearest,
-    type NearTitleRound,
-    type NearTitleScore,
     type TmdbCardPosterAnswer,
     type TmdbCardTitleCandidate,
     type TmdbCardTitleVerdict,
@@ -475,21 +472,6 @@ export async function providerTitlesNamedLike(
             .sort((a, b) => a[1] - b[1])
             .slice(0, FRENCH_NAME_SEARCH_LIMIT)
     );
-}
-
-/**
- * Idea 115: the provider's names whose French name is near what was typed,
- * each with that score, the nearest of its names kept. In memory too.
- */
-export async function providerTitlesNear({
-    mayBe,
-    scoreOf,
-}: NearTitleRound): Promise<Map<string, NearTitleScore>> {
-    const found = new Map<string, NearTitleScore>();
-    for (const { title, folded } of await frenchNames) {
-        if (mayBe(folded)) keepNearest(found, title, scoreOf(folded));
-    }
-    return found;
 }
 
 /** C320 b: with the matches' original titles (`tmdb-card-originals.operations.ts`). */

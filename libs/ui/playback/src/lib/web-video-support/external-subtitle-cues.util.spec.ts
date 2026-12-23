@@ -3,71 +3,8 @@ import {
     detectExternalSubtitleFormat,
     parseExternalSubtitleCues,
 } from './external-subtitle-cues.util';
-import { dialogueOnly } from './subtitle-dialogue-only.util';
 
 describe('external-subtitle-cues.util', () => {
-    describe('dialogueOnly (idea 18)', () => {
-        it.each([
-            // Sounds, music and voices, in brackets.
-            ['[musique douce]', ''],
-            ['<i>[musique]</i>', ''],
-            ['{\\an8}[porte qui claque]', ''],
-            ['[porte qui\nclaque]', ''],
-            ['[rires] Tu viens ?', 'Tu viens ?'],
-            ['Tu viens [rires] ce soir ?', 'Tu viens ce soir ?'],
-            ['Tu viens [rires].', 'Tu viens.'],
-            ['- [soupir] Non.\n- Si !', '- Non.\n- Si !'],
-            ['- [rires]\n- Arrête !', '- Arrête !'],
-            ['[Jean] Bonjour.', 'Bonjour.'],
-            ['[JEAN] : Bonjour.', 'Bonjour.'],
-            ['<i>[au loin]\nÀ table !</i>', '<i>À table !</i>'],
-            ['<i>À table !\n[bruit de pas]</i>', '<i>À table !</i>'],
-            // In parentheses, in capitals only, where a sentence may start.
-            ['(RIRES)', ''],
-            ['(PORTE QUI CLAQUE)\nQui est là ?', 'Qui est là ?'],
-            ['Entre. (IL TOUSSE) Assieds-toi.', 'Entre. Assieds-toi.'],
-            ['- (ÉMUE) Merci.', '- Merci.'],
-            // Who speaks.
-            ['JEAN : Bonjour.', 'Bonjour.'],
-            ['JEAN\u00a0: Bonjour.', 'Bonjour.'],
-            ['- HOMME 1 : Salut.\n- MÈRE: Chut !', '- Salut.\n- Chut !'],
-            ['<i>M. DUPONT (OFF) : Je pars.</i>', '<i>Je pars.</i>'],
-            ['JEAN :\nBonjour.', 'Bonjour.'],
-            // Music alone; words sung stay.
-            ['♪ ♪', ''],
-            ['♪ [musique] ♪', ''],
-        ])('%j → %j', (text, words) => {
-            expect(dialogueOnly(text)).toBe(words);
-        });
-
-        it.each([
-            'Tu viens ?',
-            '- Non.\n- Si !',
-            '...',
-            'Il  y a  deux espaces.',
-            '♪ Joyeux anniversaire ♪',
-            // Small letters in parentheses: maybe an aside really said.
-            'Il est parti (enfin, je crois).',
-            '(rires)',
-            // An acronym inside a sentence, a number.
-            'Le train (SNCF) est en retard.',
-            'Il habite au (2) de la rue.',
-            // Not somebody who speaks.
-            'ATTENTION : DANGER',
-            'ATTENTION :\nDANGER',
-            'PARIS :',
-            "PS : je t'aime.",
-            'RDV À 10:30 demain.',
-            'HTTP://www.exemple.fr',
-            'Je répète : non.',
-            'QUOI ?! IL A DIT : viens.',
-            // Closed in the next subtitle: nobody knows what it holds.
-            '[musique qui',
-        ])('leaves %j as it is', (text) => {
-            expect(dialogueOnly(text)).toBe(text);
-        });
-    });
-
     describe('detectExternalSubtitleFormat', () => {
         it('detects srt and vtt by extension, case-insensitively', () => {
             expect(detectExternalSubtitleFormat('movie.srt')).toBe('srt');
@@ -111,16 +48,15 @@ describe('external-subtitle-cues.util', () => {
                 Array.from(text).map((c) => c.charCodeAt(0));
             const srt = [
                 ...ascii('1\n00:00:01,000 --> 00:00:02,000\n'),
-                0xc4,
-                0xe0, // Да
+                0xc4, 0xe0, // Да
                 ...ascii('\n\n2\n00:00:03,000 --> 00:00:04,000\n'),
-                0xcd,
-                0xe5,
-                0xf2, // Нет
+                0xcd, 0xe5, 0xf2, // Нет
                 ...ascii('\n'),
             ];
             expect(decodeExternalSubtitleBytes(toBuffer(srt))).toContain('Да');
-            expect(decodeExternalSubtitleBytes(toBuffer(srt))).toContain('Нет');
+            expect(decodeExternalSubtitleBytes(toBuffer(srt))).toContain(
+                'Нет'
+            );
         });
 
         it('keeps accent-dense CP1252 words Latin ("Été" must not become Cyrillic)', () => {
@@ -128,9 +64,7 @@ describe('external-subtitle-cues.util', () => {
             // byte-ratio heuristic flips to CP1251 and renders "Йtй". The
             // mixed-script plausibility check must keep this Windows-1252.
             const cp1252 = [
-                0xc9,
-                0x74,
-                0xe9, // Été
+                0xc9, 0x74, 0xe9, // Été
                 ...Array.from(' 1\n00:00:01,000 --> 00:00:02,000\n').map((c) =>
                     c.charCodeAt(0)
                 ),
@@ -148,9 +82,9 @@ describe('external-subtitle-cues.util', () => {
             // script evidence at all.
             const cp1252 = [
                 0xc0, // À
-                ...Array.from(' la\n1\n00:00:01,000 --> 00:00:02,000\n').map(
-                    (c) => c.charCodeAt(0)
-                ),
+                ...Array.from(
+                    ' la\n1\n00:00:01,000 --> 00:00:02,000\n'
+                ).map((c) => c.charCodeAt(0)),
             ];
             expect(decodeExternalSubtitleBytes(toBuffer(cp1252))).toContain(
                 'À la'
@@ -271,7 +205,9 @@ describe('external-subtitle-cues.util', () => {
 
             expect(
                 parseExternalSubtitleCues({ format: 'srt', content })
-            ).toEqual([{ startSeconds: 10, endSeconds: 12, text: 'Valid' }]);
+            ).toEqual([
+                { startSeconds: 10, endSeconds: 12, text: 'Valid' },
+            ]);
         });
 
         it('sorts cues by start time and drops empty-text cues', () => {

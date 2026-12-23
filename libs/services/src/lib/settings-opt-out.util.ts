@@ -11,7 +11,6 @@ export const DEFAULT_ON_SETTINGS = [
     'epgEnabled',
     'webPlayerSharedControls',
     'portalConnectivityGuard',
-    'waitDuringGames',
     'seriesAutoplay',
     'showCoverTitles',
     'showFrenchContentOnly',

@@ -63,9 +63,6 @@ export const PORTAL_DEBUG_EVENT = 'PORTAL_DEBUG_EVENT';
  */
 export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 
-// IDEE-199: the errors kept on this PC, put in the clipboard
-export const ERROR_REPORT_COPY = 'ERROR_REPORT:COPY';
-
 // Display sleep: while a built-in video player is playing, the renderer asks
 // the main process to hold a powerSaveBlocker so the screen stays awake
 export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
@@ -81,9 +78,6 @@ export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 // no)
 export const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 export const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-// IDEE-160: a film asleep in a long pause gave its place back (its addresses):
-// its next request asks too, however soon
-export const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
 // launch, where the title bar is hidden.
@@ -105,14 +99,8 @@ export const MINI_FLOAT_FRAME_NAME = 'aurora-mini-float';
 // border: the window the main process makes, the page the renderer draws.
 export const MINI_FLOAT_WIDTH = 400;
 export const MINI_FLOAT_HEIGHT = 316;
-// Idea 2 — its top (38), its row (56) and its border (2) keep their height when
-// it is pulled bigger: the picture alone grows.
-export const MINI_FLOAT_CHROME = 96;
 export const WINDOW_FOCUS_APP = 'WINDOW:FOCUS_APP';
 export const WINDOW_MINI_FLOAT_ON_TOP = 'WINDOW:MINI_FLOAT_ON_TOP';
-// To Aurora's page: whether the mouse is over the little window, whose own page
-// never sees it where the window is dragged by (idea 2).
-export const WINDOW_MINI_FLOAT_POINTER = 'WINDOW:MINI_FLOAT_POINTER';
 
 // Close guard: while active, closing/quitting the app is intercepted in the
 // main process and handed to the renderer for a save/discard/stay decision
@@ -181,6 +169,3 @@ export const FIREBASE_BACKUP_READ_LISTS = 'FIREBASE_BACKUP:READ_LISTS';
 // checked (and rebuilt if it must), asked by the startup screen that waits
 // for it; answered without the base.
 export const DATABASE_CHECK_RUNNING = 'DATABASE:CHECK_RUNNING';
-
-// Idea 148: answered once no game runs (`game-mode.ts`).
-export const GAME_WHEN_OVER = 'GAME:WHEN_OVER';

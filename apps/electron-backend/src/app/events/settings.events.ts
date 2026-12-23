@@ -5,12 +5,10 @@ import {
     FRENCH_CONTENT_ONLY,
     STARTUP_WINDOW_MODE,
     PORTAL_CONNECTIVITY_GUARD,
-    WAIT_DURING_GAMES,
     store,
 } from '../services/store.service';
 import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
 import { setFrenchContentOnlySetting } from '../services/french-content-only-setting';
-import { setWaitDuringGames } from '../services/game/game-mode';
 import { forgetRetiredStoreKeys } from '../services/retired-store-keys';
 
 export default class SettingsEvents {
@@ -25,7 +23,6 @@ export default class SettingsEvents {
         setFrenchContentOnlySetting(
             store.get(FRENCH_CONTENT_ONLY, true) !== false
         );
-        setWaitDuringGames(store.get(WAIT_DURING_GAMES, true) !== false);
         return ipcMain;
     }
 }
@@ -40,13 +37,6 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
         const enabled = arg.portalConnectivityGuard !== false;
         store.set(PORTAL_CONNECTIVITY_GUARD, enabled);
         setHostConnectivityGuardEnabled(enabled);
-    }
-
-    // Applied at once: turned off during a game, what waited goes on.
-    if (arg.waitDuringGames !== undefined) {
-        const wait = arg.waitDuringGames !== false;
-        store.set(WAIT_DURING_GAMES, wait);
-        setWaitDuringGames(wait);
     }
 
     // Applied at once: the next catalog read of the worker is filtered.

@@ -45,8 +45,6 @@ export interface PcCataloguePage {
     readonly openAccount: Signal<PlaylistMeta | null>;
     /** The PC counts the account in its database itself. */
     readonly canPrepareOpen: Signal<boolean>;
-    /** « Préparer » of the phone app is at work on the account (4.15). */
-    readonly phonePreparing: Signal<boolean>;
 }
 
 /**
@@ -124,9 +122,8 @@ async function readKeptCatalogue(
 /**
  * On the phone, the open account's catalogue is asked of the PC, or counted in
  * the lists the app keeps, each time the account is opened (no cache: it is a
- * few bytes), and once the phone app's « Préparer » ends; an answer for an
- * account left meanwhile is dropped. Where the PC counts it itself, nothing is
- * asked.
+ * few bytes); an answer for an account left meanwhile is dropped. Where the PC
+ * counts it itself, nothing is asked.
  */
 export function keepPcCatalogueCounted(
     page: PcCataloguePage,
@@ -139,18 +136,9 @@ export function keepPcCatalogueCounted(
             const open = page.openAccount();
             if (!open || page.canPrepareOpen() || !isCatalogueAsked(open))
                 return null;
-            return {
-                id: open._id,
-                url: pcCatalogueUrl(open),
-                preparing: page.phonePreparing(),
-            };
+            return { id: open._id, url: pcCatalogueUrl(open) };
         },
-        {
-            equal: (a, b) =>
-                a?.id === b?.id &&
-                a?.url === b?.url &&
-                a?.preparing === b?.preparing,
-        }
+        { equal: (a, b) => a?.id === b?.id && a?.url === b?.url }
     );
     effect(
         () => {

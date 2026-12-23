@@ -898,44 +898,27 @@ export class VideoPlayerComponent
      * fewer than two channels, or when the playing one is not in the list.
      */
     zapChannel(direction: 'next' | 'previous'): boolean {
-        const next = this.channelBeside(
-            this.isLivePlayerFullscreen()
-                ? this.fullscreenPanelChannels()
-                : this.channels(),
-            direction
-        );
-        if (!next) {
+        const active = this.activeChannel();
+        if (!active || this.activePlaybackUrl() || isLikelyM3uVod(active)) {
             return false;
         }
-        this.store.dispatch(createM3uChannelPlaybackRequest(next));
-        return true;
-    }
-
-    /** ⏭ has a channel to play (idea 2: read from outside fullscreen only). */
-    canZap(): boolean {
-        return !!this.channelBeside(this.channels(), 'next');
-    }
-
-    private channelBeside(
-        channels: readonly Channel[],
-        direction: 'next' | 'previous'
-    ): Channel | null {
-        const active = this.activeChannel();
-        if (
-            !active ||
-            this.activePlaybackUrl() ||
-            isLikelyM3uVod(active) ||
-            channels.length < 2
-        ) {
-            return null;
+        const channels = this.isLivePlayerFullscreen()
+            ? this.fullscreenPanelChannels()
+            : this.channels();
+        if (channels.length < 2) {
+            return false;
         }
-        const beside = getAdjacentChannelItem(
+        const next = getAdjacentChannelItem(
             channels,
             active.url,
             direction === 'next' ? 'down' : 'up',
             (channel) => channel.url
         );
-        return beside && beside.url !== active.url ? beside : null;
+        if (!next || next.url === active.url) {
+            return false;
+        }
+        this.store.dispatch(createM3uChannelPlaybackRequest(next));
+        return true;
     }
 
     onSidebarWidthChange(width: number): void {

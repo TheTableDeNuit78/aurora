@@ -21,8 +21,6 @@ export interface SeriesPlaybackEpisodeState<TEpisode> {
     episode: TEpisode;
     previous: TEpisode | null;
     next: TEpisode | null;
-    /** `next` is of a later season than the one that should follow. */
-    seasonMissing?: boolean;
 }
 
 export interface SeriesPlaybackEpisodeLike {
@@ -65,21 +63,16 @@ export function seasonsInPlaybackOrder<TEpisode>(
 /**
  * The episodes before and after one. A season's last episode goes on to the
  * first one of the next season that has any, and back (idea 27). Extras
- * (season 0) stand apart: they neither follow a season nor lead to one. When
- * the provider lacks the season in between (1, then 3), `seasonMissing`: Next
- * goes there, nothing starts it by itself.
+ * (season 0) stand apart: they neither follow a season nor lead to one.
  */
 export function episodesAround<TEpisode extends SeriesPlaybackEpisodeLike>(
     episodesBySeason: Record<string, readonly TEpisode[]>,
     seasonKey: string,
     episodeIndex: number
-): Pick<
-    SeriesPlaybackEpisodeState<TEpisode>,
-    'previous' | 'next' | 'seasonMissing'
-> {
+): { previous: TEpisode | null; next: TEpisode | null } {
     const episodes = episodesBySeason[seasonKey] ?? [];
     let previous = episodes[episodeIndex - 1] ?? null;
-    const next = episodes[episodeIndex + 1] ?? null;
+    let next = episodes[episodeIndex + 1] ?? null;
     if ((previous && next) || isExtrasSeason(seasonKey, episodes)) {
         return { previous, next };
     }
@@ -89,14 +82,8 @@ export function episodesAround<TEpisode extends SeriesPlaybackEpisodeLike>(
     const index = seasons.findIndex(([key]) => key === seasonKey);
     const before = seasons[index - 1]?.[1];
     previous ??= before?.[before.length - 1] ?? null;
-    if (next) return { previous, next };
-    const after = seasons[index + 1];
-    return {
-        previous,
-        next: after?.[1][0] ?? null,
-        // A season with a name has no number to compare: it follows.
-        seasonMissing: Number(after?.[0]) - Number(seasonKey) > 1,
-    };
+    next ??= seasons[index + 1]?.[1][0] ?? null;
+    return { previous, next };
 }
 
 export function formatSeriesEpisodeLabel(
@@ -209,7 +196,7 @@ export function getSeriesPlaybackNavigation(
     return {
         canPrevious: Boolean(state.previous),
         canNext: Boolean(state.next),
-        autoplayEnabled: autoplayEnabled && !state.seasonMissing,
+        autoplayEnabled,
     };
 }
 

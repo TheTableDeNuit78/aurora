@@ -25,21 +25,12 @@ import type {
 } from './catchup-download.interface';
 import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
-import type {
-    ElectronDownloadFoundFile,
-    ElectronDownloadRelocationProgress,
-    ElectronDownloadRelocationResult,
-} from './download-relocation.interface';
 import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
-import type {
-    ProgrammeSearchHit,
-    ProgrammeSearchRequest,
-} from './programme-search.interface';
 import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
 import {
     XtreamBackupFavoriteItem,
@@ -571,8 +562,6 @@ export interface ElectronBridgeXtreamContent {
     added_at?: string;
     viewed_at?: string;
     position?: number | null;
-    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
-    nearMatch?: boolean;
 }
 
 export type ElectronBridgeXtreamContentStream =
@@ -821,8 +810,6 @@ export interface ElectronDownloadItem {
     filePath?: string;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
-    /** Its pictures kept on this PC (idea 138): the address, its `file:`. */
-    keptImages?: Readonly<Record<string, string>>;
     status: ElectronBridgeDownloadStatus;
     fileAvailability: ElectronDownloadFileAvailability;
     bytesDownloaded?: number;
@@ -992,22 +979,11 @@ export interface ElectronBridgeApi
      */
     databaseCheckRunning?: () => Promise<boolean>;
     /**
-     * Idea 148 — resolves once he plays no game, at once when he does not;
-     * `true` when it had to wait.
-     */
-    whenGameOver?: () => Promise<boolean>;
-    /**
      * 4b-1 b — the pin of the mini out of the app: its little window kept
      * over the other windows (`true`) or let go behind them. Resolves with
      * the state the little window is in (`false` when there is none).
      */
     setMiniFloatOnTop?: (onTop: boolean) => Promise<boolean>;
-    /**
-     * Idea 2 — the mouse comes over the mini out of the app (`true`) or
-     * leaves it: its page does not see it where the window is dragged by.
-     * Returns the unsubscribe.
-     */
-    onMiniFloatPointer?: (callback: (over: boolean) => void) => () => void;
     /**
      * Platform Back gestures the window receives, forwarded from the main
      * process. Subscribe-only: the renderer runs the workspace Back (or
@@ -1085,11 +1061,6 @@ export interface ElectronBridgeApi
     onFilmRedemand?: (
         mayGoOn: (url: string, cut: boolean) => Promise<boolean>
     ) => void;
-    /**
-     * IDEE-160: the film of these addresses fell asleep in a long pause, its
-     * place given back: its next request asks `onFilmRedemand` too.
-     */
-    filmsRested?: (urls: readonly string[]) => void;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -1223,11 +1194,6 @@ export interface ElectronBridgeApi
      * stubs may leave it out.
      */
     resetAllHostConnectivityGuards?: () => Promise<ElectronBridgeResult>;
-    /**
-     * Puts the errors kept on this PC in the clipboard, everything personal
-     * hidden (IDEE-199), and says how many they are. Optional, as above.
-     */
-    copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;
@@ -1405,14 +1371,6 @@ export interface ElectronBridgeApi
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
     /**
-     * Idea 57: the programmes on now or to come whose title holds a term, on
-     * an account's channels, read in the guide already on the PC. Optional:
-     * without it, the search page has no « À la télé ».
-     */
-    dbSearchProgrammes?: (
-        request: ProgrammeSearchRequest
-    ) => Promise<ProgrammeSearchHit[]>;
-    /**
      * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
      * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
      */
@@ -1451,9 +1409,7 @@ export interface ElectronBridgeApi
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean,
-        /** Nothing as typed: the titles nearest to it (`nearMatch`). */
-        nearly?: boolean
+        excludeHidden?: boolean
     ) => Promise<ElectronBridgeXtreamContent[]>;
     dbGetGlobalRecentlyAdded: (
         kind: ElectronBridgeGlobalRecentlyAddedKind,
@@ -1787,21 +1743,6 @@ export interface ElectronBridgeApi
      * anything else `false`; older preloads lack it (this PC's folder stays).
      */
     downloadsFolderExists?: (folder: string) => Promise<boolean>;
-    /**
-     * Idea 145: Windows' own dialog opens, then these downloads' files go to
-     * the chosen folder and their rows follow; for a lost file, its row takes
-     * the one shown there. Older preloads lack them.
-     */
-    downloadsRelocateFiles?: (
-        downloadIds: number[]
-    ) => Promise<ElectronDownloadRelocationResult>;
-    downloadsStopRelocation?: () => Promise<void>;
-    downloadsFindFile?: (
-        downloadId: number
-    ) => Promise<ElectronDownloadFoundFile>;
-    onDownloadsRelocateProgress?: (
-        callback: (progress: ElectronDownloadRelocationProgress) => void
-    ) => () => void;
     /**
      * Idea 132: the free space of the download folder's disk, and the
      * downloads waiting for room that fit again. Older preloads lack it.

@@ -107,15 +107,6 @@ function writeArchiveProof(
         });
 }
 
-/** The file is at another place now (idea 145): in the row's transaction. */
-export function moveArchiveProof(
-    db: Pick<DownloadsDatabase, 'insert'>,
-    downloadId: number,
-    proof: ArchiveFinalizationProof
-): void {
-    writeArchiveProof(db, downloadId, proof).run();
-}
-
 /** Commit the recovery pointer synchronously before a public entry is captured. */
 export function recordArchiveCleanupPath(
     db: DownloadsDatabase,

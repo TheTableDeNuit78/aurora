@@ -1,38 +1,49 @@
 {
- "source": "60aafb25d36b5c27b956cf6cd42def0db9f2c7f4",
+ "source": "4f54f0acc18fc78bce5c5cb7e93211fef5e0ffd6",
  "lots": [
   "commit",
-  "preparer-garde.cjs"
+  "download-queue-yield.spec.ts"
  ],
- "base": "3edc104e1f23068b38d5d3ac5217eee4b717538b",
+ "base": "f439f32b9cd44f26c4a2c2a6c4303acde9b5bb9a",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "preparer-garde-1",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-    ],
-    "tombe": "asks the provider itself, the button held meanwhile",
-    "dit": "la garde du fournisseur pas oubliée"
-   },
-   {
-    "id": "preparer-garde-2",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-    ],
-    "tombe": "asks the provider itself, the button held meanwhile",
-    "dit": "la garde oubliée pour une autre adresse"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
   ]
- }
+ },
+ "tours": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 103,
+   "fois": 20,
+   "workers": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 36,
+   "fois": 20,
+   "workers": 2
+  }
+ ]
 }

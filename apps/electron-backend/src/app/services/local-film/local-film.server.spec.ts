@@ -4,19 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isLocalFilmUrl } from '@iptvnator/shared/interfaces';
-import { FILM_LET_GO_MS, isFilmWatched } from './film-watched';
-import { hostedPcFilms } from './hosted-pc-films';
-import { LocalFilmServer, localFilms, type FilmEnd } from './local-film.server';
-
-jest.mock('../../database/connection', () => ({ getDatabase: jest.fn() }));
-jest.mock('../hosted-mirror-accounts', () => ({
-    sharedXtreamAccounts: jest.fn(),
-}));
-jest.mock('./pc-films', () => ({
-    listPcFilms: jest.fn(),
-    pcFilmPath: async (_db: unknown, id: number) =>
-        id === 11 ? '/films/one.mkv' : null,
-}));
+import { LocalFilmServer, type FilmEnd } from './local-film.server';
 
 describe('LocalFilmServer (idea 130)', () => {
     let dir: string;
@@ -180,30 +168,6 @@ describe('LocalFilmServer (idea 130)', () => {
             );
         });
 
-        // Idea 148: a game holds the downloads, not the one he watches.
-        it('is watched while the player reads it, and a little after', async () => {
-            const watched = () => isFilmWatched(join(dir, 'next.mp4'));
-            expect(watched()).toBe(false);
-            const rest = await started();
-            expect(watched()).toBe(true);
-            await appendFile(partial, '56789');
-            await finish();
-            await rest();
-
-            let clock = Date.now();
-            const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
-            try {
-                // The server lets it go just after its last byte.
-                for (let tries = 0; watched() && tries < 100; tries++) {
-                    await wait(20);
-                    clock += FILM_LET_GO_MS;
-                }
-                expect(watched()).toBe(false);
-            } finally {
-                now.mockRestore();
-            }
-        });
-
         it('says its whole size at once, and waits where the player jumps', async () => {
             const jump = await fetch(coming, {
                 headers: { Range: 'bytes=7-' },
@@ -266,23 +230,5 @@ describe('LocalFilmServer (idea 130)', () => {
                 await expect(rest()).rejects.toThrow();
             }
         );
-    });
-
-    // One server for both: a film moved while the phone plays it is followed.
-    it('serves the phone from the same place as the PC (idea 137)', async () => {
-        const open = jest
-            .spyOn(localFilms, 'open')
-            .mockResolvedValue('http://127.0.0.1:1/film');
-        try {
-            await expect(hostedPcFilms.open(11)).resolves.toBe(
-                'http://127.0.0.1:1/film'
-            );
-            expect(open).toHaveBeenCalledWith('/films/one.mkv');
-            open.mockClear();
-            await expect(hostedPcFilms.open(12)).resolves.toBeNull();
-            expect(open).not.toHaveBeenCalled();
-        } finally {
-            open.mockRestore();
-        }
     });
 });

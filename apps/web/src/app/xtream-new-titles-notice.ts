@@ -98,8 +98,8 @@ export class XtreamNewTitlesAnnouncer {
     }
 }
 
-/** What a toast that stays needs of the app. */
-export interface StayingToastDeps {
+/** What the toast needs of the app. */
+export interface NewTitlesToastDeps {
     readonly snackBar: { resolve(): Promise<MatSnackBar> };
     readonly translate: {
         instant(key: string, params?: Record<string, string | number>): unknown;
@@ -109,28 +109,16 @@ export interface StayingToastDeps {
     readonly whenPlaying: () => Promise<void>;
 }
 
-/** What the new titles' toast needs of the app. */
-export type NewTitlesToastDeps = StayingToastDeps;
-
-/** A toast on screen until Hugo closes it. */
-export interface StayingToast {
-    /** Closes it, as a playback does. */
-    close(): void;
-    /** As {@link NewTitlesOnScreen.gone}. */
-    readonly gone: Promise<boolean>;
-}
-
 /**
- * Opens a toast that stays: no duration, « Voir » opens `url`, the cross
- * closes it; a playback that starts closes it, never over a film. Null when
- * the snack-bar's chunk or the toast's could not load — logged without its
- * words.
+ * Opens the new titles' toast: no duration, « Voir » opens the « Nouveautés »
+ * page (`XTREAM_NEW_TITLES_URL`), the cross closes it; a playback that starts
+ * closes it, never over a film. Null when the snack-bar's chunk or the
+ * toast's could not load — logged without the titles.
  */
-export async function openStayingToast(
-    deps: StayingToastDeps,
-    text: () => string,
-    url: string
-): Promise<StayingToast | null> {
+export async function openXtreamNewTitlesToast(
+    deps: NewTitlesToastDeps,
+    titles: XtreamNewTitles
+): Promise<NewTitlesOnScreen | null> {
     let bar: MatSnackBar;
     let component: typeof import('./xtream-new-titles-toast.component').XtreamNewTitlesToastComponent;
     try {
@@ -142,15 +130,16 @@ export async function openStayingToast(
         );
     } catch (error) {
         console.error(
-            'Could not open the toast:',
+            'Could not open the new titles toast:',
             error instanceof Error ? error.name : 'error'
         );
         return null;
     }
+    const words = signal(xtreamNewTitlesText(deps.translate, titles));
     let byHim = false;
     const ref: MatSnackBarRef<unknown> = bar.openFromComponent(component, {
         data: {
-            text,
+            text: words.asReadonly(),
             viewLabel: String(
                 deps.translate.instant(`${XTREAM_NEW_TITLES_KEYS}.VIEW`)
             ),
@@ -165,7 +154,7 @@ export async function openStayingToast(
     });
     ref.onAction().subscribe(() => {
         byHim = true;
-        void deps.router.navigateByUrl(url);
+        void deps.router.navigateByUrl(XTREAM_NEW_TITLES_URL);
     });
     let open = true;
     void deps.whenPlaying().then(() => {
@@ -180,23 +169,8 @@ export async function openStayingToast(
             await firstValueFrom(other.afterDismissed()).catch(() => undefined);
         return false;
     });
-    return { close: () => ref.dismiss(), gone };
-}
-
-/**
- * Opens the new titles' toast ({@link openStayingToast}): « Voir » opens the
- * « Nouveautés » page (`XTREAM_NEW_TITLES_URL`).
- */
-export async function openXtreamNewTitlesToast(
-    deps: NewTitlesToastDeps,
-    titles: XtreamNewTitles
-): Promise<NewTitlesOnScreen | null> {
-    const words = signal(xtreamNewTitlesText(deps.translate, titles));
-    const toast = await openStayingToast(deps, words, XTREAM_NEW_TITLES_URL);
-    return (
-        toast && {
-            say: (all) => words.set(xtreamNewTitlesText(deps.translate, all)),
-            gone: toast.gone,
-        }
-    );
+    return {
+        say: (all) => words.set(xtreamNewTitlesText(deps.translate, all)),
+        gone,
+    };
 }

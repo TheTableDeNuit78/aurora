@@ -10,7 +10,6 @@ import {
     onContentLanguageChange,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import { rankedByShortTerm } from '@iptvnator/shared/interfaces';
 import {
     measureRendererPerformancePhase,
     RENDERER_PERFORMANCE_PHASE,
@@ -51,8 +50,6 @@ type SearchContentParams = {
     term: string;
     types: string[];
     excludeHidden?: boolean;
-    /** Nothing as typed: the titles nearest to it (idea 115). */
-    nearly?: boolean;
 };
 
 /**
@@ -128,10 +125,6 @@ export function withSearch() {
                         typeof searchTermOrParams === 'string'
                             ? excludeHiddenArg
                             : searchTermOrParams.excludeHidden;
-                    const nearly =
-                        typeof searchTermOrParams === 'string'
-                            ? undefined
-                            : searchTermOrParams.nearly;
 
                     // Access parent store's playlistId (from withPortal)
                     const storeAny = store as ParentSearchStoreLike;
@@ -164,8 +157,7 @@ export function withSearch() {
                             playlistId,
                             searchTerm,
                             types,
-                            excludeHidden,
-                            nearly
+                            excludeHidden
                         );
                         if (runtime.supportsXtreamSqliteDataSource) {
                             databaseQuery = query.then(
@@ -173,16 +165,7 @@ export function withSearch() {
                                 databaseFree
                             );
                         }
-                        const found = await query;
-                        // The database ranks what two letters find (idea
-                        // 117); a list held in memory finds them anywhere.
-                        const results = runtime.supportsXtreamSqliteDataSource
-                            ? found
-                            : rankedByShortTerm(
-                                  found,
-                                  searchTerm,
-                                  (row) => row.name || row.title || ''
-                              );
+                        const results = await query;
 
                         if (requestVersion !== searchRequestVersion) {
                             return results;

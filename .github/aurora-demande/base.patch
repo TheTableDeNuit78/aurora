@@ -1,81 +1,18 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
-index 11671d41..55de63f4 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
-@@ -4,8 +4,6 @@ import { Router } from '@angular/router';
- import { TranslateService } from '@ngx-translate/core';
- import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
- import {
--    DataService,
--    resetHostConnectivityGuard,
-     XTREAM_NEW_TITLES_KEYS,
-     XTREAM_NEW_TITLES_TOAST_MS,
-     xtreamNewTitlesText,
-@@ -60,12 +58,6 @@ export class PhonePrepareService {
-         this.preparing.update((ids) => new Set(ids).add(id));
-         this.say('UPDATING', account, 2000);
-         try {
--            // He asks for a real attempt, as on the PC: a provider the guard has
--            // set aside after two silences would refuse these lists unasked.
--            await resetHostConnectivityGuard(
--                this.injector.get(DataService),
--                account.serverUrl
--            );
-             const lists = await this.injector
-                 .get(PwaXtreamDataSource)
-                 .prepareKeptLists(id, types);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-index 7056e7c1..d98b71f2 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-@@ -28,16 +28,12 @@ import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
- import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
- import {
-     DatabaseService,
--    DataService,
-     RuntimeCapabilitiesService,
-     SortBy,
-     SortOrder,
-     SortService,
- } from '@iptvnator/services';
--import {
--    CONNECTIVITY_GUARD_RESET,
--    PlaylistMeta,
--} from '@iptvnator/shared/interfaces';
-+import { PlaylistMeta } from '@iptvnator/shared/interfaces';
- import {
-     MenuItemRadioCheckDirective,
-     MenuItemRadioDirective,
-@@ -207,10 +203,6 @@ describe('WorkspaceSourcesComponent', () => {
-                         prepareKeptLists: jest.fn(),
-                     },
-                 },
--                {
--                    provide: DataService,
--                    useValue: { sendIpcEvent: jest.fn() },
--                },
-                 {
-                     provide: RuntimeCapabilitiesService,
-                     useValue: {
-@@ -1172,18 +1164,9 @@ describe('WorkspaceSourcesComponent', () => {
-                     expect(poster()?.busy()).toBe(false);
- 
-                     let came: (lists: unknown) => void = () => undefined;
--                    const reset = TestBed.inject(DataService)
--                        .sendIpcEvent as unknown as jest.Mock;
--                    prepareKeptLists.mockImplementation(() => {
--                        // The provider's guard is forgotten first, as on the PC.
--                        expect(reset.mock.calls).toEqual([
--                            [
--                                CONNECTIVITY_GUARD_RESET,
--                                { url: ACCOUNT.serverUrl },
--                            ],
--                        ]);
--                        return new Promise((resolve) => (came = resolve));
--                    });
-+                    prepareKeptLists.mockReturnValue(
-+                        new Promise((resolve) => (came = resolve))
-+                    );
-                     const count = jest
-                         .spyOn(
-                             TestBed.inject(PwaXtreamDataSource),
+diff --git a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
+index 16421c04..5f1705de 100644
+--- a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
+@@ -135,13 +135,6 @@ async function loadRuntime(options: {
+         createWriteStream: jest.fn(() => new PassThrough()),
+         existsSync: jest.fn(() => false),
+     }));
+-    // A disk that cannot tell its room, at once: the real answer comes from
+-    // the machine, later than the turns counted here when it is busy (GitHub,
+-    // 23 Dec 2026: a download still held after its case).
+-    jest.doMock('node:fs/promises', () => ({
+-        ...jest.requireActual('node:fs/promises'),
+-        statfs: jest.fn().mockRejectedValue(new Error('ENOSYS: statfs')),
+-    }));
+     jest.doMock('./download-file-path', () => ({
+         getPartialDownloadPath: (filePath: string) => `${filePath}.part`,
+         getPartialDownloadSize: jest.fn(

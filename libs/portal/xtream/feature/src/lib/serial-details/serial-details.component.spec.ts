@@ -662,8 +662,7 @@ describe('SerialDetailsComponent', () => {
     it('plays an episode from the beginning despite a stored position', async () => {
         getSeriesPlaybackPositions.mockResolvedValue([
             {
-                // Its number before the series was put back (idea 126).
-                contentXtreamId: 901,
+                contentXtreamId: 1001,
                 contentType: 'episode',
                 seriesXtreamId: 103,
                 seasonNumber: 1,

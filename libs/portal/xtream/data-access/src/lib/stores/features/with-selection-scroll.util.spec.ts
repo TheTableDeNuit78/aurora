@@ -31,7 +31,6 @@ function storeOf(patch: Partial<SelectionState>) {
         watchStateFilter: signal(state.watchStateFilter),
         mergeDuplicates: signal(state.mergeDuplicates),
         liveSortMode: signal(state.liveSortMode),
-        platformFilter: signal(state.platformFilter),
     };
 }
 
@@ -41,13 +40,6 @@ describe('rememberCatalogScroll', () => {
         expect(rememberCatalogScroll(saved, snapshot(1, 99))).toEqual([
             snapshot(2, 20),
             snapshot(1, 99),
-        ]);
-
-        // A platform's list has its own place (idea 65).
-        const netflix = { ...snapshot(1, 5), platform: 'netflix' };
-        expect(rememberCatalogScroll(saved, netflix)).toEqual([
-            ...saved,
-            netflix,
         ]);
 
         const full = Array.from({ length: MAX_SAVED_CATALOG_SCROLLS }, (_, i) =>
@@ -94,16 +86,6 @@ describe('catalogSelectionIdentity', () => {
                 storeOf({ selectedContentType: 'live', mergeDuplicates: merge })
             ).mergeDuplicates
         ).toBe(false);
-    });
-
-    it('names the platform chosen, and nothing without one (idea 65)', () => {
-        const platformFilter = { key: 'netflix', ranks: new Map() };
-        expect(
-            catalogSelectionIdentity(storeOf({ platformFilter })).platform
-        ).toBe('netflix');
-        expect(catalogSelectionIdentity(storeOf({}))).not.toHaveProperty(
-            'platform'
-        );
     });
 
     it('names Direct’s sort by name only, on Direct only (C64 A)', () => {
