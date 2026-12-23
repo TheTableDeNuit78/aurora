@@ -1,0 +1,86 @@
+{
+ "source": "5dcafa6e19511dcdaca7901ef48e1425beb295fc",
+ "lots": [
+  "f4",
+  "rangees-lancement.json"
+ ],
+ "base": "9420e578b4bdf78234322cade464dd0f8159c465",
+ "copie": "f4",
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "rangees-lancement-00",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "knows from the last one where the rows stood",
+    "dit": ""
+   },
+   {
+    "id": "rangees-lancement-01",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "knows from the last one where the rows stood",
+    "dit": ""
+   },
+   {
+    "id": "rangees-lancement-02",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "knows from the last one where the rows stood",
+    "dit": ""
+   },
+   {
+    "id": "rangees-lancement-03",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "knows from the last one where the rows stood",
+    "dit": ""
+   },
+   {
+    "id": "rangees-lancement-04",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "builds what the window shows when what was kept is unreadable",
+    "dit": ""
+   },
+   {
+    "id": "rangees-lancement-05",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+    ],
+    "tombe": "does without a storage that refuses to write",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts"
+  ]
+ }
+}

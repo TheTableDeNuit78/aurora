@@ -1,5 +1,4 @@
 @use 'phone-above-dock';
-@use '../../../../styles/touch-zone';
 
 // « Tu reprends à … — Recommencer à 0:00 » (C143 a): the old player's
 // `.phResume` (`styles.css:6922-6937`) with its dark theme's values
@@ -103,25 +102,6 @@
     height: 14px;
     font-size: 14px;
     line-height: 14px;
-}
-
-// Under a finger, 48 px high in the box; the two meet in the middle of the
-// 12 px between them.
-@media (hover: none) and (pointer: coarse) {
-    .player-resume-offer__restart {
-        @include touch-zone.zone(calc(100% + 12px));
-        position: relative;
-    }
-
-    .player-resume-offer__close {
-        @include touch-zone.zone;
-        position: relative;
-
-        &::after {
-            left: -6px;
-            transform: translateY(-50%);
-        }
-    }
 }
 
 .player-resume-offer__restart:focus-visible,

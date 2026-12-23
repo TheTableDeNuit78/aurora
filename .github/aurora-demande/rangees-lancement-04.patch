@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+@@ -189,8 +189,7 @@ function keptPlaces(): Map<string, number> {
+             )
+         );
+     } catch {
+-        // Nothing kept, or not by us: every row counts as shown.
+-        return new Map();
++        throw new Error('unreadable');
+     }
+ }
+ 

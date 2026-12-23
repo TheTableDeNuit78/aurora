@@ -5,11 +5,6 @@ import {
     NavigationStart,
     Router,
 } from '@angular/router';
-import {
-    keepPhoneAppPlace,
-    phoneApp,
-    phoneAppPlaceIn,
-} from '@iptvnator/shared/interfaces';
 
 /**
  * Route data flag: a Back (or a Forward) to this page puts it where it was
@@ -27,9 +22,6 @@ export const WORKSPACE_SCROLL_KEY_ATTRIBUTE = 'data-workspace-scroll-key';
 
 /** How long a Back waits for the page to grow tall (or wide) enough. */
 export const WORKSPACE_SCROLL_RESTORE_MS = 5000;
-
-/** The same for a page the phone app opens again: the shell itself comes first. */
-export const WORKSPACE_SCROLL_REOPEN_MS = 15000;
 
 /**
  * Once every part is back, how long it is held after the last correction: a
@@ -72,10 +64,6 @@ interface Restore {
  * 1 s after the last correction, for 5 s at most, and never against the user
  * — a wheel, a touch, a key or a press ends it. A new navigation to a flagged
  * page opens it at the top.
- *
- * In the phone app, the place is kept with the history entry itself, each time
- * a scroll ends: Android may close the app at any time, and its entries come
- * back in a new page (`Reopen.java`), where navigation ids start again at 1.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceScrollMemoryService {
@@ -84,8 +72,6 @@ export class WorkspaceScrollMemoryService {
     private lastId = 0;
     private popstate = false;
     private restoredId = 0;
-    /** The phone app's: the place kept with the entry being shown. */
-    private entryPlace: WorkspaceScrollPosition | null = null;
     private restoring: Restore | null = null;
 
     /**
@@ -93,22 +79,6 @@ export class WorkspaceScrollMemoryService {
      * scroller exists only once the shell has rendered.
      */
     attach(container: () => HTMLElement | null, destroyRef: DestroyRef): void {
-        // The first navigation started before the shell: opened again by the
-        // phone app, its entry says where the page was.
-        let wait = WORKSPACE_SCROLL_REOPEN_MS;
-        this.entryPlace = phoneAppPlaceIn(window.history.state, 'shell');
-        const keepWithEntry = () => {
-            const element = container();
-            if (element && !this.restoring && this.keepsScrollOnBack()) {
-                keepPhoneAppPlace('shell', snapshot(element));
-            }
-        };
-        const onScrollEnd = (event: Event) => {
-            if (container()?.contains(event.target as Node)) keepWithEntry();
-        };
-        if (phoneApp()) {
-            document.addEventListener('scrollend', onScrollEnd, true);
-        }
         const subscription = this.router.events.subscribe((event) => {
             if (event instanceof NavigationStart) {
                 this.restoring?.stop();
@@ -116,26 +86,18 @@ export class WorkspaceScrollMemoryService {
                 if (element) this.remember(this.lastId, snapshot(element));
                 this.popstate = event.navigationTrigger === 'popstate';
                 this.restoredId = event.restoredState?.navigationId ?? 0;
-                // A Back is already on the entry it shows.
-                if (!this.popstate) keepWithEntry();
-                this.entryPlace = phoneAppPlaceIn(event.restoredState, 'shell');
-                wait = WORKSPACE_SCROLL_RESTORE_MS;
             } else if (event instanceof NavigationEnd) {
                 // The router writes the new id into the entry it shows, a
                 // popstate navigation's included: it is the next save's key.
                 this.lastId = event.id;
-                const saved = phoneApp()
-                    ? this.entryPlace
-                    : this.popstate
-                      ? this.positions.get(this.restoredId)
-                      : undefined;
-                if (!this.keepsScrollOnBack()) return;
+                const saved = this.popstate
+                    ? this.positions.get(this.restoredId)
+                    : undefined;
                 const element = container();
+                if (!element || !this.keepsScrollOnBack()) return;
                 if (saved) {
-                    this.restoring = restore(container, saved, wait, () => {
-                        this.restoring = null;
-                    });
-                } else if (element && !this.popstate) {
+                    this.restoring = restore(element, saved);
+                } else if (!this.popstate) {
                     // A new visit opens at the top, as the window's own
                     // restoration does: never where another page left the
                     // shared scroller.
@@ -145,7 +107,6 @@ export class WorkspaceScrollMemoryService {
         });
         destroyRef.onDestroy(() => {
             this.restoring?.stop();
-            document.removeEventListener('scrollend', onScrollEnd, true);
             subscription.unsubscribe();
         });
     }
@@ -158,6 +119,17 @@ export class WorkspaceScrollMemoryService {
      */
     holdsRail(key: string | null): boolean {
         return key !== null && (this.restoring?.holdsRail(key) ?? false);
+    }
+
+    /**
+     * How far down the page being opened will stand: where a Back puts it, or
+     * its top. Known from the navigation's start, so a page can tell what its
+     * window will show before anything is laid out.
+     */
+    openingTop(): number {
+        return this.popstate
+            ? (this.positions.get(this.restoredId)?.top ?? 0)
+            : 0;
     }
 
     private remember(id: number, position: WorkspaceScrollPosition): void {
@@ -194,15 +166,14 @@ function snapshot(container: HTMLElement): WorkspaceScrollPosition {
     return { top: container.scrollTop, sideways };
 }
 
-/** Puts `position` back, frame by frame, for `wait` ms at most. */
+/** Puts `position` back, frame by frame. */
 function restore(
-    scroller: () => HTMLElement | null,
-    position: WorkspaceScrollPosition,
-    wait: number,
-    done: () => void
-): Restore {
-    const view = window;
-    const until = view.performance.now() + wait;
+    container: HTMLElement,
+    position: WorkspaceScrollPosition
+): Restore | null {
+    const view = container.ownerDocument.defaultView;
+    if (!view) return null;
+    const until = view.performance.now() + WORKSPACE_SCROLL_RESTORE_MS;
     let holdUntil = 0;
     const sideways = Object.entries(position.sideways);
     let frame = 0;
@@ -214,19 +185,11 @@ function restore(
         for (const type of USER_GESTURES) {
             view.removeEventListener(type, stop, true);
         }
-        done();
     };
     for (const type of USER_GESTURES) {
         view.addEventListener(type, stop, { capture: true, passive: true });
     }
     const step = () => {
-        const container = scroller();
-        if (!container) {
-            // The shell is not drawn yet.
-            if (view.performance.now() >= until) stop();
-            else frame = view.requestAnimationFrame(step);
-            return;
-        }
         // Each part is set again whenever it is off: as close as the page
         // allows while it grows, and back after the page's own first scroll.
         let corrected = false;

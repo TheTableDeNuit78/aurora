@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+@@ -201,7 +201,7 @@ function keepPlaces(tops: ReadonlyMap<string, number>): void {
+             JSON.stringify([...tops])
+         );
+     } catch {
+-        // Storage full or refused: the next launch builds what it shows.
++        throw new Error('refused');
+     }
+ }
+ 

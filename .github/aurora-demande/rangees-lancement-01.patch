@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+@@ -175,7 +175,7 @@ export class DashboardRailWindow {
+         if (!view) return;
+         view.clearTimeout(this.keeping);
+         this.keeping = view.setTimeout(
+-            () => keepPlaces(this.tops),
++            () => undefined,
+             KEEP_PLACES_AFTER_MS
+         );
+     }

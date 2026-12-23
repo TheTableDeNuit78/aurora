@@ -1,7 +1,6 @@
 import { isAllowedArchiveAction } from '../epg-program-activation-event';
 import { DatePipe } from '@angular/common';
 import {
-    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
@@ -9,7 +8,6 @@ import {
     effect,
     ElementRef,
     inject,
-    Injector,
     input,
     linkedSignal,
     output,
@@ -122,7 +120,6 @@ export class EpgTimelineComponent {
     readonly openGuide = output<void>();
 
     private readonly destroyRef = inject(DestroyRef);
-    private readonly injector = inject(Injector);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
     private readonly translate = inject(TranslateService);
 
@@ -163,7 +160,6 @@ export class EpgTimelineComponent {
                 dayKey,
                 this.offsetMinutes()
             ),
-        afterRender: (run) => afterNextRender(run, { injector: this.injector }),
     });
 
     private readonly languageTick = injectTranslationTick();

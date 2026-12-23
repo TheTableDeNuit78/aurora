@@ -1,6 +1,5 @@
 import { materializePendingXtreamFavorites } from './xtream-pending-favorites';
 import { DatabaseService } from './database-electron.service';
-import { xtreamContentToColumns } from '@iptvnator/shared/interfaces';
 import { Injector, runInInjectionContext } from '@angular/core';
 
 describe('DatabaseService browser guards', () => {
@@ -66,41 +65,6 @@ describe('DatabaseService browser guards', () => {
             writable: true,
             value: originalElectron,
         });
-    });
-
-    // 5-TRAJET-DES-LISTES-F3: one text instead of 9,484 objects copied thrice.
-    it('reads a whole list from one text, or from the rows a bridge gives', async () => {
-        const film = {
-            id: 7,
-            category_id: 3,
-            title: 'FR - Synthétique',
-            rating: '7.1',
-            added: '1766400000',
-            poster_url: '',
-            epg_channel_id: null,
-            tv_archive: null,
-            tv_archive_duration: null,
-            direct_source: null,
-            xtream_id: 70,
-            type: 'movie',
-        };
-        const dbGetContent = jest
-            .fn()
-            .mockResolvedValueOnce(xtreamContentToColumns([film]))
-            .mockResolvedValueOnce([film]);
-        Object.defineProperty(window, 'electron', {
-            configurable: true,
-            writable: true,
-            value: { dbGetContent },
-        });
-
-        await expect(service.getXtreamContent('p1', 'movie')).resolves.toEqual([
-            film,
-        ]);
-        expect(dbGetContent).toHaveBeenCalledWith('p1', 'movie', 'columns');
-        await expect(service.getXtreamContent('p1', 'movie')).resolves.toEqual([
-            film,
-        ]);
     });
 
     it('forwards a local category selector without fabricating metadata identity', async () => {
@@ -196,6 +160,53 @@ describe('DatabaseService browser guards', () => {
             JSON.stringify(pending)
         );
     });
+
+    // 5-LANCEMENT-FAVORIS-SANS-ATTENDRE-LE-CODE-F4: the conversion's code, loaded
+    // for nothing, held the home page's favorites back at every launch.
+    it.each(['getAllGlobalFavorites', 'getFavorites'] as const)(
+        '%s asks in the same tick when nothing is parked, and waits when something is',
+        async (method) => {
+            const rows = [{ favorite_id: 1, title: 'Saved favorite' }];
+            const read = jest.fn().mockResolvedValue(rows);
+            Object.defineProperty(window, 'electron', {
+                configurable: true,
+                value: {
+                    dbReplaceAllPlaybackPositions: jest.fn(),
+                    dbGetPlaylist: jest
+                        .fn()
+                        .mockResolvedValue({ type: 'xtream' }),
+                    dbRestoreXtreamFavorites: jest
+                        .fn()
+                        .mockResolvedValue({ success: true }),
+                    dbGetAllGlobalFavorites: read,
+                    dbGetFavorites: read,
+                },
+            });
+            localStorage.setItem('language', 'fr');
+            if (method === 'getFavorites') {
+                // Another playlist's restore is not this one's to wait for.
+                localStorage.setItem('xtream-restore-other', '{}');
+            }
+
+            const answer = service[method]('playlist-1');
+            expect(read).toHaveBeenCalledTimes(1);
+            await expect(answer).resolves.toEqual(rows);
+
+            localStorage.setItem(
+                'xtream-restore-playlist-1',
+                JSON.stringify({
+                    favorites: [{ contentType: 'movie', xtreamId: 7 }],
+                })
+            );
+            const after = service[method]('playlist-1');
+            expect(read).toHaveBeenCalledTimes(1);
+            await expect(after).resolves.toEqual(rows);
+            expect(
+                window.electron.dbRestoreXtreamFavorites
+            ).toHaveBeenCalledTimes(1);
+            expect(read).toHaveBeenCalledTimes(2);
+        }
+    );
 
     it.each(['getAllGlobalFavorites', 'getFavorites'] as const)(
         '%s still reads healthy favorites when a pending conversion fails',

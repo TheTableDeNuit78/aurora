@@ -1,0 +1,189 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
+index 3ef7f34..06df5be 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
+@@ -8,7 +8,6 @@ import { readFileSync } from 'node:fs';
+ import { resolve } from 'node:path';
+ import {
+     DASHBOARD_RAIL_COVERS,
+-    DASHBOARD_RAIL_PLACES_STORAGE_KEY,
+     DASHBOARD_RAIL_STEPS,
+     dashboardRailShownCards,
+ } from './dashboard-rail-first-cards';
+@@ -52,12 +51,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
+             disconnect = jest.fn();
+         };
+         setWidth(1024);
+-        localStorage.clear();
+-        await launch();
+-    });
+-
+-    async function launch(): Promise<void> {
+-        TestBed.resetTestingModule();
+         await TestBed.configureTestingModule({
+             imports: [DashboardRailComponent, TranslateModule.forRoot()],
+             providers: [
+@@ -71,7 +64,7 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
+                 },
+             ],
+         }).compileComponents();
+-    }
++    });
+ 
+     afterEach(() => {
+         TestBed.resetTestingModule();
+@@ -316,52 +309,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
+             visit('resume', 2000);
+             expect(cards(row(FILMS, 'resume', true))).toHaveLength(24);
+         });
+-
+-        // Its lock: a launch built the cards of the rows under the window
+-        // before it drew the first poster of « Reprendre ».
+-        describe('at a launch (5-LANCEMENT-RANGEES-SOUS-L-ECRAN-F4)', () => {
+-            const kept = () =>
+-                localStorage.getItem(DASHBOARD_RAIL_PLACES_STORAGE_KEY);
+-
+-            it('knows from the last one where the rows stood', async () => {
+-                visit('in', 522);
+-                jest.advanceTimersByTime(999);
+-                // The rows still come in: nothing is written meanwhile.
+-                visit('under', 772.4);
+-                jest.advanceTimersByTime(999);
+-                expect(kept()).toBeNull();
+-                jest.advanceTimersByTime(1);
+-                expect(kept()).toBe('[["in",522],["under",772]]');
+-
+-                await launch();
+-                expect(cards(row(FILMS, 'under'))).toHaveLength(1);
+-                expect(cards(row(FILMS, 'in'))).toHaveLength(SHOWN);
+-                expect(cards(row(FILMS, 'new'))).toHaveLength(SHOWN);
+-            });
+-
+-            it.each(['{', 'null', '{"under":772}'])(
+-                'builds what the window shows when what was kept is unreadable (%s)',
+-                async (text) => {
+-                    localStorage.setItem(
+-                        DASHBOARD_RAIL_PLACES_STORAGE_KEY,
+-                        text
+-                    );
+-                    await launch();
+-                    expect(cards(row(FILMS, 'under'))).toHaveLength(SHOWN);
+-                }
+-            );
+-
+-            it('does without a storage that refuses to write', () => {
+-                visit('under', 772);
+-                jest.spyOn(Storage.prototype, 'setItem').mockImplementation(
+-                    () => {
+-                        throw new Error('full');
+-                    }
+-                );
+-                expect(() => jest.advanceTimersByTime(1000)).not.toThrow();
+-                expect(cards(row(FILMS, 'under'))).toHaveLength(1);
+-            });
+-        });
+     });
+ 
+     it('leaves nothing behind when its page goes before the first image', () => {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+index 5fc547c..21c450d 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+@@ -83,12 +83,6 @@ export function dashboardRailShownCards(
+     return Math.ceil(width / step);
+ }
+ 
+-/** Where the rows stood, kept from one launch to the next. */
+-export const DASHBOARD_RAIL_PLACES_STORAGE_KEY =
+-    'workspace-dashboard-rail-places-v1';
+-/** Kept once the page has settled, never while its rows still come in. */
+-const KEEP_PLACES_AFTER_MS = 1000;
+-
+ /**
+  * What the rows share: the window's size, read once and at each resize (a
+  * phone's browser lays the page out to answer `innerWidth`: never in the
+@@ -103,8 +97,7 @@ export class DashboardRailWindow {
+     private height = this.view?.innerHeight ?? 0;
+     private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
+     /** From the page's top to each row's, in CSS pixels, by `testId`. */
+-    private readonly tops = keptPlaces();
+-    private keeping = 0;
++    private readonly tops = new Map<string, number>();
+     private readonly rows = new Map<
+         Element,
+         { readonly page: Element; readonly id: () => string | null }
+@@ -121,7 +114,6 @@ export class DashboardRailWindow {
+         view.addEventListener('resize', read, { passive: true });
+         inject(DestroyRef).onDestroy(() => {
+             view.removeEventListener('resize', read);
+-            view.clearTimeout(this.keeping);
+             this.observer?.disconnect();
+         });
+     }
+@@ -147,8 +139,8 @@ export class DashboardRailWindow {
+ 
+     /**
+      * Whether the window will open above this row: its place at the last
+-     * visit, or at the last launch, against the page's opening place, a
+-     * Back's included. A row never seen laid out counts as shown.
++     * visit against the page's opening place, a Back's included. A row never
++     * seen laid out counts as shown.
+      */
+     opensAbove(id: string | null): boolean {
+         const top = id === null ? undefined : this.tops.get(id);
+@@ -165,43 +157,9 @@ export class DashboardRailWindow {
+             if (!row || !id) continue;
+             this.tops.set(
+                 id,
+-                Math.round(
+-                    boundingClientRect.top -
+-                        row.page.getBoundingClientRect().top
+-                )
++                boundingClientRect.top - row.page.getBoundingClientRect().top
+             );
+         }
+-        const view = this.view;
+-        if (!view) return;
+-        view.clearTimeout(this.keeping);
+-        this.keeping = view.setTimeout(
+-            () => keepPlaces(this.tops),
+-            KEEP_PLACES_AFTER_MS
+-        );
+-    }
+-}
+-
+-function keptPlaces(): Map<string, number> {
+-    try {
+-        return new Map<string, number>(
+-            JSON.parse(
+-                localStorage.getItem(DASHBOARD_RAIL_PLACES_STORAGE_KEY) ?? '[]'
+-            )
+-        );
+-    } catch {
+-        // Nothing kept, or not by us: every row counts as shown.
+-        return new Map();
+-    }
+-}
+-
+-function keepPlaces(tops: ReadonlyMap<string, number>): void {
+-    try {
+-        localStorage.setItem(
+-            DASHBOARD_RAIL_PLACES_STORAGE_KEY,
+-            JSON.stringify([...tops])
+-        );
+-    } catch {
+-        // Storage full or refused: the next launch builds what it shows.
+     }
+ }
+ 
+@@ -218,10 +176,6 @@ function keepPlaces(tops: ReadonlyMap<string, number>): void {
+  * first, which alone gives it its height. A Home opened again still built
+  * 1,367 elements before its first image, most of them out of sight: 54 to
+  * 61 ms of script and 22 to 28 ms of styles (traces of 23 Dec 2026).
+- *
+- * 5-LANCEMENT-RANGEES-SOUS-L-ECRAN-F4: at a launch too, from the places the
+- * last one kept. The first poster of « Reprendre », received at 617 ms, was
+- * drawn at 686: the page built the cards of the rows under it meanwhile.
+  */
+ export function dashboardRailFirstCards(
+     rail: DashboardRailShown
