@@ -8,6 +8,7 @@ import {
     getTodayEpgDateKey,
     shiftEpgDateKey,
 } from '../epg-date';
+import { getProgramDateKey, getProgramTimeMs } from '../epg-program.utils';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
     buildGuideDayAxis,
@@ -201,6 +202,19 @@ export class EpgGuideViewState {
     goToToday(): void {
         this.dayKey.set(getTodayEpgDateKey());
         this.nowMs.set(Date.now());
+    }
+
+    /** Idea 57: select a programme's day; says where it starts on the lane. */
+    goToProgramme(program: EpgProgram, offsetMinutes: number): number | null {
+        const { start, startTimestamp } = program;
+        this.dayKey.set(
+            getProgramDateKey(start, startTimestamp, offsetMinutes)
+        );
+        return guideNowLeftPx(
+            this.axis(),
+            getProgramTimeMs(start, startTimestamp, offsetMinutes),
+            this.zoom()
+        );
     }
 
     /**

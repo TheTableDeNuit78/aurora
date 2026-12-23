@@ -99,7 +99,7 @@ describe('the new titles every hour while Hugo uses the app (3R-NOUVEAUTES-1H-US
 
     beforeAll(async () => {
         ({ PlayingAnywhereService: playingToken } =
-            await import('@iptvnator/ui/playback/playing-anywhere'));
+            await import('@iptvnator/ui/playback/playing-streams'));
     });
 
     /** The app, its account read in full at `updateDate`. */

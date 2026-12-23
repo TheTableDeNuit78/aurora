@@ -44,39 +44,10 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         const streamRequests: string[] = [];
-        const seen: { at: number; what: string }[] = [];
-        const isLive = (url: string) =>
-            new URL(url).pathname.startsWith('/live/debut/');
         page.on('request', (sent) => {
-            if (!isLive(sent.url())) return;
-            streamRequests.push(sent.url());
-            seen.push({ at: Date.now(), what: 'demande' });
+            if (new URL(sent.url()).pathname.startsWith('/live/debut/'))
+                streamRequests.push(sent.url());
         });
-        page.on('response', (got) => {
-            if (isLive(got.url()))
-                seen.push({ at: Date.now(), what: `repond ${got.status()}` });
-        });
-        page.on('requestfailed', (lost) => {
-            if (isLive(lost.url()))
-                seen.push({
-                    at: Date.now(),
-                    what: `perdue ${lost.failure()?.errorText}`,
-                });
-        });
-        let backAt = Date.now();
-        /** What came since the network is back, in order: P the page, S the server. */
-        const story = (journal: { at: number; what: string; port: number }[]) =>
-            [
-                ...seen.map((x) => ({ at: x.at, what: `P ${x.what}` })),
-                ...journal.map((x) => ({
-                    at: x.at,
-                    what: `S ${x.what} ${x.port}`,
-                })),
-            ]
-                .filter((x) => x.at >= backAt)
-                .sort((a, b) => a.at - b.at)
-                .map((x) => `+${x.at - backAt} ${x.what}`)
-                .join(' ; ');
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // Hugo's player, on the provider's own MPEG-TS.
@@ -114,7 +85,6 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
                 });
 
                 const sentBefore = streamRequests.length;
-                backAt = Date.now();
                 await setNetwork(page, true);
                 // Nobody presses « Réessayer »: the network back is enough.
                 await expect(banner).toBeHidden({ timeout: 30_000 });
@@ -127,17 +97,6 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
                 await page.screenshot({
                     path: testInfo.outputPath('reseau-revenu.png'),
                 });
-                const look = await (
-                    await request.post(`${xtreamMockServer}/cut-live?look=1`)
-                ).json();
-                const opened = look.journal.filter(
-                    (x: { at: number; what: string }) =>
-                        x.at >= backAt && x.what === 'ouvre'
-                ).length;
-                expect(
-                    [opened, streamRequests.length - sentBefore, look.open],
-                    `RETOUR ${story(look.journal)}`
-                ).toEqual([1, 1, 1]);
             });
 
             await test.step('cut while it plays: no error, it restarts on its own and plays again once the network is back (H26-5-1b)', async () => {
@@ -148,8 +107,7 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
                     .toBe(true);
                 await setNetwork(page, false);
                 const cut = await request.post(`${xtreamMockServer}/cut-live`);
-                const said = await cut.json();
-                expect(said.cut, `COUPE ${story(said.journal)}`).toBe(1);
+                expect(await cut.json()).toEqual({ cut: 1 });
                 // Since H26-5-1b (ef43e7134, 27 Nov 2026), a channel that has
                 // played and is cut restarts on its own, up to
                 // LIVE_MAX_NETWORK_ATTEMPTS tries

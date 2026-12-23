@@ -334,7 +334,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             ).toContainText('En file');
             const said = waiting.locator('.download-queue__error');
             await expect(said).toHaveText(
-                'Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.'
+                'Ton compte est occupé. Il repartira tout seul dès que la place sera libre.'
             );
             await expect(said).toHaveCSS('color', 'rgb(242, 179, 74)');
             await page.screenshot({

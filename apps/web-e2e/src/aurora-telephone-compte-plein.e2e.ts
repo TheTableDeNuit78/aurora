@@ -477,7 +477,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 });
                 await expect(panneau).toContainText('Compte plein');
                 await expect(panneau).toContainText(
-                    'Plus de place libre sur ton compte pour l’instant'
+                    'Ce compte est déjà utilisé sur un autre appareil'
                 );
                 await expect(panneau).toContainText('Réessayer');
                 await expect(reconnexion).toHaveCount(0);
@@ -545,7 +545,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             expect(fournisseur.demandes()).toBe(demandes);
 
             compte.prises = 0;
-            await expect(panneau).toHaveCount(0, { timeout: 45_000 });
+            await expect(panneau).toHaveCount(0, { timeout: 25_000 });
             await expect.poll(seconde, { timeout: 15_000 }).toBeGreaterThan(0);
             // read once: attendre laisserait un film reparti du début y arriver
             expect(await seconde()).toBeGreaterThan(9);

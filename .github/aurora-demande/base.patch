@@ -1,0 +1,442 @@
+diff --git a/apps/web-e2e/src/player-controls-keyboard.e2e.ts b/apps/web-e2e/src/player-controls-keyboard.e2e.ts
+index 99bc459a..43bae281 100644
+--- a/apps/web-e2e/src/player-controls-keyboard.e2e.ts
++++ b/apps/web-e2e/src/player-controls-keyboard.e2e.ts
+@@ -25,9 +25,6 @@ import {
+  * player the tune button opens a bottom sheet that a tap on the video
+  * dismisses. Runs against the built-in HTML5 player and a local clip so no
+  * remote media is involved.
+- *
+- * The right-click menu of the picture (idea 34) offers the same choices, at
+- * the pointer, in full screen too.
+  */
+ 
+ test.use({ serviceWorkers: 'block' });
+@@ -412,78 +409,6 @@ test('@web @playback the settings of the player: from the speed chip, from the k
+         await expect.poll(fullscreen).toBe(false);
+     });
+ 
+-    await test.step('a right-click on the picture offers the same choices at the pointer, in full screen too', async () => {
+-        const state = () =>
+-            video.evaluate((el: HTMLVideoElement) => ({
+-                paused: el.paused,
+-                rate: el.playbackRate,
+-            }));
+-        const menu = page.locator('.mat-mdc-menu-panel').first();
+-        const row = (id: string) =>
+-            page.locator(`[data-test-id="player-context-${id}"]`);
+-        /** Right-clicks there: the corner of the menu comes to it. */
+-        const openAt = async (x: number, y: number) => {
+-            const player = await view.evaluate((el) => {
+-                const { left, top } = el.getBoundingClientRect();
+-                return { left, top };
+-            });
+-            const at = [
+-                Math.round(player.left + x),
+-                Math.round(player.top + y),
+-            ];
+-            await page.mouse.click(at[0], at[1], { button: 'right' });
+-            await expect(menu).toBeVisible();
+-            // Its entrance slides it: its pane is where it ends.
+-            const corner = () =>
+-                menu.evaluate((panel) => {
+-                    const pane = panel.closest('.cdk-overlay-pane') ?? panel;
+-                    const { left, top } = pane.getBoundingClientRect();
+-                    return [Math.round(left), Math.round(top)];
+-                });
+-            await expect.poll(corner).toEqual(at);
+-        };
+-
+-        await openAt(300, 200);
+-        await expect(row('speed')).toContainText('2×');
+-        // Another one beside it, over its veil: the menu goes there (on the
+-        // menu itself, a right-click does nothing).
+-        await openAt(200, 120);
+-        await row('speed').click();
+-        const rates = page.getByRole('menuitemradio');
+-        await expect(rates.filter({ hasText: /^\s*2×\s*$/ })).toHaveAttribute(
+-            'aria-checked',
+-            'true'
+-        );
+-        await pictureForCase(page, 'MENU-CLIC-DROIT-lecteur');
+-        await rates.filter({ hasText: /^\s*1×\s*$/ }).click();
+-        await expect(menu).toHaveCount(0);
+-        await expect.poll(state).toEqual({ paused: true, rate: 1 });
+-
+-        await openAt(300, 200);
+-        await row('fullscreen').click();
+-        await expect
+-            .poll(() => page.evaluate(() => !!document.fullscreenElement))
+-            .toBe(true);
+-        await expect(menu).toHaveCount(0);
+-        await openAt(500, 300);
+-        await expect(row('fullscreen')).toContainText('Exit fullscreen');
+-        await pictureForCase(page, 'MENU-CLIC-DROIT-plein-ecran');
+-        // The click that closes it is not one on the picture.
+-        await page.mouse.click(60, 60);
+-        await expect(menu).toHaveCount(0);
+-        expect(await state()).toEqual({ paused: true, rate: 1 });
+-        await openAt(500, 300);
+-        await row('fullscreen').click();
+-        await expect
+-            .poll(() => page.evaluate(() => !!document.fullscreenElement))
+-            .toBe(false);
+-        await expect(menu).toHaveCount(0);
+-        await openAt(300, 200);
+-        await row('speed').click();
+-        await rates.filter({ hasText: /^\s*2×\s*$/ }).click();
+-        await expect.poll(state).toEqual({ paused: true, rate: 2 });
+-    });
+-
+     await test.step('a compact player folds the chips into a tune button with a bottom sheet', async () => {
+         await page.setViewportSize({ width: 900, height: 700 });
+         // The speed is remembered for the title: 2× since the part above.
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index 81b4d129..6863c007 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -161,7 +161,114 @@ export const CARD_MENU_EDGE_PX = 8;
+             </button>
+         </mat-menu>
+     `,
+-    styleUrl: './catalog-card-menu.component.scss',
++    styles: `
++        :host {
++            display: contents;
++        }
++
++        /* A zero-size point the menu opens from, placed at the pointer. */
++        .catalog-card-menu-anchor {
++            position: fixed;
++            width: 0;
++            height: 0;
++            opacity: 0;
++            pointer-events: none;
++        }
++
++        /*
++         * C80 B (Hugo, 19 Nov 2026 at 16:25): the old .ctxMenu
++         * (notes/ecrans-ancien/fiche-film.md:98-108, bibliotheque.md:390-398),
++         * on this menu's panel only: every other menu keeps the app's
++         * (styles.scss, controls.menu-panel). The Aurora roles: the raised
++         * surface #15151c, the line and the hover #24242e, the text #eeeef2.
++         */
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel {
++            --mat-menu-container-color: var(--app-content-bg, #15151c);
++            --mat-menu-container-shape: 9px;
++            --mat-menu-item-label-text-color: var(--app-heading-color, #eeeef2);
++            --mat-menu-item-label-text-size: 13px;
++            --mat-menu-item-label-text-line-height: 1.5;
++            /* The old icon took the colour of its words. */
++            --mat-menu-item-icon-color: currentColor;
++            --mat-menu-item-icon-size: 15px;
++            --mat-menu-item-spacing: 9px;
++            --mat-menu-item-hover-state-layer-color: var(
++                --app-card-hover-bg,
++                #24242e
++            );
++            /*
++             * The old menu focused nothing as it opened: the row Material
++             * focuses then stays unlit; the keyboard's focus is lit below.
++             */
++            --mat-menu-item-focus-state-layer-color: transparent;
++            min-width: 200px;
++            border: 1px solid var(--app-separator, #24242e);
++            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
++        }
++
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-content {
++            padding: 4px;
++        }
++
++        /* 8px 10px around 19.5px of words: 35.5px, as the old rows. */
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-item {
++            min-height: 0;
++            padding: 8px 10px;
++            border-radius: 9px;
++        }
++
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-item
++            .mat-icon {
++            font-size: 15px;
++            line-height: 15px;
++        }
++
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-item:not([disabled]):focus-visible {
++            background-color: var(--app-card-hover-bg, #24242e);
++        }
++
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-item[disabled] {
++            opacity: 0.45;
++        }
++
++        /*
++         * In: the old fadeUp, 130ms on its ease. Material only follows its
++         * own animations, so this one never holds the panel's clicks. Out:
++         * at once, as every menu (styles.scss).
++         */
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel:not(
++                .mat-menu-panel-exit-animation
++            ):not(.mat-menu-panel-animations-disabled) {
++            animation: catalog-card-menu-fade-up 130ms
++                cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++        }
++
++        @keyframes catalog-card-menu-fade-up {
++            from {
++                opacity: 0;
++                transform: translateY(6px);
++            }
++        }
++    `,
+     changeDetection: ChangeDetectionStrategy.OnPush,
+ })
+ export class CatalogCardMenuComponent {
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts
+index f7aaee0f..3c644a3b 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts
+@@ -32,21 +32,6 @@ describe('ControlsMenuState', () => {
+         expect(menus.anyOpen()).toBe(false);
+     });
+ 
+-    // Idea 34: a press on one of its rows is a press out of the player,
+-    // which closes the others.
+-    it('opens the right-click menu alone, and leaves it to close itself', () => {
+-        const menus = new ControlsMenuState();
+-        menus.open('settings');
+-
+-        menus.openContext();
+-        expect(menus.settingsOpen()).toBe(false);
+-        menus.closeAll();
+-        expect(menus.anyOpen()).toBe(true);
+-
+-        menus.contextOpen.set(false);
+-        expect(menus.anyOpen()).toBe(false);
+-    });
+-
+     it('remembers the group the settings panel was opened for', () => {
+         const menus = new ControlsMenuState();
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts b/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
+index 62baf286..c4c60b59 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
+@@ -40,16 +40,8 @@ export class ControlsMenuState {
+     readonly volumeOpen = signal(false);
+     readonly settingsOpen = signal(false);
+     readonly settingsFocus = signal<SettingsGroup | null>(null);
+-    /**
+-     * The right-click menu (idea 34). Out of {@link closeAll}: it lies outside
+-     * the player, so the press on one of its rows is a press elsewhere, which
+-     * would take the row away before its click. It closes itself.
+-     */
+-    readonly contextOpen = signal(false);
+ 
+-    readonly anyOpen = computed(
+-        () => this.volumeOpen() || this.settingsOpen() || this.contextOpen()
+-    );
++    readonly anyOpen = computed(() => this.volumeOpen() || this.settingsOpen());
+ 
+     toggle(menu: ControlsMenu): void {
+         const target = this.signalFor(menu);
+@@ -72,11 +64,6 @@ export class ControlsMenuState {
+         this.settingsFocus.set(group);
+     }
+ 
+-    openContext(): void {
+-        this.closeAll();
+-        this.contextOpen.set(true);
+-    }
+-
+     close(menu: ControlsMenu): void {
+         this.signalFor(menu).set(false);
+         if (menu === 'settings') {
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-settings.ts b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
+index aacc7565..47d16f47 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-settings.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
+@@ -114,11 +114,6 @@ export class ControlsSettings {
+         }
+         this.deps.reveal({ scheduleHide: false });
+         this.deps.menus.openSettings(group);
+-        this.listTracks();
+-    }
+-
+-    /** C416 A: the film's languages, read once, when the choices open. */
+-    listTracks(): void {
+         this.deps.commands().listFilmTracks?.();
+     }
+ 
+@@ -128,7 +123,9 @@ export class ControlsSettings {
+         }
+         this.deps.reveal();
+         this.deps.menus.toggle('settings');
+-        if (this.deps.menus.settingsOpen()) this.listTracks();
++        // C416 A: the film's languages, read once, when ⚙ opens.
++        if (this.deps.menus.settingsOpen())
++            this.deps.commands().listFilmTracks?.();
+     }
+ 
+     close(): void {
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-volume.ts b/libs/ui/playback/src/lib/player-controls/controls-volume.ts
+index 47abecd2..00228988 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-volume.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-volume.ts
+@@ -1,13 +1,10 @@
+-import { type Signal, effect, signal, untracked } from '@angular/core';
++import { signal } from '@angular/core';
+ import {
+     persistVolume,
+     readStoredVolume,
+     volumeIcon,
+ } from './controls-format.utils';
+-import type {
+-    PlayerControlsCapabilities,
+-    PlayerController,
+-} from './player-controls.model';
++import type { PlayerController } from './player-controls.model';
+ import { isTouchPhone } from './touch-phone';
+ 
+ const VOLUME_POPOVER_CLOSE_DELAY_MS = 220;
+@@ -156,36 +153,3 @@ export class ControlsVolume {
+         }
+     }
+ }
+-
+-/**
+- * Gives each new engine the volume, then follows the one it reports. Moved
+- * out of the controls unchanged, so that the component stays under its line
+- * limit; call it from an injection context (the component's constructor).
+- */
+-export function followControllerVolume(
+-    volume: ControlsVolume,
+-    controls: {
+-        readonly controller: Signal<PlayerController>;
+-        readonly capabilities: Signal<PlayerControlsCapabilities>;
+-    },
+-    reported: Signal<number>
+-): void {
+-    effect(() => {
+-        const controller = controls.controller();
+-        if (
+-            !volume.beginCapabilityEpoch(
+-                controller,
+-                controls.capabilities().volume
+-            )
+-        ) {
+-            return;
+-        }
+-        const snapshot = reported();
+-        untracked(() => volume.initializeController(controller, snapshot));
+-    });
+-    effect(() => {
+-        const controller = controls.controller();
+-        const snapshot = reported();
+-        untracked(() => volume.reconcileController(controller, snapshot));
+-    });
+-}
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index 2d2b4e3c..0cee4c65 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -655,21 +655,6 @@
+         />
+     }
+ 
+-    <!-- Idea 34: the same choices, at the pointer. -->
+-    <app-player-context-menu
+-        [controller]="controller()"
+-        [settings]="settings"
+-        [selection]="menuSelection"
+-        [menus]="menus"
+-        [surface]="playerSurface()"
+-        [isFullscreen]="isFullscreen()"
+-        [canFullscreen]="canFullscreen()"
+-        [loading]="isLoading()"
+-        (nextEpisode)="requestNextEpisode()"
+-        (fullscreen)="toggleFullscreen()"
+-        (closed)="reveal()"
+-    />
+-
+     @if (resume.visible()) {
+         <app-player-resume-offer
+             [resume]="resume"
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+index 691540a5..67b40caa 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+@@ -37,7 +37,7 @@ import { ControlsResume, resumeOf } from './controls-resume';
+ import { ControlsUpNext, upNextOf } from './controls-up-next';
+ import { ControlsVisibility } from './controls-visibility';
+ import { createControlsViewModel } from './controls-view-model';
+-import { ControlsVolume, followControllerVolume } from './controls-volume';
++import { ControlsVolume } from './controls-volume';
+ import { ControlsVolumeInteractions } from './controls-volume-interactions';
+ import { waitingRoundOf } from './controls-waiting-round';
+ import { ControlsSubtitleSettings } from './controls-subtitle-settings';
+@@ -62,7 +62,6 @@ import { PlayerResumeOfferComponent } from './player-resume-offer.component';
+ import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
+ import { PlayerTimelineComponent } from './player-timeline.component';
+ import { PlayerUpNextCardComponent } from './player-up-next-card.component';
+-import { PlayerContextMenuComponent } from './player-context-menu.component';
+ import { isTouchPhone } from './touch-phone';
+ 
+ @Component({
+@@ -84,7 +83,6 @@ import { isTouchPhone } from './touch-phone';
+         PlayerSettingsPanelComponent,
+         PlayerTimelineComponent,
+         PlayerUpNextCardComponent,
+-        PlayerContextMenuComponent,
+     ],
+     changeDetection: ChangeDetectionStrategy.OnPush,
+     host: {
+@@ -302,7 +300,28 @@ export class PlayerControlsComponent implements OnDestroy {
+             this.fullscreen.sync();
+             onCleanup(this.surface.attachSurface(surface));
+         });
+-        followControllerVolume(this.volume, this, this.controllerVolume);
++        effect(() => {
++            const controller = this.controller();
++            if (
++                !this.volume.beginCapabilityEpoch(
++                    controller,
++                    this.capabilities().volume
++                )
++            ) {
++                return;
++            }
++            const volume = this.controllerVolume();
++            untracked(() =>
++                this.volume.initializeController(controller, volume)
++            );
++        });
++        effect(() => {
++            const controller = this.controller();
++            const volume = this.controllerVolume();
++            untracked(() =>
++                this.volume.reconcileController(controller, volume)
++            );
++        });
+         hideCursorOnSurface(this);
+         liftCaptionsAboveDock(this);
+         tellSoundsHeard(this.controller);

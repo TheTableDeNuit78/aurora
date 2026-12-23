@@ -2,12 +2,17 @@
 <app-search-layout
     [nearEndThresholdPx]="640"
     [searchTerm]="shownTerm()"
-    [resultsCount]="shownSearchResults().length + extraResultsCount()"
+    [resultsCount]="
+        shownSearchResults().length +
+        extraResultsCount() +
+        people.shown().length +
+        (onTv()?.rows.length ?? 0)
+    "
     [isLoading]="isWaitShown() && extraResultsCount() === 0"
     [hasError]="xtreamStore.searchError()"
     (retryClick)="executeSearch()"
     [backAvailable]="true"
-    [minSearchLength]="minSearchLength"
+    [minSearchLength]="minNotFoundLength"
     [ownInitialState]="hasOwnInitialState()"
     [nearEndHasMore]="hasMoreSearchResults()"
     [nearEndRenderedCount]="renderedSearchResultsCount()"
@@ -65,6 +70,19 @@
                     {{ filter.translationKey | translate }}
                 </mat-checkbox>
             }
+            @if (onTv(); as tv) {
+                @if (shownSearchResults().length > 0) {
+                    <!-- Idea 57: the programmes are under every title -->
+                    <button
+                        type="button"
+                        class="search-on-tv"
+                        data-test-id="search-on-tv"
+                        (click)="showOnTv()"
+                    >
+                        {{ tv.titleKey | translate }} ({{ tv.rows.length }})
+                    </button>
+                }
+            }
         }
     </ng-container>
 
@@ -77,6 +95,21 @@
             >
                 {{ 'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN' | translate }}
             </mat-checkbox>
+        }
+    </ng-container>
+
+    <!-- Idea 116: whoever's name is typed, above the titles found -->
+    <ng-container results-prefix>
+        @if (people.shown().length > 0) {
+            <app-cast-crew-row
+                class="search-people"
+                data-test-id="search-people"
+                heading="PORTALS.SEARCH_VIEW.GROUP_PEOPLE"
+                [headingId]="null"
+                [cast]="people.shown()"
+                (personPrefetch)="people.page.prefetch($event.tmdbPersonId)"
+                (personSelected)="people.page.open($event.tmdbPersonId)"
+            />
         }
     </ng-container>
 
@@ -192,6 +225,12 @@
                 *ngTemplateOutlet="searchGroup; context: { $implicit: group }"
             />
         }
+        <!-- Idea 57: last of all, the guide answers after the titles -->
+        @if (onTv(); as tv) {
+            <ng-container
+                *ngTemplateOutlet="searchGroup; context: { $implicit: tv }"
+            />
+        }
     </ng-container>
     <ng-container initial>
         <!-- C218 a: « Avant même de taper » on the loupe's page. -->
@@ -203,16 +242,21 @@
     </ng-container>
     <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
          ngProjectAs: its bound [filters] reads as the filters' slot too.
-         A title he hid himself is there already: nothing to wait for. -->
+         A title he hid himself is there already: nothing to wait for. A
+         programme is not the film he waits for (idea 57). -->
     <app-search-wait
         ngProjectAs="[empty]"
         [term]="shownTerm()"
         [playlistId]="xtreamStore.playlistId()"
         [filters]="filters()"
         [excludeHidden]="excludeHidden()"
-        [results]="foundSearchResults().length + extraResultsCount()"
+        [results]="
+            foundSearchResults().length +
+            extraResultsCount() +
+            people.shown().length
+        "
         [busy]="isWaitShown() || xtreamStore.searchError()"
-        [minLength]="minSearchLength"
+        [minLength]="minNotFoundLength"
     />
 </app-search-layout>
 
