@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
+index 40d03d8..b169536 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts
+@@ -28,7 +28,7 @@ export function goesOnSmall(
+ ): boolean {
+     return (
+         !!video &&
+-        (!video.error || isCutInPause(video)) &&
++        !video.error &&
+         video.readyState >= 2 &&
+         (live || !video.ended)
+     );

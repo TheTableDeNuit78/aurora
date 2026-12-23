@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index 8309b7b..18eb4e7 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -185,5 +185,5 @@ function phoneNetwork(): PhoneNetwork | undefined {
+     const { connection } = navigator as Navigator & {
+         connection?: PhoneNetwork;
+     };
+-    return connection?.type === undefined ? undefined : connection;
++    return connection;
+ }

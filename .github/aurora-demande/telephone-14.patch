@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index 8309b7b..97c0b65 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -114,7 +114,6 @@ export class HtmlVideoCutWatch {
+      */
+     private readonly networkChanged = (): void => {
+         const type = phoneNetwork()?.type;
+-        if (type === this.networkType) return;
+         this.networkType = type;
+         this.networkChangedAt = Date.now();
+     };

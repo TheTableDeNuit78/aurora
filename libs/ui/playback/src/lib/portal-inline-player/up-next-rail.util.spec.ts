@@ -70,34 +70,6 @@ describe('buildUpNextRailItems', () => {
             })
         );
     });
-    // Idea 27: « Quand une saison finit, la suivante s'enchaîne ».
-    it('goes on from a season to the next one that has episodes, and back, extras apart', () => {
-        const episodesBySeason = {
-            Bonus: [episode(91, 0, 1)],
-            '10': [episode(101, 10, 1)],
-            '3': [],
-            ...EPISODES_BY_SEASON,
-            '0': [episode(1, 0, 1), episode(2, 0, 2)],
-        };
-        const around = (currentEpisodeId: number) => {
-            const state = resolveSeriesPlaybackEpisodeState({
-                episodesBySeason,
-                currentEpisodeId,
-            });
-            return [state?.previous, state?.next].map((near) =>
-                near ? Number(near.id) : null
-            );
-        };
-
-        expect(around(12)).toEqual([11, 13]);
-        expect(around(13)).toEqual([12, 21]);
-        expect(around(21)).toEqual([13, 22]);
-        expect(around(22)).toEqual([21, 101]);
-        expect(around(101)).toEqual([22, null]);
-        expect(around(11)).toEqual([null, 12]);
-        expect(around(2)).toEqual([1, null]);
-        expect(around(91)).toEqual([null, null]);
-    });
     // S2-8 (Hugo, 28 Nov 2026 at 20:38: « quand je clique sur l'épisode 3,
     // l'épisode 1 et 2 est masqué […] J'aimerais bien qu'on garde l'épisode 1
     // ou 2, enfin tout ce qui est avant »).

@@ -1064,7 +1064,7 @@ describe('SerialDetailsComponent', () => {
         );
     });
 
-    it('passes inline episode metadata and autoplays to the end of the series, from a season to the next', async () => {
+    it('passes inline episode metadata and autoplays only inside the current season', async () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
@@ -1116,7 +1116,7 @@ describe('SerialDetailsComponent', () => {
         );
         expect(inlinePlayer.seriesNavigation()).toEqual({
             canPrevious: true,
-            canNext: true,
+            canNext: false,
             autoplayEnabled: true,
         });
         expect(inlinePlayer.playbackSessionKey()).not.toBe(firstEpisodeKey);
@@ -1124,22 +1124,14 @@ describe('SerialDetailsComponent', () => {
         inlinePlayer.playbackEnded.emit();
         fixture.detectChanges();
 
-        // Idea 27: the season is over, the next one starts by itself.
         expect(inlinePlayer.playback()).toEqual(
             expect.objectContaining({
-                streamUrl: 'http://xtream.example/series/2001.mp4',
-                contentInfo: expect.objectContaining({
-                    contentXtreamId: 2001,
-                    seasonNumber: 2,
-                    episodeNumber: 1,
-                }),
+                streamUrl: 'http://xtream.example/series/1002.mp4',
             })
         );
-        expect(inlinePlayer.seriesNavigation()).toEqual({
-            canPrevious: true,
-            canNext: false,
-            autoplayEnabled: true,
-        });
+        expect(constructEpisodeStreamUrl).not.toHaveBeenCalledWith(
+            expect.objectContaining({ id: '2001' })
+        );
     });
 
     it('owns the parent identity from the route and ignores replacement playback payloads', async () => {

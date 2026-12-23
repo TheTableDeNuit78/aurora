@@ -1,0 +1,32 @@
+:host {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+}
+
+// The shared controls' round (`.player-controls__waiting`), at its place.
+.web-player-reconnecting__round {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.55);
+}
+
+.web-player-reconnecting__text {
+    position: absolute;
+    top: calc(50% + 40px);
+    left: 50%;
+    margin: 0;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+    transform: translateX(-50%);
+}

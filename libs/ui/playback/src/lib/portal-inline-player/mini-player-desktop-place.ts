@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import type { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
+import { isCutInPause } from '../player-controls/web-video-cut-in-pause';
 import type { MiniPlayerBox } from './mini-player-box';
 import {
     MiniArea,
@@ -27,7 +28,7 @@ export function goesOnSmall(
 ): boolean {
     return (
         !!video &&
-        !video.error &&
+        (!video.error || isCutInPause(video)) &&
         video.readyState >= 2 &&
         (live || !video.ended)
     );

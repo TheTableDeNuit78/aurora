@@ -1,0 +1,239 @@
+import {
+    PLAYBACK_REDEMAND_ANSWERED,
+    PLAYBACK_REDEMAND_ASKED,
+} from '@iptvnator/shared/interfaces';
+import {
+    MediaRedemandGate,
+    REDEMAND_ANSWER_MS,
+    REDEMAND_WINDOW_MS,
+    registerMediaRedemandGate,
+} from './media-redemand-gate';
+
+const mockWebRequest = {
+    onBeforeRequest: jest.fn(),
+    onErrorOccurred: jest.fn(),
+    onCompleted: jest.fn(),
+};
+const mockIpcOn = jest.fn();
+
+jest.mock('electron', () => ({
+    ipcMain: { on: (...args: unknown[]) => mockIpcOn(...args) },
+    session: {
+        defaultSession: {
+            get webRequest() {
+                return mockWebRequest;
+            },
+        },
+    },
+}));
+
+const FILM = 'http://fournisseur.test/movie/u/p/1.mkv';
+const ELSEWHERE = 'http://cdn.test/abc/1.mkv?jeton=1';
+const CUT = 'net::ERR_CONNECTION_RESET';
+
+describe('MediaRedemandGate: a film cut while it plays, asked again by the player', () => {
+    let now: number;
+    let ask: jest.Mock<Promise<boolean>, [string]>;
+    let gate: MediaRedemandGate;
+
+    beforeEach(() => {
+        now = 1_000_000;
+        ask = jest.fn().mockResolvedValue(true);
+        gate = new MediaRedemandGate({ now: () => now, ask });
+    });
+
+    it.each([
+        ['a jump, or the film closed', 'net::ERR_ABORTED'],
+        ['his own network gone', 'net::ERR_INTERNET_DISCONNECTED'],
+        ['a request dropped here', 'net::ERR_BLOCKED_BY_CLIENT'],
+    ])('asks nothing after %s', async (_what, error) => {
+        expect(await gate.before({ id: 1, url: FILM })).toBe(true);
+        gate.failed({ id: 1 }, error);
+        expect(await gate.before({ id: 2, url: FILM })).toBe(true);
+        gate.completed({ id: 2 });
+        expect(await gate.before({ id: 3, url: FILM })).toBe(true);
+        expect(ask).not.toHaveBeenCalled();
+    });
+
+    it('holds the request after a cut until the page answers, then lets it go', async () => {
+        let answer!: (free: boolean) => void;
+        ask.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+        await gate.before({ id: 1, url: FILM });
+        gate.failed({ id: 1 }, CUT);
+        now += 25;
+        const left = jest.fn();
+        const request = gate.before({ id: 2, url: FILM }).then(left);
+        await Promise.resolve();
+        expect(ask).toHaveBeenCalledWith(FILM);
+        expect(left).not.toHaveBeenCalled();
+        answer(true);
+        await request;
+        expect(left).toHaveBeenCalledWith(true);
+        // Mended: a jump just after leaves unasked.
+        expect(await gate.before({ id: 3, url: FILM })).toBe(true);
+        expect(ask).toHaveBeenCalledTimes(1);
+    });
+
+    it('holds a jump made while the page has not answered, however long', async () => {
+        const answers: ((free: boolean) => void)[] = [];
+        ask.mockImplementation(
+            () => new Promise((resolve) => answers.push(resolve))
+        );
+        await gate.before({ id: 1, url: FILM });
+        await gate.before({ id: 1, url: ELSEWHERE });
+        gate.failed({ id: 1 }, CUT);
+        void gate.before({ id: 2, url: FILM });
+        now += 10 * REDEMAND_WINDOW_MS;
+        // The player drops the request held, and asks from another byte.
+        gate.failed({ id: 2 }, 'net::ERR_ABORTED');
+        const jumps = [FILM, ELSEWHERE].map((url, at) =>
+            gate.before({ id: 3 + at, url })
+        );
+        expect(ask).toHaveBeenCalledTimes(3);
+        for (const answer of answers) answer(false);
+        expect(await Promise.all(jumps)).toEqual([false, false]);
+    });
+
+    it('drops it when somebody holds the place, and each of the tries after it', async () => {
+        ask.mockResolvedValue(false);
+        await gate.before({ id: 1, url: FILM });
+        gate.failed({ id: 1 }, CUT);
+        for (let tried = 0; tried < 30; tried++) {
+            now += 300 + 50 * tried;
+            expect(await gate.before({ id: 2 + tried, url: FILM })).toBe(false);
+            gate.failed({ id: 2 + tried }, 'net::ERR_BLOCKED_BY_CLIENT');
+        }
+        expect(ask).toHaveBeenCalledTimes(30);
+    });
+
+    it('asks again after a second cut, not for the film opened long after', async () => {
+        await gate.before({ id: 1, url: FILM });
+        gate.failed({ id: 1 }, CUT);
+        await gate.before({ id: 2, url: FILM });
+        gate.failed({ id: 2 }, CUT);
+        await gate.before({ id: 3, url: FILM });
+        expect(ask).toHaveBeenCalledTimes(2);
+        gate.failed({ id: 3 }, CUT);
+        now += REDEMAND_WINDOW_MS;
+        expect(await gate.before({ id: 4, url: FILM })).toBe(true);
+        expect(ask).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+        ['the film address', FILM],
+        ['the address it was sent to', ELSEWHERE],
+    ])('follows a film sent elsewhere: %s asked again', async (_what, url) => {
+        ask.mockResolvedValue(false);
+        await gate.before({ id: 1, url: FILM });
+        expect(await gate.before({ id: 1, url: ELSEWHERE })).toBe(true);
+        gate.failed({ id: 1 }, CUT);
+        expect(await gate.before({ id: 2, url })).toBe(false);
+        // Always the film the page knows.
+        expect(ask).toHaveBeenCalledWith(FILM);
+    });
+
+    it('knows it still after a jump, which asks for that address alone', async () => {
+        ask.mockResolvedValue(false);
+        await gate.before({ id: 1, url: FILM });
+        await gate.before({ id: 1, url: ELSEWHERE });
+        await gate.before({ id: 2, url: ELSEWHERE });
+        gate.failed({ id: 1 }, 'net::ERR_ABORTED');
+        gate.failed({ id: 2 }, CUT);
+        expect(await gate.before({ id: 3, url: ELSEWHERE })).toBe(false);
+        expect(ask).toHaveBeenCalledWith(FILM);
+    });
+
+    it('never holds another film', async () => {
+        await gate.before({ id: 1, url: FILM });
+        gate.failed({ id: 1 }, CUT);
+        await gate.before({
+            id: 2,
+            url: 'http://fournisseur.test/movie/u/p/2.mkv',
+        });
+        expect(ask).not.toHaveBeenCalled();
+    });
+
+    it('drops it when the page cannot answer, or stays silent', async () => {
+        ask.mockRejectedValueOnce(new Error('page gone'));
+        await gate.before({ id: 1, url: FILM });
+        gate.failed({ id: 1 }, CUT);
+        expect(await gate.before({ id: 2, url: FILM })).toBe(false);
+
+        jest.useFakeTimers();
+        try {
+            ask.mockReturnValue(new Promise(() => undefined));
+            const request = gate.before({ id: 3, url: FILM });
+            jest.advanceTimersByTime(REDEMAND_ANSWER_MS);
+            expect(await request).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+});
+
+describe('registerMediaRedemandGate: the gate on the app’s own requests', () => {
+    const send = jest.fn();
+    let window: { isDestroyed: () => boolean; webContents: unknown } | null;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        window = { isDestroyed: () => false, webContents: { send } };
+        registerMediaRedemandGate(
+            () => window as unknown as Electron.BrowserWindow | null
+        );
+    });
+
+    /** What Electron does with a request: `cancel` false, it leaves. */
+    const request = (id: number, url = FILM) =>
+        new Promise<{ cancel?: boolean }>((resolve) =>
+            mockWebRequest.onBeforeRequest.mock.calls[0][1](
+                { id, url },
+                resolve
+            )
+        );
+    const cut = (id: number) =>
+        mockWebRequest.onErrorOccurred.mock.calls[0][1]({ id, error: CUT });
+    const answer = (question: number, mayGoOn: unknown) => {
+        const [channel, listener] = mockIpcOn.mock.calls[0];
+        expect(channel).toBe(PLAYBACK_REDEMAND_ANSWERED);
+        listener({}, question, mayGoOn);
+    };
+
+    it('listens to films and episodes only, never to the lists or the pictures', () => {
+        for (const listen of Object.values(mockWebRequest))
+            expect(listen.mock.calls[0][0]).toEqual({
+                urls: ['http://*/*', 'https://*/*'],
+                types: ['media'],
+            });
+    });
+
+    it.each([
+        [true, false],
+        [false, true],
+        ['yes', true],
+    ])('asks the page: %s answered, dropped %s', async (said, cancel) => {
+        expect(await request(1)).toEqual({ cancel: false });
+        cut(1);
+        const held = request(2);
+        await Promise.resolve();
+        expect(send).toHaveBeenCalledWith(PLAYBACK_REDEMAND_ASKED, 1, FILM);
+        answer(1, said);
+        expect(await held).toEqual({ cancel });
+    });
+
+    it('sends nothing for a window that is gone', async () => {
+        await request(1);
+        cut(1);
+        window = null;
+        expect(await request(2)).toEqual({ cancel: true });
+        expect(send).not.toHaveBeenCalled();
+    });
+
+    it('forgets a film read to its end', async () => {
+        await request(1);
+        mockWebRequest.onCompleted.mock.calls[0][1]({ id: 1 });
+        cut(1);
+        expect(await request(2)).toEqual({ cancel: false });
+        expect(send).not.toHaveBeenCalled();
+    });
+});

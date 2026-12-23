@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 06a5187..ed21899 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -422,7 +422,6 @@ export class WebPlayerCutRestart {
+         this.giveBack();
+         // While it opens again, that is still the cut before.
+         if (this.phaseState() !== null || !this.playedSinceCut) return;
+-        this.openCut(this.last);
+         this.place = place;
+         this.finish('restarted');
+     }

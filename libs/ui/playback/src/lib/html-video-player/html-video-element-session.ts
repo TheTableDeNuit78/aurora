@@ -9,6 +9,8 @@ import {
     createPlaybackSourceMetadata,
 } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
+import { HtmlVideoCutWatch } from './html-video-cut-watch';
 import { rememberReadSource, wasSourceRead } from './html-video-read-sources';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
@@ -39,6 +41,8 @@ export interface HtmlVideoElementSessionConfig {
      * without a picture (`HtmlVideoMpegTs.answeredEmpty`).
      */
     sourceAnsweredEmpty?: () => boolean;
+    /** A film or an episode: Direct is never let go of (`HtmlVideoCutWatch`). */
+    isFilm?: () => boolean;
 }
 
 /**
@@ -46,6 +50,9 @@ export interface HtmlVideoElementSessionConfig {
  * `error` said MEDIA_ERR_SRC_NOT_SUPPORTED (4) for a file set on `src`.
  */
 const SOURCE_FAILURE = { code: 4 } as const;
+
+/** What Chromium says of a cut film: MEDIA_ERR_NETWORK (2). */
+const CUT_FAILURE = { code: 2 } as const;
 
 /** `HTMLMediaElement.HAVE_NOTHING`: no metadata read yet. */
 const HAVE_NOTHING = 0;
@@ -88,6 +95,9 @@ export class HtmlVideoElementSession {
      */
     private stallTimer: ReturnType<typeof setTimeout> | null = null;
     private stallSaid = false;
+    /** The film was let go of: the emptied element's 0 is not its second. */
+    private emptied = false;
+    private readonly cutWatch: HtmlVideoCutWatch;
 
     /**
      * Heard in the capture phase: an `error` does not bubble, and a `<source>`
@@ -134,6 +144,10 @@ export class HtmlVideoElementSession {
     }
 
     private readonly handlePlaying = (): void => {
+        // A cut film keeps its picture ready: Chromium says « playing » at
+        // his « Lecture », and nothing moves.
+        if (this.config.video.error?.code === CUT_FAILURE.code) return;
+        if (!this.played) this.cutWatch.started();
         this.played = true;
         this.jumping = false;
         this.stopStallCount();
@@ -152,6 +166,7 @@ export class HtmlVideoElementSession {
      */
     private readonly handleSeeking = (): void => {
         this.jumping = true;
+        this.cutWatch.jumped();
         this.startStallCount();
         if (this.played) this.reportJump();
     };
@@ -184,24 +199,54 @@ export class HtmlVideoElementSession {
     };
 
     /**
-     * Stuck: a film read straight from its address — neither the audio
-     * relay nor hls.js or mpegts.js (a `blob:`), which say their own
-     * failures — that played, is wanted playing, cannot move on from where
-     * it is, and has no failure said yet.
+     * A film read straight from its address — neither the audio relay nor
+     * hls.js or mpegts.js (a `blob:`), which say their own failures — that
+     * played, is wanted playing, and has no failure of its own.
      */
-    private mayStall(): boolean {
+    private readsItself(): boolean {
         const video = this.config.video;
         return (
             this.attached &&
             this.played &&
-            !this.stallSaid &&
             !video.paused &&
             !video.ended &&
             !video.error &&
-            video.readyState < HAVE_FUTURE_DATA &&
             !this.config.timeline?.() &&
             !video.currentSrc.startsWith('blob:')
         );
+    }
+
+    /** Stuck: it cannot move on from where it is, and that was not said. */
+    private mayStall(): boolean {
+        return (
+            this.readsItself() &&
+            !this.stallSaid &&
+            this.config.video.readyState < HAVE_FUTURE_DATA
+        );
+    }
+
+    /**
+     * Its connection was cut: said as Chromium says it, where the film was
+     * (`moment`, read as it is said), then nothing more is asked for. A film
+     * he has paused keeps its picture.
+     */
+    letGoOfCutFilm(): void {
+        if (!this.readsItself()) return;
+        const { video } = this.config;
+        this.stopStallCount();
+        this.emptied = true;
+        this.config.emitPlaybackIssue(
+            classifyNativePlaybackIssue(
+                CUT_FAILURE,
+                createPlaybackSourceMetadata({
+                    url: this.sourceUrl(),
+                    player: InlinePlaybackPlayer.Html5,
+                }),
+                { sourceReadBefore: true }
+            )
+        );
+        clearNativeVideoSources(video);
+        video.load();
     }
 
     private sayStall(): void {
@@ -250,6 +295,7 @@ export class HtmlVideoElementSession {
     };
 
     private readonly handleTimeUpdate = (): void => {
+        if (this.emptied) return;
         const video = this.config.video;
         this.config.emitTimeUpdate(
             this.timeReport(!video.paused && !video.seeking)
@@ -295,7 +341,17 @@ export class HtmlVideoElementSession {
         ['emptied', this.stopStallCount],
     ];
 
-    constructor(private readonly config: HtmlVideoElementSessionConfig) {}
+    constructor(private readonly config: HtmlVideoElementSessionConfig) {
+        this.cutWatch = new HtmlVideoCutWatch({
+            video: config.video,
+            filmUrl: () => this.sourceUrl(),
+            playsOn: () =>
+                this.readsItself() &&
+                !this.jumping &&
+                config.isFilm?.() === true,
+            letGo: () => this.letGoOfCutFilm(),
+        });
+    }
 
     attach(): void {
         if (this.attached) {
@@ -310,6 +366,7 @@ export class HtmlVideoElementSession {
             this.handleNativePlaybackError,
             true
         );
+        this.cutWatch.attach();
     }
 
     /**
@@ -338,6 +395,8 @@ export class HtmlVideoElementSession {
     newPlayback(): void {
         this.played = false;
         this.jumping = false;
+        this.emptied = false;
+        this.cutWatch.started();
         // Its first frame (`playing`) lets its stop be said again.
         this.stopStallCount();
     }
@@ -366,6 +425,7 @@ export class HtmlVideoElementSession {
                 : report.currentTime,
             durationSeconds: report.duration,
             positionBuffered: isBuffered(video.buffered, video.currentTime),
+            ...(this.played && video.paused ? { paused: true as const } : {}),
         };
     }
 
@@ -387,6 +447,7 @@ export class HtmlVideoElementSession {
         }
         this.attached = false;
         this.stopStallCount();
+        this.cutWatch.destroy();
         for (const [event, listener] of this.listeners) {
             this.config.video.removeEventListener(event, listener);
         }

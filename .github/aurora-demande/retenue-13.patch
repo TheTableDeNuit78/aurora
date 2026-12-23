@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 5b9dece..647454b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -231,7 +231,6 @@ export class HtmlVideoElementSession {
+      * he has paused keeps its picture.
+      */
+     letGoOfCutFilm(): void {
+-        if (!this.readsItself()) return;
+         const { video } = this.config;
+         this.stopStallCount();
+         this.emptied = true;

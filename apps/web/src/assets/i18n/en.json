@@ -560,7 +560,7 @@
         "PLAY_TRAILERS_IN_BACKGROUND": "Play trailers in details background",
         "PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION": "A few seconds after opening a movie or series, its trailer plays muted behind the details. Off on metered connections and with reduced motion.",
         "SERIES_AUTOPLAY": "Automatically play the next episode",
-        "SERIES_AUTOPLAY_DESCRIPTION": "Continue with the next episode of a series from your accounts, from one season to the next, in the built-in player.",
+        "SERIES_AUTOPLAY_DESCRIPTION": "Continue with the next episode in the same season of a series from your accounts, in the built-in player.",
         "PLAYER_UP_NEXT_RAIL": "Up Next episode rail",
         "PLAYER_UP_NEXT_RAIL_DESCRIPTION": "On wide windows, dock the series player to the left and show the upcoming episodes beside it.",
         "PLAYER_UP_NEXT_CARD": "\"Up next\" card",
@@ -831,6 +831,15 @@
         "SOURCE_STOPPED": {
             "TITLE": "Playback was cut off",
             "DESCRIPTION": "This file was playing fine, but it no longer arrives: your provider stopped sending it, or the connection dropped. It is not its format. Try again in a moment."
+        },
+        "ACCOUNT_FULL": {
+            "TITLE": "Account full",
+            "HEADLINE": "This account is already in use on another device",
+            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. The app restarted nothing, so as not to cut anybody off.",
+            "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
+        },
+        "CUT_RESTART": {
+            "RECONNECTING": "Reconnecting…"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
@@ -1456,7 +1465,6 @@
         "EPISODES_ON_DISK_OF_ONE": "{{count}} episode of {{total}} is on your disk",
         "EPISODES_ON_DISK_OF_OTHER": "{{count}} episodes of {{total}} are on your disk",
         "BACK_TO_PLAYING_EPISODE": "Back to playing episode",
-        "GO_TO_EPISODE": "Go to episode {{number}}",
         "GRID_VIEW": "Grid view",
         "LIST_VIEW": "List view",
         "NO_EPISODES_AVAILABLE": "No episodes available",

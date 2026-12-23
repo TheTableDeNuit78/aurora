@@ -1,4 +1,5 @@
 import {
+    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
@@ -20,6 +21,7 @@ const FILM = 'http://provider.test/movie/u/p/2.mp4';
 function fakePage() {
     const shown: string[][] = [];
     const stops: AuroraElsewhereStop[][] = [];
+    const lost: string[][] = [];
     const scripts: string[] = [];
     const page = {
         executeJavaScript: jest.fn(async (code: string) => {
@@ -40,9 +42,10 @@ function fakePage() {
             stops.push(
                 window[AURORA_ELSEWHERE_STOPPED_GLOBAL] as AuroraElsewhereStop[]
             );
+            lost.push(window[AURORA_ELSEWHERE_LOST_GLOBAL] as string[]);
         }),
     };
-    return { page, shown, stops, scripts };
+    return { page, shown, stops, lost, scripts };
 }
 
 function setup(answers: (() => Response | Promise<Response>)[]) {
@@ -56,7 +59,7 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
         if (!answer) throw new Error('no answer left');
         return answer();
     });
-    const { page, shown, stops } = fakePage();
+    const { page, shown, stops, lost } = fakePage();
     let session: ReturnType<PlayingRelayDeps['session']> = {
         apiUrl: 'http://127.0.0.1:4333/api',
         code: 'secret-code',
@@ -94,6 +97,7 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
         calls,
         shown,
         stops,
+        lost,
         page,
         log,
         timers,
@@ -109,13 +113,13 @@ const state =
     (
         urls: string[],
         expiresInMs: number | null,
-        stopped?: AuroraPlayingStop[]
+        stopped?: AuroraPlayingStop[],
+        lost?: string[]
     ) =>
     () =>
-        new Response(
-            JSON.stringify({ urls, expiresInMs, ...(stopped && { stopped }) }),
-            { headers: { 'Content-Type': 'application/json' } }
-        );
+        new Response(JSON.stringify({ urls, expiresInMs, stopped, lost }), {
+            headers: { 'Content-Type': 'application/json' },
+        });
 const START = 1_000_000; // the fake clock's start
 
 describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
@@ -144,6 +148,21 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
         expect(pc.calls).toHaveLength(2);
         expect(pc.shown).toEqual([[TV], []]);
         expect(pc.timers).toHaveLength(0);
+    });
+
+    it('sets apart what holds no place on the phone; an older server says none (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', async () => {
+        const pc = setup([
+            state([TV, FILM], 45_000, undefined, [FILM]),
+            state([TV, FILM], 45_000),
+        ]);
+        await pc.relay.refresh();
+        await pc.relay.refresh();
+        // Still among what the phone reads: the downloads' pause needs it.
+        expect(pc.shown).toEqual([
+            [TV, FILM],
+            [TV, FILM],
+        ]);
+        expect(pc.lost).toEqual([[FILM], []]);
     });
 
     it('sets it again at each renewal, for a page loaded since; quiet when nothing plays', async () => {

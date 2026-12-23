@@ -446,6 +446,11 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.shakaSession = null;
     }
 
+    /** Its connection was cut, and its place is somebody else's. */
+    letGoOfCutFilm(): void {
+        this.videoSession?.letGoOfCutFilm();
+    }
+
     private getVideoSession(): HtmlVideoElementSession {
         this.videoSession ??= new HtmlVideoElementSession({
             video: this.videoPlayer.nativeElement,
@@ -459,6 +464,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             restartCutStream: () =>
                 this.audioRelay?.restartCutStream() ?? false,
             sourceAnsweredEmpty: () => this.mpegTs.answeredEmpty,
+            isFilm: () => !this.isLive(),
         });
         return this.videoSession;
     }

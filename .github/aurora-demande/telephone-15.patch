@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index 8309b7b..644b690 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -124,7 +124,6 @@ export class HtmlVideoCutWatch {
+         const armed = Date.now() - this.quietSince >= CUT_ARMED_MS;
+         const { held } = this;
+         this.quietSince = Date.now();
+-        this.held = heldRanges(this.config.video.buffered);
+         if (!armed || !this.mayBeCut(held)) return;
+         this.forget();
+         this.timer = setTimeout(() => {

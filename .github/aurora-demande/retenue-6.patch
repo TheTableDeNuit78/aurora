@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index 60c2eea..3b28149 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -75,7 +75,7 @@ export class MediaRedemandGate {
+         const sent = this.running.get(id);
+         if (sent !== undefined) {
+             // Sent on to another address: already let go.
+-            this.films.set(url, sent);
++            void url;
+             return true;
+         }
+         const film = this.films.get(url) ?? url;

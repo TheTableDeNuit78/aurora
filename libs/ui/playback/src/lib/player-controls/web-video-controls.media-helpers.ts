@@ -1,4 +1,5 @@
 import type { PlayerStatus } from './player-controls.model';
+import { isCutInPause } from './web-video-cut-in-pause';
 
 const HAVE_FUTURE_DATA = 3;
 const NETWORK_EMPTY = 0;
@@ -242,6 +243,9 @@ export function readVideoIsLive(
 export function mapVideoStatus(video: HTMLVideoElement | null): PlayerStatus {
     if (!video) {
         return 'idle';
+    }
+    if (isCutInPause(video)) {
+        return 'paused';
     }
     if (video.error) {
         return 'error';

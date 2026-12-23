@@ -134,12 +134,18 @@ export class AccountFullCheckService {
     /**
      * A player of this app reads from this account now: a new title takes its
      * place, so a zap never waits for the provider (Direct asks this first,
-     * synchronously).
+     * synchronously). Not one whose film the provider cut: its place went to
+     * somebody else (3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1), so the next
+     * start asks.
      */
     holds(account: AccountFullTarget): boolean {
+        const lost = new Set(this.streams.lostUrls());
         return this.streams
             .playingUrls()
-            .some((url) => isXtreamAccountStreamUrl(url, account));
+            .some(
+                (url) =>
+                    !lost.has(url) && isXtreamAccountStreamUrl(url, account)
+            );
     }
 
     /**
@@ -268,8 +274,10 @@ export class AccountFullCheckService {
             released: released.filter(ours),
             pulling: downloadsPulling(this.downloads.downloads(), account._id),
             // What Hugo's phone reads on the account now: the sheet names it
-            // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-            phone: this.anywhere.elsewhereNow().filter(ours),
+            // (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1). Not a film cut
+            // there: whoever cut it holds the place, not his phone
+            // (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1).
+            phone: this.anywhere.elsewhereHeldNow().filter(ours),
             // On the phone, what its PC said it reads, in the same read as
             // its stops (2/2: « ton PC »); none on the PC. Left in `others`:
             // the pause never counts the PC's players among its own.

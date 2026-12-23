@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 06a5187..d33802d 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -228,7 +228,7 @@ export class WebPlayerCutRestart {
+             this.allowed = false;
+             return true;
+         }
+-        if (!this.played || this.deps.isLive()) return true;
++        if (!this.played || this.deps.isLive() || !this.silent) return true;
+         this.lose();
+         const { ticket } = this;
+         const until = Date.now() + REDEMAND_PATIENCE_MS;

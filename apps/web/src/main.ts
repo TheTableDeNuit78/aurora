@@ -99,26 +99,35 @@ Promise.all([
                     })
             );
         // What the phone reads, told to the PC's server, so the PC's
-        // downloads wait while it reads (T3, step 5).
+        // downloads wait while it reads (T3, step 5); and the films cut
+        // while the PC was out of reach (C647 B).
         if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-playing-report'),
+                import('./app/services/playback-cut-report'),
                 import('./app/services/source-sync.lazy'),
                 import('@iptvnator/ui/playback/playing-streams'),
             ]).then(
                 ([
                     { startAuroraPlayingReport },
+                    { sendWaitingCuts },
                     { requestSourceServer },
                     { PlayingStreamsService },
-                ]) =>
-                    startAuroraPlayingReport(window, {
+                ]) => {
+                    const pc = {
                         storage: localStorage,
                         request: requestSourceServer,
                         instanceId: () => sourceConnection()?.instanceId,
-                        playingNow: appRef.injector.get(PlayingStreamsService)
-                            .playingNow,
+                    };
+                    void sendWaitingCuts(pc);
+                    const streams = appRef.injector.get(PlayingStreamsService);
+                    startAuroraPlayingReport(window, {
+                        ...pc,
+                        playingNow: streams.playingNow,
+                        withoutPlaceNow: streams.withoutPlaceNow,
                         injector: appRef.injector,
-                    })
+                    });
+                }
             );
         // Splash is rendered eagerly by index.html so the user sees something
         // immediately instead of a blank Material-grey background. Once Angular
