@@ -11,5 +11,3 @@
  */
 export * from './lib/aurora-home-hidden-sync';
 export * from './lib/aurora-home-hidden-version';
-// Idea 122: his own lists, merged between his PCs.
-export * from './lib/aurora-title-lists';

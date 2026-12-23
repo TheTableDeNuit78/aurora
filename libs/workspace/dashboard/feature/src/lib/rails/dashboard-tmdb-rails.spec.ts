@@ -267,8 +267,11 @@ describe('injectDashboardUpcoming', () => {
             date,
         }) as unknown as DashboardUpcomingEpisode;
 
+    let home: EnvironmentInjector | undefined;
+
     /** The home page opened: a new row, on the same service. */
     function openHome() {
+        home?.destroy();
         const injector = createEnvironmentInjector(
             [
                 { provide: DashboardUpcomingService, useValue: service },
@@ -288,6 +291,7 @@ describe('injectDashboardUpcoming', () => {
             ],
             TestBed.inject(EnvironmentInjector)
         );
+        home = injector;
         const row = injector.runInContext(() =>
             injectDashboardUpcoming({
                 rails: () => ({ upcomingEpisodes: on() }),
@@ -336,7 +340,11 @@ describe('injectDashboardUpcoming', () => {
         };
     });
 
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => {
+        home?.destroy();
+        home = undefined;
+        jest.useRealTimers();
+    });
 
     it('says the episode on the poster and its day under the name, and nothing of where he is in it', () => {
         service.answers = {
@@ -395,6 +403,56 @@ describe('injectDashboardUpcoming', () => {
 
         expect(openHome().cards()).toHaveLength(1);
     });
+
+    it.each([
+        [
+            'shown again',
+            () => document.dispatchEvent(new Event('visibilitychange')),
+        ],
+        ['in front again', () => window.dispatchEvent(new Event('focus'))],
+    ])(
+        'left open, is of the day Aurora is %s, and asks that day',
+        (_what, back) => {
+            const silo = episode('Silo', '2026-11-22');
+            const dark = episode('Dark', '2026-11-23');
+            service.answers = { episodes: [silo, dark] };
+            const row = openHome();
+            const days = () =>
+                row.cards().map(({ title, subtitle }) => [title, subtitle]);
+            const evening = [
+                ['Silo', "Aujourd'hui"],
+                ['Dark', 'Demain'],
+            ];
+            expect(days()).toEqual(evening);
+
+            // The same evening: nothing moves, whatever it learned.
+            service.answers = { episodes: [dark] };
+            back();
+            TestBed.tick();
+            expect(days()).toEqual(evening);
+            expect(service.load).toHaveBeenCalledTimes(1);
+
+            jest.setSystemTime(new Date(2026, 10, 23, 8));
+            back();
+            TestBed.tick();
+            expect(days()).toEqual([['Dark', "Aujourd'hui"]]);
+            expect(row.expected()).toBe(true);
+            for (const read of [service.week, service.isExpected])
+                expect(read).toHaveBeenLastCalledWith(
+                    service.answers,
+                    '2026-11-23'
+                );
+            expect(service.load).toHaveBeenCalledTimes(2);
+
+            // The page left: it listens no more.
+            home?.destroy();
+            home = undefined;
+            service.answers = {};
+            jest.setSystemTime(new Date(2026, 10, 24, 8));
+            back();
+            expect(days()).toEqual([['Dark', "Aujourd'hui"]]);
+        }
+    );
 
     it('asks once the home page’s own reads are through, and again when his history changes', () => {
         loaded.set(false);

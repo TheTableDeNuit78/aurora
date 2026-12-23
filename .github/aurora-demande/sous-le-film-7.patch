@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+index 9b2f0472..fe7e44db 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+@@ -111,7 +111,7 @@ async function askBehind(
+         try {
+             await untouched(owner.catalogReloadGate);
+             // The Wi-Fi may have gone during a whole film: asked once back.
+-            if (onMobileData()) {
++            if (!owner) {
+                 tried.delete(key);
+                 continue;
+             }

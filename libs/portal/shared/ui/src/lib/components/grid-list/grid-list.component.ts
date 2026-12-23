@@ -39,7 +39,7 @@ import {
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
-import { drawnCardPoster, GridPosterArtwork } from './grid-poster-artwork';
+import { GridPosterArtwork, tmdbPosterOf } from './grid-poster-artwork';
 import {
     createGridCardLabelReader,
     gridCardBadge,
@@ -208,8 +208,6 @@ export class GridListComponent {
      */
     protected readonly starIcon = this.icon('star');
     protected readonly starBorderIcon = this.icon('star_border');
-    protected readonly bookmarkIcon = this.icon('bookmark');
-    protected readonly bookmarkBorderIcon = this.icon('bookmark_border');
     protected readonly chevronIcon = this.icon('chevron_right');
     protected readonly placeholderIcon = computed(() =>
         this.icon(this.getPlaceholderIcon())
@@ -231,6 +229,14 @@ export class GridListComponent {
     readonly tilePrograms = input<ReadonlyMap<string, GridTileProgram> | null>(
         null
     );
+    /**
+     * Idea 50: Direct's tiles, what a channel really sent when it was watched
+     * here (« 1080p · 50 i/s »), by its `xtream_id`; null for one never
+     * watched. Null (every other grid) says nothing.
+     */
+    readonly seenQuality = input<
+        ((id: string | number | null | undefined) => string | null) | null
+    >(null);
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -336,13 +342,6 @@ export class GridListComponent {
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
     /** A card's star was pressed; the card itself does not open. */
     readonly favoriteToggled = output<GridListItem>();
-    /**
-     * Idea 122: the grid ids of the titles in one of his lists. Null draws no
-     * bookmark; the others come with their star, never before it.
-     */
-    readonly listedIds = input<ReadonlySet<string> | null>(null);
-    /** A card's bookmark was pressed; the card itself does not open. */
-    readonly listRequested = output<GridListItem>();
     protected favoriteIdOf(item: GridListItem): string | null {
         const id = item.xtream_id;
         return this.favoriteIds() && id != null && id !== ''
@@ -352,10 +351,6 @@ export class GridListComponent {
     protected onFavoriteClick(event: Event, item: GridListItem): void {
         event.stopPropagation();
         this.favoriteToggled.emit(item);
-    }
-    protected onListClick(event: Event, item: GridListItem): void {
-        event.stopPropagation();
-        this.listRequested.emit(item);
     }
     /**
      * The hint of a watched film's « ✓ VU » (films.md:477, S2-13): the right
@@ -436,13 +431,10 @@ export class GridListComponent {
      * address.
      */
     protected readonly shownPoster = (item: GridListItem) =>
-        drawnCardPoster(
-            this.artwork,
-            this.tmdbPosters,
-            item,
-            this.type(),
+        this.artwork.shown(
             this.resolvePoster(item),
-            this.usesArtworkPlaceholder()
+            this.usesArtworkPlaceholder(),
+            () => tmdbPosterOf(this.tmdbPosters, item, this.type())
         );
     protected readonly hasActiveSearch = computed(
         () => (this.searchTerm() ?? '').trim().length > 0

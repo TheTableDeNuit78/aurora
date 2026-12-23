@@ -42,6 +42,8 @@ export function htmlVideoRelayControls(
             state: () => existing()?.filmSubtitlesState() ?? null,
             load: () => relay().relayForSubtitles(),
             setDelay: (seconds) => existing()?.setFilmSubtitleDelay(seconds),
+            setDialogueOnly: (on) =>
+                existing()?.filmSubtitles.setDialogueOnly(on),
             isShowing: () => existing()?.isFilmSubtitleShowing() === true,
             // 3R-TEL-SOUS-TITRES-EMBLEE-F5: ⚙'s lines before the relay.
             lines: () => existing()?.filmAudio.subtitleLines() ?? [],

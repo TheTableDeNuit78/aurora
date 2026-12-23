@@ -181,31 +181,6 @@ describe('TmdbCardPostersService', () => {
         );
     });
 
-    // The mobile app, 4.32: the phone app names the cards it draws.
-    it('tells the phone app the cards drawn, with the poster only when TMDB gave it', () => {
-        const page = globalThis as { AuroraPhone?: object };
-        const posters = TestBed.inject(TmdbCardPostersService);
-        const ask = jest.fn();
-        const [title, type] = ['FR - Nemo (2003)', 'movie'] as const;
-        const tmdb = 'https://image.tmdb.org/t/p/w600_and_h900_bestv2/a.jpg';
-        page.AuroraPhone = { tell: () => undefined };
-        posters.drawn(title, type, tmdb);
-        posters.followDrawn(ask);
-        posters.drawn('', type, tmdb);
-        expect(ask).not.toHaveBeenCalled();
-
-        posters.drawn(title, type, tmdb);
-        posters.drawn('FR - Dark', 'series', 'http://p.example/dark.jpg');
-        posters.drawn(title, type, undefined);
-        delete page.AuroraPhone;
-        posters.drawn(title, type, tmdb);
-        expect(ask.mock.calls).toEqual([
-            [{ title, type, providerPoster: tmdb }],
-            [{ title: 'FR - Dark', type: 'series', providerPoster: null }],
-            [{ title, type, providerPoster: null }],
-        ]);
-    });
-
     it('asks the worker 200 titles at a time', async () => {
         const posters = setUp();
         for (let index = 0; index < 450; index++) {

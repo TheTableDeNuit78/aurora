@@ -1,11 +1,9 @@
 import { Injectable, signal } from '@angular/core';
 import {
-    phoneApp,
     TmdbCacheEntry,
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from '@iptvnator/shared/interfaces';
-import type { PhoneTmdbSheets } from './phone-tmdb-sheets';
 
 /** PWA in-memory cache ceiling — details payloads are a few KB each */
 const MEMORY_CACHE_MAX_ENTRIES = 300;
@@ -16,8 +14,6 @@ const MEMORY_CACHE_MAX_ENTRIES = 300;
  * - Electron: persists via the `tmdb_metadata` SQLite table (IPC bridge)
  * - PWA: session-scoped in-memory LRU map capped at
  *   {@link MEMORY_CACHE_MAX_ENTRIES} entries
- * - Phone app: the same map, over what the phone keeps from one opening to
- *   the next ({@link PhoneTmdbSheets})
  *
  * Freshness (TTL) is decided by the caller via {@link isFresh} so different
  * row kinds (details vs. negative match) can use different TTLs.
@@ -25,8 +21,6 @@ const MEMORY_CACHE_MAX_ENTRIES = 300;
 @Injectable({ providedIn: 'root' })
 export class TmdbCacheService {
     private readonly memoryCache = new Map<string, TmdbCacheEntry>();
-
-    private sheets: Promise<PhoneTmdbSheets | null> | null = null;
 
     /**
      * Electron writes that have not landed yet. {@link clear} waits for
@@ -47,9 +41,8 @@ export class TmdbCacheService {
     private clearInFlight: Promise<unknown> | null = null;
 
     /**
-     * One more each time the rows kept by the PC or by the phone app are gone
-     * (C144 a): the cards' French names went with them, and their service
-     * forgets them at once.
+     * One more each time the SQLite rows are gone (C144 a): the cards' French
+     * names went with them, and their service forgets them at once.
      */
     readonly clears = signal(0);
 
@@ -61,19 +54,6 @@ export class TmdbCacheService {
             typeof window.electron?.dbSetTmdbMetadata === 'function'
             ? window.electron
             : null;
-    }
-
-    /**
-     * Null anywhere but in the phone app. A write and the clear after it both
-     * wait for this one promise: they reach the database in that order.
-     */
-    private phoneSheets(): Promise<PhoneTmdbSheets | null> | null {
-        if (!phoneApp()) return null;
-        this.sheets ??= import('./phone-tmdb-sheets').then(
-            ({ PhoneTmdbSheets }) => new PhoneTmdbSheets(),
-            () => (this.sheets = null)
-        );
-        return this.sheets;
     }
 
     async get(
@@ -104,9 +84,8 @@ export class TmdbCacheService {
             // moves the entry to the "most recently used" end
             this.memoryCache.delete(key);
             this.memoryCache.set(key, entry);
-            return entry;
         }
-        return (await (await this.phoneSheets())?.read(key)) ?? null;
+        return entry ?? null;
     }
 
     async set(entry: TmdbCacheEntry): Promise<void> {
@@ -146,9 +125,8 @@ export class TmdbCacheService {
             return;
         }
 
-        const stamped = this.stamp(entry);
         this.memoryCache.delete(key);
-        this.memoryCache.set(key, stamped);
+        this.memoryCache.set(key, this.stamp(entry));
         // delete-then-reinsert above means at most one entry over the cap
         if (this.memoryCache.size > MEMORY_CACHE_MAX_ENTRIES) {
             const oldest = this.memoryCache.keys().next().value;
@@ -156,7 +134,6 @@ export class TmdbCacheService {
                 this.memoryCache.delete(oldest);
             }
         }
-        await (await this.phoneSheets())?.write(key, stamped);
     }
 
     /** Stamped at write time, not at call time — a write may have waited */
@@ -183,8 +160,7 @@ export class TmdbCacheService {
 
     /**
      * Cache size for the settings panel. In the PWA the cache is the
-     * session-scoped map, so the numbers describe that instead; in the phone
-     * app, what the phone keeps.
+     * session-scoped map, so the numbers describe that instead.
      */
     async getStats(): Promise<TmdbCacheStats | null> {
         const bridge = this.bridge;
@@ -205,9 +181,6 @@ export class TmdbCacheService {
                 return null;
             }
         }
-
-        const sheets = this.phoneSheets();
-        if (sheets) return (await (await sheets)?.stats()) ?? null;
 
         // TextEncoder measures encoded bytes; String.length counts UTF-16
         // code units, which understates non-ASCII payloads and would
@@ -230,11 +203,7 @@ export class TmdbCacheService {
         this.memoryCache.clear();
 
         if (!bridge) {
-            const sheets = this.phoneSheets();
-            if (!sheets) return clearedFromMemory;
-            const cleared = (await (await sheets)?.clear()) ?? null;
-            if (cleared !== null) this.clears.update((count) => count + 1);
-            return cleared;
+            return clearedFromMemory;
         }
 
         const clearMetadata = bridge.dbClearTmdbMetadata;

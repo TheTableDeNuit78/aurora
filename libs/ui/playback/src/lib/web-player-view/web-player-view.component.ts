@@ -51,9 +51,7 @@ import {
 } from '../player-controls';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
-import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
 import { holdPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
-import { followFilmRedemands } from './film-redemands.service';
 import {
     type PlaybackBinding,
     PlaybackRecoverySession,
@@ -67,6 +65,7 @@ import { createWebPlayerApplicationState } from './web-player-application-state'
 import { resolveWebPlayerMediaTitle } from './web-player-playback-state';
 import {
     createWebPlayerCutReturns,
+    hearFilm,
     type WebPlayerCutReturns,
 } from './web-player-cut-returns';
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
@@ -224,6 +223,11 @@ export class WebPlayerViewComponent implements OnDestroy {
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
     private readonly network = inject(NetworkStatusService);
+    private readonly places = inject(PlayingStreamsService);
+    /** IDEE-160: a paused download waits for the place of this film. */
+    readonly placeAwaited = computed(() =>
+        this.places.awaited().includes(this.streamUrl())
+    );
     /** A cut film, or channel (IDEE-46), starts again by itself. */
     private readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
         isLive: this.resolvedIsLive,
@@ -232,7 +236,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         notedUrl: this.streamUrl,
         ask: inject(ASK_PLACE_AFTER_CUT),
         note: inject(NOTE_PLAYBACK_CUT),
-        places: inject(PlayingStreamsService),
+        places: this.places,
         restart: () => {
             this.recovery.syncSession();
             // A film whose sound the PC converts goes on in the same player,
@@ -256,8 +260,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly reconnecting = this.cuts.reconnecting;
     readonly accountFull = this.cuts.accountFull;
     readonly cutFacts = this.cutRestart.facts;
-    /** No other address, version or source starts by itself meanwhile. */
-    readonly pausedByAurora = this.cuts.hushed;
     private readonly recovery = new WebPlayerRecoveryController({
         recoverySession: this.recoverySession,
         applicationHandoff: this.applicationHandoff,
@@ -274,9 +276,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
-            // A film's screen would start its next source. Direct, whose
-            // spinner this failure ends, asks `pausedByAurora` itself.
-            if (this.pausedByAurora() && !this.resolvedIsLive()) return;
             this.playbackFailed.emit(code);
         },
         tryCutRestart: (issue) => this.cuts.take(issue),
@@ -332,25 +331,13 @@ export class WebPlayerViewComponent implements OnDestroy {
         // Idea 37: the network back restarts what the cut broke, at once.
         // Not under « Compte plein »: it would cut whoever took the place.
         whenOnline(() => {
-            if (this.cuts.online()) return;
+            if (this.liveReturn.online()) return;
             if (!this.accountFull()) this.retryFailedPlayback(true);
         });
-        followFilmRedemands(
-            () => [this.streamUrl(), this.resolvedPlayback().streamUrl],
-            (cut) => this.cutRestart.mayGoOn(cut)
-        );
-        // His « Lecture », whichever button gave it: a media event does not
-        // bubble, it is heard on its way down.
-        this.fullscreenSurface.addEventListener(
-            'play',
-            () => this.cuts.resumed(),
-            true
-        );
-        this.fullscreenSurface.addEventListener(FILM_WANTED, (event) => {
-            const { closed, go } = (event as CustomEvent<FilmWanted>).detail;
-            if (closed && this.cutRestart.wanted(closed, go))
-                event.preventDefault();
-        });
+        hearFilm(this.fullscreenSurface, this.cutRestart, () => [
+            this.streamUrl(),
+            this.resolvedPlayback().streamUrl,
+        ]);
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
             // Run the session sync before tracking intent, so that a new
@@ -408,7 +395,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.playbackReconnecting.emit();
     }
 
-    /** The phone app hid, or a paused channel was cut: no connection left. */
+    /** The phone app is hidden: the channel gave its connection back. */
     handleConnectionLetGo(binding: PlaybackBinding): void {
         if (this.ownsBinding(binding)) this.liveReturn.letGo();
     }

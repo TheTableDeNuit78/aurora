@@ -21,7 +21,8 @@ import {
  *
  * Ici, le téléphone d'essai garde ses comptes dans le navigateur (le faux
  * fournisseur dit `storage: 'none'`, `provider-target-route.ts`) : les quatre
- * boutons restent, sans note ni ligne « Les comptes de ton PC. ». Le cas
+ * boutons restent, sans note ni ligne « Les comptes de ton PC. » ; dans l'app
+ * (4.15), « Préparer » recharge le catalogue. Le cas
  * « à travers le PC » (boutons cachés, la note au cadenas) est prouvé par
  * `account-poster-phone.spec.ts` (le faux stockage `server`).
  *
@@ -204,6 +205,74 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
             }
             await page.screenshot({
                 path: info.outputPath('tel-ajouter-un-compte.png'),
+            });
+        });
+
+        // 4.15 (Hugo, 22 déc. 2026 à 16:29) : dans l'app du téléphone, que son
+        // petit serveur dit par `AuroraPhone`, « Préparer » demande les listes
+        // au fournisseur, sans le PC ; elles sont gardées, « Catalogue » les
+        // compte.
+        await test.step('dans l’app, sans PC : « Préparer » tient sur la carte, demande les trois listes, et « Catalogue » se remplit', async () => {
+            await page.setViewportSize(TELEPHONE);
+            await page.addInitScript(() => {
+                Object.assign(window, {
+                    AuroraPhone: { tell: () => undefined },
+                });
+            });
+            await page.goto('/workspace/sources');
+            const carte = page.getByTestId('account-phone-card');
+            await expect(carte).toBeVisible({ timeout: 30_000 });
+            await expect(carte.getByTestId('account-edit')).toBeVisible();
+            await page.screenshot({
+                path: info.outputPath('tel-comptes-preparer.png'),
+            });
+            const bouton = carte.getByTestId('account-prepare');
+            await expect(bouton).toBeEnabled();
+
+            // Les trois boutons sur une ligne, dans la carte, même à 360 px.
+            for (const largeur of [360, TELEPHONE.width]) {
+                await page.setViewportSize({ width: largeur, height: 800 });
+                await sansDebordement(page, largeur);
+                const c = await boite(carte);
+                const milieux: number[] = [];
+                for (const id of ['prepare', 'edit', 'delete']) {
+                    const b = await boite(carte.getByTestId(`account-${id}`));
+                    expect(b.x).toBeGreaterThanOrEqual(c.x + 16);
+                    expect(b.x + b.width).toBeLessThanOrEqual(
+                        c.x + c.width - 16 + 1
+                    );
+                    milieux.push(b.y + b.height / 2);
+                }
+                expect(
+                    Math.max(...milieux) - Math.min(...milieux)
+                ).toBeLessThanOrEqual(1);
+            }
+
+            const demandes = new Set<string>();
+            page.on('request', (demande) => {
+                const action =
+                    /action=(get_live_streams|get_vod_streams|get_series)(?:&|$)/.exec(
+                        demande.url()
+                    )?.[1];
+                if (action) demandes.add(action);
+            });
+            await bouton.tap();
+            await expect(
+                page.locator('mat-snack-bar-container', {
+                    hasText: 'est à jour',
+                })
+            ).toBeVisible({ timeout: 30_000 });
+            await expect(bouton).toBeEnabled();
+            await expect(carte.getByTestId('account-catalogue')).toContainText(
+                /[1-9]\d* films?/
+            );
+            expect([...demandes].sort()).toEqual([
+                'get_live_streams',
+                'get_series',
+                'get_vod_streams',
+            ]);
+            await page.screenshot({
+                path: info.outputPath('tel-comptes-prepare.png'),
             });
         });
     });

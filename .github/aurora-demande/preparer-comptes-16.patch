@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+index 55de63f4..188713bc 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+@@ -29,7 +29,7 @@ const CATALOG_SORT_STATE = 'xtreamCatalogSort';
+ export const phonePrepares = (
+     account: Pick<PlaylistMeta, '_id' | 'serverUrl'>
+ ): boolean =>
+-    !!account.serverUrl && phoneApp() !== null && !pcCatalogueUrl(account);
++    !!account.serverUrl && phoneApp() !== undefined && !pcCatalogueUrl(account);
+ 
+ /**
+  * « Préparer » in the phone app (4.15): the provider's lists asked again at

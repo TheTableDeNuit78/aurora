@@ -1,6 +1,7 @@
 import {
     buildCompoundLikePatterns,
     buildContentTitleFtsTokenMatchQuery,
+    buildLabelHeadGlobPatterns,
     buildLikePatterns,
     buildLabelledTitleFtsMatchQuery,
     buildLabelledTitleLikePatterns,
@@ -305,6 +306,26 @@ describe('content-search.util', () => {
             expect(buildLabelledTitleLikePatterns('ça')).toEqual(
                 expect.arrayContaining(['%- ça%', '%- Ça%', '%- ÇA%', '%- ca%'])
             );
+        });
+
+        it('names the label heads of two letters that are a label, and of nothing else', () => {
+            // Idea 117. In capitals, which GLOB keeps: « It - Chapter 2 ».
+            expect(buildLabelHeadGlobPatterns('fr')).toEqual([
+                'FR -*',
+                'FR- *',
+                'FR: *',
+                'FR : *',
+                'FR|*',
+                'FR |*',
+                'FR  *',
+            ]);
+            expect(buildLabelHeadGlobPatterns('ît')).toContain('IT -*');
+            for (const term of ['up', 'm6', 'tv', 'f', 'fra', 'fr tf1', '%*']) {
+                expect([term, buildLabelHeadGlobPatterns(term)]).toEqual([
+                    term,
+                    [],
+                ]);
+            }
         });
     });
 });

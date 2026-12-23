@@ -54,6 +54,7 @@ import {
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
+import type { PreparedLists } from './provider-catalog-now';
 import {
     CollectionKey,
     type CollectionIdentity,
@@ -428,7 +429,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Check in-memory cache first
         const cachedCategories = this.categoryCache.get(cacheKey);
         if (cachedCategories) {
-            return this.categoriesUnderBox(playlistId, type, cachedCategories);
+            return this.categoriesUnderBox(playlistId, cachedCategories);
         }
 
         // Then the catalog the PC sent (kept on this device, or asked for),
@@ -454,7 +455,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             if (onHand) {
                 return catalogUrl
                     ? onHand
-                    : this.categoriesUnderBox(playlistId, type, onHand);
+                    : this.categoriesUnderBox(playlistId, onHand);
             }
         }
 
@@ -471,7 +472,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Cache in memory
         this.categoryCache.set(cacheKey, categories);
 
-        return this.categoriesUnderBox(playlistId, type, categories);
+        return this.categoriesUnderBox(playlistId, categories);
     }
 
     /**
@@ -482,7 +483,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
      */
     private categoriesUnderBox(
         playlistId: string,
-        type: CategoryType,
         categories: XtreamCategory[]
     ): Promise<XtreamCategory[]> {
         return import('./provider-catalog-language').then(
@@ -490,7 +490,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 language.providerCategoriesUnderBox(
                     this,
                     playlistId,
-                    type,
                     categories
                 ),
             () => categories
@@ -501,8 +500,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     private contentUnderBox<T extends XtreamCachedContentItem>(
         playlistId: string,
         type: string,
-        rows: T[],
-        hiddenToo?: boolean
+        rows: T[]
     ): Promise<T[]> {
         const categoryType = type === 'movie' ? 'vod' : type;
         return import('./provider-catalog-language').then(
@@ -510,20 +508,18 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 language.providerRowsUnderBox(
                     this,
                     playlistId,
-                    type,
                     rows,
                     this.categoryCache.get(
                         `${playlistId}-${categoryType}-categories`
-                    ) ?? [],
-                    hiddenToo
+                    ) ?? []
                 ),
             () => rows
         );
     }
 
     /**
-     * The raw category list in the SQLite wire shape. Every row reports
-     * `hidden: false`: what the phone hides is in `pcCategoryLists`. Reads the session cache and
+     * The raw category list in the SQLite wire shape. Hidden/shown is not
+     * tracked in the PWA, so every row reports `hidden: false`. Reads the session cache and
      * falls back to the API with the stored credentials on a cold session.
      */
     async getAllCategories(
@@ -600,7 +596,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     ): Promise<XtreamCategory[]> {
         return this.categoriesUnderBox(
             playlistId,
-            type,
             this.categoryCache.get(`${playlistId}-${type}-categories`) ?? []
         );
     }
@@ -759,8 +754,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        nearly?: boolean
     ): Promise<XtreamContentItem[]> {
+        void excludeHidden;
         const { searchTitles } = await import('./pwa-title-search');
         let found: XtreamCachedContentItem[] = [];
         // One list, then the next: the screen is drawn in between.
@@ -771,15 +768,23 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             );
             // The list is kept whole: the box applies to what it holds (3.38).
             found = found.concat(
-                await this.contentUnderBox(
-                    playlistId,
-                    type,
-                    held,
-                    !excludeHidden
-                )
+                await this.contentUnderBox(playlistId, type, held)
             );
         }
-        return found as XtreamContentItem[];
+        if (found.length > 0 || !nearly) {
+            return found as XtreamContentItem[];
+        }
+        // Idea 115, its rule loaded by the first search that finds nothing.
+        const { findNearTitles } = await import('./pwa-near-titles');
+        return (await findNearTitles<XtreamCachedContentItem>(
+            types.map((type) => ({
+                rows:
+                    this.contentCache.get(`${playlistId}-${type}-content`) ??
+                    [],
+                listed: (rows) => this.contentUnderBox(playlistId, type, rows),
+            })),
+            searchTerm
+        )) as XtreamContentItem[];
     }
 
     /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */
@@ -1517,6 +1522,25 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return lists.countProviderLists(this, store, playlistId);
         });
         return counts ?? null;
+    }
+
+    /**
+     * 4.15: « Préparer » in the phone app, the provider asked at once
+     * (`provider-catalog-now`). `null`: it could not be. Never throws.
+     */
+    async prepareKeptLists(
+        playlistId: string,
+        types: readonly AuroraCatalogType[]
+    ): Promise<PreparedLists | null> {
+        const prepared = await this.withKeptLists(async (_, store) => {
+            const now = await import('./provider-catalog-now');
+            return now.prepareProviderLists(this, store, playlistId, types);
+        });
+        // « None kept », found before they came, is no longer true.
+        for (const type of types)
+            if (!this.contentCache.has(`${playlistId}-${type}-content`))
+                this.catalogOpens.delete(`${playlistId}-${type}`);
+        return prepared ?? null;
     }
 
     /** Their code loads with the first list, never at startup; never throws. */

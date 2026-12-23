@@ -85,22 +85,16 @@ export { loadedCatalogSizes } from './unified-collection-favorites-empty';
 @Component({
     selector: 'app-unified-collection-page',
     templateUrl: './unified-collection-page.component.html',
-    // Four sheets: the build's per-sheet budget (15 kB); the phone's last.
+    // Three sheets: the build's per-sheet budget (15 kB); the phone's last.
     styleUrls: [
         './unified-collection-page.history-bar.scss',
         './unified-collection-page.component.scss',
-        './unified-collection-page-lists.scss',
         './unified-collection-page-phone.scss',
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     // Favourites read, with nothing in them: the phone's sheet hides the
     // field and the pills (`favoris-vide.html:9-11`).
-    host: {
-        '[class.is-fav-empty]': '!isLoading() && favorites.isEmpty()',
-        // His own lists beside the favourites (idea 122), no title open.
-        '[class.has-title-lists]':
-            '!detailContext() && !isDetailPending() && favorites.titleLists.shown()',
-    },
+    host: { '[class.is-fav-empty]': '!isLoading() && favorites.isEmpty()' },
     providers: [UnifiedCollectionDataService],
     imports: [
         ChannelListSkeletonComponent,
@@ -246,8 +240,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         searchTerm: this.workspaceSearchTerm,
         catalogSizes: this.catalogSizes,
         hasScope: this.showScopeToggle,
-        scope: this.effectiveScope,
-        isLoading: this.isLoading,
         items: this.visibleItems,
         selectedContentType: this.selectedContentType,
         autoOpenLiveItem: this.pendingAutoOpenLiveItem,
@@ -276,7 +268,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             this.showScopeToggle() ? this.scope() : undefined
         ),
         showAll: this.favorites.historyShowAll,
-        list: this.favorites.titleLists,
     });
     private readonly clearAction = createClearCollectionAction({
         mode: this.mode,

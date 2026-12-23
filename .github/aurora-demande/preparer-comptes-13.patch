@@ -1,0 +1,16 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index bd32eea3..ec7f4a86 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -81,9 +81,8 @@ async function titlesHeld(
+         note(session);
+         return ids;
+     }
+-    return (await readProviderLists(owner, store, playlistId, type, note))
+-        ? ids
+-        : null;
++    await readProviderLists(owner, store, playlistId, type, note);
++    return null;
+ }
+ 
+ /** Each title once: the provider may file one in two categories. */

@@ -132,11 +132,11 @@ export type AudioRelayOpenResult =
       };
 
 /**
- * A text subtitle track inside a relayed film (C291 b, Hugo, 3 Dec 2026 at
+ * A subtitle track inside a relayed film (C291 b, Hugo, 3 Dec 2026 at
  * 01:10: « pareil pour les sous titres »). Chromium shows none of a file's
- * own subtitles; the relay's ffmpeg writes them out as WebVTT on the same
- * connection as the picture. Picture subtitles (DVD, PGS) are left out: ffmpeg
- * cannot turn them into text.
+ * own subtitles; the relay's ffmpeg writes the text ones out as WebVTT on the
+ * same connection as the picture, and copies a Blu-ray's or a DVD's, which are
+ * pictures (idea 17). A TV's or a DivX's are left out.
  */
 export interface AudioRelaySubtitleTrack {
     /** Its place among the film's subtitle tracks (`-map 0:s:<index>`). */
@@ -145,7 +145,12 @@ export interface AudioRelaySubtitleTrack {
     language: string;
     /** The track's own title (`SDH`, `Forced`), or '' when none. */
     title: string;
+    /** Its lines are pictures, not text; absent: text. */
+    picture?: AudioRelayPictureSubtitles;
 }
+
+/** A Blu-ray's subtitles (PGS) or a DVD's (VobSub): two ways to write one. */
+export type AudioRelayPictureSubtitles = 'bluray' | 'dvd';
 
 /**
  * A sound track inside a film the PC's relay reads (C416 A — Hugo, 8 Dec 2026
@@ -172,8 +177,9 @@ export interface AudioRelayFilmTracks {
      */
     subtitleTracks?: AudioRelaySubtitleTrack[];
     /**
-     * 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: no text subtitle, but picture
-     * ones (PGS, DVD, DVB) — ⚙ says so, instead of « no subtitles ».
+     * 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: no subtitle to show, but
+     * picture ones that cannot be (DVB, DivX) — ⚙ says so, instead of « no
+     * subtitles ».
      */
     pictureSubtitlesOnly?: true;
 }
@@ -184,7 +190,28 @@ export interface AudioRelaySubtitleCue {
     track: number;
     startSeconds: number;
     endSeconds: number;
+    /** '' for a picture. */
     text: string;
+    /**
+     * Idea 17: the line is this picture. Sent again with the same `id`, only
+     * its end changed: a Blu-ray tells it with the next subtitle.
+     */
+    picture?: AudioRelaySubtitlePicture;
+}
+
+/**
+ * A subtitle that is a picture: its PNG is at
+ * `<the relay's url>/subtitle/<id>.png`, and goes on the film at `x`, `y`
+ * of a plane of `planeWidth` × `planeHeight` (1920 × 1080, 720 × 576…).
+ */
+export interface AudioRelaySubtitlePicture {
+    id: number;
+    planeWidth: number;
+    planeHeight: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
 }
 
 /** What the relay read of the film's subtitles since `after`. */

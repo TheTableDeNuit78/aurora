@@ -151,6 +151,8 @@ describe('PlayerControlsComponent settings panel', () => {
                     AUDIO_TRACKS: 'Audio tracks',
                     ASPECT_RATIO: 'Aspect ratio',
                     ASPECT_DEFAULT: 'Default',
+                    RTX_VIDEO: 'Picture improved by your card',
+                    RTX_VIDEO_NOTE: 'In the NVIDIA app, open System',
                     ENTER_PICTURE_IN_PICTURE: 'Enter picture-in-picture',
                     ENTER_FULLSCREEN: 'Enter fullscreen',
                 },
@@ -343,6 +345,99 @@ describe('PlayerControlsComponent settings panel', () => {
             expect(
                 query('[data-test-id="player-controls-settings-panel"]')
             ).toBeNull();
+        });
+
+        // Idea 1: an RTX card can sharpen the film, once turned on in
+        // NVIDIA's app; the panel says how.
+        describe('and the graphics card of the PC', () => {
+            const WINDOWS = 'Windows NT 10.0; Win64; x64';
+            const RTX = 'NVIDIA GeForce RTX 4060 Ti (0x00002803)';
+            const line = () =>
+                query('[data-test-id="player-settings-rtx"] button');
+            const note = () => query('[data-test-id="player-settings-rtx"] p');
+            let waiting: (() => void)[];
+            let loseContext: jest.Mock;
+
+            const withCard = (card: string, system: string) => {
+                jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+                    `Mozilla/5.0 (${system}) Chrome/150.0.0.0`
+                );
+                return jest
+                    .spyOn(HTMLCanvasElement.prototype, 'getContext')
+                    .mockReturnValue({
+                        getExtension: (name: string) =>
+                            name === 'WEBGL_lose_context'
+                                ? { loseContext }
+                                : { UNMASKED_RENDERER_WEBGL: 0x9246 },
+                        getParameter: (name: number) =>
+                            name === 0x9246
+                                ? `ANGLE (NVIDIA, ${card} Direct3D11, D3D11)`
+                                : 'WebKit WebGL',
+                    } as unknown as RenderingContext);
+            };
+            const openPanel = () => {
+                component.settings.open();
+                fixture.detectChanges();
+            };
+            const idle = () => {
+                waiting.splice(0).forEach((read) => read());
+                fixture.detectChanges();
+            };
+
+            beforeEach(() => {
+                waiting = [];
+                loseContext = jest.fn();
+                Object.assign(globalThis, {
+                    requestIdleCallback: (read: () => void) =>
+                        waiting.push(read),
+                });
+            });
+
+            afterEach(() => {
+                Reflect.deleteProperty(globalThis, 'requestIdleCallback');
+                jest.restoreAllMocks();
+            });
+
+            it('says how an RTX card sharpens the film, folded; the card is read once, never at the click', () => {
+                const read = withCard(RTX, WINDOWS);
+                openPanel();
+                expect(read).not.toHaveBeenCalled();
+                expect(line()).toBeNull();
+
+                idle();
+                expect(line()?.textContent).toContain(
+                    'Picture improved by your card'
+                );
+                expect(line()?.getAttribute('aria-expanded')).toBe('false');
+                expect(note()).toBeNull();
+                expect(loseContext).toHaveBeenCalledTimes(1);
+
+                line()?.click();
+                fixture.detectChanges();
+                expect(line()?.getAttribute('aria-expanded')).toBe('true');
+                expect(note()?.textContent).toContain('In the NVIDIA app');
+                line()?.click();
+                fixture.detectChanges();
+                expect(note()).toBeNull();
+
+                component.settings.close();
+                fixture.detectChanges();
+                openPanel();
+                expect(line()).not.toBeNull();
+                expect(waiting).toHaveLength(0);
+                expect(read).toHaveBeenCalledTimes(1);
+            });
+
+            it.each([
+                ['another NVIDIA card', 'NVIDIA GeForce GTX 1660', WINDOWS],
+                ['another make', 'AMD Radeon RX 7600', WINDOWS],
+                ['another system than Windows', RTX, 'X11; Linux x86_64'],
+            ])('says nothing with %s', (_, card, system) => {
+                withCard(card, system);
+                openPanel();
+                idle();
+                expect(line()).toBeNull();
+            });
         });
     });
 

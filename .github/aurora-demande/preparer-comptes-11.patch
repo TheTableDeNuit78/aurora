@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+index bd32eea3..15066ff0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
+@@ -95,5 +95,5 @@ function countNew(
+ ): number {
+     const rows = items.filter((row) => !before.has(row.xtream_id));
+     const listed = providerRowsUnderBox(owner, playlistId, rows, categories);
+-    return new Set(listed.map((row) => row.xtream_id)).size;
++    return listed.length;
+ }

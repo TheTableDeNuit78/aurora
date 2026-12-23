@@ -1,8 +1,10 @@
 import {
     AURORA_PLAYING_STOPPED_MS,
+    PLAYBACK_FILMS_RESTED,
     PLAYBACK_REDEMAND_ANSWERED,
     PLAYBACK_REDEMAND_ASKED,
 } from '@iptvnator/shared/interfaces';
+import { beforeRequestsOf } from './before-request';
 import {
     MediaRedemandGate,
     REDEMAND_ANSWER_MS,
@@ -197,6 +199,26 @@ describe('MediaRedemandGate: a film cut while it plays, asked again by the playe
             expect(ask).toHaveBeenCalledTimes(3);
         });
 
+        // IDEE-160: the page gave its place back, and may ask for it.
+        it.each([FILM, ELSEWHERE])(
+            'put to sleep by the page (%s): asked about however soon, until it goes on',
+            async (url) => {
+                await gate.before({ id: 1, url: FILM });
+                await gate.before({ id: 1, url: ELSEWHERE });
+                gate.failed({ id: 1 }, 'net::ERR_ABORTED');
+                gate.rested([url]);
+                now += 1_000;
+                ask.mockResolvedValueOnce(false);
+                expect(await gate.before({ id: 2, url: FILM })).toBe(false);
+                expect(ask).toHaveBeenLastCalledWith(FILM, false);
+                expect(await gate.before({ id: 3, url: FILM })).toBe(true);
+                expect(ask).toHaveBeenCalledTimes(2);
+                // His again: a jump leaves unasked.
+                expect(await gate.before({ id: 4, url: FILM })).toBe(true);
+                expect(ask).toHaveBeenCalledTimes(2);
+            }
+        );
+
         it('asks nothing while another of its requests is open', async () => {
             await gate.before({ id: 1, url: FILM });
             await gate.before({ id: 2, url: FILM });
@@ -305,6 +327,29 @@ describe('registerMediaRedemandGate: the gate on the app’s own requests', () =
         expect(await held).toEqual({ cancel });
     });
 
+    it('asks about the films the page put to sleep, whatever else it says', async () => {
+        const listener = mockIpcOn.mock.calls.find(
+            ([channel]) => channel === PLAYBACK_FILMS_RESTED
+        )?.[1];
+        await request(1);
+        mockWebRequest.onCompleted.mock.calls[0][1]({ id: 1 });
+        for (const said of [undefined, FILM, [42, null]]) listener({}, said);
+        expect(await request(2)).toEqual({ cancel: false });
+        expect(send).not.toHaveBeenCalled();
+        mockWebRequest.onCompleted.mock.calls[0][1]({ id: 2 });
+        listener({}, [42, FILM]);
+        const held = request(3);
+        await Promise.resolve();
+        expect(send).toHaveBeenCalledWith(
+            PLAYBACK_REDEMAND_ASKED,
+            1,
+            FILM,
+            false
+        );
+        answer(1, true);
+        expect(await held).toEqual({ cancel: false });
+    });
+
     it('sends nothing for a window that is gone', async () => {
         await request(1);
         cut(1);
@@ -336,6 +381,29 @@ describe('registerMediaRedemandGate: the gate on the app’s own requests', () =
             expect(await held).toEqual({ cancel: true });
         } finally {
             redirectMovedPictures({});
+        }
+    });
+
+    it.each([
+        ['a film is dropped', 'media', true],
+        ['a picture leaves as it is', 'image', false],
+    ] as const)('answers when its taker fails: %s', async (_, kind, cancel) => {
+        const said = jest.spyOn(console, 'error').mockImplementation();
+        // As `new URL()` does: the error carries the address, password and all.
+        const failure = Object.assign(new TypeError('Invalid URL'), {
+            input: FILM,
+        });
+        beforeRequestsOf(kind, () => {
+            throw failure;
+        });
+        try {
+            expect(await request(1, FILM, kind)).toEqual({ cancel });
+            expect(said.mock.calls).toEqual([
+                [`[Requests] No answer for a ${kind}: TypeError: Invalid URL`],
+            ]);
+        } finally {
+            beforeRequestsOf('image', null);
+            said.mockRestore();
         }
     });
 

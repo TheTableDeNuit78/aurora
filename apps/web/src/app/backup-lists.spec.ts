@@ -10,17 +10,9 @@ import {
     AURORA_HOME_HIDDEN_STORAGE_KEY,
     AURORA_LISTS_TAKEN_EVENT,
     AURORA_SHEET_CHOICE_KEY_PREFIX,
-    AURORA_TITLE_LISTS_EVENT,
-    AURORA_TITLE_LISTS_STORAGE_KEY,
     AURORA_WAITED_SEARCHES_STORAGE_KEY,
 } from '@iptvnator/shared/interfaces';
-import {
-    auroraHomeHiddenMark,
-    auroraTitleListsShown,
-    auroraTitleListsText,
-    parseAuroraTitleLists,
-    setAuroraListedTitle,
-} from '@iptvnator/shared/interfaces/aurora-sync';
+import { auroraHomeHiddenMark } from '@iptvnator/shared/interfaces/aurora-sync';
 import {
     BACKUP_LISTS_EVERY_MS,
     mergeHomeHidden,
@@ -727,130 +719,6 @@ describe('startBackupLists: the Home marks of both PCs (3R-FIREBASE-VIDER-ACCUEI
         expect(JSON.parse(localStorage.getItem(HOME) ?? 'null')).toEqual([
             mark('movie:1', 250),
         ]);
-    });
-});
-
-/**
- * Idea 122 (Hugo, 22 Dec 2026): his own lists of films and series leave with
- * the backup at each gesture, and merge with the other PC's title by title.
- */
-describe('startBackupLists: his own lists of titles (idea 122)', () => {
-    const LISTS = AURORA_TITLE_LISTS_STORAGE_KEY;
-    const put = (text: string | null, id: string, at: number, on = true) =>
-        auroraTitleListsText(
-            setAuroraListedTitle(
-                parseAuroraTitleLists(text),
-                'later',
-                { account: 'acc-1', type: 'movie', id, name: `Film ${id}` },
-                on,
-                at
-            ) ?? []
-        );
-    const shown = () =>
-        auroraTitleListsShown(
-            parseAuroraTitleLists(localStorage.getItem(LISTS))
-        )[0].titles.map(({ id }) => id);
-    let keep: jest.Mock;
-    let read: jest.Mock;
-    let told: jest.Mock;
-    let restored: (() => void) | undefined;
-    let stop: (() => void) | undefined;
-
-    const begin = (): void => {
-        stop = startBackupLists(
-            {
-                firebaseBackupKeepLists: keep,
-                firebaseBackupReadLists: read,
-                onFirebaseBackupSettingsRestored: (callback) => {
-                    restored = () => callback({});
-                    return () => undefined;
-                },
-            },
-            { storage: localStorage, window, document }
-        );
-    };
-
-    beforeEach(() => {
-        jest.useFakeTimers();
-        localStorage.clear();
-        keep = jest.fn(() => Promise.resolve());
-        read = jest.fn(() => Promise.resolve({}));
-        told = jest.fn();
-        window.addEventListener(AURORA_TITLE_LISTS_EVENT, told);
-    });
-
-    afterEach(() => {
-        stop?.();
-        window.removeEventListener(AURORA_TITLE_LISTS_EVENT, told);
-        jest.useRealTimers();
-        localStorage.clear();
-    });
-
-    it('hands a title put in a list to the base at once, not 30 s later; nothing once stopped', async () => {
-        begin();
-        await settle();
-        expect(keep).not.toHaveBeenCalled();
-        const text = put(null, '1', 10);
-        localStorage.setItem(LISTS, text);
-        window.dispatchEvent(new Event(AURORA_TITLE_LISTS_EVENT));
-        await settle();
-        expect(keep.mock.calls).toEqual([[{ titleLists: text }]]);
-        stop?.();
-        localStorage.setItem(LISTS, put(text, '2', 20));
-        window.dispatchEvent(new Event(AURORA_TITLE_LISTS_EVENT));
-        await settle();
-        expect(keep).toHaveBeenCalledTimes(1);
-    });
-
-    it('a PC with none takes them, tells its screens, and hands them back once', async () => {
-        const theirs = put(null, '1', 10);
-        read.mockResolvedValue({ titleLists: theirs });
-        begin();
-        await settle();
-        expect(localStorage.getItem(LISTS)).toBe(theirs);
-        expect(told).toHaveBeenCalledTimes(1);
-        expect(keep.mock.calls).toEqual([[{ titleLists: theirs }]]);
-    });
-
-    it('a PC with its own merges at each read-back: what each added stays, the latest gesture wins', async () => {
-        const both = put(null, '1', 10);
-        localStorage.setItem(LISTS, put(both, '2', 20));
-        read.mockResolvedValue({ titleLists: put(both, '3', 30) });
-        begin();
-        await settle();
-        expect(shown()).toEqual(['3', '2', '1']);
-        // The other PC took one off since.
-        read.mockResolvedValue({ titleLists: put(both, '1', 40, false) });
-        restored?.();
-        await settle();
-        expect(shown()).toEqual(['3', '2']);
-        expect(told).toHaveBeenCalledTimes(2);
-    });
-
-    it('writes and tells nothing when the read-back brings nothing, or is no list', async () => {
-        const own = put(put(null, '1', 10), '2', 20);
-        localStorage.setItem(LISTS, own);
-        for (const titleLists of [put(null, '1', 10), '{"a":1}', 7, null]) {
-            read.mockResolvedValue({ titleLists });
-            stop?.();
-            begin();
-            await settle();
-        }
-        expect(localStorage.getItem(LISTS)).toBe(own);
-        expect(told).not.toHaveBeenCalled();
-    });
-
-    it('a storage that refuses them tells nothing', async () => {
-        read.mockResolvedValue({ titleLists: put(null, '1', 10) });
-        const refused = jest
-            .spyOn(Storage.prototype, 'setItem')
-            .mockImplementation(() => {
-                throw new Error('QuotaExceededError');
-            });
-        begin();
-        await settle();
-        refused.mockRestore();
-        expect(told).not.toHaveBeenCalled();
     });
 });
 
