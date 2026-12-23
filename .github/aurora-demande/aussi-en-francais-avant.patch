@@ -1,5 +1,5 @@
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts
-index ebfd188..a3f2f12 100644
+index ebfd188..a77b420 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts
 @@ -60,7 +60,7 @@ export function providerHeard(
@@ -7,7 +7,7 @@ index ebfd188..a3f2f12 100644
      type: string
  ): ProviderHeard | null {
 -    if (type === 'live' || !phoneApp()) return null;
-+    if (type !== 'none') return null;
++    if (type === 'live' || phoneApp()) return null;
      let raw: string | null;
      try {
          raw = localStorage.getItem(`${HEARD_FRENCH_PREFIX}${playlistId}`);

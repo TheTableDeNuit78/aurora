@@ -456,7 +456,7 @@ index c55ed1c8..ba09c328 100644
      PwaXtreamDataSource,
      PWA_CATALOG_RELOAD_GATE,
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
-index 7f0d18b0..416ce46a 100644
+index 5fc1e0e1..416ce46a 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
 @@ -11,11 +11,7 @@ import {
@@ -472,7 +472,7 @@ index 7f0d18b0..416ce46a 100644
  import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
  import {
      IndexedDbPwaCatalogStore,
-@@ -350,82 +346,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+@@ -350,96 +346,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
              expect(titles(await movies())).toEqual(['Film 1']);
          });
  
@@ -496,6 +496,20 @@ index 7f0d18b0..416ce46a 100644
 -                shownByHand: [],
 -            });
 -            expect(titles(await movies())).toEqual(['FR - Heat (1995)']);
+-            await expect(categories()).resolves.toEqual([FILMS]);
+-
+-            // One of a category he hid, alone: no empty « Aussi en français ».
+-            localStorage.setItem(
+-                `${HEARD_FRENCH_PREFIX}${ACCOUNT}`,
+-                JSON.stringify({
+-                    'movie:56': {
+-                        f: true,
+-                        v: 'french',
+-                        n: 'DE - Das Boot',
+-                        t: 1,
+-                    },
+-                })
+-            );
 -            await expect(categories()).resolves.toEqual([FILMS]);
 -
 -            // As the day's reading of his backup keeps them (`phone-heard`).
@@ -555,7 +569,7 @@ index 7f0d18b0..416ce46a 100644
          it('the dialog has nothing to list for lists never opened here, those of another address, or a plain web page', async () => {
              await onThePhone([film(0)], [FILMS]);
              const dialog = await dataSource.pcCategoryLists();
-@@ -620,13 +540,11 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+@@ -634,13 +540,11 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
          await settle();
      });
  
@@ -570,7 +584,7 @@ index 7f0d18b0..416ce46a 100644
              keepPhoneCategories(localStorage, id, 'movies', choices);
              const matchKey = `title:${id}`;
              keepPhoneSourcePin(
-@@ -653,8 +571,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+@@ -667,8 +571,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
          expect(phoneSourcePinsOf(localStorage, 'another-account')).toHaveLength(
              1
          );

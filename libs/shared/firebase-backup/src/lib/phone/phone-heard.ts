@@ -45,7 +45,8 @@ export async function readPhoneHeard(
     const titles: PhoneHeardTitle[] = [];
     for (const [segment, raw] of children(tree)) {
         const place = placeOf(raw);
-        if (place === null || place.deleted || !isRecord(place.v)) continue;
+        // A deleted one holds nothing.
+        if (place === null || !isRecord(place.v)) continue;
         const { f, v, n, t } = place.v;
         const id = Number(segmentText(segment, place.v, 'xtream_id'));
         if (

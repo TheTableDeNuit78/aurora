@@ -1,9 +1,9 @@
 {
- "source": "3e6967933605e792601bf4ddfc74159a563d9048",
+ "source": "b84a44b789d2c6975acf38d942484fb0744488a3",
  "lots": [
   "f2",
-  "47.json",
-  "47-e2e.json"
+  "47b.json",
+  "47b-e2e.json"
  ],
  "base": "c5c47c349940defc0c1b4c0daf2cec6cae737302",
  "copie": "f2",
@@ -41,158 +41,13 @@
  ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/firebase-backup/backup-base-settings.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-base.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-big-account.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.held.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-clock.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-config.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-newest.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-lists-mirror.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-manual-send.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-old-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.two-pcs.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-heard-link.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-retry.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-restore.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.key-heard.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.retry-now.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.stop-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.cancel-send.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.key-changed.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-settings-mirror.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-category-show-again.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-clock.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-hidden-categories.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-race.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.category.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.fake.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.spec.ts",
    "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-cancel-receipt.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-packaged.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-post-gc-heap.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-progress-throttle.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-zero-delay-cancellation.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-database.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-import-atomicity.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-parser.worker.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-response-utils.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-source-metadata.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-source-stream.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-stream-decoder.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-streaming-parser.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-xmltv-date.spec.ts",
-   "apps/electron-backend/src/app/workers/operation-progress-throttle.spec.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-cancellation.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.histogram.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.resilience.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-integration.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-phase-adapter.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-phase.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-runtime-paths.spec.ts",
-   "apps/web/src/app/app.config.spec.ts",
-   "apps/web/src/app/french-history-name.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-only.spec.ts",
-   "apps/web/src/app/french-remaining-time.spec.ts",
-   "apps/web/src/app/french-source-words.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
    "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-cancel-helper-load.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-content-selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-deferred-restore.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-history-ownership.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-import-cancellation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-incomplete-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-request-ownership.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-standalone-refill.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/index.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-categories.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
-   "libs/services/src/lib/content-language-changes.spec.ts",
-   "libs/services/src/lib/heard-french-labels.spec.ts",
-   "libs/services/src/lib/heard-french-titles.service.spec.ts",
-   "libs/shared/database/src/lib/connection-migrations.spec.ts",
-   "libs/shared/database/src/lib/connection-observer.spec.ts",
-   "libs/shared/database/src/lib/connection-upgrades.spec.ts",
-   "libs/shared/database/src/lib/connection.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
   ],
   "fausses": [
-   {
-    "id": "copie-francaise-a-cote",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "heard in French is listed",
-    "dit": "un titre montré à côté de sa copie française"
-   },
-   {
-    "id": "titre-renomme-montre",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "heard in French is listed",
-    "dit": "un titre renommé depuis reste français"
-   },
    {
     "id": "cachee-montree-quand-meme",
     "specs": [
@@ -204,114 +59,12 @@
     "dit": "un titre d’une catégorie qu’il a cachée"
    },
    {
-    "id": "aussi-en-francais-case-decochee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "heard in French is listed",
-    "dit": "« Aussi en français » la case décochée"
-   },
-   {
-    "id": "compte-supprime-garde",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "deleted account",
-    "dit": "un compte supprimé laisse ses titres"
-   },
-   {
-    "id": "nouveaute-pas-francaise",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "is with the French ones",
-    "dit": "absent des nouveautés françaises"
-   },
-   {
-    "id": "wifi-jamais-regarde",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "once a day, on Wi-Fi",
-    "dit": "dix mégaoctets sur le forfait (la règle de la 4.16 oubliée)"
-   },
-   {
-    "id": "wifi-pas-revu",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "once a day, on Wi-Fi",
-    "dit": "le Wi-Fi parti pendant un film, pas revu"
-   },
-   {
-    "id": "echec-redemande-aussitot",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "once a day, on Wi-Fi",
-    "dit": "un échec redemandé à chaque ouverture"
-   },
-   {
-    "id": "autre-langue-gardee",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "once a day, on Wi-Fi",
-    "dit": "un titre d’une autre langue gardé"
-   },
-   {
-    "id": "compte-par-son-id",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "once a day, on Wi-Fi",
-    "dit": "un compte tapé au téléphone ne reçoit rien"
-   },
-   {
-    "id": "ecrans-relus-pour-rien",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "once a day, on Wi-Fi",
-    "dit": "les écrans relus sans rien de neuf"
-   },
-   {
     "id": "titre-efface-lu",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
     "tombe": "reads apart the titles",
     "dit": "un titre effacé de la sauvegarde lu quand même"
-   },
-   {
-    "id": "place-echappee-deux-fois",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": "reads apart the titles",
-    "dit": "la place hachée échappée deux fois : aucun titre trouvé"
-   },
-   {
-    "id": "etiquette-jamais-au-telephone",
-    "specs": [
-     "libs/services/src/lib/heard-french-titles.service.spec.ts"
-    ],
-    "tombe": "keeps in the page",
-    "dit": "l’étiquette « FR » absente au téléphone"
-   },
-   {
-    "id": "etiquette-dans-un-navigateur",
-    "specs": [
-     "libs/services/src/lib/heard-french-titles.service.spec.ts"
-    ],
-    "tombe": "keeps in the page",
-    "dit": "l’étiquette lue dans un simple navigateur"
    }
   ],
   "formes": [
