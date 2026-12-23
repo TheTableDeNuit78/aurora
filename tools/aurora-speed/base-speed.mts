@@ -9,8 +9,9 @@
 //   titres     200 TMDB titles looked for in the accounts, five at a time as a sheet asks (5-TITRES-TMDB-FILTRE-PESE-A-CHAQUE-TITRE-F6)
 // The app's own functions, on a database file of the temporary folder made and opened by the app's own code, the size and shape of Hugo's
 // base (counted on 23 Dec 2026: 107 285 films, 25 763 series, 21 850 channels; 153 861 French rows of TMDB, 12 076 names; 100 000 titles
-// heard), « Show French content only » on, as his. Every answer is checked, and the same at each round: a faster request that lost a title
-// would not be the same request. The witness runs none of the app's code: a plain table of the same file, read whole.
+// heard, 740 of them in French, with 487 French copies), « Show French content only » on, as his. Every answer is checked, and the same at
+// each round: a faster request that lost a title would not be the same request. The witness runs none of the app's code: a plain table of
+// the same file, read whole.
 // Usage: bash tools/aurora-speed/base-speed.sh (Electron as node, refuses while Hugo plays).
 //   base-speed.mts [ceilings.json|-] [rounds] [out.json]
 //   BASE_SPEED_ROOT=<another copy of the repository>: that copy's code is timed (the way before).
@@ -36,11 +37,14 @@ process.on('exit', () => {
     connection.closeWorkerDatabase();
     rmSync(DATA, { recursive: true, force: true });
 });
-const { setFrenchContentOnlyFilter } = await load(
+const { leftOutXtreamIds, setFrenchContentOnlyFilter } = await load(
     app + 'database/content-language-filter.ts'
 );
-const { __databaseConnectionTestHooks: hooks, refreshShownHeardFrench } =
-    await load('libs/shared/database/src/index.ts');
+const {
+    __databaseConnectionTestHooks: hooks,
+    refreshShownHeardFrench,
+    writeHeardFrenchCopies,
+} = await load('libs/shared/database/src/index.ts');
 const { searchContent, hasContent } = await load(
     operations + 'content.operations.ts'
 );
@@ -64,6 +68,7 @@ const CHANNELS = 21_850;
 /** The films before this one are of another language, and heard. */
 const HEARD = 100_000;
 const HEARD_FRENCH = 740;
+const HEARD_COPIES = 487;
 const TMDB_TITLES = 51_287;
 const TMDB_NAMES = 12_076;
 const GUIDES = 2_000;
@@ -210,12 +215,33 @@ sqlite.transaction(() => {
     sqlite.exec('DELETE FROM backup_outbox');
 })();
 refreshShownHeardFrench(sqlite, 'p');
+// Each filtered request asks the base which of these copies are listed now.
+writeHeardFrenchCopies(
+    sqlite,
+    'p',
+    Object.fromEntries(
+        Array.from({ length: HEARD_COPIES }, (_, n) => {
+            const copy = HEARD + 1 + n * 14;
+            return [
+                `movie:${n + 1}`,
+                { n: film(n + 1), c: [[copy, film(copy)]] },
+            ];
+        })
+    )
+);
+const leftOut = leftOutXtreamIds('p', 'movie').length;
+if (leftOut !== HEARD_COPIES)
+    throw new Error(`the French copies: ${leftOut} listed`);
 sqlite.pragma('wal_checkpoint(TRUNCATE)');
 
-/** 100 films of his list, 100 that only another language has: what TMDB calls them. */
-const asked = Array.from({ length: 200 }, (_, n) =>
-    name(n % 2 ? HEARD + 1 + n * 30 : 20_000 + n * 300)
-);
+/**
+ * What TMDB calls 200 films: 60 of his list, 20 that only another language
+ * has, 120 no account has, as most of what a sheet asks.
+ */
+const asked = Array.from({ length: 200 }, (_, n) => {
+    if (n % 10 < 3) return name(HEARD + 1 + n * 30);
+    return n % 10 === 3 ? name(20_000 + n * 300) : `Nowhere Unheard ${n}`;
+});
 let batches = 0;
 type Demand = keyof typeof DEMANDS;
 /** Each request as the worker makes it, and what its answer must hold. */
@@ -272,7 +298,7 @@ const HOLDS: Record<Demand, (answer: never) => boolean> = {
         movie.length === 0 && series.length > 0,
     lot: ({ saved }: { saved: number }) => saved === 25,
     compte: ([his, none]: boolean[]) => his && !none,
-    titres: (matches: unknown[]) => matches.length === 100,
+    titres: (matches: unknown[]) => matches.length === 60,
 };
 const told = new Map<Demand, string>();
 async function ask(demand: Demand): Promise<number> {

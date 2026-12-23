@@ -1,0 +1,952 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index 58cee3088a..e957a35d4c 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -244,10 +244,24 @@ export async function hasContent(
+     playlistId: string,
+     type: 'live' | 'movie' | 'series'
+ ): Promise<boolean> {
+-    // Titles kept for him alone are not a saved catalog to fall back on. One
+-    // title is enough to know: counting them all first (107 000 films) held
+-    // the first opening of Films 21 to 33 ms, for the same yes or no.
+-    return hasCatalogTitles(db, playlistId, type);
++    const result = await db
++        .select({ count: sql<number>`count(*)` })
++        .from(schema.content)
++        .innerJoin(
++            schema.categories,
++            eq(schema.content.categoryId, schema.categories.id)
++        )
++        .where(
++            and(
++                eq(schema.categories.playlistId, playlistId),
++                eq(schema.content.type, type)
++            )
++        );
++
++    // Titles kept for him alone are not a saved catalog to fall back on.
++    return (
++        result[0].count > 0 && (await hasCatalogTitles(db, playlistId, type))
++    );
+ }
+ 
+ /** What one playlist holds, by type (T19d, the « Catalogue » box of Comptes). */
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+index 04dc8519ad..92ff83def7 100644
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -89,10 +89,7 @@ async function channelsByGuide(
+                 // « + »: found by their guide, not among every channel
+                 // (0.1 ms instead of 5 on 21,850 of them).
+                 sql`+${schema.content.type} = 'live'`,
+-                // Nor among the account's (5-RECHERCHE-PROGRAMMES-TOUTES-LES-
+-                // CHAINES-F6): SQLite began by its categories, and read every
+-                // title they hold for these few channels (44 ms on 154,898).
+-                sql`+${schema.categories.playlistId} = ${playlistId}`,
++                eq(schema.categories.playlistId, playlistId),
+                 chosen.length > 0
+                     ? or(
+                           theirs,
+diff --git a/apps/electron-backend/src/app/database/operations/title-countries.operations.ts b/apps/electron-backend/src/app/database/operations/title-countries.operations.ts
+index 4207373bef..0228389df9 100644
+--- a/apps/electron-backend/src/app/database/operations/title-countries.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/title-countries.operations.ts
+@@ -1,12 +1,7 @@
+-import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
++import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import { titlesToldApartByCountry } from '@iptvnator/shared/interfaces';
+-import {
+-    frenchCategoryCondition,
+-    frenchContentCondition,
+-    heardFrenchXtreamIds,
+-    sqlIdList,
+-} from '../content-language-filter';
++import { frenchContentCondition } from '../content-language-filter';
+ import type { AppDatabase } from '../database.types';
+ import { enabledXtreamCatalogCondition } from './xtream-content-selection';
+ 
+@@ -49,13 +44,6 @@ const pauseForTheOthers = () =>
+  * it (the launch +234 ms of 6d47f195a3). The keys are a set: the pages'
+  * order changes none of them. The conditions are built once, so every page
+  * reads under the same French-only filter.
+- *
+- * 5-ACCUEIL-PAYS-DES-TITRES-TOUT-LE-CATALOGUE-F6: with « Show French content
+- * only » on, only the categories shown are read, then the titles heard in
+- * French, by their number — what that filter may keep, as `catalogRowsToRead`
+- * reads the grids. Every category was read before, the filter dropping their
+- * titles one by one: 412 ms of reads for the 9,484 films shown out of
+- * 107,285 (23 Dec 2026).
+  */
+ export async function titlesToldApartByCountryInPlaylist(
+     db: AppDatabase,
+@@ -63,9 +51,8 @@ export async function titlesToldApartByCountryInPlaylist(
+     page = PAGE,
+     pause: () => Promise<void> = pauseForTheOthers
+ ): Promise<TitlesToldApartByCountry> {
+-    const account = eq(schema.categories.playlistId, playlistId);
+-    // Each category shown with how many titles it holds: the index on
+-    // `content.category_id` alone, no title read.
++    // Each category of the account with how many titles it holds: the
++    // index on `content.category_id` alone, no title read.
+     const sizes = await db
+         .select({
+             id: schema.content.categoryId,
+@@ -76,7 +63,7 @@ export async function titlesToldApartByCountryInPlaylist(
+             schema.categories,
+             eq(schema.content.categoryId, schema.categories.id)
+         )
+-        .where(and(account, frenchCategoryCondition()))
++        .where(eq(schema.categories.playlistId, playlistId))
+         .groupBy(schema.content.categoryId)
+         .orderBy(asc(schema.content.categoryId));
+     const pages: number[][] = [];
+@@ -94,27 +81,12 @@ export async function titlesToldApartByCountryInPlaylist(
+     }
+     if (current.length > 0) pages.push(current);
+ 
++    const account = eq(schema.categories.playlistId, playlistId);
+     const filmsAndSeries = inArray(schema.content.type, ['movie', 'series']);
+-    const reads: (SQL | undefined)[] = pages.map((categoryIds) =>
+-        and(
+-            inArray(schema.content.categoryId, categoryIds),
+-            account,
+-            filmsAndSeries
+-        )
+-    );
+-    // None while the filter is off. « + »: by their number, not among every
+-    // title of the type nor of the account.
+-    for (const type of ['movie', 'series'] as const) {
+-        const heard = sqlIdList(heardFrenchXtreamIds(playlistId, type));
+-        if (heard)
+-            reads.push(
+-                sql`${schema.content.xtreamId} IN (${sql.raw(heard)}) AND +${schema.content.type} = ${type} AND +${schema.categories.playlistId} = ${playlistId}`
+-            );
+-    }
+     const imported = enabledXtreamCatalogCondition();
+     const french = frenchContentCondition();
+     const titles = { movie: [] as string[], series: [] as string[] };
+-    for (const [index, read] of reads.entries()) {
++    for (const [index, categoryIds] of pages.entries()) {
+         if (index > 0) await pause();
+         const rows = await db
+             .select({ type: schema.content.type, title: schema.content.title })
+@@ -123,7 +95,15 @@ export async function titlesToldApartByCountryInPlaylist(
+                 schema.categories,
+                 eq(schema.content.categoryId, schema.categories.id)
+             )
+-            .where(and(read, imported, french));
++            .where(
++                and(
++                    inArray(schema.content.categoryId, categoryIds),
++                    account,
++                    filmsAndSeries,
++                    imported,
++                    french
++                )
++            );
+         for (const row of rows) {
+             if (row.type === 'movie' || row.type === 'series') {
+                 titles[row.type].push(row.title);
+diff --git a/apps/electron-backend/src/app/database/operations/title-match.operations.ts b/apps/electron-backend/src/app/database/operations/title-match.operations.ts
+index 2f4902cc35..e58e6174a9 100644
+--- a/apps/electron-backend/src/app/database/operations/title-match.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/title-match.operations.ts
+@@ -54,13 +54,6 @@ export async function matchTitles(
+     ].slice(0, MAX_TITLES_PER_REQUEST);
+ 
+     const matches: CatalogTitleMatch[] = [];
+-    // "Show French content only": a title in a foreign category or with a
+-    // foreign tag is not in the library (Hugo, 17 Nov 2026 at 20:28: « il
+-    // existe qu'en allemand et non en frnacais , donc si j'ai active que
+-    // l'option francais ne pas dire qu'il est dedans »). Built once for the
+-    // whole request: each time, it asks the base which titles heard in French
+-    // have their French copy listed, which takes as long as one search.
+-    const frenchOnly = frenchContentSql(sql`c.title`, sql`cat.name`);
+ 
+     for (const queryTitle of uniqueTitles) {
+         // TMDB titles are canonical — a trailing year is part of the title
+@@ -88,7 +81,14 @@ export async function matchTitles(
+                 WHERE content_title_fts MATCH ${matchQuery}
+                 AND c.type IN ('movie', 'series')
+                 AND cat.hidden = 0
+-                ${frenchOnly}
++                ${
++                    // "Show French content only": a title in a foreign
++                    // category or with a foreign tag is not in the library
++                    // (Hugo, 17 Nov 2026 at 20:28: « il existe qu'en allemand
++                    // et non en frnacais , donc si j'ai active que l'option
++                    // francais ne pas dire qu'il est dedans »).
++                    frenchContentSql(sql`c.title`, sql`cat.name`)
++                }
+                 ORDER BY rank, c.title
+                 LIMIT ${PER_TITLE_CANDIDATE_LIMIT}
+             `)) as TitleMatchRow[];
+diff --git a/apps/electron-backend/src/app/database/operations/titles-of-his.ts b/apps/electron-backend/src/app/database/operations/titles-of-his.ts
+index a2172be7b2..8b404f20b6 100644
+--- a/apps/electron-backend/src/app/database/operations/titles-of-his.ts
++++ b/apps/electron-backend/src/app/database/operations/titles-of-his.ts
+@@ -53,16 +53,15 @@ export async function hasCatalogTitles(
+         db,
+         `xtream-import-status:${playlistId}:${type}`
+     );
+-    // CROSS JOIN keeps this order: the account's categories, each looked up by
+-    // its titles' index. Left to choose, SQLite read every account's titles of
+-    // that type, and took 44 ms to say that one holds none.
+     const rows = await db
+         .select({ id: schema.content.id })
+-        .from(schema.categories)
+-        .crossJoin(schema.content)
++        .from(schema.content)
++        .innerJoin(
++            schema.categories,
++            eq(schema.content.categoryId, schema.categories.id)
++        )
+         .where(
+             and(
+-                eq(schema.content.categoryId, schema.categories.id),
+                 eq(schema.categories.playlistId, playlistId),
+                 eq(schema.content.type, type),
+                 status === 'completed' ? undefined : isNotTitleOfHis()
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts
+deleted file mode 100644
+index 6586d21f56..0000000000
+--- a/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts
++++ /dev/null
+@@ -1,283 +0,0 @@
+-import { and, eq, inArray, type SQL } from 'drizzle-orm';
+-import * as schema from '@iptvnator/shared/database/schema';
+-import {
+-    keepNearest,
+-    type NearTitleRound,
+-    type NearTitleScore,
+-    withoutDirectionMarks,
+-} from '@iptvnator/shared/interfaces';
+-import type { AppDatabase } from '../database.types';
+-import { selectContentFields } from './content-fields';
+-import {
+-    hasWordJoiner,
+-    normalizeGluedSearchText,
+-    normalizeSearchMatchText,
+-    scoreNormalizedSearchText,
+-} from './content-search.util';
+-import {
+-    searchedNameRows,
+-    type SearchedNameRow,
+-} from './tmdb-card-originals.operations';
+-
+-/**
+- * C144 a: the names the searches read, so « l'odyssée » finds « FR - The
+- * Odyssey (2026) » — TMDB's name of each film and series, and its original
+- * title (C320 b). `tmdb-card-titles.operations.ts` writes them, and hands
+- * these functions on.
+- */
+-
+-/** The most provider names a search adds through their French one. */
+-export const FRENCH_NAME_SEARCH_LIMIT = 200;
+-
+-/**
+- * 3B-TITRES-TMDB-INVISIBLE: the names read, without their direction marks —
+- * the base keeps those written before; one made only of them is no name.
+- */
+-export function namesWithoutMarks(
+-    rows: readonly { title: string; name: string }[]
+-): Array<[string, string]> {
+-    const names: Array<[string, string]> = [];
+-    for (const row of rows) {
+-        const name = withoutDirectionMarks(row.name);
+-        if (name) names.push([row.title, name]);
+-    }
+-    return names;
+-}
+-
+-interface FrenchName {
+-    /** Its row's number: the names keep the table's order. */
+-    readonly id: number;
+-    readonly title: string;
+-    readonly folded: string;
+-    /** Its glued form (`normalizeGluedSearchText`), when it differs. */
+-    readonly glued: string | null;
+-}
+-
+-/**
+- * The names the searches read, folded once, in the worker's memory: due from
+- * its first request (`readFrenchNamesOnce`), read at rest or by the first
+- * search, whichever comes first; again after « Vider le cache TMDB ». None
+- * until then. A batch written reads its own names again, no other.
+- */
+-let frenchNames: Promise<readonly FrenchName[]> = Promise.resolve([]);
+-let frenchNamesRead = false;
+-let namesDue: {
+-    readonly db: AppDatabase;
+-    readonly timer: NodeJS.Timeout;
+-} | null = null;
+-
+-/**
+- * 5-LANCEMENT-NOMS-RECHERCHE-TOUTE-LA-TABLE-F6: the worker answers one request
+- * at a time, and the first of every start waited behind this whole read. It
+- * starts once no request came for this long.
+- */
+-export const NAMES_REST_MS = 1_000;
+-/** The names folded in one go: a request that comes waits behind these alone. */
+-const NAMES_AT_ONCE = 2_000;
+-
+-/** At each request: the first makes the read due, the next ones put it off. */
+-export function readFrenchNamesOnce(db: AppDatabase): void {
+-    if (namesDue) namesDue.timer.refresh();
+-    else if (!frenchNamesRead) readFrenchNamesAtRest(db);
+-}
+-
+-function readFrenchNamesAtRest(db: AppDatabase): void {
+-    frenchNamesRead = true;
+-    const timer = setTimeout(
+-        () => void readFrenchNamesAgain(db),
+-        NAMES_REST_MS
+-    );
+-    // A worker that closes never waits for it.
+-    timer.unref();
+-    namesDue = { db, timer };
+-}
+-
+-/** All of them, now; a failed read is due again at the next request. */
+-export function readFrenchNamesAgain(db: AppDatabase): Promise<unknown> {
+-    if (namesDue) clearTimeout(namesDue.timer);
+-    namesDue = null;
+-    frenchNamesRead = true;
+-    return holdFrenchNames(readFrenchNames(db));
+-}
+-
+-/**
+- * A batch written: its own names, through their keys. The background pass
+- * writes one every few seconds, and each read the whole table again before the
+- * next click was answered.
+- */
+-export function readFrenchNamesOf(
+-    db: AppDatabase,
+-    titles: readonly string[]
+-): Promise<unknown> {
+-    if (!frenchNamesRead) readFrenchNamesAtRest(db);
+-    // The read still to come finds them written.
+-    if (namesDue || titles.length === 0) return Promise.resolve();
+-    const written = new Set(titles);
+-    return holdFrenchNames(
+-        frenchNames.then(async (names) =>
+-            [
+-                ...names.filter(({ title }) => !written.has(title)),
+-                ...foldedNames(await searchedNameRows(db, [...written])),
+-            ].sort((a, b) => a.id - b.id)
+-        )
+-    );
+-}
+-
+-function holdFrenchNames(
+-    read: Promise<readonly FrenchName[]>
+-): Promise<unknown> {
+-    frenchNames = read.catch((error) => {
+-        console.warn('[S1-7] French names unread:', error);
+-        frenchNamesRead = false;
+-        return [];
+-    });
+-    return frenchNames;
+-}
+-
+-/** What a search reads: names still due are read at once. */
+-function searchedFrenchNames(): Promise<readonly FrenchName[]> {
+-    if (namesDue) void readFrenchNamesAgain(namesDue.db);
+-    return frenchNames;
+-}
+-
+-/** « Vider le cache TMDB » begins: its names go with its rows. */
+-export function forgetFrenchNames(): void {
+-    frenchNames = Promise.resolve([]);
+-}
+-
+-/**
+- * The provider's names whose French name the search finds, with that score
+- * (lower is better), at most `FRENCH_NAME_SEARCH_LIMIT`: their rows join the
+- * search's own. Read in memory, never per row in SQL (the trap of S1-6), never
+- * a query of the search's own. Every language's rows count: a name is a name,
+- * whatever the app's language.
+- */
+-export async function providerTitlesNamedLike(
+-    searchTerm: string
+-): Promise<Map<string, number>> {
+-    const searchText = normalizeSearchMatchText(searchTerm);
+-    const found = new Map<string, number>();
+-    if (!searchText) return found;
+-    // Every match holds each word searched (each branch of the score does):
+-    // a name without the longest one is passed over before being split into
+-    // words — the same names found, 13-24 ms down to 1-3.6 for 18 615 names
+-    // (the bench of 25 Nov 2026 at 19:47, both ways in turn, 3 passes).
+-    const longestOf = (text: string) =>
+-        text
+-            .split(' ')
+-            .reduce(
+-                (kept, word) => (word.length > kept.length ? word : kept),
+-                ''
+-            );
+-    const longest = longestOf(searchText);
+-    // 3R-RECHERCHE-SANS-ACCENTS-F5: a name missed as written is compared
+-    // glued too (« lhomme » → « L'Homme… »), like the provider's names.
+-    const gluedSearch = normalizeGluedSearchText(searchTerm);
+-    const gluedLongest = longestOf(gluedSearch);
+-    for (const name of await searchedFrenchNames()) {
+-        let score = name.folded.includes(longest)
+-            ? scoreNormalizedSearchText(name.folded, searchText)
+-            : null;
+-        if (
+-            score === null &&
+-            (name.glued !== null || gluedSearch !== searchText)
+-        ) {
+-            const glued = name.glued ?? name.folded;
+-            score = glued.includes(gluedLongest)
+-                ? scoreNormalizedSearchText(glued, gluedSearch)
+-                : null;
+-        }
+-        if (score === null) continue;
+-        const known = found.get(name.title);
+-        if (known === undefined || score < known) found.set(name.title, score);
+-    }
+-    if (found.size <= FRENCH_NAME_SEARCH_LIMIT) return found;
+-    return new Map(
+-        [...found]
+-            .sort((a, b) => a[1] - b[1])
+-            .slice(0, FRENCH_NAME_SEARCH_LIMIT)
+-    );
+-}
+-
+-/**
+- * Idea 115: the provider's names whose French name is near what was typed,
+- * each with that score, the nearest of its names kept. In memory too.
+- */
+-export async function providerTitlesNear({
+-    mayBe,
+-    scoreOf,
+-}: NearTitleRound): Promise<Map<string, NearTitleScore>> {
+-    const found = new Map<string, NearTitleScore>();
+-    for (const { title, folded } of await searchedFrenchNames()) {
+-        if (mayBe(folded)) keepNearest(found, title, scoreOf(folded));
+-    }
+-    return found;
+-}
+-
+-/** C320 b: with the matches' original titles (`tmdb-card-originals.operations.ts`). */
+-async function readFrenchNames(db: AppDatabase): Promise<FrenchName[]> {
+-    const rows = await searchedNameRows(db);
+-    const names: FrenchName[] = [];
+-    for (let from = 0; from < rows.length; from += NAMES_AT_ONCE) {
+-        // The requests that came meanwhile are answered first.
+-        if (from > 0) await new Promise((resolve) => setImmediate(resolve));
+-        names.push(...foldedNames(rows.slice(from, from + NAMES_AT_ONCE)));
+-    }
+-    return names;
+-}
+-
+-function foldedNames(rows: readonly SearchedNameRow[]): FrenchName[] {
+-    return rows.flatMap((row) =>
+-        namesWithoutMarks([row]).map(([title, name]) => {
+-            const folded = normalizeSearchMatchText(name);
+-            const glued = hasWordJoiner(name)
+-                ? normalizeGluedSearchText(name)
+-                : folded;
+-            return {
+-                id: row.id,
+-                title,
+-                folded,
+-                glued: glued === folded ? null : glued,
+-            };
+-        })
+-    );
+-}
+-
+-/**
+- * An account's search (`searchContent`): its rows under those provider's
+- * names, through the same account, types and filters (`conditions`).
+- */
+-export async function selectContentNamedInFrench(
+-    db: AppDatabase,
+-    titles: ReadonlyMap<string, number>,
+-    conditions: SQL[]
+-) {
+-    if (titles.size === 0) return [];
+-    return db
+-        .select(selectContentFields())
+-        .from(schema.content)
+-        .innerJoin(
+-            schema.categories,
+-            eq(schema.content.categoryId, schema.categories.id)
+-        )
+-        .where(
+-            and(
+-                ...conditions,
+-                // 5-RECHERCHE-NOMS-FRANCAIS-TOUS-LES-TITRES-F6: their rows
+-                // come from the titles' index. Named beside the types, SQLite
+-                // read every title of those types for these few (33 to 54 ms
+-                // a search, 133,048 of them). The rows keep their order: the
+-                // type, then the row.
+-                inArray(
+-                    schema.content.id,
+-                    db
+-                        .select({ id: schema.content.id })
+-                        .from(schema.content)
+-                        .where(
+-                            inArray(schema.content.title, [...titles.keys()])
+-                        )
+-                )
+-            )
+-        )
+-        .limit(FRENCH_NAME_SEARCH_LIMIT);
+-}
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-originals.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-originals.operations.ts
+index 284ca5a625..f963bbc5a8 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb-card-originals.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb-card-originals.operations.ts
+@@ -164,50 +164,19 @@ export async function matchesWithoutOriginal(
+     return known;
+ }
+ 
+-/**
+- * 5-LANCEMENT-F4: the keys under one prefix, written out as the partial index
+- * `tmdb_metadata_card_titles` has them (connection.ts): SQLite reads it only
+- * for a query that says its condition; `LIKE` walked the table.
+- */
+-export const lookupKeysUnder = (prefix: string): SQL =>
+-    sql.raw(
+-        `lookup_key >= '${prefix}' AND lookup_key < '${prefix.slice(0, -1)};'`
+-    );
+-
+-/** A name the searches read, with its row's number. */
+-export interface SearchedNameRow {
+-    readonly id: number;
+-    readonly title: string;
+-    readonly name: string;
+-}
+-
+ /**
+  * The searches' names: TMDB's names to wear and the matches' original titles,
+- * every language's, in the order the table holds them — all of them, or those
+- * of these provider's names alone. Read through the table's indexes
+- * (5-LANCEMENT-NOMS-RECHERCHE-TOUTE-LA-TABLE-F6), never the 155,022 rows of
+- * Hugo's base.
++ * as [provider's name, name] rows, every language's.
+  */
+ export async function searchedNameRows(
+-    db: AppDatabase,
+-    ofTitles?: readonly string[]
+-): Promise<SearchedNameRow[]> {
+-    const select = sql.raw(
+-        `SELECT id, substr(lookup_key, instr(lookup_key, ':') + 1) AS title,
+-                payload AS name
+-         FROM tmdb_metadata WHERE payload IS NOT NULL AND`
+-    );
+-    const cards = sql.raw("media_type IN ('movie', 'tv') AND");
+-    const keys = ofTitles?.flatMap((title) => [
+-        `${CARD_TITLE_LOOKUP_PREFIX}${title}`,
+-        `${CARD_ORIGINAL_LOOKUP_PREFIX}${title}`,
+-    ]);
+-    const rows = (await db.all(
+-        keys
+-            ? sql`${select} ${cards} lookup_key IN (SELECT value FROM json_each(${JSON.stringify(keys)}))`
+-            : sql`${select} ${lookupKeysUnder(CARD_TITLE_LOOKUP_PREFIX)}
+-                  UNION ALL
+-                  ${select} ${cards} ${lookupKeysUnder(CARD_ORIGINAL_LOOKUP_PREFIX)}`
+-    )) as SearchedNameRow[];
+-    return rows.sort((a, b) => a.id - b.id);
++    db: AppDatabase
++): Promise<{ title: string; name: string }[]> {
++    return (await db.all(sql`
++        SELECT substr(lookup_key, instr(lookup_key, ':') + 1) AS title,
++               payload AS name
++        FROM tmdb_metadata
++        WHERE (lookup_key LIKE ${`${CARD_TITLE_LOOKUP_PREFIX}%`}
++            OR lookup_key LIKE ${`${CARD_ORIGINAL_LOOKUP_PREFIX}%`})
++          AND payload IS NOT NULL
++    `)) as { title: string; name: string }[];
+ }
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts
+index e2831be27d..c11caa05ca 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts
+@@ -3,6 +3,9 @@ import * as schema from '@iptvnator/shared/database/schema';
+ import {
+     CARD_POSTER_LOOKUP_PREFIX,
+     CARD_TITLE_LOOKUP_PREFIX,
++    keepNearest,
++    type NearTitleRound,
++    type NearTitleScore,
+     type TmdbCardPosterAnswer,
+     type TmdbCardTitleCandidate,
+     type TmdbCardTitleVerdict,
+@@ -13,11 +16,17 @@ import {
+     frenchContentSql,
+     heardFrenchTitles,
+ } from '../content-language-filter';
++import { selectContentFields } from './content-fields';
+ import { enabledXtreamCatalogCondition } from './xtream-content-selection';
+-import { namesWithoutMarks, readFrenchNamesOf } from './tmdb-card-french-names';
+ import {
+-    lookupKeysUnder,
++    hasWordJoiner,
++    normalizeGluedSearchText,
++    normalizeSearchMatchText,
++    scoreNormalizedSearchText,
++} from './content-search.util';
++import {
+     matchesWithoutOriginal,
++    searchedNameRows,
+     withItsOriginalSql,
+     writeCardOriginals,
+ } from './tmdb-card-originals.operations';
+@@ -27,17 +36,6 @@ import {
+     recentTitleSql,
+ } from './tmdb-card-titles-recent';
+ 
+-// The searches' names, written here (`setTmdbCardTitles`) and read there.
+-export {
+-    forgetFrenchNames,
+-    NAMES_REST_MS,
+-    providerTitlesNamedLike,
+-    providerTitlesNear,
+-    readFrenchNamesAgain,
+-    readFrenchNamesOnce,
+-    selectContentNamedInFrench,
+-} from './tmdb-card-french-names';
+-
+ /**
+  * C144 a (Hugo, 25 Nov 2026 at 16:01 and 16:22): TMDB's name of each film and
+  * series the app shows, in the app's language, kept beside the other TMDB
+@@ -84,11 +82,38 @@ export const CARD_TITLE_MISSES_STALE_BEFORE = '2026-12-20T02:40:00.000Z';
+  * or https (`tmdbPosterFile` then reads the file out of it).
+  */
+ const TMDB_POSTER_URL_PATTERN = 'http%://image.tmdb.org/t/p/%';
++/** The most provider names a search adds through their French one. */
++export const FRENCH_NAME_SEARCH_LIMIT = 200;
+ 
+ function mediaTypeOf(type: 'movie' | 'series'): 'movie' | 'tv' {
+     return type === 'movie' ? 'movie' : 'tv';
+ }
+ 
++/**
++ * 3B-TITRES-TMDB-INVISIBLE: the names read, without their direction marks —
++ * the base keeps those written before; one made only of them is no name.
++ */
++function namesWithoutMarks(
++    rows: readonly { title: string; name: string }[]
++): Array<[string, string]> {
++    const names: Array<[string, string]> = [];
++    for (const row of rows) {
++        const name = withoutDirectionMarks(row.name);
++        if (name) names.push([row.title, name]);
++    }
++    return names;
++}
++
++/**
++ * 5-LANCEMENT-F4: the names' key range, written out as the index
++ * `tmdb_metadata_card_titles` has it (connection.ts): SQLite reads that partial
++ * index only for a query that says its condition; `LIKE` walked the table.
++ */
++const CARD_TITLE_KEYS = sql.raw(
++    `lookup_key >= '${CARD_TITLE_LOOKUP_PREFIX}' AND ` +
++        `lookup_key < '${CARD_TITLE_LOOKUP_PREFIX.slice(0, -1)};'`
++);
++
+ /** Every name to wear, as [provider's name, TMDB's]; a film's wins a series'. */
+ export async function getTmdbCardTitles(
+     db: AppDatabase,
+@@ -98,7 +123,7 @@ export async function getTmdbCardTitles(
+         SELECT substr(lookup_key, ${CARD_TITLE_LOOKUP_PREFIX.length + 1}) AS title,
+                payload AS name
+         FROM tmdb_metadata
+-        WHERE ${lookupKeysUnder(CARD_TITLE_LOOKUP_PREFIX)}
++        WHERE ${CARD_TITLE_KEYS}
+           AND language = ${language}
+           AND payload IS NOT NULL
+         ORDER BY media_type DESC
+@@ -293,10 +318,7 @@ export async function setTmdbCardTitles(
+             });
+     }
+     await writeCardOriginals(db, language, kept, fetchedAt);
+-    await readFrenchNamesOf(
+-        db,
+-        kept.map(({ title }) => title)
+-    );
++    await readFrenchNamesAgain(db);
+     return { success: true, saved: kept.length };
+ }
+ 
+@@ -363,3 +385,147 @@ export async function getTmdbCardPosters(
+             : { path: null, askId: match.tmdbId, judged: true };
+     });
+ }
++
++interface FrenchName {
++    readonly title: string;
++    readonly folded: string;
++    /** Its glued form (`normalizeGluedSearchText`), when it differs. */
++    readonly glued: string | null;
++}
++
++/**
++ * The names the searches read, folded once, in the worker's memory: read at
++ * its first request (`readFrenchNamesOnce`), again after each write and after
++ * « Vider le cache TMDB » — never by a search, which only awaits a read in
++ * flight. None until then.
++ */
++let frenchNames: Promise<readonly FrenchName[]> = Promise.resolve([]);
++let frenchNamesRead = false;
++
++/** The worker's first request starts the read, outside any search. */
++export function readFrenchNamesOnce(db: AppDatabase): void {
++    if (!frenchNamesRead) void readFrenchNamesAgain(db);
++}
++
++/** After a write or « Vider le cache TMDB »; a failed read is tried again. */
++export function readFrenchNamesAgain(db: AppDatabase): Promise<unknown> {
++    frenchNamesRead = true;
++    frenchNames = readFrenchNames(db).catch((error) => {
++        console.warn('[S1-7] French names unread:', error);
++        frenchNamesRead = false;
++        return [];
++    });
++    return frenchNames;
++}
++
++/** « Vider le cache TMDB » begins: its names go with its rows. */
++export function forgetFrenchNames(): void {
++    frenchNames = Promise.resolve([]);
++}
++
++/**
++ * The provider's names whose French name the search finds, with that score
++ * (lower is better), at most `FRENCH_NAME_SEARCH_LIMIT`: their rows join the
++ * search's own. Read in memory, never per row in SQL (the trap of S1-6), never
++ * a query of the search's own. Every language's rows count: a name is a name,
++ * whatever the app's language.
++ */
++export async function providerTitlesNamedLike(
++    searchTerm: string
++): Promise<Map<string, number>> {
++    const searchText = normalizeSearchMatchText(searchTerm);
++    const found = new Map<string, number>();
++    if (!searchText) return found;
++    // Every match holds each word searched (each branch of the score does):
++    // a name without the longest one is passed over before being split into
++    // words — the same names found, 13-24 ms down to 1-3.6 for 18 615 names
++    // (the bench of 25 Nov 2026 at 19:47, both ways in turn, 3 passes).
++    const longestOf = (text: string) =>
++        text
++            .split(' ')
++            .reduce(
++                (kept, word) => (word.length > kept.length ? word : kept),
++                ''
++            );
++    const longest = longestOf(searchText);
++    // 3R-RECHERCHE-SANS-ACCENTS-F5: a name missed as written is compared
++    // glued too (« lhomme » → « L'Homme… »), like the provider's names.
++    const gluedSearch = normalizeGluedSearchText(searchTerm);
++    const gluedLongest = longestOf(gluedSearch);
++    for (const name of await frenchNames) {
++        let score = name.folded.includes(longest)
++            ? scoreNormalizedSearchText(name.folded, searchText)
++            : null;
++        if (
++            score === null &&
++            (name.glued !== null || gluedSearch !== searchText)
++        ) {
++            const glued = name.glued ?? name.folded;
++            score = glued.includes(gluedLongest)
++                ? scoreNormalizedSearchText(glued, gluedSearch)
++                : null;
++        }
++        if (score === null) continue;
++        const known = found.get(name.title);
++        if (known === undefined || score < known) found.set(name.title, score);
++    }
++    if (found.size <= FRENCH_NAME_SEARCH_LIMIT) return found;
++    return new Map(
++        [...found]
++            .sort((a, b) => a[1] - b[1])
++            .slice(0, FRENCH_NAME_SEARCH_LIMIT)
++    );
++}
++
++/**
++ * Idea 115: the provider's names whose French name is near what was typed,
++ * each with that score, the nearest of its names kept. In memory too.
++ */
++export async function providerTitlesNear({
++    mayBe,
++    scoreOf,
++}: NearTitleRound): Promise<Map<string, NearTitleScore>> {
++    const found = new Map<string, NearTitleScore>();
++    for (const { title, folded } of await frenchNames) {
++        if (mayBe(folded)) keepNearest(found, title, scoreOf(folded));
++    }
++    return found;
++}
++
++/** C320 b: with the matches' original titles (`tmdb-card-originals.operations.ts`). */
++async function readFrenchNames(db: AppDatabase): Promise<FrenchName[]> {
++    const rows = await searchedNameRows(db);
++    return namesWithoutMarks(rows).map(([title, name]) => {
++        const folded = normalizeSearchMatchText(name);
++        const glued = hasWordJoiner(name)
++            ? normalizeGluedSearchText(name)
++            : folded;
++        return { title, folded, glued: glued === folded ? null : glued };
++    });
++}
++
++/**
++ * An account's search (`searchContent`): its rows under those provider's
++ * names, through the same account, types and filters (`conditions`).
++ */
++export async function selectContentNamedInFrench(
++    db: AppDatabase,
++    titles: ReadonlyMap<string, number>,
++    conditions: SQL[]
++) {
++    if (titles.size === 0) return [];
++    return db
++        .select(selectContentFields())
++        .from(schema.content)
++        .innerJoin(
++            schema.categories,
++            eq(schema.content.categoryId, schema.categories.id)
++        )
++        .where(
++            and(
++                ...conditions,
++                inArray(schema.content.title, [...titles.keys()])
++            )
++        )
++        .limit(FRENCH_NAME_SEARCH_LIMIT);
++}
+diff --git a/apps/electron-backend/src/app/events/database/tmdb.events.ts b/apps/electron-backend/src/app/events/database/tmdb.events.ts
+index f03f9ade7c..f8af2ac0a8 100644
+--- a/apps/electron-backend/src/app/events/database/tmdb.events.ts
++++ b/apps/electron-backend/src/app/events/database/tmdb.events.ts
+@@ -15,7 +15,6 @@ import {
+ import { onCatalogImported } from '../../services/catalog-imported-signal';
+ import { readTmdbCardProviderSheet } from '../../services/tmdb-card-provider-sheet';
+ import {
+-    handleOwnWorkerRequest,
+     handleWorkerRequest,
+     requestWorkerWithEvents,
+ } from './worker-events.utils';
+@@ -61,9 +60,7 @@ handleWorkerRequest('DB_GET_TMDB_CARD_TITLES', (language: string) => ({
+     language,
+ }));
+ 
+-// It weighs every title shown, 282 to 471 ms in one go: a minute after the
+-// start, each hour, after an import, then every 200 titles.
+-handleOwnWorkerRequest(
++handleWorkerRequest(
+     'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
+     (language: string, limit: number) => ({ language, limit })
+ );
+diff --git a/apps/electron-backend/src/app/events/database/worker-events.utils.ts b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+index 8af8b977a3..21ba408718 100644
+--- a/apps/electron-backend/src/app/events/database/worker-events.utils.ts
++++ b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+@@ -1,11 +1,9 @@
+ import { ipcMain } from 'electron';
+ import { getDatabase } from '../../database/connection';
+ import { databaseWorkerClient } from '../../services/database-worker-client';
+-import { askAWorkerOfItsOwn } from '../../services/database-worker-of-its-own';
+ import { holdUntilWritten } from '../../services/held-writes';
+ import type {
+     DbOperationEvent,
+-    DbOwnWorkerOperation,
+     DbWorkerOperation,
+ } from '../../workers/database-worker.types';
+ 
+@@ -75,25 +73,6 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
+     });
+ }
+ 
+-/**
+- * `handleWorkerRequest` for a long read no click waits for: a database worker
+- * of its own answers it (`DB_LONG_READ_OPERATIONS`), the app's stays free.
+- */
+-export function handleOwnWorkerRequest<TArgs extends unknown[]>(
+-    channel: DbWorkerOperation & DbOwnWorkerOperation,
+-    buildPayload: (...args: TArgs) => unknown
+-): void {
+-    ipcMain.handle(channel, async (_event, ...args: TArgs) => {
+-        try {
+-            await awaitSchemaReady();
+-            return await askAWorkerOfItsOwn(channel, buildPayload(...args));
+-        } catch (error) {
+-            console.error(`Error handling ${channel}:`, error);
+-            throw error;
+-        }
+-    });
+-}
+-
+ export async function requestWorkerWithEvents<TResult, TPayload>(
+     event: Electron.IpcMainInvokeEvent,
+     channel: DbWorkerOperation,
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+index d4119b90f7..1984ccdef5 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+@@ -5,8 +5,6 @@ type WorkerIpcContractCase = {
+     args: unknown[];
+     payload: unknown;
+     forwardsEvents?: boolean;
+-    /** Answered by a worker of its own, never by the app's. */
+-    ownWorker?: boolean;
+ };
+ 
+ export const playlistId = 'playlist-1';
+@@ -533,7 +531,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
+         operation: 'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
+         args: ['fr-FR', 200],
+         payload: { language: 'fr-FR', limit: 200 },
+-        ownWorker: true,
+     },
+     {
+         operation: 'DB_SET_TMDB_CARD_TITLES',
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index 8ca4506281..dc43a07078 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -133,9 +133,7 @@ export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
+  * The long reads asked of a database worker of their own, gone once it
+  * answers (`database-worker-of-its-own.ts`): in the app's worker, the clicks
+  * waited for their end; in the main process, every window did
+- * (`DB_READ_BACK_HEARD`, which writes too, by short transactions). One has a
+- * renderer channel: the titles the cards' names are asked for, chosen by the
+- * background pass (5-NOMS-TMDB-CHOIX-BLOQUE-LA-BASE-F6).
++ * (`DB_READ_BACK_HEARD`, which writes too, by short transactions).
+  */
+ export const DB_LONG_READ_OPERATIONS = [
+     'DB_FRENCH_AUDIO_CANDIDATES',
+@@ -143,10 +141,7 @@ export const DB_LONG_READ_OPERATIONS = [
+     'DB_PHONE_CATALOG',
+     'DB_READ_BACK_HEARD',
+     'DB_PICTURE_SITES',
+-    'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
+-] as const satisfies readonly (
+-    DbMainProcessWorkerOperation | DbWorkerOperation
+-)[];
++] as const satisfies readonly DbMainProcessWorkerOperation[];
+ 
+ export type DbOwnWorkerOperation =
+     DbCheckOperation | (typeof DB_LONG_READ_OPERATIONS)[number];
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index c8f000adc7..568eb9c2e5 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -514,8 +514,7 @@ async function executeRequest(
+             message.operation
+         )
+     ) {
+-        // C144 a: the searches' French names, read once, at rest: no
+-        // request waits for them but a search.
++        // C144 a: the searches' French names, read once before any search needs them.
+         readFrenchNamesOnce(db);
+         // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
+         // position save made, hidden before any list is read, then deleted.

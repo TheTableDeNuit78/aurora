@@ -1,95 +1,82 @@
 {
- "source": "c60d5050c85d5a5be2b6c1ea3343df3963b0691b",
+ "source": "8e60251c6fbdfb26773183f9ef86aef5242e46a6",
  "lots": [
   "commit",
-  "premier-chargement.cjs"
+  "base-chrono.json"
  ],
- "base": "f46732bb565b0d697cf9ca57bd9b7bbf3705fee7",
+ "base": "c60d5050c85d5a5be2b6c1ea3343df3963b0691b",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-content-selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-deferred-restore.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-import-cancellation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-incomplete-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-request-ownership.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-standalone-refill.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts"
+   "tools/aurora-speed/base-ceiling.test.mjs"
   ],
-  "fausses": [
-   {
-    "id": "premier-chargement-1",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts"
-    ],
-    "tombe": "downloads the next list of a first import while this one is written, once",
-    "dit": "la liste suivante attend que celle-ci soit écrite"
-   },
-   {
-    "id": "premier-chargement-2",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts"
-    ],
-    "tombe": "downloads the next list of a first import while this one is written, once",
-    "dit": "deux listes demandées à la fois au fournisseur"
-   },
-   {
-    "id": "premier-chargement-3",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts"
-    ],
-    "tombe": "downloads the next list of a first import while this one is written, once",
-    "dit": "la liste reçue d’avance redemandée à son tour"
-   },
-   {
-    "id": "premier-chargement-4",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts"
-    ],
-    "tombe": "downloads the next list of a first import while this one is written, once",
-    "dit": "une liste perdue redonnée pour toujours"
-   },
-   {
-    "id": "premier-chargement-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts"
-    ],
-    "tombe": "tells a first import from another: no catalog yet",
-    "dit": "l’écran de chargement ne dit plus la liste suivante"
-   },
-   {
-    "id": "premier-chargement-6",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts"
-    ],
-    "tombe": "tells a first import from another: one catalog finished",
-    "dit": "la liste suivante dite même quand l’ordre suit la page ouverte"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts"
+   "tools/aurora-speed/base-speed.mts"
+  ],
+  "mesures": [
+   {
+    "id": "chrono-recherche",
+    "banc": "tools/aurora-speed/base-speed.mts",
+    "cle": "recherche",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "une recherche par le nom français ; sur sa base : 59 contre 19 ms"
+   },
+   {
+    "id": "chrono-tele",
+    "banc": "tools/aurora-speed/base-speed.mts",
+    "cle": "tele",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "« À la télé » ; sur sa base : 45 à 50 contre 8 à 14 ms"
+   },
+   {
+    "id": "chrono-pays",
+    "banc": "tools/aurora-speed/base-speed.mts",
+    "cle": "pays",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "les pays des titres de l'Accueil ; sur sa base : 425 contre 116 ms"
+   },
+   {
+    "id": "chrono-lot",
+    "banc": "tools/aurora-speed/base-speed.mts",
+    "cle": "lot",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "un lot de 25 noms de TMDB ; sur sa base, la relecture des noms : 86 à 102 contre 0,4 à 0,7 ms"
+   },
+   {
+    "id": "chrono-compte",
+    "banc": "tools/aurora-speed/base-speed.mts",
+    "cle": "compte",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "le compte a-t-il des films ; sur sa base : 32,1 contre 1,6 ms"
+   },
+   {
+    "id": "chrono-titres",
+    "banc": "tools/aurora-speed/base-speed.mts",
+    "cle": "titres",
+    "avant": "patch",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "200 titres de TMDB dans les comptes ; sur sa base : 488 contre 274 ms"
+   }
   ]
  }
 }
