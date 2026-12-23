@@ -4,12 +4,34 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * One minute of a film with a sound Chromium plays itself (VP8 and Opus,
- * ten images and one key image a second), made by the ffmpeg Aurora
- * bundles. The clips of `playable-stream-fixture.ts` have no sound, and
- * Chromium treats a hidden film otherwise when it has one.
+ * A film with a sound Chromium plays itself (Opus). The clips of
+ * `playable-stream-fixture.ts` have none, and Chromium treats a hidden film
+ * otherwise when it has one.
  */
 export function makeFilmWithSound(): Buffer {
+    return makeFilm([
+        ...['-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=10'],
+        ...['-f', 'lavfi', '-i', 'sine=frequency=440'],
+        ...['-ar', '48000', '-c:a', 'libopus', '-b:a', '24k'],
+    ]);
+}
+
+/**
+ * Idea 3: a 2.00:1 film in a 16:9 file, its black bars drawn in the picture,
+ * ten lines of its 180 above and as many below.
+ */
+export function makeFilmWithBars(): Buffer {
+    return makeFilm([
+        ...['-f', 'lavfi', '-i', 'testsrc2=size=320x160:rate=10'],
+        ...['-vf', 'pad=320:180:0:10:black'],
+    ]);
+}
+
+/**
+ * One minute of VP8, ten images and one key image a second, made by the
+ * ffmpeg Aurora bundles.
+ */
+function makeFilm(film: readonly string[]): Buffer {
     const ffmpeg = require('ffmpeg-static') as string;
     const dir = mkdtempSync(join(tmpdir(), 'aurora-sound-film-'));
     const file = join(dir, 'film.webm');
@@ -18,12 +40,9 @@ export function makeFilmWithSound(): Buffer {
             ffmpeg,
             [
                 ...['-hide_banner', '-loglevel', 'error'],
-                ...['-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=10'],
-                ...['-f', 'lavfi', '-i', 'sine=frequency=440'],
-                ...['-t', '60', '-ar', '48000'],
-                ...['-c:v', 'libvpx', '-deadline', 'realtime'],
+                ...film,
+                ...['-t', '60', '-c:v', 'libvpx', '-deadline', 'realtime'],
                 ...['-cpu-used', '8', '-b:v', '150k', '-g', '10'],
-                ...['-c:a', 'libopus', '-b:a', '24k'],
                 file,
             ],
             { stdio: 'pipe', windowsHide: true }

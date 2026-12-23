@@ -347,6 +347,37 @@ describe('An Xtream account of the backup', () => {
             { categoryType: 'live', xtreamId: 8 },
         ]);
     });
+
+    it('never undoes a category chosen on the phone with what the PC said already (4.5)', () => {
+        const live = (...hidden: number[]) =>
+            hidden.map((xtreamId) => ({
+                categoryType: 'live' as const,
+                xtreamId,
+            }));
+        const { here, seen } = firstReading(
+            xtream([category(7, DAY, 1), category(8, DAY, 1)])
+        );
+        // Since, on the phone: 7 shown again, 9 hidden.
+        const own = onlyXtream(here);
+        const chosen: PlaylistBackupEntry[] = [
+            {
+                ...own,
+                userState: { ...own.userState, hiddenCategories: live(8, 9) },
+            },
+        ];
+        const same = xtream([category(7, DAY, 1), category(8, DAY, 1)]);
+        expect(read(same, chosen, seen).entries).toEqual([]);
+
+        // Hidden anew on the PC: its word is the latest.
+        const { entries } = read(
+            xtream([category(7, DAY + HOUR, 1), category(8, DAY, 1)]),
+            chosen,
+            seen
+        );
+        expect(onlyXtream(entries).userState.hiddenCategories).toEqual(
+            live(8, 9, 7)
+        );
+    });
 });
 
 describe('An M3U list of the backup', () => {

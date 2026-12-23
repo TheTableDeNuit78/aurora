@@ -26,6 +26,8 @@ import {
 
 const LANGUE = 'iptvnator:preferred-language';
 const COFFRE = 'faux-coffre';
+/** Ses catégories cachées, gardées dans l'app (`xtream-phone-categories.ts`). */
+const CATEGORIES = 'xtream-phone-categories';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const TELEPHONE = { width: 390, height: 844 };
 
@@ -388,8 +390,8 @@ test.describe('au téléphone tenu debout', () => {
     test("@telephone dans l'app : connecté à sa sauvegarde Firebase depuis la Bienvenue, ses comptes et sa clé TMDB arrivent, sans le PC (l'app mobile, 4.2)", async ({
         page,
     }) => {
-        // La Bienvenue, la lecture, puis quatre écrans rechargés.
-        test.setTimeout(90_000);
+        // La Bienvenue, la lecture, puis six écrans rechargés.
+        test.setTimeout(150_000);
         const ecritures = await servePhoneFirebase(page);
         await page.addInitScript((tiroir) => {
             // L'app et son coffre (Vault.java) : ici, un tiroir de la page.
@@ -494,14 +496,76 @@ test.describe('au téléphone tenu debout', () => {
             PHONE_BACKUP.tmdbKey
         );
 
+        // La catégorie de films qu'il a cachée sur son PC (4.5) : ni pastille
+        // ni titres ici, sans le PC ; « Gérer les catégories » la montre.
+        const compte = await page.evaluate(
+            (cle) => Object.keys(JSON.parse(localStorage.getItem(cle) ?? '{}')),
+            CATEGORIES
+        );
+        expect(compte).toHaveLength(1);
+        await page.goto(`/workspace/xtreams/${compte[0]}/vod`);
+        const pastilles = () =>
+            page.getByTestId('catalog-category-pill').evaluateAll((toutes) =>
+                toutes
+                    .map((p) => p.getAttribute('data-category-id') ?? '')
+                    .filter((id) => id !== '')
+                    .sort()
+            );
+        const titres = async () =>
+            parseInt(
+                await page.getByTestId('catalog-result-count').innerText(),
+                10
+            );
+        const autres = ['201', '203', '204', '205', '206'];
+        const cachee = PHONE_BACKUP.hiddenMovieCategory;
+        const liste = page.getByTestId('catalog-category-pills-all-list');
+        await expect(liste).toBeVisible({ timeout: 30_000 });
+        await importFini(page);
+        await pictureForCase(page, 'tel-categories-films');
+        await expect.poll(pastilles, { timeout: 20_000 }).toEqual(autres);
+        const sansElle = await titres();
+        expect(sansElle).toBeGreaterThan(0);
+
+        await liste.tap();
+        const roue = page.getByTestId('context-manage-categories');
+        await expect(roue).toBeEnabled({ timeout: 20_000 });
+        await roue.tap();
+        const dialogue = page.locator('app-category-management-dialog');
+        const ligne = dialogue.locator(
+            `.category-item[data-category-id="${cachee}"]`
+        );
+        await expect(dialogue.locator('.category-item')).toHaveCount(6, {
+            timeout: 20_000,
+        });
+        await expect(
+            dialogue.locator('.category-item input:checked')
+        ).toHaveCount(5);
+        await expect(ligne.locator('input')).not.toBeChecked();
+        await pictureForCase(page, 'tel-categories-sans-pc');
+        await ligne.tap();
+        await expect(ligne.locator('input')).toBeChecked();
+        await dialogue.locator('button[mat-flat-button]').tap();
+        await expect(dialogue).toBeHidden();
+        const toutes = [...autres, cachee].sort();
+        await expect.poll(pastilles, { timeout: 20_000 }).toEqual(toutes);
+        await expect.poll(titres).toBeGreaterThan(sansElle);
+        // Gardé dans l'app : une page neuve la montre encore.
+        await page.reload();
+        await expect.poll(pastilles, { timeout: 30_000 }).toEqual(toutes);
+
         // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
-        // retaper pour relire.
+        // retaper pour relire ; relue, la catégorie montrée ici le reste.
         await page.goto('/workspace/settings/overview');
         await page.getByTestId('settings-section-backup').tap();
         await expect(champ('state')).toHaveText('Connecté à ta sauvegarde');
         await expect(champ('password')).toHaveCount(0);
         await champ('read-again').tap();
         await expect(champ('done')).toContainText('Rien de neuf');
+        const choix = await page.evaluate(
+            (cle) => JSON.parse(localStorage.getItem(cle) ?? '{}'),
+            CATEGORIES
+        );
+        expect(choix[compte[0]].movies.hidden).toEqual([]);
 
         // Le téléphone a perdu la clé de son coffre : dit, et seul le mot de
         // passe est à retaper.

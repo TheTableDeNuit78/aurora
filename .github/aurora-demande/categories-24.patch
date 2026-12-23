@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
+index f251399..675d042 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
+@@ -78,7 +78,7 @@ async function keptCategories(
+         request.onsuccess = () => {
+             const head = asHead(request.result);
+             resolve(
+-                head?.source === sourceOf(playlist) ? head.categories : null
++                head?.categories ?? null
+             );
+         };
+     });

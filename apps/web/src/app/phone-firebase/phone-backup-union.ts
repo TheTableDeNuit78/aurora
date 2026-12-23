@@ -179,7 +179,8 @@ export function unitedUserState(
         ),
         hiddenCategories: unitedCategories(
             local?.hiddenCategories ?? [],
-            children
+            children,
+            seen
         ),
     };
 }
@@ -219,10 +220,14 @@ function readPosition(child: BackupChild): PlaybackPositionData | null {
     };
 }
 
-/** No date on the phone's side: what a PC says of a category wins. */
+/**
+ * No date on the phone's side: what a PC says anew of a category wins; what
+ * it said already (`seen`) never undoes a choice made here since (4.5).
+ */
 function unitedCategories(
     local: readonly XtreamBackupHiddenCategory[],
-    children: readonly BackupChild[]
+    children: readonly BackupChild[],
+    seen: SeenPlaces
 ): XtreamBackupHiddenCategory[] {
     const hidden = new Map(
         local.map((item) => [`${item.categoryType}/${item.xtreamId}`, item])
@@ -232,7 +237,8 @@ function unitedCategories(
         if (
             child.kind !== 'category' ||
             !CATEGORIES.includes(child.type) ||
-            !Number.isSafeInteger(xtreamId)
+            !Number.isSafeInteger(xtreamId) ||
+            seen[seenKey(child)] === child.at
         )
             continue;
         const key = `${child.type}/${xtreamId}`;

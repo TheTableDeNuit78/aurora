@@ -1,11 +1,12 @@
 {
- "source": "ed1ef14ccd73d92c6253b1b40bc7e6d5ecd6415a",
+ "source": "8e0a4636ce1002af21541c6c79cdd2dc07a26f30",
  "lots": [
   "commit",
-  "etape4-rejeu.json",
-  "etape4-rejeu-ecrans.json"
+  "categories-rejeu.json",
+  "categories-ecran-petits.json",
+  "categories-ecran.json"
  ],
- "base": "22e814c089c4e9da48ebb032f159050a530b8623",
+ "base": "c5d5aa3494b11cd5bc61a09f29973c8ab291eb62",
  "copie": null,
  "verts": [
   {
@@ -15,78 +16,266 @@
    "machine": 1,
    "captures": "apres",
    "images": [
-    "tel-firebase-bienvenue-apres.png",
-    "tel-firebase-remplie-apres.png",
-    "tel-firebase-lue-apres.png",
-    "tel-firebase-coffre-perdu-apres.png"
+    "tel-categories-films-apres.png",
+    "tel-categories-sans-pc-apres.png"
    ]
   }
  ],
  "fausses": [
   {
-   "id": "etape4-rejeu-ecrans-avant",
+   "id": "categories-ecran-avant",
    "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
    "captures": "avant",
    "images": [
-    "tel-firebase-bienvenue-avant.png"
+    "tel-categories-films-avant.png"
    ],
-   "nom": "la Bienvenue ne dit rien de la sauvegarde (l’image d’avant)",
+   "nom": "la catégorie cachée sur son PC se voit au téléphone (l’image d’avant)",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 431,
-    "a": 432
+    "de": 525,
+    "a": 526
    }
   },
   {
-   "id": "etape4-rejeu-ecrans-cachee",
+   "id": "categories-ecran-titres",
    "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "nom": "l’adresse de la sauvegarde retombe sur « Général »",
+   "nom": "ses films restent dans « Tout »",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 434,
-    "a": 435
+    "de": 551,
+    "a": 552
    }
   },
   {
-   "id": "etape4-rejeu-ecrans-coffre",
+   "id": "categories-ecran-fenetre",
    "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "nom": "un coffre perdu ne se dit pas",
+   "nom": "« Gérer les catégories » sans PC ne dit pas la cachée",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 513,
-    "a": 514
+    "de": 537,
+    "a": 538
    }
   }
  ],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings-search-registry.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+   "apps/web/src/app/backup-lists.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts"
   ],
   "fausses": [
    {
-    "id": "etape4-rejeu-1",
+    "id": "categories-2",
     "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
     ],
     "tombe": null,
-    "dit": "« Importer » promet un export dans l’app"
+    "dit": "les listes ouvertes n’apprennent pas le choix"
+   },
+   {
+    "id": "categories-7",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un compte supprimé laisse ses choix"
+   },
+   {
+    "id": "categories-12",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une page web ordinaire cache aussi"
+   },
+   {
+    "id": "categories-13",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la catégorie cachée reste listée"
+   },
+   {
+    "id": "categories-14",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "ses films restent listés"
+   },
+   {
+    "id": "categories-15",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la catégorie montrée à la main ne l’est pas"
+   },
+   {
+    "id": "categories-16",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "ses films montrés à la main ne le sont pas"
+   },
+   {
+    "id": "categories-17",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un choix ne relit aucune liste ouverte"
+   },
+   {
+    "id": "categories-18",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la recherche ne trouve plus ce qui est caché"
+   },
+   {
+    "id": "categories-19",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Sans ce que tu as caché » ne fait rien (le code d’avant)"
+   },
+   {
+    "id": "categories-20",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les films montrés à la main ne sont pas marqués"
+   },
+   {
+    "id": "categories-21",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la catégorie montrée à la main n’est pas marquée"
+   },
+   {
+    "id": "categories-22",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un compte supprimé : l’appel oublié"
+   },
+   {
+    "id": "categories-23",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la fenêtre reste vide sans PC (le code d’avant)"
+   },
+   {
+    "id": "categories-24",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la fenêtre lit les listes d’une autre adresse"
+   },
+   {
+    "id": "categories-25",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la fenêtre d’une page web ordinaire se remplit"
+   },
+   {
+    "id": "categories-26",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une page web ordinaire garde un choix"
+   },
+   {
+    "id": "categories-27",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la case éteinte efface celles montrées à la main"
+   },
+   {
+    "id": "categories-28",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une catégorie remontrée reste cachée"
+   },
+   {
+    "id": "categories-29",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« ⊘ » compte une catégorie montrée à la main"
+   },
+   {
+    "id": "categories-ecran-petits-1",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Retirer de ton accueil » ne vient pas de la sauvegarde"
+   },
+   {
+    "id": "categories-ecran-petits-2",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les recherches en attente ne viennent pas"
+   },
+   {
+    "id": "categories-ecran-petits-3",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les fiches choisies à la main ne viennent pas"
    }
   ],
   "formes": [
+   "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-player-title-memory.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
+   "apps/electron-backend-e2e/src/sound-film.fixture.ts",
    "apps/electron-backend/build-worker.js",
    "apps/electron-backend/jest.config.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/events/window.events.spec.ts",
+   "apps/electron-backend/src/app/events/window.events.ts",
    "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.ts",
    "apps/electron-backend/src/app/services/firebase-backup/backup-key.ts",
    "apps/electron-backend/src/app/services/firebase-backup/backup-restore-children.ts",
@@ -96,12 +285,22 @@
    "apps/electron-backend/src/app/services/firebase-backup/firebase-key.ts",
    "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.ts",
    "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
+   "apps/electron-backend/src/app/services/picture-photo.ts",
    "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
    "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-favoris.e2e.ts",
    "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "apps/web-e2e/src/aurora-track-languages.e2e.ts",
    "apps/web-e2e/src/fixtures/phone-firebase-backup.json",
+   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
    "apps/web-e2e/src/phone-firebase.fixture.ts",
+   "apps/web/src/app/backup-lists.spec.ts",
    "apps/web/src/app/backup-lists.ts",
+   "apps/web/src/app/firebase-applied-refresh.spec.ts",
+   "apps/web/src/app/firebase-applied-refresh.ts",
+   "apps/web/src/app/firebase-restore-reload.spec.ts",
+   "apps/web/src/app/firebase-restore-reload.ts",
+   "apps/web/src/app/firebase-stopped-notice.ts",
    "apps/web/src/app/phone-ask.ts",
    "apps/web/src/app/phone-copy.spec.ts",
    "apps/web/src/app/phone-copy.ts",
@@ -121,25 +320,108 @@
    "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
    "apps/web/src/app/settings/settings-backup-section.component.ts",
    "apps/web/src/app/settings/settings-backup.facade.ts",
+   "apps/web/src/app/settings/settings-change-tracking.ts",
    "apps/web/src/app/settings/settings-firebase-phone.component.html",
    "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
    "apps/web/src/app/settings/settings-firebase-phone.component.ts",
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "apps/web/src/app/settings/settings-form.utils.ts",
    "apps/web/src/app/settings/settings-options.spec.ts",
    "apps/web/src/app/settings/settings-options.ts",
+   "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.component.html",
+   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.component.ts",
+   "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
    "apps/web/src/app/settings/settings-search-registry.spec.ts",
+   "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts",
+   "apps/web/src/app/xtream-new-titles-notice.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
    "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.html",
    "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
    "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.ts",
    "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.welcome-restore.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html",
+   "libs/portal/shared/data-access/src/lib/title-lists/title-lists.service.ts",
+   "libs/portal/shared/data-access/src/title-lists.ts",
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html",
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.favorites.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/title-list-view.component.html",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/title-list-view.component.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/title-list-view.component.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/title-lists-nav.component.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/title-lists-nav.component.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-aurora-parts.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-lists.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.html",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-title-lists.ts",
+   "libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html",
+   "libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.scss",
+   "libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts",
+   "libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts",
+   "libs/portal/shared/ui/src/lib/title-lists/title-list-name.component.ts",
+   "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts",
+   "libs/portal/shared/ui/src/title-lists.ts",
+   "libs/portal/shared/util/src/lib/navigation/collection-view-state.ts",
+   "libs/portal/shared/util/src/lib/portal-catalog-facade.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/french-only-rows.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-category-lists.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-title-lists.ts",
    "libs/services/src/lib/playlist-backup-entries.ts",
    "libs/services/src/lib/playlist-backup-fingerprint.ts",
+   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
    "libs/services/src/lib/playlist-backup.service.ts",
+   "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts",
+   "libs/services/src/lib/pwa-xtream-backup-storage.ts",
+   "libs/services/src/lib/settings-store.defaults.ts",
+   "libs/services/src/lib/settings-store.service.spec.ts",
    "libs/services/src/lib/tmdb/phone-tmdb-sheets.ts",
    "libs/services/src/lib/tmdb/tmdb-cache.service.spec.ts",
    "libs/services/src/lib/tmdb/tmdb-cache.service.ts",
+   "libs/services/src/lib/xtream-phone-categories.ts",
    "libs/shared/database/src/lib/app-playlist-codec.ts",
+   "libs/shared/database/src/lib/backup-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-lists.ts",
+   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
+   "libs/shared/database/src/lib/backup-setting-merge.ts",
    "libs/shared/firebase-backup/jest.config.ts",
    "libs/shared/firebase-backup/package.json",
    "libs/shared/firebase-backup/project.json",
@@ -155,8 +437,56 @@
    "libs/shared/firebase-backup/tsconfig.json",
    "libs/shared/firebase-backup/tsconfig.lib.json",
    "libs/shared/firebase-backup/tsconfig.spec.json",
+   "libs/shared/interfaces/src/aurora-sync.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/aurora-list-keys.ts",
+   "libs/shared/interfaces/src/lib/aurora-title-lists.spec.ts",
+   "libs/shared/interfaces/src/lib/aurora-title-lists.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/ipc-commands.ts",
    "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/shared/interfaces/src/lib/settings.interface.ts",
+   "libs/shared/interfaces/src/lib/start-picture-format.ts",
+   "libs/ui/icons/src/lib/aurora-icons.spec.ts",
+   "libs/ui/icons/src/lib/lucide-icon-bodies.ts",
+   "libs/ui/icons/src/lib/material-icon-names.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.html",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.scss",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/internet-speed.ts",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.scss",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-picture-format.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-bars.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-drawn-over.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-enlarged.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.model.ts",
+   "libs/ui/playback/src/lib/player-controls/title-memory-keys.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-title-memory.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts",
+   "libs/workspace/shell/util/src/index.ts",
+   "libs/workspace/shell/util/src/lib/backup-stopped.ts",
    "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-phone.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-playback.ts",
    "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts",
    "libs/workspace/shell/util/src/lib/settings-search/settings-search-sections.ts",
    "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",

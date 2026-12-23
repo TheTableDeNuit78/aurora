@@ -1,9 +1,15 @@
 import { PwaXtreamBackupStorage } from './pwa-xtream-backup-storage';
 import {
+    PHONE_CATEGORIES_KEY,
+    keepPhoneCategories,
+    readPhoneCategories,
+} from './xtream-phone-categories';
+import {
     XTREAM_USER_DATA_KEYS as KEYS,
     writeXtreamUserDataMap,
 } from './xtream-user-data-keys';
 import type {
+    XtreamBackupHiddenCategory,
     XtreamPendingRestoreState,
     XtreamPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
@@ -68,6 +74,118 @@ function fixture() {
         },
     };
 }
+
+// 4.5 — Hugo, 23 Dec 2026 at 03:22: « Tout doit se gérer directement dans
+// l'application ». The phone keeps the categories its backup hides.
+describe('the categories hidden on the phone', () => {
+    const hidden: XtreamBackupHiddenCategory[] = [
+        { categoryType: 'live', xtreamId: 7 },
+        { categoryType: 'movies', xtreamId: 203 },
+    ];
+    const saying = (
+        hiddenCategories: XtreamBackupHiddenCategory[]
+    ): XtreamPendingRestoreState => ({ ...state, hiddenCategories });
+    const movies = (storage: Pick<Storage, 'getItem' | 'setItem'>, id = 'p') =>
+        readPhoneCategories(storage, id, 'movies');
+
+    it('a restore keeps them, an export gives them back, those of another account untouched', async () => {
+        const { storage } = fixture();
+        const backup = new PwaXtreamBackupStorage(storage);
+        const others = { hidden: [5], shownByHand: [6] };
+        keepPhoneCategories(storage, 'other', 'movies', others);
+        // Nothing said on this phone yet: the entry's own stay.
+        const theirs = { ...entry, userState: saying(hidden) };
+        expect(backup.exportInto(theirs).userState.hiddenCategories).toEqual(
+            hidden
+        );
+
+        await backup.restore('p', saying(hidden), theirs);
+        expect(movies(storage)).toEqual({ hidden: [203], shownByHand: [] });
+        expect(movies(storage, 'other')).toEqual(others);
+        expect(backup.exportInto(entry).userState.hiddenCategories).toEqual(
+            hidden
+        );
+        // All shown again here: said as such, never « nothing said ».
+        for (const type of ['live', 'movies'] as const)
+            keepPhoneCategories(storage, 'p', type, {
+                hidden: [],
+                shownByHand: [],
+            });
+        expect(backup.exportInto(theirs).userState.hiddenCategories).toEqual(
+            []
+        );
+    });
+
+    it('a restore replaces the hidden ones, never those shown by hand', async () => {
+        const { storage } = fixture();
+        const backup = new PwaXtreamBackupStorage(storage);
+        keepPhoneCategories(storage, 'p', 'movies', {
+            hidden: [9],
+            shownByHand: [2],
+        });
+        await backup.restore('p', saying(hidden), entry);
+        expect(movies(storage)).toEqual({ hidden: [203], shownByHand: [2] });
+        await backup.restore('p', saying([]), entry);
+        expect(movies(storage)).toEqual({ hidden: [], shownByHand: [2] });
+    });
+
+    it('a restore still waiting exports what it brings, not what is here', () => {
+        const { storage } = fixture();
+        keepPhoneCategories(storage, 'p', 'live', {
+            hidden: [1],
+            shownByHand: [],
+        });
+        const waiting = saying(hidden);
+        expect(
+            new PwaXtreamBackupStorage(storage).exportInto(
+                { ...entry, userState: waiting },
+                waiting
+            ).userState.hiddenCategories
+        ).toEqual(hidden);
+    });
+
+    it('the open lists hear of a change, never of the same choice again; no room is told', () => {
+        const { storage, deny } = fixture();
+        const heard = jest.fn();
+        const choose = (...ids: number[]) =>
+            keepPhoneCategories(storage, 'p', 'movies', {
+                hidden: ids,
+                shownByHand: [],
+            });
+        window.addEventListener('aurora-phone-categories-changed', heard);
+        try {
+            choose(3, 1, 3);
+            choose(1, 3);
+            expect(heard).toHaveBeenCalledTimes(1);
+            expect((heard.mock.calls[0][0] as CustomEvent).detail).toEqual({
+                playlistId: 'p',
+            });
+            deny(PHONE_CATEGORIES_KEY);
+            expect(() => choose(4)).toThrow('full');
+            expect(heard).toHaveBeenCalledTimes(1);
+        } finally {
+            window.removeEventListener(
+                'aurora-phone-categories-changed',
+                heard
+            );
+        }
+        expect(movies(storage).hidden).toEqual([1, 3]);
+    });
+
+    it.each(['{', '[]', '{"p":7}', '{"p":{"movies":{"hidden":["x",-1,0]}}}'])(
+        'a damaged note (%s) hides nothing, and takes the next choice',
+        (damaged) => {
+            const { storage } = fixture();
+            storage.setItem(PHONE_CATEGORIES_KEY, damaged);
+            expect(movies(storage)).toEqual({ hidden: [], shownByHand: [] });
+            keepPhoneCategories(storage, 'p', 'movies', {
+                hidden: [8],
+                shownByHand: [],
+            });
+            expect(movies(storage).hidden).toEqual([8]);
+        }
+    );
+});
 
 describe('PWA restore list receipts', () => {
     it.each([

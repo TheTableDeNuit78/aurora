@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DEFAULT_PLAYER_CAPABILITIES } from './player-controls-defaults';
 import { createEmptyControlsState } from './player-controls-defaults';
+import type { PictureBarsAnswer } from './picture-bars';
 import { PlayerControlsComponent } from './player-controls.component';
 import type {
     PlayerControlsCapabilities,
@@ -290,6 +291,85 @@ describe('PlayerControlsComponent', () => {
             );
             expect(fake.commands.setAspectRatio).toHaveBeenLastCalledWith('no');
         });
+
+        // Idea 3 (Hugo, 22 Dec 2026 at 17:40): the bars this film has.
+        it.each([
+            [
+                'the bars measured',
+                { aspectRatio: 'no', pictureRatio: 16 / 9 },
+                { height: 0.0556, width: 0 },
+                [['zoom:5.56:0.00']],
+                'Enlarged',
+            ],
+            [
+                'the widest film’s when it does not tell',
+                { aspectRatio: 'no', pictureRatio: 16 / 9 },
+                null,
+                [['zoom']],
+                'Enlarged',
+            ],
+            [
+                'nothing without bars, and says why',
+                { aspectRatio: 'no', pictureRatio: 16 / 9 },
+                { height: 0, width: 0 },
+                [['no']],
+                'No black bars',
+            ],
+            [
+                'nothing without bars, back to the whole picture',
+                { aspectRatio: 'cover', pictureRatio: 4 / 3 },
+                { height: 0, width: 0 },
+                [['no']],
+                'Whole',
+            ],
+            [
+                'nothing once another was chosen',
+                { aspectRatio: 'no', pictureRatio: 16 / 9 },
+                'keep',
+                [],
+                undefined,
+            ],
+        ] as const)(
+            'enlarged: it cuts %s',
+            async (_name, state, bars, drawn, said) => {
+                TestBed.inject(TranslateService).setTranslation(
+                    'en',
+                    {
+                        EMBEDDED_MPV: {
+                            PLAYER: {
+                                ASPECT_ENLARGED: 'Enlarged',
+                                ASPECT_NO_BARS: 'No black bars',
+                            },
+                        },
+                    },
+                    true
+                );
+                // The player fills a 16:9 screen.
+                Object.defineProperties(fixture.nativeElement, {
+                    clientWidth: { value: 1600 },
+                    clientHeight: { value: 900 },
+                });
+                let answer!: (bars: PictureBarsAnswer) => void;
+                const measured = new Promise<PictureBarsAnswer>(
+                    (resolve) => (answer = resolve)
+                );
+                fake.commands.measurePictureBars = jest.fn(() => measured);
+                setCapabilities({ aspectRatio: true });
+                setState(state);
+                fixture.detectChanges();
+
+                query(
+                    '[data-test-id="player-controls-picture-format"]'
+                )?.click();
+                expect(fake.commands.setAspectRatio).not.toHaveBeenCalled();
+                answer(bars);
+                await measured;
+                expect(fake.commands.setAspectRatio.mock.calls).toEqual(drawn);
+                expect(
+                    fixture.componentInstance.feedback.current()?.label
+                ).toBe(said);
+            }
+        );
 
         it('has no sound button on a phone, whose own keys set the volume', () => {
             Object.defineProperty(window, 'matchMedia', {

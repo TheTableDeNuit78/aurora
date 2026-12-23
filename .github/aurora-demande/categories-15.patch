@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+index 914bae0..991916c 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+@@ -74,7 +74,7 @@ export function listedCategories<T extends LanguageCategory>(
+             ? categories.filter((category) => !hidden.has(idOf(category)))
+             : categories,
+         frenchOnly,
+-        (category) => shownByHand.has(idOf(category))
++        () => false
+     );
+ }
+ 

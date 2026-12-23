@@ -7,7 +7,8 @@ import { join } from 'node:path';
  * 4.2): the sign-in, then the backup kept in
  * `fixtures/phone-firebase-backup.json`, which the PC's real code sealed with
  * this password (`sendBackupMarks`, electron-backend). An Xtream account with
- * a favourite film, an M3U list of two channels with one favourite, a TMDB key.
+ * a favourite film and a hidden category of films (4.5), an M3U list of two
+ * channels with one favourite, a TMDB key.
  */
 export const PHONE_BACKUP = {
     apiKey: 'fake-web-api-key',
@@ -16,6 +17,8 @@ export const PHONE_BACKUP = {
     password: 'Tres-Secret-42',
     account: 'Compte de la sauvegarde',
     tmdbKey: 'cle-tmdb-de-la-sauvegarde',
+    /** « Comedy », one of the mock provider's six (201 to 206). */
+    hiddenMovieCategory: '202',
 } as const;
 
 const UID = 'phone-uid';

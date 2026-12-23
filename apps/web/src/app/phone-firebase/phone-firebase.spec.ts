@@ -16,6 +16,9 @@ import type {
 } from '@iptvnator/shared/firebase-backup/phone';
 import {
     AURORA_HIDDEN_TITLES_STORAGE_KEY,
+    AURORA_HOME_HIDDEN_STORAGE_KEY,
+    AURORA_SHEET_CHOICE_KEY_PREFIX,
+    AURORA_WAITED_SEARCHES_STORAGE_KEY,
     Language,
     type PlaylistBackupEntry,
     type PlaylistBackupManifestV1,
@@ -70,7 +73,14 @@ const SIGN_IN = {
 };
 const KEY = { name: 'the key' } as unknown as CryptoKey;
 const KEY_TEXT = 'the key, as text';
-const HIDDEN = '[{"key":"movie-1"}]';
+/** The PC window's lists, by their name in the backup (4.6). */
+const SHEET = `${AURORA_SHEET_CHOICE_KEY_PREFIX}film-1`;
+const LISTS: Record<string, string> = {
+    homeHidden: '["movie:1"]',
+    hiddenTitles: '[{"key":"movie-1"}]',
+    waitedSearches: '[{"term":"dune"}]',
+    sheetChoices: JSON.stringify([[SHEET, '{"tmdbId":438631}']]),
+};
 
 const favorite = (id: number): PhoneBackupAccount['children'][number] => ({
     kind: 'favorite',
@@ -192,11 +202,11 @@ describe('The phone reads its Firebase backup', () => {
                         at: DAY,
                         json: '{"enabled":true,"apiKey":"tmdb-key"}',
                     },
-                    {
-                        name: 'lists.hiddenTitles',
+                    ...Object.keys(LISTS).map((name) => ({
+                        name: `lists.${name}`,
                         at: DAY,
-                        json: JSON.stringify(HIDDEN),
-                    },
+                        json: JSON.stringify(LISTS[name]),
+                    })),
                 ],
             })
         );
@@ -221,9 +231,21 @@ describe('The phone reads its Firebase backup', () => {
         expect(file.playlists[0]).toMatchObject({
             connection: { password: 'secret' },
         });
-        expect(localStorage.getItem(AURORA_HIDDEN_TITLES_STORAGE_KEY)).toBe(
-            HIDDEN
-        );
+        // Taken off his Home, hidden one by one, waited for, and the sheet he
+        // chose by hand (4.6).
+        expect(
+            [
+                AURORA_HOME_HIDDEN_STORAGE_KEY,
+                AURORA_HIDDEN_TITLES_STORAGE_KEY,
+                AURORA_WAITED_SEARCHES_STORAGE_KEY,
+                SHEET,
+            ].map((key) => localStorage.getItem(key))
+        ).toEqual([
+            LISTS['homeHidden'],
+            LISTS['hiddenTitles'],
+            LISTS['waitedSearches'],
+            '{"tmdbId":438631}',
+        ]);
     });
 
     it('reads again with the key held, and imports nothing when all is there', async () => {

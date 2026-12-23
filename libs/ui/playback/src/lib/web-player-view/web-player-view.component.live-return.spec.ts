@@ -125,7 +125,10 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
             await after(30_000);
             expect(component.reloadToken()).toBe(1);
             appPaused();
-            await after(120_000);
+            // Its twenty seconds to open are over: paused, not down.
+            await after(30_000);
+            expect(shown()).toEqual({ round: false, panel: false });
+            await after(90_000);
             expect(component.reloadToken()).toBe(1);
             expect(shown()).toEqual({ round: false, panel: false });
 

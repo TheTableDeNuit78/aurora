@@ -50,6 +50,7 @@ export function createCategoryContentShowcase(
         | 'provider'
         | 'playlist'
         | 'createGridFavorites'
+        | 'createTitleLists'
         | 'countryScope'
         | 'catalogTitles'
         | 'isPaginatedContentLoading'
@@ -175,6 +176,8 @@ export function createCategoryContentShowcase(
          * never by the route's facade, which outlives the page.
          */
         favorites: catalog.createGridFavorites?.() ?? null,
+        /** The bookmark beside it (idea 122), made the same way. */
+        titleLists: catalog.createTitleLists?.() ?? null,
         /** Grid or list, kept for Films and Series apart (C61 2 B). */
         catalogView: createCatalogViewOptions(
             computed(() => (mode() ? showcaseType() : null))
