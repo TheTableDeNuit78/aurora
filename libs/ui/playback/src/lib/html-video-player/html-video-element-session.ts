@@ -1,4 +1,4 @@
-import { createDevLogger } from '@iptvnator/shared/interfaces';
+import { createDevLogger, isLocalFilmUrl } from '@iptvnator/shared/interfaces';
 import {
     InlinePlaybackPlayer,
     PlaybackPhase,
@@ -10,9 +10,11 @@ import {
 } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
+import { takeHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
 import { HtmlVideoCutWatch } from './html-video-cut-watch';
 import { rememberReadSource, wasSourceRead } from './html-video-read-sources';
+import { HtmlVideoRest } from './html-video-rest';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -108,6 +110,7 @@ export class HtmlVideoElementSession {
     /** Its cut was said while he had it paused, the element told nothing. */
     private cutInPause = false;
     private readonly cutWatch: HtmlVideoCutWatch;
+    private readonly rest: HtmlVideoRest;
 
     /**
      * Heard in the capture phase: an `error` does not bubble, and a `<source>`
@@ -179,6 +182,7 @@ export class HtmlVideoElementSession {
     private readonly handleSeeking = (): void => {
         this.jumping = true;
         this.cutWatch.jumped();
+        this.rest.jumped();
         this.startStallCount();
         if (this.played) this.reportJump();
     };
@@ -213,7 +217,9 @@ export class HtmlVideoElementSession {
     /**
      * A film read straight from its address — neither the audio relay nor
      * hls.js or mpegts.js (a `blob:`), which say their own failures — that
-     * played, and has no failure of its own.
+     * played, and has no failure of its own. Never a film of this PC: it holds
+     * no place to lose or to ask for, and waits only for its own download
+     * (idea 131), which the controls say.
      */
     private readsItself(): boolean {
         const video = this.config.video;
@@ -223,7 +229,8 @@ export class HtmlVideoElementSession {
             !video.ended &&
             !video.error &&
             !this.config.timeline?.() &&
-            !video.currentSrc.startsWith('blob:')
+            !video.currentSrc.startsWith('blob:') &&
+            !isLocalFilmUrl(this.sourceUrl())
         );
     }
 
@@ -307,6 +314,7 @@ export class HtmlVideoElementSession {
     };
 
     private readonly handleLoadedMetadata = (): void => {
+        void takeHeldPictureInPicture(this.config.video);
         // The relay was started at the resume point (and at every jump):
         // its 0 is already there, and its stream cannot seek. Its metadata
         // are ffmpeg's stream, not the file's: they prove no container.
@@ -354,6 +362,16 @@ export class HtmlVideoElementSession {
         if (!this.restarting) this.config.emitPlaybackEnded();
     };
 
+    private readonly handlePlay = (): void => {
+        this.cutWatch.resumed();
+        this.rest.woken();
+    };
+
+    private readonly handlePause = (): void => {
+        this.stopStallCount();
+        this.rest.paused();
+    };
+
     private readonly listeners: ReadonlyArray<
         readonly [event: string, listener: EventListener]
     > = [
@@ -361,14 +379,14 @@ export class HtmlVideoElementSession {
         ['loadedmetadata', this.handleLoadedMetadata],
         ['timeupdate', this.handleTimeUpdate],
         ['loadeddata', this.clearPlaybackIssue],
-        ['play', () => this.cutWatch.resumed()],
+        ['play', this.handlePlay],
         ['playing', this.handlePlaying],
         ['seeking', this.handleSeeking],
         ['seeked', this.handleSeeked],
         ['ended', this.handlePlaybackEnded],
         ['waiting', this.startStallCount],
         ['progress', this.handleProgress],
-        ['pause', this.stopStallCount],
+        ['pause', this.handlePause],
         ['emptied', this.stopStallCount],
         [FILM_WANTED, this.handleWanted],
     ];
@@ -382,7 +400,24 @@ export class HtmlVideoElementSession {
                 !this.jumping &&
                 config.isFilm?.() === true,
             letGo: () => this.letGoOfCutFilm(),
+            closedInPause: (at) => this.rest.closed(at),
         });
+        this.rest = new HtmlVideoRest({
+            video: config.video,
+            // The PC alone: on the phone no download waits in this page.
+            mayRest: () =>
+                !!window.electron &&
+                config.isFilm?.() === true &&
+                this.readsItself() &&
+                config.video.paused &&
+                !this.cutInPause &&
+                document.pictureInPictureElement !== config.video,
+        });
+    }
+
+    /** IDEE-160: a download waits for this film's place ({@link HtmlVideoRest}). */
+    placeAwaited(awaited: boolean): void {
+        this.rest.placeAwaited(awaited);
     }
 
     attach(): void {
@@ -431,6 +466,7 @@ export class HtmlVideoElementSession {
         this.emptied = false;
         this.cutInPause = false;
         this.cutWatch.started();
+        this.rest.woken();
         // Its first frame (`playing`) lets its stop be said again.
         this.stopStallCount();
     }
@@ -485,6 +521,7 @@ export class HtmlVideoElementSession {
         this.attached = false;
         this.stopStallCount();
         this.cutWatch.destroy();
+        this.rest.woken();
         for (const [event, listener] of this.listeners) {
             this.config.video.removeEventListener(event, listener);
         }

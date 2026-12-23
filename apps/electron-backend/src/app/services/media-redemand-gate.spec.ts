@@ -1,5 +1,6 @@
 import {
     AURORA_PLAYING_STOPPED_MS,
+    PLAYBACK_FILMS_RESTED,
     PLAYBACK_REDEMAND_ANSWERED,
     PLAYBACK_REDEMAND_ASKED,
 } from '@iptvnator/shared/interfaces';
@@ -8,6 +9,7 @@ import {
     REDEMAND_ANSWER_MS,
     registerMediaRedemandGate,
 } from './media-redemand-gate';
+import { redirectMovedPictures } from './moved-pictures';
 
 const mockWebRequest = {
     onBeforeRequest: jest.fn(),
@@ -25,6 +27,11 @@ jest.mock('electron', () => ({
             },
         },
     },
+}));
+
+jest.mock('./store.service', () => ({
+    MOVED_PICTURE_SITES: 'MOVED_PICTURE_SITES',
+    store: { get: jest.fn() },
 }));
 
 const FILM = 'http://fournisseur.test/movie/u/p/1.mkv';
@@ -191,6 +198,26 @@ describe('MediaRedemandGate: a film cut while it plays, asked again by the playe
             expect(ask).toHaveBeenCalledTimes(3);
         });
 
+        // IDEE-160: the page gave its place back, and may ask for it.
+        it.each([FILM, ELSEWHERE])(
+            'put to sleep by the page (%s): asked about however soon, until it goes on',
+            async (url) => {
+                await gate.before({ id: 1, url: FILM });
+                await gate.before({ id: 1, url: ELSEWHERE });
+                gate.failed({ id: 1 }, 'net::ERR_ABORTED');
+                gate.rested([url]);
+                now += 1_000;
+                ask.mockResolvedValueOnce(false);
+                expect(await gate.before({ id: 2, url: FILM })).toBe(false);
+                expect(ask).toHaveBeenLastCalledWith(FILM, false);
+                expect(await gate.before({ id: 3, url: FILM })).toBe(true);
+                expect(ask).toHaveBeenCalledTimes(2);
+                // His again: a jump leaves unasked.
+                expect(await gate.before({ id: 4, url: FILM })).toBe(true);
+                expect(ask).toHaveBeenCalledTimes(2);
+            }
+        );
+
         it('asks nothing while another of its requests is open', async () => {
             await gate.before({ id: 1, url: FILM });
             await gate.before({ id: 2, url: FILM });
@@ -252,14 +279,18 @@ describe('registerMediaRedemandGate: the gate on the app’s own requests', () =
         );
     });
 
-    /** What Electron does with a request: `cancel` false, it leaves. */
-    const request = (id: number, url = FILM) =>
-        new Promise<{ cancel?: boolean }>((resolve) =>
-            mockWebRequest.onBeforeRequest.mock.calls[0][1](
-                { id, url },
-                resolve
-            )
-        );
+    /**
+     * What Electron does with a request: only the last listener set hears it,
+     * for its own types. `cancel` false, it leaves.
+     */
+    const request = (id: number, url = FILM, resourceType = 'media') =>
+        new Promise<{ cancel?: boolean; redirectURL?: string }>((resolve) => {
+            const [filter, listener] =
+                mockWebRequest.onBeforeRequest.mock.calls.at(-1) ?? [];
+            if (filter?.types.includes(resourceType))
+                listener({ id, url, resourceType }, resolve);
+            else resolve({});
+        });
     const cut = (id: number) =>
         mockWebRequest.onErrorOccurred.mock.calls[0][1]({ id, error: CUT });
     const answer = (question: number, mayGoOn: unknown) => {
@@ -295,12 +326,61 @@ describe('registerMediaRedemandGate: the gate on the app’s own requests', () =
         expect(await held).toEqual({ cancel });
     });
 
+    it('asks about the films the page put to sleep, whatever else it says', async () => {
+        const listener = mockIpcOn.mock.calls.find(
+            ([channel]) => channel === PLAYBACK_FILMS_RESTED
+        )?.[1];
+        await request(1);
+        mockWebRequest.onCompleted.mock.calls[0][1]({ id: 1 });
+        for (const said of [undefined, FILM, [42, null]]) listener({}, said);
+        expect(await request(2)).toEqual({ cancel: false });
+        expect(send).not.toHaveBeenCalled();
+        mockWebRequest.onCompleted.mock.calls[0][1]({ id: 2 });
+        listener({}, [42, FILM]);
+        const held = request(3);
+        await Promise.resolve();
+        expect(send).toHaveBeenCalledWith(
+            PLAYBACK_REDEMAND_ASKED,
+            1,
+            FILM,
+            false
+        );
+        answer(1, true);
+        expect(await held).toEqual({ cancel: false });
+    });
+
     it('sends nothing for a window that is gone', async () => {
         await request(1);
         cut(1);
         window = null;
         expect(await request(2)).toEqual({ cancel: true });
         expect(send).not.toHaveBeenCalled();
+    });
+
+    // Idea 55 sends pictures elsewhere by the same event of Electron.
+    it.each([
+        ['no site of pictures moved', {}, {}],
+        [
+            'one did',
+            { 'http://ancien.test': 'http://neuf.test' },
+            { redirectURL: 'http://neuf.test/a.png' },
+        ],
+    ])('still holds a cut film when %s', async (_what, moved, picture) => {
+        redirectMovedPictures(moved);
+        try {
+            expect(
+                await request(9, 'http://ancien.test/a.png', 'image')
+            ).toEqual(picture);
+            expect(await request(1)).toEqual({ cancel: false });
+            cut(1);
+            const held = request(2);
+            await Promise.resolve();
+            expect(send).toHaveBeenCalledTimes(1);
+            answer(send.mock.calls[0][1], false);
+            expect(await held).toEqual({ cancel: true });
+        } finally {
+            redirectMovedPictures({});
+        }
     });
 
     it('forgets a film read to its end', async () => {

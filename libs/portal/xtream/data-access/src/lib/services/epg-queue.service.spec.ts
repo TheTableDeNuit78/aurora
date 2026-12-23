@@ -339,31 +339,6 @@ describe('EpgQueueService', () => {
         ]);
     });
 
-    // Idea 44: the version shown has no guide, its sister's is asked for.
-    it('asks the provider for the version lent, and keeps the answer under the channel’s own number', async () => {
-        const items = [makeEpgItem('tf1.hd', 'Le 20h')];
-        xtreamApi.getShortEpg.mockResolvedValue(items);
-        const enqueue = (guideStreamId?: number) =>
-            service.enqueue(
-                [{ streamId: 102, epgChannelId: 'tf1.hd', guideStreamId }],
-                new Set([102]),
-                credentials
-            );
-        const asked = () => xtreamApi.getShortEpg.mock.lastCall?.[1];
-
-        await enqueue(202);
-        await jest.runAllTimersAsync();
-        expect(asked()).toBe(202);
-        expect(service.getCached(102)).toEqual(items);
-        expect(service.getCached(202)).toBeNull();
-
-        // Its own guide again: itself.
-        service.invalidate(102);
-        await enqueue();
-        await jest.runAllTimersAsync();
-        expect(asked()).toBe(102);
-    });
-
     it('uses XMLTV directly when the user prefers uploaded EPG', async () => {
         fallback.getCurrentProgramsBatch.mockResolvedValue({
             'rtl.de': makeEpgItem('rtl.de', 'Tagesschau (XMLTV)'),

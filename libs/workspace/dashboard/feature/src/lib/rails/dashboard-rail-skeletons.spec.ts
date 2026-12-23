@@ -27,7 +27,11 @@ function fakeHost() {
             tmdbTrending: true,
         }),
         recentLive: signal<unknown[]>([]),
+        recentContentLoading: signal(false),
+        upcoming: signal<unknown[]>([]),
+        upcomingExpected: signal(false),
         liveFavoritesLoading: signal(false),
+        favoriteVod: signal<unknown[]>([]),
         xtreamPlaylists: signal(0),
         xtreamLoading: signal(false),
         trendingLoading: signal(false),
@@ -38,12 +42,16 @@ function fakeHost() {
         continueWatchingCards: empty,
         liveFavoriteCards: empty,
         recentLiveCards: () => s.recentLive(),
-        favoriteMoviesAndSeriesCards: empty,
+        upcoming: {
+            cards: () => s.upcoming(),
+            expected: () => s.upcomingExpected(),
+        },
+        favoriteMoviesAndSeriesCards: () => s.favoriteVod(),
         xtreamRecentlyAddedCards: empty,
         recommendationCards: empty,
         trendingCards: empty,
         showLiveFavoritesSkeleton: () => s.liveFavoritesLoading(),
-        showRecentContentSkeleton: () => false,
+        showRecentContentSkeleton: () => s.recentContentLoading(),
         xtreamPlaylistCount: () => s.xtreamPlaylists(),
         data: {
             xtreamRecentlyAddedLoading: () => s.xtreamLoading(),
@@ -70,13 +78,37 @@ describe('createDashboardRailSkeletons', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
-    it('suppresses the live favorites skeleton once recently watched live, below it, has cards', () => {
+    // The order of the page: what he resumes, his series' week (idea 77),
+    // then his favorites (Hugo, 17 Nov 2026 at 20:22: « les trucs reprendre
+    // (direct , film et series ) il faudrait le smettres tout en haut »).
+    it('keeps the places under the channels watched last while these are there already', () => {
         const { s, gates, settle } = fakeHost();
         s.recentLive.set([{}]);
+        s.upcomingExpected.set(true);
         s.liveFavoritesLoading.set(true);
         settle(GRACE);
 
-        expect(gates.liveFavorites()).toBe(false);
+        expect([gates.upcoming(), gates.liveFavorites()]).toEqual([true, true]);
+
+        s.upcoming.set([{}]);
+        s.upcomingExpected.set(false);
+        settle();
+        expect(gates.upcoming()).toBe(false);
+    });
+
+    it('keeps no place above his favorites once these are there', () => {
+        const { s, gates, settle } = fakeHost();
+        s.favoriteVod.set([{}]);
+        s.recentContentLoading.set(true);
+        s.upcomingExpected.set(true);
+        s.liveFavoritesLoading.set(true);
+        settle(GRACE);
+
+        expect([
+            gates.recentContent(),
+            gates.upcoming(),
+            gates.liveFavorites(),
+        ]).toEqual([false, false, false]);
     });
 
     it('shows the live favorites skeleton on a slow load when nothing below has cards', () => {

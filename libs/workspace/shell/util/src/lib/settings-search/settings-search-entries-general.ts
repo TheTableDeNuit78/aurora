@@ -1,6 +1,6 @@
 import { SettingsSearchEntry } from './settings-search.types';
 
-/** The rows of Settings › General, in the page's order. */
+/** General section rows, in page order. */
 export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     {
         id: 'language',
@@ -77,27 +77,6 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         ],
     },
     {
-        // Idea 44: a channel's HD, FHD, 4K and HEVC on one line of Direct.
-        id: 'one-line-per-channel',
-        section: 'general',
-        labelKey: 'SETTINGS.ONE_LINE_PER_CHANNEL',
-        descriptionKey: 'SETTINGS.ONE_LINE_PER_CHANNEL_DESCRIPTION',
-        keywords: [
-            'channel',
-            'version',
-            'quality',
-            'duplicate',
-            'chaîne',
-            'qualité',
-            'doublon',
-            'HD',
-            'FHD',
-            '4K',
-            'HEVC',
-            'direct',
-        ],
-    },
-    {
         // C546 D: Stalker hidden where an account is added, until here.
         id: 'show-stalker-portals',
         section: 'general',
@@ -137,6 +116,27 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             'masquer',
             'titres',
             'réafficher',
+        ],
+    },
+    {
+        // IDEE-199: the errors kept on this PC, in its app alone.
+        id: 'error-report',
+        section: 'general',
+        labelKey: 'SETTINGS.ERROR_REPORT',
+        descriptionKey: 'SETTINGS.ERROR_REPORT_DESCRIPTION',
+        requires: ['desktop'],
+        keywords: [
+            'error',
+            'erreur',
+            'log',
+            'journal',
+            'report',
+            'rapport',
+            'bug',
+            'crash',
+            'panne',
+            'dépannage',
+            'diagnostic',
         ],
     },
 ];

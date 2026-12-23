@@ -29,12 +29,6 @@ export interface EpgQueueEntry {
     epgChannelId?: string | null;
     /** Owning playlist — required to resolve manual EPG mappings. */
     playlistId?: string | null;
-    /**
-     * Idea 44: the version of the channel whose guide this one shows, having
-     * none of its own; the provider is asked for that stream's instead. A
-     * guide tied by hand to the channel itself goes first.
-     */
-    guideStreamId?: number | null;
 }
 
 /**
@@ -99,8 +93,6 @@ export class EpgQueueService implements OnDestroy {
     /** Bumped by invalidate() so a stale in-flight result is discarded. */
     private readonly invalidationEpoch = new Map<number, number>();
     private readonly epgChannelByStreamId = new Map<number, string>();
-    /** The version asked in a stream's place (`EpgQueueEntry.guideStreamId`). */
-    private readonly guideStreams = new Map<number, number>();
     private readonly xmltvPreviewByStreamId = new Map<number, EpgItem>();
     private visibleSet = new Set<number>();
     private processing = false;
@@ -258,9 +250,6 @@ export class EpgQueueService implements OnDestroy {
             } else {
                 this.epgChannelByStreamId.delete(entry.streamId);
             }
-            if (entry.guideStreamId)
-                this.guideStreams.set(entry.streamId, entry.guideStreamId);
-            else this.guideStreams.delete(entry.streamId);
             this.xmltvPreviewByStreamId.delete(entry.streamId);
         }
         for (const [epgChannelId, item] of Object.entries(batchResult)) {
@@ -356,7 +345,6 @@ export class EpgQueueService implements OnDestroy {
                         `Mapped stream ${entry.streamId}: ${entry.epgChannelId ?? '(none)'} → ${mapped}`
                     );
                     entry.epgChannelId = mapped;
-                    entry.guideStreamId = null;
                 }
             }
         } catch {
@@ -387,7 +375,6 @@ export class EpgQueueService implements OnDestroy {
             // a raw cache.has() would keep stale previews alive forever.
             if (!visibleIds.has(id) && this.getCached(id) === null) {
                 this.epgChannelByStreamId.delete(id);
-                this.guideStreams.delete(id);
                 this.xmltvPreviewByStreamId.delete(id);
             }
         }
@@ -432,7 +419,7 @@ export class EpgQueueService implements OnDestroy {
         const offsetMinutes = this.epgOffsetMinutes();
         const outcome = await this.requestPreviewWindow(
             credentials,
-            this.guideStreams.get(streamId) ?? streamId,
+            streamId,
             offsetMinutes
         );
         try {

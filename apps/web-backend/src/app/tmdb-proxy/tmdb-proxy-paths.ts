@@ -17,6 +17,8 @@ const TMDB_PROXY_PATHS: readonly RegExp[] = [
     new RegExp(`^/tv/${ID}/season/\\d{1,4}$`),
     new RegExp(`^/collection/${ID}$`),
     new RegExp(`^/trending/${KIND}/week$`),
+    new RegExp(`^/discover/${KIND}$`),
+    new RegExp(`^/watch/providers/${KIND}$`),
     new RegExp(`^/person/${ID}$`),
     /^\/configuration$/,
 ];

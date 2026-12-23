@@ -30,12 +30,18 @@ export class StubHtmlVideoPlayerComponent {
     readonly interactionEnabled = input(true);
     /** 3R-FILM-COUPE-SORT-PLEIN-ECRAN-F5: a cut film's wait, or its opening. */
     readonly reconnecting = input(false);
+    /** IDEE-160: a paused download waits for this film's place. */
+    readonly placeAwaited = input(false);
+    /** 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: before the engine's tries. */
+    readonly askPlace = input<(() => Promise<unknown>) | null>(null);
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly playbackIssue = output<PlaybackDiagnostic | null>();
     readonly playbackStarted = output<void>();
     readonly playbackReconnecting = output<void>();
+    /** APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel. */
+    readonly connectionLetGo = output<void>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();

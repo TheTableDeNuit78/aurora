@@ -296,23 +296,19 @@ function catalogMatch(stream: CatalogStream): CatalogMatch | null {
 }
 
 /**
- * Looks up a TMDB title (canonical — never year-stripped) in the catalog
- * index: the first row whose year does not contradict the TMDB year, exact
- * tier first. An exact hit is judged by its bracketed release tag, so
- * "Le temps des secrets (2022)" never claims the 2007 TV film; a base hit
- * by the year tag it lost, so "Blade Runner" (1982) never claims the
- * catalog's "Blade Runner 2049".
+ * The rows a TMDB title (canonical — never year-stripped) names, those whose
+ * year does not contradict the TMDB year, exact tier first. An exact hit is
+ * judged by its bracketed release tag, so "Le temps des secrets (2022)" never
+ * claims the 2007 TV film; a base hit by the year tag it lost, so "Blade
+ * Runner" (1982) never claims the catalog's "Blade Runner 2049".
  */
-export function lookupCatalogTitle(
+function* rowsOfTitle(
     { streams, kept }: CatalogTitleIndex,
     title: string,
     year?: number | null
-): CatalogMatch | null {
+): Generator<CatalogStream> {
     const wanted = normalizeTitleKeys(title).exact;
-    if (!wanted) {
-        return null;
-    }
-    const rows = filedRows(kept, wanted);
+    const rows = wanted ? filedRows(kept, wanted) : [];
     for (const exactTier of [true, false]) {
         for (const row of rows) {
             const keys = titleKeysAt(streams, kept, row);
@@ -322,15 +318,35 @@ export function lookupCatalogTitle(
             const rowYear = exactTier
                 ? exactTierTagYear(streamTitle(streams[row]), keys.trailingYear)
                 : keys.trailingYear;
-            const match = titleYearsCompatible(year, rowYear)
-                ? catalogMatch(streams[row])
-                : null;
-            if (match) {
-                return match;
+            if (titleYearsCompatible(year, rowYear)) {
+                yield streams[row];
             }
         }
     }
+}
+
+/** The first row of a TMDB title that opens a sheet (`rowsOfTitle`). */
+export function lookupCatalogTitle(
+    index: CatalogTitleIndex,
+    title: string,
+    year?: number | null
+): CatalogMatch | null {
+    for (const stream of rowsOfTitle(index, title, year)) {
+        const match = catalogMatch(stream);
+        if (match) return match;
+    }
     return null;
+}
+
+/** The ids of every copy of a TMDB title (« 4K », « VOSTFR »…), idea 65. */
+export function lookupCatalogRows(
+    index: CatalogTitleIndex,
+    title: string,
+    year?: number | null
+): number[] {
+    return [...rowsOfTitle(index, title, year)]
+        .map(streamId)
+        .filter((id) => id !== null);
 }
 
 /**

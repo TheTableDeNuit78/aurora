@@ -8,7 +8,7 @@ import {
 } from './download-transfer';
 import { toRefusedTransfer } from './download-transfer-errors';
 import { WAITS_FOR_PLACE } from './download-place';
-import { noteDownloadStop } from '../../services/streams-let-go';
+import { downloadsCut, noteDownloadStop } from '../../services/streams-let-go';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 
 jest.mock('./download-file-path', () => ({
@@ -532,6 +532,7 @@ describe('transferWithReconnects', () => {
                 const { rowDb, told } = rowOf();
                 const transfer = cutOnce();
                 const task = film();
+                task.hasPlace = true;
                 let outcome: unknown;
                 void transferWithReconnects(rowDb, task, reservation, {
                     transfer,
@@ -544,6 +545,11 @@ describe('transferWithReconnects', () => {
                 );
                 expect(told).toEqual([['queued', WAITS_FOR_PLACE]]);
                 expect(task.waitsForPlace).toBe(true);
+                // The page hears of it now, not at the download's end.
+                expect(downloadsCut()).toContainEqual({
+                    url: film().url,
+                    at: Date.now(),
+                });
 
                 await jest.advanceTimersByTimeAsync(29_000);
                 expect(mockedRequest).toHaveBeenCalledTimes(1);
@@ -581,6 +587,77 @@ describe('transferWithReconnects', () => {
             expect(mockedRequest).toHaveBeenCalledTimes(1);
             expect(transfer).toHaveBeenCalledTimes(2);
             expect(told).toEqual([]);
+        });
+
+        // 3R-TELECHARGEMENT-LENT-ATTEND-CINQ-MINUTES-F1: relaunched because it
+        // was slow, its own connection stays counted for 5 min.
+        const slowOnce = () =>
+            jest
+                .fn()
+                .mockRejectedValueOnce(
+                    new InterruptedTransferError(
+                        { bytesDownloaded: 200_000, totalBytes: 1_000_000 },
+                        'ETIMEDOUT',
+                        true
+                    )
+                )
+                .mockResolvedValue(whole);
+
+        it.each([
+            ['its own connection alone is counted', async () => says('1')],
+            [
+                'the account does not answer',
+                async () => {
+                    throw new Error('no answer');
+                },
+            ],
+        ])('slow, it goes on at once when %s', async (_label, answer) => {
+            mockedRequest.mockImplementation(answer);
+            const { rowDb, told } = rowOf();
+            const transfer = slowOnce();
+            const task = film();
+            task.hasPlace = true;
+
+            await transferWithReconnects(rowDb, task, reservation, {
+                delayMs: 0,
+                transfer,
+            });
+
+            expect(mockedRequest).toHaveBeenCalledTimes(1);
+            expect(transfer).toHaveBeenCalledTimes(2);
+            expect(told).toEqual([]);
+            expect(task.hasPlace).toBe(true);
+        });
+
+        it('slow, it waits for whoever came meanwhile, even once its own connection is forgotten', async () => {
+            jest.useFakeTimers();
+            try {
+                mockedRequest
+                    .mockResolvedValueOnce(says('2'))
+                    .mockResolvedValueOnce(says('1'))
+                    .mockResolvedValue(says('0'));
+                const { rowDb, told } = rowOf();
+                const transfer = slowOnce();
+                const task = film();
+                task.hasPlace = true;
+                void transferWithReconnects(rowDb, task, reservation, {
+                    transfer,
+                });
+
+                await jest.advanceTimersByTimeAsync(1_000);
+                expect(told).toEqual([['queued', WAITS_FOR_PLACE]]);
+                // Stopped now, it would leave no place of its own.
+                expect(task.hasPlace).toBe(false);
+
+                await jest.advanceTimersByTimeAsync(30_000);
+                expect(mockedRequest).toHaveBeenCalledTimes(2);
+                expect(transfer).toHaveBeenCalledTimes(1);
+
+                await jest.advanceTimersByTimeAsync(30_000);
+                expect(transfer).toHaveBeenCalledTimes(2);
+            } finally {
+                jest.useRealTimers();
+            }
         });
 
         it('without an answer, opens nothing: an attempt spent, then the cut is said', async () => {

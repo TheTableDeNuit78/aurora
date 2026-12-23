@@ -9,7 +9,6 @@ import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
     AURORA_LISTS_TAKEN_EVENT,
-    AURORA_LIVE_VERSIONS_STORAGE_KEY,
     AURORA_SHEET_CHOICE_KEY_PREFIX,
     AURORA_WAITED_SEARCHES_STORAGE_KEY,
 } from '@iptvnator/shared/interfaces';
@@ -216,7 +215,6 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
     it('hands the hidden titles and the waited searches too; a new PC takes them and says so, one with its own keeps it', async () => {
         const HIDDEN = AURORA_HIDDEN_TITLES_STORAGE_KEY;
         const WAITED = AURORA_WAITED_SEARCHES_STORAGE_KEY;
-        const VERSIONS = AURORA_LIVE_VERSIONS_STORAGE_KEY;
         const taken = jest.fn();
         window.addEventListener(AURORA_LISTS_TAKEN_EVENT, taken);
         try {
@@ -225,7 +223,6 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
             read.mockResolvedValue({
                 hiddenTitles: '["theirs"]',
                 waitedSearches: '["dune"]',
-                liveVersions: '[["fr|tf1","fr - tf1 hd"]]',
             });
             start();
             await settle();
@@ -234,17 +231,12 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
             });
             expect(localStorage.getItem(HIDDEN)).toBe('["mine"]');
             expect(localStorage.getItem(WAITED)).toBe('["dune"]');
-            // Idea 44: the version chosen for a channel comes back too.
-            expect(localStorage.getItem(VERSIONS)).toBe(
-                '[["fr|tf1","fr - tf1 hd"]]'
-            );
             expect(taken).toHaveBeenCalledTimes(1);
             expect(homeEvents).not.toHaveBeenCalled();
             await round();
             expect(keep.mock.calls[1][0]).toEqual({
                 hiddenTitles: '["mine"]',
                 waitedSearches: '["dune"]',
-                liveVersions: '[["fr|tf1","fr - tf1 hd"]]',
             });
             // Read back again: nothing more to take, nothing said.
             restored?.();

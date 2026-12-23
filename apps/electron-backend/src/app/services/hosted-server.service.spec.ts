@@ -41,7 +41,14 @@ import {
 } from './hosted-server.service';
 import { createHostedPcStops } from './hosted-pc-stops';
 import { getHostedServerAccessCode } from './hosted-server-session';
-import { streamsLetGo } from './streams-let-go';
+import {
+    noteDownloadCut,
+    noteDownloadStop,
+    noteStops,
+    placeLostLately,
+    streamsLetGo,
+    streamsReading,
+} from './streams-let-go';
 import {
     HOSTED_MIRROR_LINKS,
     HOSTED_SERVER_ENABLED,
@@ -922,10 +929,48 @@ describe('desktop hosted server lifecycle', () => {
                 FILM,
                 'file:///C:/x',
             ]);
+            expect(streamsReading(account)).toBe(1);
+            // A download runs too: its players, apart (idea 146).
+            const pulled = FILM.replace('2.', '3.');
+            const both = [FILM, pulled];
+            invoke(HOSTED_SERVER_PC_STOPS, [], event, both, [], [FILM]);
+            expect(streamsReading(account)).toBe(1);
+            expect(streamsReading({ ...account, password: 'x' })).toBe(0);
             invoke(HOSTED_SERVER_PC_STOPS, []);
-            expect(posted.slice(-2)).toEqual([
+            expect(streamsReading(account)).toBe(0);
+            expect(posted.slice(-3)).toEqual([
                 { pcStops: [], pcPlaying: [FILM] },
+                { pcStops: [], pcPlaying: both },
                 { pcStops: [] },
+            ]);
+            // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, its third
+            // argument, for the phone; and a download that starts takes no
+            // stop from before for its own, the phone's included.
+            const stops = [1, 3].map((at) => ({ url: FILM, at }));
+            const lost = { url: FILM, at: 2 };
+            invoke(HOSTED_SERVER_PC_STOPS, stops, event, undefined, [lost, 42]);
+            expect(posted.pop()).toEqual({ pcStops: stops, pcLost: [lost] });
+            noteStops('phone', stops);
+            expect(streamsLetGo(account, 4)).toBe(2);
+            expect(placeLostLately(account, 4)).toBe(true);
+            const other = { ...account, password: 'x' };
+            expect(placeLostLately(other, 4)).toBe(false);
+            noteStops('phone', []);
+            invoke(HOSTED_SERVER_PC_STOPS, stops);
+            expect(streamsLetGo(account, 4)).toBe(2);
+            invoke(HOSTED_SERVER_PC_STOPS, []);
+            // Its answer: the downloads the provider cut, waiting or ended, for
+            // the page's own starts; not one that stopped by itself.
+            const now = Date.now();
+            const cut = 'http://provider.test/movie/cut/p/3.mp4';
+            const ended = 'http://provider.test/movie/cut/p/4.mp4';
+            noteDownloadCut(cut, now - 7 * 60_000);
+            noteDownloadCut(cut, now);
+            noteDownloadStop(ended, true, now);
+            noteDownloadStop('http://provider.test/movie/cut/p/5.mp4');
+            expect(invoke(HOSTED_SERVER_PC_STOPS, [])).toEqual([
+                { url: cut, at: now },
+                { url: ended, at: now },
             ]);
             // Never in the store, never in the server's environment.
             expect(JSON.stringify([...settings.values()])).not.toContain(FILM);

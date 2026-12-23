@@ -379,6 +379,80 @@ describe('CategoryContentViewComponent', () => {
         expect(subtitle()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
     });
 
+    // Idea 65 (Hugo, 22 Dec 2026, #2548): one button per platform, and a
+    // line that never gives the count of a list still growing as its last.
+    it('offers the platforms, chooses one, and says what TMDB is at', () => {
+        const NETFLIX = { key: 'netflix', label: 'Netflix' };
+        const chosen = signal<typeof NETFLIX | null>(null);
+        const searching = signal(false);
+        const failed = signal(false);
+        const more = signal(false);
+        const options = signal<(typeof NETFLIX)[]>([]);
+        const choose = jest.fn((key: string | null) =>
+            chosen.set(key === null ? null : NETFLIX)
+        );
+        Object.assign(catalog, {
+            platforms: { options, chosen, searching, failed, more, choose },
+        });
+        try {
+            isPaginatedContentLoading.set(false);
+            categoryItemCount.set(3);
+            fixture.detectChanges();
+            const page = fixture.nativeElement as HTMLElement;
+            const buttons = () =>
+                Array.from(
+                    page.querySelectorAll<HTMLButtonElement>(
+                        '[data-test-id="catalog-platforms"] button'
+                    )
+                );
+            const line = () => {
+                fixture.detectChanges();
+                return page
+                    .querySelector('.category-subtitle')
+                    ?.textContent?.trim();
+            };
+            // TMDB off, or not answering yet: nothing on the page.
+            expect(buttons()).toEqual([]);
+
+            options.set([NETFLIX]);
+            fixture.detectChanges();
+            const pressed = () =>
+                buttons().map((button) => [
+                    button.textContent?.trim(),
+                    button.getAttribute('aria-pressed'),
+                ]);
+            expect(pressed()).toEqual([
+                ['WORKSPACE.PLATFORMS.ALL', 'true'],
+                ['Netflix', 'false'],
+            ]);
+            expect(page.textContent).toContain('WORKSPACE.PLATFORMS.SOURCE');
+            const every = fixture.componentInstance.gridResetKey();
+
+            buttons()[1].click();
+            expect(choose).toHaveBeenLastCalledWith('netflix');
+            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
+            expect(pressed().map(([, on]) => on)).toEqual(['false', 'true']);
+            // Another list: the grid starts from its top.
+            expect(fixture.componentInstance.gridResetKey()).not.toBe(every);
+
+            more.set(true);
+            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_MORE');
+            searching.set(true);
+            isPaginatedContentLoading.set(true);
+            expect(line()).toBe('WORKSPACE.PLATFORMS.SEARCHING');
+            searching.set(false);
+            isPaginatedContentLoading.set(false);
+            failed.set(true);
+            contentError.set(true);
+            expect(line()).toBe('WORKSPACE.PLATFORMS.ERROR_TITLE');
+
+            buttons()[0].click();
+            expect(choose).toHaveBeenLastCalledWith(null);
+        } finally {
+            delete (catalog as { platforms?: unknown }).platforms;
+        }
+    });
+
     it('forwards query-param search updates to the catalog facade when supported', () => {
         fixture.detectChanges();
         catalog.setSearchQuery.mockClear();

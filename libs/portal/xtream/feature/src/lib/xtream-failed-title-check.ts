@@ -16,6 +16,8 @@ export function failedTitleAddress(
     shownPlaylistId: string | undefined
 ): string | null {
     if (!playback || playback.isLive || !shownPlaylistId) return null;
+    // Idea 130: a file on the disk says nothing of the provider.
+    if (playback.localFile) return null;
     return playback.contentInfo?.playlistId === shownPlaylistId
         ? playback.streamUrl || null
         : null;

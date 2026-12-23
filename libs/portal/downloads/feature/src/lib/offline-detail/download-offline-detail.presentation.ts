@@ -172,6 +172,22 @@ function offlinePersonNameKey(person: DownloadMetadataPerson): string {
     ].join(':');
 }
 
+/**
+ * Whether a page of the app opened this sheet: the Downloads page, or since
+ * idea 130 « Lire » on Home and on a film's sheet without internet. « Back »
+ * goes back there.
+ */
+export function cameFromTheApp(state: unknown): boolean {
+    if (!state || typeof state !== 'object') return false;
+    const { navigationId, returnUrl } = state as Record<string, unknown>;
+    return (
+        typeof returnUrl === 'string' &&
+        returnUrl.startsWith('/workspace/') &&
+        typeof navigationId === 'number' &&
+        navigationId > 1
+    );
+}
+
 export function safeOfflineManagerReturnUrl(
     state: unknown,
     currentUrl: string

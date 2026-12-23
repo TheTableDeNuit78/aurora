@@ -181,8 +181,8 @@ function withClosingCountries<T extends { name: string }>(
 /**
  * The channels of `liveTwinFixture: 'twins'`, two categories of four: three
  * « FR - FRANCE 2 » (two in the first category, one in the second), two
- * « FR - TF1 » (one in each), and a « CANAL+ » whose HD and 4K are not twins
- * (idea 3) but two versions, filed apart (idea 44).
+ * « FR - TF1 » (one in each), and a « CANAL+ » whose HD and 4K are two
+ * channels, not twins (idea 3).
  */
 const TWIN_CHANNELS = [
     'FR - FRANCE 2',
