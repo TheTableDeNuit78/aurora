@@ -1,8 +1,8 @@
 {
- "source": "da36d11170a93d2cb5e97caaca1e16761b251e54",
+ "source": "db13b377045b68a93d2f90be29090d14b2fbd1c5",
  "lots": [
   "commit",
-  "serie-sans-episodes.cjs"
+  "reglages-461.cjs"
  ],
  "base": "0b7e49df2be385a579b68f3e498b37b2d77f44ea",
  "copie": null,
@@ -10,48 +10,101 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts"
+   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "apps/web/src/app/settings/settings-overview.spec.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/settings/settings.component.search.spec.ts"
   ],
   "fausses": [
    {
-    "id": "serie-sans-episodes-1",
+    "id": "reglages-461-1",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
     ],
-    "tombe": "placeholder on no field of seasons",
-    "dit": "le champ vide passé tel quel"
+    "tombe": "finds again what was changed and not saved",
+    "dit": "la page neuve ne remet rien"
    },
    {
-    "id": "serie-sans-episodes-2",
+    "id": "reglages-461-2",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
     ],
-    "tombe": "placeholder on null of seasons",
-    "dit": "null laissé passer"
+    "tombe": "finds again what was changed and not saved",
+    "dit": "un changement pas gardé"
    },
    {
-    "id": "serie-sans-episodes-3",
+    "id": "reglages-461-3",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
     ],
-    "tombe": "renders the season-level placeholder",
-    "dit": "une saison vide sans sa phrase"
+    "tombe": "finds again what was changed and not saved",
+    "dit": "le remplissage du formulaire efface le brouillon"
+   },
+   {
+    "id": "reglages-461-4",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "finds again what was changed and not saved",
+    "dit": "un navigateur garde et remet aussi"
+   },
+   {
+    "id": "reglages-461-5",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "finds again what was changed and not saved",
+    "dit": "un réglage parti arrête tout"
+   },
+   {
+    "id": "reglages-461-6",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "finds again what was changed and not saved",
+    "dit": "remis sans la marque : ni barre ni question"
+   },
+   {
+    "id": "reglages-461-7",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "brings back nothing once saved just before the app closed",
+    "dit": "la marque posée après la valeur : la barre reste pour rien"
+   },
+   {
+    "id": "reglages-461-8",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "brings back nothing once discarded",
+    "dit": "annulé, il revient"
+   },
+   {
+    "id": "reglages-461-9",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "opens and counts on, whatever its storage does",
+    "dit": "un brouillon illisible ferme les Réglages"
+   },
+   {
+    "id": "reglages-461-10",
+    "specs": [
+     "apps/web/src/app/settings/settings.component.form.spec.ts"
+    ],
+    "tombe": "opens and counts on, whatever its storage does",
+    "dit": "une mémoire pleine arrête le compte"
    }
   ],
   "formes": [
-   "libs/ui/components/src/lib/season-container/season-auto-select.state.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.ts"
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "apps/web/src/app/settings/settings-form.facade.ts",
+   "apps/web/src/app/settings/settings-form.utils.ts",
+   "apps/web/src/app/settings/settings-phone-draft.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/settings/settings.component.ts"
   ]
  }
 }

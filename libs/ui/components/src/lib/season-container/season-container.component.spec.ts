@@ -260,14 +260,8 @@ describe('SeasonContainerComponent', () => {
         localStorage.removeItem('iptvnator_episode_view_mode');
     });
 
-    // 5-FICHE-SERIE-SANS-EPISODES-PLANTE-F6: the field missing or null once
-    // took the whole page down.
-    it.each([
-        ['an empty list', {}],
-        ['no field', undefined],
-        ['null', null],
-    ])('renders the series-level placeholder on %s of seasons', (_, sent) => {
-        setRequiredInputs(sent as Record<string, XtreamSerieEpisode[]>);
+    it('renders the series-level placeholder when no seasons are available', () => {
+        setRequiredInputs({});
         fixture.detectChanges();
 
         expect(

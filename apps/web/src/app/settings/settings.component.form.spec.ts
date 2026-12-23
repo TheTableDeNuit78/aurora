@@ -1101,6 +1101,112 @@ describe('SettingsComponent form', () => {
         });
     });
 
+    // The mobile app, 4.61: Android closes the app without asking.
+    describe('in the phone app, closed by Android', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const DRAFT = 'aurora.settings.draft';
+
+        /** The page closed, then a new one. */
+        const reopen = async () => {
+            fixture.destroy();
+            fixture = TestBed.createComponent(SettingsComponent);
+            component = fixture.componentInstance;
+            fixture.detectChanges();
+            await fixture.whenStable();
+        };
+        const stage = (path: string, value: unknown) => {
+            component.settingsForm.get(path)?.markAsDirty();
+            component.settingsForm.get(path)?.setValue(value);
+        };
+        const captions = () => component.settingsForm.value.showCaptions;
+
+        beforeEach(async () => {
+            page.AuroraPhone = { tell: jest.fn() };
+            await reopen();
+        });
+
+        afterEach(() => {
+            delete page.AuroraPhone;
+            localStorage.removeItem(DRAFT);
+        });
+
+        it('finds again what was changed and not saved', async () => {
+            const changes = {
+                showCaptions: !captions(),
+                showDashboard: false,
+                'dashboardRails.hero': false,
+                'tmdb.apiKey': 'a-key',
+            };
+            for (const [path, value] of Object.entries(changes))
+                stage(path, value);
+            // A setting another version had.
+            localStorage.setItem(
+                DRAFT,
+                JSON.stringify({
+                    'gone.away': 1,
+                    ...JSON.parse(localStorage.getItem(DRAFT) ?? '{}'),
+                })
+            );
+
+            await reopen();
+
+            expect([...component.form.changedPaths()].sort()).toEqual(
+                Object.keys(changes).sort()
+            );
+            for (const [path, value] of Object.entries(changes))
+                expect(component.settingsForm.get(path)?.value).toBe(value);
+            expect(component.settingsForm.dirty).toBe(true);
+            expect(component.settingsForm.get('dashboardRails')?.disabled).toBe(
+                true
+            );
+
+            // A browser has its own question on closing, and keeps nothing.
+            delete page.AuroraPhone;
+            await reopen();
+            expect(component.settingsForm.pristine).toBe(true);
+            localStorage.removeItem(DRAFT);
+            stage('showCaptions', !captions());
+            expect(localStorage.getItem(DRAFT)).toBeNull();
+        });
+
+        it('opens and counts on, whatever its storage does', async () => {
+            localStorage.setItem(DRAFT, '{');
+            await reopen();
+            expect(component.settingsForm.pristine).toBe(true);
+
+            const full = jest
+                .spyOn(Storage.prototype, 'setItem')
+                .mockImplementation(() => {
+                    throw new Error('QuotaExceededError');
+                });
+            stage('showCaptions', !captions());
+            full.mockRestore();
+            expect(component.form.changedPaths()).toEqual(['showCaptions']);
+        });
+
+        it.each<[string, () => unknown]>([
+            ['saved', () => component.onSubmit()],
+            ['discarded', () => component.discardChanges()],
+            ['put back by hand', () => stage('showCaptions', !captions())],
+            [
+                'saved just before the app closed',
+                () =>
+                    settingsStore._setSettings({ showCaptions: !!captions() }),
+            ],
+        ])('brings back nothing once %s', async (_, settle) => {
+            stage('showCaptions', !captions());
+            expect(localStorage.getItem(DRAFT)).not.toBeNull();
+
+            settle();
+            await fixture.whenStable();
+            await reopen();
+
+            expect(component.form.changedPaths()).toEqual([]);
+            expect(component.settingsForm.pristine).toBe(true);
+            expect(localStorage.getItem(DRAFT)).toBeNull();
+        });
+    });
+
     describe('Saving', () => {
         it('shows the save confirmation snackbar at the bottom center with the settings offset class', async () => {
             jest.spyOn(translate, 'instant').mockReturnValue('Settings saved');
