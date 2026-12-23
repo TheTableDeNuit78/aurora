@@ -6,6 +6,7 @@ import android.os.Build;
 import android.util.Log;
 
 import fr.aurora.telephone.ShellApp;
+import fr.aurora.telephone.backend.Caller;
 import fr.aurora.telephone.backend.DiagnosticRedactor;
 import fr.aurora.telephone.backend.PageKey;
 import fr.aurora.telephone.backend.PageStore;
@@ -41,6 +42,8 @@ public final class TvShellServer extends NanoHTTPD {
     private final WebBackend backend;
     private final int port;
     private final PageKey key;
+    /** What the request being served came by: one thread for each connection. */
+    private final ThreadLocal<Socket> connection = new ThreadLocal<>();
     /** Same bound as the upstream web backend (express.json limit 16kb): only tiny JSON bodies are legitimate. */
     private static final long MAX_API_BODY_BYTES = 16 * 1024;
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -75,6 +78,7 @@ public final class TvShellServer extends NanoHTTPD {
         return new ClientHandler(in, socket) {
             @Override
             public void run() {
+                connection.set(socket);
                 try {
                     super.run(); // its finally{} closes the socket and unregisters the handler
                 } catch (Error e) {
@@ -180,7 +184,8 @@ public final class TvShellServer extends NanoHTTPD {
                     body = readBody(session.getInputStream(), (int) declared);
                 }
                 Map<String, List<String>> query = session.getParameters();
-                WebBackend.Response r = backend.handle(method.name(), sub, query, body);
+                Caller caller = new Caller(connection.get(), session.getInputStream());
+                WebBackend.Response r = backend.handle(method.name(), sub, query, body, caller);
                 // Streamed from the chunks the answer was encoded into: a /parse record of tens of
                 // MB is never copied into one array.
                 Response response = newFixedLengthResponse(status(r.status), r.contentType, r.openBody(), r.bodyLength());

@@ -318,14 +318,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
             '.sidebar [data-test-id="catalog-list-search"]'
         );
         expect(field?.value).toBe('bein');
-        // The list follows the field, never the address (none here).
-        const list = fixture.debugElement.query(
-            By.directive(StubPortalChannelsListComponent)
-        ).componentInstance as StubPortalChannelsListComponent;
-        expect(list.searchTermInput()).toBe('bein');
-        listSearch.query.set('');
-        fixture.detectChanges();
-        expect(list.searchTermInput()).toBe('');
         if (field) {
             field.value = 'canal';
             field.dispatchEvent(new Event('input'));

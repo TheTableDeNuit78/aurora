@@ -1,29 +1,178 @@
 {
- "source": "438e8e95ffea92d6c9721b06d78ee1056b0c3520",
+ "source": "775a9a730e5917a60160cce19ade4448380c3c81",
  "lots": [
   "commit",
-  "lot-plafond.json"
+  "episodes-ecran.json"
  ],
- "base": "24d61cdfaea315c95327333fe9966b9e71433121",
+ "base": "5fc8472d5a9e24dbda800378b0b6b615bce15da8",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download-metadata.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download.adapter.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-episode-titles.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-position-compatibility.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-quick-start.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-resume.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-tmdb-seasons.service.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.back-navigation.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.detail-loading.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.playback-session-key.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.position-compatibility.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.resume.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.season-watch.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.spillover-prefetch.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-facets.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-season.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-watch-toggle.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-download-metadata.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-own-selection.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/xtream-series-download.adapter.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-info-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item-look.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-meta-state.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-meta.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-skeleton.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-utils.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container-look.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.progress-colour.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-description.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-watch-toggle.util.spec.ts"
   ],
   "fausses": [
    {
-    "id": "plafond-remonte",
+    "id": "episodes-ecran-tout-bati",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
     ],
-    "tombe": "today's ceilings are the ones posed then, or lower: what fell on a frozen series still falls",
+    "tombe": "builds those the window shows, the room of the others kept",
+    "dit": ""
+   },
+   {
+    "id": "episodes-ecran-jamais-le-reste",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "builds those the window shows, the room of the others kept",
+    "dit": ""
+   },
+   {
+    "id": "episodes-ecran-pas-de-place",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "builds those the window shows, the room of the others kept",
+    "dit": ""
+   },
+   {
+    "id": "episodes-ecran-trou-a-l-image",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "builds them all within the first image where the window shows the place of one",
+    "dit": ""
+   },
+   {
+    "id": "episodes-ecran-apres-l-attente",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "builds the rows that replace the waiting ones all at once",
+    "dit": ""
+   },
+   {
+    "id": "episodes-ecran-grille",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "builds the grid whole",
+    "dit": ""
+   },
+   {
+    "id": "episodes-ecran-telephone",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "builds the list whole on a phone held upright",
+    "dit": ""
+   },
+   {
+    "id": "episodes-ecran-image-en-route",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "leaves nothing behind when its sheet goes before the first image",
+    "dit": ""
+   },
+   {
+    "id": "episodes-ecran-suite-en-route",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "leaves nothing behind when its sheet goes before the first image",
+    "dit": ""
+   },
+   {
+    "id": "episodes-ecran-hauteur",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+    ],
+    "tombe": "knows the heights the sheets give the head and a row",
     "dit": ""
    }
   ],
   "formes": [
-   "tools/aurora-speed/ceilings-f3.json"
+   "libs/ui/components/src/lib/season-container/season-container.component.html",
+   "libs/ui/components/src/lib/season-container/season-container.component.scss",
+   "libs/ui/components/src/lib/season-container/season-container.component.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-first-rows.ts"
   ]
  }
 }

@@ -18,45 +18,31 @@ const slash = (p) => p.replace(/\\/g, '/');
 const BENCHES = {
     'pass.sh': 'passage',
     'audio-relay-start.sh': 'son',
-    'lecteur-passages.sh': 'passages-lecteur',
     'live-list-speed.sh': 'liste',
     'import-speed.sh': 'import',
     'backdrop-fill-speed.sh': 'fond',
     'refresh-speed.sh': 'actualiser',
     'epg-refresh-speed.sh': 'guide',
-    'card-titles-speed.sh': 'noms',
 };
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
-const PLAYER = ['passages-lecteur', 'juge-lecteur'];
 const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
-const DIRECT = [...Array(6).fill('passage-direct'), 'juge-direct'];
 const EVERYTHING = [
     ...SIX_PASSES,
     'juge-ecrans',
     ...THREE_PASSES,
     'juge-series',
     'son',
-    ...PLAYER,
     'liste',
     'import',
     'fond',
     'actualiser',
     'guide',
     ...GESTURES,
-    ...DIRECT,
-    'noms',
 ];
 
-const CEILINGS = [
-    'gestes-ceilings-f1.json',
-    'direct-guide-ceilings-f5.json',
-    'card-titles-ceilings-f5.json',
-    'lecteur-ceilings-f5.json',
-];
-
-/** Runs the script on stand-ins; `codes` gives the exit code of a part by its name, `ceilings` the ceilings already here. */
-function run(args, codes = {}, ceilings = CEILINGS) {
+/** Runs the script on stand-ins; `codes` gives the exit code of a part by its name, `ceilings` the gesture ceilings already here. */
+function run(args, codes = {}, ceilings = ['gestes-ceilings-f1.json']) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'run-speed-locks-'));
     try {
         const speed = path.join(root, 'copie', 'tools', 'aurora-speed');
@@ -78,14 +64,13 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                 path.join(speed, file),
                 `nom=${name}\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
-                    `[ "\${SPEED_PROBE:-}" = measure-direct-guide.cjs ] && nom=$nom-direct\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -124,14 +109,10 @@ test('with --parties, only the parts asked for run', () => {
     assert.equal(r.code, 0);
     const series = run(['--parties=series']);
     assert.deepEqual(series.ran, [...THREE_PASSES, 'juge-series'], series.out);
-    const lecteur = run(['--parties=lecteur']);
-    assert.deepEqual(lecteur.ran, PLAYER, lecteur.out);
     const ecrans = run(['--parties=ecrans']);
     assert.deepEqual(ecrans.ran, [...SIX_PASSES, 'juge-ecrans'], ecrans.out);
     const gestes = run(['--parties=gestes']);
     assert.deepEqual(gestes.ran, GESTURES, gestes.out);
-    const direct = run(['--parties=direct']);
-    assert.deepEqual(direct.ran, DIRECT, direct.out);
 });
 
 test('the code of a part that fell comes out, alone or among all', () => {
@@ -140,24 +121,15 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run(['--parties=series'], { 'juge-series': 3 }).code, 3);
     assert.equal(run([], { 'juge-ecrans': 1, guide: 5 }).code, 1);
     assert.equal(run([], { 'juge-gestes': 1 }).code, 1);
-    assert.equal(run([], { 'juge-direct': 1 }).code, 1);
-    assert.equal(run([], { noms: 1 }).code, 1);
-    assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
-    assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
     assert.equal(run(['--parties=ecrans'], { passage: 6 }).code, 4);
 });
 
-test('a part without its ceilings says so, measures nothing and holds no other part back', () => {
-    for (const part of ['gestes', 'direct', 'noms', 'lecteur']) {
-        const r = run([`--parties=import,${part}`], { import: 1 }, []);
-        assert.deepEqual(r.ran, ['import'], r.out);
-        assert.equal(r.code, 1);
-        assert.match(
-            r.out,
-            new RegExp(`partie ${part} : pas encore de plafonds`)
-        );
-        assert.equal(run([`--parties=${part}`], {}, []).code, 0);
-    }
+test('the gestures without their ceilings say so, measure nothing and hold no other part back', () => {
+    const r = run(['--parties=import,gestes'], { import: 1 }, []);
+    assert.deepEqual(r.ran, ['import'], r.out);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /partie gestes : pas encore de plafonds/);
+    assert.equal(run(['--parties=gestes'], {}, []).code, 0);
 });
 
 test('an unknown or an empty part runs nothing', () => {

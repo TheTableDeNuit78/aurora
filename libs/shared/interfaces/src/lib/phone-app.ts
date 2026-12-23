@@ -28,6 +28,8 @@ export interface PhoneNetwork {
     readonly abroad: boolean;
     /** « Économiseur de données » is on, and this network is counted. */
     readonly saving: boolean;
+    /** What is heavy and can wait does (`heavyWaits`). */
+    readonly waits: boolean;
 }
 
 /** The app around the page, or null in any browser. */

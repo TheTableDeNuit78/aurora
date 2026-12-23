@@ -116,8 +116,6 @@ export class AccountPosterComponent {
     readonly others = input<readonly PlaylistMeta[]>([]);
     /** Préparer re-imports the catalogue; IPTVnator offers it for Xtream accounts. */
     readonly canPrepare = input(false);
-    /** Idea 159: his things are on this PC, where one account can take them from another. */
-    readonly canTakeOver = input(false);
     /** A refresh, an import or a delete holds the account: Préparer and the bin wait. */
     readonly busy = input(false);
     /**
@@ -144,10 +142,10 @@ export class AccountPosterComponent {
     /**
      * Idea 159 (Hugo, 22 Dec 2026): the accounts this one can take his
      * favourites, history and resume points from, the one ending first at
-     * the head, as their cards. Xtream only, where `canTakeOver`.
+     * the head, as their cards. Xtream only, on this PC: `canPrepare`.
      */
     readonly takeoverFrom = computed(() =>
-        this.canTakeOver()
+        this.canPrepare()
             ? this.cards()
                   .map(({ account }) => account)
                   .filter((account) => isXtreamAccountPlaylist(account))

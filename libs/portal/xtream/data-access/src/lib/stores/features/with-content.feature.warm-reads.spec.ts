@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { SourceActivityService } from '@iptvnator/services';
 import { PortalStatusType } from '../../xtream-state';
 import {
     createContentTestProviders,
@@ -364,28 +363,10 @@ describe('withContent warm start reads the saved catalogs together', () => {
 
             expect(dataSource.getCachedContent).toHaveBeenCalledTimes(3);
             expect(dataSource.getContent).not.toHaveBeenCalled();
-            // Nor does it ask the three statuses the reads relied on again.
-            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
-                3
-            );
             expect(store.liveStreams()).toEqual(LIVE);
             expect(store.vodStreams()).toEqual(MOVIES);
             expect(store.serialStreams()).toEqual(SERIES);
             expect(store.isContentInitialized()).toBe(true);
-        });
-
-        it('asks the statuses again when a refresh emptied the catalog since', async () => {
-            await store.prefetchWarmContent('search');
-            TestBed.inject(SourceActivityService).markCatalogEmptied(
-                'playlist-1'
-            );
-            liveGate.resolve(LIVE);
-
-            await store.initializeContent();
-
-            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
-                6
-            );
         });
 
         // A section reads its own catalog first, then the ones the
@@ -512,9 +493,6 @@ describe('withContent warm start reads the saved catalogs together', () => {
                     (type) => type === 'movie'
                 )
             ).toHaveLength(2);
-            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
-                6
-            );
             // Read, and shown: never left on its loading.
             expect(store.vodStreams()).toEqual(restored);
             expect(store.contentLoadStateByType().vod).toBe('ready');
@@ -595,9 +573,6 @@ describe('withContent warm start reads the saved catalogs together', () => {
                     (type) => type === 'movie'
                 )
             ).toHaveLength(2);
-            expect(databaseService.getXtreamImportStatus).toHaveBeenCalledTimes(
-                6
-            );
         });
 
         it('still shows the loading-cached phase while a taken read is pending', async () => {

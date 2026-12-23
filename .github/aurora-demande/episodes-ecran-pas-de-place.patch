@@ -1,0 +1,11 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-first-rows.ts b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+--- a/libs/ui/components/src/lib/season-container/season-first-rows.ts
++++ b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+@@ -94,6 +94,6 @@
+ 
+     return {
+         built,
+-        room: computed(() => waiting() * EPISODE_ROW_STEP || null),
++        room: computed(() => null),
+     };
+ }

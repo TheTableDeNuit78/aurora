@@ -1154,7 +1154,8 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             newPage(async () => void (await closed()));
             const mine = openCatalog(ACCOUNT);
             TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
-            providerGives(films(1));
+            // Fewer, yet not « much shorter » (`refuseShorter`).
+            providerGives(films(2_000));
 
             expect(await timed(movies())).toHaveLength(2_500);
             // A film launched at once, then watched without a finger.
@@ -1172,7 +1173,7 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             // Another film while they come: the screens wait again.
             apiService.getStreams.mockImplementation(async () => {
                 film.next(true);
-                return films(1);
+                return films(2_000);
             });
             await pass(300);
             expect(apiService.getStreams).toHaveBeenCalledTimes(1);
@@ -1181,10 +1182,10 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             await pass(100);
             expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
             expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
-            expect(titles(await timed(movies()))).toEqual(['Film 0']);
+            expect(await timed(movies())).toHaveLength(2_000);
             // The parts no list uses any more left the phone.
-            expect(parts().sort()).toEqual(['', ':0']);
-            expect(fake.records.get(HEAD)).toMatchObject({ parts: 1 });
+            expect(parts().sort()).toEqual(['', ':0', ':1']);
+            expect(fake.records.get(HEAD)).toMatchObject({ parts: 2 });
             expect(
                 (fake.records.get(HEAD) as { savedAt: number }).savedAt
             ).toBeGreaterThan(day);
@@ -1233,7 +1234,7 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             expect(await timed(movies())).toHaveLength(3);
         });
 
-        it('on mobile data they wait for the Wi-Fi, a week at most', async () => {
+        it('on mobile data they wait for the Wi-Fi, however long', async () => {
             jest.useFakeTimers();
             await keptADayAgo(2);
             const network = { type: 'wifi' };
@@ -1260,10 +1261,10 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             expect(await timed(movies())).toHaveLength(3);
 
             network.type = 'cellular';
-            jest.setSystemTime(Date.now() + 6 * PROVIDER_LISTS_DAY_MS);
+            jest.setSystemTime(Date.now() + 30 * PROVIDER_LISTS_DAY_MS);
             await back();
             expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-            jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+            network.type = 'wifi';
             await back();
             expect(apiService.getStreams).toHaveBeenCalledTimes(2);
         });

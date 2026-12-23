@@ -97,11 +97,6 @@ function setup() {
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
     write(speed, 'pass.sh', fs.readFileSync(PASS_SH));
     write(speed, 'measure.cjs', MEASURE);
-    write(
-        speed,
-        'lecteur-brancher.cjs',
-        'process.exit(process.argv[3] === process.env.STANDIN_PORT ? 0 : 4);'
-    );
     write(t, 'standin/mode-jeu.cjs', STANDIN);
     write(t, 'exe/Aurora.exe', '');
     return {
@@ -227,19 +222,6 @@ test(
                 path.resolve(lance).toLowerCase(),
                 path.join(exe, 'Aurora.exe').toLowerCase()
             );
-            // SPEED_PROVIDER_PORT: the exe may reach this PC, once the copy is plugged on it; not plugged, nothing opens (4)
-            assert.doesNotMatch(ligne, /PRIVATE_NETWORK/);
-            const local = { BUREAU_TRACE: trace, SPEED_PROVIDER_PORT: '3968' };
-            const branche = s.pass(3, { ...local, STANDIN_PORT: '3968' });
-            assert.equal(branche.code, 0, branche.out);
-            assert.match(
-                fs.readFileSync(trace, 'utf8'),
-                /\nset IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS=1&& set IPTVNATOR_E2E_DATA_DIR=/
-            );
-            fs.rmSync(trace);
-            const refuse = s.pass(4, local);
-            assert.equal(refuse.code, 4, refuse.out);
-            assert.ok(!fs.existsSync(trace), refuse.out);
             // a dir that does not exist: nothing launched
             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
             assert.equal(q.code, 2, q.out);

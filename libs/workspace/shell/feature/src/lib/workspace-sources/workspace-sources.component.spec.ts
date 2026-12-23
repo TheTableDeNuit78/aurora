@@ -46,7 +46,6 @@ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import { By } from '@angular/platform-browser';
 import { PlaylistInfoComponent } from '@iptvnator/playlist/shared/ui';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
 import { AccountFactsService } from './account-facts.service';
 import { WorkspaceSourcesComponent } from './workspace-sources.component';
 import { provideHttpClient } from '@angular/common/http';
@@ -81,7 +80,6 @@ class MockAccountPosterComponent {
     readonly account = input<PlaylistMeta>();
     readonly others = input<readonly PlaylistMeta[]>([]);
     readonly canPrepare = input(false);
-    readonly canTakeOver = input(false);
     readonly busy = input(false);
     readonly catalogue = input<unknown>(null);
     readonly deleteStep = input('');
@@ -108,9 +106,6 @@ class MockServerHealthComponent {
     readonly accounts = input<readonly PlaylistMeta[]>([]);
     readonly openId = input<string | null>(null);
 }
-
-/** What the shell's field holds, letter by letter. */
-const typed = signal('');
 
 /** Sources whose delete waits for its « Annuler ». */
 const pendingIds = signal<ReadonlySet<string>>(new Set());
@@ -162,7 +157,6 @@ describe('WorkspaceSourcesComponent', () => {
         activePlaylistId = signal<string | null>(null);
         allPlaylistsLoaded = signal(true);
         deleting.set(new Map());
-        typed.set('');
         await TestBed.configureTestingModule({
             imports: [WorkspaceSourcesComponent, NoopAnimationsModule],
             providers: [
@@ -261,10 +255,6 @@ describe('WorkspaceSourcesComponent', () => {
                     },
                 },
                 {
-                    provide: CATALOG_LIST_SEARCH,
-                    useValue: { query: typed, input: jest.fn() },
-                },
-                {
                     provide: SortService,
                     useValue: {
                         getSortOptions: () =>
@@ -345,25 +335,6 @@ describe('WorkspaceSourcesComponent', () => {
         const context = open.mock.calls[0][1].data;
         expect(context.protected('busy')).toBe(true);
         expect(context.protected('other')).toBe(false);
-    });
-
-    // The cause held here (5-COMPTES-CHAQUE-LETTRE-F3): the cards read `q`,
-    // which the shell writes 0.3 s after the last letter.
-    it('filters the cards at each letter, before the address has it', () => {
-        useM3uOnly();
-        fixture.detectChanges();
-        const cards = fixture.debugElement.query(
-            By.directive(MockRecentPlaylistsComponent)
-        ).componentInstance as MockRecentPlaylistsComponent;
-        expect(cards.searchQueryInput()).toBe('');
-
-        typed.set('list 2');
-        fixture.detectChanges();
-        expect(cards.searchQueryInput()).toBe('list 2');
-
-        typed.set('');
-        fixture.detectChanges();
-        expect(cards.searchQueryInput()).toBe('');
     });
 
     // C577 B (Hugo, 19 Dec 2026 at 01:13: « Écran de source, faut le
@@ -595,7 +566,6 @@ describe('WorkspaceSourcesComponent', () => {
             expect(poster()?.account()?._id).toBe('playlist-2');
             expect(poster()?.others()).toEqual([]);
             expect(poster()?.canPrepare()).toBe(true);
-            expect(poster()?.canTakeOver()).toBe(true);
             expect(poster()?.busy()).toBe(false);
             for (const selector of [
                 '.sources-header',
@@ -690,7 +660,6 @@ describe('WorkspaceSourcesComponent', () => {
             ).toEqual(['playlist-2']);
             // A Stalker account is not re-imported by IPTVnator.
             expect(poster()?.canPrepare()).toBe(false);
-            expect(poster()?.canTakeOver()).toBe(false);
 
             poster()?.choose.emit(PLAYLISTS[1]);
             fixture.detectChanges();
@@ -1220,8 +1189,6 @@ describe('WorkspaceSourcesComponent', () => {
                 it('asks the provider itself, the button held meanwhile; says what is new, « Voir » opens it; counts again', async () => {
                     await openPage();
                     expect(poster()?.canPrepare()).toBe(true);
-                    // Taking over another account writes in the PC's base.
-                    expect(poster()?.canTakeOver()).toBe(false);
                     expect(poster()?.busy()).toBe(false);
 
                     let came: (lists: unknown) => void = () => undefined;
@@ -1306,6 +1273,10 @@ describe('WorkspaceSourcesComponent', () => {
                             'UPDATING',
                             'NOT_READ',
                         ]);
+                    // Much shorter than his: the words of the PC.
+                    expect(
+                        await press({ ...lists, whole: false, shorter: true })
+                    ).toEqual(['UPDATING', 'SHRUNK']);
                     expect(await press({ ...lists, series: 1 })).toEqual([
                         'UPDATING',
                         'UPDATED_NEW',

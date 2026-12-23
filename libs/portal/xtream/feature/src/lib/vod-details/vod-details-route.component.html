@@ -66,11 +66,7 @@
              Lire · Télécharger · ☆ · ⋯, IPTVnator's « watched » kept before
              ⋯. -->
         @let actionItem = selectedItem();
-        @if (
-            (isElectron() || toPc.available()) &&
-            !providerOnly() &&
-            (playableItem || previewing)
-        ) {
+        @if (isElectron() && !providerOnly() && (playableItem || previewing)) {
             @if (isDownloaded()) {
                 <app-detail-icon-button
                     [label]="'DOWNLOADS.DOWNLOADED_REVEAL' | translate"
@@ -95,35 +91,29 @@
                     (sheetPrefetch)="multiSource.askPinnedAhead()"
                     (pressed)="playFromProviderSource(playableItem)"
                 />
-            } @else if (isDownloading() || toPc.isUnderWay()) {
+            } @else if (isDownloading()) {
                 <!-- Covers downloading, queued and paused: the ring holds
                          the real percent, spins when the size is unknown, and
                          pauses behind a resume glyph; a film still waiting
                          its turn says the old « Dans la file » (4.3,
-                         MovieDetailPage.tsx:534-537). On the phone (idea
-                         143) it is its PC's: a press pauses it, the chip
-                         beside the year says how far it is. -->
+                         MovieDetailPage.tsx:534-537). -->
                 @let downloadLabel =
                     isPausedDownload()
                         ? ('DOWNLOADS.RESUME' | translate)
-                        : toPc.row()
-                          ? ('DOWNLOADS.PAUSE' | translate)
-                          : isQueuedDownload()
-                            ? ('DOWNLOADS.MOVIE_IN_QUEUE' | translate)
-                            : downloadPercent() !== null
-                              ? ('DOWNLOADS.DOWNLOADING_PERCENT'
-                                | translate: { percent: downloadPercent() })
-                              : ('DOWNLOADS.STATUS.DOWNLOADING' | translate);
+                        : isQueuedDownload()
+                          ? ('DOWNLOADS.MOVIE_IN_QUEUE' | translate)
+                          : downloadPercent() !== null
+                            ? ('DOWNLOADS.DOWNLOADING_PERCENT'
+                              | translate: { percent: downloadPercent() })
+                            : ('DOWNLOADS.STATUS.DOWNLOADING' | translate);
                 <app-detail-icon-button
                     class="icon-action-btn--progress"
                     [label]="downloadLabel"
                     testId="vod-download-progress"
                     (pressed)="
-                        toPc.row()
-                            ? toPc.press()
-                            : isPausedDownload()
-                              ? resumePausedDownload()
-                              : promptCancelDownload()
+                        isPausedDownload()
+                            ? resumePausedDownload()
+                            : promptCancelDownload()
                     "
                 >
                     <span glyph class="download-glyph">
@@ -158,15 +148,10 @@
                                 class="download-glyph__center"
                                 svgIcon="play_arrow"
                             />
-                        } @else if (toPc.row()) {
-                            <mat-icon
-                                class="download-glyph__center"
-                                svgIcon="pause"
-                            />
                         }
                     </span>
                 </app-detail-icon-button>
-            } @else if (!onPc()) {
+            } @else {
                 <!-- The old `.btn`: the icon and « Télécharger », then
                          « Ajout… », greyed, while the film is being queued
                          (4.3, MovieDetailPage.tsx:531-540). -->
@@ -176,9 +161,9 @@
                     [label]="
                         (isAddingDownload()
                             ? 'DOWNLOADS.MOVIE_ADDING'
-                            : downloadSize() && !toPc.available()
+                            : downloadSize()
                               ? 'DOWNLOADS.DOWNLOAD_ABOUT'
-                              : toPc.startKey()
+                              : 'DOWNLOADS.DOWNLOAD'
                         ) | translate: { size: downloadSize() }
                     "
                     [disabled]="previewing || isAddingDownload()"
