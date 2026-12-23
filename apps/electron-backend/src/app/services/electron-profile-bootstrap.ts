@@ -2,7 +2,7 @@ import { app } from 'electron';
 import {
     getElectronUserDataPath,
     IPTVNATOR_DATA_DIR_ENV,
-} from '@iptvnator/shared/database';
+} from '@iptvnator/shared/database/path-utils';
 import { resolveAuroraProfile } from './aurora-profile';
 import { keepSeenImages } from './seen-images-cache';
 

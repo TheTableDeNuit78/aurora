@@ -1,9 +1,9 @@
 {
- "source": "8ff61bfc216af30c78ef15e1884da16aa44d28cb",
+ "source": "4d9398d5da7e708961874e26d866431f8361f2e1",
  "lots": [
   "commit",
-  "main.spec.ts",
-  "depart-e2e.json"
+  "paquets.json",
+  "paquets-e2e.json"
  ],
  "base": "5a6a68a6ed6c060562a58cc77b573ec00a1a4b02",
  "copie": null,
@@ -17,10 +17,130 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/main.spec.ts"
+   "apps/electron-backend/src/app/app.spec.ts",
+   "apps/electron-backend/src/app/events/epg-guide.events.spec.ts",
+   "apps/electron-backend/src/app/events/epg-mapping.events.spec.ts",
+   "apps/electron-backend/src/app/events/epg.events.spec.ts",
+   "apps/electron-backend/src/app/events/settings.events.spec.ts",
+   "apps/electron-backend/src/app/events/window.events.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
+   "apps/electron-backend/src/app/services/aurora-profile.spec.ts",
+   "apps/electron-backend/src/app/services/compile-cache.spec.ts",
+   "apps/electron-backend/src/app/services/debug-trace.spec.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-access-code.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-catalog-push.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-categories-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-lan-address-change.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-mirror-signal.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-recent-push.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-activity-db.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-activity-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-mirror-runner.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-tv-relay.spec.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "apps/electron-backend/src/app/services/moved-pictures.spec.ts",
+   "apps/electron-backend/src/app/services/quit-hold.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-bootstrap.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/main.entry.spec.ts",
+   "apps/electron-backend/src/main.spec.ts",
+   "libs/shared/database/src/lib/path-utils.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "paquets-base-par-le-profil",
+    "specs": [
+     "apps/electron-backend/src/main.spec.ts"
+    ],
+    "tombe": "holds no network client, no database and no ffmpeg",
+    "dit": ""
+   },
+   {
+    "id": "paquets-base-par-les-reglages",
+    "specs": [
+     "apps/electron-backend/src/main.spec.ts"
+    ],
+    "tombe": "holds no network client, no database and no ffmpeg",
+    "dit": ""
+   },
+   {
+    "id": "paquets-serveur-dans-main",
+    "specs": [
+     "apps/electron-backend/src/main.spec.ts"
+    ],
+    "tombe": "holds no network client, no database and no ffmpeg",
+    "dit": ""
+   },
+   {
+    "id": "paquets-serveur-oublie",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "starts the phone’s server on a PC that shares its library, once every handler exists, and waits for it nowhere",
+    "dit": ""
+   },
+   {
+    "id": "paquets-serveur-trop-tot",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "starts the phone’s server on a PC that shares its library, once every handler exists, and waits for it nowhere",
+    "dit": ""
+   },
+   {
+    "id": "paquets-serveur-toujours",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "starts no phone’s server on a PC that does not share its library, its commands there all the same; the quit stops it first",
+    "dit": ""
+   },
+   {
+    "id": "paquets-fenetre-figee",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "starts the phone’s server on a PC that shares its library, once every handler exists, and waits for it nowhere",
+    "dit": ""
+   },
+   {
+    "id": "paquets-echec-tu",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "says a phone’s server that could not start, and goes on",
+    "dit": ""
+   },
+   {
+    "id": "paquets-commandes-oubliees",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "starts no phone’s server on a PC that does not share its library, its commands there all the same; the quit stops it first",
+    "dit": ""
+   },
+   {
+    "id": "paquets-arret-oublie",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "starts no phone’s server on a PC that does not share its library, its commands there all the same; the quit stops it first",
+    "dit": ""
+   }
+  ],
   "formes": [
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
+   "apps/electron-backend/src/app/services/store.service.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.ts",
+   "apps/electron-backend/src/main.spec.ts",
+   "apps/electron-backend/src/main.ts",
    "libs/shared/interfaces/src/lib/phone-network.ts"
   ]
  }

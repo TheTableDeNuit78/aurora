@@ -1,3 +1,532 @@
+diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
+index 1981717a..deb736ee 100644
+--- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
++++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
+@@ -20,7 +20,7 @@ jest.mock('node:fs', () => ({
+     ...jest.requireActual('node:fs'),
+     statfsSync: (...args: unknown[]) => mockStatfs(...args),
+ }));
+-jest.mock('@iptvnator/shared/database/path-utils', () => ({
++jest.mock('@iptvnator/shared/database', () => ({
+     getElectronUserDataPath: () => null,
+     IPTVNATOR_DATA_DIR_ENV: 'IPTVNATOR_DATA_DIR',
+ }));
+diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
+index ac76fd31..c867e5cc 100644
+--- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
++++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
+@@ -2,7 +2,7 @@ import { app } from 'electron';
+ import {
+     getElectronUserDataPath,
+     IPTVNATOR_DATA_DIR_ENV,
+-} from '@iptvnator/shared/database/path-utils';
++} from '@iptvnator/shared/database';
+ import { resolveAuroraProfile } from './aurora-profile';
+ import { keepSeenImages } from './seen-images-cache';
+ 
+diff --git a/apps/electron-backend/src/app/services/store.service.ts b/apps/electron-backend/src/app/services/store.service.ts
+index aced80ee..3315c8ff 100644
+--- a/apps/electron-backend/src/app/services/store.service.ts
++++ b/apps/electron-backend/src/app/services/store.service.ts
+@@ -1,5 +1,5 @@
+ import { Conf } from 'electron-conf/main';
+-import { getElectronConfigDirectory } from '@iptvnator/shared/database/path-utils';
++import { getElectronConfigDirectory } from '@iptvnator/shared/database';
+ import type { StartupWindowMode } from '@iptvnator/shared/interfaces';
+ import type { NativeThemeMode } from './native-title-bar';
+ 
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.spec.ts b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
+index b5ed6d84..81cf121d 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.spec.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
+@@ -103,14 +103,6 @@ jest.mock('../services/held-writes', () => ({
+ jest.mock('../services/hosted-server.service', () => ({
+     connectHostedTv: jest.fn(),
+     hostedTvStatusChanged: jest.fn(),
+-    registerHostedServerEvents: jest.fn(),
+-    restoreHostedServer: jest.fn(async () => ({ state: 'running' })),
+-    stopHostedServerOnQuit: jest.fn(),
+-}));
+-// A PC that does not share its library, unless a case says it does.
+-jest.mock('../services/store.service', () => ({
+-    HOSTED_SERVER_ENABLED: 'HOSTED_SERVER_ENABLED',
+-    store: { get: jest.fn((_key: string, fallback: unknown) => fallback) },
+ }));
+ jest.mock('../events/firebase-backup.events', () => ({
+     registerFirebaseBackupEvents: jest.fn(),
+@@ -321,84 +313,6 @@ describe('deferred startup without automatic updates', () => {
+         ).toBeLessThan(hosted.connectHostedTv.mock.invocationCallOrder[0]);
+     });
+ 
+-    it('starts the phone’s server on a PC that shares its library, once every handler exists, and waits for it nowhere', async () => {
+-        const deferred = require('./deferred-events');
+-        const hosted = require('../services/hosted-server.service');
+-        const { store } = require('../services/store.service');
+-        const epgEvents = require('../events/epg.events').default;
+-        const App = require('../app').default;
+-        store.get.mockReturnValueOnce(true);
+-        // Its process answers later, or never.
+-        hosted.restoreHostedServer.mockReturnValueOnce(
+-            new Promise(() => undefined)
+-        );
+-
+-        // Still nothing handed back: its caller has nothing to wait for.
+-        expect(deferred.bootstrapDeferredEvents()).toBeUndefined();
+-        expect(store.get).toHaveBeenCalledWith('HOSTED_SERVER_ENABLED', false);
+-        expect(hosted.restoreHostedServer).toHaveBeenCalledTimes(1);
+-        const started = hosted.restoreHostedServer.mock.invocationCallOrder[0];
+-        for (const registered of [
+-            hosted.registerHostedServerEvents,
+-            hosted.connectHostedTv,
+-            epgEvents.bootstrapEpgEvents,
+-        ])
+-            expect(registered.mock.invocationCallOrder[0]).toBeLessThan(
+-                started
+-            );
+-        await expect(
+-            deferred.finishStartupAfterFirstLoad()
+-        ).resolves.toBeUndefined();
+-
+-        // Read at each request, not at startup: macOS can rebuild the window.
+-        const [getWindow] = hosted.registerHostedServerEvents.mock.calls[0];
+-        App.mainWindow = { id: 'rebuilt' };
+-        expect(getWindow()).toEqual({ id: 'rebuilt' });
+-        delete App.mainWindow;
+-    });
+-
+-    it('says a phone’s server that could not start, and goes on', async () => {
+-        const deferred = require('./deferred-events');
+-        const hosted = require('../services/hosted-server.service');
+-        const { store } = require('../services/store.service');
+-        const said = jest.spyOn(console, 'error').mockImplementation();
+-        const failure = new Error('no process');
+-        store.get.mockReturnValueOnce(true);
+-        hosted.restoreHostedServer.mockRejectedValueOnce(failure);
+-
+-        deferred.bootstrapDeferredEvents();
+-        await expect(
+-            deferred.finishStartupAfterFirstLoad()
+-        ).resolves.toBeUndefined();
+-        await new Promise((resolve) => setImmediate(resolve));
+-        expect(said).toHaveBeenCalledWith(
+-            "The phone's server could not start:",
+-            failure
+-        );
+-        said.mockRestore();
+-    });
+-
+-    it('starts no phone’s server on a PC that does not share its library, its commands there all the same; the quit stops it first', () => {
+-        const deferred = require('./deferred-events');
+-        const hosted = require('../services/hosted-server.service');
+-        const {
+-            databaseWorkerClient,
+-        } = require('../services/database-worker-client');
+-
+-        deferred.bootstrapDeferredEvents();
+-        expect(hosted.registerHostedServerEvents).toHaveBeenCalledTimes(1);
+-        expect(hosted.restoreHostedServer).not.toHaveBeenCalled();
+-        expect(hosted.stopHostedServerOnQuit).not.toHaveBeenCalled();
+-
+-        deferred.shutdownDeferredServices();
+-        expect(hosted.stopHostedServerOnQuit).toHaveBeenCalledTimes(1);
+-        expect(
+-            hosted.stopHostedServerOnQuit.mock.invocationCallOrder[0]
+-        ).toBeLessThan(
+-            databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
+-        );
+-    });
+-
+     it('opens on the PC the connection the app’s own page wants ahead of a film, no other (idea 172)', () => {
+         const deferred = require('./deferred-events');
+         const { defaultSession } = require('electron').session;
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.ts b/apps/electron-backend/src/app/startup/deferred-events.ts
+index 673a8a18..0126968f 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.ts
+@@ -1,7 +1,7 @@
+ /**
+  * Main-process work that only has to exist once the renderer has started
+- * loading: portal, EPG, download, player and probe IPC, the phone's
+- * server, the database, and the recovery passes that follow the first load.
++ * loading: portal, EPG, download, player and probe IPC, the
++ * database, and the recovery passes that follow the first load.
+  *
+  * Aurora has no automatic updates (Hugo, 16 Nov 2026 at 23:35: « Et sup les
+  * maj auto aussi »): IPTVnator's updater would fetch and install
+@@ -12,8 +12,7 @@
+  * window's `did-start-loading` listener (see deferred-bootstrap.ts), so the
+  * heavy dependencies it pulls in (axios, drizzle-orm, better-sqlite3) are
+  * evaluated while the renderer parses and runs its own bundle instead of
+- * before the window can load at all. `main.spec.ts` keeps them out of what
+- * main.ts loads at once.
++ * before the window can load at all.
+  *
+  * Keep `bootstrapDeferredEvents()` synchronous: the guarantee that no
+  * renderer `invoke` finds a missing handler depends on it.
+@@ -69,11 +68,7 @@ import { settleHeldWrites } from '../services/held-writes';
+ import {
+     connectHostedTv,
+     hostedTvStatusChanged,
+-    registerHostedServerEvents,
+-    restoreHostedServer,
+-    stopHostedServerOnQuit,
+ } from '../services/hosted-server.service';
+-import { HOSTED_SERVER_ENABLED, store } from '../services/store.service';
+ import {
+     registerFirebaseBackupEvents,
+     startFirebaseBackup,
+@@ -131,7 +126,6 @@ export function bootstrapDeferredEvents(): void {
+     // The TV (C228 d): nothing reaches it without a click — the PC's, or
+     // the phone's, which the PC's server hands to the same service (C249 b).
+     registerCastEvents();
+-    registerHostedServerEvents(() => App.mainWindow);
+     onCastStatus(hostedTvStatusChanged);
+     connectHostedTv(castService);
+     registerM3uSourceProbe();
+@@ -156,16 +150,6 @@ export function bootstrapDeferredEvents(): void {
+     App.onMainWindowCreated(setDownloadsMainWindow);
+     // Idea 197: how far the downloads are, on that window's taskbar icon.
+     App.onMainWindowCreated(showDownloadsOnIcon);
+-
+-    // Beside the page, never ahead of it: waited for, the phone's server
+-    // kept the window hidden until its process answered (20 s at most).
+-    // The page needs none of it: Settings reads its state again every
+-    // 3 s, and what the page hands it is kept until it is ready.
+-    if (store.get(HOSTED_SERVER_ENABLED, false)) {
+-        restoreHostedServer().catch((error: unknown) =>
+-            console.error("The phone's server could not start:", error)
+-        );
+-    }
+ }
+ 
+ /**
+@@ -226,8 +210,6 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
+ 
+ /** Tears down sessions and the DB worker; safe when nothing was started. */
+ export function shutdownDeferredServices(): void {
+-    // The phone's server is a process of its own: it would outlive Aurora.
+-    stopHostedServerOnQuit();
+     // A running ffmpeg would outlive Aurora on Windows.
+     shutdownAudioRelay();
+     // The TV's relays too; its last second was written before (will-quit).
+diff --git a/apps/electron-backend/src/main.spec.ts b/apps/electron-backend/src/main.spec.ts
+index 9abafa6d..c2c7bb31 100644
+--- a/apps/electron-backend/src/main.spec.ts
++++ b/apps/electron-backend/src/main.spec.ts
+@@ -1,93 +1,183 @@
+ /**
+- * What Aurora loads before its window (5-LANCEMENT-PAQUETS-APRES-LA-FENETRE-F4,
+- * 23 Dec 2026): everything main.ts imports at once is read and run while
+- * nothing is on the screen yet. The network client, the database and its
+- * native module, and ffmpeg wait for `app/startup/deferred-events.ts`, loaded
+- * while the page starts. One import is enough to bring them back — the whole
+- * `@iptvnator/shared/database` for one path, the phone's server for its
+- * start —, and nothing on the screen would say it.
++ * The order of the start (main.ts): the page first. The phone's server is
++ * another process; waited for, it kept the window hidden until it answered,
++ * up to 20 s, at every start of a PC that shares its library
++ * (5-LANCEMENT-SERVEUR-TELEPHONE-SANS-ATTENDRE-F4, 23 Dec 2026).
+  */
+-import { readFileSync } from 'node:fs';
+-import { join, relative, resolve } from 'node:path';
+-import * as ts from 'typescript';
++const mockStoreGet = jest.fn();
++const mockLoadMainWindow = jest.fn();
++const mockRestoreHostedServer = jest.fn();
++const mockFinishStartup = jest.fn();
+ 
+-const ROOT = resolve(__dirname, '../../..');
+-const AFTER_THE_WINDOW = [
+-    'axios',
+-    'better-sqlite3',
+-    'drizzle-orm',
+-    'ffmpeg-static',
+-];
++jest.mock('electron', () => ({
++    app: { setName: jest.fn(), quit: jest.fn(), whenReady: async () => null },
++    BrowserWindow: jest.fn(),
++    ipcMain: {},
++}));
++jest.mock('./app/app', () => ({
++    __esModule: true,
++    default: {
++        main: jest.fn(),
++        mainWindow: null,
++        loadMainWindow: mockLoadMainWindow,
++        onMainWindowCreated: jest.fn(),
++    },
++}));
++jest.mock('./app/services/store.service', () => ({
++    HOSTED_SERVER_ENABLED: 'HOSTED_SERVER_ENABLED',
++    store: { get: mockStoreGet },
++}));
++jest.mock('./app/services/hosted-server.service', () => ({
++    registerHostedServerEvents: jest.fn(),
++    restoreHostedServer: mockRestoreHostedServer,
++    stopHostedServerOnQuit: jest.fn(),
++}));
++jest.mock('./app/startup/deferred-bootstrap', () => ({
++    createDeferredBootstrap: () => ({
++        module: null,
++        armOn: jest.fn(),
++        trigger: async () => ({
++            module: { finishStartupAfterFirstLoad: mockFinishStartup },
++        }),
++    }),
++}));
++// The rest of the start, stubbed so no profile, menu or network is touched.
++jest.mock('./app/services/electron-profile-bootstrap', () => ({}));
++jest.mock('./app/events/squirrel.events', () => ({
++    __esModule: true,
++    default: { handleEvents: () => false },
++}));
++jest.mock('./app/events/playlist-open.events', () => ({
++    __esModule: true,
++    default: { bootstrapPlaylistOpenEvents: jest.fn() },
++}));
++jest.mock('./app/events/window.events', () => ({
++    __esModule: true,
++    default: { bootstrapWindowEvents: jest.fn() },
++}));
++jest.mock('./app/services/debug-trace', () => ({
++    isPerformanceCaptureEnabled: () => false,
++    isSqlStatementCountEnabled: () => false,
++    isStartupTraceEnabled: () => false,
++    performanceCounters: {},
++    traceStartupPhase: jest.fn(),
++}));
++jest.mock('./app/services/performance-counters', () => ({
++    registerPerformanceCountersHandler: jest.fn(),
++}));
++jest.mock('./app/services/main-sql-statement-count', () => ({
++    countMainProcessSqlStatements: jest.fn(),
++}));
++jest.mock('./app/services/compile-cache', () => ({
++    readCompileCacheOutcome: jest.fn(),
++}));
++jest.mock('./app/util/network-defaults', () => ({
++    applyElectronNetworkDefaults: jest.fn(),
++}));
++jest.mock('./app/services/media-redemand-gate', () => ({
++    registerMediaRedemandGate: jest.fn(),
++}));
++jest.mock('./app/services/request-header-overrides.service', () => ({
++    registerStaticHeaderShims: jest.fn(),
++}));
++jest.mock('./app/services/moved-pictures', () => ({
++    keptMovedSites: jest.fn(),
++    redirectMovedPictures: jest.fn(),
++}));
++jest.mock('./app/services/window-close-guard.service', () => ({
++    bootstrapWindowCloseGuard: jest.fn(),
++}));
++jest.mock('./app/services/close-to-tray.service', () => ({
++    bootstrapCloseToTray: jest.fn(),
++}));
++jest.mock('./app/services/application-menu', () => ({
++    installApplicationMenu: jest.fn(),
++}));
++jest.mock('./app/services/native-title-bar', () => ({
++    hideNativeMenuBar: jest.fn(),
++}));
++jest.mock('./app/services/fallen-window', () => ({
++    reviveFallenWindow: jest.fn(),
++}));
++jest.mock('./app/services/app-user-model-id', () => ({
++    applyAppUserModelId: jest.fn(),
++}));
++jest.mock('./app/services/error-journal-install', () => ({
++    installErrorJournal: jest.fn(),
++}));
++jest.mock('./app/services/single-instance', () => ({
++    acquireSingleInstanceLock: () => true,
++}));
++jest.mock('./app/services/quit-hold', () => ({
++    holdQuitUntilSettled: jest.fn(),
++}));
++jest.mock('./app/services/playlist-open-request', () => ({
++    createPlaylistOpenRequest: jest.fn(),
++    extractPlaylistOpenRequestsFromArgv: () => [],
++    playlistOpenRequests: { enqueueAll: jest.fn() },
++}));
+ 
+-const { options } = ts.convertCompilerOptionsFromJson(
+-    ts.readConfigFile(join(ROOT, 'tsconfig.base.json'), ts.sys.readFile).config
+-        .compilerOptions,
+-    ROOT
+-);
+-
+-/** What a file loads at once: neither its types, nor its `import()`. */
+-function importsOf(file: string): string[] {
+-    const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), {
+-        fileName: file,
+-        compilerOptions: {
+-            ...options,
+-            module: ts.ModuleKind.ESNext,
+-            target: ts.ScriptTarget.ESNext,
+-        },
++/** Runs main.ts, as Electron does, until nothing is left to run. */
++async function startAurora(sharesItsLibrary: boolean): Promise<void> {
++    mockStoreGet.mockImplementation((key: string, fallback: unknown) =>
++        key === 'HOSTED_SERVER_ENABLED' ? sharesItsLibrary : fallback
++    );
++    jest.isolateModules(() => {
++        require('./main');
+     });
+-    const asked: string[] = [];
+-    for (const line of ts.createSourceFile(
+-        file,
+-        outputText,
+-        ts.ScriptTarget.ESNext
+-    ).statements)
+-        if (
+-            (ts.isImportDeclaration(line) || ts.isExportDeclaration(line)) &&
+-            line.moduleSpecifier &&
+-            ts.isStringLiteral(line.moduleSpecifier)
+-        )
+-            asked.push(line.moduleSpecifier.text);
+-    return asked;
++    for (let turn = 0; turn < 5; turn += 1) {
++        await new Promise((resolve) => setImmediate(resolve));
++    }
+ }
+ 
+-/** Every file of ours main.ts loads at once, and who asks for each package. */
+-function loadedBeforeTheWindow() {
+-    const files = new Set([join(__dirname, 'main.ts')]);
+-    const packages = new Map<string, string>();
+-    // A Set gives what is added to it while it is read.
+-    for (const file of files)
+-        for (const asked of importsOf(file)) {
+-            const found = ts.resolveModuleName(
+-                asked,
+-                file,
+-                options,
+-                ts.sys
+-            ).resolvedModule;
+-            const from = relative(ROOT, file).replace(/\\/g, '/');
+-            if (found && !found.isExternalLibraryImport)
+-                files.add(resolve(found.resolvedFileName));
+-            else if (/^(\.|@iptvnator\/)/.test(asked))
+-                throw new Error(`${from} asks for ${asked}: not found`);
+-            else if (!packages.has(asked)) packages.set(asked, from);
+-        }
+-    return { files, packages };
+-}
++describe('the start of Aurora', () => {
++    beforeEach(() => {
++        jest.clearAllMocks();
++        mockLoadMainWindow.mockResolvedValue(undefined);
++        mockFinishStartup.mockResolvedValue(undefined);
++    });
++
++    it("loads the page, then finishes, while the phone's server is still starting", async () => {
++        mockRestoreHostedServer.mockReturnValue(new Promise(() => undefined));
++
++        await startAurora(true);
++
++        expect(mockRestoreHostedServer).toHaveBeenCalledTimes(1);
++        expect(mockLoadMainWindow).toHaveBeenCalledTimes(1);
++        expect(mockLoadMainWindow.mock.invocationCallOrder[0]).toBeLessThan(
++            mockRestoreHostedServer.mock.invocationCallOrder[0]
++        );
++        expect(mockFinishStartup).toHaveBeenCalledTimes(1);
++    });
+ 
+-describe('what Aurora loads before its window', () => {
+-    it('holds no network client, no database and no ffmpeg', () => {
+-        const { files, packages } = loadedBeforeTheWindow();
++    it("starts the phone's server while the page is still loading", async () => {
++        mockLoadMainWindow.mockReturnValue(new Promise(() => undefined));
++        mockRestoreHostedServer.mockResolvedValue({ state: 'running' });
+ 
+-        // The walk is a real one: it goes through our files to the settings.
+-        expect(files.size).toBeGreaterThan(50);
+-        expect(packages.get('electron-conf/main')).toBe(
+-            'apps/electron-backend/src/app/services/store.service.ts'
++        await startAurora(true);
++
++        expect(mockRestoreHostedServer).toHaveBeenCalledTimes(1);
++    });
++
++    it("finishes the start, and says it, when the phone's server fails", async () => {
++        const said = jest.spyOn(console, 'error').mockImplementation();
++        const failure = new Error('no process');
++        mockRestoreHostedServer.mockRejectedValue(failure);
++
++        await startAurora(true);
++
++        expect(said).toHaveBeenCalledWith(
++            "The phone's server could not start:",
++            failure
+         );
+-        expect(
+-            [...packages].filter(([name]) =>
+-                AFTER_THE_WINDOW.some(
+-                    (late) => name === late || name.startsWith(`${late}/`)
+-                )
+-            )
+-        ).toEqual([]);
++        expect(mockFinishStartup).toHaveBeenCalledTimes(1);
++        said.mockRestore();
++    });
++
++    it("starts no phone's server on a PC that does not share its library", async () => {
++        await startAurora(false);
++
++        expect(mockRestoreHostedServer).not.toHaveBeenCalled();
++        expect(mockLoadMainWindow).toHaveBeenCalledTimes(1);
+     });
+ });
+diff --git a/apps/electron-backend/src/main.ts b/apps/electron-backend/src/main.ts
+index 5ceb9475..19e76623 100644
+--- a/apps/electron-backend/src/main.ts
++++ b/apps/electron-backend/src/main.ts
+@@ -41,6 +41,12 @@ import {
+     extractPlaylistOpenRequestsFromArgv,
+     playlistOpenRequests,
+ } from './app/services/playlist-open-request';
++import { HOSTED_SERVER_ENABLED, store } from './app/services/store.service';
++import {
++    registerHostedServerEvents,
++    restoreHostedServer,
++    stopHostedServerOnQuit,
++} from './app/services/hosted-server.service';
+ 
+ app.setName('iptvnator');
+ // Before the first window: Windows drops a notification from an app id it
+@@ -110,6 +116,7 @@ export default class Main {
+         redirectMovedPictures(keptMovedSites());
+         WindowEvents.bootstrapWindowEvents();
+         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
++        registerHostedServerEvents(() => App.mainWindow);
+ 
+         const deferred = createDeferredBootstrap<DeferredEventsModule, void>({
+             load: () =>
+@@ -149,6 +156,15 @@ export default class Main {
+             .catch(() => undefined)
+             .then(() => deferred.trigger())
+             .catch(() => undefined);
++        // Beside the page, never ahead of it: waited for, the phone's server
++        // kept the window hidden until its process answered (20 s at most).
++        // The page needs none of it: Settings reads its state again every
++        // 3 s, and what the page hands it is kept until it is ready.
++        if (store.get(HOSTED_SERVER_ENABLED, false)) {
++            restoreHostedServer().catch((error: unknown) =>
++                console.error("The phone's server could not start:", error)
++            );
++        }
+         await loadingMainWindow;
+         // No update check at startup: Aurora has no automatic updates
+         // (Hugo #434, 16 Nov 2026 at 23:35).
+@@ -232,6 +248,7 @@ function startApp(): void {
+             deferredEvents?.module?.beforeQuitDeferredServices() ?? null,
+         tearDown: () => {
+             // Nothing to tear down when the deferred group never loaded.
++            stopHostedServerOnQuit();
+             deferredEvents?.module?.shutdownDeferredServices();
+         },
+         onWindowCreated: (listener) =>
 diff --git a/libs/shared/interfaces/src/lib/phone-network.ts b/libs/shared/interfaces/src/lib/phone-network.ts
 index 5674bf2c..e6507a31 100644
 --- a/libs/shared/interfaces/src/lib/phone-network.ts

@@ -1,5 +1,5 @@
 import { Conf } from 'electron-conf/main';
-import { getElectronConfigDirectory } from '@iptvnator/shared/database';
+import { getElectronConfigDirectory } from '@iptvnator/shared/database/path-utils';
 import type { StartupWindowMode } from '@iptvnator/shared/interfaces';
 import type { NativeThemeMode } from './native-title-bar';
 
