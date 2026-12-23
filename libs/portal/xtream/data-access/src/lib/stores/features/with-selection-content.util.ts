@@ -12,7 +12,9 @@ import {
 import { groupLiveTwins } from '../../live-twin-channels.util';
 import { ContentType } from '../../xtream-state';
 import {
+    CATALOG_INITIAL_WINDOW,
     ParentSelectionStoreLike,
+    SelectionState,
     XtreamCategorySortMode,
     XtreamLiveSortMode,
     XtreamMergeDuplicates,
@@ -168,6 +170,31 @@ export const sortByMode = (
     }
     return rows.map((row) => row.item);
 };
+
+/** The rows of one platform (idea 65), in its own order. */
+export const inPlatformOrder = (
+    items: readonly XtreamSelectionItem[],
+    ranks: ReadonlyMap<number, number>
+): XtreamSelectionItem[] => {
+    const rankOf = (item: XtreamSelectionItem) =>
+        ranks.get(Number(item.xtream_id));
+    return items
+        .filter((item) => rankOf(item) !== undefined)
+        .sort((a, b) => (rankOf(a) ?? 0) - (rankOf(b) ?? 0));
+};
+
+/**
+ * Idea 65: the titles of one platform, or every title. Another platform
+ * starts from its first rows; more titles of the same one keep the window.
+ */
+export const toPlatform =
+    (filter: SelectionState['platformFilter']) =>
+    (state: SelectionState): Partial<SelectionState> => ({
+        platformFilter: filter,
+        ...(state.platformFilter?.key === filter?.key
+            ? {}
+            : { visibleCount: CATALOG_INITIAL_WINDOW }),
+    });
 
 /**
  * Direct's one sort (C64 A): the provider's order as the base keeps it (the

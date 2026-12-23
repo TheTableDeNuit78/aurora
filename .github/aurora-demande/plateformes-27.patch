@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
+index 3b64b4c4..1e3dcdbe 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
+@@ -214,7 +214,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
+         if (asked) {
+             // This visit only: never written as his choice.
+             this.xtreamStore.setContentSortMode(asked);
+-            this.platforms.choose(null);
+         } else if (isValidSortMode(savedSortMode)) {
+             this.setContentSortMode(savedSortMode);
+         }

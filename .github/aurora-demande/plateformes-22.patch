@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+index 48326ef9..d29aba85 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+@@ -396,7 +396,6 @@ export function withSelection() {
+                 patchState(store, {
+                     selectedContentType: type,
+                     watchStateFilter: null,
+-                    platformFilter: null,
+                     selectedCategoryId: null,
+                     visibleCount: CATALOG_INITIAL_WINDOW,
+                     categorySearchTerm: '',

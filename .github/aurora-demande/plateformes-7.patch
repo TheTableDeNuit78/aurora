@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts b/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts
+index 0d6e4f79..e1685759 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts
+@@ -98,7 +98,7 @@ export class PlatformTitlesService {
+         // The first page says how many there are: none is asked past the end.
+         const head = await ask(first);
+         const end = Math.min(head.total_pages ?? first, LAST_PAGE);
+-        const last = Math.min(first + PAGES_PER_BATCH - 1, end);
++        const last = Math.max(first + PAGES_PER_BATCH - 1, 1);
+         const others: ReturnType<typeof ask>[] = [];
+         for (let page = first + 1; page <= last; page += 1) {
+             others.push(ask(page));

@@ -64,7 +64,7 @@ export class PlayingStreamsService {
     private readonly playing = new Map<number, string>();
     private readonly reading = signal<readonly string[]>([]);
     private readonly withoutPlace = signal<readonly string[]>([], {
-        equal: (a, b) => a.join('\n') === b.join('\n'),
+        equal: sameUrls,
     });
     /** By address, when a player last failed on it after an answer. */
     private readonly answers = new Map<string, number>();
@@ -75,6 +75,11 @@ export class PlayingStreamsService {
     private readonly refusedIds = new Map<number, number | null>();
     /** The players whose place the provider took back ({@link placeLost}). */
     private readonly lostIds = new Set<number>();
+    /** Of those, the films asleep in a long pause ({@link placeRested}). */
+    private readonly restingIds = new Set<number>();
+    private readonly connected = signal<readonly string[]>([], {
+        equal: sameUrls,
+    });
     /** The places lost a moment ago, wherever: {@link noteLoss}. */
     readonly losses = new PlaceLosses();
     /** This app's stops, the last run's included: read once, at the start. */
@@ -103,6 +108,17 @@ export class PlayingStreamsService {
      */
     readonly withoutPlaceNow: Signal<readonly string[]> =
         this.withoutPlace.asReadonly();
+
+    /** {@link playingNow} without the films asleep ({@link placeRested}). */
+    readonly connectedNow: Signal<readonly string[]> =
+        this.connected.asReadonly();
+
+    /**
+     * IDEE-160: of {@link playingNow}, what keeps a paused download waiting.
+     * Written by the downloads' pause, read by the player: a film in a long
+     * pause gives its place back only when something waits for it.
+     */
+    readonly awaited = signal<readonly string[]>([], { equal: sameUrls });
 
     constructor() {
         // C319 b: what was read goes back at once as it was kept (a time in
@@ -176,19 +192,22 @@ export class PlayingStreamsService {
                     AURORA_PLAYING_STOPPED_MS,
                     Date.now()
                 ).slice(-AURORA_PLAYING_MAX_STOPPED);
-                const playing = [
-                    ...new Set([...this.placesHeld(), ...pulling()]),
-                ];
+                const players = this.placesHeld();
+                const running = pulling();
+                const playing = [...new Set([...players, ...running])];
                 const lost = this.losses.within(
                     AURORA_PLAYING_STOPPED_MS,
                     Date.now()
                 );
+                // The film playing may be the one downloading: one address.
                 void (
-                    lost.length
-                        ? tellServer(stops, playing, lost)
-                        : playing.length
-                          ? tellServer(stops, playing)
-                          : tellServer(stops)
+                    running.length
+                        ? tellServer(stops, playing, lost, players)
+                        : lost.length
+                          ? tellServer(stops, playing, lost)
+                          : playing.length
+                            ? tellServer(stops, playing)
+                            : tellServer(stops)
                 )
                     // Its answer: the downloads the provider cut.
                     .then((cut) =>
@@ -198,12 +217,18 @@ export class PlayingStreamsService {
                     )
                     .catch(() => undefined);
             };
-            const readingKey = computed(() => this.reading().join('\n'));
+            // A place refused, lost or taken back is said too: the engine
+            // starts no download on one it takes for held (idea 146).
+            const heldKey = computed(() => {
+                this.reading();
+                this.withoutPlace();
+                return this.placesHeld().join('\n');
+            });
             const pullingKey = computed(() => pulling().join('\n'));
             effect(() => {
                 this.stopCount();
                 this.probes.streamsOpened();
-                readingKey();
+                heldKey();
                 pullingKey();
                 untracked(() => {
                     if (sending === null)
@@ -233,6 +258,7 @@ export class PlayingStreamsService {
             // A refused address opened no place, and a lost one went to
             // somebody else: nothing to count after either.
             const lost = this.lostIds.delete(id);
+            this.restingIds.delete(id);
             if (!this.refusedIds.delete(id) && !lost) {
                 this.stopped.push({ url, at: now() });
                 this.stopCount.update((count) => count + 1);
@@ -248,6 +274,11 @@ export class PlayingStreamsService {
     }
 
     private tellPlaces(): void {
+        this.connected.set(
+            [...this.playing]
+                .filter(([id]) => !this.restingIds.has(id))
+                .map(([, url]) => url)
+        );
         const held = this.placesHeld();
         this.withoutPlace.set([
             ...new Set(
@@ -307,10 +338,45 @@ export class PlayingStreamsService {
     }
 
     placeBack(url: string): void {
-        this.markPlace(url, (id) => this.lostIds.delete(id));
+        this.markPlace(url, (id) => {
+            this.lostIds.delete(id);
+            this.restingIds.delete(id);
+        });
     }
 
-    /** The addresses the players show now without a place ({@link placeLost}). */
+    /**
+     * IDEE-160: the film a player shows on `url` is asleep in a long pause,
+     * its connection closed at `at`. Told as a place lost, never as a stop of
+     * ours: somebody may have taken it while he had paused, and nothing says
+     * so. What starts next on the account asks for it, and waits until the
+     * provider counts nobody. {@link placeBack}: he plays it again.
+     */
+    placeRested(url: string, at: number): void {
+        this.markPlace(url, (id) => {
+            this.lostIds.add(id);
+            this.restingIds.add(id);
+        });
+        this.noteLoss(url, at);
+    }
+
+    /**
+     * APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel a player
+     * still shows. It holds no place any more — the next start asks for one —,
+     * and its stop counts from now as any other. {@link placeBack}: the player
+     * opens it again.
+     */
+    letGo(url: string, nowMs: number = Date.now()): void {
+        this.markPlace(url, (id) => {
+            if (!this.holdsPlace(id)) return;
+            this.stopped.push({ url, at: nowMs });
+            this.lostIds.add(id);
+        });
+    }
+
+    /**
+     * The addresses the players show now without a place ({@link placeLost},
+     * {@link letGo}).
+     */
     lostUrls(): string[] {
         return [...this.playing]
             .filter(([id]) => this.lostIds.has(id))
@@ -492,4 +558,8 @@ export function notePlayingStream(
     // the page that hears the failure reads the answer at once — the
     // effect comes after.
     return () => untracked(note);
+}
+
+function sameUrls(a: readonly string[], b: readonly string[]): boolean {
+    return a.join('\n') === b.join('\n');
 }

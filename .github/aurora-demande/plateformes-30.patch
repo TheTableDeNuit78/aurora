@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts
+index 345e13e7..1faf5620 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts
+@@ -26,7 +26,7 @@ export function createCatalogItemSubtitle<C, I, S>(
+             return { key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING', params: {} };
+         const count = catalog.categoryItemCount();
+         // A platform's list still growing (idea 65): never its last count.
+-        if (platforms?.more())
++        if (platforms?.failed())
+             return {
+                 key: 'WORKSPACE.CONTEXT.ITEM_COUNT_MORE',
+                 params: { count },

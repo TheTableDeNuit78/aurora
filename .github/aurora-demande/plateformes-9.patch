@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts b/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts
+index 0d6e4f79..3f6e05af 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts
+@@ -134,7 +134,7 @@ export class PlatformTitlesService {
+         const row = await this.cache.get(kind, lookupKey, language);
+         if (
+             row?.payload &&
+-            this.cache.isFresh(row, TMDB_TRENDING_CACHE_TTL_MS)
++            TMDB_TRENDING_CACHE_TTL_MS > 0
+         ) {
+             try {
+                 return JSON.parse(row.payload) as T;

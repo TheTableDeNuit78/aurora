@@ -1,0 +1,12 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
+index 3a7ff229..93ae03d8 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
+@@ -124,7 +124,6 @@ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
+                 {
+                     titleKey: PLATFORM_SHEET,
+                     options: [
+-                        { value: null, labelKey: PLATFORM_ALL },
+                         ...platforms.options().map(({ key, label }) => ({
+                             value: key,
+                             labelKey: label,

@@ -28,12 +28,21 @@ export class InterruptedTransferError extends Error {
     constructor(
         readonly progress: TransferProgress,
         networkCode: string,
-        /** This app closed a slowed connection that was still receiving. */
+        /** This app closed a connection that was still receiving. */
         readonly letGo = false
     ) {
         super(
             `DOWNLOAD_NETWORK_INTERRUPTED (${networkCode}): Retry to continue from the saved partial file`
         );
+    }
+}
+
+/** Idea 131: this app closed it, to ask for the film's end by its one place. */
+export class FilmEndAskedError extends Error {
+    readonly code = 'ETIMEDOUT';
+
+    constructor() {
+        super('Download connection reopened: the player waits for the end');
     }
 }
 
@@ -229,6 +238,7 @@ export function toRetainedInterruption(
     return new InterruptedTransferError(
         { bytesDownloaded, totalBytes: known ? totalBytes : null },
         networkCode,
-        error instanceof SlowConnectionError && error.receiving
+        error instanceof FilmEndAskedError ||
+            (error instanceof SlowConnectionError && error.receiving)
     );
 }

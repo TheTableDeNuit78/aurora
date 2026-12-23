@@ -127,6 +127,7 @@ const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
+const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // Always answered: before any player is there, nothing holds a request back.
 type FilmMayGoOn = (url: string, cut: boolean) => Promise<boolean>;
@@ -330,8 +331,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(HOSTED_SERVER_TMDB_KEY, key),
     // C407 D: the PC's own stops, kept in memory for its phone; and what it
     // reads now, when it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1).
-    hostedServerPcStops: (stops, ...more) =>
-        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, stops, ...more),
+    hostedServerPcStops: (...said) =>
+        ipcRenderer.invoke(HOSTED_SERVER_PC_STOPS, ...said),
     // T3 (C245 b): the phone's accounts, written by the PC page.
     onHostedMirrorIncoming: (callback) => {
         const handler = (
@@ -555,6 +556,8 @@ const electronApi: ElectronBridgeApi = {
     onFilmRedemand: (mayGoOn: FilmMayGoOn) => {
         filmMayGoOn = mayGoOn;
     },
+    filmsRested: (urls: readonly string[]) =>
+        ipcRenderer.send(PLAYBACK_FILMS_RESTED, urls),
     fetchPlaylistByUrl: (
         url: string,
         title?: string,
@@ -689,6 +692,7 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { url }),
     resetAllHostConnectivityGuards: () =>
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { all: true }),
+    copyErrorReport: () => ipcRenderer.invoke('ERROR_REPORT:COPY'),
     xtreamRequest: (payload: {
         userAgent?: string;
         probe?: SourceProbeContext;
@@ -1241,12 +1245,15 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_GET_DEFAULT_FOLDER'),
     downloadsFolderExists: (folder: string) =>
         ipcRenderer.invoke('DOWNLOADS_FOLDER_EXISTS', folder),
+    downloadsDiskSpace: () => ipcRenderer.invoke('DOWNLOADS_DISK_SPACE'),
     downloadsSelectFolder: (defaultPath?: string) =>
         ipcRenderer.invoke('DOWNLOADS_SELECT_FOLDER', defaultPath),
     downloadsRevealFile: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_REVEAL_FILE', filePath),
     downloadsPlayFile: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_PLAY_FILE', filePath),
+    downloadsOpenFileHere: (filePath: string) =>
+        ipcRenderer.invoke('DOWNLOADS_OPEN_FILE_HERE', filePath),
     downloadsClearCompleted: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_CLEAR_COMPLETED', playlistId),
     onDownloadsUpdate: (callback: () => void) => {

@@ -1121,8 +1121,9 @@ a live stream, so a player that played something else is never measured.
 **No request leaves the machine.** The generated live catalog's channel and
 category logos point at `picsum.photos`. Before navigating, the journey
 registers `session.defaultSession.webRequest.onBeforeRequest` for
-`*://picsum.photos/*` from the test side and cancels those requests (the app
-registers no `onBeforeRequest` listener of its own, so none is replaced). A
+`*://picsum.photos/*` from the test side and cancels those requests (it
+replaces the app's only listener, `before-request.ts`: a journey cuts no film
+and moves no site of pictures). A
 logo therefore never loads, or fails, at a moment that depends on the
 runner's network; the number cancelled is kept as
 `evidence.externalArtworkCancelled`. Every other request goes to the mock

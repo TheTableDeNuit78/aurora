@@ -1,23 +1,371 @@
 {
- "source": "b9696dbedbb2ce0a96941d693dfc05ff9b1d91a1",
+ "source": "f4372eaab549ad613b36164e50ccc647d249e67f",
  "lots": [
-  "commit",
-  "check-speed-locks.test.mjs",
-  "tmdb-similar.util.spec.ts"
+  "f1",
+  "plateformes.cjs"
  ],
- "base": "2ff5711e8c469ff445a5e9147d3d2e98bf206796",
- "copie": null,
+ "base": "35e614969454590ae6479bb3fd8d5ee20f64347f",
+ "copie": "f1",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
+   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts",
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
    "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "plateformes-1",
+    "specs": [
+     "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts"
+    ],
+    "tombe": "asks the platforms of a country, then a page of what one of them has",
+    "dit": "les plateformes du monde entier"
+   },
+   {
+    "id": "plateformes-2",
+    "specs": [
+     "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts"
+    ],
+    "tombe": "asks the platforms of a country, then a page of what one of them has",
+    "dit": "seulement les titres que Netflix a dans toutes ses offres"
+   },
+   {
+    "id": "plateformes-3",
+    "specs": [
+     "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts"
+    ],
+    "tombe": "allows every path the app client asks TMDB for",
+    "dit": "le PC refuse la liste d’une plateforme au téléphone"
+   },
+   {
+    "id": "plateformes-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+    ],
+    "tombe": "knows a platform under a new name by its id, a new offer by its name",
+    "dit": "une plateforme au nom changé disparaît"
+   },
+   {
+    "id": "plateformes-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+    ],
+    "tombe": "knows a platform under a new name by its id, a new offer by its name",
+    "dit": "une offre neuve n’est pas reconnue"
+   },
+   {
+    "id": "plateformes-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+    ],
+    "tombe": "knows a platform under a new name by its id, a new offer by its name",
+    "dit": "la boutique d’Apple passe pour Apple TV+"
+   },
+   {
+    "id": "plateformes-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+    ],
+    "tombe": "asks five pages at a time and never past the last one",
+    "dit": "des pages demandées après la dernière"
+   },
+   {
+    "id": "plateformes-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+    ],
+    "tombe": "keeps the French name, the original one when it differs, and the year",
+    "dit": "le nom d’origine redit quand il est le même"
+   },
+   {
+    "id": "plateformes-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+    ],
+    "tombe": "asks France’s platforms once, then reads them from the base",
+    "dit": "une réponse d’hier sert pour toujours"
+   },
+   {
+    "id": "plateformes-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+    ],
+    "tombe": "gives every copy of a title, never the film of another year",
+    "dit": "le film d’une autre année est montré"
+   },
+   {
+    "id": "plateformes-11",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+    ],
+    "tombe": "puts the titles that follow after those already placed",
+    "dit": "un titre du 2e lot passe devant ceux du 1er"
+   },
+   {
+    "id": "plateformes-12",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+    ],
+    "tombe": "looks for the original name only when the French one finds nothing",
+    "dit": "le nom d’origine cherché même quand le français suffit"
+   },
+   {
+    "id": "plateformes-13",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+    ],
+    "tombe": "offers nothing without TMDB, nor on Direct",
+    "dit": "Direct offre les plateformes des séries"
+   },
+   {
+    "id": "plateformes-14",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+    ],
+    "tombe": "shows the platform’s titles, and asks for more only while the list is short",
+    "dit": "TMDB demandé sans fin"
+   },
+   {
+    "id": "plateformes-15",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+    ],
+    "tombe": "shows the platform’s titles, and asks for more only while the list is short",
+    "dit": "la suite jamais demandée"
+   },
+   {
+    "id": "plateformes-16",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+    ],
+    "tombe": "says TMDB’s silence, and asks the same titles again",
+    "dit": "après un silence, tout redemandé depuis le début"
+   },
+   {
+    "id": "plateformes-17",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+    ],
+    "tombe": "drops the answer of a platform left meanwhile",
+    "dit": "la réponse d’une plateforme quittée est montrée"
+   },
+   {
+    "id": "plateformes-18",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+    ],
+    "tombe": "matches the titles again when the account’s films change",
+    "dit": "un film ajouté n’entre pas dans sa plateforme"
+   },
+   {
+    "id": "plateformes-19",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+    ],
+    "tombe": "forgets a filter kept by the store from a page gone",
+    "dit": "le filtre d’une page fermée reste posé"
+   },
+   {
+    "id": "plateformes-20",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts"
+    ],
+    "tombe": "shows the titles of a platform in its own order until leaving Movies",
+    "dit": "la plateforme ne filtre rien"
+   },
+   {
+    "id": "plateformes-21",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts"
+    ],
+    "tombe": "shows the titles of a platform in its own order until leaving Movies",
+    "dit": "l’ordre de TMDB perdu"
+   },
+   {
+    "id": "plateformes-22",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts"
+    ],
+    "tombe": "shows the titles of a platform in its own order until leaving Movies",
+    "dit": "Séries garde la plateforme de Films"
+   },
+   {
+    "id": "plateformes-23",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts"
+    ],
+    "tombe": "shows the titles of a platform in its own order until leaving Movies",
+    "dit": "la page remonte à chaque centaine de titres"
+   },
+   {
+    "id": "plateformes-24",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts"
+    ],
+    "tombe": "replaces the same list, keeps the others, and drops the oldest past the bound",
+    "dit": "la place de Netflix prise pour celle de toute la liste"
+   },
+   {
+    "id": "plateformes-25",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts"
+    ],
+    "tombe": "names the platform chosen, and nothing without one (idea 65)",
+    "dit": "la place gardée ne dit pas sa plateforme"
+   },
+   {
+    "id": "plateformes-26",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
+    ],
+    "tombe": "tells the page a platform on its way, its failure, and lets it go for an order asked",
+    "dit": "le tri reste offert sur une plateforme"
+   },
+   {
+    "id": "plateformes-27",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
+    ],
+    "tombe": "tells the page a platform on its way, its failure, and lets it go for an order asked",
+    "dit": "« Nouveautés » garde la plateforme"
+   },
+   {
+    "id": "plateformes-28",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
+    ],
+    "tombe": "tells the page a platform on its way, its failure, and lets it go for an order asked",
+    "dit": "la page dit « rien » pendant la recherche"
+   },
+   {
+    "id": "plateformes-29",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
+    ],
+    "tombe": "tells the page a platform on its way, its failure, and lets it go for an order asked",
+    "dit": "« Réessayer » ne redemande rien"
+   },
+   {
+    "id": "plateformes-30",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+    ],
+    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
+    "dit": "le nombre d’une liste qui grandit donné pour le dernier"
+   },
+   {
+    "id": "plateformes-31",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+    ],
+    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
+    "dit": "la grille garde sa place d’une plateforme à l’autre"
+   },
+   {
+    "id": "plateformes-32",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+    ],
+    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
+    "dit": "la source JustWatch jamais nommée"
+   },
+   {
+    "id": "plateformes-33",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+    ],
+    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
+    "dit": "la plateforme choisie pas dite choisie"
+   },
+   {
+    "id": "plateformes-34",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts"
+    ],
+    "tombe": "counts as the old \"106 174 résultat(s)\", grouped as the language does",
+    "dit": "le nombre du téléphone donné pour le dernier"
+   },
+   {
+    "id": "plateformes-35",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts"
+    ],
+    "tombe": "says a platform has nothing here, and shows every title again",
+    "dit": "une plateforme sans rien ici ne le dit pas"
+   },
+   {
+    "id": "plateformes-36",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts"
+    ],
+    "tombe": "opens the platforms, « Toutes » first, and applies the one touched",
+    "dit": "aucun retour à « Toutes » dans la feuille"
+   },
+   {
+    "id": "plateformes-37",
+    "specs": [
+     "apps/web/src/app/french-no-break-spaces.spec.ts",
+     "apps/web/src/app/french-tu.spec.ts",
+     "apps/web/src/app/template-translation-keys.spec.ts"
+    ],
+    "tombe": "puts a no-break space before ; : ! ?",
+    "dit": "une ligne qui commence par « : »"
+   }
+  ],
   "formes": [
-   "tools/aurora-speed/ceilings-f4.json",
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-paths.ts",
+   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts",
+   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.html",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts",
+   "libs/portal/shared/util/src/lib/portal-catalog-facade.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts",
+   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts",
+   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-api-client.ts",
+   "libs/shared/tmdb/src/lib/tmdb.types.ts"
   ]
  }
 }

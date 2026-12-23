@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+index 4bc17f15..be9711cb 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+@@ -212,7 +212,7 @@ export function createXtreamPlatforms(
+         },
+         /** A filter the store kept from a page gone, its titles with it. */
+         restore(): void {
+-            if (store.platformFilter() && !shown()) {
++            if (!store.platformFilter() && !shown()) {
+                 store.setPlatformFilter(null);
+             }
+         },

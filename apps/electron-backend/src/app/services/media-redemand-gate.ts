@@ -1,9 +1,11 @@
 import { ipcMain, session } from 'electron';
 import {
     AURORA_PLAYING_STOPPED_MS,
+    PLAYBACK_FILMS_RESTED,
     PLAYBACK_REDEMAND_ANSWERED,
     PLAYBACK_REDEMAND_ASKED,
 } from '@iptvnator/shared/interfaces';
+import { beforeRequestsOf } from './before-request';
 
 /**
  * The page never answered: the request is dropped, never sent on a doubt.
@@ -63,7 +65,8 @@ export interface MediaRedemandGateDeps {
  * (`WebMediaPlayerImpl::OnIdleTimeout`), and his « Lecture » asks for the rest
  * by itself. Six minutes after it closed, a place the account counts is
  * somebody else's: that request waits for the page too. Sooner, the account
- * still counts ours, and would say « full » of ourselves.
+ * still counts ours, and would say « full » of ourselves. Except a film the
+ * page put to sleep (IDEE-160, {@link rested}): it gave its place back.
  *
  * Requests are followed by their id: a provider that sends the film to
  * another address fails on that one. The player asks for either again, and
@@ -76,12 +79,19 @@ export class MediaRedemandGate {
     private readonly films = new Map<string, string>();
     /** The films a server let go of, and that did not go on since. */
     private readonly cuts = new Set<string>();
+    /** The films asleep, their place given back, and not asked for since. */
+    private readonly resting = new Set<string>();
     /** When each film's last request ended, however it did. */
     private readonly ends = new Map<string, number>();
     /** The requests that wait here for the page's answer. */
     private readonly waiting = new Set<number>();
 
     constructor(private readonly deps: MediaRedemandGateDeps) {}
+
+    /** The film of these addresses gave its place back (IDEE-160). */
+    rested(urls: readonly string[]): void {
+        for (const url of urls) this.resting.add(this.films.get(url) ?? url);
+    }
 
     /** True: the request may leave. */
     async before({ id, url }: MediaRequest): Promise<boolean> {
@@ -93,7 +103,7 @@ export class MediaRedemandGate {
         }
         const film = this.films.get(url) ?? url;
         const cut = this.cuts.has(film);
-        if (!cut && !this.leftItsPlace(film)) {
+        if (!cut && !this.resting.has(film) && !this.leftItsPlace(film)) {
             this.running.set(id, film);
             return true;
         }
@@ -103,6 +113,7 @@ export class MediaRedemandGate {
         const wanted = this.waiting.delete(id);
         if (mayGoOn) {
             this.cuts.delete(film);
+            this.resting.delete(film);
             if (wanted) this.running.set(id, film);
         }
         return mayGoOn;
@@ -160,9 +171,9 @@ export class MediaRedemandGate {
 
 /**
  * Puts the gate on the app's own media requests, and the question to its
- * page. Electron keeps one listener per event: these three are nobody else's
- * (the headers use `onBeforeSendHeaders`). Called once the app is ready,
- * before the window loads.
+ * page. Electron keeps one listener per event: the first is shared with the
+ * pictures (`before-request.ts`), the two others are nobody else's. Called
+ * once the app is ready, before the window loads.
  */
 export function registerMediaRedemandGate(
     mainWindow: () => Electron.BrowserWindow | null
@@ -190,16 +201,19 @@ export function registerMediaRedemandGate(
         asked.delete(question);
     });
 
+    ipcMain.on(PLAYBACK_FILMS_RESTED, (_event, urls) => {
+        if (Array.isArray(urls))
+            gate.rested(urls.filter((url) => typeof url === 'string'));
+    });
+
     const { webRequest } = session.defaultSession;
     const media: Electron.WebRequestFilter = {
         urls: ['http://*/*', 'https://*/*'],
         types: ['media'],
     };
-    webRequest.onBeforeRequest(media, (details, callback) => {
-        void gate
-            .before(details)
-            .then((leaves) => callback({ cancel: !leaves }));
-    });
+    beforeRequestsOf('media', async (details) => ({
+        cancel: !(await gate.before(details)),
+    }));
     webRequest.onErrorOccurred(media, (details) =>
         gate.failed(details, details.error)
     );

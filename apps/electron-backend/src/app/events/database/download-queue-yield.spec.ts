@@ -464,6 +464,35 @@ describe('a download waits while somebody has its account’s place', () => {
         await waitUntil(() => urls().length === 1);
     });
 
+    // Idea 146, « Télécharger » in the player: just after an episode followed
+    // another, the account counts one stream and one has just stopped.
+    it('leaves its place to the episode Hugo watches, the one before it stopped a second ago', async () => {
+        let taken = 1;
+        const { askedAgain, runtime, statuses, urls } = await loadRuntime({
+            headers: RESUMABLE,
+            queueOrder: async () => [42],
+            taken: () => taken,
+        });
+        const { noteReading } = await import('../../services/streams-let-go');
+        await closedHisFilm(1_000);
+        noteReading('pc', [film(8).url]);
+        runtime.enqueueDownload(film(42));
+        await waitUntil(() => statuses().includes('queued'));
+        await askedAgain();
+        expect(urls()).toEqual([]);
+
+        // Nor when the provider has not counted it yet, on the phone too.
+        taken = 0;
+        noteReading('pc', []);
+        noteReading('phone', [film(8).url]);
+        await askedAgain();
+        expect(urls()).toEqual([]);
+
+        // Another account's film holds nothing here.
+        noteReading('phone', ['http://panel.example/movie/a/b/8.mkv']);
+        await waitUntil(() => urls().length === 1);
+    });
+
     it('does not take the place of the one just stopped for somebody’s', async () => {
         let taken = 0;
         const { askedAgain, runtime, statuses, urls } = await loadRuntime({

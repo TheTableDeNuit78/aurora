@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
+index 3b64b4c4..1daeb241 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
+@@ -164,7 +164,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
+     );
+     /** None over a platform's titles: they keep its own order. */
+     readonly contentSortMode = computed<PortalCatalogSortMode | null>(() => {
+-        if (this.platforms.chosen()) return null;
+         const mode = this.xtreamStore.contentSortMode();
+ 
+         return !this.supportsRatingSort && isRatingSortMode(mode)

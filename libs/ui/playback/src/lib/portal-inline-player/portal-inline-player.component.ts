@@ -65,6 +65,7 @@ import type { UpNextRailItem } from './up-next-rail.util';
 import { IdleControlsVisibility } from './idle-controls-visibility';
 import { InlinePlayerPhone } from './inline-player-phone';
 import { InlinePlayerLock } from './inline-player-lock';
+import { InlinePlayerPull } from './inline-player-pull';
 import { InlinePlayerFullscreen } from './inline-player-fullscreen';
 import { InlinePlayerMiniComponent } from './inline-player-mini.component';
 import { InlinePlayerMiniDesktopComponent } from './inline-player-mini-desktop.component';
@@ -197,6 +198,9 @@ export class PortalInlinePlayerComponent {
      * it falls in the mini, on close and on the error card. */
     protected readonly lock = new InlinePlayerLock(
         () => this.phone.active() && !this.miniLink.mini() && this.hasPlayback()
+    );
+    private readonly pull = new InlinePlayerPull(this.lock, () =>
+        this.onClose()
     );
     private readonly fullscreenLock =
         viewChild<TemplateRef<unknown>>('fullscreenLock');
@@ -429,9 +433,11 @@ export class PortalInlinePlayerComponent {
             if (element && this.phone.active()) {
                 const stopPhone = this.phone.watch(element);
                 const stopLock = this.lock.watch(element);
+                const stopPull = this.pull.watch(element);
                 onCleanup(() => {
                     stopPhone();
                     stopLock();
+                    stopPull();
                 });
             }
         });
@@ -488,9 +494,9 @@ export class PortalInlinePlayerComponent {
     }
 
     onNextEpisodeRequested(): void {
-        // Season-local navigation ends at a season's last episode; the Up
-        // next card can still offer the next season's first, which only
-        // the rail selection path knows how to play.
+        // Nothing follows the extras (season 0) by itself; the Up next
+        // card can still offer the rail's next entry, which only the rail
+        // selection path knows how to play.
         const next = this.upNextRailNext();
         if (this.seriesNavigation()?.canNext === false && next) {
             this.upNextEpisodeSelected.emit(next);

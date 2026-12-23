@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts
+index 8de8b4b3..f72f80fa 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts
+@@ -191,7 +191,7 @@ export const toPlatform =
+     (filter: SelectionState['platformFilter']) =>
+     (state: SelectionState): Partial<SelectionState> => ({
+         platformFilter: filter,
+-        ...(state.platformFilter?.key === filter?.key
++        ...(state.platformFilter?.key === filter?.key && !filter
+             ? {}
+             : { visibleCount: CATALOG_INITIAL_WINDOW }),
+     });

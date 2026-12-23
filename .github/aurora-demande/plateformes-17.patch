@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+index 4bc17f15..a52124fe 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+@@ -113,7 +113,6 @@ export function createXtreamPlatforms(
+                 asked.nextBatch
+             );
+             // Another platform chosen meanwhile, or none.
+-            if (run() !== asked || shown() !== asked) return;
+             const next: PlatformRun = {
+                 ...asked,
+                 titles: [...asked.titles, ...titles],

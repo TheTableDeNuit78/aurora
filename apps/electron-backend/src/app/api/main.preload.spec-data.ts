@@ -563,6 +563,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [soundTracks],
     },
     {
+        method: 'copyErrorReport',
+        args: [],
+        channel: 'ERROR_REPORT:COPY',
+        forwardedArgs: [],
+    },
+    {
         method: 'readSoundTracks',
         args: [],
         channel: 'SOUND_TRACKS_READ',

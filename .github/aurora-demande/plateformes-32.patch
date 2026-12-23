@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
+index ac8fae62..d1911f14 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts
+@@ -44,7 +44,7 @@ import type { PortalCatalogPlatforms } from '@iptvnator/portal/shared/util';
+                     </button>
+                 }
+                 <span class="catalog-platforms__source">{{
+-                    'WORKSPACE.PLATFORMS.SOURCE' | translate
++                    ''
+                 }}</span>
+             </div>
+         }

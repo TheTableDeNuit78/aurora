@@ -47,7 +47,10 @@ export interface WebPlayerLiveReturnDeps {
     /** The address this view noted in `PlayingStreamsService`. */
     readonly notedUrl: () => string;
     readonly ask: AskPlaceAfterCut;
-    readonly places: Pick<PlayingStreamsService, 'placeLost' | 'placeBack'>;
+    readonly places: Pick<
+        PlayingStreamsService,
+        'letGo' | 'placeLost' | 'placeBack'
+    >;
     /** Starts the channel again; false when it could not. */
     readonly restart: () => boolean;
     /** Shows the failure, as if it had just come. */
@@ -80,6 +83,8 @@ export class WebPlayerLiveReturn {
     /** This channel showed pictures, before or after a restart. */
     private played = false;
     private lost = false;
+    /** Lost by our own stop ({@link letGo}): the account still counts it. */
+    private ownStop = false;
     /** The engine asked, and somebody holds the place: its failure follows. */
     private engineFull = false;
     /** The first picture since the engine opened it again; null before it. */
@@ -98,12 +103,20 @@ export class WebPlayerLiveReturn {
         // Before Direct may play it from another address of the account: a
         // start asks for a place this player lost, never for one it holds.
         if (this.cutAgain()) this.lose();
-        if (!this.played) return;
-        if (this.noticeTimer !== null || this.noticeState()) return;
-        this.noticeTimer = setTimeout(() => {
-            this.noticeTimer = null;
-            this.noticeState.set(true);
-        }, LIVE_RETURN_NOTICE_MS);
+        this.noticeSoon();
+    }
+
+    /**
+     * APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel. Back in
+     * sight, its player asks ({@link engineAsks}) before it opens it again:
+     * the provider still counts this stop for some five minutes, as it does
+     * those of a channel he closes himself.
+     */
+    letGo(): void {
+        if (!this.deps.isLive() || this.lost) return;
+        this.lost = true;
+        this.ownStop = true;
+        this.deps.places.letGo(this.deps.notedUrl());
     }
 
     /**
@@ -115,6 +128,8 @@ export class WebPlayerLiveReturn {
         if (!this.deps.isLive()) return this.askAccount();
         if (!this.lost && !this.cutAgain()) return this.engineGoes('unknown');
         this.lose();
+        // Back in sight, with nothing on screen while the account is asked.
+        if (this.ownStop) this.noticeSoon();
         const { ticket } = this;
         const place = await this.askAccount();
         // Another channel since, or his own start: no longer its place.
@@ -211,6 +226,15 @@ export class WebPlayerLiveReturn {
         this.dropNotice();
     }
 
+    private noticeSoon(): void {
+        if (!this.played) return;
+        if (this.noticeTimer !== null || this.noticeState()) return;
+        this.noticeTimer = setTimeout(() => {
+            this.noticeTimer = null;
+            this.noticeState.set(true);
+        }, LIVE_RETURN_NOTICE_MS);
+    }
+
     private dropNotice(): void {
         if (this.noticeTimer !== null) clearTimeout(this.noticeTimer);
         this.noticeTimer = null;
@@ -279,6 +303,8 @@ export class WebPlayerLiveReturn {
 
     private engineGoes(place: PlaceAfterCut): PlaceAfterCut {
         this.backAt = null;
+        // It opens now, as a channel he chooses: nothing is down.
+        if (this.ownStop) this.dropNotice();
         this.giveBack();
         return place;
     }
@@ -293,6 +319,7 @@ export class WebPlayerLiveReturn {
     private giveBack(): void {
         if (!this.lost) return;
         this.lost = false;
+        this.ownStop = false;
         this.deps.places.placeBack(this.deps.notedUrl());
     }
 
@@ -305,8 +332,9 @@ export class WebPlayerLiveReturn {
     /** Without a network nothing is asked: its return tries at once. */
     private async askAccount(): Promise<PlaceAfterCut> {
         if (this.deps.offline()) return 'unreachable';
+        const { streamUrl, userAgent } = this.deps.stream();
         return this.deps
-            .ask(this.deps.stream())
+            .ask({ streamUrl, userAgent, letGo: this.ownStop })
             .catch((): PlaceAfterCut => 'unreachable');
     }
 

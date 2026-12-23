@@ -2,8 +2,10 @@ import type { DownloadRecoveryResult } from '@iptvnator/shared/interfaces';
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
+import { playsInApp } from '@iptvnator/shared/interfaces';
 import { DownloadListLoadState } from './download-list-load-state';
 import { DownloadThroughputTracker } from './download-throughput-tracker';
+import { DownloadWaits } from './download-waits';
 import { updateDownloadMetadata } from './downloads-metadata-update';
 import type { DownloadItem, DownloadStartInput } from './downloads.models';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
@@ -13,12 +15,16 @@ export type {
     DownloadStartInput,
     DownloadStatus,
 } from './downloads.models';
+export { RETRY_WHEN_POSSIBLE } from './download-waits';
 
 @Injectable({ providedIn: 'root' })
 export class DownloadsService implements OnDestroy {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private unsubscribe?: () => void;
     private readonly downloadListLoadState = new DownloadListLoadState();
+    private readonly waits = new DownloadWaits(this);
+    /** Idea 136: the failed ones tried again on their own, each its time. */
+    readonly retryTimes = this.waits.retryTimes.asReadonly();
 
     /** Signal for the list of downloads */
     readonly downloads = signal<DownloadItem[]>([]);
@@ -87,6 +93,7 @@ export class DownloadsService implements OnDestroy {
     ngOnDestroy() {
         this.unsubscribe?.();
         this.throughput.stop();
+        this.waits.stop();
     }
 
     /**
@@ -101,6 +108,7 @@ export class DownloadsService implements OnDestroy {
                 const list = await window.electron.downloadsGetList();
                 this.downloads.set(list);
                 this.throughput.observe(list);
+                this.waits.follow(list);
                 this.downloadListLoadState.markSucceeded();
             } catch (error) {
                 console.error(
@@ -158,10 +166,7 @@ export class DownloadsService implements OnDestroy {
             return result;
         } catch (error) {
             console.error('[DownloadsService] Error starting download:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error),
-            };
+            return failed(error);
         }
     }
 
@@ -182,10 +187,7 @@ export class DownloadsService implements OnDestroy {
                 '[DownloadsService] Error canceling download:',
                 error
             );
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error),
-            };
+            return failed(error);
         }
     }
 
@@ -203,10 +205,7 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsPause(downloadId);
         } catch (error) {
             console.error('[DownloadsService] Error pausing download:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error),
-            };
+            return failed(error);
         }
     }
 
@@ -252,10 +251,7 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsResume(downloadId, folder);
         } catch (error) {
             console.error('[DownloadsService] Error resuming download:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error),
-            };
+            return failed(error);
         }
     }
 
@@ -278,10 +274,7 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsRetry(downloadId, folder);
         } catch (error) {
             console.error('[DownloadsService] Error retrying download:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error),
-            };
+            return failed(error);
         }
     }
 
@@ -302,10 +295,7 @@ export class DownloadsService implements OnDestroy {
                 '[DownloadsService] Error re-downloading missing file:',
                 error
             );
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error),
-            };
+            return failed(error);
         }
     }
 
@@ -321,10 +311,7 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsRemove(downloadId);
         } catch (error) {
             console.error('[DownloadsService] Error removing download:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error),
-            };
+            return failed(error);
         }
     }
 
@@ -350,10 +337,27 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsPlayFile(filePath);
         } catch (error) {
             console.error('[DownloadsService] Error playing file:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error),
-            };
+            return failed(error);
+        }
+    }
+
+    /**
+     * Idea 130: the address the app's own player reads a downloaded film at;
+     * without one, the reason (`File not found`), or a format left to the
+     * system's player.
+     */
+    async openDownloadHere(
+        filePath: string
+    ): Promise<{ success: boolean; error?: string; url?: string }> {
+        const open = window.electron?.downloadsOpenFileHere;
+        if (!open || !playsInApp(filePath)) {
+            return { success: false, error: 'Not played here' };
+        }
+        try {
+            return await open(filePath);
+        } catch (error) {
+            console.error('[DownloadsService] Error opening file:', error);
+            return failed(error);
         }
     }
 
@@ -371,10 +375,7 @@ export class DownloadsService implements OnDestroy {
             return await window.electron.downloadsRevealFile(filePath);
         } catch (error) {
             console.error('[DownloadsService] Error revealing file:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error),
-            };
+            return failed(error);
         }
     }
 
@@ -550,4 +551,12 @@ export class DownloadsService implements OnDestroy {
             item.fileAvailability !== 'missing'
         );
     }
+}
+
+/** The main process could not answer. */
+function failed(error: unknown): { success: false; error: string } {
+    return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error),
+    };
 }

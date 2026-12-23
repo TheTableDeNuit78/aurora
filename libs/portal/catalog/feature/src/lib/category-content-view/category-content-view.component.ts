@@ -237,6 +237,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.searchTerm(),
             this.contentSortMode() ?? '',
             this.watchFilter.value() ?? '',
+            this.catalog.platforms?.chosen()?.key ?? '',
         ].join('|');
     });
     /** The list on show, on its account: what outlives the page is kept by it. */

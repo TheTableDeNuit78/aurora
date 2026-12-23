@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts b/libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts
+index 60cc7614..20894fa1 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts
+@@ -50,7 +50,7 @@ const KNOWN_PLATFORMS: readonly KnownPlatform[] = [
+         label: 'Apple TV+',
+         ids: [350],
+         // Never « apple tv » alone: that is the shop's name too (id 2).
+-        names: ['apple tv plus'],
++        names: ['apple tv plus', 'apple tv'],
+     },
+     {
+         key: 'paramount',

@@ -1,4 +1,6 @@
+import { isExtrasSeason } from '@iptvnator/portal/shared/util';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+
 export interface SeriesEpisodeMetadata {
     label: string;
     seasonNumber: number;
@@ -36,6 +38,52 @@ export interface ResolveSeriesPlaybackEpisodeStateOptions<
     currentEpisodeId: string | number | null | undefined;
     fallbackSeasonNumber?: number;
     fallbackEpisodeNumber?: number;
+}
+
+/**
+ * The seasons in playback order: numbered ones first, by their number (object
+ * key order is not reliable for numeric strings mixed with names), then the
+ * named ones, as the provider lists them.
+ */
+export function seasonsInPlaybackOrder<TEpisode>(
+    episodesBySeason: Record<string, readonly TEpisode[]>
+): [seasonKey: string, episodes: readonly TEpisode[]][] {
+    // Array.sort is stable: two named seasons keep their order.
+    return Object.entries(episodesBySeason).sort(([a], [b]) => {
+        const [aNumeric, bNumeric] = [a, b].map((key) =>
+            Number.isFinite(Number(key))
+        );
+        if (aNumeric && bNumeric) {
+            return Number(a) - Number(b);
+        }
+        return Number(bNumeric) - Number(aNumeric);
+    });
+}
+
+/**
+ * The episodes before and after one. A season's last episode goes on to the
+ * first one of the next season that has any, and back (idea 27). Extras
+ * (season 0) stand apart: they neither follow a season nor lead to one.
+ */
+export function episodesAround<TEpisode extends SeriesPlaybackEpisodeLike>(
+    episodesBySeason: Record<string, readonly TEpisode[]>,
+    seasonKey: string,
+    episodeIndex: number
+): { previous: TEpisode | null; next: TEpisode | null } {
+    const episodes = episodesBySeason[seasonKey] ?? [];
+    let previous = episodes[episodeIndex - 1] ?? null;
+    let next = episodes[episodeIndex + 1] ?? null;
+    if ((previous && next) || isExtrasSeason(seasonKey, episodes)) {
+        return { previous, next };
+    }
+    const seasons = seasonsInPlaybackOrder(episodesBySeason).filter(
+        ([key, list]) => list.length > 0 && !isExtrasSeason(key, list)
+    );
+    const index = seasons.findIndex(([key]) => key === seasonKey);
+    const before = seasons[index - 1]?.[1];
+    previous ??= before?.[before.length - 1] ?? null;
+    next ??= seasons[index + 1]?.[1][0] ?? null;
+    return { previous, next };
 }
 
 export function formatSeriesEpisodeLabel(
@@ -109,8 +157,7 @@ export function resolveSeriesPlaybackEpisodeState<
             seasonNumber,
             episodeNumber,
             episode,
-            previous: episodes[episodeIndex - 1] ?? null,
-            next: episodes[episodeIndex + 1] ?? null,
+            ...episodesAround(episodesBySeason, seasonKey, episodeIndex),
         };
     }
 

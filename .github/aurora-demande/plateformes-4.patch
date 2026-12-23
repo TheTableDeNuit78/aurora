@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts b/libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts
+index 60cc7614..e3788cb5 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts
+@@ -96,7 +96,7 @@ export function knownPlatformsOf(
+         const ids = rows
+             .filter(
+                 (row) =>
+-                    known.includes(row.provider_id) ||
++                    known.length === 0 ||
+                     names.includes(plainName(row.provider_name ?? ''))
+             )
+             .map((row) => row.provider_id)

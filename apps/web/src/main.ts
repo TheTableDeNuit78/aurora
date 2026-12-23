@@ -46,12 +46,19 @@ const rendererRecovery =
         : import('./renderer-reload').then(({ prepareRendererReload }) =>
               prepareRendererReload(window, restoredHref)
           );
-// The film Android closed the phone app on (`Reopen.java`); a failure here
-// must never keep the page from opening.
+// Where the page was when the phone app was closed, its steps back included
+// (`Reopen.java`), then the film that played over them; a failure here must
+// never keep the page from opening.
+const phoneSteps =
+    'AuroraPhone' in window
+        ? import('./app/phone-steps')
+              .then(({ keepPhoneSteps }) => keepPhoneSteps(window))
+              .catch(() => undefined)
+        : undefined;
 const phoneFilm =
     'AuroraReopenFilm' in window
-        ? import('./app/phone-reopen')
-              .then(({ reopenPhoneFilm }) => reopenPhoneFilm(window))
+        ? Promise.all([import('./app/phone-reopen'), phoneSteps])
+              .then(([{ reopenPhoneFilm }]) => reopenPhoneFilm(window))
               .catch(() => [])
         : undefined;
 
@@ -70,6 +77,7 @@ const phoneCopy =
 // (the default) resolves immediately.
 Promise.all([
     phoneFilm,
+    phoneSteps,
     phoneCopy,
     preparePlayerLoading(),
     rendererRecovery,
@@ -105,6 +113,12 @@ Promise.all([
         void import('./app/forget-muted-titles').then(({ forgetMutedTitles }) =>
             forgetMutedTitles(localStorage)
         );
+        // IDEE-199: the journal of errors reads what this console says; the
+        // built app alone (`file:`), a developer's console keeps its objects.
+        if (window.electron && window.location.protocol === 'file:')
+            void import('./app/services/page-errors-in-words').then(
+                ({ putErrorsInWords }) => putErrorsInWords(console)
+            );
         // C277 b1: « Retirer de ton accueil », shared with the PC's server.
         if (!window.electron)
             void Promise.all([

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+index 4bc17f15..a2b17d00 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+@@ -143,7 +143,7 @@ export function createXtreamPlatforms(
+         const streams = streamsOf(of);
+         untracked(() => {
+             const current = shown();
+-            if (!current?.titles.length) return;
++            if (!current?.titles.length || streams) return;
+             store.setPlatformFilter({
+                 key: current.platform.key,
+                 ranks: rankPlatformTitles(streams, current.titles),

@@ -17,7 +17,10 @@ import {
 } from './electron-test-fixtures';
 import { createThrottledRangeServer } from './downloads.e2e-support';
 import { closeDesktopMini } from './playable-stream-fixture';
+import { makeHeavyFilm } from './sound-film.fixture';
+import { passTime } from './support/fake-time';
 import { enterAccount } from './support/open-active-account';
+import { startSlowXtreamPortal } from './support/slow-xtream-portal';
 import { openBarTab, openDownloads } from './workspace-bar.helpers';
 import {
     configureLiveFormat,
@@ -47,7 +50,7 @@ const TWO_PLACES = {
     password: 'pleindeux',
 };
 
-type Account = typeof ONE_PLACE;
+type Account = typeof ONE_PLACE & { serverUrl?: string };
 
 type ElectronApp = Awaited<ReturnType<typeof launchElectronApp>>;
 
@@ -288,6 +291,138 @@ test('@downloads @electron on a one-place plan, a channel, then the phone readin
         await closeElectronApp(app);
         await rangeServer.close();
         await phoneRangeServer.close();
+    }
+});
+
+/**
+ * IDEE-160 (« Une longue pause rend ta place », his choice of 22 Dec 2026).
+ * What jest cannot see: made small under a copy of its picture, the paused
+ * film loses its connection to Chromium itself, in this player and its page;
+ * and the request that follows his « Lecture » goes through Electron's gate.
+ */
+test('@downloads @electron @playback a film paused for fifteen minutes gives its place back to the download, its picture untouched, then plays on at « Lecture » (idea 160)', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(240_000);
+    await resetMockServers(request, ['xtream']);
+    const rangeServer = await createThrottledRangeServer(1000);
+    const portal = await startSlowXtreamPortal(
+        {},
+        // As heavy as a real one: its ten seconds ahead read, Chromium keeps
+        // the connection open and waits. Only once asleep does it close it.
+        { file: makeHeavyFilm(), type: 'video/x-matroska' }
+    );
+    const app = await launchElectronApp(dataDir, {
+        args: ['--autoplay-policy=no-user-gesture-required'],
+    });
+    try {
+        const page = app.mainWindow;
+        const id = await downloadFromOnePlace(
+            app,
+            dataDir,
+            rangeServer.url,
+            'e2e-longue-pause',
+            { account: { ...ONE_PLACE, serverUrl: portal.origin } }
+        );
+        await page.clock.install();
+        await openBarTab(page, 'Movies');
+        await expect(page).toHaveURL(/\/vod/);
+        await page
+            .locator('app-workspace-context-panel .category-item:visible')
+            .first()
+            .click();
+        await page
+            .locator('.category-content-layout mat-card')
+            .first()
+            .click({ timeout: 20_000 });
+        const start = page.locator('[data-testid="vod-primary-action"]');
+        await expect(start).toBeEnabled({ timeout: 20_000 });
+        await start.click();
+
+        const video = page.locator('video').first();
+        const film = () =>
+            video.evaluate((element) => {
+                const player = element as HTMLVideoElement;
+                const { x, y, width, height } = player.getBoundingClientRect();
+                const { buffered } = player;
+                return {
+                    second: player.currentTime,
+                    held: buffered.length
+                        ? buffered.end(buffered.length - 1)
+                        : 0,
+                    box: { x, y, width, height },
+                };
+            });
+        const second = async () => (await film()).second;
+        await expect.poll(second, { timeout: 60_000 }).toBeGreaterThan(2);
+        await expect
+            .poll(() => downloadStatus(page, id), { timeout: 15_000 })
+            .toBe('paused');
+
+        await video.evaluate((element) =>
+            (element as HTMLVideoElement).pause()
+        );
+        await expect.poll(() => portal.filmsRead()).toBe(1);
+        const paused = await film();
+        await page.screenshot({
+            path: test.info().outputPath('longue-pause-avant.png'),
+        });
+        // Nobody else on the account: its one place was the film's.
+        portal.rewrite('get_account_info', ({ user_info }) => {
+            user_info['active_cons'] = '0';
+        });
+        await passTime(page, 15 * 60_000, 5 * 60_000);
+
+        // Small, under a copy that covers exactly what he was looking at.
+        const copy = page.locator('.html-video-player-picture canvas');
+        const covers = await copy.evaluate((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return { x, y, width, height };
+        });
+        await page.screenshot({
+            path: test.info().outputPath('longue-pause-endormi.png'),
+        });
+        for (const side of ['x', 'y', 'width', 'height'] as const)
+            expect(covers[side]).toBeCloseTo(paused.box[side], 0);
+
+        // Chromium lets go of it; its size again, the copy gone.
+        await expect
+            .poll(() => portal.filmsRead(), { timeout: 30_000 })
+            .toBe(0);
+        await expect(copy).toHaveCount(0);
+        const asleep = await film();
+        expect(asleep.box).toEqual(paused.box);
+        // The download goes on by itself.
+        await expect
+            .poll(() => downloadStatus(page, id), { timeout: 45_000 })
+            .toBe('completed');
+
+        // « Lecture »: the account asked, the film on from the same second,
+        // and past what it held — its next request was let through.
+        const asked = portal.asked('get_account_info');
+        const [x, y] = [paused.box.x + 40, paused.box.y + 40];
+        await page.mouse.move(x, y);
+        await page.mouse.move(x + 20, y + 20);
+        await page.getByTestId('player-controls-play').click();
+        await expect
+            .poll(() => portal.asked('get_account_info'))
+            .toBeGreaterThan(asked);
+        await expect
+            .poll(() => portal.filmsRead(), { timeout: 20_000 })
+            .toBe(1);
+        // read once: a film started over would get there too
+        expect(await second()).toBeGreaterThanOrEqual(paused.second - 0.5);
+        await expect
+            .poll(second, { timeout: 60_000 })
+            .toBeGreaterThan(asleep.held + 1);
+        await expect(
+            page.getByTestId('playback-diagnostic-banner')
+        ).toHaveCount(0);
+    } finally {
+        await closeElectronApp(app);
+        await rangeServer.close();
+        await portal.close();
     }
 });
 

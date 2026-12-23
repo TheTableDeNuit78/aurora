@@ -1,4 +1,5 @@
 import type { ReservedPartialDownloadFile } from './download-file-path';
+import { bringFilmEnd } from './download-film-end';
 import {
     failedWithPlace,
     isStopped,
@@ -75,6 +76,7 @@ export async function transferWithReconnects(
 
     for (;;) {
         try {
+            await bringFilmEnd(task, reservation);
             return await transfer(db, task, reservation);
         } catch (error) {
             if (isStopped(task)) {
@@ -120,8 +122,8 @@ export async function transferWithReconnects(
                 deps.delayMs ??
                 (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS);
             await waitUnlessStopped(task, delayMs);
-            // Slowed, then closed by this app: without an answer nobody is
-            // known there, it goes on.
+            // Closed by this app: without an answer nobody is known there, it
+            // goes on.
             const letGo =
                 interruption instanceof InterruptedTransferError &&
                 interruption.letGo;

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+index 4bc17f15..6d56d5db 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+@@ -154,7 +154,7 @@ export function createXtreamPlatforms(
+     effect(() => {
+         const current = shown();
+         if (
+-            current?.state === 'ready' &&
++            current?.state === 'error' &&
+             current.more &&
+             store.selectItemsFromSelectedCategory().length <=
+                 store.visibleCount()

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 50f42543..b13b346a 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -2116,7 +2116,7 @@
+             "LABEL": "Plateformes",
+             "ALL": "Toutes",
+             "PILL": "Plateforme",
+-            "SHEET": "Plateforme (source : JustWatch)",
++            "SHEET": "Plateforme (source : JustWatch)",
+             "SOURCE": "Les plus populaires d’abord · source : JustWatch",
+             "SEARCHING": "Recherche des titres de la plateforme…",
+             "EMPTY": "Rien de {{name}} dans cette liste.",

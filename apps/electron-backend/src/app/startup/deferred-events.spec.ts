@@ -40,6 +40,9 @@ jest.mock('../database/connection', () => ({
 jest.mock('../events/database.events', () =>
     mockEvents('bootstrapDatabaseEvents')
 );
+jest.mock('../events/database/download-icon', () => ({
+    showDownloadsOnIcon: jest.fn(),
+}));
 jest.mock('../events/database/downloads.events', () => ({
     resetStaleDownloads: jest.fn(),
     setMainWindow: jest.fn(),
@@ -77,6 +80,9 @@ jest.mock('../events/cast.events', () => ({
 jest.mock('../events/connectivity-guard.events', () => ({
     registerConnectivityGuardHandlers: jest.fn(),
 }));
+jest.mock('../events/error-report.events', () => ({
+    registerErrorReportHandlers: jest.fn(),
+}));
 jest.mock('../services/debug-trace', () => ({ traceStartupPhase: jest.fn() }));
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
@@ -113,6 +119,10 @@ jest.mock('../services/french-audio-listening.instance', () => ({
 jest.mock('../services/sound-tracks-reading.instance', () => ({
     registerSoundTracksReading: jest.fn(),
     stopSoundTracksReading: jest.fn(),
+}));
+jest.mock('../services/moved-pictures.instance', () => ({
+    startMovedPictures: jest.fn(),
+    stopMovedPictures: jest.fn(),
 }));
 jest.mock('../services/series-backdrop-fill.instance', () => ({
     startSeriesBackdropFill: jest.fn(),
@@ -168,6 +178,11 @@ describe('deferred startup without automatic updates', () => {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             expect(require(path).default[name]).toHaveBeenCalledTimes(1);
         }
+        const {
+            registerErrorReportHandlers,
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+        } = require('../events/error-report.events');
+        expect(registerErrorReportHandlers).toHaveBeenCalledTimes(1);
     });
 
     it('registers Windows’ notice of the waited titles on the live main window (4-15-B)', () => {
@@ -186,6 +201,21 @@ describe('deferred startup without automatic updates', () => {
         App.mainWindow = { id: 'rebuilt' };
         expect(getWindow()).toEqual({ id: 'rebuilt' });
         delete App.mainWindow;
+    });
+
+    it('binds the downloads’ news and their taskbar icon (idea 197) to each main window made', () => {
+        const deferred = require('./deferred-events');
+        const downloads = require('../events/database/downloads.events');
+        const icon = require('../events/database/download-icon');
+        const App = require('../app').default;
+
+        deferred.bootstrapDeferredEvents();
+
+        expect(
+            App.onMainWindowCreated.mock.calls.map(
+                ([listener]: [unknown]) => listener
+            )
+        ).toEqual([downloads.setMainWindow, icon.showDownloadsOnIcon]);
     });
 
     it('starts the database worker while the window loads, once, before the database is initialised', async () => {
@@ -383,9 +413,10 @@ describe('deferred startup without automatic updates', () => {
         );
     });
 
-    it('starts the fill of the series list backdrops once the database is ready, and stops it before the worker at quit (C158 a)', async () => {
+    it('starts the fill of the series list backdrops (C158 a) and the search of the moved pictures (idea 55) once the database is ready, and stops them before the worker at quit', async () => {
         const deferred = require('./deferred-events');
         const fill = require('../services/series-backdrop-fill.instance');
+        const pictures = require('../services/moved-pictures.instance');
         const { initDatabase } = require('../database/connection');
         const {
             databaseWorkerClient,
@@ -398,6 +429,10 @@ describe('deferred startup without automatic updates', () => {
         expect(
             fill.startSeriesBackdropFill.mock.invocationCallOrder[0]
         ).toBeGreaterThan(initDatabase.mock.invocationCallOrder[0]);
+        expect(pictures.startMovedPictures).toHaveBeenCalledTimes(1);
+        expect(
+            pictures.startMovedPictures.mock.invocationCallOrder[0]
+        ).toBeGreaterThan(initDatabase.mock.invocationCallOrder[0]);
 
         fill.stopSeriesBackdropFill.mockClear();
         databaseWorkerClient.shutdown.mockClear();
@@ -405,6 +440,12 @@ describe('deferred startup without automatic updates', () => {
         expect(fill.stopSeriesBackdropFill).toHaveBeenCalledTimes(1);
         expect(
             fill.stopSeriesBackdropFill.mock.invocationCallOrder[0]
+        ).toBeLessThan(
+            databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
+        );
+        expect(pictures.stopMovedPictures).toHaveBeenCalledTimes(1);
+        expect(
+            pictures.stopMovedPictures.mock.invocationCallOrder[0]
         ).toBeLessThan(
             databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
         );
