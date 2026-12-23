@@ -1,0 +1,11 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -46,7 +46,6 @@ EXE=${1:-$MAIN/.aurora/exe-a-tester}
+ OUT=$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-${2:-exe}
+ mkdir -p "$OUT"
+ # A step that failed in a first pass does not stop the next ones here: the locks of every other step are judged (pass.sh, 23 Dec 2026).
+-export PASS_MALGRE=1
+ echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+ failed=0
+ code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 direct=0 chaine=0 noms=0

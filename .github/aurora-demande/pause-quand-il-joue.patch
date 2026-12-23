@@ -1,0 +1,11 @@
+diff --git a/tools/aurora-speed/hugo-joue.sh b/tools/aurora-speed/hugo-joue.sh
+--- a/tools/aurora-speed/hugo-joue.sh
++++ b/tools/aurora-speed/hugo-joue.sh
+@@ -28,7 +28,6 @@ HUGO_JOUE_ARGS=${HUGO_JOUE_ARGS---lectures 2}
+ # and says a line only when some went by: the games are then read again. Never while he plays, nor outside a measure that holds the lock.
+ # PASS_SANS_PAUSE=1: never.
+ joue() {
+-    joue_lu && return 0
+     respirer_ici || return 1
+     joue_lu
+ }

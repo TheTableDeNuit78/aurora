@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/hugo-joue.sh b/tools/aurora-speed/hugo-joue.sh
+--- a/tools/aurora-speed/hugo-joue.sh
++++ b/tools/aurora-speed/hugo-joue.sh
+@@ -35,7 +35,7 @@ joue() {
+ # Succeeds only when a pause took place.
+ respirer_ici() {
+     local moi="" dit
+-    [ -z "${PASS_SANS_PAUSE:-}" ] && [ -n "${AURORA_FENETRE:-}" ] && [ -f "$MAIN/.claude/hooks/verrou-lourd.cjs" ] || return 1
++    [ -n "${AURORA_FENETRE:-}" ] && [ -f "$MAIN/.claude/hooks/verrou-lourd.cjs" ] || return 1
+     read -r moi 2>/dev/null < "/proc/$$/winpid"
+     [ -n "$moi" ] || return 1
+     dit=$(node "$MAIN/.claude/hooks/verrou-lourd.cjs" respirer "$AURORA_FENETRE" "$moi") || echo "pause entre deux passages : pas faite, la mesure continue" >&2

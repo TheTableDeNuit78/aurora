@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/hugo-joue.sh b/tools/aurora-speed/hugo-joue.sh
+--- a/tools/aurora-speed/hugo-joue.sh
++++ b/tools/aurora-speed/hugo-joue.sh
+@@ -29,8 +29,7 @@ HUGO_JOUE_ARGS=${HUGO_JOUE_ARGS---lectures 2}
+ # PASS_SANS_PAUSE=1: never.
+ joue() {
+     joue_lu && return 0
+-    respirer_ici || return 1
+-    joue_lu
++    return 1
+ }
+ # Succeeds only when a pause took place.
+ respirer_ici() {
