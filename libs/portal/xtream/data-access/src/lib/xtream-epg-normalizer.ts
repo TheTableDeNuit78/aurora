@@ -27,21 +27,22 @@ export interface EpgResponse {
     epg_listings?: RawEpgListing[] | Record<string, RawEpgListing> | null;
 }
 
+/** The bytes past ASCII, and the percent sign that announces one. */
+const BYTES_TO_ESCAPE = /[%\x80-\xff]/g;
+
 export class XtreamEpgNormalizer {
     /**
-     * Decode base64 unicode string (used for EPG data)
+     * Decode base64 unicode string (used for EPG data). A channel's full guide
+     * holds hundreds of them, read as its picture starts: only the bytes that
+     * need escaping are taken one by one, never every letter.
      */
     private decodeBase64Unicode(str: string): string {
         try {
             return decodeURIComponent(
-                Array.prototype.map
-                    .call(atob(str), (c: string) => {
-                        return (
-                            '%' +
-                            ('00' + c.charCodeAt(0).toString(16)).slice(-2)
-                        );
-                    })
-                    .join('')
+                atob(str).replace(
+                    BYTES_TO_ESCAPE,
+                    (byte) => '%' + byte.charCodeAt(0).toString(16)
+                )
             );
         } catch {
             return str;

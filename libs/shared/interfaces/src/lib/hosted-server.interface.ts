@@ -1,3 +1,8 @@
+import type {
+    AuroraPcDownload,
+    AuroraPcDownloadAsk,
+    AuroraPcDownloadResult,
+} from './aurora-pc-downloads';
 import type { AuroraPcFilm } from './aurora-pc-films';
 import type { AuroraElsewhereStop } from './aurora-playing';
 import type { SourceDefinition } from './source-sync.interface';
@@ -115,7 +120,10 @@ export type HostedAudioRelayRequest =
     | { id: number; kind: 'probe'; probe: HostedStreamProbeAsk }
     /** Idea 137: what is downloaded on the PC, then one of them opened. */
     | { id: number; kind: 'films' }
-    | { id: number; kind: 'film'; film: number };
+    | { id: number; kind: 'film'; film: number }
+    /** Idea 143: what the PC downloads, then its phone's press on it. */
+    | { id: number; kind: 'downloads' }
+    | { id: number; kind: 'download'; asked: AuroraPcDownloadAsk };
 
 export type HostedAudioRelayAnswer =
     | { id: number; kind: 'open'; result: AudioRelayOpenResult }
@@ -131,7 +139,14 @@ export type HostedAudioRelayAnswer =
     | { id: number; kind: 'probe'; response: HostedStreamProbeResponse | null }
     | { id: number; kind: 'films'; films: readonly AuroraPcFilm[] }
     /** Its address on the PC alone. Null: deleted since, or no such film. */
-    | { id: number; kind: 'film'; url: string | null };
+    | { id: number; kind: 'film'; url: string | null }
+    /** Null: the PC could not read them; the phone keeps what it had. */
+    | {
+          id: number;
+          kind: 'downloads';
+          downloads: readonly AuroraPcDownload[] | null;
+      }
+    | { id: number; kind: 'download'; result: AuroraPcDownloadResult };
 
 /**
  * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »): the phone's

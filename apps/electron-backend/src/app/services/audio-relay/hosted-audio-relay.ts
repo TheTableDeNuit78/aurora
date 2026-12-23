@@ -1,3 +1,9 @@
+import {
+    parseAuroraPcDownloadAsk,
+    type AuroraPcDownload,
+    type AuroraPcDownloadAsk,
+    type AuroraPcDownloadResult,
+} from '@iptvnator/shared/interfaces';
 import type {
     AuroraPcFilm,
     AudioRelayFilmTracks,
@@ -17,11 +23,15 @@ import type { AudioRelayServer } from './audio-relay.server';
  */
 export const HOSTED_AUDIO_RELAY_OWNER = -1;
 
-/** Idea 137: what is downloaded on the PC, for its phone. */
+/** Ideas 137 and 143: the PC's downloads, for its phone. */
 export interface PcFilms {
     list(): Promise<readonly AuroraPcFilm[]>;
     /** The film's address on this PC alone; null when it is gone. */
     open(id: number): Promise<string | null>;
+    /** What is on its way, or failed. */
+    downloads(): Promise<readonly AuroraPcDownload[]>;
+    /** Does it as this PC's own button; never throws. */
+    download(asked: AuroraPcDownloadAsk): Promise<AuroraPcDownloadResult>;
 }
 
 export interface HostedAudioRelayDeps {
@@ -167,6 +177,12 @@ export function parseHostedAudioRelayRequest(
                 ? { id, kind: 'film', film }
                 : null;
         }
+        case 'downloads':
+            return { id, kind: 'downloads' };
+        case 'download': {
+            const asked = parseAuroraPcDownloadAsk(request['asked']);
+            return asked ? { id, kind: 'download', asked } : null;
+        }
         default:
             return null;
     }
@@ -251,6 +267,24 @@ export class HostedAudioRelay {
             case 'film': {
                 const url = await pcFilms?.open(request.film).catch(() => null);
                 return { id: request.id, kind: 'film', url: url ?? null };
+            }
+            case 'downloads': {
+                const downloads = await pcFilms?.downloads().catch(() => null);
+                return {
+                    id: request.id,
+                    kind: 'downloads',
+                    downloads: downloads ?? null,
+                };
+            }
+            case 'download': {
+                const result = await pcFilms
+                    ?.download(request.asked)
+                    .catch(() => null);
+                return {
+                    id: request.id,
+                    kind: 'download',
+                    result: result ?? { success: false },
+                };
             }
         }
     }

@@ -392,6 +392,8 @@ describe('TmdbCacheService (the phone app, APK-MOBILE.md 4.9)', () => {
         await service.clear();
         await pending;
 
+        // Nor does the page that emptied them give it back from its memory.
+        await expect(read(service, 'id:late')).resolves.toBeNull();
         await expect(read(reopen(), 'id:late')).resolves.toBeNull();
     });
 

@@ -1,10 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import {
-    TMDB_CARD_POSTER_BASE,
-    TmdbCardPostersService,
-} from '@iptvnator/services';
+import { TmdbCardPostersService } from '@iptvnator/services';
 import type { TmdbCardTitleCandidate } from '@iptvnator/shared/interfaces';
 import { GridListComponent } from './grid-list.component';
 
@@ -15,8 +12,8 @@ import { GridListComponent } from './grid-list.component';
 const DEAD = 'https://posters.test/broken.jpg';
 const TWIN_HOST = 'http://dino.proxytx.cloud/images/movies//';
 const FILE = '4eovOD3B1W4EpPGFdLezjYesVfz.jpg';
-const TWIN = 'https://image.tmdb.org/t/p/w500/' + FILE;
-const NEMO = `${TMDB_CARD_POSTER_BASE}/nemo.jpg`;
+const TWIN = 'https://image.tmdb.org/t/p/w342/' + FILE;
+const NEMO = 'https://image.tmdb.org/t/p/w342/nemo.jpg';
 
 describe('GridListComponent — a dead card takes its TMDB poster (C161 c)', () => {
     let fixture: ComponentFixture<GridListComponent>;

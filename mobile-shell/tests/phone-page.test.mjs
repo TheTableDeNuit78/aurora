@@ -482,6 +482,45 @@ test('hot or short of battery: kept for the page’s code, and said to its sheet
     ]);
 });
 
+test('the phone’s network: kept for the page’s code before it hears of it', () => {
+    const page = open('');
+    const heard = [];
+    page.window.addEventListener('aurora:app', ({ detail }) =>
+        heard.push([detail.order, page.window.AuroraPhone.network])
+    );
+    // Not said yet: the page's own guess holds (phone-network.ts).
+    assert.equal(page.window.AuroraPhone.network, undefined);
+    const hotel = { state: 'signIn', counted: false };
+    page.app('network', hotel);
+    assert.deepEqual(heard, [['network', hotel]]);
+
+    // 4.37: the browser was « online » all along; who waits for the network hears it once, the word already kept.
+    const back = [];
+    page.window.addEventListener('online', () =>
+        back.push(page.window.AuroraPhone.network.state)
+    );
+    page.app('network', { state: 'signIn', counted: true });
+    page.app('network', { state: 'unproven' });
+    page.app('network', { state: 'internet' });
+    // No network at all: the browser says that one itself.
+    page.app('network', { state: 'none' });
+    page.app('network', { state: 'internet' });
+    assert.deepEqual(back, ['unproven']);
+});
+
+test('the wait of a start never speaks of a PC: the page is the phone’s own', () => {
+    const waits =
+        '<div id="initial-splash"><form><p>Vérifie que ton PC est allumé.</p></form></div>';
+    assert.equal(
+        open(waits).find('#initial-splash p').textContent,
+        'C’est plus long que d’habitude.'
+    );
+    assert.match(
+        open(waits, { inApp: false }).find('#initial-splash p').textContent,
+        /ton PC/
+    );
+});
+
 test('offers another player what ours cannot read, never a lost connection', () => {
     const page = open('<app-panel></app-panel>');
     page.told.length = 0;
@@ -497,7 +536,11 @@ test('offers another player what ours cannot read, never a lost connection', () 
             })
         );
     };
-    const film = { url: 'http://provider.example/film.mkv', title: 'Film' };
+    const film = {
+        url: 'http://provider.example/film.mkv',
+        title: 'Film',
+        startTime: 754.2,
+    };
     const unreadable = [
         'unsupported-codec',
         'unsupported-container',
@@ -506,10 +549,29 @@ test('offers another player what ours cannot read, never a lost connection', () 
     for (const code of unreadable) issue(code, film);
     issue('network-error', film);
     issue('unsupported-codec', {});
-    assert.deepEqual(
-        page.told,
-        unreadable.map(() => ['onPlaybackError', film.url, film.title])
-    );
+    // A channel, or a page older than the app: no second to go back to.
+    issue('unsupported-codec', { url: film.url });
+    assert.deepEqual(page.told, [
+        ...unreadable.map(() => [
+            'onPlaybackError',
+            film.url,
+            film.title,
+            754.2,
+        ]),
+        ['onPlaybackError', film.url, '', 0],
+    ]);
+});
+
+test('a film in Vorbis is asked to the app, every other to its provider', () => {
+    const { film } = open('').window.AuroraPhone;
+    const url = 'http://provider.example/movie/a b/c&d/1.mkv?x=1+2';
+    const asked = new URL(film(url, 'vorbis'));
+    assert.equal(asked.origin + asked.pathname, `${HOME}film`);
+    assert.equal(asked.searchParams.get('u'), url);
+    for (const sound of ['aac', 'opus', '', null, undefined])
+        assert.equal(film(url, sound), url);
+    // Kept on the phone: nothing to ask of anyone.
+    assert.equal(film('blob:kept', 'vorbis'), 'blob:kept');
 });
 
 test('the page keeps a phone’s width, and hears the app before its own code', () => {

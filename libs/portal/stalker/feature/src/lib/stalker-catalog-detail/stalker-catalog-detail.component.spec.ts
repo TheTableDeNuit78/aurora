@@ -64,7 +64,9 @@ class StubVodDetailsComponent {
     readonly watchedToggled = output<{ item: unknown; watched: boolean }>();
     readonly downloadRequested = output<unknown>();
     readonly backClicked = output<void>();
-    readonly inlineTimeUpdated = output<unknown>();
+    readonly hearInlineTime = input<
+        ((event: { currentTime: number; duration: number }) => void) | null
+    >(null);
     readonly inlinePlaybackClosed = output<void>();
     readonly externalPlayRequested = output<unknown>();
     readonly resetProgressRequested = output<unknown>();
@@ -688,10 +690,10 @@ describe('StalkerCatalogDetailComponent provider presentation', () => {
                 contentType: 'vod',
             },
         });
-        fixture.componentInstance.handleInlineTimeUpdate({
-            currentTime: 95,
-            duration: 100,
-        });
+        const sheet = fixture.debugElement.query(
+            By.directive(StubVodDetailsComponent)
+        ).componentInstance as StubVodDetailsComponent;
+        sheet.hearInlineTime()?.({ currentTime: 95, duration: 100 });
         expect(applyPlaybackPosition).toHaveBeenCalledWith(
             expect.objectContaining({
                 playlistId: 'stalker-1',

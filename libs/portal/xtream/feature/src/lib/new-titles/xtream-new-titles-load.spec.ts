@@ -3,7 +3,9 @@ import {
     type XtreamNewTitlesSource,
 } from './xtream-new-titles-load';
 
-type Row = Awaited<ReturnType<XtreamNewTitlesSource['getContentByXtreamId']>>;
+type Row = Awaited<
+    ReturnType<XtreamNewTitlesSource['getContentByXtreamIds']>
+>[number];
 
 function row(xtreamId: number, categoryId: number): NonNullable<Row> {
     return {
@@ -17,14 +19,15 @@ function row(xtreamId: number, categoryId: number): NonNullable<Row> {
 }
 
 /** The database as the page reads it: these rows, by account and id. */
-function source(rows: Record<string, Record<number, Row | Error>>) {
+function source(rows: Record<string, Record<number, Row>>) {
     return {
-        getContentByXtreamId: jest.fn(
-            async (xtreamId: number, playlistId: string): Promise<Row> => {
-                const found = rows[playlistId]?.[xtreamId];
-                if (found instanceof Error) throw found;
-                return found ?? null;
-            }
+        getContentByXtreamIds: jest.fn(
+            async (
+                xtreamIds: readonly number[],
+                playlistId: string,
+                _type: 'live' | 'movie' | 'series'
+            ): Promise<Row[]> =>
+                xtreamIds.map((id) => rows[playlistId]?.[id] ?? null)
         ),
         getXtreamCategories: jest.fn(
             async (
@@ -74,8 +77,14 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
             },
         ]);
         expect(shown.movies[0].type).toBe('movie');
-        expect(db.getContentByXtreamId).toHaveBeenCalledWith(3, 'a', 'movie');
-        expect(db.getContentByXtreamId).toHaveBeenCalledWith(21, 'a', 'series');
+        // One request per kind, never one per title: 215 of them on 18 Dec
+        // 2026 (5-NOUVEAUTES-LUES-UNE-PAR-UNE-F5).
+        expect(db.getContentByXtreamIds.mock.calls).toEqual([
+            [[3, 1], 'a', 'movie'],
+            [[21], 'a', 'series'],
+            [[7], 'b', 'movie'],
+            [[], 'b', 'series'],
+        ]);
         // Categories read only for a kind that has titles: b has no series.
         expect(db.getXtreamCategories.mock.calls).toEqual([
             ['a', 'movies'],
@@ -86,17 +95,39 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
         expect(shown.categoryNames?.get('50')).toBe('a series');
     });
 
-    it('leaves out a title the provider took away since, and one whose read fails — only that one', async () => {
+    it('leaves out a title the provider took away since, and a kind whose read fails — only that kind', async () => {
         const db = source({
-            a: { 1: row(1, 40), 2: new Error('busy'), 4: row(4, 40) },
+            a: { 1: row(1, 40), 4: row(4, 40), 21: row(21, 50) },
         });
-        const shown = await loadXtreamNewTitles(db, {
+        const list = {
             at: 1,
-            accounts: [{ playlistId: 'a', movies: [1, 2, 3, 4], series: [] }],
-        });
-
+            accounts: [{ playlistId: 'a', movies: [1, 2, 3, 4], series: [21] }],
+        };
+        const shown = await loadXtreamNewTitles(db, list);
         expect(shown.movies.map((card) => card.xtream_id)).toEqual([1, 4]);
-        expect(shown.series).toEqual([]);
+        expect(shown.series.map((card) => card.xtream_id)).toEqual([21]);
+
+        db.getContentByXtreamIds.mockRejectedValueOnce(new Error('busy'));
+        const halved = await loadXtreamNewTitles(db, list);
+        expect(halved.movies).toEqual([]);
+        expect(halved.series.map((card) => card.xtream_id)).toEqual([21]);
+    });
+
+    it('asks for the titles without waiting for the language rule', async () => {
+        const db = source({ a: { 1: row(1, 40) } });
+        let answer: (rule: null) => void = () => undefined;
+        const language = () =>
+            new Promise<null>((resolve) => {
+                answer = resolve;
+            });
+        const loading = loadXtreamNewTitles(
+            db,
+            { at: 1, accounts: [{ playlistId: 'a', movies: [1], series: [] }] },
+            language
+        );
+        expect(db.getContentByXtreamIds).toHaveBeenCalledTimes(2);
+        answer(null);
+        expect((await loading).movies).toHaveLength(1);
     });
 
     it('shows nothing, and reads nothing, without a list or with titles all gone', async () => {

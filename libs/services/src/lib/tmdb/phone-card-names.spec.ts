@@ -145,7 +145,6 @@ describe('PhoneCardNames', () => {
         delete page.AuroraPhone;
         Reflect.deleteProperty(document, 'hidden');
         Reflect.deleteProperty(navigator, 'onLine');
-        Reflect.deleteProperty(navigator, 'connection');
         localStorage.clear();
         jest.restoreAllMocks();
         jest.useRealTimers();
@@ -252,7 +251,16 @@ describe('PhoneCardNames', () => {
         ],
         [
             "Android's data saver is on",
-            (saveData) => define(navigator, 'connection', { saveData }),
+            // The app says it: its page's `navigator.connection` does not.
+            (saving) =>
+                Object.assign(page.AuroraPhone ?? {}, {
+                    network: {
+                        state: 'internet',
+                        counted: true,
+                        abroad: false,
+                        saving,
+                    },
+                }),
             back,
         ],
         [

@@ -306,6 +306,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         },
     },
     {
+        operation: 'DB_GET_CONTENT_BY_XTREAM_IDS',
+        args: [[42, 7], playlistId, 'movie'],
+        payload: { xtreamIds: [42, 7], playlistId, contentType: 'movie' },
+    },
+    {
         operation: 'DB_SET_CONTENT_METADATA_IF_MISSING',
         // Same object on both sides: the patch must cross the boundary
         // unreshaped, or the worker reads fields the caller never sent.

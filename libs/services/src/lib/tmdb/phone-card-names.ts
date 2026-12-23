@@ -1,5 +1,6 @@
 import {
     CARD_TITLE_LANGUAGE,
+    savesData,
     type TmdbCardPosterAnswer,
     type TmdbCardTitleCandidate,
     type TmdbCardTitleVerdict,
@@ -243,13 +244,10 @@ export class PhoneCardNames implements CardTitlesBridge {
     }
 
     private mayAsk(): boolean {
-        const { connection, onLine } = navigator as Navigator & {
-            connection?: { saveData?: boolean };
-        };
         return (
             !document.hidden &&
-            onLine !== false &&
-            connection?.saveData !== true &&
+            navigator.onLine !== false &&
+            !savesData() &&
             !this.calm()
         );
     }

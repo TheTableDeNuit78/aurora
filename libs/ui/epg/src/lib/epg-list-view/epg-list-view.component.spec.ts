@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { afterEveryRender, Component, Injector, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
@@ -166,6 +166,62 @@ describe('EpgListViewComponent', () => {
                 behavior: 'auto',
             });
             expect(component.nowStripVisible()).toBe(false);
+        } finally {
+            jest.restoreAllMocks();
+        }
+    });
+
+    // 5-GUIDE-DEFILE-SANS-REVERIFIER-F7: heard in the template, each step of
+    // the scroll checked the guide and every component above it.
+    it('checks nothing while its list scrolls, until the strip changes', async () => {
+        let rowTop = 0;
+        jest.spyOn(
+            Element.prototype,
+            'getBoundingClientRect'
+        ).mockImplementation(function (this: Element) {
+            const top = this.matches('.g-row') ? rowTop : 0;
+            const height = this.matches('.g-row') ? 60 : 400;
+            return { top, bottom: top + height, height } as DOMRect;
+        });
+        jest.spyOn(
+            HTMLElement.prototype,
+            'clientHeight',
+            'get'
+        ).mockReturnValue(400);
+        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(
+            2000
+        );
+        try {
+            setInputs({ programs: [programAt(-1, 120, 'Now')] });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            let checks = 0;
+            afterEveryRender(() => checks++, {
+                injector: TestBed.inject(Injector),
+            });
+            const settle = () =>
+                new Promise((resolve) => setTimeout(resolve, 30));
+            const scrollTo = async (top: number) => {
+                rowTop = top;
+                fixture.nativeElement
+                    .querySelector('.g-list')
+                    .dispatchEvent(new Event('scroll'));
+                await settle();
+            };
+            // The counter asks for a first check itself.
+            await settle();
+            checks = 0;
+
+            await scrollTo(-10);
+            await scrollTo(-20);
+            expect(checks).toBe(0);
+
+            await scrollTo(-200);
+            expect(component.nowStripVisible()).toBe(true);
+            expect(
+                fixture.nativeElement.querySelector('.ns-jump')
+            ).toBeTruthy();
+            expect(checks).toBeGreaterThan(0);
         } finally {
             jest.restoreAllMocks();
         }

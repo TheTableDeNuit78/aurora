@@ -376,13 +376,14 @@ export class SerialDetailsComponent implements OnDestroy {
         this.playback.closeInlinePlayer();
     }
 
-    handleInlineTimeUpdate(event: {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly handleInlineTimeUpdate = (event: {
         currentTime: number;
         duration: number;
-    }): void {
+    }): void => {
         this.titleFailure.playing(event);
         this.playback.handleInlineTimeUpdate(event);
-    }
+    };
 
     /** Its first picture ends the start shown on its row. */
     handleInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
