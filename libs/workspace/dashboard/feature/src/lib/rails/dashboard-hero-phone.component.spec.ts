@@ -12,6 +12,10 @@ import {
     DASHBOARD_HERO_IMAGE_DECODER,
     type DashboardHeroImageDecoder,
 } from './dashboard-hero-image-decoder';
+import {
+    HERO_THUMBNAILS_ALL_SHOWN,
+    type DashboardHeroThumbnailRow,
+} from './dashboard-hero-places';
 import { DASHBOARD_HERO_CLOCK } from './dashboard-hero-rotation-clock';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
@@ -183,6 +187,30 @@ describe('DashboardHeroPhoneComponent', () => {
         expect(toggled).toHaveBeenCalledTimes(1);
     });
 
+    // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: the bar waits for the others only
+    // when it is about to run; standing still, it says which title is shown.
+    it.each([
+        ['waits empty, about to run', false, 0],
+        ['stands full under reduced motion', true, 1],
+    ])(
+        'while the other titles are on their way, the bar %s',
+        (_, reducedMotion, fills) => {
+            render([slide('a', 'First')], 0);
+            fixture.componentRef.setInput('canRotate', false);
+            fixture.componentRef.setInput('reducedMotion', reducedMotion);
+            fixture.componentRef.setInput('bars', {
+                waiting: [1, 2],
+                order: [0],
+            });
+            fixture.detectChanges();
+
+            expect(host.querySelectorAll('.hero-phone__fill')).toHaveLength(
+                fills
+            );
+            expect(host.querySelector('.hero-phone__fill--running')).toBeNull();
+        }
+    );
+
     it('stars only a title that can be a favorite', () => {
         render(
             [slide('a', 'First'), slide('b', 'Second', { active: false })],
@@ -198,6 +226,8 @@ describe('DashboardHeroPhoneComponent', () => {
 describe('DashboardHeroComponent on a phone held upright', () => {
     const realMatchMedia = globalThis.matchMedia;
     let query: FakeMediaQueryList;
+    let slides: ReturnType<typeof signal<DashboardHeroSlide[]>>;
+    let thumbnails: ReturnType<typeof signal<DashboardHeroThumbnailRow>>;
     let fixture: ComponentFixture<DashboardHeroComponent>;
     let host: HTMLElement;
 
@@ -213,6 +243,8 @@ describe('DashboardHeroComponent on a phone held upright', () => {
                       media,
                       false
                   )) as unknown as MediaQueryList) as typeof globalThis.matchMedia;
+        slides = signal(loading ? [] : threeSlides());
+        thumbnails = signal(HERO_THUMBNAILS_ALL_SHOWN);
         const decode: DashboardHeroImageDecoder = () => Promise.resolve();
         TestBed.configureTestingModule({
             imports: [DashboardHeroComponent, TranslateModule.forRoot()],
@@ -228,7 +260,8 @@ describe('DashboardHeroComponent on a phone held upright', () => {
                     {
                         provide: DashboardHeroSlidesPresenter,
                         useValue: {
-                            slides: signal(loading ? [] : threeSlides()),
+                            slides,
+                            thumbnails,
                             loading: signal(loading),
                             markImageFailed: jest.fn<void, [string]>(),
                             toggleFavorite: jest.fn().mockResolvedValue(true),
@@ -274,6 +307,54 @@ describe('DashboardHeroComponent on a phone held upright', () => {
             'hero--phone'
         );
     });
+
+    // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: the row grew by one at each wide
+    // image that came in, and jumped (22 Dec 2026).
+    it.each([
+        ['a phone', true, '.hero-phone__dots', 'hero-phone__point--waiting'],
+        ['the PC', false, '.hero__dots', 'hero__dot--waiting'],
+    ])(
+        'keeps a place per title in the row from the first one shown, on %s',
+        (_, phone, row, waiting) => {
+            render(phone);
+            const [first, second, third] = slides();
+            slides.set([second]);
+            thumbnails.set({ waiting: [0, 2], order: [1] });
+            fixture.detectChanges();
+            const places = () =>
+                [...host.querySelectorAll<HTMLElement>(`${row} > *`)].map(
+                    (place) => [
+                        place.tagName,
+                        String(place.style.order ?? ''),
+                        place.classList.contains(waiting),
+                    ]
+                );
+            const pauseShown = () =>
+                !!host.querySelector(
+                    '[data-test-id=dashboard-hero-pause]:not(.hero__pause--waiting)'
+                );
+            // Two empty places, one on each side of the title shown.
+            expect(places()).toEqual([
+                ['BUTTON', '1', false],
+                ['SPAN', '0', true],
+                ['SPAN', '2', true],
+            ]);
+            const button = host.querySelector(`${row} > button`);
+            // Nothing to turn to yet: no full bar that would start again.
+            expect(pauseShown()).toBe(false);
+            expect(host.querySelector('.hero-phone__fill')).toBeNull();
+            expect(host.querySelector('.hero__controls--still')).toBeNull();
+
+            slides.set([first, second, third]);
+            thumbnails.set(HERO_THUMBNAILS_ALL_SHOWN);
+            fixture.detectChanges();
+            expect(places()).toEqual(
+                Array.from({ length: 3 }, () => ['BUTTON', '', false])
+            );
+            expect(host.querySelectorAll(`${row} > button`)[1]).toBe(button);
+            expect(pauseShown()).toBe(true);
+        }
+    );
 
     // 3R-TEL-FILMS-SAUT-IMPORT-F5: while the titles load, a phone's skeleton
     // stands where its cards will come — their box, the next one at the

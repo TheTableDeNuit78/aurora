@@ -1,0 +1,64 @@
+<ol
+    class="bar-order__list"
+    [attr.aria-labelledby]="labelledBy()"
+    [attr.aria-describedby]="describedBy()"
+    [attr.data-test-id]="testId() + '-list'"
+>
+    @for (key of shown(); track key; let first = $first, last = $last) {
+        @let name = labelKeys()[key] | translate;
+        @let up = 'SETTINGS.BAR_ORDER_UP' | translate: { screen: name };
+        @let down = 'SETTINGS.BAR_ORDER_DOWN' | translate: { screen: name };
+        <li
+            class="bar-order__item"
+            [attr.data-order-key]="key"
+            [attr.data-test-id]="testId() + '-item'"
+        >
+            <span class="bar-order__name">{{ name }}</span>
+            <button
+                mat-icon-button
+                type="button"
+                data-move="up"
+                [attr.data-test-id]="testId() + '-up-' + key"
+                [disabled]="first"
+                [matTooltip]="up"
+                [attr.aria-label]="up"
+                (click)="move(key, -1)"
+            >
+                <mat-icon svgIcon="arrow_upward" />
+            </button>
+            <button
+                mat-icon-button
+                type="button"
+                data-move="down"
+                [attr.data-test-id]="testId() + '-down-' + key"
+                [disabled]="last"
+                [matTooltip]="down"
+                [attr.aria-label]="down"
+                (click)="move(key, 1)"
+            >
+                <mat-icon svgIcon="arrow_downward" />
+            </button>
+        </li>
+    }
+</ol>
+<button
+    mat-stroked-button
+    type="button"
+    [attr.data-test-id]="testId() + '-reset'"
+    [disabled]="isOrigin()"
+    (click)="reset()"
+>
+    {{ 'SETTINGS.BAR_ORDER_RESET' | translate }}
+</button>
+<p class="visually-hidden" aria-live="polite">
+    @if (moved(); as line) {
+        {{
+            'SETTINGS.BAR_ORDER_MOVED'
+                | translate
+                    : {
+                          screen: (labelKeys()[line.key] | translate),
+                          place: line.place,
+                      }
+        }}
+    }
+</p>

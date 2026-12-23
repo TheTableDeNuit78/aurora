@@ -1,7 +1,8 @@
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { sourceDisplayName } from '@iptvnator/playlist/shared/util';
-import type { DownloadItem } from '@iptvnator/services';
+import { keptImage, type DownloadItem } from '@iptvnator/services';
 import {
+    createShortTermRank,
     getXtreamContentRoute,
     isCatalogUnavailable,
     type PlaylistMeta,
@@ -45,9 +46,12 @@ export interface SearchListRow {
 /**
  * Every word of the term is somewhere in the title, in any order — its
  * apostrophes and hyphens read as spaces or as nothing
- * (3R-RECHERCHE-SANS-ACCENTS-F5: « lhomme » meets « L’Homme »).
+ * (3R-RECHERCHE-SANS-ACCENTS-F5: « lhomme » meets « L’Homme »). A term of two
+ * letters finds the start of a name only, as in the catalog (idea 117).
  */
 export function titleMatchesTerm(title: string, term: string): boolean {
+    const shortTermRank = createShortTermRank(term);
+    if (shortTermRank) return shortTermRank(title) !== null;
     const words = searchTextForms(term).spaced.split(' ').filter(Boolean);
     if (words.length === 0) return false;
     const { spaced, glued } = searchTextForms(title);
@@ -136,7 +140,9 @@ export function matchingDownloadedSeries(
         matches.push({
             seriesXtreamId,
             title,
-            ...(posterUrl === undefined ? {} : { posterUrl }),
+            ...(posterUrl === undefined
+                ? {}
+                : { posterUrl: keptImage(members, posterUrl) ?? posterUrl }),
             episodes: members.length,
         });
     }

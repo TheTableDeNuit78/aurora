@@ -1,11 +1,17 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    XtreamHiddenTitlesService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
 } from '@iptvnator/services';
-import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
+import {
+    normalizeTitleKeys,
+    type TmdbRecommendation,
+} from '@iptvnator/shared/interfaces';
 import type { SimilarLeaveOut } from '../vod-details/vod-details-similar.service';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 import { SerialDetailsSimilarService } from './serial-details-similar.service';
@@ -44,6 +50,8 @@ function inPortal(title: string, xtreamId: number): CrossPortalSimilarItem {
 }
 
 describe('SerialDetailsSimilarService', () => {
+    afterEach(() => localStorage.clear());
+
     const setUp = (leaveOut?: SimilarLeaveOut) => {
         TestBed.configureTestingModule({
             providers: [
@@ -59,13 +67,17 @@ describe('SerialDetailsSimilarService', () => {
                     provide: CrossPortalSimilarService,
                     useValue: {
                         isAvailable: true,
-                        matchRecommendations: jest
-                            .fn()
-                            .mockResolvedValue([
+                        // They answer for what they are asked only.
+                        matchRecommendations: async (
+                            asked: readonly TmdbRecommendation[]
+                        ) =>
+                            [
                                 inPortal('The Lone Gunmen', 40),
                                 inPortal('Narcos', 41),
                                 inPortal('Better Call Saul', 42),
-                            ]),
+                            ].filter((item) =>
+                                asked.some(({ title }) => title === item.title)
+                            ),
                         visible: <T>(items: T[]) => items,
                     },
                 },
@@ -115,6 +127,22 @@ describe('SerialDetailsSimilarService', () => {
         expect(service.similarItems().map((item) => item.id)).toEqual([5]);
         expect(service.similarInPortals().map((item) => item.title)).toEqual([
             'Narcos',
+        ]);
+    });
+
+    // 3R-SIMILAIRES-TITRE-MASQUE-F3, as the old sheet's rows (D1204).
+    it('leaves out a show hidden by hand, here and in the other accounts, its namesake of another year apart', async () => {
+        const hidden = TestBed.inject(XtreamHiddenTitlesService);
+        hidden.hide('series', 'FR - Better Call Saul (2015)');
+        hidden.hide('series', 'FR - Narcos');
+        hidden.hide('series', 'FR - Ozark (1999)');
+        TestBed.resetTestingModule();
+        const service = setUp();
+        await settle();
+
+        expect(service.similarItems().map((item) => item.id)).toEqual([5]);
+        expect(service.similarInPortals().map((item) => item.title)).toEqual([
+            'The Lone Gunmen',
         ]);
     });
 });

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
+index 95c37d4..7c23200 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
+@@ -57,7 +57,7 @@ export class ChannelListItemComponent {
+     });
+     /** This address failed; another one starts afresh. */
+     readonly logoFailed = linkedSignal({
+-        source: () => this.logo(),
++        source: () => '',
+         computation: () => false,
+     });
+     readonly name = input('');

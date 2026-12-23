@@ -18,6 +18,7 @@ import {
     PORTAL_SHEET_PREFETCH,
     sheetTargetOfLink,
 } from '@iptvnator/portal/shared/util';
+import { PHONE_CALM } from '@iptvnator/services';
 import {
     MetaChipComponent,
     SheetPrefetchDirective,
@@ -27,9 +28,15 @@ import {
     touchPhone,
     WorkspaceBarOverlayService,
 } from '@iptvnator/workspace/shell/util';
+import {
+    isOnArt,
+    sharpPosterUrl,
+    showsSharpPoster,
+} from './dashboard-hero-art';
 import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
 import { DashboardHeroPhoneComponent } from './dashboard-hero-phone.component';
 import { MODIFIER_KEYS } from './dashboard-hero-modifier-keys';
+import { injectDashboardHeroOutOfSight } from './dashboard-hero-out-of-sight';
 import {
     DASHBOARD_HERO_CLOCK,
     HERO_CLOCK_CHECK_MS,
@@ -80,7 +87,8 @@ function heroSlideTitleKey(id: string): string {
  * as tall as its tallest slide and a rotation never resizes it.
  *
  * The hero is a focusable region: ←/→ switch slides, Enter follows the
- * primary action. Rotation also pauses while the document is hidden.
+ * primary action. Rotation also pauses while the document is hidden, the
+ * showcase scrolled out of the window, or the phone hot or short of battery.
  */
 @Component({
     selector: 'lib-dashboard-hero',
@@ -218,6 +226,8 @@ export class DashboardHeroComponent {
             this.userPaused() ||
             this.focusWithin() ||
             this.documentHidden() ||
+            this.outOfSight() ||
+            this.phoneCalm() ||
             this.introPlaying()
     );
 
@@ -225,6 +235,8 @@ export class DashboardHeroComponent {
     private readonly heroBox = viewChild<ElementRef<HTMLElement>>('heroBox');
     private readonly heroTopMark =
         viewChild<ElementRef<HTMLElement>>('heroTopMark');
+    private readonly outOfSight = injectDashboardHeroOutOfSight(this.heroBox);
+    private readonly phoneCalm = inject(PHONE_CALM);
     private readonly barOverlay = inject(WorkspaceBarOverlayService);
     /** The wall clock of the title on screen (see `HeroRotationClock`). */
     private readonly rotationClock = new HeroRotationClock(
@@ -278,7 +290,7 @@ export class DashboardHeroComponent {
             untracked(() => {
                 // The next one never competes with the one on screen.
                 const prepareNext = () => {
-                    if (next && next !== current) {
+                    if (next && next !== current && !this.phoneCalm()) {
                         void this.preparePoster(next);
                     }
                 };
@@ -507,32 +519,4 @@ export class DashboardHeroComponent {
         const group = (event.currentTarget as HTMLElement).parentElement;
         group?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
     }
-}
-
-/** A title with no 16:9 backdrop: its poster stands on the right, whole. */
-function showsSharpPoster(slide: DashboardHeroSlide): boolean {
-    return (
-        slide.backdropSource === 'poster' &&
-        slide.contentType !== 'live' &&
-        !!slide.backdropUrl
-    );
-}
-
-/**
- * Over a 16:9 backdrop or a live channel's stage, the text gets a soft shade
- * behind it (`.hero__content--on-art`); a poster's darkened wash and the
- * no-image ground are dark enough on their own.
- */
-function isOnArt(slide: DashboardHeroSlide): boolean {
-    return (
-        slide.contentType === 'live' ||
-        (slide.backdropSource === 'backdrop' && !!slide.backdropUrl)
-    );
-}
-
-/** The sharp poster a slide stands on the right, or null. */
-function sharpPosterUrl(slide: DashboardHeroSlide | undefined): string | null {
-    return slide && showsSharpPoster(slide)
-        ? (slide.backdropUrl ?? null)
-        : null;
 }

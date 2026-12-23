@@ -6,11 +6,13 @@ import {
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
 import {
+    type PositionsLoadState,
     XtreamPlaylistData,
     XtreamSheetPrefetch,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import { PlatformTitlesService } from './platforms/platform-titles.service';
 import {
     XTREAM_CATALOG_SORT_STATE,
     XtreamCatalogFacadeService,
@@ -35,6 +37,15 @@ const PLAYLIST_TWO: XtreamPlaylistData = {
 
 describe('XtreamCatalogFacadeService', () => {
     const sheetPrefetch = { prefetch: jest.fn() };
+    const platformTitles = {
+        available: () => true,
+        platforms: async () => [{ key: 'netflix', label: 'Netflix', ids: [8] }],
+        titles: jest.fn(),
+    };
+    const platformFilter = signal<{
+        key: string;
+        ranks: ReadonlyMap<number, number>;
+    } | null>(null);
     let service: XtreamCatalogFacadeService;
     const contentType = signal<'live' | 'vod' | 'series'>('vod');
     const selectedCategory = signal<Record<string, unknown> | null>({
@@ -54,12 +65,15 @@ describe('XtreamCatalogFacadeService', () => {
     const isPaginatedContentLoading = signal(false);
     const contentSortMode = signal<PortalCatalogSortMode>('date-desc');
     const watchStateFilter = signal<PortalWatchStateFilter>(null);
-    const positionsLoadState = signal<'idle' | 'loading' | 'ready' | 'error'>(
-        'idle'
-    );
+    const positionsLoadState = signal<PositionsLoadState>('idle');
     const positionsPlaylistId = signal<string | null>(null);
     const currentPlaylist = signal<XtreamPlaylistData | null>(PLAYLIST_ONE);
     const mergeDuplicatesState = signal({ vod: false, series: false });
+    const visibleTitles = {
+        live: [{ xtream_id: 3 }],
+        vod: [{ xtream_id: 1 }],
+        series: [{ xtream_id: 7 }],
+    };
 
     const xtreamStore = {
         selectedContentType: contentType,
@@ -67,6 +81,8 @@ describe('XtreamCatalogFacadeService', () => {
         selectedCategoryId,
         getPaginatedContent: paginatedContent,
         selectItemsFromSelectedCategory: selectedCategoryItems,
+        getVisibleContentByType: () => (type: keyof typeof visibleTitles) =>
+            visibleTitles[type],
         selectedItem,
         hasMoreContent,
         isPaginatedContentLoading,
@@ -103,6 +119,12 @@ describe('XtreamCatalogFacadeService', () => {
         hasSeriesProgress: jest.fn().mockReturnValue(false),
         getProgressPercent: jest.fn().mockReturnValue(40),
         seriesPositions: signal(new Map<number, PlaybackPositionData[]>()),
+        vodStreams: signal<object[]>([]),
+        serialStreams: signal<object[]>([]),
+        visibleCount: signal(50),
+        platformFilter,
+        setPlatformFilter: (next: ReturnType<typeof platformFilter>) =>
+            platformFilter.set(next),
     };
 
     beforeEach(() => {
@@ -124,6 +146,7 @@ describe('XtreamCatalogFacadeService', () => {
         isPaginatedContentLoading.set(false);
         contentSortMode.set('date-desc');
         currentPlaylist.set(PLAYLIST_ONE);
+        platformFilter.set(null);
 
         xtreamStore.loadAllPositions.mockClear();
         xtreamStore.setCategorySearchTerm.mockClear();
@@ -144,6 +167,7 @@ describe('XtreamCatalogFacadeService', () => {
                     useValue: xtreamStore,
                 },
                 { provide: XtreamSheetPrefetch, useValue: sheetPrefetch },
+                { provide: PlatformTitlesService, useValue: platformTitles },
             ],
         });
 
@@ -263,6 +287,14 @@ describe('XtreamCatalogFacadeService', () => {
         expect(service.categoryItemCount()).toBe(3);
     });
 
+    // 5-FILMS-F3: the very array the store keeps, by which the showcase knows
+    // that the catalogue changed.
+    it("hands the page the account's titles of the screen shown", () => {
+        expect(service.catalogTitles()).toBe(visibleTitles.vod);
+        contentType.set('series');
+        expect(service.catalogTitles()).toBe(visibleTitles.series);
+    });
+
     it('delegates loadMore and the scroll-position handoff to the store', () => {
         service.loadMore();
         expect(xtreamStore.loadMoreContent).toHaveBeenCalledTimes(1);
@@ -274,9 +306,53 @@ describe('XtreamCatalogFacadeService', () => {
         expect(service.consumeSavedScrollPosition()).toBe(420);
         expect(service.consumeSavedScrollPosition()).toBeNull();
 
-        // Synchronous in-memory appends never surface async tail states.
+        // In-memory appends never surface async tail states.
         expect(service.isAppending()).toBe(false);
         expect(service.appendError()).toBe(false);
+    });
+
+    // Idea 65: TMDB's titles come in parts, the page's own load and error
+    // states say so, and the platform's order leaves no sort to choose.
+    it('tells the page a platform on its way, its failure, and lets it go for an order asked', async () => {
+        const settle = async () => {
+            for (let turn = 0; turn < 3; turn += 1) {
+                await Promise.resolve();
+                TestBed.tick();
+            }
+        };
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        platformTitles.titles.mockRejectedValue(new Error('429'));
+        TestBed.tick();
+        await settle();
+
+        service.platforms.choose('netflix');
+        expect(service.contentSortMode()).toBeNull();
+        expect(service.isAppending()).toBe(true);
+        expect(service.isPaginatedContentLoading()).toBe(false);
+        selectedCategoryItems.set([]);
+        expect(service.isAppending()).toBe(false);
+        expect(service.isPaginatedContentLoading()).toBe(true);
+
+        await settle();
+        expect(service.isPaginatedContentLoading()).toBe(false);
+        expect(service.contentError()).toBe(true);
+        service.retryContent();
+        expect(service.contentError()).toBe(false);
+        await settle();
+        selectedCategoryItems.set([{ xtream_id: 1, title: 'A' }]);
+        expect(service.appendError()).toBe(true);
+        service.retryAppend();
+        expect(service.appendError()).toBe(false);
+        expect(platformTitles.titles).toHaveBeenCalledTimes(3);
+
+        // Back from a sheet, the platform stays; « Nouveautés » drops it.
+        service.initialize('42');
+        expect(service.platforms.chosen()?.key).toBe('netflix');
+        history.replaceState({ [XTREAM_CATALOG_SORT_STATE]: 'date-desc' }, '');
+        service.initialize('42');
+        expect(platformFilter()).toBeNull();
+        expect(service.contentSortMode()).toBe('date-desc');
+        history.replaceState(null, '');
     });
 
     it("reads each screen's « Sans doublons » back on each catalog entry (C61 2 B)", () => {
@@ -382,6 +458,9 @@ describe('XtreamCatalogFacadeService', () => {
         expect(service.watchStateFilter()).toBe('watched');
         positionsPlaylistId.set('playlist-1');
         positionsLoadState.set('ready');
+        expect(service.watchFilterLoadState()).toBe('ready');
+        // Read again, the page is told nothing: its grid stays.
+        positionsLoadState.set('refreshing');
         expect(service.watchFilterLoadState()).toBe('ready');
         currentPlaylist.set(PLAYLIST_TWO);
         expect(service.watchFilterLoadState()).toBe('idle');

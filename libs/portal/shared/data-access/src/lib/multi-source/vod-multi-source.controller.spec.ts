@@ -205,14 +205,7 @@ describe('VodMultiSourceController', () => {
     });
 
     describe('resume position', () => {
-        it('carries the last reported position', () => {
-            const controller = controllerWith('a');
-            controller.setResumeSeconds(2538);
-
-            expect(controller.getResumeSeconds()).toBe(2538);
-        });
-
-        it('ignores nonsensical positions rather than losing the good one', () => {
+        it('carries the last reported position, ignoring nonsensical ones rather than losing it', () => {
             const controller = controllerWith('a');
             controller.setResumeSeconds(2538);
 

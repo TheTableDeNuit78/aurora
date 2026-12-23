@@ -11,6 +11,7 @@ import {
     DashboardDataService,
     DashboardRecommendationsService,
     DashboardTrendingService,
+    DashboardUpcomingService,
     type DashboardFavoriteItem,
     type DashboardRecentlyAddedItem,
     type DashboardTrendingItem,
@@ -86,6 +87,7 @@ describe('dashboard posters’ star (4-7)', () => {
                     RuntimeCapabilitiesService,
                     SettingsStore,
                     DashboardRecommendationsService,
+                    DashboardUpcomingService,
                 ].map((provide) => ({ provide, useValue: {} })),
                 {
                     provide: DashboardTrendingService,

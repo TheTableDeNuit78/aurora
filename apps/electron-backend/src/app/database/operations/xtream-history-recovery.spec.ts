@@ -244,8 +244,9 @@ it('atomically replays the current journal with fresh content identities and ret
 it('deletes recovery data when the source or whole library is deleted', () => {
     const scoped = createDbMock();
     deleteHistoryRecovery(scoped.db, 'p');
-    expect(scoped.deleteRun).toHaveBeenCalledTimes(1);
+    // The journal, and the names of the titles gone (idea 126).
+    expect(scoped.deleteRun).toHaveBeenCalledTimes(2);
     const global = createDbMock();
     deleteHistoryRecovery(global.db);
-    expect(global.deleteRun).toHaveBeenCalledTimes(1);
+    expect(global.deleteRun).toHaveBeenCalledTimes(2);
 });

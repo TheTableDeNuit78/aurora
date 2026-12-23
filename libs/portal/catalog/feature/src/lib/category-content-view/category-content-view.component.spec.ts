@@ -38,6 +38,7 @@ import { registerFeaturedCases } from './testing/category-featured.cases';
 import { registerPositionsLoadCases } from './testing/category-positions-load.cases';
 import { registerInfiniteScrollCases } from './testing/category-infinite-scroll.cases';
 import { registerDetailLeaveCases } from './testing/category-detail-leave.cases';
+import { registerListBackCases } from './testing/category-list-back.cases';
 import { registerPageEntranceCases } from './testing/category-page-entrance.cases';
 import { SettingsStore } from '@iptvnator/services';
 import { createFakeCoverSizeSettings } from './testing/category-catalog-pills.cases';
@@ -105,6 +106,7 @@ describe('CategoryContentViewComponent', () => {
         contentType: signal('vod'),
         selectedCategory: signal({ id: 1 }),
         paginatedContent: signal<unknown[]>([]),
+        catalogTitles: signal<readonly object[]>([]),
         selectedCategoryTitle: signal<string | null>('Movies'),
         categoryItemCount,
         selectedItem,
@@ -172,6 +174,8 @@ describe('CategoryContentViewComponent', () => {
         catalog.selectItem.mockClear();
         catalog.selectItem.mockReturnValue(null);
         catalog.refreshSnapshotSelection.mockClear();
+        catalog.getItemProgress.mockReset();
+        catalog.getItemProgress.mockReturnValue({});
         router = {
             navigate: jest.fn(),
             // Where the page came from as it is built (S2-13): nowhere.
@@ -320,6 +324,41 @@ describe('CategoryContentViewComponent', () => {
         queryParamMap$,
     });
 
+    // 5-FILMS-F3: every card had a new object at each page more, and the grid,
+    // which keeps a card's labels by object, worked them all out again.
+    it('keeps the object of each card already there, unless its progress moved', () => {
+        const cards = () => {
+            fixture.detectChanges();
+            const grid = fixture.debugElement.query(By.css('app-grid-list'))
+                .componentInstance as MockGridListComponent;
+            return grid.items() ?? [];
+        };
+        const titles = [
+            { xtream_id: 1, title: 'A' },
+            { xtream_id: 2, title: 'B' },
+        ];
+        isPaginatedContentLoading.set(false);
+        catalog.paginatedContent.set(titles);
+        const [first, second] = cards();
+        expect(first).toEqual(titles[0]);
+
+        catalog.paginatedContent.set([...titles, { xtream_id: 3, title: 'C' }]);
+        const more = cards();
+        expect(more).toHaveLength(3);
+        expect(more[0]).toBe(first);
+        expect(more[1]).toBe(second);
+
+        catalog.getItemProgress.mockImplementation(
+            (item: { xtream_id: number }) =>
+                item.xtream_id === 2 ? { progress: 40 } : {}
+        );
+        catalog.paginatedContent.set([...titles]);
+        const moved = cards();
+        expect(moved[0]).toBe(first);
+        expect(moved[1]).toEqual({ ...titles[1], progress: 40 });
+        catalog.paginatedContent.set([]);
+    });
+
     it('counts items with the translated singular and plural keys', () => {
         isPaginatedContentLoading.set(false);
         categoryItemCount.set(1);
@@ -338,6 +377,87 @@ describe('CategoryContentViewComponent', () => {
         fixture.detectChanges();
 
         expect(subtitle()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
+    });
+
+    // Idea 65 (Hugo, 22 Dec 2026, #2548): one button per platform, and a
+    // line that never gives the count of a list still growing as its last.
+    it('offers the platforms, chooses one, and says what TMDB is at', () => {
+        const NETFLIX = { key: 'netflix', label: 'Netflix' };
+        const chosen = signal<typeof NETFLIX | null>(null);
+        const searching = signal(false);
+        const failed = signal(false);
+        const more = signal(false);
+        const options = signal<(typeof NETFLIX)[]>([]);
+        const choose = jest.fn((key: string | null) =>
+            chosen.set(key === null ? null : NETFLIX)
+        );
+        Object.assign(catalog, {
+            platforms: { options, chosen, searching, failed, more, choose },
+        });
+        try {
+            isPaginatedContentLoading.set(false);
+            categoryItemCount.set(3);
+            fixture.detectChanges();
+            const page = fixture.nativeElement as HTMLElement;
+            const buttons = () =>
+                Array.from(
+                    page.querySelectorAll<HTMLButtonElement>(
+                        '[data-test-id="catalog-platforms"] button'
+                    )
+                );
+            const line = () => {
+                fixture.detectChanges();
+                return page
+                    .querySelector('.category-subtitle')
+                    ?.textContent?.trim();
+            };
+            // TMDB off, or not answering yet: nothing on the page.
+            expect(buttons()).toEqual([]);
+
+            options.set([NETFLIX]);
+            fixture.detectChanges();
+            const pressed = () =>
+                buttons().map((button) => [
+                    button.textContent?.trim(),
+                    button.getAttribute('aria-pressed'),
+                ]);
+            expect(pressed()).toEqual([
+                ['WORKSPACE.PLATFORMS.ALL', 'true'],
+                ['Netflix', 'false'],
+            ]);
+            expect(page.textContent).toContain('WORKSPACE.PLATFORMS.SOURCE');
+            const every = fixture.componentInstance.gridResetKey();
+            const ownEmptyList = () =>
+                fixture.debugElement
+                    .query(By.directive(MockGridListComponent))
+                    .componentInstance.emptyTemplate() !== null;
+            expect(ownEmptyList()).toBe(false);
+
+            buttons()[1].click();
+            expect(choose).toHaveBeenLastCalledWith('netflix');
+            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
+            // Nothing of it here: said so without a showcase too.
+            expect(ownEmptyList()).toBe(true);
+            expect(pressed().map(([, on]) => on)).toEqual(['false', 'true']);
+            // Another list: the grid starts from its top.
+            expect(fixture.componentInstance.gridResetKey()).not.toBe(every);
+
+            more.set(true);
+            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_MORE');
+            searching.set(true);
+            isPaginatedContentLoading.set(true);
+            expect(line()).toBe('WORKSPACE.PLATFORMS.SEARCHING');
+            searching.set(false);
+            isPaginatedContentLoading.set(false);
+            failed.set(true);
+            contentError.set(true);
+            expect(line()).toBe('WORKSPACE.PLATFORMS.ERROR_TITLE');
+
+            buttons()[0].click();
+            expect(choose).toHaveBeenLastCalledWith(null);
+        } finally {
+            delete (catalog as { platforms?: unknown }).platforms;
+        }
     });
 
     it('forwards query-param search updates to the catalog facade when supported', () => {
@@ -1124,6 +1244,11 @@ describe('CategoryContentViewComponent', () => {
         queryParamMap$,
     });
     registerDetailLeaveCases({
+        getFixture: () => fixture,
+        catalog,
+        isPaginatedContentLoading,
+    });
+    registerListBackCases({
         getFixture: () => fixture,
         catalog,
         isPaginatedContentLoading,

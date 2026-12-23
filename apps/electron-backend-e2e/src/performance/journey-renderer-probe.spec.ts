@@ -35,7 +35,7 @@ const PAGE = `<!doctype html><html><head></head><body class="mat-app-background"
 <div id="initial-splash" role="status" aria-label="Loading Aurora"><span class="splash-mark">Aurora</span></div>
 <app-root><main class="workspace-content"></main></app-root></body></html>`;
 
-/** Short settle timers so the launch fixtures do not wait 500 ms each. */
+/** Short settle timers so the launch fixtures do not wait 1.5 s each. */
 const FAST_SETTLE = {
     capMs: 1_000,
     quietMs: 30,
@@ -563,16 +563,45 @@ test('counts ticks and mutations in the idle window that opens at the settle poi
         () => assertJourneyRendererProbeState(opened),
         /idle-pending/
     );
-    counter.count += 7;
-    fixture.window.document.body.append(
-        fixture.window.document.createElement('div')
-    );
+    const { body } = fixture.window.document;
+    counter.count += 3;
+    counter.count += 4;
+    body.append(fixture.window.document.createElement('div'));
+    // The batch is delivered in this microtask; settle() outlasts the window.
+    await Promise.resolve();
+    // Not the tick's: it was named by the batch that followed it.
+    body.setAttribute('class', 'later');
     await waitFor(() => fixture.rawState().idle.status === 'done');
     counter.count += 100;
     const state = fixture.state();
     assert.equal(state.counters.changeDetectionTicks, 2);
     assert.equal(state.idle.ticks, 7);
-    assert.equal(state.idle.domMutations, 1);
+    assert.equal(state.idle.domMutations, 2);
+    // Each write is one tick for the trace, and the last one before the
+    // batch takes it; what comes after the window is not traced.
+    const trace = state.idle.tickTrace ?? [];
+    assert.deepEqual(
+        trace.map((tick) => tick.hosts),
+        [[], ['document childList']]
+    );
+    assert.equal(trace[0]?.hostsAfterMs, null);
+    assert.ok((trace[1]?.hostsAfterMs ?? -1) >= 0);
+    const openedAtMs =
+        (state.idle.startEpochMs ?? 0) - fixture.window.performance.timeOrigin;
+    for (const tick of trace) {
+        assert.ok(tick.sinceIdleStartMs > 0);
+        assert.ok(
+            Math.abs(tick.sinceStartMs - tick.sinceIdleStartMs - openedAtMs) <
+                0.01
+        );
+    }
+    // The build's counter is a plain property again.
+    assert.deepEqual(Object.getOwnPropertyDescriptor(counter, 'count'), {
+        configurable: true,
+        enumerable: true,
+        value: 109,
+        writable: true,
+    });
     assert.ok(
         (state.idle.endEpochMs ?? 0) - (state.idle.startEpochMs ?? 0) >= 79
     );
@@ -733,7 +762,9 @@ test('launch options target the dashboard first card and the shared sentinel', (
         quietMs: JOURNEY_SETTLE_QUIET_MS,
         rootSelector: 'main.workspace-content',
     });
-    assert.equal(JOURNEY_SETTLE_QUIET_MS, 500);
+    // 5-LANCEMENT-COMPTEURS-REMONTES-F2: with 500 ms, the end of a launch was
+    // counted at rest in one launch out of five.
+    assert.equal(JOURNEY_SETTLE_QUIET_MS, 1_500);
     assert.equal(JOURNEY_SETTLE_CAP_MS, 3_000);
 });
 

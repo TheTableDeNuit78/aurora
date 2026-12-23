@@ -175,6 +175,36 @@ describe('SerialDetailsMenuService', () => {
         expect(enqueueSeason).toHaveBeenCalledTimes(1);
     });
 
+    it('says the season’s size and hands over the whole series (ideas 133 and 141)', async () => {
+        const container = watchableContainer();
+        const start = jest.fn().mockResolvedValue(undefined);
+        Object.assign(container.downloadPresenter, {
+            presentationVisible: signal(true),
+            menuExtras: signal({
+                downloadSize: 'about 12 GB',
+                series: {
+                    count: 62,
+                    size: 'about 70 GB',
+                    disabled: false,
+                    busy: false,
+                },
+            }),
+            series: { start },
+        });
+        seasonContainer.set(container);
+
+        expect(
+            service
+                .downloadSections()[0]
+                .items.map(({ id, hint }) => [id, hint])
+        ).toEqual([
+            [SERIES_MENU_ACTION.DownloadSeason, 'about 12 GB'],
+            [SERIES_MENU_ACTION.DownloadSeries, 'about 70 GB'],
+        ]);
+        await service.run(SERIES_MENU_ACTION.DownloadSeries);
+        expect(start).toHaveBeenCalledTimes(1);
+    });
+
     it('offers the next episode to the clipboard, never to an external player', () => {
         // 3R-LECTEURS-HTML5-SEUL-F5: HTML5 only, even with the manager
         // available and an episode to start.
@@ -402,6 +432,19 @@ describe('SerialDetailsMenuService', () => {
                 { id: 9001, type: 'series', providerId: 103 },
                 'xtream-1'
             );
+        });
+
+        // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
+        it('never says a series left Continue Watching when the removal is refused', async () => {
+            jest.mocked(
+                TestBed.inject(XTREAM_DATA_SOURCE).removeRecentItem
+            ).mockRejectedValueOnce(new Error('SQLite write failed'));
+
+            await service.run(SERIES_MENU_ACTION.HideFromContinueWatching);
+
+            expect(openSnackBar.mock.calls.map(([words]) => words)).toEqual([
+                'WORKSPACE.DASHBOARD.ACTION_FAILED',
+            ]);
         });
 
         it.each([true, false])(

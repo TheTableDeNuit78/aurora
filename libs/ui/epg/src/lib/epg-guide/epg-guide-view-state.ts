@@ -1,10 +1,14 @@
 import { computed, effect, signal, type WritableSignal } from '@angular/core';
-import { foldSearchText, EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    createFoldedTextFilter,
+    EpgProgram,
+} from '@iptvnator/shared/interfaces';
 import {
     EpgDateNavigationDirection,
     getTodayEpgDateKey,
     shiftEpgDateKey,
 } from '../epg-date';
+import { getProgramDateKey, getProgramTimeMs } from '../epg-program.utils';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
     buildGuideDayAxis,
@@ -28,6 +32,16 @@ import { EpgGuideChannel } from './epg-guide-source';
 
 /** How often the guide re-reads the clock; drives "on now" and the now-line. */
 const CLOCK_TICK_MS = 60_000;
+
+/**
+ * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the field's channel filter, through
+ * `foldSearchText` on both sides, each list folded once instead of at each
+ * letter, as Direct's (`live-channel-search.ts`): `channels` is a source's
+ * `computed`, the same array from one letter to the next.
+ */
+const guideRowsByName = createFoldedTextFilter<EpgGuideChannel>(
+    (channel) => channel.name
+);
 
 /**
  * Everything the guide renders itself from: the selected day, the persisted
@@ -166,13 +180,13 @@ export class EpgGuideViewState {
         numberByDisplayedOrder = false,
         filterText = this.filter()
     ): EpgGuideChannel[] {
-        const needle = foldSearchText(filterText.trim());
-        const onlyWithEpg = this.onlyWithEpg();
-        const visible = channels.filter(
-            (channel) =>
-                (!needle || foldSearchText(channel.name).includes(needle)) &&
-                (!onlyWithEpg || isCovered(channel.id))
-        );
+        if (!filterText.trim()) {
+            guideRowsByName.prepare(channels);
+        }
+        const named = guideRowsByName(channels, filterText);
+        const visible = this.onlyWithEpg()
+            ? named.filter((channel) => isCovered(channel.id))
+            : [...named];
         return numberByDisplayedOrder
             ? visible.map((row, index) =>
                   row.number === index + 1 ? row : { ...row, number: index + 1 }
@@ -188,6 +202,19 @@ export class EpgGuideViewState {
     goToToday(): void {
         this.dayKey.set(getTodayEpgDateKey());
         this.nowMs.set(Date.now());
+    }
+
+    /** Idea 57: select a programme's day; says where it starts on the lane. */
+    goToProgramme(program: EpgProgram, offsetMinutes: number): number | null {
+        const { start, startTimestamp } = program;
+        this.dayKey.set(
+            getProgramDateKey(start, startTimestamp, offsetMinutes)
+        );
+        return guideNowLeftPx(
+            this.axis(),
+            getProgramTimeMs(start, startTimestamp, offsetMinutes),
+            this.zoom()
+        );
     }
 
     /**

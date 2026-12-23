@@ -19,9 +19,13 @@
  * playing behind a hidden window (D243): the sound went on, and the stream
  * held the one connection many subscriptions allow. Downloads live in this
  * process and carry on — that is the point of staying open.
+ *
+ * The same pause when the PC locks (Windows + L) or goes to sleep: whoever
+ * was watching has left (idea 31). Nothing starts again by itself, and a film
+ * sent to the TV goes on.
  */
 
-import { app, Menu, Tray } from 'electron';
+import { app, Menu, powerMonitor, Tray } from 'electron';
 import { readFileSync } from 'node:fs';
 import {
     DEFAULT_APP_LANGUAGE,
@@ -58,6 +62,12 @@ export interface CloseToTrayIcon {
     setToolTip(toolTip: string): void;
     setContextMenu(menu: unknown): void;
     on(event: 'double-click', listener: () => void): unknown;
+}
+
+/** The slice of `Electron.PowerMonitor` this needs. */
+export interface CloseToTrayPower {
+    on(event: 'lock-screen', listener: () => void): unknown;
+    on(event: 'suspend', listener: () => void): unknown;
 }
 
 export interface TrayMenuItem {
@@ -152,6 +162,15 @@ export class CloseToTray {
         });
     }
 
+    /** The PC locks or goes to sleep: what plays waits there. */
+    pauseWhenLocked(power: CloseToTrayPower): void {
+        const pause = () => {
+            if (this.window) this.pausePlayback(this.window);
+        };
+        power.on('lock-screen', pause);
+        power.on('suspend', pause);
+    }
+
     /** Tray double-click and « Open Aurora ». */
     showWindow(): void {
         focusExistingWindow(this.window);
@@ -210,7 +229,11 @@ export class CloseToTray {
 
         event.preventDefault();
         win.hide();
-        if (!win.webContents.isDestroyed()) {
+        this.pausePlayback(win);
+    }
+
+    private pausePlayback(win: CloseToTrayWindow): void {
+        if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
             win.webContents.send(WINDOW_HIDDEN_TO_TRAY);
         }
     }
@@ -239,6 +262,7 @@ export function bootstrapCloseToTray(
         labels: auroraTrayLabels,
     });
     closeToTray.trackQuitLifecycle();
+    closeToTray.pauseWhenLocked(powerMonitor);
     // BrowserWindow satisfies CloseToTrayWindow at runtime; the cast only
     // bridges Electron's per-event `on` overloads to the structural type.
     onMainWindowCreated((win) =>

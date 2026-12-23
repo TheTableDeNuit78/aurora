@@ -1,4 +1,5 @@
-import type { APIRequestContext, Page, Route } from '@playwright/test';
+import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
+import { setSwitch } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { importFini } from './telephone-import.fixture';
@@ -53,12 +54,183 @@ async function filmsAvecImageLesPlusRecents(
         .map(({ film }) => film.name);
 }
 
+/**
+ * Le doigt posé 0,9 s au même endroit, puis levé : l'appui long que Chromium
+ * reconnaît lui-même, pas un `contextmenu` fabriqué. Par la souris changée en
+ * doigt, le mode téléphone des outils de développement : un toucher injecté
+ * (`Input.dispatchTouchEvent`, donc `page.touchscreen`) n'a jamais d'appui
+ * long, Chromium y met un délai sans fin (touch_emulator_impl.cc), et
+ * `Input.synthesizeTapGesture` n'en a pas donné non plus.
+ *
+ * Rouge ici : le geste n'est pas arrivé à la page ; rouge après : c'est l'app.
+ */
+async function doigtAppuye(page: Page, x: number, y: number): Promise<void> {
+    await page.evaluate(() => {
+        delete document.documentElement.dataset['appuiLong'];
+        window.addEventListener(
+            'contextmenu',
+            () => {
+                document.documentElement.dataset['appuiLong'] = 'oui';
+            },
+            { capture: true, once: true }
+        );
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const doigt = {
+        x: Math.round(x),
+        y: Math.round(y),
+        button: 'left',
+        clickCount: 1,
+    } as const;
+    try {
+        await cdp.send('Emulation.setEmitTouchEventsForMouse', {
+            enabled: true,
+            configuration: 'mobile',
+        });
+        await cdp.send('Input.emulateTouchFromMouseEvent', {
+            type: 'mousePressed',
+            ...doigt,
+        });
+        await new Promise((fini) => setTimeout(fini, 900));
+        await cdp.send('Input.emulateTouchFromMouseEvent', {
+            type: 'mouseReleased',
+            ...doigt,
+        });
+        await expect(
+            page.locator('html'),
+            "Chromium envoie l'appui long à la page"
+        ).toHaveAttribute('data-appui-long', 'oui');
+    } finally {
+        await cdp.send('Emulation.setEmitTouchEventsForMouse', {
+            enabled: false,
+        });
+        await cdp.detach();
+    }
+}
+
 /** Le compte ajouté (Films s'ouvre), l'app en français, Films relu. */
 async function ouvrirFilms(page: Page): Promise<void> {
     await addXtreamPortal(page, COMPTE);
     await page.evaluate((langue) => localStorage.setItem(langue, 'fr'), LANGUE);
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+}
+
+/**
+ * Le Retour d'Android quand une feuille est ouverte : le système demande de
+ * fermer (`CloseWatcher`). Au clavier, la même demande est Échap, donnée ici
+ * sans que la page voie la touche : seule la demande compte.
+ * (`page.goBack()` recule dans l'historique, ce que ce Retour ne fait plus.)
+ */
+async function demanderDeFermer(page: Page): Promise<void> {
+    await page.evaluate(() =>
+        window.addEventListener(
+            'keydown',
+            (touche) => touche.stopImmediatePropagation(),
+            { capture: true, once: true }
+        )
+    );
+    await page.keyboard.press('Escape');
+}
+
+/** Les plateformes que TMDB dit en France : deux connues, une boutique. */
+const PLATEFORMES = [
+    { provider_id: 337, provider_name: 'Disney Plus' },
+    { provider_id: 2, provider_name: 'Apple TV' },
+    { provider_id: 8, provider_name: 'Netflix' },
+];
+/**
+ * Ce que Netflix a en France, du plus populaire au moins populaire, par page
+ * de TMDB : des titres du compte, un qu'il n'a pas, et la suite à la page 6,
+ * que l'app ne demande qu'après les cinq premières.
+ */
+const CHEZ_NETFLIX = {
+    movie: {
+        1: ['Quantum Comet', 'Film que le compte n’a pas', 'Crimson Skylark'],
+        6: ['Nova Relay'],
+    },
+    tv: {
+        1: ['Neon Sparrow', 'Série que le compte n’a pas', 'Starfall Academy'],
+        6: ['Alley Mask'],
+    },
+};
+
+/** Un faux TMDB : ses plateformes, et Netflix seul a des titres. */
+async function servirPlateformes(page: Page): Promise<void> {
+    await page.route('https://api.themoviedb.org/**', (route) => {
+        const { pathname, searchParams } = new URL(route.request().url());
+        const enFrance = searchParams.get('watch_region') === 'FR';
+        if (enFrance && pathname.includes('/watch/providers/'))
+            return route.fulfill({ json: { results: PLATEFORMES } });
+        if (!enFrance || !pathname.includes('/discover/'))
+            return route.fulfill({ json: { results: [] } });
+
+        const genre = pathname.endsWith('/tv') ? 'tv' : 'movie';
+        const numero = Number(searchParams.get('page') ?? 1);
+        const netflix = (searchParams.get('with_watch_providers') ?? '')
+            .split('|')
+            .includes('8');
+        const pages: Record<number, string[]> = CHEZ_NETFLIX[genre];
+        return route.fulfill({
+            json: {
+                page: numero,
+                total_pages: netflix ? 6 : 1,
+                results: ((netflix && pages[numero]) || []).map(
+                    (titre, rang) => ({
+                        id: numero * 100 + rang,
+                        [genre === 'tv' ? 'name' : 'title']: titre,
+                    })
+                ),
+            },
+        });
+    });
+}
+
+/** La rangée des plateformes : sous le titre, sur son bord gauche, sans le toucher. */
+async function sousLeTitre(titre: Locator, bouton: Locator): Promise<void> {
+    await expect(async () => {
+        // Le bord des lettres : le titre de la vitrine a sa marge en dedans.
+        const lettres = await titre.evaluate((element) => {
+            const texte = document.createRange();
+            texte.selectNodeContents(element);
+            const { left, bottom } = texte.getBoundingClientRect();
+            return { left, bottom };
+        });
+        const boite = await bouton.boundingBox();
+        expect(Math.abs((boite?.x ?? -99) - lettres.left)).toBeLessThanOrEqual(
+            2
+        );
+        expect((boite?.y ?? 0) - lettres.bottom).toBeGreaterThanOrEqual(8);
+    }).toPass({ timeout: 10_000 });
+}
+
+/**
+ * TMDB allumé dans les Réglages (sur la largeur du PC), l'app toujours en
+ * français : les Réglages enregistrés l'emportent sur la langue du démarrage,
+ * et « fr » ne s'y enregistre que s'il change. Puis cet écran.
+ */
+async function allumerTmdb(
+    page: Page,
+    ecran: { width: number; height: number }
+): Promise<void> {
+    await page.evaluate((cle) => localStorage.setItem(cle, 'en'), LANGUE);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/workspace/settings/tmdb');
+    const enregistrer = page.getByTestId('save-settings');
+    await setSwitch(
+        page.locator('[data-test-id="tmdb-enabled"] [role="switch"]'),
+        true
+    );
+    await page.getByTestId('tmdb-api-key').fill('fixture-key');
+    await enregistrer.click();
+    await expect(enregistrer).toBeHidden();
+    await page.goto('/workspace/settings/general');
+    await page.getByTestId('select-language').click();
+    await page.locator('mat-option[data-test-id="fr"]').click();
+    await enregistrer.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+    await expect(enregistrer).toBeHidden();
+    await page.setViewportSize(ecran);
 }
 
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
@@ -80,7 +252,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('Films de haut en bas : la vitrine, les pastilles, tourné, le tri et le visionnage, la page Catégories, puis Séries', async ({
+    test('Films de haut en bas : la vitrine, les pastilles, tourné, le tri et le visionnage, le doigt appuyé, la page Catégories, puis Séries', async ({
         page,
         request,
     }) => {
@@ -334,6 +506,16 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(feuille).toHaveCount(0);
             await expect(tri).toHaveText(/^\s*Nom \(A→Z\)\s*$/);
 
+            // Le Retour d'Android aussi, et Films reste dessous
+            // (3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8).
+            const adresse = page.url();
+            await tri.tap();
+            await expect(feuille).toBeVisible();
+            await demanderDeFermer(page);
+            await expect(feuille).toHaveCount(0);
+            expect(page.url()).toBe(adresse);
+            await expect(tri).toHaveText(/^\s*Nom \(A→Z\)\s*$/);
+
             // La feuille « Montrer » : « Vus » n'en garde aucun (rien n'est vu
             // sur ce compte), la pastille allumée ; « Tous les films » les rend.
             const avant = await cartes.count();
@@ -365,6 +547,38 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
+        });
+
+        // 3R-TEL-REGLAGES-MOTS-SOURIS-F1 : au téléphone, les Réglages disent
+        // « Garde le doigt appuyé sur une affiche…, puis « Masquer ce titre » » ;
+        // la ligne « réafficher » remet le titre pour les étapes d'après.
+        await test.step('le doigt appuyé sur une affiche : son menu, « Masquer ce titre », puis « réafficher »', async () => {
+            const carte = page
+                .locator(
+                    'app-grid-list.grid-list--aurora .grid-list__grid > mat-card'
+                )
+                .first();
+            await carte.scrollIntoViewIfNeeded();
+            const nom = (await carte.getAttribute('title')) ?? '';
+            expect(nom).not.toBe('');
+            const boite = await carte.boundingBox();
+            expect(boite).not.toBeNull();
+            const b = boite as NonNullable<typeof boite>;
+            const adresse = page.url();
+
+            await doigtAppuye(page, b.x + b.width / 2, b.y + b.height / 3);
+            const masquer = page.getByTestId('catalog-card-hide');
+            await expect(masquer).toBeVisible();
+            // Le doigt levé n'a pas ouvert la fiche dessous.
+            expect(page.url()).toBe(adresse);
+
+            await masquer.tap();
+            const masques = page.getByTestId('catalog-hidden-titles');
+            await expect(masques).toHaveText(/1 titre\(s\) masqué\(s\)/);
+            await expect(carte).not.toHaveAttribute('title', nom);
+            await masques.tap();
+            await expect(masques).toHaveCount(0);
+            await expect(carte).toHaveAttribute('title', nom);
         });
 
         // T-CATEGORIES-PASTILLES (Hugo, 7 déc. 2026 à 21:10, #2184 : « termine
@@ -421,7 +635,13 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             );
             expect(l.y).toBeGreaterThanOrEqual(c.y + c.height - 1);
             expect(o.y).toBeGreaterThanOrEqual(l.y + l.height - 1);
-            expect(l.height).toBeLessThanOrEqual(40);
+            // La place qu'elle prend dans la page : ses 7 px pour le doigt, en
+            // haut et en bas, ses marges les rendent.
+            const rendu = await ligne.evaluate((e) => {
+                const { marginTop, marginBottom } = getComputedStyle(e);
+                return parseFloat(marginTop) + parseFloat(marginBottom);
+            });
+            expect(l.height + rendu).toBeLessThanOrEqual(40);
             expect(
                 await ligne.evaluate((e) => getComputedStyle(e).overflowX)
             ).toBe('auto');
@@ -616,6 +836,14 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
                 `· ${nom}`
             );
 
+            // Le Retour d'Android fait comme ‹.
+            const adresse = page.url();
+            await liste.tap();
+            await expect(pageCategories).toHaveClass(/drawer-open/);
+            await demanderDeFermer(page);
+            await expect(pageCategories).not.toHaveClass(/drawer-open/);
+            expect(page.url()).toBe(adresse);
+
             // La barre du bas reste utilisable : Séries, d'un toucher.
             await liste.tap();
             await expect(pageCategories).toHaveClass(/drawer-open/);
@@ -658,6 +886,98 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
                 / catégories? · [\d\s\u202f]+ séries?\s*$/
             );
             await expect(tout).toHaveClass(/is-chosen/);
+        });
+
+        // Idée 65 (Hugo, 22 déc. 2026, #2548 : « Films et séries par
+        // plateforme ») : une pastille et sa feuille ; « Netflix » ne garde que
+        // ce que le compte a, le plus populaire d'abord.
+        await test.step('Séries : la pastille « Plateforme », Netflix dans l’ordre de TMDB, puis « Toutes »', async () => {
+            const series = page.url();
+            // Sans TMDB, aucune plateforme.
+            const pastille = page.getByTestId('catalog-platform-pill');
+            await expect(pastille).toHaveCount(0);
+            await servirPlateformes(page);
+            await allumerTmdb(page, TELEPHONE);
+            await page.goto(series);
+            const tri = page.getByTestId('catalog-sort-pill');
+            const titres = page.locator(
+                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
+            );
+            await expect(pastille).toBeVisible({ timeout: 20_000 });
+            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+            await importFini(page);
+            // Leur texte entier : `innerText` est vide pour une carte que le
+            // navigateur n'a pas encore dessinée, sous l'écran.
+            const toutes = await titres.allTextContents();
+            expect(toutes.length).toBeGreaterThan(3);
+            await expect(pastille).toHaveText(/^\s*Plateforme\s*$/);
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-tel-toutes.png'),
+                animations: 'disabled',
+            });
+
+            // La feuille : celles que TMDB dit en France, la boutique ôtée ;
+            // son titre nomme JustWatch, la condition de TMDB.
+            const feuille = page.getByTestId('catalog-choice-sheet');
+            const lignes = feuille.getByTestId('catalog-choice-row');
+            await pastille.tap();
+            await expect(feuille.locator('h2')).toHaveText(
+                'Plateforme (source : JustWatch)'
+            );
+            await expect(lignes).toHaveText(['Toutes', 'Netflix', 'Disney+']);
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-tel-feuille.png'),
+                animations: 'disabled',
+            });
+
+            // Netflix : ses titres du compte, la 6e page de TMDB comprise,
+            // dans son ordre ; plus de tri à choisir.
+            await lignes.nth(1).tap();
+            await expect(feuille).toHaveCount(0);
+            await expect(titres).toHaveText([
+                'Neon Sparrow',
+                'Starfall Academy',
+                'Alley Mask',
+            ]);
+            await expect(pastille).toHaveText(/^\s*Netflix\s*$/);
+            await expect(page.getByTestId('catalog-result-count')).toHaveText(
+                /^\s*3 résultat/
+            );
+            await expect(tri).toBeHidden();
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-tel-netflix.png'),
+                animations: 'disabled',
+            });
+
+            // « Toutes » rend la liste d'avant.
+            await pastille.tap();
+            await expect(lignes.nth(1)).toHaveAttribute('aria-current', 'true');
+            await lignes.first().tap();
+            await expect(titres).toHaveText(toutes);
+            await expect(pastille).toHaveText(/^\s*Plateforme\s*$/);
+            await expect(tri).toBeVisible();
+
+            // Sur un grand écran, la même page a la rangée de boutons sous
+            // son titre, comme l'app du PC : la vitrine n'est qu'à eux deux.
+            await page.setViewportSize({ width: 1440, height: 900 });
+            const boutons = page
+                .getByTestId('catalog-platforms')
+                .getByRole('button');
+            await expect(boutons).toHaveText(['Toutes', 'Netflix', 'Disney+']);
+            await sousLeTitre(
+                page.locator('.catalog-page-title'),
+                boutons.first()
+            );
+            await boutons.nth(1).click();
+            await expect(titres).toHaveText([
+                'Neon Sparrow',
+                'Starfall Academy',
+                'Alley Mask',
+            ]);
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-vitrine-netflix.png'),
+                animations: 'disabled',
+            });
         });
     });
 
@@ -931,5 +1251,62 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
         await expect(page.getByTestId('catalog-watch-select')).toBeVisible();
         await expect(page.getByTestId('catalog-sort-pill')).toBeHidden();
         await expect(page.getByTestId('catalog-watch-pill')).toBeHidden();
+
+        // Idée 65 : sans TMDB, aucune plateforme ; avec lui, une rangée de
+        // boutons sous le titre.
+        const rangee = page.getByTestId('catalog-platforms');
+        await expect(rangee).toHaveCount(0);
+        await test.step('Films avec TMDB : la rangée des plateformes, Netflix, puis une sans rien ici', async () => {
+            const films = page.url();
+            await servirPlateformes(page);
+            await allumerTmdb(page, { width: 1440, height: 900 });
+            await page.goto(films);
+            const boutons = rangee.getByRole('button');
+            const choisi = rangee.locator('button[aria-pressed="true"]');
+            const titres = page.locator(
+                'app-grid-list .grid-list__grid > mat-card .title'
+            );
+            await expect(boutons).toHaveText(['Toutes', 'Netflix', 'Disney+'], {
+                timeout: 20_000,
+            });
+            await expect(rangee).toContainText('JustWatch');
+            await expect(choisi).toHaveText('Toutes');
+            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+            await importFini(page);
+            const toutes = await titres.allTextContents();
+            expect(toutes.length).toBeGreaterThan(3);
+            await sousLeTitre(page.locator('.category-title'), boutons.first());
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-pc-toutes.png'),
+                animations: 'disabled',
+            });
+
+            await boutons.nth(1).click();
+            await expect(choisi).toHaveText('Netflix');
+            await expect(titres).toHaveText([
+                'Quantum Comet',
+                'Crimson Skylark',
+                'Nova Relay',
+            ]);
+            await expect(page.getByTestId('catalog-sort-select')).toBeHidden();
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-pc-netflix.png'),
+                animations: 'disabled',
+            });
+
+            // Une plateforme sans rien dans ce compte le dit, et rend tout.
+            await boutons.nth(2).click();
+            const rien = page.getByTestId('catalog-empty-platform');
+            await expect(rien).toContainText(
+                'Rien de Disney+ dans cette liste.'
+            );
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-pc-rien.png'),
+                animations: 'disabled',
+            });
+            await rien.getByRole('button', { name: 'Tout afficher' }).click();
+            await expect(choisi).toHaveText('Toutes');
+            await expect(titres).toHaveText(toutes);
+        });
     });
 });

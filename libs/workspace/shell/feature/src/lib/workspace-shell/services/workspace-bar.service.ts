@@ -15,7 +15,10 @@ import {
     injectTranslationTick,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import { keepStartupBar } from '@iptvnator/workspace/shell/util';
+import {
+    keepStartupBar,
+    WorkspaceScrollMemoryService,
+} from '@iptvnator/workspace/shell/util';
 import {
     buildWorkspaceBarTabs,
     buildWorkspaceMoreTabs,
@@ -25,15 +28,10 @@ import {
     WorkspaceBarTabsInput,
 } from './helpers/workspace-bar-tabs';
 import { touchPhone } from './helpers/touch-phone';
+import { GUIDE_ACTION_IDS } from './helpers/workspace-shell-constants';
 import { BOTTOM_TAB_KEYS } from '../components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
-
-/** The live guides that dock on a live page (Xtream's, the M3U player's). */
-const GUIDE_ACTION_IDS: ReadonlySet<string> = new Set([
-    'xtream-epg-guide',
-    'm3u-epg-guide',
-]);
 
 /** The screens Comptes leads back to Réglages from (`comptes.html`). */
 const SETTINGS_CHILD_TABS: ReadonlySet<WorkspaceBarTabKey> = new Set([
@@ -77,6 +75,7 @@ export class WorkspaceBarService {
     private readonly sourcesView = inject(SourcesViewStateService);
     private readonly translate = inject(TranslateService);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
+    private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
     private readonly languageTick = injectTranslationTick();
 
     /**
@@ -259,7 +258,8 @@ export class WorkspaceBarService {
      * Opens a tab's screen. On the live page the live tab takes away a guide
      * docked there (by the page's own header button) rather than reloading
      * the page, which would stop the channel playing; the two Sources tabs
-     * set the page's type filter.
+     * set the page's type filter. Anywhere else, the tab of the page already
+     * on show brings it back to its top (idea 106).
      */
     open(key: WorkspaceBarTabKey): void {
         const tab = this.tabs().find((candidate) => candidate.key === key);
@@ -282,8 +282,32 @@ export class WorkspaceBarService {
             this.sourcesView.setType('all');
         }
 
+        if (key !== 'live' && this.showsPageOf(tab)) {
+            this.scrollMemory.toTop();
+        }
+
         void this.router.navigate([...tab.path], {
             queryParams: tab.queryParams,
         });
+    }
+
+    /**
+     * Whether the page on show is the tab's own. A category or a typed word
+     * has its own address: the click leads out of it, as before. A title
+     * opened in place of Favoris or Historique keeps theirs, with a Back of
+     * its own: the click gives that list back where it was left
+     * (`setupListOnSameTab`).
+     */
+    private showsPageOf(tab: WorkspaceBarTab): boolean {
+        const back = this.backNavigation.target();
+        if (back && !back.fromHistory) {
+            return false;
+        }
+        const address = this.router.createUrlTree([...tab.path], {
+            queryParams: tab.queryParams,
+        });
+        return (
+            this.router.serializeUrl(address) === this.routeState.currentUrl()
+        );
     }
 }

@@ -1,0 +1,198 @@
+{
+ "source": "df40a7f55f7c8b15556392e39c256dd6534fa9df",
+ "lots": [
+  "commit",
+  "lettres.json",
+  "lettres-ecrans.json"
+ ],
+ "base": "f3f0f9ac696db94ae6f2e422ef7ddb3dbcf425d2",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "liste-logo-attente.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "lettres-ecrans-avant",
+   "e2e": "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "liste-logo-attente.png"
+   ],
+   "nom": "le carré vide (l’image d’avant ; l’essai continue exprès jusqu’à elle)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
+    "de": 76,
+    "a": 76
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-countries.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.aurora-cards.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.category-language.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.eager-logos.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.favorites.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.poster-twins.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.sort-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.tmdb-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.unavailable.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-flight.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-initials.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-title-ids.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-loading.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone-column.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-prefetch.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-skeleton.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions-prefetch.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-grid-tab.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-resume.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-summary.util.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-playback-session-key.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-selection.epg.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab-sheet.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.channels-for-list.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.open-in-playlist.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/panel-search-window.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-auto-open.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-epg-preview.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-navigation.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout-sheet.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.epg-races.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.favorites-ack.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.playback-session-key.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-preview-program.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refill-limiter.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-details-dialog/channel-details-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-details-dialog/channel-details-dialog.look.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-scrollbar.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-enrichment.util.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/favorites-view/favorites-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.look.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-rail-reveal.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/recent-view/recent-view.component.spec.ts",
+   "libs/ui/pipes/src/lib/count-format.util.spec.ts",
+   "libs/ui/pipes/src/lib/date-format.util.spec.ts",
+   "libs/ui/pipes/src/lib/date-pipe-locale.guard.spec.ts",
+   "libs/ui/pipes/src/lib/logo-loaded.directive.spec.ts",
+   "libs/ui/pipes/src/lib/on-touch.pipe.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "lettres-1",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts"
+    ],
+    "tombe": "shows the channel's letters until its logo has painted, and once it failed",
+    "dit": "le carré vide tant que le logo n’est pas arrivé"
+   },
+   {
+    "id": "lettres-2",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts"
+    ],
+    "tombe": "shows the channel's letters until its logo has painted, and once it failed",
+    "dit": "le logo peint n’est pas marqué : les lettres resteraient dessous"
+   },
+   {
+    "id": "lettres-3",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts"
+    ],
+    "tombe": "takes a new picture for another channel, whatever became of the last one",
+    "dit": "une ligne réemployée garde l’image d’avant"
+   },
+   {
+    "id": "lettres-4",
+    "specs": [
+     "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts"
+    ],
+    "tombe": "takes a new picture for another channel, whatever became of the last one",
+    "dit": "un logo raté cache ceux qui suivent"
+   }
+  ],
+  "formes": [
+   "apps/web-e2e/src/xtream-live-tile-logo.e2e.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts",
+   "libs/ui/pipes/eslint.config.mjs",
+   "libs/ui/pipes/src/index.ts",
+   "libs/ui/pipes/src/lib/logo-loaded.directive.spec.ts",
+   "libs/ui/pipes/src/lib/logo-loaded.directive.ts"
+  ]
+ }
+}

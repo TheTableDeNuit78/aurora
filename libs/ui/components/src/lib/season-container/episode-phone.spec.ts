@@ -1,12 +1,19 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
-import { SeasonDownloadCoordinator } from '@iptvnator/portal/shared/data-access';
+import {
+    SeasonDownloadCoordinator,
+    type SeasonEpisodeDownloadAdapter,
+} from '@iptvnator/portal/shared/data-access';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
 import { DownloadsService, type DownloadItem } from '@iptvnator/services';
+import {
+    PcDownloadsService,
+    PcFilmsService,
+} from '@iptvnator/services/pc-films';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -113,7 +120,12 @@ describe('the phone query', () => {
 describe('a series’ episodes on a phone held upright', () => {
     const originalMatchMedia = window.matchMedia;
 
-    async function mount(phone: boolean) {
+    let fixture: ComponentFixture<SeasonContainerComponent>;
+
+    async function mount(
+        phone: boolean,
+        toPc: SeasonEpisodeDownloadAdapter | null = null
+    ) {
         window.matchMedia = fakeDevice(phone);
         await TestBed.configureTestingModule({
             imports: [
@@ -137,7 +149,13 @@ describe('a series’ episodes on a phone held upright', () => {
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
             ],
         }).compileComponents();
-        const fixture = TestBed.createComponent(SeasonContainerComponent);
+        if (toPc)
+            jest.spyOn(
+                TestBed.inject(PcDownloadsService),
+                'available'
+            ).mockReturnValue(true);
+        fixture = TestBed.createComponent(SeasonContainerComponent);
+        fixture.componentRef.setInput('downloadAdapter', toPc);
         fixture.componentRef.setInput('seasons', {
             '1': [episode('101', 1), episode('102', 2)],
         });
@@ -179,6 +197,141 @@ describe('a series’ episodes on a phone held upright', () => {
         ).toHaveLength(2);
     });
 
+    // Idea 143: « Télécharger » on its PC, in « ⋯ »; how far, on the row.
+    it('has the PC download an episode from « ⋯ », pause it and go on, and writes on its row how far it is', async () => {
+        const order = {
+            playlistId: 'playlist-1',
+            xtreamId: 101,
+            contentType: 'episode' as const,
+            title: 'Episode 1',
+            url: 'http://synthetic.invalid/series/u/p/101.mp4',
+            seriesXtreamId: 20,
+        };
+        const el = await mount(true, {
+            createCandidate: ({ id, episode_num }) => ({
+                identity: {
+                    playlistId: 'playlist-1',
+                    contentType: 'episode',
+                    xtreamId: Number(id),
+                    seriesXtreamId: 20,
+                    seasonNumber: 1,
+                    episodeNumber: episode_num,
+                    // The second is a Stalker portal's: its server has none.
+                    ...(id === '102'
+                        ? { episodeIdentityScope: 'stalker-lazy-vod' }
+                        : {}),
+                },
+                prepare: () => Promise.resolve(order),
+            }),
+        });
+        const pc = TestBed.inject(PcDownloadsService);
+        const start = jest
+            .spyOn(pc, 'start')
+            // A PC answers after a while: until then its line is greyed.
+            .mockImplementationOnce(
+                () =>
+                    new Promise((answer) =>
+                        setTimeout(() => answer({ success: false }), 20)
+                    )
+            )
+            .mockResolvedValue({
+                success: false,
+                reason: 'already-in-progress',
+            });
+        const pause = jest.spyOn(pc, 'pause').mockResolvedValue(null);
+        const resume = jest
+            .spyOn(pc, 'resume')
+            .mockResolvedValueOnce({ success: true })
+            .mockResolvedValue({ success: false });
+        const comes = (status: 'downloading' | 'paused' | 'failed') =>
+            pc['list'].set([
+                {
+                    id: 18,
+                    playlistId: 'playlist-1',
+                    contentType: 'episode',
+                    xtreamId: 101,
+                    status,
+                    percent: 43,
+                },
+            ]);
+        /** The menu closes and the PC answers on a later turn of the page. */
+        const until = async (done: () => boolean) => {
+            fixture.detectChanges();
+            for (let turn = 0; turn < 200 && !done(); turn++) {
+                await new Promise((next) => setTimeout(next));
+                fixture.detectChanges();
+            }
+            expect(done()).toBe(true);
+        };
+        const menu = () => document.querySelector('.mat-mdc-menu-panel');
+        const line = () =>
+            document.querySelector<HTMLButtonElement>(
+                '[data-testid="episode-menu-to-pc"]'
+            );
+        /** What the episode's « ⋯ » offers for the PC, pressed. */
+        const press = async (row = 0) => {
+            fixture.detectChanges();
+            el.querySelectorAll<HTMLButtonElement>(
+                '[data-testid="episode-more-button"]'
+            )[row].click();
+            await until(() => !!menu() && !line()?.disabled);
+            const said = line()?.textContent?.trim();
+            const backdrops = document.querySelectorAll<HTMLElement>(
+                '.cdk-overlay-backdrop'
+            );
+            (line() ?? backdrops[backdrops.length - 1]).click();
+            await until(() => !menu());
+            return said;
+        };
+        const written = () => {
+            fixture.detectChanges();
+            return [
+                ...el.querySelectorAll('[data-testid="episode-on-pc"]'),
+            ].map((mark) => mark.textContent?.trim());
+        };
+
+        expect(written()).toEqual([]);
+        expect(await press()).toBe('DOWNLOADS.TO_PC');
+        // Already in the PC's queue: its row says it, it is no failure.
+        expect(await press()).toBe('DOWNLOADS.TO_PC');
+        expect(start.mock.calls).toEqual([[order], [order]]);
+        comes('downloading');
+        expect(written()).toEqual(['DOWNLOADS.PC_DOWNLOADING']);
+        expect(await press()).toBe('DOWNLOADS.PAUSE');
+        expect(pause.mock.calls).toEqual([[18]]);
+        comes('paused');
+        expect(written()).toEqual(['DOWNLOADS.PC_PAUSED']);
+        expect(await press()).toBe('DOWNLOADS.RESUME');
+        comes('failed');
+        expect(await press()).toBe('DOWNLOADS.RETRY');
+        expect(resume.mock.calls).toEqual([[18], [18]]);
+        expect(
+            (TestBed.inject(MatSnackBar).open as jest.Mock).mock.calls.map(
+                ([text]) => text
+            )
+        ).toEqual([
+            'DOWNLOADS.EPISODE_DOWNLOAD_FAILED',
+            'DOWNLOADS.PC_SILENT',
+            'DOWNLOADS.ACTION_FAILED',
+        ]);
+
+        // On the PC: the row says it, nothing is left to ask.
+        pc['list'].set([]);
+        TestBed.inject(PcFilmsService)['list'].set([
+            {
+                id: 18,
+                playlistId: 'playlist-1',
+                contentType: 'episode',
+                xtreamId: 101,
+                categoryId: 1,
+                title: 'Episode 1',
+            },
+        ]);
+        expect(written()).toEqual(['DOWNLOADS.ON_PC']);
+        expect(await press()).toBeUndefined();
+        expect(await press(1)).toBeUndefined();
+    });
+
     it('keeps the PC’s toggle, its saved grid and its ✓', async () => {
         const el = await mount(false);
 
@@ -204,6 +357,7 @@ describe('« Marquer comme vu » in an episode’s « ⋯ »', () => {
                     useValue: {
                         presentationVisible: () => false,
                         rowFor: () => null,
+                        pc: { of: () => null },
                     },
                 },
             ],
@@ -315,7 +469,11 @@ describe('the phone’s sheet of an episode’s row', () => {
             /\.episode-item__actions \{ grid-area: actions; gap: 4px;/
         );
         expect(phoneCss).toMatch(
-            /\.episode-item__action \{ width: 40px; height: 40px; padding: 0; border: 1px solid #2a2a36; border-radius: 50%; background: none;/
+            /\.episode-item__action \{ position: relative; width: 40px; height: 40px; padding: 0; border: 1px solid #2a2a36; border-radius: 50%; background: none;/
+        );
+        // 48 px under the finger, its 38 px inside the frame included.
+        expect(phoneCss).toMatch(
+            /\.episode-item__action::after \{ content: ""; position: absolute; inset: -5px;/
         );
         expect(phoneCss).toMatch(
             /\.episode-item__description \{ display: -webkit-box; grid-area: desc; margin-top: 8px;/

@@ -148,11 +148,21 @@ describe('EpgGuideNowPlayingComponent, Idée 2', () => {
     });
 
     it('drops the pills when collapsed, the category pill without a category, and the hours without a programme', () => {
-        expect(
-            render(programme(-20, 63), true).host.querySelector(
-                '.now-playing__tags'
-            )
-        ).toBeNull();
+        // The lock of the cause: the click asks at once, and the strip is
+        // folded at that same drawing.
+        const open = render(programme(-20, 63));
+        open.component.collapsedChange.subscribe((collapsed) =>
+            open.fixture.componentRef.setInput('collapsed', collapsed)
+        );
+        const press = () => {
+            open.host
+                .querySelector<HTMLButtonElement>('[aria-expanded]')
+                ?.click();
+            open.fixture.detectChanges();
+            return open.host.querySelector('.now-playing__tags');
+        };
+        expect(press()).toBeNull();
+        expect(press()).not.toBeNull();
         TestBed.resetTestingModule();
         expect(
             Array.from(
@@ -334,6 +344,19 @@ describe('EpgGuideNowPlayingComponent, the picked programme (C65 A (4))', () => 
             expect(sheet.available()).toBe(false);
         } finally {
             globalThis.ResizeObserver = real;
+        }
+    });
+
+    // Idea 57: the guide opens on a programme found in the search; its sheet
+    // came after it, and the dialog took its place.
+    it('is tall from its first drawing, before the observer says it', () => {
+        const styles = jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+            getPropertyValue: () => ' 1',
+        } as unknown as CSSStyleDeclaration);
+        try {
+            expect(playing().sheet.available()).toBe(true);
+        } finally {
+            styles.mockRestore();
         }
     });
 

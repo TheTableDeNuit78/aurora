@@ -79,6 +79,24 @@ describe('watchDetailFailure', () => {
         expect(watched.key()).toBe('PORTALS.DETAIL.LOAD_FAILED');
     });
 
+    // APK-MOBILE.md, 4.37: Android's word, where the browser is « online ».
+    it.each([
+        ['signIn', 'PORTALS.DETAIL.FAILED_OFFLINE'],
+        ['unproven', 'PORTALS.DETAIL.FAILED_PROVIDER'],
+        ['internet', 'PORTALS.DETAIL.FAILED_PROVIDER_ONLY'],
+    ])('in the phone app, a network « %s »: %s', (state, said) => {
+        Object.assign(window, {
+            AuroraPhone: { tell: jest.fn(), network: { state } },
+        });
+        try {
+            const watched = watch();
+            fail(HOST_UNREACHABLE_MESSAGE, 500);
+            expect(watched.key()).toBe(said);
+        } finally {
+            Reflect.deleteProperty(window, 'AuroraPhone');
+        }
+    });
+
     it('holds the line while « Réessayer » asks, then says the answer’s cause — read again, even when the failure is the same', () => {
         const watched = watch();
         online.mockReturnValue(false);

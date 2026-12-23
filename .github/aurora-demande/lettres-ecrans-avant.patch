@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+index 20acec5..b3d1dac 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+@@ -36,7 +36,7 @@
+                     (error)="logoFailed.set(true)"
+                     alt=""
+                 />
+-                @if (!logoFailed()) {
++                @if (false) {
+                     <!-- Under the logo until it has painted, as on the tiles:
+                          a site that no longer answers left an empty square for
+                          21 s. Drawn from data-initials: as text, the row would

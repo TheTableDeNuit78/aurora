@@ -226,11 +226,14 @@ describe('FirebaseBackupRunner', () => {
         const from = fake.requests.length;
         const patchesBefore = patches();
         let patchesAtApply = -1;
+        let turns = 0;
         const engine = make({
             apply: (items) => {
                 patchesAtApply = patches();
                 return base.apply(items);
             },
+            // Never twice the same date: the read-back's, then the send's.
+            now: () => Date.now() + turns++,
         });
 
         await engine.start();
@@ -248,8 +251,11 @@ describe('FirebaseBackupRunner', () => {
         expect(lastGet).toBeLessThan(firstPatch);
         expect(JSON.stringify(fake.snapshot())).toContain('1234');
         await idle(engine);
-        expect(engine.status().lastError).toBeNull();
-        expect(engine.status().lastSuccessAt).not.toBeNull();
+        const { lastError, lastReadBackAt, lastSuccessAt } = engine.status();
+        expect(lastError).toBeNull();
+        // The read-back keeps its own date: the send moved the other only.
+        expect(lastReadBackAt).toEqual(expect.any(Number));
+        expect(lastReadBackAt).toBeLessThan(Number(lastSuccessAt));
     });
 
     it('starts one engine when started twice', async () => {
@@ -319,6 +325,7 @@ describe('FirebaseBackupRunner', () => {
         await engine.start();
         expect(engine.status().state).toBe('restoring');
         expect(engine.status().lastError).toBe('offline');
+        expect(engine.status().lastReadBackAt).toBeUndefined();
         await pause(60);
         expect(patches()).toBe(0);
         expect(base.marks.size).toBe(1);
@@ -565,6 +572,103 @@ describe('FirebaseBackupRunner', () => {
             for (const kind of ['account', 'favorite', 'setting', 'epg-link'])
                 expect(reads(backupBranch(kind) as string)).toBe(1);
             expect(checked).toEqual([['heard']]);
+        });
+
+        // 5-RELECTURE-TITRES-ECOUTES-F3: 13 MB, never decoded in this process.
+        it('hands the titles heard over as they came, once the rest is applied; the check leaves them out', async () => {
+            const title = { type: 'movie', xtream_id: 11, n: 'Été', t: 1 };
+            const other = new MemoryBase();
+            other.put('heard', k(ACCOUNT_ID, 'movie', '11'), title);
+            other.put('position', k(ACCOUNT_ID, 'vod', '101'), position(60));
+            await sendBackupMarks({
+                client: new FirebaseRestClient(fake.config),
+                session,
+                key,
+                deviceId: 'pc-2',
+                readMarks: other.readMarks,
+                readItem: other.readItem,
+                clearMark: other.clearMark,
+            });
+            const handed: { text: string; accounts: string[] }[] = [];
+            const appliedBefore: number[] = [];
+            const checked: [string[], readonly string[]][] = [];
+            const logged: string[] = [];
+            const ids = [ACCOUNT_ID];
+            const engine = make({
+                createClient: () => new FirebaseRestClient(fake.config),
+                localAccountIds: () => ids,
+                readBackHeard: async (json, ties) => {
+                    appliedBefore.push(base.applied.length);
+                    handed.push({
+                        text: Buffer.from(json).toString('utf8'),
+                        accounts: [...ties.accounts.values()],
+                    });
+                    return {
+                        result: { ...NONE, applied: 1, read: 1 },
+                        marked: 2,
+                        changed: true,
+                    };
+                },
+                verify: (places, skipped) => {
+                    checked.push([[...places.keys()], skipped]);
+                    return 0;
+                },
+                log: (message) => logged.push(message),
+            });
+            await engine.start();
+
+            expect(engine.status().lastError).toBeNull();
+            expect(handed).toHaveLength(1);
+            expect(handed[0].accounts).toEqual([ACCOUNT_ID]);
+            expect(handed[0].text).toContain('"n":"Été"');
+            expect(appliedBefore).toEqual([1]);
+            expect(base.applied[0].map((item) => item.kind)).toEqual([
+                'position',
+            ]);
+            expect(checked).toHaveLength(1);
+            expect(checked[0][0]).toEqual([
+                expect.stringMatching(/^positions[/]/),
+            ]);
+            expect(checked[0][1]).toEqual(['heard']);
+            expect(logged).toEqual([
+                'Firebase backup: 2 item(s) missing or different in Firebase',
+            ]);
+
+            // An account added: the same way, or its check would take every
+            // title for one missing in Firebase.
+            ids.push('acc-2');
+            engine.catalogImported();
+            await waitFor(() => checked.length === 2);
+            expect(handed).toHaveLength(2);
+            expect(checked[1][1]).toEqual([...NOT_UNDER_AN_ACCOUNT, 'heard']);
+        });
+
+        it('the titles heard not taken: the read-back failed, nothing is checked, and it starts again', async () => {
+            let tries = 0;
+            let checks = 0;
+            const engine = make({
+                createClient: () => new FirebaseRestClient(fake.config),
+                readBackHeard: async () => {
+                    tries += 1;
+                    if (tries === 1) throw new Error('worker gone');
+                    return {
+                        result: { ...NONE, read: 0 },
+                        marked: 0,
+                        changed: false,
+                    };
+                },
+                verify: () => {
+                    checks += 1;
+                    return 0;
+                },
+            });
+            await engine.start();
+            expect(engine.status().lastError).toBe('local');
+            expect(checks).toBe(0);
+
+            await waitFor(() => engine.status().state === 'ready');
+            expect(tries).toBe(2);
+            expect(checks).toBe(1);
         });
 
         it('reads and checks every branch when the base cannot say which are due', async () => {

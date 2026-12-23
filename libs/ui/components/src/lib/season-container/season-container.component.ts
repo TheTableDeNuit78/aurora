@@ -50,6 +50,7 @@ import {
     findSeasonOfEpisode,
 } from './season-auto-select.state';
 import { repeatsSeriesDescription } from './season-description.util';
+import { createFarEpisode, showEpisodeRow } from './season-far-episode';
 import { phoneUpright } from './phone-upright';
 import { SeasonDownloadPresenter } from './season-download-presenter';
 import { createSeasonFadeState } from './season-fade.state';
@@ -181,6 +182,8 @@ export class SeasonContainerComponent implements OnInit {
     readonly seriesPlaybackToggleRequested =
         output<SeasonContainerSeriesPlaybackToggleRequest>();
     readonly seasonSelected = output<string>();
+    /** Another season rested on or pressed, before the click (its tabs'). */
+    readonly seasonPrefetch = output<string>();
     readonly viewMode = signal<EpisodeViewMode>('list');
 
     readonly sortedSeasonKeys = computed(() =>
@@ -246,6 +249,9 @@ export class SeasonContainerComponent implements OnInit {
         const selected = this.selectedSeason();
         return selected ? (this.seasons()[selected] ?? []) : [];
     });
+
+    /** 3.35: where the series goes on, far down the season shown; else null. */
+    readonly farEpisode = createFarEpisode(this);
 
     /** The season's episodes carry distinct stills (episode-meta-state.util.ts). */
     readonly distinctStills = computed(() =>
@@ -350,6 +356,8 @@ export class SeasonContainerComponent implements OnInit {
             selectedEpisodes: this.selectedSeasonEpisodes,
             selectedSeason: this.selectedSeason,
             foundEpisodes: this.episodeSearch.matches,
+            seasons: this.seasons,
+            hasUnloadedSeasons: this.hasUnloadedSeasons,
         });
 
         this.watchPresenter.connect({
@@ -430,12 +438,14 @@ export class SeasonContainerComponent implements OnInit {
         }
         this.selectedSeason.set(playingSeason);
         // Wait a tick so the episode list re-renders for the new season.
-        setTimeout(() => {
-            const target = this.host.nativeElement.querySelector(
-                `[data-episode-id="${this.playingEpisodeId()}"]`
-            );
-            target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        });
+        setTimeout(() =>
+            showEpisodeRow(this.host, this.playingEpisodeId(), 'smooth')
+        );
+    }
+
+    /** 3.35: at once — a glide over a hundred rows would only be a wait. */
+    scrollToEpisode(episodeId: number): void {
+        showEpisodeRow(this.host, episodeId);
     }
 
     selectEpisode(episode: XtreamSerieEpisode) {

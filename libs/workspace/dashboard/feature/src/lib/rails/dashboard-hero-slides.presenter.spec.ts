@@ -20,11 +20,9 @@ import {
 import {
     addedItems,
     addedLoading,
-    apart,
     beta,
     channel,
     create,
-    dashboardReady,
     decodeImage,
     drawOrder,
     favoriteFilm,
@@ -303,31 +301,6 @@ describe('DashboardHeroSlidesPresenter', () => {
             });
         }
     );
-
-    // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: on the home page, the index of the
-    // countries is asked only once the home page's own rows are in (the
-    // database runs one query at a time); the slide is written again as soon
-    // as they are.
-    it('asks for the countries only once the home page’s rows are in', () => {
-        recentItems.set([]);
-        favorites.set([favoriteFilm]);
-        addedItems.set([]);
-        dashboardReady.set(false);
-        const presenter = create();
-
-        expect(presenter.slides()).toHaveLength(1);
-        expect(apart).toHaveBeenCalled();
-        expect(apart.mock.calls.every((call) => call[3] === false)).toBe(true);
-
-        dashboardReady.set(true);
-        presenter.slides();
-        expect(apart).toHaveBeenLastCalledWith(
-            'p2',
-            expect.any(String),
-            'series',
-            true
-        );
-    });
 
     it('resumes an unfinished series and offers a detail-only way in', () => {
         const resume = slideOfKind(create(), 'continue');
@@ -1121,6 +1094,43 @@ describe('DashboardHeroSlidesPresenter', () => {
 
         // A later reload of the additions must not insert the skeleton
         // above content that is already placed.
+        addedLoading.set(true);
+        expect(presenter.loading()).toBe(false);
+    });
+
+    it('holds its place as soon as a title waits for its wide image, even once the skeleton has gone', async () => {
+        // The home page opened without an account, then with its first one:
+        // the showcase came half a second after « Nouveautés » and pushed it
+        // down (3R-E2E-SHEET-HOVER-796-INSTABLE-F2).
+        tmdbEnabled.set(true);
+        recentItems.set([]);
+        favorites.set([]);
+        addedItems.set([]);
+        const presenter = create();
+        expect(presenter.loading()).toBe(false);
+
+        let answer!: (extras: DashboardHeroTmdbExtras | null) => void;
+        getExtras.mockImplementation(
+            () => new Promise((resolve) => (answer = resolve))
+        );
+        addedItems.set([{ ...film(1, 'Only'), backdrop_url: undefined }]);
+        TestBed.tick();
+        expect(presenter.slides()).toEqual([]);
+        expect(presenter.loading()).toBe(true);
+
+        answer({
+            backdropUrl: 'https://image.tmdb.org/t/p/w1280/only.jpg',
+            rating: null,
+            genres: [],
+            overview: null,
+            year: null,
+        });
+        await Promise.resolve();
+        expect(presenter.slides()).toHaveLength(1);
+        expect(presenter.loading()).toBe(false);
+
+        // The title gone, a later reload still brings no skeleton back.
+        addedItems.set([]);
         addedLoading.set(true);
         expect(presenter.loading()).toBe(false);
     });

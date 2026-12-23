@@ -19,7 +19,14 @@ export type SettingsSearchRequirement =
      * the accounts are the PC's: Backup's « remove all » would wipe them
      * (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
      */
-    | 'pc-layout';
+    | 'pc-layout'
+    /**
+     * Not a phone touched by the finger alone (`FINGER_PHONE_MEDIA`): the
+     * row changes only what a pointer that hovers shows (C395 c).
+     */
+    | 'hover-pointer'
+    /** In the phone app (`phoneApp()`), never in a browser. */
+    | 'phone-app';
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>
@@ -53,6 +60,8 @@ export interface SettingsSearchEntry {
     /** Its label on a phone held upright, when it differs there. */
     readonly phoneLabelKey?: string;
     readonly descriptionKey?: string;
+    /** Its description there, when the PC's speaks of the mouse. */
+    readonly phoneDescriptionKey?: string;
     /**
      * Untranslated synonyms. They are matched in addition to the translated
      * label and description, so English terms ("dark", "failover", "subtitles")

@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
+    DASHBOARD_RAIL_DEFAULT_ORDER,
     Language,
     StartupBehavior,
     VideoPlayer,
@@ -207,11 +208,20 @@ describe('SettingsComponent form', () => {
             false
         );
         expect(settingsStore.updateSettings).not.toHaveBeenCalled();
+        // Idea 16: turned off on the Playback page, saved with the rest.
+        component.settingsForm.patchValue({
+            subtitlesWhenMuted: false,
+            subtitlesAfterBack: false,
+        });
 
         await component.form.save(() => undefined);
 
         expect(settingsStore.updateSettings).toHaveBeenCalledWith(
-            expect.objectContaining({ showCoverTitles: false }),
+            expect.objectContaining({
+                showCoverTitles: false,
+                subtitlesWhenMuted: false,
+                subtitlesAfterBack: false,
+            }),
             expect.anything()
         );
     });
@@ -291,23 +301,66 @@ describe('SettingsComponent form', () => {
     });
 
     describe('Section outputs', () => {
-        it('stages cover size without writing to the store until Save', () => {
-            setSettingsSection('appearance');
-            fixture.detectChanges();
-            const largeCoverButton = (
-                fixture.nativeElement as HTMLElement
-            ).querySelector(
-                '[data-test-id="cover-size-large"]'
-            ) as HTMLButtonElement;
+        // 5-GESTES-F1: a choice answers within its click because it changes
+        // the form in memory only. An eager write would make each click wait
+        // for the PC, and Discard could not revert it.
+        it.each([
+            ['general', { showFrenchContentOnly: false }],
+            ['appearance', { coverSize: 'large', showCoverTitles: false }],
+            ['dashboard', { showDashboard: false }],
+            ['playback', { webPlayerSharedControls: false }],
+            ['epg', { epgViewMode: 'list', epgEnabled: false }],
+        ])(
+            'answers every choice of « %s » within its click, writing nothing until Save',
+            (section, staged) => {
+                setSettingsSection(section);
+                fixture.detectChanges();
+                const page = fixture.nativeElement as HTMLElement;
+                const all = (selector: string) =>
+                    Array.from(page.querySelectorAll<HTMLElement>(selector));
+                const values = () =>
+                    JSON.stringify(component.settingsForm.getRawValue());
+                const click = (target: HTMLElement) => {
+                    target.click();
+                    fixture.detectChanges();
+                };
+                const choose = (target: HTMLElement) => {
+                    const before = values();
+                    click(target);
+                    expect(values()).not.toBe(before);
+                };
 
-            largeCoverButton.click();
-            fixture.detectChanges();
+                for (const radio of all('[role="radio"]')) {
+                    if (radio.getAttribute('aria-checked') === 'true') continue;
+                    choose(radio);
+                    expect(radio.getAttribute('aria-checked')).toBe('true');
+                }
+                all('[data-move="down"]').slice(0, 1).forEach(choose);
+                for (const list of all('.mat-mdc-select-trigger')) {
+                    click(list);
+                    const other = document.querySelector<HTMLElement>(
+                        'mat-option:not([aria-selected="true"])'
+                    );
+                    expect(other).not.toBeNull();
+                    choose(other as HTMLElement);
+                }
+                // The last ones first: a switch can turn off those below it.
+                const switches = all('button[role="switch"]').reverse();
+                expect(switches.length).toBeGreaterThan(0);
+                for (const button of switches) {
+                    const was = button.getAttribute('aria-checked');
+                    choose(button);
+                    expect(button.getAttribute('aria-checked')).not.toBe(was);
+                }
 
-            expect(component.settingsForm.value.coverSize).toBe('large');
-            expect(component.settingsForm.dirty).toBe(true);
-            // An eager write here would make Discard unable to revert it
-            expect(settingsStore.updateSettings).not.toHaveBeenCalled();
-        });
+                expect(component.settingsForm.getRawValue()).toMatchObject(
+                    staged
+                );
+                expect(component.settingsForm.dirty).toBe(true);
+                expect(settingsStore.updateSettings).not.toHaveBeenCalled();
+                expect(window.electron.updateSettings).not.toHaveBeenCalled();
+            }
+        );
 
         // The native file picker sets the EPG control after an await, with
         // no template event in the OnPush section; its status must follow.
@@ -327,24 +380,6 @@ describe('SettingsComponent form', () => {
             await fixture.whenStable();
 
             expect(status()).not.toBeNull();
-        });
-
-        it('stages the EPG view mode without writing to the store until Save', () => {
-            setSettingsSection('epg');
-            fixture.detectChanges();
-
-            const listButton = (
-                fixture.nativeElement as HTMLElement
-            ).querySelector(
-                '[data-test-id="epg-view-mode-list"]'
-            ) as HTMLButtonElement;
-
-            listButton.click();
-            fixture.detectChanges();
-
-            expect(component.settingsForm.value.epgViewMode).toBe('list');
-            expect(component.settingsForm.dirty).toBe(true);
-            expect(settingsStore.updateSettings).not.toHaveBeenCalled();
         });
     });
 
@@ -416,6 +451,87 @@ describe('SettingsComponent form', () => {
                 component.settingsForm.get('dashboardRails.hero')?.enabled
             ).toBe(true);
         });
+
+        // Idea 195: « dans les Réglages, tu montes ou descends chaque rangée ».
+        describe('the order of the rails', () => {
+            const at = <T extends HTMLElement>(name: string) =>
+                (fixture.nativeElement as HTMLElement).querySelector<T>(
+                    `[data-test-id="dashboard-rail-order-${name}"]`
+                );
+            const listed = () =>
+                Array.from(
+                    at('list')?.querySelectorAll<HTMLElement>('li') ?? []
+                ).map((line) => line.dataset['orderKey']);
+            const staged = () =>
+                component.settingsForm.value.dashboardRailOrder;
+            const click = (name: string) => {
+                at<HTMLButtonElement>(name)?.click();
+                fixture.detectChanges();
+            };
+            const rails = (values: Record<string, boolean>) => {
+                component.settingsForm
+                    .get('dashboardRails')
+                    ?.patchValue(values as never);
+                fixture.detectChanges();
+            };
+            const origin = [...DASHBOARD_RAIL_DEFAULT_ORDER];
+
+            beforeEach(() => {
+                setSettingsSection('dashboard');
+                fixture.detectChanges();
+            });
+
+            it('moves a rail by its arrows, then puts back the order of origin', () => {
+                expect(listed()).toEqual(origin);
+                expect(at<HTMLButtonElement>('reset')?.disabled).toBe(true);
+                expect(at<HTMLButtonElement>(`up-${origin[0]}`)?.disabled).toBe(
+                    true
+                );
+
+                click(`down-${origin[0]}`);
+                const moved = [origin[1], origin[0], ...origin.slice(2)];
+                expect(staged()).toEqual(moved);
+                expect(listed()).toEqual(moved);
+                // One change, on the page that holds it.
+                expect(component.form.changedPaths()).toEqual([
+                    'dashboardRailOrder',
+                ]);
+
+                click('reset');
+                expect(listed()).toEqual(origin);
+                expect(component.form.changedPaths()).toEqual([]);
+            });
+
+            it('lists the rails switched on; one switched off keeps its place', () => {
+                rails({ [origin[1]]: false });
+                expect(listed()).toEqual([origin[0], ...origin.slice(2)]);
+
+                // Its neighbours change places over it.
+                click(`up-${origin[2]}`);
+                expect(staged()).toEqual([
+                    origin[2],
+                    origin[1],
+                    origin[0],
+                    ...origin.slice(3),
+                ]);
+            });
+
+            it('shows no list with nothing to put in order', () => {
+                rails(
+                    Object.fromEntries(
+                        origin.slice(1).map((key) => [key, false])
+                    )
+                );
+                expect(at('list')).toBeNull();
+
+                rails({ [origin[1]]: true });
+                expect(listed()).toEqual(origin.slice(0, 2));
+
+                component.settingsForm.get('showDashboard')?.setValue(false);
+                fixture.detectChanges();
+                expect(at('list')).toBeNull();
+            });
+        });
     });
 
     describe('Unsaved-changes bar', () => {
@@ -423,10 +539,6 @@ describe('SettingsComponent form', () => {
             (fixture.nativeElement as HTMLElement).querySelector(
                 '[data-test-id="settings-unsaved-bar"]'
             );
-
-        it('stays hidden while the form is pristine', () => {
-            expect(unsavedBar()).toBeNull();
-        });
 
         it('appears once an edit lands and survives a section switch', () => {
             component.settingsForm.get('coverSize')?.setValue('large');
@@ -444,7 +556,8 @@ describe('SettingsComponent form', () => {
             expect(component.settingsForm.dirty).toBe(true);
         });
 
-        it('hides again after a successful save', async () => {
+        it('stays hidden while the form is pristine, and hides again after a successful save', async () => {
+            expect(unsavedBar()).toBeNull();
             settingsStore.updateSettings.mockResolvedValue(undefined);
             const save = jest.spyOn(component.form, 'save');
             component.settingsForm.get('coverSize')?.setValue('large');

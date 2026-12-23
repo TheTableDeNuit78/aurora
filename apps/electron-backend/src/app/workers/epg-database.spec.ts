@@ -11,6 +11,9 @@ function createDatabaseMock(exec: jest.Mock) {
         close: jest.fn(),
         exec,
         pragma: jest.fn(),
+        prepare: jest.fn(() => ({
+            get: () => ({ sql: 'CREATE TRIGGER epg_programs_ad' }),
+        })),
     };
     const Database = jest.fn(() => database) as unknown as typeof BetterSqlite3;
 
@@ -23,8 +26,8 @@ function normalizeSql(sql: unknown): string {
 
 function createEpgDatabaseMock(
     options: {
-        /** Result of the sqlite_master index-existence probe. */
-        dedupIndexExists?: boolean;
+        /** What a probe finds: the dedup index, a programme of another source. */
+        probeFindsRow?: boolean;
         /** Make the CREATE UNIQUE INDEX statement throw on run(). */
         failIndexCreation?: boolean;
     } = {}
@@ -39,9 +42,10 @@ function createEpgDatabaseMock(
             ) {
                 throw new Error('UNIQUE constraint failed');
             }
+            return { changes: 0 };
         });
         const get = jest.fn(() =>
-            options.dedupIndexExists ? { 1: 1 } : undefined
+            options.probeFindsRow ? { 1: 1 } : undefined
         );
         statements.set(normalized, run);
         return { run, get };
@@ -180,7 +184,7 @@ describe('EpgDatabase', () => {
 
     it('skips the dedup pass when the index already exists', () => {
         const { Database, database } = createEpgDatabaseMock({
-            dedupIndexExists: true,
+            probeFindsRow: true,
         });
 
         new EpgDatabase(Database);
@@ -233,7 +237,10 @@ describe('EpgDatabaseClearOperation', () => {
         expect(database.pragma).toHaveBeenCalledWith('busy_timeout = 5000');
         expect(exec.mock.calls.map(([statement]) => statement)).toEqual([
             'BEGIN',
+            'DROP TRIGGER IF EXISTS epg_programs_ad',
             'DELETE FROM epg_programs',
+            "INSERT INTO epg_programs_fts(epg_programs_fts) VALUES ('delete-all')",
+            'CREATE TRIGGER epg_programs_ad',
             'DELETE FROM epg_channel_sources',
             'DELETE FROM epg_channels',
             'COMMIT',
@@ -254,7 +261,10 @@ describe('EpgDatabaseClearOperation', () => {
         );
         expect(exec.mock.calls.map(([statement]) => statement)).toEqual([
             'BEGIN',
+            'DROP TRIGGER IF EXISTS epg_programs_ad',
             'DELETE FROM epg_programs',
+            "INSERT INTO epg_programs_fts(epg_programs_fts) VALUES ('delete-all')",
+            'CREATE TRIGGER epg_programs_ad',
             'DELETE FROM epg_channel_sources',
             'DELETE FROM epg_channels',
             'ROLLBACK',
@@ -265,7 +275,9 @@ describe('EpgDatabaseClearOperation', () => {
 describe('EpgDatabaseSourceClearOperation', () => {
     it('clears programs for one source and prunes only orphan channels from that source', () => {
         const sourceUrl = 'https://playlist.example.com/guide.xml';
-        const { Database, database, statements } = createEpgDatabaseMock();
+        const { Database, database, statements } = createEpgDatabaseMock({
+            probeFindsRow: true,
+        });
 
         new EpgDatabaseSourceClearOperation(Database).run(sourceUrl);
 
@@ -273,7 +285,7 @@ describe('EpgDatabaseSourceClearOperation', () => {
             normalizeSql(sql)
         );
         const deleteProgramsSql =
-            'DELETE FROM epg_programs WHERE source_url = ?';
+            'DELETE FROM epg_programs WHERE id IN ( SELECT id FROM epg_programs WHERE source_url = ? LIMIT 500 )';
         const deleteOrphanChannelsSql = normalizeSql(`
             DELETE FROM epg_channels
             WHERE source_url = ?

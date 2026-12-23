@@ -143,7 +143,7 @@ describe('PlayerControlsComponent capability contract', () => {
         expect(scrim).not.toMatch(/55%|0\.92/);
         // Hiding: the height waits for the 200ms fade; showing: at once.
         expect(scrim).toMatch(/height 0s linear 200ms/);
-        expect(shown).toMatch(/transition:\s*opacity 200ms ease-out;/);
+        expect(shown).toMatch(/transition:\s*opacity 200ms ease-out -16ms;/);
         expect(shown).not.toContain('height');
     });
 
