@@ -1035,11 +1035,6 @@ export interface ElectronBridgeApi
     onFilmRedemand?: (
         mayGoOn: (url: string, cut: boolean) => Promise<boolean>
     ) => void;
-    /**
-     * IDEE-160: the film of these addresses fell asleep in a long pause, its
-     * place given back: its next request asks `onFilmRedemand` too.
-     */
-    filmsRested?: (urls: readonly string[]) => void;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,

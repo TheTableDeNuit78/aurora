@@ -343,7 +343,7 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
                     get: () => 'hidden',
                 });
             });
-            expect(await inSmallWindow()).toBe(true);
+            await expect.poll(inSmallWindow).toBe(true);
             const watchedThere = await video.elementHandle();
 
             // Somebody took it: said, and nothing asked of the film.
@@ -375,10 +375,12 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
                 .poll(second, { timeout: 30_000 })
                 .toBeGreaterThan(stoppedAt + 1);
             // A new `<video>` plays it, in the same small window.
-            expect(
-                await watchedThere?.evaluate((element) => element.isConnected)
-            ).toBe(false);
-            expect(await inSmallWindow()).toBe(true);
+            await expect
+                .poll(() =>
+                    watchedThere?.evaluate((element) => element.isConnected)
+                )
+                .toBe(false);
+            await expect.poll(inSmallWindow).toBe(true);
             await page.evaluate(async () => {
                 Reflect.deleteProperty(document, 'visibilityState');
                 await document.exitPictureInPicture();
