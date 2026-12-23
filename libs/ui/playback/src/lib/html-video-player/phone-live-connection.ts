@@ -11,6 +11,15 @@ export const PHONE_RETURN_ASK_AGAIN_MS = 2_000;
 /** So many times more, then the channel shows as cut. */
 export const PHONE_RETURN_ASKS_MORE = 3;
 
+/** Paused by a call for longer, a channel comes back at its present (4.24). */
+export const PHONE_CALL_KEEPS_MS = 30_000;
+
+/**
+ * Android takes the sound for its ringtone, then says that the phone rings: the
+ * browser may have paused the channel by itself just before the order.
+ */
+export const PHONE_CALL_PAUSES_WITHIN_MS = 2_000;
+
 export interface PhoneLiveDeps {
     /** The element, read when something happens (a static view child). */
     readonly video: () => HTMLVideoElement;
@@ -41,6 +50,12 @@ export interface PhoneLive {
  * cuts the first (measured on 22 Dec 2026 at 21:52): the account is asked
  * before the channel starts again, « Lecture » included.
  *
+ * A call taken without leaving the app does the same after 30 seconds: in
+ * pause, mpegts.js goes on downloading until its buffer is full, then drops the
+ * connection without a word and never opens it again. « Lecture » asks for the
+ * place, and the channel is back at its present. A pause of his own keeps what
+ * is held, and « Revenir au direct », as on the PC.
+ *
  * An injection context; nothing in a browser.
  */
 export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
@@ -53,7 +68,14 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
     let playedOn = false;
     let question: PlaceBeforeRestart | null = null;
     let askAgain: ReturnType<typeof setTimeout> | null = null;
+    /** Null while it plays, or opens. */
+    let pausedAt: number | null = null;
+    let call: ReturnType<typeof setTimeout> | null = null;
 
+    const endCall = () => {
+        if (call !== null) clearTimeout(call);
+        call = null;
+    };
     const dropQuestion = () => {
         question?.drop();
         question = null;
@@ -62,6 +84,7 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
     };
     const forget = () => {
         cut = false;
+        endCall();
         dropQuestion();
     };
 
@@ -97,8 +120,26 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
             });
         ask();
     };
+    /**
+     * The headphones went, or the phone rings: phone.js has just paused what
+     * played. Said again as the call begins: counted from the first.
+     */
+    const onCall = () => {
+        if (call !== null || cut || !deps.isLive()) return;
+        if (
+            pausedAt !== null &&
+            Date.now() - pausedAt > PHONE_CALL_PAUSES_WITHIN_MS
+        ) {
+            return;
+        }
+        call = setTimeout(() => {
+            call = null;
+            letGo(false);
+        }, PHONE_CALL_KEEPS_MS);
+    };
     const onLeave = (event: Event) => {
         hidden = true;
+        endCall();
         dropQuestion();
         if (!deps.isLive()) return;
         const playing = (
@@ -110,7 +151,9 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
         else if (playing) playedOn = true;
     };
     const onApp = (event: Event) => {
-        if ((event as CustomEvent).detail?.order !== 'back') {
+        const order = (event as CustomEvent).detail?.order;
+        if (order === 'pause') onCall();
+        if (order !== 'back') {
             return;
         }
         hidden = false;
@@ -127,16 +170,27 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
             letGo(true);
         } else if (cut) {
             comeBack();
+        } else if (!deps.video().paused) {
+            // Paused again already: the call over, the browser went on by
+            // itself, and phone.js holds what it cut (4.28).
+            pausedAt = null;
+            endCall();
         }
+    };
+    const onPause = (event: Event) => {
+        if (event.target === deps.video()) pausedAt ??= Date.now();
     };
     window.addEventListener('aurora:leave', onLeave);
     window.addEventListener('aurora:app', onApp);
     document.addEventListener('play', onPlay, true);
+    document.addEventListener('pause', onPause, true);
     inject(DestroyRef).onDestroy(() => {
+        endCall();
         dropQuestion();
         window.removeEventListener('aurora:leave', onLeave);
         window.removeEventListener('aurora:app', onApp);
         document.removeEventListener('play', onPlay, true);
+        document.removeEventListener('pause', onPause, true);
     });
 
     return { forget };

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+index 648512e..9dd96d1 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+@@ -131,7 +131,7 @@ export class PlayerTimelineComponent {
+         this.label().move(event as PointerEvent);
+ 
+     constructor() {
+-        if (isTouchPhone()) {
++        if (!isTouchPhone() || isTouchPhone()) {
+             const row = inject(ChangeDetectorRef);
+             // Runs before the row's own turn: shown again, it is written in
+             // the same pass, never a picture late.

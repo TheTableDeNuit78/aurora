@@ -1,5 +1,6 @@
 import {
     ChangeDetectionStrategy,
+    ChangeDetectorRef,
     Component,
     ElementRef,
     afterRenderEffect,
@@ -29,6 +30,7 @@ import type { FilmPicture } from './film-picture';
 import { PLAYER_COMING_FILM } from './player-coming-film.component';
 import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
 import { QuietMoveDirective } from './quiet-move.directive';
+import { isTouchPhone } from './touch-phone';
 
 /**
  * The dock's timeline row: current time, the drawn segment track with its
@@ -73,6 +75,13 @@ export class PlayerTimelineComponent {
     readonly remaining = input<string | null>(null);
     /** « fini à 21:32 » (idea 25), the clock already formatted; null hides it. */
     readonly endsAt = input<string | null>(null);
+    /**
+     * The buttons are hidden. On a phone the row then stands still: written
+     * four times a second for nobody, it had the whole page drawn again all
+     * through a film (4.49). The PC keeps it up to date: a screen reader
+     * finds it there, hidden or not.
+     */
+    readonly unseen = input(false);
     readonly scrubInput = output<Event>();
     readonly scrubCommit = output<Event>();
     readonly goToLive = output<void>();
@@ -122,6 +131,12 @@ export class PlayerTimelineComponent {
         this.label().move(event as PointerEvent);
 
     constructor() {
+        if (isTouchPhone()) {
+            const row = inject(ChangeDetectorRef);
+            // Runs before the row's own turn: shown again, it is written in
+            // the same pass, never a picture late.
+            effect(() => (this.unseen() ? row.detach() : row.reattach()));
+        }
         effect((onCleanup) => {
             const bar = this.bar()?.nativeElement;
             if (!bar || typeof ResizeObserver === 'undefined') {

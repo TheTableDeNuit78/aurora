@@ -1178,6 +1178,12 @@ describe('WebPlayerViewComponent: a film cut, the phone app hidden', () => {
 
         appBack();
         expect(component.reloadToken()).toBe(1);
+
+        // Lost again, and still away when he comes back.
+        network.mockReturnValue(false);
+        plays(2950);
+        cut();
+        expect(shown().panel).toBe(true);
         appPaused();
         appBack();
         expect(component.reloadToken()).toBe(1);

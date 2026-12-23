@@ -176,7 +176,8 @@ son fournisseur ne dit plus rien.
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
 « Lecture ». Dans les deux cas, le compte est demandé avant : quelqu'un a pu prendre la place, et une 2e lecture couperait
 la sienne. Nos propres arrêts des 6 dernières minutes, que le fournisseur compte encore, sont ôtés du compte. Un film garde
-sa source et sa place.
+sa source et sa place. Un appel pris sans quitter l'app, ou des écouteurs débranchés, font la même chose au bout de 30 secondes :
+« Lecture » demande le compte, puis la chaîne repart à son présent ; une pause voulue garde ce qui est déjà reçu.
 
 **Le mode calme** (`CalmMode`) : 10 % de batterie ou moins sans chargeur, « Économie d'énergie », ou le téléphone chaud. Une page
 n'en sait rien : l'app le lui dit (« calm ») quand ça change, et à chaque page neuve. La page le lit dans `PHONE_CALM`, ses

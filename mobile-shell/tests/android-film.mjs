@@ -2,7 +2,7 @@
  * simulated phone: what the page is told, the picture seen through it, a jump, the sounds and the subtitles, a film
  * the phone cannot read, a film cut that nobody asks for again, one left while its provider is silent, the app
  * hidden. Then from its own page in the app: the big player, a call, the full screen, the small player, Android's
- * small window.
+ * small window, and the page that draws nothing once its buttons are gone.
  * Requires the installed app and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the screen.
@@ -677,6 +677,53 @@ async function checkSmallWindow() {
     return { colours: kinds };
 }
 
+const STILL_SECONDS = 10;
+/** What the app drew since `forgetDrawn()`; the film's own pictures are not in it, Android has them elsewhere. */
+const drawn = async () => {
+    const said = await adb('shell', 'dumpsys', 'gfxinfo', APP);
+    const count = /Total frames rendered: (\d+)/.exec(said)?.[1];
+    assert.ok(count, 'Android does not say how much the app drew');
+    return Number(count);
+};
+const forgetDrawn = () => adb('shell', 'dumpsys', 'gfxinfo', APP, 'reset');
+
+/** 4.49: its buttons gone, the page draws nothing more while the film plays. */
+async function checkStill() {
+    // Away from its end, and from its only subtitle.
+    await page.evaluate(() => {
+        document.querySelector('video[data-phone-film-glass]').currentTime = 40;
+    });
+    await sees(({ at }) => at >= 40 && at < 60, 'the film, at 40 s');
+    await goesOn('the film, from there');
+    const buttons = page.locator('.player-controls__bar--visible');
+    await buttons.waitFor({ state: 'detached', timeout: 15000 });
+    // First, that Android sees what the page draws: a finger brings its buttons.
+    await wait(1000);
+    const { box } = await player();
+    const scale = await page.evaluate(() => devicePixelRatio);
+    const finger = [
+        corner.x + (box.x + box.w / 2) * scale,
+        corner.y + (box.y + box.h * 0.15) * scale,
+    ].map((place) => String(Math.round(place)));
+    await forgetDrawn();
+    await adb('shell', 'input', 'tap', ...finger);
+    await buttons.waitFor({ state: 'attached', timeout: 5000 });
+    await wait(1500);
+    const shown = await drawn();
+    assert.ok(shown >= 5, `Android must see the buttons drawn: ${shown}`);
+
+    await buttons.waitFor({ state: 'detached', timeout: 15000 });
+    await wait(1000);
+    const { at } = await player();
+    await forgetDrawn();
+    await wait(STILL_SECONDS * 1000);
+    const hidden = await drawn();
+    const { at: later, paused } = await player();
+    assert.ok(!paused && later > at + STILL_SECONDS - 2, 'the film stopped');
+    assert.equal(hidden, 0, `its buttons gone, the page drew ${hidden} times`);
+    return { seconds: STILL_SECONDS, hidden, shown };
+}
+
 /** The next test finds the phone as this one did. */
 const forgetAccount = () =>
     page.evaluate(
@@ -727,6 +774,7 @@ try {
         ['the full screen', checkFull],
         ['the small player', checkMini],
         ['Android’s small window', checkSmallWindow],
+        ['its buttons gone, nothing drawn', checkStill],
     ];
     for (const [name, one] of checks) {
         try {

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-end-time.ts b/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
+index 5a6fa26..1538706 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
+@@ -84,7 +84,7 @@ export class ControlsEndTime {
+     private readonly tick = signal(0);
+     private timer: ReturnType<typeof setInterval> | null = null;
+     private readonly active = computed(
+-        () => this.deps.shown() && this.deps.remainingSeconds() !== null
++        () => this.deps.remainingSeconds() !== null
+     );
+ 
+     constructor(

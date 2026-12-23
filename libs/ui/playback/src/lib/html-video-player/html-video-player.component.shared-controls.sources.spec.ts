@@ -1136,6 +1136,143 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             });
         });
 
+        // notes/APK-MOBILE.md, 4.24: « Après une coupure de plus de 30 secondes
+        // (un appel), on revient au direct, sans rejouer un reste. »
+        describe('in sight, paused by a call', () => {
+            beforeEach(() =>
+                jest.useFakeTimers({ doNotFake: ['queueMicrotask'] })
+            );
+            afterEach(() => jest.useRealTimers());
+
+            /** `now`: what the element says of itself as its event is heard. */
+            function said(
+                video: HTMLVideoElement,
+                event: 'play' | 'pause',
+                now = event
+            ): void {
+                Object.defineProperty(video, 'paused', {
+                    configurable: true,
+                    value: now === 'pause',
+                });
+                video.dispatchEvent(new Event(event));
+            }
+
+            function order(name: string): void {
+                window.dispatchEvent(
+                    new CustomEvent('aurora:app', {
+                        detail: { order: name, args: [] },
+                    })
+                );
+            }
+
+            /** It rings; phone.js pauses, and the element says so afterwards. */
+            function ring(video: HTMLVideoElement): void {
+                order('pause');
+                said(video, 'pause');
+            }
+
+            function playing(channel = LIVE_TS, isLive = true) {
+                const opened = open(channel, isLive);
+                said(opened.video, 'play');
+                return opened;
+            }
+
+            it('gives its connection back after 30 s, and « Lecture » asks, then tunes it at its present', async () => {
+                const { component, fixture, video } = playing();
+                const letGo = jest.fn();
+                component.connectionLetGo.subscribe(letGo);
+                const ask = jest.fn(async (): Promise<PlaceAfterCut> => 'free');
+                fixture.componentRef.setInput('askPlace', ask);
+                ring(video);
+                jest.advanceTimersByTime(20_000);
+                // The call begins: the same order again, counted from the first.
+                order('pause');
+                jest.advanceTimersByTime(9_999);
+                expect(mpegTsInstances[0].destroy).not.toHaveBeenCalled();
+                jest.advanceTimersByTime(1);
+                expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+                expect(letGo).toHaveBeenCalledTimes(1);
+
+                // Paused until he asks (C643).
+                back();
+                await jest.advanceTimersByTimeAsync(600_000);
+                expect(ask).not.toHaveBeenCalled();
+                said(video, 'play');
+                expect(mpegTsInstances).toHaveLength(1);
+                await jest.advanceTimersByTimeAsync(0);
+                expect(ask).toHaveBeenCalledTimes(1);
+                expect(mpegTsInstances).toHaveLength(2);
+            });
+
+            it('goes on where it was when « Lecture » comes sooner', () => {
+                const { video } = playing();
+                ring(video);
+                jest.advanceTimersByTime(29_999);
+                said(video, 'play');
+                jest.advanceTimersByTime(60_000);
+                expect(mpegTsInstances[0].destroy).not.toHaveBeenCalled();
+            });
+
+            it('is not « Lecture » when the browser goes on by itself, the call over', () => {
+                const { video } = playing();
+                ring(video);
+                jest.advanceTimersByTime(20_000);
+                // phone.js has paused it again before anyone else hears of it.
+                said(video, 'play', 'pause');
+                said(video, 'pause');
+                jest.advanceTimersByTime(10_000);
+                expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+            });
+
+            it('counts when the browser paused it just before the order, not when he had', () => {
+                const { video } = playing();
+                said(video, 'pause');
+                jest.advanceTimersByTime(2_001);
+                ring(video);
+                jest.advanceTimersByTime(600_000);
+                expect(mpegTsInstances[0].destroy).not.toHaveBeenCalled();
+
+                said(video, 'play');
+                said(video, 'pause');
+                jest.advanceTimersByTime(2_000);
+                order('pause');
+                jest.advanceTimersByTime(30_000);
+                expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+            });
+
+            it('counts no more once another channel starts, the app is left or closed; never for a film', () => {
+                const { component, fixture, video, load } = playing();
+                ring(video);
+                component.playChannel({
+                    ...LIVE_TS,
+                    url: 'https://example.test/live/2.ts',
+                });
+                jest.advanceTimersByTime(60_000);
+                expect(mpegTsInstances[1].destroy).not.toHaveBeenCalled();
+
+                said(video, 'play');
+                ring(video);
+                load.mockClear();
+                leave();
+                jest.advanceTimersByTime(60_000);
+                expect(load).toHaveBeenCalledTimes(1);
+                fixture.destroy();
+                back();
+
+                const closed = playing();
+                ring(closed.video);
+                closed.fixture.destroy();
+                closed.load.mockClear();
+                jest.advanceTimersByTime(60_000);
+                expect(closed.load).not.toHaveBeenCalled();
+
+                const film = playing(FILM, false);
+                ring(film.video);
+                jest.advanceTimersByTime(60_000);
+                expect(film.load).not.toHaveBeenCalled();
+            });
+        });
+
         it('a film keeps its source, and its place', () => {
             const { video, load } = open(FILM, false);
 

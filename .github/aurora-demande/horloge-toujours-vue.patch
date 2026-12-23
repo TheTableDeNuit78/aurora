@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-end-time.ts b/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
+index 5a6fa26..ad8fb14 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-end-time.ts
+@@ -171,6 +171,6 @@ export function endTimeOf(
+         speed: computed(() => controls.state().playbackSpeed),
+         locale,
+         // Read late: the controls set it after their end time.
+-        shown: computed(() => controls.controlsAreVisible()),
++        shown: computed(() => true),
+     };
+ }

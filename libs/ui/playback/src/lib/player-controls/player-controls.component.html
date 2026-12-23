@@ -192,6 +192,7 @@
             [held]="jumps.held()"
             [remaining]="remainingTimeText()"
             [endsAt]="endTime.text()"
+            [unseen]="!controlsAreVisible()"
             (scrubInput)="onTimelineInput($event)"
             (scrubCommit)="onTimelineCommit($event)"
             (goToLive)="liveLag.goToLive()"

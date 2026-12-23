@@ -55,11 +55,11 @@ export interface WebPlayerCutReturns {
     cancel(): void;
 }
 
-export interface WebPlayerCutReturnsDeps
-    extends WebPlayerCutRestartDeps, WebPlayerLiveReturnDeps {
-    /** What the network's return starts, said late: it came unseen. */
-    readonly networkBack: () => void;
-}
+export type WebPlayerCutReturnsDeps = WebPlayerCutRestartDeps &
+    WebPlayerLiveReturnDeps & {
+        /** What the network's return starts, said late: it came unseen. */
+        readonly networkBack: () => void;
+    };
 
 /**
  * The phone app is hidden, or its screen off (`phone.js`). Android stops the
