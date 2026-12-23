@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-heard.ts b/apps/web/src/app/phone-firebase/phone-heard.ts
+index 16500b2..83e2218 100644
+--- a/apps/web/src/app/phone-firebase/phone-heard.ts
++++ b/apps/web/src/app/phone-firebase/phone-heard.ts
+@@ -187,7 +187,6 @@ function keepHeard(
+         if (pc && (pc.t > t || !needsListening(pc, n))) delete own[key];
+         else if (!heardAsFrench(own[key]) && Date.now() - t >= LISTENED_MS)
+             delete own[key];
+-        else titles[key] = own[key];
+     }
+     keepRow(PHONE_LISTENED_PREFIX, playlistId, own);
+     const french: Heard = {};

@@ -56,7 +56,7 @@ export const providerRecentKey = (
 ): string => `provider:${playlistId}:recent:${type}`;
 
 /** When the provider added it, in seconds; 0: undated, or dated ahead. */
-function addedAt(
+export function addedAt(
     item: XtreamCachedContentItem,
     type: ProviderRecentType,
     now: number

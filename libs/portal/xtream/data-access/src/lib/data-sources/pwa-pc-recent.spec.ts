@@ -9,6 +9,7 @@ import { keepPhoneCategories } from '@iptvnator/services/xtream-phone-categories
 import {
     AURORA_RECENT_LIMIT,
     type AuroraRecentRow,
+    type HeardFrenchEntry,
 } from '@iptvnator/shared/interfaces';
 import { NEVER, of, throwError } from 'rxjs';
 import { credentialsOf } from './provider-catalog-head';
@@ -18,6 +19,14 @@ import {
     keepProviderLists,
 } from './provider-catalog-kept';
 import { UNTOUCHED_MS } from './provider-catalog-quiet';
+import {
+    LISTEN_AFTER_FAILURE_MS,
+    LISTEN_MAX_FAILURES,
+    LISTEN_PAUSE_MS,
+    LISTEN_PER_DAY,
+    titlesToListen,
+    type HeardTitles,
+} from './provider-listening';
 import { newestProviderRows } from './provider-recent';
 import type { PwaCatalogStore } from './pwa-catalog-cache';
 import {
@@ -557,6 +566,228 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             void forgetProviderLists(page().owner, store, account.id);
             await pass(100);
             expect([...records.keys()]).toEqual([]);
+        });
+
+        // 4.8 — Hugo, 23 Dec 2026 at 03:22: « Je ne veux plus du tout que
+        // l'application mobile passe par le PC. »
+        describe('listens itself to what arrived since his PCs did (4.8)', () => {
+            const said = (language: string) => ({
+                info: { audio: { index: 1, tags: { language } } },
+            });
+            const sheets = new Map<number, object>();
+            const asked: number[] = [];
+            const getVodInfo = jest.fn();
+            const getSeriesInfo = jest.fn();
+            let noted: Record<string, HeardFrenchEntry>;
+            let hidden: jest.SpyInstance<boolean, []>;
+            const english = (id: number, days: number, more: object = {}) =>
+                film(id, days, { name: `EN - Film ${id}`, ...more });
+
+            /** The listening, ready; `null`: nothing to listen to. */
+            async function ready(
+                known: HeardTitles = {},
+                settings: object = { onDestroy: () => undefined }
+            ) {
+                const { owner } = page();
+                const phone = Object.assign(owner, {
+                    apiService: { getVodInfo, getSeriesInfo },
+                    injector: { get: () => settings },
+                }) as unknown as Parameters<typeof titlesToListen>[0];
+                const listening = titlesToListen(
+                    phone,
+                    store,
+                    account.id,
+                    known,
+                    (entries) => {
+                        for (const [key, entry] of entries) noted[key] = entry;
+                    }
+                );
+                await pass(100);
+                return listening;
+            }
+
+            beforeEach(() => {
+                sheets.clear();
+                asked.length = 0;
+                noted = {};
+                const answer = async (_: unknown, id: number) => {
+                    asked.push(id);
+                    return sheets.get(id) ?? { info: [] };
+                };
+                getVodInfo.mockImplementation(answer);
+                getSeriesInfo.mockImplementation(answer);
+                hidden = jest
+                    .spyOn(document, 'hidden', 'get')
+                    .mockReturnValue(false);
+            });
+
+            afterEach(() => hidden.mockRestore());
+
+            it('a name that says French at once, then the sheets no PC read, the newest first, two at a time', async () => {
+                keepPhoneCategories(localStorage, account.id, 'movies', {
+                    hidden: [203],
+                    shownByHand: [],
+                });
+                await filmsCome([
+                    film(1, 1),
+                    english(2, 2),
+                    english(3, 1),
+                    english(4, 5, { name: 'EN - Film 4 (MULTI) (FR)' }),
+                    // Its French copy is listed; arrived long ago; a category
+                    // he hides; read by a PC.
+                    english(5, 1, { name: 'EN - Film 1' }),
+                    english(6, 40),
+                    english(7, 1, { category_id: '203' }),
+                    english(8, 1),
+                    // Read by a PC under another name.
+                    english(9, 3),
+                ]);
+                const read = (n: string): HeardFrenchEntry => ({
+                    f: false,
+                    v: 'other',
+                    n,
+                    t: 1,
+                });
+                const listen = await ready({
+                    'movie:8': read('EN - Film 8'),
+                    'movie:9': read('EN - Film neuf'),
+                });
+                expect(noted).toEqual({
+                    'movie:4': {
+                        f: true,
+                        v: 'unknown',
+                        n: 'EN - Film 4 (MULTI) (FR)',
+                        t: 0,
+                    },
+                });
+                expect(asked).toEqual([]);
+
+                sheets
+                    .set(4, said('eng'))
+                    .set(3, said('fre'))
+                    .set(2, said('eng'));
+                const listened = listen?.();
+                await pass(LISTEN_PAUSE_MS - 1);
+                expect(asked).toEqual([4, 3]);
+                await pass(1);
+                expect(asked).toEqual([4, 3, 2, 9]);
+                await pass(LISTEN_PAUSE_MS);
+                await listened;
+                expect(asked).toHaveLength(4);
+                expect(getVodInfo.mock.calls[0]).toEqual([
+                    expect.objectContaining({ username: 'user' }),
+                    4,
+                    { suppressErrorLog: true },
+                ]);
+                // The sheet of one track in English takes the name's word back.
+                expect(noted).toMatchObject({
+                    'movie:2': { f: false, v: 'other', n: 'EN - Film 2' },
+                    'movie:3': { f: true, v: 'french', n: 'EN - Film 3' },
+                    'movie:4': { f: false, v: 'other' },
+                    'movie:9': { f: false, v: 'unknown', n: 'EN - Film 9' },
+                });
+                expect(noted['movie:3'].t).toBeGreaterThanOrEqual(NOW);
+            });
+
+            it(`the series too, by their episodes; ${LISTEN_PER_DAY} titles a day at most; none with the box unticked`, async () => {
+                const { owner } = page();
+                void keepProviderLists(
+                    owner,
+                    store,
+                    account.id,
+                    credentialsOf(account),
+                    'series',
+                    [
+                        {
+                            series_id: 5,
+                            name: 'EN - Série 5',
+                            category_id: '201',
+                            last_modified: daysAgo(0),
+                        },
+                    ]
+                );
+                await pass(100);
+                await filmsCome(
+                    Array.from({ length: LISTEN_PER_DAY }, (_, i) =>
+                        english(i + 10, 1)
+                    )
+                );
+                sheets.set(5, {
+                    episodes: { 1: [{ info: said('fre').info }] },
+                });
+                await expect(
+                    ready({}, { showFrenchContentOnly: () => false })
+                ).resolves.toBeNull();
+
+                const listened = (await ready())?.();
+                await pass(LISTEN_PER_DAY * LISTEN_PAUSE_MS);
+                await listened;
+                expect(getSeriesInfo).toHaveBeenCalledTimes(1);
+                expect(asked).toHaveLength(LISTEN_PER_DAY);
+                expect(noted['series:5']).toMatchObject({ v: 'french' });
+            });
+
+            it('on Wi-Fi, the app on the screen, nothing playing: asked before each sheet', async () => {
+                await filmsCome([1, 2, 3, 4, 5, 6].map((id) => english(id, 1)));
+                const connection = { type: 'wifi' };
+                Object.assign(navigator, { connection });
+                hidden.mockReturnValue(true);
+                let film = () => undefined as void;
+                playing = new Promise((resolve) => (film = resolve));
+                const listened = (await ready())?.();
+                await pass(60_000);
+                expect(asked).toEqual([]);
+                hidden.mockReturnValue(false);
+                document.dispatchEvent(new Event('visibilitychange'));
+                await pass(60_000);
+                expect(asked).toEqual([]);
+                film();
+                await pass(0);
+                expect(asked).toHaveLength(2);
+                // The Wi-Fi left: the rest is for another day.
+                connection.type = 'cellular';
+                await pass(60_000);
+                await listened;
+                expect(asked).toHaveLength(2);
+                expect(Object.keys(noted)).toHaveLength(2);
+            });
+
+            it(`a failure: one at a time, two minutes later; none after ${LISTEN_MAX_FAILURES} in a row`, async () => {
+                await filmsCome(
+                    Array.from({ length: 12 }, (_, i) => english(i + 1, 1))
+                );
+                getVodInfo.mockImplementation(
+                    async (_: unknown, id: number) => {
+                        asked.push(id);
+                        throw new Error('EHOSTUNREACH');
+                    }
+                );
+                const listened = (await ready())?.();
+                await pass(LISTEN_AFTER_FAILURE_MS - 1);
+                // The app's own server closes the provider after two silences
+                // within two minutes.
+                expect(LISTEN_AFTER_FAILURE_MS).toBeGreaterThan(120_000);
+                expect(asked).toHaveLength(2);
+                await pass(1);
+                expect(asked).toHaveLength(3);
+                await pass(10 * LISTEN_AFTER_FAILURE_MS);
+                await listened;
+                expect(asked).toHaveLength(LISTEN_MAX_FAILURES);
+                expect(noted).toEqual({});
+            });
+
+            it('an account gone, or of another address, meanwhile: nothing is kept', async () => {
+                await filmsCome(
+                    Array.from({ length: 40 }, (_, i) => english(i + 1, 1))
+                );
+                const listened = (await ready())?.();
+                await pass(0);
+                account = { ...account, serverUrl: 'http://other.test' };
+                await pass(40 * LISTEN_PAUSE_MS);
+                await listened;
+                expect(asked.length).toBeLessThan(15);
+                expect(noted).toEqual({});
+            });
         });
 
         it('a plain web page has none; a page with a PC asks its PC alone', async () => {

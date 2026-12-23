@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+index de4164b..cd70cfa 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+@@ -50,7 +50,7 @@ export const LISTEN_MAX_FAILURES = 5;
+  */
+ export const LISTEN_AFTER_FAILURE_MS = 125_000;
+ 
+-const LANES = 2;
++const LANES = 1;
+ /** An app closed midway loses no more than these. */
+ const NOTE_EVERY = 10;
+ const TYPES = ['movie', 'series'] as const;

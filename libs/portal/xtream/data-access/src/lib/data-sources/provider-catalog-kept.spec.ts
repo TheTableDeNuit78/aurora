@@ -13,6 +13,8 @@ import {
 } from '@iptvnator/services/xtream-phone-categories';
 import {
     HEARD_FRENCH_PREFIX,
+    parseHeardFrench,
+    PHONE_LISTENED_PREFIX,
     PC_CATALOG_FRENCH,
     type Playlist,
 } from '@iptvnator/shared/interfaces';
@@ -350,7 +352,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             expect(titles(await movies())).toEqual(['Film 1']);
         });
 
-        it('a title his PCs heard in French is listed, under « Aussi en français » or in its own category, never beside its French copy (4.7)', async () => {
+        it('a title his PCs heard in French is listed, under « Aussi en français » or in its own category, never beside its French copy (4.7); one no PC heard, the phone listens to (4.8)', async () => {
             const frenchOnly = signal(true);
             await onThePhone(
                 [
@@ -358,7 +360,11 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
                     film(1, { name: 'NL - Heat (1995)', category_id: '3' }),
                     film(2, { name: 'EN - Dune (2021)', category_id: '2' }),
                     film(3, { name: 'EN - Alien (1979)' }),
-                    film(4, { name: 'EN - Shrek (2001)', category_id: '2' }),
+                    film(4, {
+                        name: 'EN - Shrek (2001)',
+                        category_id: '2',
+                        added: String(Math.floor(Date.now() / 1000)),
+                    }),
                     film(5, { name: 'EN - New name', category_id: '2' }),
                     film(6, { name: 'DE - Das Boot', category_id: '203' }),
                 ],
@@ -430,6 +436,33 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
                 parent_id: 0,
             });
             expect(others).toEqual([FILMS]);
+
+            // 4.8: the one just arrived, that no PC heard.
+            const getVodInfo = jest.fn().mockResolvedValue({
+                info: { audio: { index: 1, tags: { language: 'fre' } } },
+            });
+            Object.assign(apiService, { getVodInfo });
+            const noted = jest.fn();
+            const listen = await dataSource.listenToNewTitles(
+                ACCOUNT,
+                parseHeardFrench(JSON.stringify(heard)),
+                noted
+            );
+            await listen?.();
+            expect(getVodInfo.mock.calls.map((call) => call[1])).toEqual([54]);
+            expect(noted.mock.calls).toEqual([
+                [
+                    [
+                        [
+                            'movie:54',
+                            expect.objectContaining({
+                                v: 'french',
+                                n: 'EN - Shrek (2001)',
+                            }),
+                        ],
+                    ],
+                ],
+            ]);
 
             // Its French copy hidden with its category: back at once.
             keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
@@ -648,9 +681,14 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         await kept(1_500);
         fake.records.set('provider:another-account:movie', { parts: 1 });
         const choices = { hidden: [203], shownByHand: [2] };
-        const heardIn = (id: string) => `${HEARD_FRENCH_PREFIX}${id}`;
+        const heardIn = (id: string) => [
+            `${HEARD_FRENCH_PREFIX}${id}`,
+            `${PHONE_LISTENED_PREFIX}${id}`,
+        ];
+        const heardLeft = (id: string) =>
+            heardIn(id).map((name) => localStorage.getItem(name));
         for (const id of [ACCOUNT, 'another-account']) {
-            localStorage.setItem(heardIn(id), '{}');
+            for (const name of heardIn(id)) localStorage.setItem(name, '{}');
             keepPhoneCategories(localStorage, id, 'movies', choices);
             const matchKey = `title:${id}`;
             keepPhoneSourcePin(
@@ -677,8 +715,8 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(phoneSourcePinsOf(localStorage, 'another-account')).toHaveLength(
             1
         );
-        expect(localStorage.getItem(heardIn(ACCOUNT))).toBeNull();
-        expect(localStorage.getItem(heardIn('another-account'))).toBe('{}');
+        expect(heardLeft(ACCOUNT)).toEqual([null, null]);
+        expect(heardLeft('another-account')).toEqual(['{}', '{}']);
     });
 
     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+index de4164b..c15fb7b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+@@ -89,7 +89,6 @@ export async function titlesToListen(
+     known: HeardTitles,
+     note: NoteHeard
+ ): Promise<(() => Promise<void>) | null> {
+-    if (!inFrenchOnly(owner)) return null;
+     const titles: UnheardTitle[] = [];
+     for (const type of TYPES)
+         titles.push(

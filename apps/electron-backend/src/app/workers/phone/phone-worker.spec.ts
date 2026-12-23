@@ -9,19 +9,22 @@ import {
     initDatabase,
     SCHEMA_GENERATION,
 } from '@iptvnator/shared/database';
+import type {
+    PhoneDatabaseMessage,
+    PhoneDatabaseQuestion,
+} from '@iptvnator/shared/interfaces';
 import { buildPhoneWorker } from '../../../../build-phone-worker';
 import type {
     DbOperationEvent,
     DbWorkerIncomingMessage,
     DbWorkerMessage,
-    DbWorkerOperation,
 } from '../database-worker.types';
 import { createParentPortHarness } from '../worker-performance-cancellation.test-helpers';
 
 /**
  * 4.12: the worker of the phone's page, as build-phone-worker.js makes it, and
- * the PC's own are asked the same things: same answers, same tables. The
- * phone's runs with the names of a browser's worker only — anything left of
+ * the PC's own are asked the same things, as the page asks them: same answers,
+ * same tables. The phone's runs with the names of a browser's worker only — anything left of
  * Node falls here — on a stand-in of the app's server (PhoneBase.java).
  */
 describe("the phone's database worker", () => {
@@ -43,6 +46,7 @@ describe("the phone's database worker", () => {
     }, 60_000);
 
     afterAll(() => {
+        timers.forEach((id) => clearTimeout(id));
         phone?.base.close();
         if (dataDirectory === undefined)
             delete process.env['IPTVNATOR_E2E_DATA_DIR'];
@@ -65,50 +69,53 @@ describe("the phone's database worker", () => {
     });
 
     it('answers as the PC does, and holds nothing open once stopped', async () => {
-        const pc = await pcWorker();
+        const pc = await pcApp();
         const page = phonePage(bundle, phone);
         try {
-            for (const [operation, payload] of ASKED) {
-                const onThePc = comparable(await pc.ask(operation, payload));
-                const onThePhone = comparable(
-                    await page.ask(operation, payload)
-                );
+            for (const [channel, ...args] of ASKED) {
+                const onThePc = comparable(await pc.ask(channel, ...args));
+                const onThePhone = comparable(await page.ask(channel, ...args));
                 // Left open, it would hold back the app's own writes.
                 const open = phone.base.inTransaction;
-                expect({ operation, open, ...onThePhone }).toEqual({
-                    operation,
+                expect({ channel, open, ...onThePhone }).toEqual({
+                    channel,
                     open: false,
                     ...onThePc,
                 });
             }
+            // A long operation tells its page the same steps.
+            expect(page.told).toEqual(pc.told);
+            expect(page.told.map(({ status }) => status)).toEqual(
+                expect.arrayContaining(['started', 'progress', 'completed'])
+            );
         } finally {
             pc.close();
         }
 
         // Stopped between two batches: nothing left open, and the next goes on.
-        const stopped = await page.ask(
-            'DB_SAVE_CONTENT',
-            {
-                playlistId: 'b',
-                type: 'movie',
-                streams: films(4000, 10_000),
-                operationId: 'long',
-            },
-            'long'
-        );
-        expect(stopped).toMatchObject({
-            success: false,
-            error: { name: 'AbortError' },
-        });
-        expect(phone.base.inTransaction).toBe(false);
-        await page.ask('DB_SET_APP_STATE', { key: 'after', value: 'written' });
+        page.stopOnceStarted('long');
         expect(
-            await page.ask('DB_GET_APP_STATE', { key: 'after' })
-        ).toMatchObject({ success: true, result: 'written' });
-        const { result } = await page.ask('DB_COUNT_CONTENT_BY_TYPE', {
-            playlistId: 'b',
+            await page.ask(
+                'DB_SAVE_CONTENT',
+                'b',
+                films(4000, 10_000),
+                'movie',
+                'long'
+            )
+        ).toMatchObject({ success: false, error: { name: 'AbortError' } });
+        expect(page.told.at(-1)).toMatchObject({ status: 'cancelled' });
+        expect(phone.base.inTransaction).toBe(false);
+        await page.ask('DB_SET_APP_STATE', 'after', 'written');
+        expect(await page.ask('DB_GET_APP_STATE', 'after')).toMatchObject({
+            success: true,
+            result: 'written',
         });
+        const { result } = await page.ask('DB_COUNT_CONTENT_BY_TYPE', 'b');
         expect((result as { movie: number }).movie).toBeLessThan(4000);
+
+        // What only the PC has is refused, never left without an answer.
+        for (const channel of ['DB_RECOVER_LEGACY_PLAYLISTS', 'DB_NOT_ONE'])
+            expect(await page.ask(channel)).toMatchObject({ success: false });
 
         const made = new Database(getDatabasePath(), { readonly: true });
         try {
@@ -173,80 +180,68 @@ const CATEGORIES = [
     { category_name: 'Été', category_id: '2' },
 ];
 
-const ASKED: [operation: DbWorkerOperation, payload?: object][] = [
+const ASKED: [channel: string, ...args: unknown[]][] = [
     ['DB_GET_APP_PLAYLIST_METAS'],
     ['DB_CREATE_PLAYLIST', account('a')],
     ['DB_CREATE_PLAYLIST', account('b')],
-    ['DB_GET_PLAYLIST', { playlistId: 'a' }],
-    [
-        'DB_SAVE_CATEGORIES',
-        { playlistId: 'a', type: 'movies', categories: CATEGORIES },
-    ],
-    [
-        'DB_SAVE_CATEGORIES',
-        { playlistId: 'b', type: 'movies', categories: CATEGORIES },
-    ],
-    ['DB_GET_CATEGORIES', { playlistId: 'a', type: 'movies' }],
-    [
-        'DB_SAVE_CONTENT',
-        { playlistId: 'a', type: 'movie', streams: films(300) },
-    ],
-    ['DB_GET_CONTENT', { playlistId: 'a', type: 'movie' }],
-    ['DB_GET_CONTENT', { playlistId: 'a', type: 'movie', form: 'columns' }],
+    ['DB_GET_PLAYLIST', 'a'],
+    ['DB_SAVE_CATEGORIES', 'a', CATEGORIES, 'movies'],
+    ['DB_SAVE_CATEGORIES', 'b', CATEGORIES, 'movies'],
+    ['DB_GET_CATEGORIES', 'a', 'movies'],
+    ['DB_SAVE_CONTENT', 'a', films(300), 'movie', 'saved'],
+    ['DB_GET_CONTENT', 'a', 'movie'],
+    ['DB_GET_CONTENT', 'a', 'movie', 'columns'],
     // The folded index of the titles: « ete » finds « Été ».
-    [
-        'DB_SEARCH_CONTENT',
-        { playlistId: 'a', searchTerm: 'ete', types: ['movie'] },
-    ],
-    ['DB_GET_GLOBAL_RECENTLY_ADDED', { kind: 'vod', limit: 20 }],
-    ['DB_ADD_FAVORITE', { contentId: 3, playlistId: 'a' }],
-    ['DB_GET_FAVORITES', { playlistId: 'a' }],
+    ['DB_SEARCH_CONTENT', 'a', 'ete', ['movie']],
+    ['DB_GET_GLOBAL_RECENTLY_ADDED', 'vod', 20],
+    ['DB_ADD_FAVORITE', 3, 'a'],
+    ['DB_GET_FAVORITES', 'a'],
     // Refused by the base, in the same words.
-    ['DB_ADD_FAVORITE', { contentId: 999_999, playlistId: 'a' }],
-    ['DB_ADD_RECENT_ITEM', { contentId: 9, playlistId: 'a' }],
-    ['DB_GET_RECENT_ITEMS', { playlistId: 'a' }],
+    ['DB_ADD_FAVORITE', 999_999, 'a'],
+    ['DB_ADD_RECENT_ITEM', 9, 'a'],
+    ['DB_GET_RECENT_ITEMS', 'a'],
     [
         'DB_SAVE_PLAYBACK_POSITION',
+        'a',
         {
-            playlistId: 'a',
-            data: {
-                contentXtreamId: 12,
-                contentType: 'vod',
-                positionSeconds: 61.5,
-                durationSeconds: 5400,
-            },
+            contentXtreamId: 12,
+            contentType: 'vod',
+            positionSeconds: 61.5,
+            durationSeconds: 5400,
         },
     ],
     // Refused by SQLite after a first row was written: neither is kept.
     [
         'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
-        {
-            playlistId: 'a',
-            items: [70, null].map((contentXtreamId) => ({
-                contentXtreamId,
-                contentType: 'vod',
-                positionSeconds: 30,
-            })),
-        },
+        'a',
+        [70, null].map((contentXtreamId) => ({
+            contentXtreamId,
+            contentType: 'vod',
+            positionSeconds: 30,
+        })),
     ],
-    ['DB_GET_ALL_PLAYBACK_POSITIONS', { playlistId: 'a' }],
+    ['DB_GET_ALL_PLAYBACK_POSITIONS', 'a'],
     // Its receipt is named by a hash (`receipts`).
     [
         'DB_RESTORE_XTREAM_FAVORITES',
-        {
-            playlistId: 'a',
-            favorites: [
-                {
-                    xtreamId: 20,
-                    contentType: 'movie',
-                    addedAt: '2026-12-01T10:00:00.000Z',
-                },
-            ],
-        },
+        'a',
+        [
+            {
+                xtreamId: 20,
+                contentType: 'movie',
+                addedAt: '2026-12-01T10:00:00.000Z',
+            },
+        ],
     ],
-    ['DB_GET_FAVORITES', { playlistId: 'a' }],
-    ['DB_SET_APP_STATE', { key: 'synthetic', value: 'été ✓' }],
-    ['DB_GET_APP_STATE', { key: 'synthetic' }],
+    ['DB_GET_FAVORITES', 'a'],
+    ['DB_SET_APP_STATE', 'synthetic', 'été ✓'],
+    ['DB_GET_APP_STATE', 'synthetic'],
+    ['DB_GET_XTREAM_DETAIL_ANSWERS', 'a'],
+    ['DB_UPDATE_CATEGORY_VISIBILITY', [1], true],
+    ['DB_GET_CATEGORIES', 'a', 'movies'],
+    ['DB_GET_ALL_CATEGORIES', 'a', 'movies'],
+    ['DB_DELETE_XTREAM_CONTENT', 'a', 'emptied', ['vod']],
+    ['DB_COUNT_CONTENT_BY_TYPE', 'a'],
 ];
 
 interface Answer {
@@ -280,50 +275,88 @@ function receipts(base: Database.Database): unknown[] {
         .all();
 }
 
-/** One side's questions and answers; `stop` ends that operation as soon as it starts. */
-function talk(post: (message: DbWorkerIncomingMessage) => void) {
-    const waiting = new Map<string, (answer: Answer) => void>();
-    let toStop: string | undefined;
-    const heard = (message: DbWorkerMessage): void => {
-        if (message.type === 'response')
-            waiting.get(message.requestId)?.(message as Answer);
-        if (message.type !== 'event') return;
-        const { operationId, status } = message.event as DbOperationEvent;
-        if (toStop && operationId === toStop && status === 'started')
-            post({ type: 'cancel', operationId: toStop });
-    };
-    const ask = (
-        operation: DbWorkerOperation,
-        payload: object = {},
-        stop?: string
-    ): Promise<Answer> => {
-        toStop = stop;
-        const requestId = `request-${waiting.size}`;
-        return new Promise((resolve) => {
-            waiting.set(requestId, resolve);
-            post({ type: 'request', requestId, operation, payload });
-        });
-    };
-    return { ask, heard };
-}
+const answered = (result: unknown): Answer => ({ success: true, result });
+const refused = ({ name, message }: Error): Answer => ({
+    success: false,
+    error: { name, message },
+});
 
-/** The PC's worker as it is, in this process. */
-async function pcWorker() {
+/** The PC's handlers and its worker as they are, in this process. */
+async function pcApp() {
+    type Handler = (event: unknown, ...args: unknown[]) => Promise<unknown>;
+    const handlers = new Map<string, Handler>();
+    const told: DbOperationEvent[] = [];
     const port = createParentPortHarness<
         DbWorkerIncomingMessage,
         DbWorkerMessage
     >();
+    const waiting = new Map<string, (message: DbWorkerMessage) => void>();
+    port.postMessage.mockImplementation((message) => {
+        if ('requestId' in message) waiting.get(message.requestId)?.(message);
+    });
     jest.doMock('worker_threads', () => ({
         ...jest.requireActual('worker_threads'),
         parentPort: port.parentPort,
         workerData: {},
     }));
-    const side = talk((message) => void port.getMessageHandler()(message));
-    port.postMessage.mockImplementation((message) => side.heard(message));
+    jest.doMock('electron', () => ({
+        ipcMain: {
+            handle: (channel: string, handler: Handler) =>
+                handlers.set(channel, handler),
+        },
+    }));
+    // Its tables are made (`beforeAll`).
+    jest.doMock('../../database/connection', () => ({
+        getDatabase: async () => undefined,
+    }));
+    jest.doMock('../../services/database-worker-client', () => ({
+        databaseWorkerClient: {
+            request: (
+                operation: never,
+                payload: unknown,
+                options?: { onEvent?: (event: DbOperationEvent) => void }
+            ) =>
+                new Promise((resolve, reject) => {
+                    const requestId = `request-${waiting.size}`;
+                    waiting.set(requestId, (message) => {
+                        if (message.type === 'event')
+                            options?.onEvent?.(message.event);
+                        if (message.type !== 'response') return;
+                        if (message.success) resolve(message.result);
+                        else reject(message.error);
+                    });
+                    void port.getMessageHandler()({
+                        type: 'request',
+                        requestId,
+                        operation,
+                        payload,
+                    });
+                }),
+        },
+    }));
     await import('../database.worker');
+    await import('../../events/database/category.events');
+    await import('../../events/database/content.events');
+    await import('../../events/database/favorites.events');
+    await import('../../events/database/playback-position.events');
+    await import('../../events/database/playlist.events');
+    await import('../../events/database/recently-viewed.events');
+    await import('../../events/database/xtream.events');
     const { closeWorkerDatabase } =
         await import('../database.worker-connection');
-    return { ask: side.ask, close: closeWorkerDatabase };
+    const event = {
+        sender: {
+            isDestroyed: () => false,
+            send: (_channel: string, step: DbOperationEvent) => told.push(step),
+            session: { flushStorageData: () => undefined },
+        },
+    };
+    const ask = (channel: string, ...args: unknown[]): Promise<Answer> =>
+        (handlers.get(channel) as Handler)(event, ...args).then(
+            answered,
+            refused
+        );
+    return { ask, told, close: closeWorkerDatabase };
 }
 
 /** PhoneBase.java's part: one statement asked, one answer, all in JSON. */
@@ -379,14 +412,41 @@ class OneQueueChannel {
     };
 }
 
+/** What the pages' workers left for later. */
+const timers: number[] = [];
+
 function phonePage(bundle: string, server: ReturnType<typeof phoneServer>) {
     let toWorker: (event: { data: unknown }) => void = () => undefined;
-    const side = talk(
-        (message) =>
-            void setImmediate(() =>
-                toWorker({ data: structuredClone(message) })
-            )
-    );
+    const waiting = new Map<number, (answer: Answer) => void>();
+    const told: DbOperationEvent[] = [];
+    let toStop: string | undefined;
+    const ask = (channel: string, ...args: unknown[]): Promise<Answer> => {
+        const question: PhoneDatabaseQuestion = {
+            id: waiting.size,
+            channel,
+            args,
+        };
+        return new Promise((resolve) => {
+            waiting.set(question.id, resolve);
+            setImmediate(() => toWorker({ data: structuredClone(question) }));
+        });
+    };
+    const heard = (message: PhoneDatabaseMessage): void => {
+        if ('event' in message) {
+            const step = message.event as DbOperationEvent;
+            told.push(step);
+            if (toStop && step.operationId === toStop) {
+                void ask('DB_CANCEL_OPERATION', toStop);
+                toStop = undefined;
+            }
+            return;
+        }
+        waiting.get(message.id)?.(
+            'error' in message
+                ? refused(message.error)
+                : answered(message.result)
+        );
+    };
     class WaitedRequest {
         status = 0;
         responseText = '';
@@ -406,16 +466,21 @@ function phonePage(bundle: string, server: ReturnType<typeof phoneServer>) {
         crypto: globalThis.crypto,
         performance: globalThis.performance,
         console,
-        setTimeout,
-        clearTimeout,
+        // A browser's timer is a number, without Node's `unref` and `refresh`.
+        setTimeout: (work: () => void, delay?: number) => {
+            timers.push(Number(setTimeout(work, delay)));
+            return timers.at(-1);
+        },
+        clearTimeout: (id: number) => clearTimeout(id),
         structuredClone,
         addEventListener: (_kind: string, heard: typeof toWorker) => {
             toWorker = heard;
         },
-        postMessage: (message: DbWorkerMessage) =>
-            side.heard(structuredClone(message)),
+        postMessage: (message: PhoneDatabaseMessage) =>
+            heard(structuredClone(message)),
     };
     scope['self'] = scope;
     runInContext(bundle, createContext(scope));
-    return { ask: side.ask };
+    const stopOnceStarted = (operationId: string) => (toStop = operationId);
+    return { ask, told, stopOnceStarted };
 }

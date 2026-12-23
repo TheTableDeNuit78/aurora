@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+index de4164b..bae6345 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+@@ -246,7 +246,7 @@ async function listen(
+                 { f: shownAsFrench(v, named), v, n: title, t: Date.now() },
+             ]);
+             if (read.length >= NOTE_EVERY) await tell();
+-            await pause(LISTEN_PAUSE_MS);
++            await pause(LISTEN_PAUSE_MS / 2);
+         }
+     };
+     await Promise.all(

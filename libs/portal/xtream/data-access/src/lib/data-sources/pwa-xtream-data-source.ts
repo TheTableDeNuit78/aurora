@@ -80,6 +80,7 @@ import type {
 } from './pwa-catalog-cache';
 import type { FollowedPcCatalog } from './pwa-catalog-follow';
 import type { KeptTitleAccount } from './pwa-kept-title-match';
+import type { HeardTitles, NoteHeard } from './provider-listening';
 
 /**
  * 3R-TEL-CATALOGUE: where the phone keeps the catalogs the PC sent. `null`
@@ -1561,6 +1562,22 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             if (!this.contentCache.has(`${playlistId}-${type}-content`))
                 this.catalogOpens.delete(`${playlistId}-${type}`);
         return prepared ?? null;
+    }
+
+    /**
+     * The mobile app, 4.8: the titles no PC heard yet, ready to be listened to
+     * by the phone itself (`provider-listening`); `null`: none.
+     */
+    async listenToNewTitles(
+        playlistId: string,
+        known: HeardTitles,
+        note: NoteHeard
+    ): Promise<(() => Promise<void>) | null> {
+        const ready = await this.withKeptLists(async (_, store) => {
+            const { titlesToListen } = await import('./provider-listening');
+            return titlesToListen(this, store, playlistId, known, note);
+        });
+        return ready ?? null;
     }
 
     /** Their code loads with the first list, never at startup; never throws. */

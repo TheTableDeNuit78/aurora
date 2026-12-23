@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts
+index ac8a6a7..4f5bf86 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts
+@@ -84,7 +84,7 @@ export function providerHeard(
+ 
+ /** An account that leaves: what his PCs heard in it, and what this phone did. */
+ export function forgetHeardTitles(playlistId: string): void {
+-    for (const heard of [HEARD_FRENCH_PREFIX, PHONE_LISTENED_PREFIX])
++    for (const heard of [HEARD_FRENCH_PREFIX])
+         localStorage.removeItem(`${heard}${playlistId}`);
+ }
+ 

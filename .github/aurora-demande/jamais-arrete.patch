@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+index de4164b..b276603 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+@@ -209,7 +209,6 @@ async function listen(
+     const over = (lane: number) =>
+         gone ||
+         next >= titles.length ||
+-        failures >= LISTEN_MAX_FAILURES ||
+         (alone && lane > 0) ||
+         !inFrenchOnly(owner);
+ 

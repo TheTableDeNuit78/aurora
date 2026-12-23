@@ -1,8 +1,10 @@
 /**
  * In the phone's worker, in place of what only the PC's main process asks for
  * (build-phone-worker.js): the checks of the file on its disk
- * (`database-check.worker-ops.ts`), and the titles heard read back from
- * Firebase (`backup-heard-apart.ts`), whose bytes come from the main process.
+ * (`database-check.worker-ops.ts`), the titles heard read back from Firebase
+ * (`backup-heard-apart.ts`), whose bytes come from the main process, and the
+ * accounts of the Aurora before this one (`legacy-profile-recovery.ts`). The
+ * provider's lists (`validated-axios.ts`) are not asked from here yet (4.13).
  */
 export function isDatabaseCheckOperation(): boolean {
     return false;
@@ -13,3 +15,5 @@ function onlyOnThePc(): never {
 }
 export const runDatabaseCheckOperation = onlyOnThePc;
 export const readBackHeard = onlyOnThePc;
+export const recoverLegacyProfile = onlyOnThePc;
+export const requestWithValidatedRedirects = onlyOnThePc;

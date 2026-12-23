@@ -3,7 +3,6 @@ import { createBrowserUserDataStorage } from '@iptvnator/services';
 import { forgetPhoneSourcePins } from '@iptvnator/services/phone-source-pins';
 import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import {
-    HEARD_FRENCH_PREFIX,
     heavyWaits,
     type AuroraCatalogType,
     type XtreamCategory,
@@ -26,6 +25,7 @@ import {
     providerRecentKey,
 } from './provider-recent';
 import { refuseShorter } from './provider-catalog-shorter';
+import { forgetHeardTitles } from './provider-heard-rows';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     PWA_CATALOG_OBJECT_STORE,
@@ -445,7 +445,8 @@ export async function keepProviderLists(
 
 /**
  * An account that leaves takes its lists with it, his categories (4.5) and the
- * copies he pinned there (4.34), and the titles his PCs heard in it (4.7).
+ * copies he pinned there (4.34), and the titles heard in it, by his PCs (4.7)
+ * and by this phone (4.8).
  */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
@@ -455,7 +456,7 @@ export async function forgetProviderLists(
     const storage = createBrowserUserDataStorage();
     forgetPhoneCategories(storage, playlistId);
     forgetPhoneSourcePins(storage, playlistId);
-    localStorage.removeItem(`${HEARD_FRENCH_PREFIX}${playlistId}`);
+    forgetHeardTitles(playlistId);
     const following = followings.get(owner);
     const database = await store.open?.();
     if (!database) return;

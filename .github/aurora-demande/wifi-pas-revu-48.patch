@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+index de4164b..05c0651 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+@@ -260,7 +260,6 @@ async function rightMoment({
+     catalogReloadGate,
+ }: ListeningOwner): Promise<boolean> {
+     for (;;) {
+-        if (heavyWaits()) return false;
+         if (document.hidden) {
+             await backOnScreen();
+             continue;

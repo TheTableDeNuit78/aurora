@@ -7,6 +7,7 @@ import {
     heardFrenchKey,
     isAlsoInFrenchCategory,
     parseHeardFrench,
+    PHONE_LISTENED_PREFIX,
     phoneApp,
     type HeardFrenchEntry,
     type XtreamCategory,
@@ -23,9 +24,10 @@ import type { ProviderCategoryChoices } from './provider-category-choices';
 /**
  * The titles Hugo's PCs heard in French, on the provider's own lists (the
  * mobile app, 4.7; Hugo, 25 Nov 2026 at 16:15: « je ne veux pas cacher un film
- * en fr »). The phone does not listen: the app reads in his Firebase backup
- * what the PCs found (`phone-heard.ts`, apps/web), kept in the page under the
- * PC's own row. Listed as the PC's database lists them
+ * en fr »). The app reads in his Firebase backup what the PCs found
+ * (`phone-heard.ts`, apps/web), and what it heard itself since (4.8,
+ * `provider-listening`) joins it, kept in the page under the PC's own row.
+ * Listed as the PC's database lists them
  * (`content-language-filter.ts`): under « Aussi en français » when their
  * category is hidden for its language, in their own otherwise, and not at all
  * beside their French copy.
@@ -78,6 +80,12 @@ export function providerHeard(
         keptRows.set(playlistId, kept);
     }
     return type === 'series' ? kept.series : kept.movie;
+}
+
+/** An account that leaves: what his PCs heard in it, and what this phone did. */
+export function forgetHeardTitles(playlistId: string): void {
+    for (const heard of [HEARD_FRENCH_PREFIX, PHONE_LISTENED_PREFIX])
+        localStorage.removeItem(`${heard}${playlistId}`);
 }
 
 function heardOf(raw: string, type: HeardType): ProviderHeard | null {

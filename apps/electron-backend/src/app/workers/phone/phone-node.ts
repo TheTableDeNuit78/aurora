@@ -1,27 +1,28 @@
 import { sha1 } from '@noble/hashes/legacy.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import type {
+    DbWorkerIncomingMessage,
+    DbWorkerMessage,
+} from '../database-worker.types';
 
 /**
  * In the phone's worker, what the PC's database worker takes from Node
  * (build-phone-worker.js puts this file in place of each of its modules).
  */
-interface WorkerScope {
-    addEventListener(
-        kind: 'message',
-        heard: (event: { data: unknown }) => void
-    ): void;
-    postMessage(message: unknown, handedOver: ArrayBuffer[]): void;
-}
-declare const self: WorkerScope;
 
-/** `worker_threads` */
+/** `worker_threads`: what asks the worker (phone-main-process.ts) is beside it. */
+export let askWorker: (message: DbWorkerIncomingMessage) => void;
+let heardFromWorker: (message: DbWorkerMessage) => void = () => undefined;
+export function hearWorker(heard: typeof heardFromWorker): void {
+    heardFromWorker = heard;
+}
 export const parentPort = {
-    on(_kind: 'message', heard: (message: unknown) => void): void {
-        self.addEventListener('message', ({ data }) => heard(data));
+    on(_kind: 'message', heard: typeof askWorker): void {
+        askWorker = heard;
     },
-    postMessage(message: unknown, handedOver: ArrayBuffer[] = []): void {
-        self.postMessage(message, handedOver);
+    postMessage(message: DbWorkerMessage): void {
+        heardFromWorker(message);
     },
 };
 export const workerData = undefined;

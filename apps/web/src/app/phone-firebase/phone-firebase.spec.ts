@@ -27,6 +27,8 @@ import {
     AURORA_WAITED_SEARCHES_STORAGE_KEY,
     HEARD_FRENCH_PREFIX,
     Language,
+    PHONE_LISTENED_PREFIX,
+    type HeardFrenchEntry,
     type PlaylistBackupEntry,
     type PlaylistBackupManifestV1,
     type XtreamPlaylistBackupEntry,
@@ -62,8 +64,17 @@ jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
     phoneKeyText: async (key: CryptoKey) => (key === KEY ? KEY_TEXT : ''),
     phoneKeyFrom: async (text: string) => (text === KEY_TEXT ? KEY : null),
 }));
+type Known = Readonly<Record<string, HeardFrenchEntry>>;
+type Note = (entries: [string, HeardFrenchEntry][]) => void;
+/** The phone's own listening (4.8): `pwa-pc-recent.spec.ts` tests it. */
+const listenToNewTitles = jest.fn<
+    Promise<(() => Promise<void>) | null>,
+    [string, Known, Note]
+>();
+const PwaXtreamDataSource = new InjectionToken('the phone data source');
 jest.unstable_mockModule('@iptvnator/portal/xtream/data-access', () => ({
     PWA_CATALOG_RELOAD_GATE: new InjectionToken('gate'),
+    PwaXtreamDataSource,
     untouched: jest.fn(),
 }));
 const exportBackup = jest.fn<Promise<PlaylistBackupExportPayload>, []>();
@@ -156,6 +167,7 @@ describe('The phone reads its Firebase backup', () => {
         );
         globalThis.fetch = send as unknown as typeof fetch;
         readBackup.mockReset().mockResolvedValue(backup());
+        listenToNewTitles.mockReset().mockResolvedValue(null);
         exportBackup.mockReset().mockImplementation(async () => ({
             defaultFileName: 'backup.json',
             json: '',
@@ -168,6 +180,10 @@ describe('The phone reads its Firebase backup', () => {
         });
         TestBed.configureTestingModule({
             providers: [
+                {
+                    provide: PwaXtreamDataSource,
+                    useValue: { listenToNewTitles },
+                },
                 {
                     provide: SettingsStore,
                     useValue: settingsHolding(() => Language.FRENCH),
@@ -452,6 +468,115 @@ describe('The phone reads its Firebase backup', () => {
             stop();
             clock.mockRestore();
             Reflect.deleteProperty(globalThis, 'AuroraPhone');
+        }
+    });
+
+    // The mobile app, 4.8: what arrived since, his PC off.
+    it('then listens itself to the titles arrived since, and keeps what it heard until a PC has', async () => {
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        let now = Date.now();
+        const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+        const told = jest.fn();
+        const stop = observeContentLanguageChanges(told);
+        const row = (prefix: string) =>
+            Object.keys(
+                JSON.parse(
+                    localStorage.getItem(`${prefix}phone-1`) ?? '{}'
+                ) as object
+            );
+        const said = (
+            id: number,
+            v: HeardFrenchEntry['v'],
+            n = `EN - Film ${id}`
+        ): [string, HeardFrenchEntry] => [
+            `movie:${id}`,
+            { f: v === 'french', v, n, t: now },
+        ];
+        const heardByPcs = (...entries: [string, HeardFrenchEntry][]) =>
+            readHeard.mockReset().mockImplementation(async (...asked) =>
+                asked[3] === 'movie'
+                    ? entries.map(([key, entry]) => ({
+                          id: Number(key.slice('movie:'.length)),
+                          ...entry,
+                      }))
+                    : []
+            );
+        const knownThen = (call: number) =>
+            Object.keys(listenToNewTitles.mock.calls[call][1]);
+        try {
+            const connection = await connected();
+            // A session of a month: Firebase is not what is tested here.
+            const session = {
+                ...connection.session,
+                expiresAt: now + 60 * DAY_MS,
+            };
+            const look = () =>
+                readHeardOfTheDay(
+                    TestBed.inject(Injector),
+                    SIGN_IN,
+                    { ...connection, session },
+                    async () => undefined
+                );
+            heardByPcs(said(7, 'french'), said(8, 'other'));
+            const NAMED = 'EN - Film 20 (FR)';
+            listenToNewTitles.mockImplementationOnce(
+                async (_id, _all, note) => {
+                    note([
+                        ['movie:20', { f: true, v: 'unknown', n: NAMED, t: 0 }],
+                    ]);
+                    return async () => {
+                        // Its name was enough to show it, before any sheet.
+                        expect(told).toHaveBeenCalledTimes(1);
+                        expect(row(HEARD_FRENCH_PREFIX)).toEqual([
+                            'movie:7',
+                            'movie:20',
+                        ]);
+                        note([
+                            said(20, 'other', NAMED),
+                            said(21, 'french'),
+                            said(22, 'other'),
+                        ]);
+                    };
+                }
+            );
+            await look();
+            // Of the PCs, all they heard: what they read is not read again.
+            expect(listenToNewTitles.mock.calls[0][0]).toBe('phone-1');
+            expect(knownThen(0)).toEqual(['movie:7', 'movie:8']);
+            expect(row(HEARD_FRENCH_PREFIX)).toEqual(['movie:7', 'movie:21']);
+            expect(told).toHaveBeenCalledTimes(2);
+
+            // The day after, his PC still off: nothing is lost, nor asked again.
+            now += DAY_MS;
+            await look();
+            expect(knownThen(1).sort()).toEqual([
+                'movie:20',
+                'movie:21',
+                'movie:22',
+                'movie:7',
+                'movie:8',
+            ]);
+            expect(row(HEARD_FRENCH_PREFIX)).toEqual(['movie:7', 'movie:21']);
+            expect(told).toHaveBeenCalledTimes(2);
+
+            // A PC read one of them: its word alone is kept.
+            now += DAY_MS;
+            heardByPcs(said(7, 'french'), said(8, 'other'), said(21, 'other'));
+            await look();
+            expect(row(PHONE_LISTENED_PREFIX)).toEqual([
+                'movie:20',
+                'movie:22',
+            ]);
+            expect(row(HEARD_FRENCH_PREFIX)).toEqual(['movie:7']);
+            expect(told).toHaveBeenCalledTimes(3);
+
+            // Too old to be asked again: not kept for nothing.
+            now += 31 * DAY_MS;
+            await look();
+            expect(row(PHONE_LISTENED_PREFIX)).toEqual([]);
+        } finally {
+            stop();
+            clock.mockRestore();
         }
     });
 

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+index de4164b..e4057ad 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-listening.ts
+@@ -243,7 +243,7 @@ async function listen(
+             const v = frenchAudioVerdict(sheetAudio(sheet, type));
+             read.push([
+                 key,
+-                { f: shownAsFrench(v, named), v, n: title, t: Date.now() },
++                { f: named || shownAsFrench(v, named), v, n: title, t: Date.now() },
+             ]);
+             if (read.length >= NOTE_EVERY) await tell();
+             await pause(LISTEN_PAUSE_MS);

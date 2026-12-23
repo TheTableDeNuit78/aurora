@@ -17,12 +17,16 @@ const phonePieces = {
             }));
         give(/\/database\.worker-connection$/, 'phone-worker-connection.ts');
         give(
-            /\/(database-check\.worker-ops|backup-heard-apart)$/,
+            /\/(database-check\.worker-ops|backup-heard-apart|legacy-profile-recovery|validated-axios)$/,
             'phone-pc-only.ts'
         );
         give(
             /^(node:)?(crypto|perf_hooks|v8|worker_threads)$|^better-sqlite3$/,
             'phone-node.ts'
+        );
+        give(
+            /^electron$|\/services\/database-worker-client$|\/database\/connection$/,
+            'phone-main-process.ts'
         );
         // The shared schema's files also open, copy and check a file on the
         // PC's disk. Nothing of that is asked here: the app holds the file.
@@ -38,13 +42,14 @@ const phonePieces = {
 };
 
 /**
- * The PC's database worker for the page of the phone's app (4.12): the same
- * operations, on the database the app keeps. Apart from build-worker.js, so
- * that a piece missing on the phone never stops a build of the PC's app.
+ * The PC's database worker for the page of the phone's app (4.12), with the
+ * PC's handlers of the page's requests: the same operations, on the database
+ * the app keeps. Apart from build-worker.js, so that a piece missing on the
+ * phone never stops a build of the PC's app.
  */
 function buildPhoneWorker(outfile) {
     return esbuild.build({
-        entryPoints: [path.join(workers, 'database.worker.ts')],
+        entryPoints: [path.join(workers, 'phone/phone-worker.ts')],
         outfile,
         bundle: true,
         platform: 'browser',
