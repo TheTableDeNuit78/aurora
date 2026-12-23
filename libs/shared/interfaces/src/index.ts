@@ -75,7 +75,6 @@ export * from './lib/catalog-title-match.interface';
 export * from './lib/season-marker.util';
 export * from './lib/duplicate-title-key.util';
 export * from './lib/search-text-fold.util';
-export * from './lib/short-search-term.util';
 export * from './lib/folded-text-filter.util';
 export * from './lib/title-normalization.util';
 export * from './lib/tmdb.interface';
@@ -84,7 +83,6 @@ export * from './lib/vod-source-language.util';
 export * from './lib/vod-source-match-key.util';
 export * from './lib/xtream-category.interface';
 export * from './lib/xtream-code-actions';
-export * from './lib/xtream-content-columns.util';
 export * from './lib/xtream-detail-answers.interface';
 export * from './lib/xtream-item.interface';
 export * from './lib/xtream-live-stream.interface';
@@ -139,6 +137,7 @@ export * from './lib/aurora-catalog';
 export * from './lib/aurora-recent';
 export * from './lib/shared-app-settings';
 export * from './lib/aurora-tv';
+export * from './lib/phone-app';
 
 export { sourceIdentity } from './lib/playlist-source-identity.util';
 

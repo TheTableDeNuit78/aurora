@@ -1,254 +1,116 @@
 {
- "source": "1ae92f6cae7b03d168959edf14d0236209eb32b8",
+ "source": "e2d338f418ba407a77e173ea0751adcbd5244654",
  "lots": [
-  "f3",
-  "lot-lettres.json"
+  "f7",
+  "fenetre-tombee.cjs"
  ],
- "base": "125daa32a86b3b436bd004835801867711a7c8a9",
- "copie": "f3",
- "verts": [],
+ "base": "d3d2980b4e9a9598b704c0b83dc615862f229ffb",
+ "copie": "f7",
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/startup-recovery.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/also-in-french.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
-   "apps/web/src/app/template-translation-keys.spec.ts",
-   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
-   "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
-   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts",
-   "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-enter.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-status.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.touch.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
+   "apps/electron-backend/src/app/services/fallen-window.spec.ts",
+   "apps/electron-backend/src/app/services/native-strings.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts"
   ],
   "fausses": [
    {
-    "id": "lettres-au-milieu",
+    "id": "fenetre-tombee-1",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
     ],
-    "tombe": "never finds by the inside of a name",
-    "dit": ""
+    "tombe": "reloads a page that fell, without a question",
+    "dit": "une page tombée reste vide"
    },
    {
-    "id": "lettres-etiquette",
+    "id": "fenetre-tombee-2",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
     ],
-    "tombe": "finds a name by its first word",
-    "dit": ""
+    "tombe": "leaves alone a page that ended well, or a window already closed",
+    "dit": "une page finie normalement est rechargée"
    },
    {
-    "id": "lettres-mot-entier",
+    "id": "fenetre-tombee-3",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
     ],
-    "tombe": "finds a name by its first word",
-    "dit": ""
+    "tombe": "leaves alone a page that ended well, or a window already closed",
+    "dit": "une fenêtre fermée est rechargée"
    },
    {
-    "id": "lettres-accents",
+    "id": "fenetre-tombee-4",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
     ],
-    "tombe": "finds a name by its first word",
-    "dit": ""
+    "tombe": "stops after three reloads in a row and offers a new start",
+    "dit": "rechargée sans fin"
    },
    {
-    "id": "lettres-une-seule",
+    "id": "fenetre-tombee-5",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
     ],
-    "tombe": "leaves a longer term to its own rule",
-    "dit": ""
+    "tombe": "stops after three reloads in a row and offers a new start",
+    "dit": "« Relancer » ferme sans relancer"
    },
    {
-    "id": "lettres-ordre",
+    "id": "fenetre-tombee-6",
     "specs": [
-     "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
     ],
-    "tombe": "puts the very names first",
-    "dit": ""
+    "tombe": "counts again from zero once a page stood for a minute",
+    "dit": "les chutes d’hier comptent encore"
    },
    {
-    "id": "lettres-web-tout",
+    "id": "fenetre-tombee-7",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
     ],
-    "tombe": "keeps, of what two letters find in memory",
-    "dit": ""
+    "tombe": "asks when the page no longer answers; « Restart » brings it back",
+    "dit": "deux questions à la fois"
    },
    {
-    "id": "lettres-pc-range-deux-fois",
+    "id": "fenetre-tombee-8",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
     ],
-    "tombe": "keeps, of what two letters find in memory",
-    "dit": ""
+    "tombe": "closes the question when the page answers again, and may ask later",
+    "dit": "la question reste quand la page répond de nouveau"
    },
    {
-    "id": "lettres-ecran-trois",
+    "id": "fenetre-tombee-9",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
     ],
-    "tombe": "empties the results, not the term",
-    "dit": ""
-   },
-   {
-    "id": "lettres-aucun-resultat",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "keeps the start, « Aucun résultat »",
-    "dit": ""
-   },
-   {
-    "id": "lettres-prevenir",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "keeps the start, « Aucun résultat »",
-    "dit": ""
-   },
-   {
-    "id": "lettres-groupes",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
-    ],
-    "tombe": "only the names that start with it, in each group",
-    "dit": ""
-   },
-   {
-    "id": "lettres-recentes-trois",
-    "specs": [
-     "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts"
-    ],
-    "tombe": "keeps a term of two letters or more",
-    "dit": ""
-   },
-   {
-    "id": "lettres-recentes-une",
-    "specs": [
-     "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts"
-    ],
-    "tombe": "and one letter alone",
-    "dit": ""
-   },
-   {
-    "id": "lettres-fr-tout-lu",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "lettres-4k",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "lettres-jo-derriere",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "lettres-une-lettre-lue",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "keeps the titles written as typed",
-    "dit": ""
-   },
-   {
-    "id": "lettres-etiquette-partout",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts"
-    ],
-    "tombe": "names the label heads of two letters",
-    "dit": ""
-   },
-   {
-    "id": "lettres-rang-ordre",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
-    ],
-    "tombe": "keeps, for two letters, the names they start",
-    "dit": ""
-   },
-   {
-    "id": "lettres-nom-francais-perdu",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
-    ],
-    "tombe": "keeps, for two letters, the names they start",
-    "dit": ""
+    "tombe": "asks nothing of a window hidden near the clock",
+    "dit": "une question pour une fenêtre cachée"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/journeys/search-journey-app.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-held-titles.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts",
+   "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
+   "apps/electron-backend-e2e/src/startup-recovery.e2e.ts",
+   "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts",
+   "apps/electron-backend/src/app/services/close-to-tray.service.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
+   "apps/electron-backend/src/app/services/fallen-window.spec.ts",
+   "apps/electron-backend/src/app/services/fallen-window.ts",
+   "apps/electron-backend/src/app/services/native-strings.ts",
+   "apps/electron-backend/src/app/services/seen-images-cache.ts",
+   "apps/electron-backend/src/main.ts",
+   "apps/web/src/app/services/hidden-to-tray-pause.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/shared/util/src/lib/recent-searches.service.spec.ts",
-   "libs/portal/shared/util/src/lib/recent-searches.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/global-search-result.interface.ts",
-   "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts",
-   "libs/shared/interfaces/src/lib/short-search-term.util.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts"
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/ipc-commands.ts"
   ]
  }
 }

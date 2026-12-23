@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
+import { PosterTwins } from '@iptvnator/ui/components';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -165,6 +166,17 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         expect(cards(row(FILMS, 'resume', true))).toHaveLength(2);
     });
 
+    // 3.23: a phone asks TMDB for the size its cards draw.
+    it('asks for its pictures at the width of a poster, « Reprendre » at its own', () => {
+        const asked = jest.spyOn(TestBed.inject(PosterTwins), 'cardAddresses');
+        const imageUrl = 'http://img.test/a.jpg';
+        row([film(1, { imageUrl })]);
+        expect(asked).toHaveBeenCalledWith(imageUrl, undefined);
+        asked.mockClear();
+        row([film(1, { imageUrl })], 'resume', true);
+        expect(asked).toHaveBeenCalledWith(imageUrl, 252);
+    });
+
     it('builds a row left scrolled sideways whole when it comes back, and no other', () => {
         const left = row();
         left.componentInstance.canScrollLeft.set(true);
@@ -201,6 +213,47 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         expect(wait).toHaveBeenCalledTimes(1);
         late.destroy();
         expect(stop).toHaveBeenCalledWith(wait.mock.results[0].value);
+    });
+
+    // 5-MOUVEMENT-REFAIT-TOUT-F8: a template `(scroll)` redrew every card of
+    // the row, and the page around it, at each frame of a scroll.
+    it('scrolls without redrawing a card, its arrows still following', () => {
+        const fixture = row(FILMS.slice(0, 2));
+        const track = host(fixture).querySelector('.rail__track') as Element;
+        Object.defineProperties(track, {
+            clientWidth: { value: 1000 },
+            scrollWidth: { value: 2000 },
+        });
+        const scroll = (left: number) => {
+            track.scrollLeft = left;
+            track.dispatchEvent(new Event('scroll'));
+            fixture.detectChanges();
+        };
+        const arrows = () =>
+            ['left', 'right'].filter((side) =>
+                host(fixture).querySelector(
+                    `.rail__chev--${side}.rail__chev--visible`
+                )
+            );
+
+        scroll(0);
+        expect(arrows()).toEqual(['right']);
+        scroll(100);
+        expect(arrows()).toEqual(['left', 'right']);
+
+        const drawn = jest.spyOn(
+            fixture.componentInstance as unknown as {
+                cardTitle(card: DashboardRailCard): string;
+            },
+            'cardTitle'
+        );
+        for (const left of [200, 300, 400]) scroll(left);
+        expect(drawn).not.toHaveBeenCalled();
+
+        // An arrow that changes is drawn, and the count above does count.
+        scroll(1000);
+        expect(arrows()).toEqual(['left']);
+        expect(drawn).toHaveBeenCalled();
     });
 
     it.each([

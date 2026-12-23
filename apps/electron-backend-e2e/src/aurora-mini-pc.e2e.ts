@@ -828,6 +828,20 @@ test.describe("The PC's mini-player (4b-1)", () => {
             await expect.poll(async () => (await video()).paused).toBe(false);
             await expect(toggle).toHaveAttribute('aria-label', playingLabel);
 
+            // Windows + L (idea 31), said by Windows to Electron: the film
+            // waits, in the little window too; its button starts it again.
+            await app.electronApp.evaluate(({ powerMonitor }) =>
+                powerMonitor.emit('lock-screen')
+            );
+            await expect.poll(async () => (await video()).paused).toBe(true);
+            await expect(toggle).not.toHaveAttribute(
+                'aria-label',
+                playingLabel
+            );
+            await toggle.click();
+            await expect.poll(async () => (await video()).paused).toBe(false);
+            await expect(toggle).toHaveAttribute('aria-label', playingLabel);
+
             // The sound: Aurora's <video> muted, the button pressed.
             const sound = floatPart(float, 'mini-float-sound');
             await expect(sound).toHaveAttribute('aria-pressed', 'false');

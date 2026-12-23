@@ -535,17 +535,13 @@ describe('SearchResultsComponent search trigger', () => {
         store.searchResults.set([createSearchItem({ title: 'System' })]);
         store.clearSearchResults.mockClear();
 
-        // Two letters still search (idea 117: « M6 »), one does not.
         store.setSearchTerm('sy');
         TestBed.flushEffects();
-        expect(store.clearSearchResults).not.toHaveBeenCalled();
-        store.setSearchTerm('s');
-        TestBed.flushEffects();
 
-        expect(searchedTerms()).toEqual(['system', 'sy']);
+        expect(searchedTerms()).toEqual(['system']);
         expect(store.clearSearchResults).toHaveBeenCalledTimes(1);
         expect(store.searchResults()).toEqual([]);
-        expect(store.searchTerm()).toBe('s');
+        expect(store.searchTerm()).toBe('sy');
     });
 });
 

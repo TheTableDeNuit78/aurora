@@ -4,6 +4,7 @@
 // — 3R-TEL-LECTEUR-VERROU, 3R-TEL-CADENAS-PLEIN-ECRAN-F5) and Direct's
 // (`live-player-phone.scss`, 3R-TEL-LECTEUR-DIRECT-CADENAS-F5). One copy of
 // each rule: the fiches' compiled sheets are the same as before the move.
+@use '../player-controls/phone-notch' as notch;
 
 // The round's fade, named `$name` (a sheet's own keyframes): at the level of
 // a sheet's rules, never inside one.
@@ -218,7 +219,7 @@
 
     @media #{$phone-turned} {
         .player-shell__fullscreen-top {
-            padding: 16px 20px 0;
+            padding: notch.clear(top, 16px) notch.clear(right, 20px) 0 20px;
         }
     }
 }

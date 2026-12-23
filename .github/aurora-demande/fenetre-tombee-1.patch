@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/fallen-window.ts b/apps/electron-backend/src/app/services/fallen-window.ts
+index eafd084..cf284ee 100644
+--- a/apps/electron-backend/src/app/services/fallen-window.ts
++++ b/apps/electron-backend/src/app/services/fallen-window.ts
+@@ -42,7 +42,6 @@ export function reviveFallenWindow(win: Electron.BrowserWindow): void {
+         }
+         reloads += 1;
+         reloadedAt = now;
+-        page.reload();
+     });
+ 
+     win.on('unresponsive', () => {

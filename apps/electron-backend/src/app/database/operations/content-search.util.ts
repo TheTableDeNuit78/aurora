@@ -255,36 +255,6 @@ export function buildGluedCompoundFtsMatchQuery(word: string): string {
     return buildFtsMatchQueryFromTokenGroups([getGluedWordSpellings(word)]);
 }
 
-/** The match query for a joined word intact (« a&e »), or glued. */
-export function buildIntactCompoundFtsMatchQuery(word: string): string {
-    return buildFtsMatchQueryFromTokenGroups([
-        [...getCompoundWordVariants(word), ...getGluedWordSpellings(word)],
-    ]);
-}
-
-/**
- * The match query that gives every title either pass of the search finds by
- * one word of the term (5-RECHERCHE-FILTRES-F3), and some more: a plain word
- * as the folded pass asks for it; a joined one by its own words of 3 letters
- * or more (« l'homme » → "homme"), intact or glued. '' when it has no such
- * word: the index alone does not give them all (« l'ho » also finds « LAT -
- * Shoes », which starts with its « l »). A word with a spelling under 3
- * letters is left out too: the index is never asked for that one.
- */
-export function buildHeldWordFtsMatchQuery({
-    compound,
-    tokenGroups,
-}: SearchWordPlan): string {
-    const indexed = tokenGroups.filter((tokens) =>
-        tokens.every((token) => [...token].length >= MIN_COMPOUND_WORD_LENGTH)
-    );
-    if (compound === null || indexed.length === 0) {
-        return indexed.map(buildFoldedWordFtsMatchQuery).join(' AND ');
-    }
-    const ownWords = buildFtsMatchQueryFromTokenGroups(indexed);
-    return `((${ownWords}) OR ${buildIntactCompoundFtsMatchQuery(compound)})`;
-}
-
 /**
  * A spelling as the index holds it (`foldSearchIndexLetters`: « cœur » →
  * « coeur »), quoted. After the 3-letter filter: a shorter word stays on its
@@ -429,23 +399,6 @@ export function buildLabelledTitleLikePatterns(token: string): string[] {
     return [...prefixes].flatMap((prefix) =>
         LANGUAGE_LABEL_SEPARATORS.map((separator) => `%${separator}${prefix}`)
     );
-}
-
-/** What `titleLanguageLabel` reads between a two-letter label and the name. */
-const LABEL_HEAD_ENDS = [' -*', '- *', ': *', ' : *', '|*', ' |*', '  *'];
-
-/**
- * GLOB patterns (they keep the case) of the titles a term of two letters
- * meets by their language label alone: « fr » and « FR - DAZN 1 », tens of
- * thousands, would hide « France 2 » (idea 117). « It - Chapter 2 » is a
- * name. [] for letters that are no label (« up », « M6 »).
- */
-export function buildLabelHeadGlobPatterns(searchTerm: string): string[] {
-    const label = normalizeSearchMatchText(searchTerm).toUpperCase();
-    return /^[A-Z]{2}$/.test(label) &&
-        titleLanguageLabel(`${label} - a`).language !== null
-        ? LABEL_HEAD_ENDS.map((end) => `${label}${end}`)
-        : [];
 }
 
 /**

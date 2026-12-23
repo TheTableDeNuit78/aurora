@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/services/fallen-window.ts b/apps/electron-backend/src/app/services/fallen-window.ts
+index eafd084..0420246 100644
+--- a/apps/electron-backend/src/app/services/fallen-window.ts
++++ b/apps/electron-backend/src/app/services/fallen-window.ts
+@@ -97,6 +97,5 @@ async function offerNewStart(win: Electron.BrowserWindow): Promise<void> {
+             noLink: true,
+         })
+         .catch(() => ({ response: 1 }));
+-    if (response === 0) app.relaunch();
+     app.quit();
+ }

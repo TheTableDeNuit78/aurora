@@ -995,8 +995,9 @@ export interface ElectronBridgeApi
     ) => () => void;
     /**
      * Aurora: fires when the window's close button hid the app in the
-     * notification area instead of quitting (Windows). Playback pauses —
-     * it does not stop — so the window comes back to the same moment.
+     * notification area instead of quitting (Windows), and when the PC locks
+     * or goes to sleep. Playback pauses — it does not stop — so the window
+     * comes back to the same moment.
      */
     onWindowHiddenToTray?: (callback: () => void) => () => void;
     /**
@@ -1329,21 +1330,10 @@ export interface ElectronBridgeApi
     dbTitlesToldApartByCountry?: (
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
-    /**
-     * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
-     * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
-     */
-    dbGetContent: {
-        (
-            playlistId: string,
-            type: string
-        ): Promise<ElectronBridgeXtreamContent[]>;
-        (
-            playlistId: string,
-            type: string,
-            form: 'columns'
-        ): Promise<string | ElectronBridgeXtreamContent[]>;
-    };
+    dbGetContent: (
+        playlistId: string,
+        type: string
+    ) => Promise<ElectronBridgeXtreamContent[]>;
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

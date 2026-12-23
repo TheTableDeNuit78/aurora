@@ -34,12 +34,7 @@ export const WORKSPACE_SCROLL_HOLD_MS = 1000;
 const KEPT_ENTRIES = 50;
 
 /** What ends a restore at once: the user moving the page, or acting on it. */
-const USER_GESTURES = [
-    'wheel',
-    'touchstart',
-    'keydown',
-    'pointerdown',
-] as const;
+const USER_GESTURES = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
 
 export type WorkspaceScrollPosition = {
     top: number;
@@ -73,14 +68,12 @@ export class WorkspaceScrollMemoryService {
     private popstate = false;
     private restoredId = 0;
     private restoring: Restore | null = null;
-    private container: () => HTMLElement | null = () => null;
 
     /**
      * Called once by the shell. `container` is read at each navigation: the
      * scroller exists only once the shell has rendered.
      */
     attach(container: () => HTMLElement | null, destroyRef: DestroyRef): void {
-        this.container = container;
         const subscription = this.router.events.subscribe((event) => {
             if (event instanceof NavigationStart) {
                 this.restoring?.stop();
@@ -110,24 +103,7 @@ export class WorkspaceScrollMemoryService {
         destroyRef.onDestroy(() => {
             this.restoring?.stop();
             subscription.unsubscribe();
-            this.container = () => null;
         });
-    }
-
-    /**
-     * Idea 106 (Hugo, 23 Dec 2026 at 00:18: « serie 3 puis 5 puis les 62
-     * idees »): the tab of the screen already open, clicked again, brings the
-     * page to its top, at once. Most pages scroll in a box of their own (the
-     * covers' grid, Historique's days), not in the shell's: whatever went
-     * down inside goes up. A rail pushed sideways stays.
-     */
-    toTop(): void {
-        this.restoring?.stop();
-        const page = this.container();
-        if (!page) return;
-        for (const box of [page, ...Array.from(page.querySelectorAll('*'))]) {
-            if (box.scrollTop > 0) box.scrollTop = 0;
-        }
     }
 
     /**
@@ -150,8 +126,7 @@ export class WorkspaceScrollMemoryService {
     }
 
     private keepsScrollOnBack(): boolean {
-        let route: ActivatedRouteSnapshot =
-            this.router.routerState.snapshot.root;
+        let route: ActivatedRouteSnapshot = this.router.routerState.snapshot.root;
         while (route.firstChild) route = route.firstChild;
         return route.data[WORKSPACE_KEEP_SCROLL_ON_BACK] === true;
     }

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/fallen-window.ts b/apps/electron-backend/src/app/services/fallen-window.ts
+index eafd084..48d3934 100644
+--- a/apps/electron-backend/src/app/services/fallen-window.ts
++++ b/apps/electron-backend/src/app/services/fallen-window.ts
+@@ -47,7 +47,7 @@ export function reviveFallenWindow(win: Electron.BrowserWindow): void {
+ 
+     win.on('unresponsive', () => {
+         // Hidden near the clock, nobody is waiting for it.
+-        if (question || !win.isVisible()) return;
++        if (!win.isVisible()) return;
+         const asked = new AbortController();
+         question = asked;
+         void askToRestart(win, asked.signal).then((restart) => {

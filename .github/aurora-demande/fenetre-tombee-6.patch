@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/fallen-window.ts b/apps/electron-backend/src/app/services/fallen-window.ts
+index eafd084..35bb344 100644
+--- a/apps/electron-backend/src/app/services/fallen-window.ts
++++ b/apps/electron-backend/src/app/services/fallen-window.ts
+@@ -35,7 +35,6 @@ export function reviveFallenWindow(win: Electron.BrowserWindow): void {
+             `Aurora's page stopped (${details.reason}, code ${details.exitCode})`
+         );
+         const now = Date.now();
+-        if (now - reloadedAt > STEADY_MS) reloads = 0;
+         if (reloads === RELOADS_IN_A_ROW) {
+             void offerNewStart(win);
+             return;
