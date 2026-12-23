@@ -2,10 +2,9 @@ import type { WritableSignal } from '@angular/core';
 import type { MatSnackBar } from '@angular/material/snack-bar';
 import type { TranslateService } from '@ngx-translate/core';
 import type { PortalPlaybackPositions } from '@iptvnator/portal/shared/util';
-import {
-    phoneSaysCopied,
-    type PlaybackPositionData,
-    type VodDetailsItem,
+import type {
+    PlaybackPositionData,
+    VodDetailsItem,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -71,7 +70,7 @@ export function createStalkerVodDetailActions(
     return {
         /** The inline player copied the stream URL. */
         notifyCopied(): void {
-            if (!phoneSaysCopied()) notify('PORTALS.STREAM_URL_COPIED');
+            notify('PORTALS.STREAM_URL_COPIED');
         },
 
         download(item: VodDetailsItem): Promise<void> {

@@ -172,6 +172,42 @@ describe('the phone says what it plays (T3, step 5)', () => {
             });
         }));
 
+    it('tells the places the PC lost a moment ago to the phone, never to the PC (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', () =>
+        withTempStorage(async (storage) => {
+            const now = Date.now();
+            const app = createWebBackendApp({
+                clientOrigins: ['http://localhost:4200'],
+                httpClient: new StubHttpClient(),
+                resolveHostname: resolvePublicHost,
+                storage,
+                accessToken: 'test-token',
+                pcLost: () => [
+                    { url: TV, at: now - 7 * 60_000 },
+                    { url: FILM, at: now - 60_000 },
+                ],
+            });
+            await withServer(app, async (url) => {
+                const id = storage.database.instanceId;
+                const readFor = async (except: string) =>
+                    (await (
+                        await fetch(
+                            `${url}${AURORA_PLAYING_PATH}?except=${except}`,
+                            { headers: headers(id) }
+                        )
+                    ).json()) as AuroraPlayingState;
+                const { pcLost, stopped } = await readFor('phone-1');
+                expect(pcLost?.map((loss) => loss.url)).toEqual([FILM]);
+                expect(pcLost?.[0].agoMs).toBeGreaterThanOrEqual(60_000);
+                expect(pcLost?.[0].agoMs).toBeLessThan(70_000);
+                // Never one of the stops, which the phone takes for Hugo's.
+                expect(stopped).toBeUndefined();
+                expect(await readFor('pc')).toEqual({
+                    urls: [],
+                    expiresInMs: null,
+                });
+            });
+        }));
+
     it('tells what the PC reads now, given to the app, to the phone — never to the PC, each once, none when it reads nothing (4-IDEE-13 2/2)', () =>
         withTempStorage(async (storage) => {
             let reading: string[] = [TV, TV];

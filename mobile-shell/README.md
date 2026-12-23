@@ -28,7 +28,7 @@ les morceaux communs ; `tv-shell/` ne change pas.
 des `PhonePart`, appelées à chaque moment de la vie de l'app (la liste : `PhonePart.java`). Changer un sujet, c'est changer
 SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 
-- `PhoneScreen` : l'écran, debout ou couché, et ce qu'Android montre autour ; `PhoneBack` : Retour ; `PhoneLock` : le cadenas ;
+- `PhoneScreen` : l'écran, debout ou couché, et ce qu'Android montre autour ; `PhoneBack` : Retour ;
 - `MediaButtons` (et son `MediaButtonsService`) : les boutons d'un casque et de l'écran verrouillé ; `SmallWindow` : la petite
   fenêtre par-dessus les autres apps ;
 - `Reopen` : où la page se rouvre ; `SettingsCopy` : la copie des réglages hors de la page ; `CrashScreen` : pourquoi l'app
@@ -36,8 +36,7 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 - `AppPage` : la page « L'app » des Réglages ;
 - `AppUpdate` : une version plus neuve, de la page ou de l'app ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide ;
 - `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
-- `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink ») ; « openTrailer », une bande-annonce que YouTube
-  refuse à la page : elle s'ouvre chez lui, ou la recherche des autres quand il ne la lit pas non plus (`YouTubeVideo`).
+- `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink » : une bande-annonce réservée à YouTube).
 
 **L'app et la page se parlent dans les deux sens** (`assets/tvshell/phone.js`) :
 
@@ -50,12 +49,6 @@ s'ouvre dans la page (une feuille, un panneau du lecteur, le cadenas) le demande
 répond. Sinon : sortir du plein écran, un pas en arrière, puis l'accueil du téléphone, l'app restant ouverte (Android seul
 fermerait celle que son écran d'accueil n'a pas ouverte : « Ouvrir » après l'installation, « Gérer l'espace »). Tant que les
 commandes du lecteur sont là, « keepEdges » garde à sa barre les deux bords où commence le geste Retour.
-
-**Le cadenas du lecteur tient tout le téléphone** (`PhoneLock` ; la page dit « lock »), en deux couches. Aussitôt, sans rien
-demander : les barres d'Android s'effacent et l'écran ne tourne plus ; un doigt qui glisse ne fait que les remontrer un instant.
-Puis Android épingle l'app : Accueil, les récentes et les notifications ne répondent plus. Android seul peut épingler, et le demande
-à chaque fois ; « Non, merci » : la première couche tient seule. Notre rond enlève les deux. En rendant le téléphone, Android peut
-montrer son écran de verrouillage : c'est son réglage « Demander le code avant de retirer l'épingle », aucune app ne le change.
 
 **Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
 vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
@@ -126,9 +119,7 @@ la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si 
 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
-« Lecture ». Dans les deux cas, le compte est demandé avant : quelqu'un a pu prendre la place, et une 2e lecture couperait
-la sienne. Nos propres arrêts des 6 dernières minutes, que le fournisseur compte encore, sont ôtés du compte. Un film garde
-sa source et sa place.
+« Lecture ». Un film garde sa source et sa place.
 
 **Le mode calme** (`CalmMode`) : 10 % de batterie ou moins sans chargeur, « Économie d'énergie », ou le téléphone chaud. Une page
 n'en sait rien : l'app le lui dit (« calm ») quand ça change, et à chaque page neuve. La page le lit dans `PHONE_CALM`, ses
@@ -159,7 +150,7 @@ faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEY
 `TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app vise Android 16, accepte Android 14 et plus, pour une
 seule puce (`arm64-v8a`).
 
-- `./gradlew :backend:check` : les quatorze suites du serveur.
+- `./gradlew :backend:check` : les treize suites du serveur.
 - `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
 - `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
   porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une

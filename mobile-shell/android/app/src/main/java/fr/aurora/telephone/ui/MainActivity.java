@@ -77,8 +77,7 @@ public class MainActivity extends ComponentActivity {
     private final WebLinks webLinks = new WebLinks(this);
     private final AppPage appPage = new AppPage(this);
     private final SettingsCopy settingsCopy = new SettingsCopy(this);
-    private final PhoneScreen screen = new PhoneScreen(this);
-    private final List<PhonePart> parts = Arrays.asList(screen, new PhoneLock(this, screen), new PhoneBack(this),
+    private final List<PhonePart> parts = Arrays.asList(new PhoneScreen(this), new PhoneBack(this),
         new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy,
         crashScreen, new CalmMode(this), new PosterCache(this), webLinks, new Secrets(this), appPage);
     private final WebFileChooser fileChooser = new WebFileChooser(this);

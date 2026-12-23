@@ -123,8 +123,8 @@ export function registerShowcaseTopCases({
                 this.entry.target = undefined;
             }
         } as unknown as typeof ResizeObserver;
-        const shell = document.createElement('div');
-        const handBack = layout.attachShell(shell);
+        const column = document.createElement('div');
+        const handBack = layout.attachColumn(column);
         try {
             await render();
             const lead = query('[data-test-id="catalog-showcase-lead"]');
@@ -136,7 +136,7 @@ export function registerShowcaseTopCases({
             });
             entry?.callback();
 
-            expect(shell.style.getPropertyValue('--catalog-lead-height')).toBe(
+            expect(column.style.getPropertyValue('--catalog-lead-height')).toBe(
                 '450px'
             );
             expect(layout.leadHeight()).toBe(450);
