@@ -16,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ControlsChannelButtons } from './controls-channel-buttons';
 import { ControlsChromeInteractions } from './controls-chrome-interactions';
 import { liftCaptionsAboveDock } from './controls-caption-lift';
 import { hideCursorOnSurface } from './controls-cursor';
@@ -46,6 +47,7 @@ import { ControlsMediaKeys, mediaKeysOf } from './controls-media-keys';
 import { pictureFormatOf } from './controls-picture-format';
 import { PLAYER_CHANNEL_ZAP } from './player-channel-zap';
 import { tellSoundsHeard } from './controls-sounds-heard';
+import { followPhoneApp } from './controls-phone-app';
 import { ControlsTitleMemory } from './controls-title-memory';
 import { ControlsTopChrome } from './controls-top-chrome';
 import type {
@@ -270,6 +272,7 @@ export class PlayerControlsComponent implements OnDestroy {
     /** The live host's list for « suivant » / « précédent » (C151). */
     readonly channelZap = inject(PLAYER_CHANNEL_ZAP, { optional: true });
     readonly mediaKeys = new ControlsMediaKeys(mediaKeysOf(this));
+    readonly channelButtons = new ControlsChannelButtons(this);
     constructor() {
         this.layout.attach(this.host);
         this.shortcuts.attach({
@@ -321,6 +324,7 @@ export class PlayerControlsComponent implements OnDestroy {
         hideCursorOnSurface(this);
         liftCaptionsAboveDock(this);
         tellSoundsHeard(this.controller);
+        followPhoneApp(this, () => this.closePopovers());
         effect(() => {
             const state = this.state();
             const showControls = this.showControls();
