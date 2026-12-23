@@ -34,7 +34,6 @@ import {
     PortalDetailShellComponent,
     scrollToCastCrewRow,
     VodMoreMenuComponent,
-    type VodMoreMenuSection,
 } from '@iptvnator/ui/components';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import type { DownloadFileActionType } from '../download-actions';
@@ -55,6 +54,7 @@ import {
     offlineEpisodePlot,
     offlineFileByteCount,
     offlineMetadataResolutionKey,
+    offlineMovieMenu,
     offlinePeopleAsCast,
     offlinePositiveFinite,
     offlineSeasonTestId,
@@ -267,34 +267,11 @@ export class DownloadOfflineDetailComponent {
             ? this.formatItemBytes(detail.item)
             : undefined;
     });
-    /** The film's « ⋯ », as on its sheet. */
-    readonly movieMenu = computed((): readonly VodMoreMenuSection[] => {
+    readonly movieMenu = computed(() => {
         const detail = this.detail();
-        if (detail?.kind !== 'movie') return [];
-        return [
-            {
-                items: [
-                    ...(playsInApp(detail.item.filePath)
-                        ? [
-                              {
-                                  id: 'play-outside',
-                                  labelKey: 'DOWNLOADS.OPEN_IN_SYSTEM',
-                                  icon: 'open_in_new',
-                                  testId: 'movie-play-outside',
-                                  disabled: this.isPending(detail.item),
-                              },
-                          ]
-                        : []),
-                    {
-                        id: 'reveal',
-                        labelKey: 'DOWNLOADS.REVEAL',
-                        icon: 'folder_open',
-                        testId: 'movie-reveal',
-                        disabled: this.isPending(detail.item),
-                    },
-                ],
-            },
-        ];
+        return detail?.kind === 'movie'
+            ? offlineMovieMenu(detail.item, this.isPending(detail.item))
+            : [];
     });
     readonly durationLabel = computed(() =>
         offlineDurationLabel(this.metadata()?.durationMinutes)

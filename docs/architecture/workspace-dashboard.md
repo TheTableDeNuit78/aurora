@@ -504,7 +504,8 @@ all, and none inside the hero.
        episodes TMDB announces within seven days for the series of his
        history and favorites, by day. Drawn from what was known when the page
        opened, once both lists are read; the days asked meanwhile, after the
-       page's own reads, show at the next visit.
+       page's own reads, show at the next visit. A page left open overnight
+       starts again from the new day once Aurora is back in front.
 3. `DashboardDataService` is passive on construction. The dashboard feature
    owns the initial reloads for recent items, favorites, and Xtream recently
    added rows on page entry.

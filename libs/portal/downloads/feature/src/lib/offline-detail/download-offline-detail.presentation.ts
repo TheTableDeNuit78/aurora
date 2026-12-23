@@ -1,10 +1,12 @@
 import type { DownloadItem } from '@iptvnator/services';
-import type {
-    DownloadMetadataPerson,
-    DownloadMetadataSnapshot,
-    TmdbEnrichedCastMember,
+import {
+    playsInApp,
+    type DownloadMetadataPerson,
+    type DownloadMetadataSnapshot,
+    type TmdbEnrichedCastMember,
 } from '@iptvnator/shared/interfaces';
 import { episodeOwnName } from '@iptvnator/shared/m3u-utils';
+import type { VodMoreMenuSection } from '@iptvnator/ui/components';
 import type {
     DeepReadonly,
     DownloadOfflineDetail,
@@ -28,6 +30,29 @@ export function offlineDetailRepresentative(
 ): OfflineDetailItem | undefined {
     if (!detail) return undefined;
     return detail.kind === 'movie' ? detail.item : detail.representative;
+}
+
+/** The film's « ⋯ », as on its sheet. */
+export function offlineMovieMenu(
+    item: OfflineDetailItem,
+    pending: boolean
+): readonly VodMoreMenuSection[] {
+    const reveal = {
+        id: 'reveal',
+        labelKey: 'DOWNLOADS.REVEAL',
+        icon: 'folder_open',
+        testId: 'movie-reveal',
+        disabled: pending,
+    };
+    if (!playsInApp(item.filePath)) return [{ items: [reveal] }];
+    const playOutside = {
+        id: 'play-outside',
+        labelKey: 'DOWNLOADS.OPEN_IN_SYSTEM',
+        icon: 'open_in_new',
+        testId: 'movie-play-outside',
+        disabled: pending,
+    };
+    return [{ items: [playOutside, reveal] }];
 }
 
 export function offlineMetadataResolutionKey(

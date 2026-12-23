@@ -156,6 +156,32 @@ describe('the right-click menu of the player', () => {
         jest.useRealTimers();
     });
 
+    it('tells the subtitles that are pictures from the ones that are words', () => {
+        capabilities.update((can) => ({ ...can, subtitles: true }));
+        state.update((now) => ({
+            ...now,
+            subtitlesEnabled: true,
+            subtitleTracks: [
+                { id: 1, label: 'Français', selected: false },
+                { id: 2, label: 'Français', selected: true, picture: true },
+            ],
+        }));
+        const read = (on: Element | null) =>
+            on && words(on).replace(/\s+/g, ' ');
+        const asPictures = 'Français · EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE';
+
+        rightClick(picture);
+        expect(read(row('subtitles'))).toBe(
+            `EMBEDDED_MPV.PLAYER.SUBTITLES | ${asPictures}`
+        );
+        click(row('subtitles'));
+        expect(rows(panels()[1]).map(read)).toEqual([
+            'EMBEDDED_MPV.PLAYER.SUBTITLES_OFF',
+            'Français',
+            asPictures,
+        ]);
+    });
+
     it('opens at the pointer, and a choice made there closes it', () => {
         jest.spyOn(
             fixture.nativeElement,

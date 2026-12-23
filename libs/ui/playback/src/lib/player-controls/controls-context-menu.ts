@@ -17,6 +17,8 @@ export interface ContextMenuChoice {
     /** The word to translate; null: `label` is the word (« VFF », « 16:9 »). */
     readonly labelKey: string | null;
     readonly label: string;
+    /** Idea 17: subtitles that are pictures; ⚙ says it beside their name. */
+    readonly picture?: boolean;
     /** Null: not a choice, something to do, under its own icon. */
     readonly checked: boolean | null;
     readonly icon: string;
@@ -180,9 +182,10 @@ function tracks(
     list: readonly PlayerTrack[],
     choose: (id: number) => void
 ): ContextMenuChoice[] {
-    return list.map(({ id, label, selected }) =>
-        choice(`track-${id}`, { label }, selected, () => choose(id))
-    );
+    return list.map(({ id, label, selected, picture }) => ({
+        ...choice(`track-${id}`, { label }, selected, () => choose(id)),
+        ...(picture ? { picture } : {}),
+    }));
 }
 
 function choice(

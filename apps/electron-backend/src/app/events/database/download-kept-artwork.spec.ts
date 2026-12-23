@@ -15,6 +15,7 @@ import { pathToFileURL } from 'node:url';
 // gardent leur affiche au lieu d'une case vide ».
 
 const mockRequest = jest.fn();
+const mockAddress = jest.fn();
 const mockBroadcast = jest.fn();
 const mockIsOnline = jest.fn();
 let mockUserData = '';
@@ -23,6 +24,9 @@ jest.mock('electron', () => ({
     app: { getPath: () => mockUserData },
     net: { isOnline: () => mockIsOnline() },
     session: { defaultSession: { getUserAgent: () => 'Aurora' } },
+}));
+jest.mock('../../services/moved-pictures', () => ({
+    pictureAddress: (url: string) => mockAddress(url),
 }));
 jest.mock('../../util/validated-axios', () => ({
     requestWithValidatedRedirects: (...args: unknown[]) => mockRequest(...args),
@@ -34,6 +38,7 @@ jest.mock('./download-broadcast', () => ({
 const POSTER = 'https://img.test/poster.jpg';
 const BACKDROP = 'https://img.test/backdrop.jpg';
 const STILL = 'https://img.test/still.jpg';
+const MOVED = 'https://new.test/backdrop.jpg';
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
 const PASS = 10_000;
 
@@ -73,6 +78,7 @@ describe('the pictures of the downloads, kept on this PC', () => {
     beforeEach(async () => {
         jest.resetModules();
         mockRequest.mockReset().mockResolvedValue({ data: JPEG });
+        mockAddress.mockReset().mockImplementation((url: string) => url);
         mockBroadcast.mockReset();
         mockIsOnline.mockReset().mockReturnValue(true);
         mockUserData = await mkdtemp(join(tmpdir(), 'kept-artwork-'));
@@ -109,6 +115,11 @@ describe('the pictures of the downloads, kept on this PC', () => {
             },
         });
 
+        // One of their sites moved (idea 55): asked where it is now.
+        mockAddress.mockImplementation((url: string) =>
+            url === BACKDROP ? MOVED : url
+        );
+
         // The list never waits for the network.
         await expect(list([row])).resolves.toEqual([row]);
         expect(mockRequest).not.toHaveBeenCalled();
@@ -118,7 +129,7 @@ describe('the pictures of the downloads, kept on this PC', () => {
 
         expect(mockRequest.mock.calls.map(([url]) => url)).toEqual([
             POSTER,
-            BACKDROP,
+            MOVED,
             STILL,
         ]);
         // As the page asks for it, and bounded.

@@ -305,6 +305,8 @@ export interface Settings {
     downloadFolder?: string;
     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
     portalConnectivityGuard?: boolean;
+    /** Idea 148, Windows only: downloads and updates wait while he plays. Default on. */
+    waitDuringGames?: boolean;
     /**
      * Hide the categories and titles of another language from the catalog
      * lists, the dashboard, the search and the recently added rails (Hugo,

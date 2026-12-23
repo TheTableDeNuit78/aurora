@@ -489,9 +489,7 @@ describe('DownloadsComponent', () => {
         ).toBe('/Downloads');
         expect(byTestId('downloads-folder')?.title).toBe(folder);
 
-        fixture.nativeElement
-            .querySelector('[data-test-id="downloads-change-folder"]')
-            .click();
+        byTestId('downloads-change-folder')?.click();
         expect(downloadsService.selectFolder).toHaveBeenCalledTimes(1);
     });
 

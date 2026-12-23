@@ -13,6 +13,7 @@ const mockSetHook = jest.fn();
 const mockHandle = jest.fn();
 const mockRequest = jest.fn();
 const mockShutdown = jest.fn();
+const mockGameOver = jest.fn();
 const mockClients: unknown[] = [];
 let mockBase = '';
 
@@ -26,6 +27,7 @@ jest.mock('@iptvnator/shared/database', () => ({
     markDatabaseForCheck: (...args: unknown[]) => mockMark(...args),
     setDatabaseCheckBeforeOpen: (hook: unknown) => mockSetHook(hook),
 }));
+jest.mock('./game/game-mode', () => ({ whenGameOver: () => mockGameOver() }));
 jest.mock('./database-worker-client', () => ({
     DatabaseWorkerClient: class {
         constructor() {
@@ -266,14 +268,23 @@ describe('the check of a damaged base, main side (4-24 c)', () => {
         expect(mockMark).not.toHaveBeenCalled();
     });
 
-    it('the weekly check waits well after the start', async () => {
+    it('the weekly check waits well after the start, then for the end of a game (idea 148)', async () => {
         jest.useFakeTimers();
         mockMarked.mockReturnValue(false);
         mockRequest.mockResolvedValue([]);
+        let over: (waited: boolean) => void = () => undefined;
+        mockGameOver.mockReturnValue(
+            new Promise<boolean>((resolve) => (over = resolve))
+        );
         scheduleWeeklyDatabaseCheck();
-        jest.advanceTimersByTime(WEEKLY_CHECK_DELAY_MS - 1);
+        await jest.advanceTimersByTimeAsync(WEEKLY_CHECK_DELAY_MS - 1);
+        expect(mockGameOver).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(1);
+        expect(mockGameOver).toHaveBeenCalledTimes(1);
         expect(mockClients).toHaveLength(0);
-        jest.advanceTimersByTime(1);
+
+        over(true);
+        await jest.advanceTimersByTimeAsync(0);
         expect(mockClients).toHaveLength(1);
     });
 });

@@ -53,6 +53,13 @@ export interface TmdbTrendingEntry {
 
 export interface TmdbSearchResponse {
     results?: TmdbSearchResult[];
+    total_pages?: number;
+}
+
+/** A platform TMDB offers in one country (`/watch/providers/…`). */
+export interface TmdbPlatformRow {
+    readonly provider_id: number;
+    readonly provider_name: string;
 }
 
 export interface TmdbCastMember {

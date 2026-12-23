@@ -90,7 +90,8 @@ function piecesOfShortWord(word: string): string[] {
 
 function piecesOf(word: string, typos: number): string[] {
     if (typos > 1) {
-        // Three letters side by side, again and again: one of them is intact.
+        // Three letters side by side, again and again: one of them is nearly
+        // always intact (not « abcdefgh » with its « b » and its « f » wrong).
         const pieces = new Set<string>();
         for (let at = 0; at + 3 <= word.length; at += 3)
             pieces.add(word.slice(at, at + 3));

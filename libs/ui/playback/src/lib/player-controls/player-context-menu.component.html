@@ -26,11 +26,20 @@
                 <mat-icon [svgIcon]="group.icon" />
                 <span>{{ group.labelKey | translate }}</span>
                 @if (group.current; as current) {
-                    <span class="player-context-menu__current">{{
-                        current.labelKey
-                            ? (current.labelKey | translate)
-                            : current.label
-                    }}</span>
+                    <span class="player-context-menu__current"
+                        >{{
+                            current.labelKey
+                                ? (current.labelKey | translate)
+                                : current.label
+                        }}
+                        @if (current.picture) {
+                            ·
+                            {{
+                                'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                    | translate
+                            }}
+                        }
+                    </span>
                 }
             </button>
             <mat-menu
@@ -59,11 +68,20 @@
                                 choice.checked === false ? 'hidden' : null
                             "
                         />
-                        <span>{{
-                            choice.labelKey
-                                ? (choice.labelKey | translate)
-                                : choice.label
-                        }}</span>
+                        <span
+                            >{{
+                                choice.labelKey
+                                    ? (choice.labelKey | translate)
+                                    : choice.label
+                            }}
+                            @if (choice.picture) {
+                                ·
+                                {{
+                                    'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                        | translate
+                                }}
+                            }
+                        </span>
                     </button>
                 }
             </mat-menu>

@@ -7,6 +7,7 @@ import type {
     ElectronBridgeDownloadStatus,
 } from '@iptvnator/shared/interfaces';
 import { app, net, session } from 'electron';
+import { pictureAddress } from '../../services/moved-pictures';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 import { broadcastDownloadUpdate } from './download-broadcast';
 
@@ -197,7 +198,9 @@ async function keepMissing(urls: readonly string[]): Promise<boolean> {
 
 async function keepPicture(url: string): Promise<boolean> {
     const response = await requestWithValidatedRedirects<ArrayBuffer>(
-        url,
+        // Idea 55: the page's own requests go there by themselves, not this
+        // one. The file keeps the name of the address the rows say.
+        pictureAddress(url),
         {
             // Asked as the page asks for it: some hosts refuse an unknown agent.
             headers: { 'User-Agent': session.defaultSession.getUserAgent() },

@@ -1,719 +1,81 @@
-diff --git a/apps/electron-backend-e2e/src/account-poster.e2e.ts b/apps/electron-backend-e2e/src/account-poster.e2e.ts
-index 46532ceb..1260f538 100644
---- a/apps/electron-backend-e2e/src/account-poster.e2e.ts
-+++ b/apps/electron-backend-e2e/src/account-poster.e2e.ts
-@@ -5,11 +5,9 @@ import {
-     defaultXtreamUsername,
-     expect,
-     launchElectronApp,
--    openSettings,
-     openSources,
-     resetMockServers,
-     restartElectronApp,
--    saveSettings,
-     sourceRowByTitle,
-     test,
-     xtreamMockServer,
-@@ -40,101 +38,7 @@ async function gapAboveBoxes(page: Page): Promise<number> {
-     return boxes.y - (timeline.y + timeline.height);
- }
- 
--const GONE = 'Un film disparu (1999)';
--
--/**
-- * What he had on « Chalet », under its own numbers: a film and a series that
-- * « Mon abonnement » has too, both started, and a film it does not have.
-- */
--async function watchOnChalet(page: Page) {
--    return page.evaluate(async (gone) => {
--        const api = window.electron;
--        const onMine = async (type: string) => {
--            const rows = await api.dbGetContent('mine', type);
--            const row = rows.find(
--                ({ title }) =>
--                    rows.filter((other) => other.title === title).length === 1
--            );
--            if (!row) throw new Error('No title of its own: ' + type);
--            return { title: row.title, xtreamId: row.xtream_id };
--        };
--        const film = await onMine('movie');
--        const series = await onMine('series');
--        const category = [
--            { category_id: '1', category_name: 'Chalet', parent_id: 0 },
--        ];
--        await api.dbSaveCategories('chalet', category, 'movies');
--        await api.dbSaveCategories('chalet', category, 'series');
--        await api.dbSaveContent(
--            'chalet',
--            [
--                { category_id: '1', name: film.title, stream_id: 1 },
--                { category_id: '1', name: gone, stream_id: 2 },
--            ],
--            'movie'
--        );
--        await api.dbSaveContent(
--            'chalet',
--            [{ category_id: '1', name: series.title, series_id: 3 }],
--            'series'
--        );
--        for (const type of ['movie', 'series']) {
--            for (const { id } of await api.dbGetContent('chalet', type)) {
--                await api.dbAddFavorite(id, 'chalet');
--                await api.dbAddRecentItem(id, 'chalet');
--            }
--        }
--        await api.dbSavePlaybackPosition('chalet', {
--            contentXtreamId: 1,
--            contentType: 'vod',
--            positionSeconds: 1200,
--            durationSeconds: 7200,
--        });
--        await api.dbSavePlaybackPosition('chalet', {
--            contentXtreamId: 31,
--            contentType: 'episode',
--            seriesXtreamId: 3,
--            seasonNumber: 1,
--            episodeNumber: 2,
--            positionSeconds: 600,
--            durationSeconds: 2400,
--        });
--        return { film, series };
--    }, GONE);
--}
--
--/** The same, as an account holds it: read from the app's database. */
--async function whatItHolds(
--    page: Page,
--    playlistId: string,
--    filmId: number,
--    seriesId: number
--) {
--    return page.evaluate(
--        async ({ playlistId, filmId, seriesId }) => {
--            const api = window.electron;
--            const [favorites, recent, film, episodes] = await Promise.all([
--                api.dbGetFavorites(playlistId),
--                api.dbGetRecentItems(playlistId, { all: true }),
--                api.dbGetPlaybackPosition(playlistId, filmId, 'vod'),
--                api.dbGetSeriesPlaybackPositions(playlistId, seriesId),
--            ]);
--            return {
--                favorites: favorites.map(({ title }) => title).sort(),
--                recent: recent.map(({ title }) => title).sort(),
--                film: film?.positionSeconds,
--                episodes: episodes.map((row) => [
--                    row.seasonNumber,
--                    row.episodeNumber,
--                    row.positionSeconds,
--                ]),
--            };
--        },
--        { playlistId, filmId, seriesId }
--    );
--}
--
--test('Sources: the open account as a poster, the others as cards, a click opening one (T19), and taking over what he had on another (idea 159)', async ({
-+test('Sources: the open account as a poster, the others as cards, a click opening one (T19)', async ({
-     dataDir,
-     request,
- }, testInfo) => {
-@@ -350,71 +254,6 @@ test('Sources: the open account as a poster, the others as cards, a click openin
-         await expect(
-             page.locator('app-workspace-sources app-source-row')
-         ).toHaveCount(1);
--
--        // Idea 159 (Hugo, 22 Dec 2026: « reprendre les films que j'ai vus, les
--        // séries que j'ai vues, favoris, historiques et tout le bordel sur
--        // l'autre compte »): « Mon abonnement » goes on with what he had on
--        // « Chalet ». In French, as he reads it on the pictures.
--        const { film, series } = await watchOnChalet(page);
--        await openSettings(page);
--        await page.getByTestId('select-language').click();
--        await page.getByTestId('fr').click();
--        await saveSettings(page);
--        await page.getByTestId('bar-tab-accounts').click();
--        await card(page, 'Mon abonnement').click();
--        await expect(poster.locator('.poster__name')).toHaveText(
--            'Mon abonnement'
--        );
--        const takeOver = page.getByTestId('account-takeover');
--        await expect(takeOver).toBeEnabled();
--        await poster.screenshot({
--            path: testInfo.outputPath('comptes-reprendre.png'),
--        });
--        await takeOver.click();
--        const box = page.locator('mat-dialog-container');
--        await box
--            .getByTestId('takeover-account')
--            .filter({ hasText: 'Chalet' })
--            .click();
--        // The film's name says no year: another one may bear it, he checks.
--        await expect(box.getByTestId('takeover-doubtful')).toContainText(
--            film.title
--        );
--        await expect(box.getByTestId('takeover-choice')).toContainText(
--            film.title
--        );
--        await expect(box.getByTestId('takeover-missing')).toContainText(GONE);
--        await expect(box.getByTestId('takeover-found')).toContainText(
--            series.title
--        );
--        await box.screenshot({
--            path: testInfo.outputPath('reprendre-compte.png'),
--        });
--        // Shown, not written yet.
--        expect(
--            (await whatItHolds(page, 'mine', film.xtreamId, series.xtreamId))
--                .favorites
--        ).toEqual([]);
--
--        await box.getByTestId('takeover-take').click();
--        await expect(box).toHaveCount(0);
--        const both = [film.title, series.title].sort();
--        expect(
--            await whatItHolds(page, 'mine', film.xtreamId, series.xtreamId)
--        ).toEqual({
--            favorites: both,
--            recent: both,
--            film: 1200,
--            episodes: [[1, 2, 600]],
--        });
--        // The account he leaves stays as it was.
--        const all = [...both, GONE].sort();
--        expect(await whatItHolds(page, 'chalet', 1, 3)).toEqual({
--            favorites: all,
--            recent: all,
--            film: 1200,
--            episodes: [[1, 2, 600]],
--        });
-     } finally {
-         await closeElectronApp(app);
-     }
-diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-index a88bf27f..4d1abfc9 100644
---- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-@@ -672,26 +672,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
-         channel: 'DB_FIND_TITLE_SOURCES',
-         forwardedArgs: [vodSourceRequest],
-     },
--    {
--        method: 'dbPreviewAccountTakeover',
--        args: ['old-account', 'new-account'],
--        channel: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
--        forwardedArgs: ['old-account', 'new-account'],
--    },
--    {
--        method: 'dbApplyAccountTakeover',
--        args: [
--            'old-account',
--            'new-account',
--            [{ type: 'movie', from: 11, to: 501 }],
--        ],
--        channel: 'DB_APPLY_ACCOUNT_TAKEOVER',
--        forwardedArgs: [
--            'old-account',
--            'new-account',
--            [{ type: 'movie', from: 11, to: 501 }],
--        ],
--    },
-     {
-         method: 'dbGetVodSourcePin',
-         args: [vodSourceMatchKeys],
-diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
-index 6d9781dd..71742736 100644
---- a/apps/electron-backend/src/app/api/main.preload.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.ts
-@@ -16,7 +16,6 @@ import { firebaseBackupCancelPorts } from './firebase-backup-cancel.preload';
- import { firebaseBackupFilePorts } from './firebase-backup-file.preload';
- import { firebaseBackupAppliedPorts } from './firebase-backup-applied.preload';
- import type {
--    AccountTakeoverChoice,
-     FirebaseBackupSignIn,
-     FirebaseBackupStatus,
-     ElectronBridgeFavoriteReorderUpdate,
-@@ -1131,14 +1130,6 @@ const electronApi: ElectronBridgeApi = {
-         keepContentId?: number | null;
-         currentContentId?: number | null;
-     }) => ipcRenderer.invoke('DB_FIND_TITLE_SOURCES', request),
--    // Idea 159: what one account has goes on on another one
--    dbPreviewAccountTakeover: (from: string, to: string) =>
--        ipcRenderer.invoke('DB_PREVIEW_ACCOUNT_TAKEOVER', from, to),
--    dbApplyAccountTakeover: (
--        from: string,
--        to: string,
--        choices: readonly AccountTakeoverChoice[]
--    ) => ipcRenderer.invoke('DB_APPLY_ACCOUNT_TAKEOVER', from, to, choices),
-     dbGetVodSourcePin: (matchKeys: string[]) =>
-         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),
-     dbListVodSourcePins: (playlistId: string) =>
-diff --git a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
-index b73f97c3..a395ad0d 100644
---- a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
-@@ -105,7 +105,7 @@ export interface FindTitleSourcesRequest {
-  * the exact tier accepts without ever consulting the year, so failover could
-  * switch the user to the other film entirely.
-  */
--export function bracketedYear(title: string): number | null {
-+function bracketedYear(title: string): number | null {
-     const match = title.match(/[([{]\s*(19\d{2}|20\d{2})\s*[)\]}]/);
-     return match ? Number(match[1]) : null;
- }
-diff --git a/apps/electron-backend/src/app/events/database.events.ts b/apps/electron-backend/src/app/events/database.events.ts
-index da3ca7ff..609bd12b 100644
---- a/apps/electron-backend/src/app/events/database.events.ts
-+++ b/apps/electron-backend/src/app/events/database.events.ts
-@@ -5,7 +5,6 @@
- 
- import { ipcMain } from 'electron';
- 
--import './database/account-takeover.events';
- import './database/category.events';
- import './database/content.events';
- import './database/download-relocate.events';
-diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-index 1984ccde..8b2d3e8c 100644
---- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-+++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-@@ -597,24 +597,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
-         args: [vodSourceRequest],
-         payload: { request: vodSourceRequest },
-     },
--    {
--        operation: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
--        args: ['old-account', 'new-account'],
--        payload: { from: 'old-account', to: 'new-account' },
--    },
--    {
--        operation: 'DB_APPLY_ACCOUNT_TAKEOVER',
--        args: [
--            'old-account',
--            'new-account',
--            [{ type: 'movie', from: 11, to: 501 }],
--        ],
--        payload: {
--            from: 'old-account',
--            to: 'new-account',
--            choices: [{ type: 'movie', from: 11, to: 501 }],
--        },
--    },
-     {
-         operation: 'DB_GET_VOD_SOURCE_PIN',
-         args: [vodSourceMatchKeys],
-diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
-index 20a1c9c8..f46610fe 100644
---- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
-@@ -51,7 +51,6 @@ jest.mock('../../database/connection', () => ({
- }));
- 
- async function importDatabaseEventModules(): Promise<void> {
--    await import('./account-takeover.events');
-     await import('./category.events');
-     await import('./content.events');
-     await import('./favorites.events');
-diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
-index dc43a070..1ede6866 100644
---- a/apps/electron-backend/src/app/workers/database-worker.types.ts
-+++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
-@@ -76,8 +76,6 @@ export const DB_WORKER_OPERATIONS = [
-     'DB_GET_TMDB_CARD_PROVIDER_SHEET',
-     'DB_MATCH_TITLES',
-     'DB_FIND_TITLE_SOURCES',
--    'DB_PREVIEW_ACCOUNT_TAKEOVER',
--    'DB_APPLY_ACCOUNT_TAKEOVER',
-     'DB_GET_VOD_SOURCE_PIN',
-     'DB_LIST_VOD_SOURCE_PINS',
-     'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
-diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
-index 75f48316..806643c5 100644
---- a/apps/electron-backend/src/app/workers/database.worker.ts
-+++ b/apps/electron-backend/src/app/workers/database.worker.ts
-@@ -29,7 +29,6 @@ import {
-     setFrenchContentOnlyFilter,
- } from '../database/content-language-filter';
- import type {
--    AccountTakeoverChoice,
-     ContentMetadataPatch,
-     VodSourcePin,
-     XtreamBackupFavoriteItem,
-@@ -140,10 +139,6 @@ import {
-     removeRecentItem,
-     removeRecentItemsBatch,
- } from '../database/operations/recently-viewed.operations';
--import {
--    applyAccountTakeover,
--    previewAccountTakeover,
--} from '../database/operations/account-takeover.operations';
- import { matchTitles } from '../database/operations/title-match.operations';
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+index 11671d41..55de63f4 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
+@@ -4,8 +4,6 @@ import { Router } from '@angular/router';
+ import { TranslateService } from '@ngx-translate/core';
+ import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
  import {
-     findTitleSources,
-@@ -1255,24 +1250,6 @@ async function executeRequest(
-             return findTitleSources(db, payload.request);
-         }
- 
--        // Idea 159: the new account's whole catalog is read, by slices; the
--        // clicks asked meanwhile are answered in between.
--        case 'DB_PREVIEW_ACCOUNT_TAKEOVER':
--        case 'DB_APPLY_ACCOUNT_TAKEOVER': {
--            const { from, to, choices } = message.payload as {
--                from: string;
--                to: string;
--                choices?: AccountTakeoverChoice[];
--            };
--            const { control } = createOperationController({
--                operation: message.operation,
--                requestId: message.requestId,
--            });
--            return message.operation === 'DB_PREVIEW_ACCOUNT_TAKEOVER'
--                ? previewAccountTakeover(db, from, to, control)
--                : applyAccountTakeover(db, from, to, choices ?? [], control);
--        }
--
-         case 'DB_GET_VOD_SOURCE_PIN': {
-             const payload = message.payload as { matchKeys: string[] };
-             return getVodSourcePin(db, payload.matchKeys);
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index d2c532b2..42cf11ad 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -2520,30 +2520,6 @@
-             "REMOVE_FAILED": "Could not remove “{{name}}”",
-             "ADD_CARD_TITLE": "Add a playlist",
-             "ADD_CARD_IMPORT": "Import",
--            "TAKEOVER": {
--                "TITLE": "Take over from another account",
--                "WAIT": "Available once this account's catalogue is ready",
--                "INTO": "To “{{account}}”",
--                "INTRO": "Your favourites, your history and the films you started go on with this account. The other account stays as it is.",
--                "FROM": "The account to take over from",
--                "FROM_ONE": "From “{{account}}”",
--                "SEARCHING": "Looking for your titles…",
--                "READ_ERROR": "The search did not finish.",
--                "RETRY": "Try again",
--                "NOTHING": "Nothing to take over from “{{account}}”.",
--                "DOUBTFUL": "To check",
--                "DOUBTFUL_HINT": "Several titles look alike, or the language differs: choose the right one.",
--                "LEAVE": "Leave it",
--                "MISSING": "Not in “{{account}}”",
--                "MISSING_HINT": "They stay on the other account.",
--                "FOUND": "Found",
--                "WRITE_ERROR": "Nothing was taken over. Try again.",
--                "CANCEL": "Cancel",
--                "CLOSE": "Close",
--                "TAKE": "Take over",
--                "TAKING": "Taking over…",
--                "DONE": "Everything found on “{{account}}” goes on here"
--            },
-             "ACCOUNT": {
-                 "STATE_ACTIVE": "Active",
-                 "STATE_EXPIRED": "Expired",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index ec61c882..9f89fdc6 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -2520,30 +2520,6 @@
-             "REMOVE_FAILED": "Impossible de supprimer « {{name}} »",
-             "ADD_CARD_TITLE": "Ajouter une playlist",
-             "ADD_CARD_IMPORT": "Importer",
--            "TAKEOVER": {
--                "TITLE": "Reprendre depuis un autre compte",
--                "WAIT": "Disponible dès que le catalogue de ce compte est prêt",
--                "INTO": "Vers « {{account}} »",
--                "INTRO": "Tes favoris, ton historique et tes films commencés continuent sur ce compte. L'autre compte reste tel quel.",
--                "FROM": "Le compte à reprendre",
--                "FROM_ONE": "Depuis « {{account}} »",
--                "SEARCHING": "Recherche de tes titres…",
--                "READ_ERROR": "La recherche n'a pas abouti.",
--                "RETRY": "Réessayer",
--                "NOTHING": "Rien à reprendre sur « {{account}} ».",
--                "DOUBTFUL": "À vérifier",
--                "DOUBTFUL_HINT": "Plusieurs titres se ressemblent, ou la langue change : choisis le bon.",
--                "LEAVE": "Ne pas reprendre",
--                "MISSING": "Absents de « {{account}} »",
--                "MISSING_HINT": "Ils restent sur l'autre compte.",
--                "FOUND": "Retrouvés",
--                "WRITE_ERROR": "Rien n'a été repris. Réessaie.",
--                "CANCEL": "Annuler",
--                "CLOSE": "Fermer",
--                "TAKE": "Reprendre",
--                "TAKING": "Reprise…",
--                "DONE": "Tout ce qui a été retrouvé sur « {{account}} » continue ici"
--            },
-             "ACCOUNT": {
-                 "STATE_ACTIVE": "Actif",
-                 "STATE_EXPIRED": "Expiré",
-diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
-index a0bcc8b7..e6330a8b 100644
---- a/libs/shared/interfaces/src/index.ts
-+++ b/libs/shared/interfaces/src/index.ts
-@@ -95,7 +95,6 @@ export * from './lib/xtream-item.interface';
- export * from './lib/xtream-live-stream.interface';
- export * from './lib/xtream-portal.utils';
- export * from './lib/account-end.util';
--export * from './lib/account-takeover.interface';
- export * from './lib/xtream-backup-servers';
- export * from './lib/xtream-restore-state.util';
- export * from './lib/xtream-favorite.interface';
-diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-index a307b409..c2327d54 100644
---- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
-+++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-@@ -82,10 +82,6 @@ import {
-     TmdbCacheMediaType,
-     TmdbCacheStats,
- } from './tmdb.interface';
--import type {
--    AccountTakeoverChoice,
--    AccountTakeoverPreview,
--} from './account-takeover.interface';
- import { XtreamCategory } from './xtream-category.interface';
- 
- export const ELECTRON_BRIDGE_CONTENT_TYPES = {
-@@ -1634,17 +1630,6 @@ export interface ElectronBridgeApi
-          */
-         currentContentId?: number | null;
-     }) => Promise<VodSourceCandidateRow[]>;
--    /** Idea 159: what `to` can take from `from`; writes nothing. */
--    dbPreviewAccountTakeover: (
--        from: string,
--        to: string
--    ) => Promise<AccountTakeoverPreview>;
--    /** Those found, and the ones he chose; `from` stays as it is. */
--    dbApplyAccountTakeover: (
--        from: string,
--        to: string,
--        choices: readonly AccountTakeoverChoice[]
--    ) => Promise<{ success: boolean }>;
-     /** Per-movie pinned source; keys are passed most-trusted first */
-     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
-     /** Every pin pointing at this playlist — used by playlist backup. */
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
-index 56fdbe56..a7130ef9 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
-@@ -314,25 +314,6 @@
-                         ) | translate
-                     }}
-                 </button>
--                @if (takeoverFrom().length > 0) {
--                    <span class="add-row__sep" aria-hidden="true">·</span>
--                    <button
--                        type="button"
--                        class="add-row__clean"
--                        aria-haspopup="dialog"
--                        data-test-id="account-takeover"
--                        [disabled]="!takeoverReady()"
--                        [attr.title]="
--                            takeoverReady()
--                                ? null
--                                : ('WORKSPACE.SOURCES.TAKEOVER.WAIT'
--                                  | translate)
--                        "
--                        (click)="takeOver.emit(takeoverFrom())"
--                    >
--                        {{ 'WORKSPACE.SOURCES.TAKEOVER.TITLE' | translate }}
--                    </button>
--                }
-                 @if (cleanCount() > 0) {
-                     <span class="add-row__sep" aria-hidden="true">·</span>
-                     <button
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
-index 8b223789..17bfffde 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
-@@ -504,15 +504,10 @@
-     font: inherit;
-     cursor: pointer;
- 
--    &:hover:not(:disabled) {
-+    &:hover {
-         color: var(--ink);
-     }
- 
--    &:disabled {
--        opacity: 0.45;
--        cursor: default;
--    }
--
-     &:focus-visible {
-         @include focus-ring.focus-ring-declarations;
-     }
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts
-index b00999f6..1608dfc9 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts
-@@ -453,52 +453,6 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
-         expect(heard).toBe(1);
-     });
- 
--    it('offers to take over from the other Xtream accounts, the one ending first at the head, once its catalogue is there (idea 159)', () => {
--        const stalker = { _id: 'mac', title: 'Mac', macAddress: '00' };
--        const inputs = {
--            account: OPEN,
--            others: [SALON, CHALET, stalker],
--            canPrepare: true,
--        };
--        const takeover = (element: HTMLElement) =>
--            element.querySelector<HTMLButtonElement>(
--                '[data-test-id="account-takeover"]'
+-    DataService,
+-    resetHostConnectivityGuard,
+     XTREAM_NEW_TITLES_KEYS,
+     XTREAM_NEW_TITLES_TOAST_MS,
+     xtreamNewTitlesText,
+@@ -60,12 +58,6 @@ export class PhonePrepareService {
+         this.preparing.update((ids) => new Set(ids).add(id));
+         this.say('UPDATING', account, 2000);
+         try {
+-            // He asks for a real attempt, as on the PC: a provider the guard has
+-            // set aside after two silences would refuse these lists unasked.
+-            await resetHostConnectivityGuard(
+-                this.injector.get(DataService),
+-                account.serverUrl
 -            );
--        // No other Xtream account, or an open one that is not: nothing.
--        for (const none of [
--            { ...inputs, others: [stalker] },
--            { ...inputs, canPrepare: false },
--        ])
--            expect(takeover(render(none).element)).toBeNull();
--
--        const { fixture, element } = render(inputs);
--        const button = takeover(element) as HTMLButtonElement;
--        expect(read(button)).toBe('Reprendre depuis un autre compte');
--        const ready = (catalogue: unknown, busy = false) => {
--            fixture.componentRef.setInput('catalogue', catalogue);
--            fixture.componentRef.setInput('busy', busy);
--            fixture.detectChanges();
--            return !button.disabled;
--        };
--        const full = { movies: 0, series: 0, live: 1 };
--        expect(ready(null)).toBe(false);
--        expect(ready('unknown')).toBe(false);
--        expect(ready({ movies: 0, series: 0, live: 0 })).toBe(false);
--        expect(ready(full, true)).toBe(false);
--        expect(button.title).toBe(
--            'Disponible dès que le catalogue de ce compte est prêt'
--        );
--        expect(ready(full)).toBe(true);
--        expect(button.title).toBe('');
--
--        const heard: string[][] = [];
--        fixture.componentInstance.takeOver.subscribe((from) =>
--            heard.push(from.map(({ _id }) => _id))
--        );
--        button.click();
--        expect(heard).toEqual([['chalet', 'salon']]);
--    });
--
-     it('opens an expired account with its date, no timeline, and no connections, as its card', () => {
-         const { element } = render({ account: CHALET });
-         const q = (selector: string) => element.querySelector(selector);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
-index 710dfb6d..25935dd6 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
-@@ -139,28 +139,6 @@ export class AccountPosterComponent {
-      * « Ajouter un compte », only when there is something to clean (0: none).
-      */
-     readonly cleanCount = input(0);
--    /**
--     * Idea 159 (Hugo, 22 Dec 2026): the accounts this one can take his
--     * favourites, history and resume points from, the one ending first at
--     * the head, as their cards. Xtream only, on this PC: `canPrepare`.
--     */
--    readonly takeoverFrom = computed(() =>
--        this.canPrepare()
--            ? this.cards()
--                  .map(({ account }) => account)
--                  .filter((account) => isXtreamAccountPlaylist(account))
--            : []
--    );
--    /** His titles are looked for in this account's catalogue: it must be there. */
--    readonly takeoverReady = computed(() => {
--        const counts = this.catalogue();
--        return (
--            !this.busy() &&
--            !!counts &&
--            counts !== 'unknown' &&
--            counts.movies + counts.series + counts.live > 0
--        );
--    });
- 
-     readonly choose = output<PlaylistMeta>();
-     readonly prepare = output<PlaylistMeta>();
-@@ -168,7 +146,6 @@ export class AccountPosterComponent {
-     readonly remove = output<PlaylistMeta>();
-     readonly stopDelete = output<PlaylistMeta>();
-     readonly add = output<void>();
--    readonly takeOver = output<readonly PlaylistMeta[]>();
-     readonly clean = output<void>();
- 
-     private language(): string {
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-index 3136e7f1..e7d9ff15 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-@@ -22,7 +22,6 @@
-             (remove)="removeAccount($event)"
-             (stopDelete)="stopAccountDelete($event)"
-             (add)="onAddPlaylist('xtream')"
--            (takeOver)="takeOver($event)"
-             (clean)="openCleanup()"
-         />
-         <!-- 4-19: from two accounts, folded at first. -->
+             const lists = await this.injector
+                 .get(PwaXtreamDataSource)
+                 .prepareKeptLists(id, types);
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-index ae245e18..b27907e9 100644
+index 7056e7c1..d98b71f2 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-@@ -85,7 +85,6 @@ class MockAccountPosterComponent {
-     readonly remove = output<PlaylistMeta>();
-     readonly stopDelete = output<PlaylistMeta>();
-     readonly add = output<void>();
--    readonly takeOver = output<readonly PlaylistMeta[]>();
-     readonly clean = output<void>();
- }
+@@ -28,16 +28,12 @@ import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
+ import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
+ import {
+     DatabaseService,
+-    DataService,
+     RuntimeCapabilitiesService,
+     SortBy,
+     SortOrder,
+     SortService,
+ } from '@iptvnator/services';
+-import {
+-    CONNECTIVITY_GUARD_RESET,
+-    PlaylistMeta,
+-} from '@iptvnator/shared/interfaces';
++import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+ import {
+     MenuItemRadioCheckDirective,
+     MenuItemRadioDirective,
+@@ -207,10 +203,6 @@ describe('WorkspaceSourcesComponent', () => {
+                         prepareKeptLists: jest.fn(),
+                     },
+                 },
+-                {
+-                    provide: DataService,
+-                    useValue: { sendIpcEvent: jest.fn() },
+-                },
+                 {
+                     provide: RuntimeCapabilitiesService,
+                     useValue: {
+@@ -1172,18 +1164,9 @@ describe('WorkspaceSourcesComponent', () => {
+                     expect(poster()?.busy()).toBe(false);
  
-@@ -817,25 +816,6 @@ describe('WorkspaceSourcesComponent', () => {
-             ).toHaveBeenCalledWith('playlist-2');
-         });
- 
--        it('opens the box that takes over from another account, never while an import holds the open one (idea 159)', async () => {
--            fixture.detectChanges();
--            await fixture.whenStable();
--            const page = fixture.componentInstance;
--            const open = TestBed.inject(MatDialog).open as jest.Mock;
--            const from = [PLAYLISTS[0]];
--
--            await page.takeOver(from);
--            expect(open).toHaveBeenCalledTimes(1);
--            expect(open.mock.calls[0][1]).toMatchObject({
--                id: 'account-takeover',
--                data: { to: page.openAccount(), from },
--            });
--
--            jest.spyOn(page, 'openAccountBusy').mockReturnValue(true);
--            await page.takeOver(from);
--            expect(open).toHaveBeenCalledTimes(1);
--        });
--
-         // C188 b (Hugo, 29 Nov 2026 at 02:04): the poster takes the clean
-         // up that the list's header held, and only when there is one to do.
-         it('hands the poster the sources that do not respond, and its click opens IPTVnator’s cleanup', async () => {
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-index e5239a21..32a94991 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-@@ -366,24 +366,6 @@ export class WorkspaceSourcesComponent {
-         this.injector.get(PlaylistRefreshActionService).refresh(account);
-     }
- 
--    /**
--     * Idea 159: the open account goes on with what he had on another one.
--     * The box comes with its click: « Comptes » opens without its code.
--     */
--    async takeOver(from: readonly PlaylistMeta[]): Promise<void> {
--        const to = this.openAccount();
--        if (!to || this.openAccountBusy()) return;
--        const { AccountTakeoverDialogComponent } =
--            await import('./account-takeover-dialog.component');
--        const dialogs = this.injector.get(MatDialog);
--        if (dialogs.getDialogById('account-takeover')) return;
--        dialogs.open(AccountTakeoverDialogComponent, {
--            ...dialogSize('lg'),
--            id: 'account-takeover',
--            data: { to, from },
--        });
--    }
--
-     /** IPTVnator's own « Infos du compte » dialog, as the list's Edit. */
-     editAccount(account: PlaylistMeta): void {
-         this.injector
+                     let came: (lists: unknown) => void = () => undefined;
+-                    const reset = TestBed.inject(DataService)
+-                        .sendIpcEvent as unknown as jest.Mock;
+-                    prepareKeptLists.mockImplementation(() => {
+-                        // The provider's guard is forgotten first, as on the PC.
+-                        expect(reset.mock.calls).toEqual([
+-                            [
+-                                CONNECTIVITY_GUARD_RESET,
+-                                { url: ACCOUNT.serverUrl },
+-                            ],
+-                        ]);
+-                        return new Promise((resolve) => (came = resolve));
+-                    });
++                    prepareKeptLists.mockReturnValue(
++                        new Promise((resolve) => (came = resolve))
++                    );
+                     const count = jest
+                         .spyOn(
+                             TestBed.inject(PwaXtreamDataSource),

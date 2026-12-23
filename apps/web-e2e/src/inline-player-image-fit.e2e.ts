@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { createPwaMockIdentity, resetPwaMockServers } from './pwa-mock-state';
 import {
@@ -142,15 +143,35 @@ async function fullscreen(page: Page, player: Locator): Promise<void> {
  * The brightest channel (0 to 255) drawn near the top of the screen, in the
  * middle, the controls left out: a black bar, or the film.
  */
-async function lightAtTheTop(page: Page): Promise<number> {
+function lightAtTheTop(page: Page): Promise<number> {
+    return lightAt(
+        page,
+        { x: SCREEN.width / 2, y: SCREEN.height * 0.05 },
+        'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }'
+    );
+}
+
+/** Where it is on the screen, which has to show it. */
+async function placeOf(shown: Locator) {
+    const place = await shown.boundingBox();
+    if (!place) throw new Error('not on the screen');
+    return place;
+}
+
+/** The pointer over the bar, at that share of the film. */
+async function pointAt(bar: Locator, share: number): Promise<void> {
+    const { width, height } = await placeOf(bar);
+    await bar.hover({ position: { x: width * share, y: height / 2 } });
+}
+
+async function lightAt(
+    page: Page,
+    point: { x: number; y: number },
+    style?: string
+): Promise<number> {
     const shot = await page.screenshot({
-        clip: {
-            x: SCREEN.width / 2,
-            y: SCREEN.height * 0.05,
-            width: 1,
-            height: 1,
-        },
-        style: 'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }',
+        clip: { ...point, width: 1, height: 1 },
+        style,
     });
     return page.evaluate(
         async (bytes) => {
@@ -233,7 +254,7 @@ function effectsOnThePicture(video: Locator): Promise<string[]> {
 }
 
 test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)', () => {
-    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away', async ({
+    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away and the bar shows what was seen', async ({
         page,
         request,
     }, testInfo) => {
@@ -429,5 +450,30 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await format.click();
         await expect(format).toHaveAccessibleName('Picture format: Whole');
         await expect.poll(() => lightAtTheTop(page)).toBeLessThan(40);
+
+        // 5. Idea 36: over the bar, the film at the moment under the pointer
+        // where it was already seen — its first seconds; elsewhere, the time.
+        const bar = page.locator('.player-controls__timeline-bar');
+        const label = page.getByTestId('player-controls-timeline-label');
+        await pointAt(bar, 0.09);
+        await expect(label).toHaveText('0:02');
+        await pictureForCase(page, 'IDEE-36-image-au-dessus-de-la-barre');
+        const picture = page.getByTestId('player-controls-timeline-picture');
+        await expect(picture).toBeVisible();
+        const seen = await placeOf(picture);
+        expect(seen).toMatchObject({ width: 192, height: 108 });
+        const middle = seen.x + seen.width / 2;
+        // Red between the bars drawn in the file: the film, whole.
+        await expect
+            .poll(() =>
+                lightAt(page, { x: middle, y: seen.y + seen.height / 2 })
+            )
+            .toBeGreaterThan(100);
+        await expect
+            .poll(() => lightAt(page, { x: middle, y: seen.y + 4 }))
+            .toBeLessThan(40);
+        await pointAt(bar, 0.915);
+        await expect(label).toHaveText('0:27');
+        await expect(picture).toHaveCount(0);
     });
 });

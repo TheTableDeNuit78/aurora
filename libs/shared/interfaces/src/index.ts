@@ -95,7 +95,6 @@ export * from './lib/xtream-item.interface';
 export * from './lib/xtream-live-stream.interface';
 export * from './lib/xtream-portal.utils';
 export * from './lib/account-end.util';
-export * from './lib/account-takeover.interface';
 export * from './lib/xtream-backup-servers';
 export * from './lib/xtream-restore-state.util';
 export * from './lib/xtream-favorite.interface';
