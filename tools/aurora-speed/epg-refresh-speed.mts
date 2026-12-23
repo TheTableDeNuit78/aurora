@@ -1,15 +1,14 @@
 // The guide refresh's speed lock (window 4, 12 Dec 2026, 4-17). Every refresh of a guide re-imports the programmes the database
-// already holds — the past days the feed repeats, which the refresh keeps (epg-database.ts, deleteTodayAndFutureStmt) — through
-// the import's upsert (ON CONFLICT … DO UPDATE SET stop, description, category, icon_url, rating, episode_num). Before 4-17 the
-// guide's full-text index trigger (epg_programs_au) fired on every UPDATE and deleted then re-inserted each of those programmes
-// in the index, though nothing it reads had changed; since 4-17 it fires only when a title, a description, a category or an id
-// really changes (connection.ts, EPG_PROGRAMS_FTS_UPDATE_TRIGGER). Its cause is locked by epg-programs-fts-update-trigger.spec.ts;
+// already holds. Before 4-17 each of them was deleted from the full-text index and put back (epg_programs_au fired on every
+// UPDATE); until 22 Dec 2026 each was still written again, identical or not, the base shut to every other writer meanwhile
+// (3R-GUIDE-PUBLICATION-TIENT-LA-BASE-F4). Now the import compares first and writes only what differs (epg-import-staging.ts).
+// Both causes are locked by epg-programs-fts-update-trigger.spec.ts and epg-source-metadata.spec.ts;
 // this is the ceiling, in ms: the re-import of a guide whose every programme is already there, through the app's own import
 // (EpgDatabase.createImport: staged, then committed), each round on a fresh database file holding the guide imported once by the
 // same code (not timed), one warm-up round first. Its witness runs none of the app's code: the same programmes upserted with the
 // same columns into a plain table with the same unique key and no full-text index, in one transaction. The ceiling is on their
 // ratio, round by round (epg-refresh-ceiling.mjs, the import lock's judgement).
-// --avant puts the trigger every database had before 4-17 on the same rounds' databases and judges it on the same ceiling: it
+// --avant also times, on the same rounds, the import that writes every programme again, and judges it on the same ceiling: it
 // must fall.
 // Usage: bash tools/aurora-speed/epg-refresh-speed.sh (Electron as node — better-sqlite3 is built for Electron —, refuses while
 // Hugo plays), or by hand from the copy's root:
@@ -54,14 +53,6 @@ const [ceilingsFile, roundsArg = '7', outFile] = args.filter(
     (a) => !a.startsWith('--')
 );
 const ROUNDS = Number(roundsArg);
-
-/** The trigger every database got before 4-17 (12 Dec 2026). */
-const LEGACY_UPDATE_TRIGGER = `CREATE TRIGGER IF NOT EXISTS epg_programs_au AFTER UPDATE ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(epg_programs_fts, rowid, title, description, category)
-      VALUES ('delete', old.id, old.title, old.description, old.category);
-      INSERT INTO epg_programs_fts(rowid, title, description, category)
-      VALUES (new.id, new.title, new.description, new.category);
-  END`;
 
 const CATEGORIES = [
     'Film',
@@ -116,12 +107,24 @@ const programmes = channels.flatMap((channel, c) =>
     })
 );
 
-function importOnce() {
+/** With `rewriteAll`, the import as it was until 22 Dec 2026: every programme written again, changed or not. */
+function importOnce(rewriteAll = false) {
     const epg = new EpgDatabase(Database);
     try {
         const staging = epg.createImport(SOURCE);
         staging.insertChannels(channels);
         staging.insertPrograms(programmes);
+        if (rewriteAll) {
+            const compare = staging.compare.bind(staging);
+            staging.compare = () => {
+                compare();
+                staging.db.exec(`
+                    DELETE FROM temp.epg_import_changed;
+                    INSERT INTO temp.epg_import_changed (sequence, channel_id)
+                    SELECT sequence, channel_id FROM temp.epg_import_programmes ORDER BY channel_id, sequence
+                `);
+            };
+        }
         staging.commit();
     } finally {
         epg.close();
@@ -129,7 +132,7 @@ function importOnce() {
 }
 
 /** A fresh database file holding the guide imported once by the app's own code, as after a first refresh. */
-function seeded(legacy: boolean): string {
+function seeded(): string {
     const directory = mkdtempSync(join(tmpdir(), 'aurora-epg-refresh-'));
     process.env.IPTVNATOR_E2E_DATA_DIR = directory;
     const file: string = getIptvnatorDatabasePath();
@@ -144,11 +147,7 @@ function seeded(legacy: boolean): string {
         ...hooks.columnMigrationStatements,
     ]) {
         try {
-            sqlite.exec(
-                legacy && statement.includes('epg_programs_au')
-                    ? LEGACY_UPDATE_TRIGGER
-                    : statement
-            );
+            sqlite.exec(statement);
         } catch (error) {
             if (!String(error).includes('duplicate column name')) throw error;
         }
@@ -175,36 +174,28 @@ const counts = (directory: string) => {
             )
             .get() as { n: number }
     ).n;
-    const trigger = (
-        sqlite
-            .prepare(
-                "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'epg_programs_au'"
-            )
-            .get() as { sql: string }
-    ).sql;
     sqlite.close();
-    return { programmesNow, indexed, trigger };
+    return { programmesNow, indexed };
 };
 
 /** The timed refresh: the same guide imported again, every programme already there. */
-function refreshOnce(legacy: boolean): number {
-    const directory = seeded(legacy);
+function refreshOnce(rewriteAll: boolean): number {
+    const directory = seeded();
     const before = counts(directory);
     const start = performance.now();
-    importOnce();
+    importOnce(rewriteAll);
     const took = performance.now() - start;
     const after = counts(directory);
     rmSync(directory, { recursive: true, force: true });
-    // The same refresh every round: every programme kept and found, the trigger the one this round meant to time.
+    // The same refresh every round: every programme kept and found.
     if (
         before.programmesNow !== COUNT ||
         after.programmesNow !== COUNT ||
         after.indexed !== before.indexed ||
-        after.indexed === 0 ||
-        /\bWHEN\b/.test(after.trigger) === legacy
+        after.indexed === 0
     )
         throw new Error(
-            `the refresh did not keep the guide: ${JSON.stringify({ before: { ...before, trigger: '…' }, after: { ...after, trigger: after.trigger.slice(0, 80) }, COUNT })}`
+            `the refresh did not keep the guide: ${JSON.stringify({ before, after, COUNT })}`
         );
     return took;
 }
@@ -291,14 +282,14 @@ if (ceilingsFile && ceilingsFile !== '-') {
             { refresh: times.avant, temoin: times.temoin },
             ceilings
         );
-        console.log(`avant 4-17 : ${before.ligne}`);
+        console.log(`tout réécrit : ${before.ligne}`);
         verdicts.avant = before;
     }
 }
 if (AVANT) {
     const before = roundRatios({ import: times.avant, temoin: times.temoin });
     console.log(
-        `before 4-17 (the old trigger), ms: ${list(times.avant, 0)} (median ${median(times.avant)?.toFixed(0)}), ratio: ${list(before, 2)} (median ${median(before)?.toFixed(2)})`
+        `every programme written again, ms: ${list(times.avant, 0)} (median ${median(times.avant)?.toFixed(0)}), ratio: ${list(before, 2)} (median ${median(before)?.toFixed(2)})`
     );
 }
 if (outFile)

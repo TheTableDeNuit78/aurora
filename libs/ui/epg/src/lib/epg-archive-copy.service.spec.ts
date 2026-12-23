@@ -34,6 +34,20 @@ describe('EpgArchiveCopyService', () => {
             { duration: 4000 }
         );
     });
+    it('leaves the success, never a failure, to a phone that says it itself', async () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        page.AuroraPhone = { tell: jest.fn(), android: 36 };
+        try {
+            await service.copy(() => 'https://provider.test/archive.ts');
+            expect(open).not.toHaveBeenCalled();
+            await service.copy(() => null);
+        } finally {
+            delete page.AuroraPhone;
+        }
+        expect(open.mock.calls.map(([key]) => key)).toEqual([
+            'EPG.PROGRAM_DIALOG.ARCHIVE_URL_FAILED',
+        ]);
+    });
     it.each([null, '', 'javascript:alert(1)'])(
         'rejects an unavailable or unsafe URL: %s',
         async (url) => {

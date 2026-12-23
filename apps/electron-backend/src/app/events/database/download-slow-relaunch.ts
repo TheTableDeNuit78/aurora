@@ -29,6 +29,11 @@ export const SLOW_RELAUNCH = {
     baselineTo: 10,
     /** The current speed: the last 10 samples. */
     window: 10,
+    /**
+     * Bytes in the last 2 samples: it still receives. One that stopped dead
+     * is relaunched on its 6th silent sample, its window still above 0.
+     */
+    receivingWindow: 2,
     /** No relaunch before the 20th sample. */
     minAge: 20,
     /** Relaunch when the current speed falls below half the reference. */
@@ -84,7 +89,12 @@ export class SlowConnectionError extends Error {
     readonly code = 'ETIMEDOUT';
     readonly slowRelaunch = true;
 
-    constructor(baseline: number, current: number) {
+    constructor(
+        baseline: number,
+        current: number,
+        /** Slow, not stopped: nobody had taken its place yet. */
+        readonly receiving: boolean
+    ) {
         super(
             `Download connection relaunched: its speed fell from ${Math.round(baseline)} to ${Math.round(current)} bytes per sample`
         );
@@ -227,7 +237,11 @@ export function watchSlowConnection(
         }
         state.relaunches += 1;
         state.pendingTriggerRate = current;
-        const error = new SlowConnectionError(baseline, current);
+        const error = new SlowConnectionError(
+            baseline,
+            current,
+            samples[sample] > samples[sample - limits.receivingWindow]
+        );
         stop();
         options.onRelaunch?.(state);
         readable.destroy(error);

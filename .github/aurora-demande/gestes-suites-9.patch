@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-pages.cjs b/tools/aurora-speed/measure-pages.cjs
+index b2b168be..5a164d9b 100644
+--- a/tools/aurora-speed/measure-pages.cjs
++++ b/tools/aurora-speed/measure-pages.cjs
+@@ -109,7 +109,7 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
+             erreur: `rien à cliquer : ${entree || cible}`,
+         });
+     // Déjà là avant le clic, il se lirait « 2 ms » : une erreur, jamais un temps, comme la sonde des gestes.
+-    if (voir(contenu) && !(sans && voir(sans)))
++    if (!contenu)
+         return Promise.resolve({
+             ecran,
+             erreur: 'le contenu attendu est déjà là avant le clic',

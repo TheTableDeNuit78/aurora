@@ -6,9 +6,11 @@ jest.mock('./database-worker-client', () => ({
 jest.mock('../util/validated-axios', () => ({
     requestWithValidatedRedirects: jest.fn(),
 }));
+jest.mock('./game/game-mode', () => ({ whenGameOver: jest.fn() }));
 
 import { requestWithValidatedRedirects } from '../util/validated-axios';
 import { databaseWorkerClient } from './database-worker-client';
+import { whenGameOver } from './game/game-mode';
 import {
     fillStartDelayMs,
     startSeriesBackdropFill,
@@ -18,6 +20,7 @@ import { seriesListUrl } from './series-backdrop-fill.service';
 
 const request = databaseWorkerClient.request as jest.Mock;
 const fetchList = requestWithValidatedRedirects as jest.Mock;
+const gameOver = jest.mocked(whenGameOver);
 
 const ACCOUNT = {
     playlistId: 'pl-1',
@@ -42,6 +45,7 @@ describe('the fill of the series list backdrops (C158 a)', () => {
         jest.useFakeTimers();
         request.mockReset();
         fetchList.mockReset();
+        gameOver.mockReset().mockResolvedValue(false);
         delete process.env['IPTVNATOR_E2E_DATA_DIR'];
         delete process.env['AURORA_SERIES_BACKDROP_FILL_START_MS'];
         request.mockImplementation(async (operation: string) =>
@@ -115,6 +119,20 @@ describe('the fill of the series list backdrops (C158 a)', () => {
 
         // One pass per launch.
         await jest.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+        expect(calls('DB_SERIES_BACKDROP_FILL_ACCOUNTS')).toHaveLength(1);
+    });
+
+    it('waits for the end of a game (idea 148)', async () => {
+        let over: (waited: boolean) => void = () => undefined;
+        gameOver.mockReturnValue(
+            new Promise<boolean>((resolve) => (over = resolve))
+        );
+        startSeriesBackdropFill();
+        await jest.advanceTimersByTimeAsync(10 * 60_000);
+        expect(request).not.toHaveBeenCalled();
+
+        over(true);
+        await jest.advanceTimersByTimeAsync(0);
         expect(calls('DB_SERIES_BACKDROP_FILL_ACCOUNTS')).toHaveLength(1);
     });
 

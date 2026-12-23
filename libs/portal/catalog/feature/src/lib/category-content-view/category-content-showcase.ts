@@ -51,11 +51,11 @@ export function createCategoryContentShowcase(
         | 'playlist'
         | 'createGridFavorites'
         | 'countryScope'
+        | 'catalogTitles'
         | 'isPaginatedContentLoading'
+        | 'platforms'
     > & {
         contentType: Signal<string | null | undefined>;
-        /** The cards the page has loaded. */
-        paginatedContent: Signal<readonly unknown[] | null | undefined>;
     },
     page: {
         searchTerm: Signal<string>;
@@ -70,11 +70,13 @@ export function createCategoryContentShowcase(
 ) {
     const loader = inject(CATALOG_SHOWCASE);
     const layout = inject(CatalogShowcaseLayoutService);
-    // Each new list of cards (a page more, a sort, a category hidden — which
-    // reloads the first page, as many cards as before) counts one change.
-    const listChanges = linkedSignal<unknown, number>({
-        source: () => catalog.paginatedContent(),
-        computation: (_list, previous) => (previous?.value ?? 0) + 1,
+    // Each new list of the account's titles (an import, a category hidden)
+    // counts one change. Not the cards': a sort, a category opened or a page
+    // more made the showcase read the database again, for the same titles
+    // (5-FILMS-F3).
+    const catalogChanges = linkedSignal<unknown, number>({
+        source: () => catalog.catalogTitles?.(),
+        computation: (_titles, previous) => (previous?.value ?? 0) + 1,
     });
 
     // Films, then Series (T7b, series.md): the old Aurora's two catalogue
@@ -193,11 +195,14 @@ export function createCategoryContentShowcase(
             contentType: showcaseType() ?? 'vod',
             // An account just added fills the database while Films opens,
             // and a category hidden takes its films out: each new list of
-            // cards tells the showcase to look again.
-            revision: listChanges(),
+            // the account's titles tells the showcase to look again.
+            revision: catalogChanges(),
             // An account being imported has no title yet: the showcase
             // waits for its titles with its skeleton (no 400 px jump).
-            importing: catalog.isPaginatedContentLoading(),
+            // A platform's titles on their way (idea 65) are no import.
+            importing:
+                catalog.isPaginatedContentLoading() &&
+                !catalog.platforms?.searching(),
         })),
     };
 }

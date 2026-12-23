@@ -1,3 +1,8 @@
+import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
+import {
+    dropHeldPictureInPicture,
+    holdPictureInPicture,
+} from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { HtmlVideoElementSession } from './html-video-element-session';
 import {
     forgetReadSources,
@@ -84,8 +89,37 @@ describe('HtmlVideoElementSession', () => {
         expect(playbackEnded).toHaveBeenCalledTimes(1);
         // 3R-DIAG-SANS-CAUSE-F5 added `seeking` and `seeked`;
         // 3R-SAUT-BLOQUE-SANS-MESSAGE-F4 `waiting`, `progress`, `pause` and
-        // `emptied` (html-video-element-session.stall.spec.ts).
-        expect(removeEventListener).toHaveBeenCalledTimes(13);
+        // `emptied` (html-video-element-session.stall.spec.ts);
+        // 3R-LECTURE-APRES-PAUSE-PREND-LA-PLACE-F1 `play` and `filmwanted`.
+        expect(removeEventListener).toHaveBeenCalledTimes(15);
+    });
+
+    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: Chromium lets a video in
+    // the small window from its metadata on.
+    it('goes into the small window held for it, at its first metadata', () => {
+        const windows = new PictureInPictureTestEnvironment();
+        const before = document.createElement('video');
+        const video = document.createElement('video');
+        const request = windows.installVideo(video);
+        const host = document.createElement('div');
+        host.append(before);
+        windows.setActive(before);
+        holdPictureInPicture(host);
+        const session = new HtmlVideoElementSession({
+            video,
+            getChannelUrl: () => 'https://example.test/film.mkv',
+            getStartTime: () => 0,
+            emitPlaybackIssue: jest.fn(),
+            emitTimeUpdate: jest.fn(),
+            emitPlaybackEnded: jest.fn(),
+        });
+        session.attach();
+        expect(request).not.toHaveBeenCalled();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        expect(request).toHaveBeenCalledTimes(1);
+        session.destroy();
+        dropHeldPictureInPicture();
+        windows.restore();
     });
 
     // 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07): his copied
@@ -139,6 +173,11 @@ describe('HtmlVideoElementSession', () => {
         video.dispatchEvent(new Event('seeked'));
 
         // It plays: a failure now is the playing's.
+        let paused = false;
+        Object.defineProperty(video, 'paused', {
+            configurable: true,
+            get: () => paused,
+        });
         readyState = 4;
         buffered = [[1601, 1613]];
         video.dispatchEvent(new Event('playing'));
@@ -149,6 +188,13 @@ describe('HtmlVideoElementSession', () => {
             durationSeconds: 2623.4,
             positionBuffered: true,
         });
+        // 3R-FILM-COUPE-REPART-SEUL-F1: he had paused it — a cut then never
+        // starts it again.
+        paused = true;
+        expect(session.moment()).toEqual(
+            expect.objectContaining({ phase: 'play', paused: true })
+        );
+        paused = false;
 
         // +10 s beyond the download: a jump, new bytes to ask for.
         video.currentTime = 1615;
@@ -553,6 +599,35 @@ describe('HtmlVideoElementSession', () => {
         setDuration(Number.POSITIVE_INFINITY);
         video.dispatchEvent(new Event('seeking'));
         expect(timeUpdates).toHaveLength(1);
+        session.destroy();
+    });
+
+    // 3R-FILM-COUPE-EN-PAUSE-SANS-PANNEAU-F1: its picture still ready, a cut
+    // film says « playing » at his « Lecture »; taken for a film that moves
+    // again, it stayed dead without a word.
+    it('takes no « playing » of a cut film for a film that plays', () => {
+        const video = document.createElement('video');
+        const emitPlaybackIssue = jest.fn();
+        const emitPlaybackStarted = jest.fn();
+        const session = createSession(video, {
+            emitPlaybackIssue,
+            emitPlaybackStarted,
+        });
+        const setError = (value: { code: number } | null) =>
+            Object.defineProperty(video, 'error', {
+                configurable: true,
+                value,
+            });
+        session.attach();
+        setError({ code: 2 });
+        video.dispatchEvent(new Event('playing'));
+        expect(emitPlaybackIssue).not.toHaveBeenCalled();
+        expect(emitPlaybackStarted).not.toHaveBeenCalled();
+
+        setError(null);
+        video.dispatchEvent(new Event('playing'));
+        expect(emitPlaybackIssue).toHaveBeenCalledWith(null);
+        expect(emitPlaybackStarted).toHaveBeenCalledTimes(1);
         session.destroy();
     });
 

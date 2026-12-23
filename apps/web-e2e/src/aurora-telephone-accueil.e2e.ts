@@ -14,6 +14,8 @@ import {
 
 const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
+/** 24 films et 24 séries, datés comme un vrai fournisseur les date. */
+const NOUVEAUTES = { username: 'nouveautes', password: 'nouveautes' };
 const TELEPHONE = { width: 390, height: 844 };
 const PC = { width: 1280, height: 900 };
 
@@ -30,8 +32,8 @@ const FICHES: readonly Fiche[] = [
  * Le compte ajouté ; un film en cours (Reprendre), deux affiches et une
  * chaîne en favoris, la chaîne et le film vus ; l'app en français.
  */
-async function preparer(page: Page): Promise<void> {
-    await addXtreamPortal(page, COMPTE);
+async function preparer(page: Page, compte = COMPTE): Promise<void> {
+    await addXtreamPortal(page, compte);
     const chemin = new URL(page.url()).pathname.replace(/\/vod.*$/, '');
     const id = decodeURIComponent(chemin.split('/').pop() ?? '');
     expect(id).not.toBe('');
@@ -204,6 +206,49 @@ test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
         // phone's query reads the width only).
         await page.setViewportSize({ width: TELEPHONE.width, height: 2000 });
         await page.screenshot({ path: 'dist/accueil-tel.png' });
+    });
+
+    // 3.42 — Hugo, 23 déc. 2026 à 02:54 : « Dans accueil, j'ai que 3 films ou
+    // séries, alors que c'est 5 » ; à 03:13 : « je n'ai pas nouveau film,
+    // nouvelle série ». L'app du téléphone (`AuroraPhone`) n'a pas de PC à qui
+    // les demander : ils viennent des listes du fournisseur.
+    test('dans l’app, sans PC : cinq titres dans la vitrine, « Nouveaux films » et « Nouvelles séries »', async ({
+        page,
+    }) => {
+        test.setTimeout(120_000);
+        await preparer(page, NOUVEAUTES);
+        await page.addInitScript(() => {
+            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+        });
+        await page.goto('/workspace/dashboard');
+        await page.setViewportSize({ width: TELEPHONE.width, height: 2000 });
+        const vitrine = page.getByTestId('dashboard-hero-dot');
+        const nouveautes = [
+            page.getByTestId('dashboard-xtream-recently-added-rail'),
+            page.getByTestId('dashboard-xtream-recent-series-rail'),
+        ];
+        // Ses titres à lui d'abord : ce que Hugo voyait.
+        await expect(vitrine).toHaveCount(3, { timeout: 20_000 });
+        await page.screenshot({ path: 'dist/accueil-sans-pc-avant.png' });
+
+        // Rien de gardé encore : les listes sont demandées derrière, dès que
+        // plus aucun doigt ne touche l'écran, puis l'Accueil se complète seul.
+        for (const rangee of nouveautes)
+            await expect(rangee).toBeVisible({ timeout: 45_000 });
+        await expect(vitrine).toHaveCount(5);
+        await page.screenshot({ path: 'dist/accueil-sans-pc.png' });
+
+        // Une page neuve les a tout de suite, sans rien demander.
+        const demandes: string[] = [];
+        page.on('request', (demande) => {
+            const action = /action=(get_(?:vod|series)\w*)/.exec(demande.url());
+            if (action) demandes.push(action[1]);
+        });
+        await page.reload();
+        for (const rangee of nouveautes)
+            await expect(rangee).toBeVisible({ timeout: 20_000 });
+        await expect(vitrine).toHaveCount(5);
+        expect(demandes).toEqual([]);
     });
 });
 

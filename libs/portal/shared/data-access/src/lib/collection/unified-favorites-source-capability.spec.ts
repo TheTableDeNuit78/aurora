@@ -30,11 +30,13 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
     const original = window.electron;
     let remove: jest.Mock;
     let reorder: jest.Mock;
+    let saveState: jest.Mock;
     let phoneRemove: jest.Mock;
     let getFavorites: jest.Mock;
     let savedFavorites: jest.Mock;
     let select: jest.Mock;
     let capabilities: {
+        supportsAppStateStorage?: boolean;
         supportsPortalActivityStorage: boolean;
         supportsXtreamSqliteDataSource: boolean;
     };
@@ -47,6 +49,7 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
     beforeEach(() => {
         remove = jest.fn(async () => undefined);
         reorder = jest.fn(async () => ({ success: true }));
+        saveState = jest.fn(async () => ({ success: true }));
         phoneRemove = jest.fn(async () => undefined);
         getFavorites = jest.fn(async () => []);
         savedFavorites = jest.fn(async () => []);
@@ -61,6 +64,7 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
             value: {
                 dbRemoveFavorite: remove,
                 dbReorderGlobalFavorites: reorder,
+                dbSetAppState: saveState,
             },
         });
         TestBed.configureTestingModule({
@@ -209,6 +213,23 @@ describe('Xtream favorite storage, on the PC and on the phone', () => {
                     localStorage.getItem('global-favorites-channel-order-v1')!
                 )
             ).toEqual(rows.map((row) => row.uid));
+
+            // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6: an order the storage
+            // refuses was kept quiet, and the one on screen was lost.
+            const refused = new Error('Storage is full');
+            const setItem = jest.spyOn(Storage.prototype, 'setItem');
+            if (device === 'PC') {
+                capabilities.supportsAppStateStorage = true;
+                saveState.mockRejectedValueOnce(refused);
+            } else {
+                setItem.mockImplementationOnce(() => {
+                    throw refused;
+                });
+            }
+            await expect(service.reorder(rows, { scope: 'all' })).rejects.toBe(
+                refused
+            );
+            setItem.mockRestore();
         }
     );
     it('keeps other sources in place when reordering one playlist on the phone', async () => {

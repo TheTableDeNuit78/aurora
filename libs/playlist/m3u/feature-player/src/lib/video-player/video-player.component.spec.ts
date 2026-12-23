@@ -6,6 +6,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
 import { of } from 'rxjs';
 import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
@@ -194,6 +195,7 @@ describe('VideoPlayerComponent', () => {
                         StubResizableDirective,
                         StubSidebarComponent,
                         StubWebPlayerViewComponent,
+                        OnTouchPipe,
                         MockPipe(
                             TranslatePipe,
                             (value: string | null | undefined) => value ?? ''
@@ -298,6 +300,18 @@ describe('VideoPlayerComponent', () => {
         fixture.detectChanges();
         expect(component.guideOpen()).toBe(true);
 
+        // Kept down, the key toggles once (3R-TOUCHE-TENUE-DIRECT-F7).
+        const keptDown = () =>
+            document.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'g',
+                    bubbles: true,
+                    repeat: true,
+                })
+            );
+        keptDown();
+        expect(component.guideOpen()).toBe(true);
+
         storeMock.dispatch.mockClear();
         const pageDown = new KeyboardEvent('keydown', {
             key: 'PageDown',
@@ -315,6 +329,8 @@ describe('VideoPlayerComponent', () => {
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'G', bubbles: true })
         );
+        expect(component.guideOpen()).toBe(false);
+        keptDown();
         expect(component.guideOpen()).toBe(false);
 
         const input = document.createElement('input');
@@ -416,6 +432,31 @@ describe('VideoPlayerComponent', () => {
         expect(stripProgram()).toEqual(
             expect.objectContaining({ title: 'Sample Now' })
         );
+        // The live player's bar reads the same one (5-BARRE-PROGRAMME-F5).
+        // Its token by its name: importing it here is forbidden (the
+        // fullscreen panel's spec, PLAYER_CHANNEL_ZAP).
+        const token = fixture.debugElement.providerTokens.find(
+            (candidate) =>
+                String(candidate) === 'InjectionToken PLAYER_LIVE_PROGRAMME'
+        );
+        expect(token).toBeDefined();
+        const { onAir } = fixture.debugElement.injector.get(token) as {
+            onAir(): { startMs: number } | null;
+        };
+        const start = Date.parse(stripProgram().start);
+        expect(onAir()).toEqual({
+            title: 'Sample Now',
+            startMs: start,
+            stopMs: start + 3_600_000,
+        });
+        // On the viewer's clock: the guide's offset applied.
+        const offset = TestBed.inject(SettingsStore)
+            .resolvedEpgOffsetMinutes as unknown as {
+            set(minutes: number): void;
+        };
+        offset.set(5);
+        expect(onAir()?.startMs).toBe(start + 5 * 60_000);
+        offset.set(0);
 
         syncStoreState({
             ...sampleChannel,
@@ -435,6 +476,7 @@ describe('VideoPlayerComponent', () => {
         fixture.detectChanges();
 
         expect(stripProgram()).toBeNull();
+        expect(onAir()).toBeNull();
     });
 
     it('disables the guide header action while nothing can host the guide', () => {

@@ -967,6 +967,7 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
             [40, 42],
         ]);
 
+        french.mode = 'showing';
         relay.seek(630);
         expect(cueTimes(french)).toEqual([[10, 12]]);
         relay.seek(0);
@@ -1031,6 +1032,18 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
         );
         expect(none.relay.filmSubtitlesState()).toBe('none');
         none.relay.destroy();
+
+        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: it has some, in pictures.
+        const pictures = await relayFilm(
+            createSubtitleBridge({
+                tracks: [],
+                pictureSubtitlesOnly: true,
+                cues: [],
+                next: 0,
+            })
+        );
+        expect(pictures.relay.filmSubtitlesState()).toBe('pictures');
+        pictures.relay.destroy();
 
         const unknown = await relayFilm(
             createSubtitleBridge({ tracks: null, cues: [], next: 0 })
@@ -1108,6 +1121,25 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
             await flush();
             expect(relay.filmSubtitlesState()).toBe('none');
             expect(onChange).toHaveBeenCalled();
+
+            // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: the controls, told
+            // once, read « pictures » at that very moment.
+            relay.watch({ url: `${FILM}?2`, mimeType: 'video/mp4' });
+            bridge.readAudioRelaySubtitles.mockResolvedValue({
+                tracks: [],
+                pictureSubtitlesOnly: true,
+                cues: [],
+                next: 0,
+            });
+            const told: unknown[] = [];
+            onChange.mockImplementation(() =>
+                told.push(relay.filmSubtitlesState())
+            );
+            relay.relayForSubtitles();
+            await flush();
+            await flush();
+            expect(told).toContain('pictures');
+            expect(told).not.toContain('none');
             relay.destroy();
         });
 

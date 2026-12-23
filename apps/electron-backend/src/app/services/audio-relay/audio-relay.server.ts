@@ -36,6 +36,7 @@ import {
     AudioRelaySessionSubtitles,
     listedSubtitles,
 } from './audio-relay-subtitles';
+import { serveSubtitlePicture } from './audio-relay-picture-serve';
 import { listedAudioTracks, relaySounds } from './audio-relay-track-listing';
 import { RELAY_TS_PATH, type RelayTsPlan } from './audio-relay-ts';
 import { type RelayRunner, serveRelayTs } from './audio-relay-ts-serve';
@@ -48,8 +49,10 @@ export interface AudioRelayInspection {
     readonly bitRateKbps?: number | null;
     /** The picture's codec: an MPEG-TS carries only some as they are. */
     readonly video?: string | null;
-    /** Its text subtitle tracks (`filmSubtitles` only), once read. */
+    /** Its subtitle tracks (`filmSubtitles` only), once read. */
     readonly subtitles?: readonly AudioRelaySubtitleTrack[];
+    /** No subtitle to show, but others (`listedSubtitles`). */
+    readonly pictureSubtitlesOnly?: true;
     /** C416 A: its sound tracks, once read (the phone's menu « Langue »). */
     readonly audioTracks?: readonly AudioRelayAudioTrack[];
 }
@@ -87,8 +90,9 @@ export interface AudioRelayServerDeps {
      */
     readonly everyAudioTrack?: boolean;
     /**
-     * The film's text subtitles written out as WebVTT too (C291 b), for the
-     * PC's player (`readSubtitles`); the TV's server leaves it off.
+     * The film's subtitles written out too (C291 b; the picture ones, idea
+     * 17), for the PC's player (`readSubtitles`); the TV's server leaves it
+     * off.
      */
     readonly filmSubtitles?: boolean;
     /**
@@ -104,6 +108,13 @@ export interface AudioRelayServerDeps {
      * only after 5.5 s under Windows. Left off, nothing changes (the TV's).
      */
     readonly reach?: (url: string) => Promise<RelayReach>;
+    /**
+     * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: a film cut on an account ends
+     * its stream, for the player, which asks for the place before it reads
+     * on. Left off, ffmpeg connects again by itself (the TV's: nobody there
+     * would start its film again).
+     */
+    readonly endsWhenCut?: boolean;
 }
 
 export interface AudioRelayOpenOptions {
@@ -120,10 +131,12 @@ export interface AudioRelayOpenOptions {
      */
     readonly hlsDurationSeconds?: number | null;
     /**
-     * Its text subtitle tracks, as the listing at opening read them; null
+     * Its subtitle tracks, as the listing at opening read them; null
      * when it could not (the first request lists them, once).
      */
     readonly subtitleTracks?: readonly AudioRelaySubtitleTrack[] | null;
+    /** That listing read no subtitle to show, but others. */
+    readonly pictureSubtitlesOnly?: true;
 }
 
 export interface AudioRelayOpened {
@@ -202,7 +215,11 @@ export class AudioRelayServer {
             spawnProcess: this.spawnProcess,
             warn: deps.warn,
         };
-        this.element = { ...this.runner, reach: deps.reach };
+        this.element = {
+            ...this.runner,
+            reach: deps.reach,
+            endsWhenCut: deps.endsWhenCut,
+        };
         this.hls = new AudioRelayHls(this.runner);
     }
 
@@ -303,7 +320,10 @@ export class AudioRelayServer {
             hlsDuration,
             subtitles:
                 this.deps.filmSubtitles === true
-                    ? new AudioRelaySessionSubtitles(options.subtitleTracks)
+                    ? new AudioRelaySessionSubtitles(
+                          options.subtitleTracks,
+                          options.pictureSubtitlesOnly
+                      )
                     : null,
             process: null,
         });
@@ -429,7 +449,8 @@ export class AudioRelayServer {
             return;
         }
         if (file) {
-            response.writeHead(404).end();
+            // Idea 17: beside the film being played, which goes on.
+            serveSubtitlePicture(session.subtitles, file, request, response);
             return;
         }
         if (request.method === 'HEAD') {

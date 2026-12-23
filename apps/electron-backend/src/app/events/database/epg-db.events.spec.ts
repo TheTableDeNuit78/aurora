@@ -75,7 +75,7 @@ describe('epg-db.events', () => {
         expect(all).not.toHaveBeenCalled();
     });
 
-    it('searches programmes with a LIKE pattern built from the trimmed term', async () => {
+    it('asks the word index for the trimmed term, and maps what it gives', async () => {
         const rows = [
             {
                 channel_id: 'nhk.jp',
@@ -90,7 +90,7 @@ describe('epg-db.events', () => {
                 channel_name: 'NHK',
             },
         ];
-        const all = jest.fn().mockResolvedValue(rows);
+        const all = jest.fn().mockResolvedValueOnce(rows).mockResolvedValue([]);
         getDatabase.mockResolvedValue({ all });
 
         // Raw snake_case columns become the public `EpgProgram` shape.
@@ -111,12 +111,39 @@ describe('epg-db.events', () => {
             },
         ]);
 
-        expect(all).toHaveBeenCalledTimes(1);
-        const query = all.mock.calls[0][0] as {
-            queryChunks?: unknown[];
-        };
-        const boundParams = JSON.stringify(query);
-        expect(boundParams).toContain('%news%');
-        expect(boundParams).toContain('25');
+        // Those to come, then those over, in the places left.
+        expect(all).toHaveBeenCalledTimes(2);
+        const [toCome, over] = all.mock.calls.map(([query]) =>
+            JSON.stringify(query)
+        );
+        expect(toCome).toContain(JSON.stringify('"news" *').slice(1, -1));
+        expect(over).toContain(JSON.stringify('"news" *').slice(1, -1));
+        const placesOf = ([query]: unknown[]) =>
+            (query as { queryChunks: unknown[] }).queryChunks.find(
+                (chunk) => typeof chunk === 'number'
+            );
+        expect(all.mock.calls.map(placesOf)).toEqual([25, 24]);
+    });
+
+    it('stops reading the guide whole once another search is asked for', async () => {
+        const slices: string[] = [];
+        const all = jest.fn(async (query: unknown) => {
+            const text = JSON.stringify(query);
+            if (text.includes('max(id)')) return [{ first: 1, last: 20_000 }];
+            if (text.includes('LIKE')) slices.push(text);
+            return [];
+        });
+        getDatabase.mockResolvedValue({ all });
+        const search = getIpcMainHandler('EPG_DB_SEARCH_PROGRAMS');
+
+        const [first, second] = await Promise.all([
+            search({}, 'nault'),
+            search({}, 'enault'),
+        ]);
+        expect([first, second]).toEqual([[], []]);
+        expect(slices.filter((text) => text.includes('%nault%'))).toEqual([]);
+        expect(slices.filter((text) => text.includes('%enault%'))).toHaveLength(
+            4
+        );
     });
 });

@@ -66,6 +66,7 @@ export function setupLiveStreamLayoutNativeFixture() {
         confirmStart: jest.fn(
             async (_account: unknown, _wanted?: unknown) => true
         ),
+        askChannelAhead: jest.fn((_playlist: unknown) => false),
     };
     // C96-2 B: by default no other address of the account answers, so a
     // failed channel keeps the player's own error, as before.
@@ -134,6 +135,7 @@ export function setupLiveStreamLayoutNativeFixture() {
         onRemoteControlCommand.mockClear();
         accountFull.holds.mockReset().mockReturnValue(true);
         accountFull.confirmStart.mockReset().mockResolvedValue(true);
+        accountFull.askChannelAhead.mockReset().mockReturnValue(false);
         streamFailover.moveOn.mockReset().mockResolvedValue(false);
         xtreamStore.currentPlaylist.set(playlist);
         xtreamStore.selectedItem.set(sampleChannel);

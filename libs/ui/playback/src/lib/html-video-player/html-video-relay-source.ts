@@ -63,14 +63,29 @@ function serverRoot(url: string): string | null {
  * with one place would refuse the film given back. Unreachable: the player
  * says it as a failure of the film it read (`NetworkError`), which the
  * panel words « Ton fournisseur ne répond pas » (PROVIDER_UNREACHABLE).
+ *
+ * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: a relay's stream cut on an account
+ * is said as what the element says of a film cut without a relay (« A network
+ * error », code 2): the view brings both back the same way.
  */
 export function relaySourceReach(
     probes: RelaySourceProbes,
     emit: (issue: PlaybackDiagnostic) => void
 ): Pick<
     HtmlVideoAudioRelayConfig,
-    'sourceUnreachable' | 'onSourceUnreachable'
+    'sourceUnreachable' | 'onSourceUnreachable' | 'onCut'
 > {
+    const say = (code: number, url: string): void =>
+        emit(
+            classifyNativePlaybackIssue(
+                { code },
+                createPlaybackSourceMetadata({
+                    url,
+                    player: InlinePlaybackPlayer.Html5,
+                }),
+                { sourceReadBefore: true }
+            )
+        );
     return {
         sourceUnreachable: async (url) => {
             const root = serverRoot(url);
@@ -78,17 +93,8 @@ export function relaySourceReach(
             await probes.probeOnDemand(root, 'HEAD');
             return probes.isUnreachable(url);
         },
-        onSourceUnreachable: (url) =>
-            emit(
-                classifyNativePlaybackIssue(
-                    // What a <source> that failed tells: its failure alone.
-                    { code: 4 },
-                    createPlaybackSourceMetadata({
-                        url,
-                        player: InlinePlaybackPlayer.Html5,
-                    }),
-                    { sourceReadBefore: true }
-                )
-            ),
+        // What a <source> that failed tells: its failure alone.
+        onSourceUnreachable: (url) => say(4, url),
+        onCut: (url) => say(2, url),
     };
 }

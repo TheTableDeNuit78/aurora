@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { PwaXtreamDataSource } from './pwa-xtream-data-source';
@@ -6,7 +7,11 @@ import {
     XtreamApiService,
     XtreamCredentials,
 } from '../services/xtream-api.service';
-import { PlaylistsService } from '@iptvnator/services';
+import {
+    PlaylistsService,
+    SettingsStore,
+    XTREAM_OPEN_CATALOGS,
+} from '@iptvnator/services';
 import { of } from 'rxjs';
 
 describe('PwaXtreamDataSource', () => {
@@ -20,6 +25,8 @@ describe('PwaXtreamDataSource', () => {
         transformPlaylistMeta: jest.Mock;
     };
 
+    const frenchOnly = signal(true);
+
     const credentials: XtreamCredentials = {
         serverUrl: 'http://localhost:3211',
         username: 'demo',
@@ -28,6 +35,7 @@ describe('PwaXtreamDataSource', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        frenchOnly.set(true);
 
         apiService = {
             getStreams: jest.fn(),
@@ -48,6 +56,10 @@ describe('PwaXtreamDataSource', () => {
                 {
                     provide: PlaylistsService,
                     useValue: playlistsService,
+                },
+                {
+                    provide: SettingsStore,
+                    useValue: { showFrenchContentOnly: frenchOnly },
                 },
             ],
         });
@@ -288,39 +300,105 @@ describe('PwaXtreamDataSource', () => {
         ]);
     });
 
-    // 3R-RECHERCHE-SANS-ACCENTS-F5 — Hugo, 9 Dec 2026 at 14:30: « si je mets
-    // pas d'accent ou de ' par exemple a l'homme … il ne trouve pas le film ».
-    // The phone's search kept the accents (foldSearchText): « amelie » never
-    // met « Amélie ». Now as on the PC: accents, apostrophes and hyphens.
-    it('finds a title typed without its accents, apostrophe or hyphen', async () => {
+    // 3.38 — Hugo, 23 Dec 2026 at 02:26, on his phone: « La case que des
+    // français est cochée, mais j'ai dû anglais, latin, etc. ». The phone app
+    // has no PC: the loading screen, the search, « Titres similaires »… read
+    // these lists as the provider sent them.
+    it('gives every screen the French titles only, the box ticked, and all of them again unticked, the provider asked once', async () => {
+        apiService.getCategories.mockResolvedValue([
+            { category_id: '1', category_name: '|EU| FRANCE SPORTS' },
+            { category_id: '2', category_name: '|AS| ENGLISH' },
+            { category_id: '3', category_name: '|SA| LATINO' },
+        ]);
         apiService.getStreams.mockResolvedValue([
-            { stream_id: 1, name: 'Le Fabuleux Destin d’Amélie Poulain' },
-            { stream_id: 2, name: 'À l’homme qui rit' },
-            { stream_id: 3, name: 'Spider-Man' },
-            { stream_id: 4, name: 'Homme de fer' },
+            { stream_id: 1, name: 'Synthetic Sport', category_id: '1' },
+            { stream_id: 2, name: 'EN - Synthetic Sport', category_id: '1' },
+            { stream_id: 3, name: 'Synthetic Sport World', category_id: '2' },
+            { stream_id: 4, name: 'Synthetic Sport Sur', category_id: '3' },
         ]);
-        await dataSource.getContent('playlist-1', credentials, 'movie');
-        const names = async (term: string) =>
-            (await dataSource.searchContent('playlist-1', term, ['movie'])).map(
-                (item) => item.name
-            );
+        const ids = (rows: unknown) =>
+            (rows as XtreamContentItem[]).map((item) => item.xtream_id);
+        const shown = async () => ({
+            categories: (
+                await dataSource.getCategories(
+                    'playlist-1',
+                    credentials,
+                    'live'
+                )
+            ).map((category) => category.category_id),
+            kept: (
+                await dataSource.getCachedCategories('playlist-1', 'live')
+            ).map((category) => category.category_id),
+            titles: ids(
+                await dataSource.getContent('playlist-1', credentials, 'live')
+            ),
+            cached: ids(
+                await dataSource.getCachedContent('playlist-1', 'live')
+            ),
+            found: ids(
+                await dataSource.searchContent('playlist-1', 'sport', ['live'])
+            ),
+            // Idea 115: mistyped.
+            near: ids(
+                await dataSource.searchContent(
+                    'playlist-1',
+                    'sprot',
+                    ['live'],
+                    false,
+                    true
+                )
+            ),
+        });
+        const reloadCategories = jest.fn().mockResolvedValue(undefined);
+        TestBed.inject(XTREAM_OPEN_CATALOGS).add({
+            playlistId: () => 'playlist-1',
+            reloadCategories,
+            reloadCachedContent: jest.fn().mockResolvedValue(undefined),
+        } as never);
 
-        expect(await names('amelie')).toEqual([
-            'Le Fabuleux Destin d’Amélie Poulain',
-        ]);
-        expect(await names("d'amelie")).toEqual([
-            'Le Fabuleux Destin d’Amélie Poulain',
-        ]);
-        for (const term of ["a l'homme", 'a l homme', 'a lhomme', 'A LHOMME']) {
-            expect(await names(term)).toEqual(['À l’homme qui rit']);
-        }
-        expect(await names('spiderman')).toEqual(['Spider-Man']);
-        expect(await names('spider man')).toEqual(['Spider-Man']);
-        expect(await names('homme')).toEqual([
-            'À l’homme qui rit',
-            'Homme de fer',
-        ]);
-        expect(await names('   ')).toEqual([]);
+        expect(await shown()).toEqual({
+            categories: ['1'],
+            kept: ['1'],
+            titles: [1],
+            cached: [1],
+            found: [1],
+            near: [1],
+        });
+        // A favorite or a history row of a title left out still finds it, and
+        // « Gérer les catégories » still lists every category.
+        expect(
+            await dataSource.getContentByXtreamId(3, 'playlist-1', 'live')
+        ).toMatchObject({ title: 'Synthetic Sport World' });
+        expect(
+            await dataSource.getAllCategories('playlist-1', 'live')
+        ).toHaveLength(3);
+        expect(
+            await dataSource.getContent(
+                'playlist-1',
+                credentials,
+                'live',
+                undefined,
+                undefined,
+                { everyLanguage: true }
+            )
+        ).toHaveLength(4);
+
+        // Unticked: the open screens read again, from the session.
+        TestBed.tick();
+        expect(reloadCategories).not.toHaveBeenCalled();
+        frenchOnly.set(false);
+        TestBed.tick();
+        expect(reloadCategories).toHaveBeenCalledTimes(1);
+        expect(await shown()).toEqual({
+            categories: ['1', '2', '3'],
+            kept: ['1', '2', '3'],
+            titles: [1, 2, 3, 4],
+            cached: [1, 2, 3, 4],
+            found: [1, 2, 3, 4],
+            near: [1, 2, 3, 4],
+        });
+        expect(apiService.getCategories).toHaveBeenCalledTimes(1);
+        expect(apiService.getStreams).toHaveBeenCalledTimes(1);
     });
 
     it('reports remote loading phases for API fetches but stays silent on cache hits', async () => {

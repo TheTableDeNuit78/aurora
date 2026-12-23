@@ -1,0 +1,50 @@
+// La 1, 23 déc. 2026, 12:38 — la 4e série de gestes de 5-GESTES-F1 et 5-AUTRES-ECRANS-F1 : ce qu'aucune autre sonde ne mesure. Même sonde, mêmes
+// règles (measure-gestes.cjs).      GESTES_SUITE=4-f1 bash depart-gestes.sh 1 "" essai-suite-4     (la 2 seule)
+// MESURÉ AILLEURS : 8, 59, 81 et 133 par la 4e série de la 6 (fenetre-6-travail/gestes-suite-4, « f6-gestes-4 ») ; 118, 120 et 129 (ouvrir
+// l'Historique, les Favoris, Comptes) par la sonde des écrans de la 2.
+// RESTE SANS CHIFFRE, et pourquoi (`node lignes-sans-sonde.cjs`) :
+//   7, 12, 13        au téléphone seulement : à mesurer dans le navigateur
+//   123              une étoile mise AILLEURS pendant que Favoris est ouvert : un 2e écran, que cette sonde n'a pas
+//   151              ces cartes ne se montrent que reliées à un serveur
+'use strict';
+const T = (id) => `[data-test-id="${id}"]`;
+const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
+const MENU = '.mat-mdc-menu-panel';
+
+module.exports = [
+    { va: T('bar-brand'), jusqua: '.rails-page img' },
+    {
+        va: onglet('movies'),
+        jusqua: 'app-grid-list mat-card:not(.grid-card--tile)',
+    },
+    // Un pas par image, comme la souris de Chromium ; la grille change de nombre de colonnes en route. Ramenée à sa place : rien ne se garde.
+    // La 6 mesure sur la même ligne le délai jusqu'au changement : ici, la plus longue image du trajet, ce qui se sent quand ça accroche.
+    {
+        geste: 'colonne-elargir',
+        ligne: 14,
+        sur: 'aside.context-panel .resize-handle',
+        tire: 160,
+    },
+
+    { va: onglet('m3u'), jusqua: 'app-source-row' },
+    { geste: 'sources-tri-ouvrir', ligne: 129, sur: '.sort-trigger', vu: MENU },
+    {
+        geste: 'sources-trier',
+        ligne: 129,
+        sur: `${MENU} [role="menuitemradio"][aria-checked="false"]`,
+        change: '.sort-trigger__label',
+    },
+    {
+        geste: 'source-menu-ouvrir',
+        ligne: 130,
+        sur: '.source-row__more',
+        vu: MENU,
+    },
+    {
+        geste: 'source-menu-fermer',
+        ligne: 130,
+        sur: MENU,
+        par: 'Escape',
+        parti: MENU,
+    },
+];

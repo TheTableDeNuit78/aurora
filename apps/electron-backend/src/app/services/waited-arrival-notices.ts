@@ -23,6 +23,10 @@
  * notification's own `click` (Electron, windows_toast_notification.cc); no
  * COM activator is needed, as none is shown once Aurora has quit.
  *
+ * The end of the downloads (idea 150) is a second one, with buttons, on a
+ * channel of its own (`download-notices.ts`): neither replaces the other,
+ * nor answers its click.
+ *
  * Nothing is shown under the Electron E2E (the old Aurora's D1349: tests
  * running on the hidden desktop put notifications on Hugo's screen), nor
  * without a window, nor outside Windows, where Aurora's notification area
@@ -35,6 +39,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { IPTVNATOR_E2E_DATA_DIR_ENV } from '@iptvnator/shared/database/path-utils';
 import {
+    DOWNLOAD_NOTICE_CLICKED,
+    DOWNLOAD_NOTICE_SHOW,
     WAITED_ARRIVAL_NOTICE_CLICKED,
     WAITED_ARRIVAL_NOTICE_CLOSE,
     WAITED_ARRIVAL_NOTICE_SHOW,
@@ -46,6 +52,13 @@ import { focusExistingWindow } from './single-instance';
 
 /** Windows cuts a toast's lines long before this; past it, a bad call. */
 const NOTICE_TEXT_MAX = 300;
+/** More would not fit on one line of the toast. */
+const ACTIONS_MAX = 2;
+
+interface NoticeAction {
+    readonly label: string;
+    readonly front: boolean;
+}
 
 /** The slice of `Electron.BrowserWindow` this needs. */
 export interface NoticeWindow {
@@ -58,14 +71,14 @@ export interface NoticeWindow {
     focus(): void;
     webContents: {
         isDestroyed(): boolean;
-        send(channel: string): void;
+        send(channel: string, ...args: unknown[]): void;
     };
 }
 
 /** The slice of `Electron.Notification` this needs. */
 export interface ShownNotice {
     on(
-        event: 'click' | 'failed',
+        event: 'action' | 'click' | 'failed',
         listener: (...args: unknown[]) => void
     ): unknown;
     show(): void;
@@ -79,6 +92,7 @@ export interface WaitedArrivalNoticesDeps {
         title: string;
         body: string;
         icon?: string;
+        actions?: { type: 'button'; text: string }[];
     }): ShownNotice;
     /** Makes Aurora's id known to Windows; never rejects. */
     declareApp(): Promise<void>;
@@ -110,12 +124,31 @@ export function noticeText(notice: unknown): WaitedArrivalNotice | null {
     return shown;
 }
 
+/** The buttons the renderer sent with it; none when they are not some. */
+export function noticeActions(notice: unknown): NoticeAction[] {
+    const sent = (notice as { actions?: unknown } | null)?.actions;
+    if (!Array.isArray(sent)) return [];
+    return sent
+        .filter(
+            (action) =>
+                typeof action?.label === 'string' &&
+                action.label.trim() !== '' &&
+                action.label.length <= NOTICE_TEXT_MAX
+        )
+        .slice(0, ACTIONS_MAX)
+        .map(({ label, front }) => ({ label, front: front === true }));
+}
+
 export class WaitedArrivalNotices {
     /** Kept while it lives: its `click` must outlive this call. */
     private current: ShownNotice | null = null;
     private declared: Promise<void> | null = null;
 
-    constructor(private readonly deps: WaitedArrivalNoticesDeps) {}
+    constructor(
+        private readonly deps: WaitedArrivalNoticesDeps,
+        /** Where the page hears of its clicks. */
+        private readonly clickedChannel = WAITED_ARRIVAL_NOTICE_CLICKED
+    ) {}
 
     /** Shows the notice when he is not in the app; says whether it did. */
     async show(notice: unknown): Promise<boolean> {
@@ -130,8 +163,28 @@ export class WaitedArrivalNotices {
             return false;
         }
         this.close();
-        const shown = this.deps.create({ ...text, icon: this.deps.icon() });
+        const actions = noticeActions(notice);
+        const shown = this.deps.create({
+            ...text,
+            icon: this.deps.icon(),
+            ...(actions.length && {
+                actions: actions.map(({ label }) => ({
+                    type: 'button' as const,
+                    text: label,
+                })),
+            }),
+        });
         shown.on('click', () => this.clicked(shown));
+        if (actions.length) {
+            shown.on('action', (event) => {
+                const { actionIndex } = event as { actionIndex: number };
+                this.clicked(
+                    shown,
+                    actionIndex,
+                    actions[actionIndex]?.front ?? true
+                );
+            });
+        }
         shown.on('failed', (_event, error) => {
             this.forget(shown);
             console.error(
@@ -156,15 +209,19 @@ export class WaitedArrivalNotices {
         return !!win && !win.isDestroyed() && !inFrontOfHim(win);
     }
 
-    private clicked(shown: ShownNotice): void {
+    private clicked(
+        shown: ShownNotice,
+        action: number | null = null,
+        front = true
+    ): void {
         this.forget(shown);
         const win = this.deps.window();
         if (!win || win.isDestroyed()) {
             return;
         }
-        focusExistingWindow(win);
+        if (front) focusExistingWindow(win);
         if (!win.webContents.isDestroyed()) {
-            win.webContents.send(WAITED_ARRIVAL_NOTICE_CLICKED);
+            win.webContents.send(this.clickedChannel, action);
         }
     }
 
@@ -262,8 +319,11 @@ export function registerWaitedArrivalNotices(
         }
         return icon;
     };
-    const notices = showsWaitedArrivalNotices(platform, env)
-        ? new WaitedArrivalNotices({
+    const deps: WaitedArrivalNoticesDeps | null = showsWaitedArrivalNotices(
+        platform,
+        env
+    )
+        ? {
               // BrowserWindow satisfies NoticeWindow at runtime; the cast
               // only bridges its overloads to the structural type.
               window: () => getWindow() as unknown as NoticeWindow | null,
@@ -275,11 +335,17 @@ export function registerWaitedArrivalNotices(
                   }
               },
               icon: readIcon,
-          })
+          }
         : null;
+    const notices = deps && new WaitedArrivalNotices(deps);
+    const downloads =
+        deps && new WaitedArrivalNotices(deps, DOWNLOAD_NOTICE_CLICKED);
     ipcMain.handle(WAITED_ARRIVAL_NOTICE_SHOW, (_event, notice: unknown) =>
         notices ? notices.show(notice) : false
     );
     ipcMain.handle(WAITED_ARRIVAL_NOTICE_CLOSE, () => notices?.close());
+    ipcMain.handle(DOWNLOAD_NOTICE_SHOW, (_event, notice: unknown) =>
+        downloads ? downloads.show(notice) : false
+    );
     return notices;
 }

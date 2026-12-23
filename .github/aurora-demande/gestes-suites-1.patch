@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 7b90710b..a4af5165 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -206,7 +206,7 @@ probe_part() { # <part> <its probe> <its ceilings>, and the probe's own variable
+     return "${PIPESTATUS[0]}"
+ }
+ if wanted gestes-2; then
+-    GESTES_SUITE=2 probe_part gestes-2 measure-gestes.cjs gestes-2-ceilings-f1.json
++    GESTES_SUITE=3 probe_part gestes-2 measure-gestes.cjs gestes-2-ceilings-f1.json
+     gestes2=$?
+ fi
+ if wanted gestes-3; then

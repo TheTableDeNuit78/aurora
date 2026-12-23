@@ -4,6 +4,7 @@ import {
     computed,
     DestroyRef,
     effect,
+    ElementRef,
     inject,
     input,
     output,
@@ -24,11 +25,16 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     PORTAL_PLAYBACK_POSITIONS,
+    PORTAL_SHEET_PREFETCH,
     PortalPlaybackPositions,
     RemainingTimeLabel,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { posterInitials, PosterTwins } from '@iptvnator/ui/components';
+import {
+    posterInitials,
+    PosterTwins,
+    SheetPrefetchDirective,
+} from '@iptvnator/ui/components';
 import {
     ContentCardCategoryNames,
     shownCardName,
@@ -39,6 +45,7 @@ import {
 } from '../grid-list/grid-poster-artwork';
 import { PosterDrawnDirective } from '../grid-list/poster-drawn.directive';
 import { FavoritesEmptyPill } from './unified-collection-favorites-empty';
+import { prefetchCollectionSheet } from './unified-collection-prefetch';
 import { collectionItemHolds } from './unified-collection-search';
 import { groupHistoryByDay, historyRowTime } from './unified-history-days';
 import {
@@ -128,6 +135,16 @@ export function historyEmptyView(options: {
 }
 
 /**
+ * A picture fades in once read; initials until then, or for none. Heard by
+ * one native listener on the page, on the way down (`load` does not
+ * bubble): the app is zoneless, and a template `(load)` had the whole page
+ * checked again at every picture that came, for a class no binding reads.
+ */
+function showLoadedPicture({ target }: Event): void {
+    if (target instanceof HTMLImageElement) target.classList.add('shown');
+}
+
+/**
  * The history as the old Aurora drew it (`notes/ecrans-ancien/historique.md`
  * § 0 point 6): the rows day by day, each with its 16:9 picture, its title,
  * when it was opened, and its bin. IPTVnator's rows, actions and stores are
@@ -142,7 +159,13 @@ export function historyEmptyView(options: {
         './unified-history-days-phone.scss',
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIconModule, MatTooltip, PosterDrawnDirective, TranslatePipe],
+    imports: [
+        MatIconModule,
+        MatTooltip,
+        PosterDrawnDirective,
+        SheetPrefetchDirective,
+        TranslatePipe,
+    ],
 })
 export class UnifiedHistoryDaysComponent {
     /** The rows of the pill on, every account's or this one's. */
@@ -166,6 +189,9 @@ export class UnifiedHistoryDaysComponent {
     private readonly translate = inject(TranslateService);
     private readonly tmdbPosters = inject(TmdbCardPostersService);
     private readonly cardNames = inject(ContentCardCategoryNames);
+    private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
+        optional: true,
+    });
     /** The pictures that broke: the next address is drawn, then initials. */
     protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
     private readonly language = toSignal(
@@ -253,8 +279,11 @@ export class UnifiedHistoryDaysComponent {
     });
 
     constructor() {
+        const page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+        page.addEventListener('load', showLoadedPicture, true);
         inject(DestroyRef).onDestroy(() => {
             this.destroyed = true;
+            page.removeEventListener('load', showLoadedPicture, true);
         });
         effect(() => {
             const accounts = historyResumeAccounts([
@@ -348,6 +377,15 @@ export class UnifiedHistoryDaysComponent {
         }
     }
 
+    /**
+     * C145 d2: a row or a « Reprendre » card rested on (`urgent` once
+     * pressed) asks its sheet ahead, as every other card does; the rows by
+     * day had been left out.
+     */
+    prefetch(item: UnifiedCollectionItem, urgent: boolean): void {
+        prefetchCollectionSheet(this.sheetPrefetch, item, urgent);
+    }
+
     openSection(): void {
         const path = this.sectionPath();
         if (path) void this.router.navigate([...path]);
@@ -409,10 +447,5 @@ export class UnifiedHistoryDaysComponent {
         this.positionIndexes.update((indexes) =>
             new Map(indexes).set(playlistId, index)
         );
-    }
-
-    /** The picture fades in once read; initials until then, or for none. */
-    onPictureLoaded(event: Event): void {
-        (event.target as HTMLElement).classList.add('shown');
     }
 }

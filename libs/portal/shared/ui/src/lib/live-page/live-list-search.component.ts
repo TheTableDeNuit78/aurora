@@ -40,6 +40,9 @@ import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
                     "
                 />
             </label>
+            <span class="live-list-search-hint" aria-hidden="true">{{
+                'WORKSPACE.SHOWCASE_TOOLBAR.SEARCH_LIST' | translate
+            }}</span>
         }
     `,
     styleUrl: './live-list-search.component.scss',

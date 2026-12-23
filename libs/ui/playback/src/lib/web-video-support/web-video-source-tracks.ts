@@ -1,18 +1,23 @@
 import type Hls from 'hls.js';
+import type { PhoneVideoSession } from '../phone-player/phone-video.model';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
+import type { SubtitleFrameRate } from '../player-controls/subtitle-style';
 import type { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import type { ExternalSubtitleFile } from './external-subtitle-cues.util';
+import type { WebVideoEngineTracks } from './web-video-engine-tracks';
 import { WebVideoExternalSubtitles } from './web-video-external-subtitles';
 import { WebVideoHlsControls } from './web-video-hls-controls';
 import { WebVideoNativeAudioTracks } from './web-video-native-audio-tracks';
 import { WebVideoNativeTextTracks } from './web-video-native-text-tracks';
+import { WebVideoPhoneControls } from './web-video-phone-controls';
 import { WebVideoShakaControls } from './web-video-shaka-controls';
 
 export type WebVideoControlsSource =
     | { kind: 'native' }
     | { kind: 'mpegts' }
     | { kind: 'hls'; hls: Hls }
-    | { kind: 'shaka'; session: ShakaVideoSession };
+    | { kind: 'shaka'; session: ShakaVideoSession }
+    | { kind: 'phone'; session: PhoneVideoSession };
 
 export interface WebVideoSourceTracksConfig {
     video: HTMLVideoElement;
@@ -55,6 +60,8 @@ export interface WebVideoFilmAudio {
 export interface WebVideoFilmSubtitleDelay {
     /** Each value the panel's delay takes, 0 again at each new source. */
     readonly setDelay?: (seconds: number) => void;
+    /** Idea 18, « Dialogue only »: told again at each new source. */
+    readonly setDialogueOnly?: (on: boolean) => void;
     /** A track of the relayed film is the subtitle shown. */
     readonly isShowing?: () => boolean;
 }
@@ -70,10 +77,13 @@ export class WebVideoSourceTracks {
     private readonly config: WebVideoSourceTracksConfig;
     private readonly hlsControls: WebVideoHlsControls;
     private readonly shakaControls: WebVideoShakaControls;
+    private readonly phoneControls: WebVideoPhoneControls;
     private readonly nativeTextTracks: WebVideoNativeTextTracks;
     private readonly nativeAudioTracks: WebVideoNativeAudioTracks;
     private readonly externalSubtitles: WebVideoExternalSubtitles;
     private source: WebVideoControlsSource | null = null;
+    /** The bound source's own tracks; null: the element lists them. */
+    private engine: WebVideoEngineTracks | null = null;
     private sourceGeneration = 0;
     private playbackStarted = false;
     private playingListener: (() => void) | null = null;
@@ -96,6 +106,10 @@ export class WebVideoSourceTracks {
             showCaptions: config.showCaptions,
             refresh,
             playbackStarted,
+        });
+        this.phoneControls = new WebVideoPhoneControls({
+            showCaptions: config.showCaptions,
+            refresh,
         });
         this.externalSubtitles = new WebVideoExternalSubtitles({
             getVideo: () => this.config.video,
@@ -166,9 +180,14 @@ export class WebVideoSourceTracks {
         // A new source starts unsettled so its own defaults are seeded again.
         this.playbackStarted = false;
         if (source.kind === 'hls') {
+            this.engine = this.hlsControls;
             this.hlsControls.bind(source.hls);
         } else if (source.kind === 'shaka') {
+            this.engine = this.shakaControls;
             this.shakaControls.bind(source.session);
+        } else if (source.kind === 'phone') {
+            this.engine = this.phoneControls;
+            this.phoneControls.bind(source.session);
         } else {
             // Native files, the audio relay and mpegts.js all play in the
             // element itself: its own track lists are the source's tracks.
@@ -182,10 +201,8 @@ export class WebVideoSourceTracks {
             return;
         }
 
-        if (this.source?.kind === 'hls') {
-            this.hlsControls.refreshInputs();
-        } else if (this.source?.kind === 'shaka') {
-            this.shakaControls.refreshInputs();
+        if (this.engine) {
+            this.engine.refreshInputs();
         } else if (this.source) {
             this.nativeTextTracks.refreshInputs();
         }
@@ -232,12 +249,7 @@ export class WebVideoSourceTracks {
     }
 
     getAudioTracks(): PlayerTrack[] {
-        if (this.source?.kind === 'hls') {
-            return this.hlsControls.getAudioTracks();
-        }
-        if (this.source?.kind === 'shaka') {
-            return this.shakaControls.getAudioTracks();
-        }
+        if (this.engine) return this.engine.getAudioTracks();
         if (!this.source) return [];
         const own = this.nativeAudioTracks.getAudioTracks();
         // C416 A: the element lists none — the PC's reading, if any.
@@ -245,10 +257,8 @@ export class WebVideoSourceTracks {
     }
 
     setAudioTrack(id: number): void {
-        if (this.source?.kind === 'hls') {
-            this.hlsControls.setAudioTrack(id);
-        } else if (this.source?.kind === 'shaka') {
-            this.shakaControls.setAudioTrack(id);
+        if (this.engine) {
+            this.engine.setAudioTrack(id);
         } else if (this.source) {
             if (this.nativeAudioTracks.getAudioTracks().length > 0)
                 this.nativeAudioTracks.setAudioTrack(id);
@@ -257,32 +267,16 @@ export class WebVideoSourceTracks {
     }
 
     getQualityLevels(): PlayerTrack[] {
-        if (this.source?.kind === 'hls') {
-            return this.hlsControls.getQualityLevels();
-        }
-        if (this.source?.kind === 'shaka') {
-            return this.shakaControls.getQualityLevels();
-        }
         // Native and raw MPEG-TS sources carry a single video rendition.
-        return [];
+        return this.engine?.getQualityLevels() ?? [];
     }
 
     setQualityLevel(id: number): void {
-        if (this.source?.kind === 'hls') {
-            this.hlsControls.setQualityLevel(id);
-        } else if (this.source?.kind === 'shaka') {
-            this.shakaControls.setQualityLevel(id);
-        }
+        this.engine?.setQualityLevel(id);
     }
 
     isAutoQualityEnabled(): boolean {
-        if (this.source?.kind === 'hls') {
-            return this.hlsControls.isAutoQualityEnabled();
-        }
-        if (this.source?.kind === 'shaka') {
-            return this.shakaControls.isAutoQualityEnabled();
-        }
-        return true;
+        return this.engine?.isAutoQualityEnabled() ?? true;
     }
 
     getSubtitleTracks(): PlayerTrack[] {
@@ -321,7 +315,13 @@ export class WebVideoSourceTracks {
 
     setSubtitleDelay(seconds: number): void {
         this.externalSubtitles.setDelay(seconds);
-        this.passDelayToFilm();
+        this.passSettingsToFilm();
+    }
+
+    /** Idea 18: on the same lines as the delay, the only ones the app has. */
+    setDialogueOnly(on: boolean): void {
+        this.externalSubtitles.setDialogueOnly(on);
+        this.passSettingsToFilm();
     }
 
     /**
@@ -337,27 +337,29 @@ export class WebVideoSourceTracks {
         );
     }
 
-    private passDelayToFilm(): void {
-        this.config.filmSubtitles?.setDelay?.(
-            this.externalSubtitles.getDelay()
-        );
+    /** Idea 19: a loaded file's only — the film's own lines fit the film. */
+    getSubtitleFrameRate(): SubtitleFrameRate | undefined {
+        return this.externalSubtitles.getFrameRate();
+    }
+
+    setSubtitleFrameRate(rate: SubtitleFrameRate): void {
+        this.externalSubtitles.setFrameRate(rate);
+    }
+
+    private passSettingsToFilm(): void {
+        const film = this.config.filmSubtitles;
+        film?.setDelay?.(this.externalSubtitles.getDelay());
+        film?.setDialogueOnly?.(this.externalSubtitles.isDialogueOnly());
     }
 
     private getEngineSubtitleTracks(): PlayerTrack[] {
-        if (this.source?.kind === 'hls') {
-            return this.hlsControls.getSubtitleTracks();
-        }
-        if (this.source?.kind === 'shaka') {
-            return this.shakaControls.getSubtitleTracks();
-        }
+        if (this.engine) return this.engine.getSubtitleTracks();
         return this.source ? this.nativeTextTracks.getSubtitleTracks() : [];
     }
 
     private applyEngineSubtitleTrack(id: number): void {
-        if (this.source?.kind === 'hls') {
-            this.hlsControls.setSubtitleTrack(id);
-        } else if (this.source?.kind === 'shaka') {
-            this.shakaControls.setSubtitleTrack(id);
+        if (this.engine) {
+            this.engine.setSubtitleTrack(id);
         } else if (this.source) {
             this.nativeTextTracks.setSubtitleTrack(id);
         }
@@ -366,12 +368,12 @@ export class WebVideoSourceTracks {
     private clearActiveSource(): void {
         // External files correct one specific stream; drop them with it.
         this.externalSubtitles.clear();
-        // Their delay went back to 0: the film's lines with it.
-        this.passDelayToFilm();
-        if (this.source?.kind === 'hls') {
-            this.hlsControls.clear();
-        } else if (this.source?.kind === 'shaka') {
-            this.shakaControls.clear();
+        // Their delay went back to 0: the film's lines with it. And the
+        // relay, made after the controls, learns here what was remembered.
+        this.passSettingsToFilm();
+        if (this.engine) {
+            this.engine.clear();
+            this.engine = null;
         } else if (this.source) {
             this.nativeTextTracks.clear();
             this.nativeAudioTracks.clear();

@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index 0ec2cc91..3ee605b9 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -253,7 +253,7 @@ const TEMOIN = {
+     sur: T('settings-section-general'),
+     vu: T('settings-open-overview'),
+ };
+-if (process.env.GESTES_SUITE === '4-f1')
++if (process.env.GESTES_SUITE === '4')
+     SUITE_1.splice(0, SUITE_1.length, ...require('./gestes-suite-4.cjs'));
+ const SUITE = [
+     VERS_LE_TEMOIN,

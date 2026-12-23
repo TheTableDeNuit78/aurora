@@ -13,6 +13,7 @@ import {
     OnDestroy,
     OnInit,
     signal,
+    viewChild,
     ViewEncapsulation,
     ChangeDetectionStrategy,
 } from '@angular/core';
@@ -67,6 +68,7 @@ import {
     SETTINGS_STARTUP_BEHAVIOR_OPTIONS,
     SETTINGS_STARTUP_WINDOW_MODE_OPTIONS,
 } from './settings-options';
+import { SettingsPhoneAppSectionComponent } from './settings-phone-app-section.component';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 import { SettingsServerSectionComponent } from './settings-server-section.component';
 import { SettingsSearchFacade } from './settings-search.facade';
@@ -127,6 +129,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsTrialPanelComponent,
         SettingsOverviewCardsComponent,
         SettingsPageHeadComponent,
+        SettingsPhoneAppSectionComponent,
         SettingsPlaybackSectionComponent,
         SettingsSearchResultsComponent,
         SettingsServerSectionComponent,
@@ -214,12 +217,20 @@ export class SettingsComponent
     readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
     readonly supportsPortalConnectivityGuard =
         this.runtime.supportsPortalConnectivityGuard;
+    readonly supportsWaitDuringGames = this.runtime.supportsWaitDuringGames;
 
     /** Settings form object */
     readonly settingsForm = this.form.form;
 
     /** Set once the form is hydrated, so form-dependent rows can render. */
     private readonly formReady = signal(false);
+    private readonly phoneApp = viewChild(SettingsPhoneAppSectionComponent);
+    /** « L'app » draws its rows once the app has answered. */
+    private readonly rowsReady = computed(
+        () =>
+            this.formReady() &&
+            (this.activeSection() !== 'phone-app' || !!this.phoneApp()?.state())
+    );
 
     /** Staged leaf values that differ from the saved settings */
     readonly changeCount = computed(() => this.form.changedPaths().length);
@@ -310,7 +321,7 @@ export class SettingsComponent
 
         this.search.bindReveal({
             activeSection: this.activeSection,
-            ready: this.formReady.asReadonly(),
+            ready: this.rowsReady,
         });
 
         // The navigation marks pages with staged edits.

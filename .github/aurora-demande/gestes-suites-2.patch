@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 7b90710b..770c6d12 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -210,7 +210,7 @@ if wanted gestes-2; then
+     gestes2=$?
+ fi
+ if wanted gestes-3; then
+-    GESTES_SUITE=3 SPEED_BEFORE_EXE=gestes-semer.cjs probe_part gestes-3 measure-gestes.cjs gestes-3-ceilings-f1.json
++    GESTES_SUITE=3 probe_part gestes-3 measure-gestes.cjs gestes-3-ceilings-f1.json
+     gestes3=$?
+ fi
+ if wanted gestes-4; then

@@ -123,6 +123,33 @@
             />
         }
 
+        <!-- Idea 77: the next episodes of the series he watches, by day,
+             right under what he resumes. -->
+        @if (upcoming.cards().length > 0) {
+            <lib-dashboard-rail
+                [label]="'WORKSPACE.DASHBOARD.UPCOMING_EPISODES' | translate"
+                [items]="upcoming.cards()"
+                [totalCount]="upcoming.cards().length"
+                [testId]="'dashboard-upcoming-rail'"
+                [reserveMetaLine]="true"
+            />
+        } @else if (railSkeletons.upcoming()) {
+            <lib-dashboard-rail-skeleton
+                testId="dashboard-upcoming-rail-skeleton"
+                [metaLine]="true"
+            />
+        }
+
+        <!-- Idea 137: on the phone, what is downloaded on its PC. -->
+        @if (pcFilmCards().length > 0) {
+            <lib-dashboard-rail
+                [label]="'DOWNLOADS.ON_PC' | translate"
+                [items]="pcFilmCards()"
+                [totalCount]="pcFilmCards().length"
+                testId="dashboard-pc-films-rail"
+            />
+        }
+
         <!-- Live favorites: no fallback. Recently watched live gets its own rail. -->
         @if (
             dashboardRails().liveFavorites &&

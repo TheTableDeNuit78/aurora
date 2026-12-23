@@ -34,19 +34,14 @@ import {
     XtreamDailyRefreshService,
 } from '@iptvnator/services/xtream-daily-refresh';
 import type { PlaylistMetaUpdate } from '@iptvnator/shared/interfaces';
-import { WaitedSearchesService } from '@iptvnator/portal/shared/data-access';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { filter, firstValueFrom, type Observable } from 'rxjs';
 import { followUse } from './xtream-daily-update-in-use';
 import {
     openXtreamNewTitlesToast,
     XtreamNewTitlesAnnouncer,
 } from './xtream-new-titles-notice';
+import { updateArrivals } from './xtream-update-arrivals';
 import { periodFor } from './xtream-update-period';
-import {
-    checkAfterUpdate,
-    queueWaitedArrivals,
-} from './xtream-waited-arrivals';
 
 /**
  * The new titles' count, text and « Voir » live in `@iptvnator/services`
@@ -310,9 +305,8 @@ export async function runXtreamDailyUpdate(
     const translate = inject(TranslateService);
     const router = inject(Router);
     const language = inject(XtreamNewTitlesLanguage);
-    // Idea 15: the searches he waits for, run again after each update.
-    const waited = inject(WaitedSearchesService);
-    const source = inject(XTREAM_DATA_SOURCE, { optional: true });
+    // The searches he waits for (idea 15), the series he started (idea 76).
+    const arrivals = updateArrivals();
     const quiet = options.whenNothingPlays;
     const memory = options.memory;
     const period = options.period ?? XTREAM_DAILY_UPDATE_MS;
@@ -376,12 +370,7 @@ export async function runXtreamDailyUpdate(
                 playlistId: playlist._id,
                 ...xtreamNewTitleIds(result.outcome),
             });
-            await checkAfterUpdate(
-                waited,
-                source,
-                playlist._id,
-                result.outcome
-            ).catch(() => undefined);
+            await arrivals.check(playlist, result.outcome);
             if (result.updateDate === undefined) memory?.failed(playlist._id);
             else memory?.forget(playlist._id);
             if (result.updateDate !== undefined) {
@@ -425,13 +414,9 @@ export async function runXtreamDailyUpdate(
         }
     }
 
-    // Idea 15: what he waited for, said after this pass's « liste
-    // raccourcie », before the new titles' toast (`queueWaitedArrivals`).
-    queueWaitedArrivals(
-        { snackBar, translate, router, waited },
-        shrunkToasts,
-        quiet
-    );
+    // What he waited for, then the new episodes: said after this pass's
+    // « liste raccourcie », before the new titles' toast.
+    arrivals.queue(shrunkToasts, quiet);
     if (newMovies + newSeries === 0) return;
     // Without a memory (one pass alone), its own: one toast all the same.
     const announcer = memory ?? new XtreamPassMemory();
@@ -466,10 +451,13 @@ export async function runXtreamDailyUpdate(
 /**
  * Resolves once nothing has played for {@link XTREAM_UPDATE_IDLE_SETTLE_MS} —
  * at once when nothing has played since —; a playback that starts meanwhile
- * starts the wait again. Never, once the injector is destroyed.
+ * starts the wait again. Never, once the injector is destroyed. Nor while he
+ * plays a game (idea 148): a film may start before its end.
  */
-export function whenNothingPlays(injector: Injector): Promise<void> {
-    return followPlayback(injector).then((follower) => follower.whenQuiet());
+export async function whenNothingPlays(injector: Injector): Promise<void> {
+    const follower = await followPlayback(injector);
+    do await follower.whenQuiet();
+    while (await window.electron?.whenGameOver?.());
 }
 
 /** Resolves once something plays — at once if something does. */
@@ -486,7 +474,7 @@ function followPlayback(injector: Injector): Promise<PlaybackFollower> {
         // In its own chunk, as everywhere in this app (`main.ts`): the
         // players' library is loaded lazily, never imported statically
         // (@nx/enforce-module-boundaries).
-        follower = import('@iptvnator/ui/playback/playing-streams').then(
+        follower = import('@iptvnator/ui/playback/playing-anywhere').then(
             ({ PlayingAnywhereService }) =>
                 runInInjectionContext(
                     injector,

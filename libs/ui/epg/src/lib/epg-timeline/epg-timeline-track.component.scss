@@ -92,7 +92,7 @@ $group-gap: 2px;
     transition:
         transform 0.18s ease,
         box-shadow 0.18s ease,
-        opacity 0.18s ease;
+        opacity 0.18s cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
 
     &:hover {
         z-index: 5;
@@ -211,7 +211,15 @@ $group-gap: 2px;
 .epg-timeline__block-time {
     @include panel.clock;
     flex: 0 0 auto;
+    // One line, whole: an end that does not fit wraps under it, out of sight
+    // (22 Dec 2026: « 13:00 – 13:4 »); the tooltip has both hours. No width to
+    // count with: DM Sans has no tabular digits, they take 50 to 80px.
+    height: $clock-line;
+    overflow: hidden;
     line-height: $clock-line;
+}
+
+.epg-timeline__block-end {
     white-space: nowrap;
 }
 
@@ -456,7 +464,7 @@ $group-gap: 2px;
     cursor: pointer;
     opacity: 0;
     transition:
-        opacity 120ms,
+        opacity 120ms -16ms,
         color 120ms;
 
     mat-icon {

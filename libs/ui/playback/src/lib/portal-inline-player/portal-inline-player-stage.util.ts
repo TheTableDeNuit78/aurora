@@ -1,3 +1,5 @@
+import { MINI_PARKING_CLASS } from './mini-player-parking';
+
 /** Narrowest useful "Up Next" rail; below this the stage stays centered. */
 export const UP_NEXT_RAIL_MIN_WIDTH = 320;
 /** Keep in sync with `.player-shell__rail`'s `max-width` in the stylesheet. */
@@ -40,15 +42,39 @@ export function upNextRailWidth(size: StageSize | null): number {
 }
 
 /**
- * Reports the element's border-box size through a ResizeObserver and returns
- * the disconnect callback. Measuring the border box (not the content box)
- * keeps the value stable when the rail modifier toggles the stage's own
- * padding, so the rail gate cannot oscillate around its threshold.
+ * Reports the element's border-box size, now and through a ResizeObserver,
+ * and returns the disconnect callback. Measuring the border box (not the
+ * content box) keeps the value stable when the rail modifier toggles the
+ * stage's own padding, so the rail gate cannot oscillate around its threshold.
+ *
+ * Now, because the observer speaks once the image is laid out: what it says
+ * is drawn on the next one, and an episode showed large and alone for one
+ * image before « Up Next » came beside it
+ * (5-EPISODE-COLONNE-SUIVANTS-1RE-IMAGE-F7). For the same reason the mini's
+ * size, away from its page, is not said: the rail waits there, hidden
+ * (`portal-inline-player-mini-desktop.scss`), and is back with the player.
  */
 export function observeStageSize(
     element: HTMLElement,
-    onSize: (size: StageSize) => void
+    onStageSize: (size: StageSize) => void
 ): () => void {
+    let said: StageSize | null = null;
+    const onSize = (size: StageSize) => {
+        // The observer's first word repeats the size said now, and a player
+        // back from the mini has the one it left: nothing to redraw.
+        if (
+            (said?.width === size.width && said.height === size.height) ||
+            element.closest(`.${MINI_PARKING_CLASS}`)
+        ) {
+            return;
+        }
+        said = size;
+        onStageSize(size);
+    };
+    const { width, height } = element.getBoundingClientRect();
+    if (width > 0 && height > 0) {
+        onSize({ width, height });
+    }
     const observer = new ResizeObserver((entries) => {
         const entry = entries[0];
         if (!entry) {

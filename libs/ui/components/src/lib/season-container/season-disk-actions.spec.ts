@@ -16,7 +16,7 @@ import type {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { type Observable, of, Subject } from 'rxjs';
+import { NEVER, type Observable, of, Subject } from 'rxjs';
 import { SERIES_MENU_ACTION } from '../detail-ui/series-hero.state';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
 import { commonFolder, tallySeasonDisk } from './season-disk-actions';
@@ -155,6 +155,9 @@ describe('SeasonDiskActions (C262)', () => {
                     useValue: {
                         instant: (key: string, params?: object) =>
                             params ? `${key} ${JSON.stringify(params)}` : key,
+                        onLangChange: NEVER,
+                        onDefaultLangChange: NEVER,
+                        onTranslationChange: NEVER,
                     },
                 },
             ],

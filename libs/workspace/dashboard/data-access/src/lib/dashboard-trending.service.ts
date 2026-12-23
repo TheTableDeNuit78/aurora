@@ -2,15 +2,19 @@ import { computed, Injectable, inject, signal } from '@angular/core';
 import {
     CatalogTitleMatchService,
     TmdbEnrichmentService,
-    contentLanguageRevision,
     groupTitleMatchesByKey,
     matchQueryTitles,
     pickTitleMatch,
     titleAliases,
 } from '@iptvnator/services';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import type { TmdbTrendingEntry } from '@iptvnator/services';
+import type {
+    CatalogTitleLookup,
+    TmdbTrendingEntry,
+} from '@iptvnator/services';
 import { DashboardDataService } from './dashboard-data.service';
+import { hiddenTitleLookup } from './dashboard-hidden-titles.util';
+import { libraryRevision } from './dashboard-library-revision';
 
 /** One trending card: a TMDB entry found in the library */
 export interface DashboardTrendingItem extends TmdbTrendingEntry {
@@ -52,27 +56,35 @@ export class DashboardTrendingService {
      * The trending entries found in the library, in TMDB's order, at most
      * `TRENDING_SHOWN`. A match in an account being deleted, or gone, no
      * longer counts: the card finds the title in another account, or leaves
-     * the rail for the next one found (3B-SUPPR-COMPTE-RAILS).
+     * the rail for the next one found (3B-SUPPR-COMPTE-RAILS). So does a
+     * title hidden by hand from Films or Series, until it is shown again
+     * (3R-ACCUEIL-TMDB-TITRE-MASQUE-F3).
      */
     readonly items = computed<DashboardTrendingItem[]>(() => {
         const { entries, matches } = this.loaded();
-        const grouped = groupTitleMatchesByKey(
-            matches.filter((match) =>
-                this.data.isPresentSource(match.playlistId)
-            )
+        const present = matches.filter((match) =>
+            this.data.isPresentSource(match.playlistId)
+        );
+        const grouped = groupTitleMatchesByKey(present);
+        const isHidden = hiddenTitleLookup(
+            present,
+            this.data.hiddenTitleKeys()
         );
         const items: DashboardTrendingItem[] = [];
         for (const entry of entries) {
             if (items.length === TRENDING_SHOWN) break;
-            const match = this.matchFor(entry, grouped);
+            const lookup = trendingLookup(entry);
+            const match = isHidden(lookup)
+                ? null
+                : pickTitleMatch(lookup, grouped);
             if (match) items.push({ ...entry, match });
         }
         return items;
     });
     readonly loading = signal(false);
 
-    /** The "French content only" revision the matches were read under. */
-    private loadedRevision: number | null = null;
+    /** The `libraryRevision` the matches were read under. */
+    private loadedRevision: string | null = null;
 
     get isAvailable(): boolean {
         return this.enrichment.isEnabled() && this.titleMatch.isAvailable;
@@ -81,13 +93,14 @@ export class DashboardTrendingService {
     /**
      * Runs once per app session on success, and again each time "Show
      * French content only" changes: the library matches were read under
-     * the other value (the trending list itself is cached for a day).
+     * the other value (the trending list itself is cached for a day); in
+     * the phone app, also each time it kept new lists (3.51).
      * Empty or failed loads (TMDB temporarily unreachable) do NOT latch, so
      * the next dashboard visit retries instead of hiding the rail until an
      * app restart.
      */
     async load(): Promise<void> {
-        const revision = contentLanguageRevision();
+        const revision = libraryRevision();
         if (
             this.loadedRevision === revision ||
             this.loading() ||
@@ -114,27 +127,22 @@ export class DashboardTrendingService {
         } finally {
             this.loading.set(false);
         }
-        // The option changed while this load ran: its matches are stale.
+        // It changed while this load ran: its matches are stale.
         if (
             this.loadedRevision === revision &&
-            contentLanguageRevision() !== revision
+            libraryRevision() !== revision
         ) {
             void this.load();
         }
     }
+}
 
-    private matchFor(
-        entry: TmdbTrendingEntry,
-        grouped: ReadonlyMap<string, CatalogTitleMatch[]>
-    ): CatalogTitleMatch | null {
-        return pickTitleMatch(
-            {
-                type: entry.mediaType === 'movie' ? 'movie' : 'series',
-                // The original title too (« L'Odyssée » → « The Odyssey »).
-                titles: titleAliases(entry),
-                year: entry.year,
-            },
-            grouped
-        );
-    }
+/** A trending entry as the library is searched for it. */
+function trendingLookup(entry: TmdbTrendingEntry): CatalogTitleLookup {
+    return {
+        type: entry.mediaType === 'movie' ? 'movie' : 'series',
+        // The original title too (« L'Odyssée » → « The Odyssey »).
+        titles: titleAliases(entry),
+        year: entry.year,
+    };
 }

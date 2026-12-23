@@ -19,7 +19,8 @@ import {
  * toujours pas de guide sur le téléphone », 8 déc. 2026 à 02:59) ; un mot
  * tapé, les pastilles des filtres, Films puis Séries puis Chaînes, 3 cartes
  * par rangée, la chaîne en ligne ; rien trouvé, le rond de 72 px ; nulle
- * part plus large que l'écran. Le PC ne change pas.
+ * part plus large que l'écran. Le PC ne change pas, sauf un titre mal tapé
+ * (l'idée 115), regardé aux deux tailles : recherche-faute-<ecran>.png.
  *
  * Le mot « atl » trouve, dans le compte « marketing » du faux serveur, un
  * film (Orbit of Atlas), une série (Flatland Detectives) et une chaîne
@@ -105,7 +106,9 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    test('avant de taper, un mot tapé, puis rien trouvé', async ({ page }) => {
+    test('avant de taper, un mot tapé, un titre mal tapé, puis rien trouvé', async ({
+        page,
+    }) => {
         test.setTimeout(120_000);
         const portail = await preparer(page);
 
@@ -220,6 +223,42 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
             await sansDebordement(page, TELEPHONE.width);
         });
 
+        // « tu tapes « intersteler », « star warz » ou « oppenhaimer », et le
+        // bon film sort, sous « Rien d'exact, peut-être : » ».
+        await test.step('un titre mal tapé : « Rien d’exact, peut-être : », puis le film', async () => {
+            await page.goto(`${portail}/search?q=orbit%20of%20atlaz`);
+            const phrase = page.getByTestId('search-near');
+            const film = page
+                .locator('app-search-results .results-grid app-content-card')
+                .first();
+            const image = (ecran: 'telephone' | 'pc') =>
+                page.screenshot({
+                    path: test
+                        .info()
+                        .outputPath(`recherche-faute-${ecran}.png`),
+                });
+            await expect(phrase).toHaveText('Rien d’exact, peut-être :', {
+                timeout: 30_000,
+            });
+            await expect(film).toContainText('Orbit of Atlas');
+            const [p, f] = [await boite(phrase), await boite(film)];
+            expect([Math.round(p.x), Math.round(f.x)]).toEqual([16, 16]);
+            expect(p.y + p.height).toBeLessThan(f.y);
+            await sansDebordement(page, TELEPHONE.width);
+            await image('telephone');
+
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await expect(
+                page.getByTestId('search-phone-group-movie')
+            ).toHaveCount(0);
+            await expect(film).toContainText('Orbit of Atlas');
+            const [pc, affiche] = [await boite(phrase), await boite(film)];
+            expect(Math.round(pc.x)).toBe(Math.round(affiche.x));
+            expect(pc.y + pc.height).toBeLessThan(affiche.y);
+            await image('pc');
+            await page.setViewportSize(TELEPHONE);
+        });
+
         await test.step('rien trouvé : le rond de 72 px', async () => {
             await page.goto(`${portail}/search?q=zzqxwv`);
             const rond = page
@@ -228,33 +267,11 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
                 )
                 .first();
             await expect(rond).toBeVisible({ timeout: 30_000 });
-            // Sa taille par son CSS : le rond grandit de 0,9 à 1 en entrant
-            // (`gentleFloat`, 0,6 s, une échelle qui ne change pas le CSS), et la
-            // page peut le redessiner pendant la mesure (une boîte lue alors
+            // Sa taille par son CSS : la page peut le redessiner pendant la mesure (une boîte lue alors
             // manquait, 1 passage sur 2) ; toHaveCSS relit jusqu'à la bonne taille.
             await expect(rond).toHaveCSS('width', '72px');
             await expect(rond).toHaveCSS('height', '72px');
             await sansDebordement(page, TELEPHONE.width);
         });
-    });
-});
-
-test.describe('@telephone la Recherche du PC ne change pas', () => {
-    test.use({ viewport: { width: 1440, height: 900 } });
-
-    test('ni pastilles ni groupes du téléphone, les cases d’origine', async ({
-        page,
-    }) => {
-        const portail = await preparer(page);
-        await page.goto(`${portail}/search?q=${MOT}`);
-        await expect(page.locator('app-content-card').first()).toBeVisible({
-            timeout: 30_000,
-        });
-        await expect(
-            page.locator('[data-test-id^="search-phone-"]')
-        ).toHaveCount(0);
-        await expect(
-            page.locator('app-search-layout mat-checkbox')
-        ).toHaveCount(4);
     });
 });

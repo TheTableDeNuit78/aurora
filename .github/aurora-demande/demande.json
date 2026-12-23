@@ -1,0 +1,100 @@
+{
+ "source": "011593f8b04558dc0822eccd84e5d406d526fb8b",
+ "lots": [
+  "commit",
+  "gestes-suites.cjs"
+ ],
+ "base": "1f0c3396eb242fe9246cb87ed4099875f1d63821",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ],
+  "fausses": [
+   {
+    "id": "gestes-suites-1",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1",
+    "dit": "une suite jouée à la place d’une autre"
+   },
+   {
+    "id": "gestes-suites-2",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1",
+    "dit": "la suite 3 sans ses faux téléchargements"
+   },
+   {
+    "id": "gestes-suites-3",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1",
+    "dit": "un plafond dépassé qui ne se dit pas"
+   },
+   {
+    "id": "gestes-suites-4",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1",
+    "dit": "sans plafonds, mesure quand même"
+   },
+   {
+    "id": "gestes-suites-5",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1",
+    "dit": "jamais sans animations"
+   },
+   {
+    "id": "gestes-suites-6",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1",
+    "dit": "les pages jugées par la sonde des gestes"
+   },
+   {
+    "id": "gestes-suites-7",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "every suite of the gestures",
+    "dit": "la 4e suite rejoue la 1re"
+   },
+   {
+    "id": "gestes-suites-8",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "every suite of the gestures",
+    "dit": "la copie du profil cherchée quatre dossiers plus haut"
+   },
+   {
+    "id": "gestes-suites-9",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "refuses a content already there",
+    "dit": "un écran déjà là se lit 2 ms"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/gestes-semer.cjs",
+   "tools/aurora-speed/gestes-suite-2.cjs",
+   "tools/aurora-speed/gestes-suite-3.cjs",
+   "tools/aurora-speed/gestes-suite-4.cjs",
+   "tools/aurora-speed/measure-gestes.cjs",
+   "tools/aurora-speed/measure-pages.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ]
+ }
+}

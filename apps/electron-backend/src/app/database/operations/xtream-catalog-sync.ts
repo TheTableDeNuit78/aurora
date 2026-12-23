@@ -29,6 +29,10 @@ import { forgetXtreamDetailAnswersFor } from './xtream-detail-answers.operations
 import { hasCatalogTitles } from './titles-of-his';
 import { keepHistoryRecovery } from './xtream-history-recovery';
 import {
+    followReplacedTitles,
+    planReplacedTitles,
+} from './xtream-replaced-titles';
+import {
     normalizeXtreamContentValues,
     writeXtreamContentValues,
     type XtreamContentValue,
@@ -309,6 +313,9 @@ export async function syncXtreamCatalog(
     );
     // As before a delete: what the kept rows prove of each favorite.
     reconcileFavoriteIdentity(db, favoritesOfType);
+    // Idea 126: his titles the provider now has under another number, while
+    // the kept rows still name them.
+    const replaced = planReplacedTitles(db, playlistId, type, kept, values);
 
     // 1. Categories: the new ones (their hidden choice kept), then names.
     if (newCategories.length > 0) {
@@ -431,6 +438,7 @@ export async function syncXtreamCatalog(
             .run();
     }
     result.categoriesRemoved = goneCategories.length;
+    followReplacedTitles(db, playlistId, type, replaced);
 
     // 6. The kept sheets of a renamed or gone title; the favorites relinked.
     // As after an import (C145 d1), never a reason to fail the update.

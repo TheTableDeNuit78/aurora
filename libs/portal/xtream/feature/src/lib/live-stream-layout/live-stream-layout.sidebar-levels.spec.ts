@@ -107,6 +107,8 @@ class StubGridListComponent {
     > | null>(null);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
+    /** What a channel really sent when it was watched here (idea 50). */
+    readonly seenQuality = input<((id: number) => string | null) | null>(null);
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
 }
@@ -196,6 +198,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                     useValue: {
                         holds: () => true,
                         confirmStart: async () => true,
+                        askChannelAhead: () => false,
                     },
                 },
                 {
@@ -918,6 +921,15 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
 
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })
+        );
+        expect(service.stateOf('portal')()).toBe('collapsed');
+        // Kept down, the keys toggle once (3R-TOUCHE-TENUE-DIRECT-F7).
+        document.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: 'b',
+                ctrlKey: true,
+                repeat: true,
+            })
         );
         expect(service.stateOf('portal')()).toBe('collapsed');
 

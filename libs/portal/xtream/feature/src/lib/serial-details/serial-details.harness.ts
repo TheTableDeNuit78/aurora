@@ -113,7 +113,8 @@ export function createSerialDetailsStubs() {
         constructEpisodeStreamUrl: jest.fn(),
         addRecentItem: jest.fn(),
         savePlaybackPosition: jest.fn(),
-        clearPlaybackPosition: jest.fn(),
+        savePlaybackPositionOrThrow: jest.fn(),
+        clearPlaybackPositionOrThrow: jest.fn(),
         savePlaybackPositionsBatch: jest.fn(),
         clearPlaybackPositionsBatch: jest.fn(),
         loadAllPositions: jest.fn(),
@@ -154,8 +155,10 @@ export function resetSerialDetailsStubs(stubs: SerialDetailsStubs): void {
     stubs.addRecentItem.mockClear();
     stubs.savePlaybackPosition.mockReset();
     stubs.savePlaybackPosition.mockResolvedValue(undefined);
-    stubs.clearPlaybackPosition.mockReset();
-    stubs.clearPlaybackPosition.mockResolvedValue(undefined);
+    stubs.savePlaybackPositionOrThrow.mockReset();
+    stubs.savePlaybackPositionOrThrow.mockResolvedValue(undefined);
+    stubs.clearPlaybackPositionOrThrow.mockReset();
+    stubs.clearPlaybackPositionOrThrow.mockResolvedValue(undefined);
     stubs.savePlaybackPositionsBatch.mockReset();
     stubs.savePlaybackPositionsBatch.mockResolvedValue(undefined);
     stubs.clearPlaybackPositionsBatch.mockReset();
@@ -235,7 +238,10 @@ export async function configureSerialDetailsTestBed(
             },
             {
                 provide: DownloadsService,
-                useValue: { isAvailable: signal(false) },
+                useValue: {
+                    getDownloadByContent: () => undefined,
+                    isAvailable: signal(false),
+                },
             },
             {
                 provide: PORTAL_EXTERNAL_PLAYBACK,
@@ -249,7 +255,10 @@ export async function configureSerialDetailsTestBed(
                     getSeriesPlaybackPositions:
                         stubs.getSeriesPlaybackPositions,
                     savePlaybackPosition: stubs.savePlaybackPosition,
-                    clearPlaybackPosition: stubs.clearPlaybackPosition,
+                    savePlaybackPositionOrThrow:
+                        stubs.savePlaybackPositionOrThrow,
+                    clearPlaybackPositionOrThrow:
+                        stubs.clearPlaybackPositionOrThrow,
                     savePlaybackPositionsBatch:
                         stubs.savePlaybackPositionsBatch,
                     clearPlaybackPositionsBatch:

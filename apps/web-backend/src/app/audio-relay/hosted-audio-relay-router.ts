@@ -14,6 +14,8 @@ import type { AudioRelayLink } from './parent-audio-relay-link';
 export const HOSTED_AUDIO_RELAY_STREAMS = 8;
 /** The PC relay's tokens: 18 random bytes in base64url. */
 const TOKEN = /^[A-Za-z0-9_-]{8,64}$/;
+/** Idea 17: one subtitle picture of the film (`AudioRelaySubtitlePicture`). */
+const PICTURE = /^\d{1,9}\.png$/;
 /** What the phone's <video> needs of the relay's answer. */
 const PASSED_HEADERS = ['content-type', 'cache-control', 'accept-ranges'];
 
@@ -186,11 +188,25 @@ export function createHostedAudioRelayRouter(
             ...(result.subtitleTracks
                 ? { subtitleTracks: result.subtitleTracks }
                 : {}),
+            ...(result.pictureSubtitlesOnly
+                ? { pictureSubtitlesOnly: result.pictureSubtitlesOnly }
+                : {}),
         } satisfies AudioRelayOpenResult);
     });
 
     router.get(`${HOSTED_AUDIO_RELAY_STREAM_PATH}/:token`, (req, res) =>
         stream(req, res)
+    );
+
+    // An <img> sends no token header either: open to the same phone only.
+    router.get(
+        `${HOSTED_AUDIO_RELAY_STREAM_PATH}/:token/subtitle/:picture`,
+        (req, res) => {
+            const picture = req.params['picture'];
+            if (typeof picture === 'string' && PICTURE.test(picture))
+                stream(req, res, picture);
+            else res.sendStatus(404);
+        }
     );
 
     router.delete(`${HOSTED_AUDIO_RELAY_PATH}/:token`, guard, (req, res) => {
@@ -220,7 +236,8 @@ export function createHostedAudioRelayRouter(
         }
     );
 
-    function stream(req: Request, res: Response): void {
+    /** The film, or one of its subtitle pictures. */
+    function stream(req: Request, res: Response, picture?: string): void {
         const token = known(req);
         const entry = token ? streams.get(token) : undefined;
         if (
@@ -232,6 +249,7 @@ export function createHostedAudioRelayRouter(
             return;
         }
         const target = new URL(entry.relayUrl.href);
+        if (picture) target.pathname += `/subtitle/${picture}`;
         const start = Number(req.query['start']);
         if (
             typeof req.query['start'] === 'string' &&

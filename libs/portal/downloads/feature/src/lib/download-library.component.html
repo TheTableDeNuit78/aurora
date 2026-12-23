@@ -117,7 +117,7 @@
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    (error)="markArtworkFailed(entity, $event)"
+                    (error)="markArtworkFailed(artwork, $event)"
                 />
             } @else {
                 <span
@@ -250,6 +250,22 @@
                 <mat-icon aria-hidden="true" svgIcon="video_library" />
                 <span>{{ 'DOWNLOADS.OPEN_EPISODES' | translate }}</span>
             </button>
+            @if (canRelocate()) {
+                <button
+                    mat-menu-item
+                    type="button"
+                    data-test-id="download-library-relocate"
+                    [attr.aria-label]="
+                        ('DOWNLOADS.RELOCATE.ACTION' | translate) +
+                        ': ' +
+                        entity.title
+                    "
+                    (click)="relocateMany.emit(entity.members)"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="drive_file_move" />
+                    <span>{{ 'DOWNLOADS.RELOCATE.ACTION' | translate }}</span>
+                </button>
+            }
         </mat-menu>
     </article>
 </ng-template>
@@ -280,7 +296,7 @@
                         alt=""
                         loading="lazy"
                         decoding="async"
-                        (error)="markArtworkFailed(entity, $event)"
+                        (error)="markArtworkFailed(artwork, $event)"
                     />
                 } @else {
                     <span
@@ -358,6 +374,28 @@
                     <mat-icon aria-hidden="true" svgIcon="folder_open" />
                     <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
                 </button>
+                @if (canRelocate()) {
+                    <button
+                        mat-menu-item
+                        type="button"
+                        data-test-id="download-library-relocate"
+                        [disabled]="isPending(entity.item)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.RELOCATE.ACTION' | translate) +
+                            ': ' +
+                            entity.item.title
+                        "
+                        (click)="relocateMany.emit([entity.item])"
+                    >
+                        <mat-icon
+                            aria-hidden="true"
+                            svgIcon="drive_file_move"
+                        />
+                        <span>{{
+                            'DOWNLOADS.RELOCATE.ACTION' | translate
+                        }}</span>
+                    </button>
+                }
                 <button
                     mat-menu-item
                     type="button"

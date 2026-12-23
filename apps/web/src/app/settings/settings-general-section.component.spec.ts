@@ -6,6 +6,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Language } from '@iptvnator/shared/interfaces';
+import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import {
     offeredAppLanguages,
     SettingsGeneralSectionComponent,
@@ -33,6 +34,7 @@ describe('SettingsGeneralSectionComponent language select', () => {
             startupBehavior: new FormControl('first-view'),
             startupWindowMode: new FormControl('normal'),
             portalConnectivityGuard: new FormControl(true),
+            waitDuringGames: new FormControl(true),
             stripCountryPrefix: new FormControl(false),
             showFrenchContentOnly: new FormControl(true),
             showLiveSectionTitles: new FormControl(false),
@@ -154,6 +156,37 @@ describe('SettingsGeneralSectionComponent language select', () => {
         expect(form.value.showStalkerPortals).toBe(true);
     });
 
+    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
+    it('shows the games switch on where Windows can tell, under its search anchor, and turns it off in the form', async () => {
+        const { fixture, form } = await render(Language.FRENCH);
+        const card = () =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-test-id="games-setting"]'
+            );
+        expect(card()).toBeNull();
+
+        fixture.componentRef.setInput('supportsWaitDuringGames', true);
+        fixture.detectChanges();
+        const toggle = await TestbedHarnessEnvironment.loader(
+            fixture
+        ).getHarness(
+            MatSlideToggleHarness.with({
+                selector: '[data-test-id="wait-during-games-toggle"]',
+            })
+        );
+        expect(card()?.querySelector('h3')?.textContent?.trim()).toBe(
+            'SETTINGS.CARD_GAMES'
+        );
+        expect(
+            card()?.querySelector(
+                '[data-setting-id="wait-during-games"] [data-test-id="wait-during-games-toggle"]'
+            )
+        ).not.toBeNull();
+        expect(await toggle.isChecked()).toBe(true);
+        await toggle.toggle();
+        expect(form.value.waitDuringGames).toBe(false);
+    });
+
     // C73 B 3/3: the list of the titles hidden one by one closes the section,
     // where the toast's « Réglages ▸ Général » sends.
     it('ends with the « Titres masqués » group, its list under its search anchor', async () => {
@@ -172,6 +205,59 @@ describe('SettingsGeneralSectionComponent language select', () => {
                 ?.querySelector('app-settings-hidden-titles')
                 ?.getAttribute('aria-labelledby')
         ).toBe('hidden-titles-label');
+    });
+
+    // IDEE-199: the journal of errors is a file of the app on the PC.
+    it('offers « Copier le rapport » last, in the app on the PC only', async () => {
+        const { fixture } = await render(Language.FRENCH);
+        const host = fixture.nativeElement as HTMLElement;
+        const row = () =>
+            host.querySelector('[data-setting-id="error-report"]');
+        // The input's default: a browser.
+        expect(row()).toBeNull();
+
+        fixture.componentRef.setInput('supportsErrorReport', true);
+        fixture.detectChanges();
+
+        const groups = host.querySelectorAll(':scope > section > section');
+        expect(groups[groups.length - 1].contains(row())).toBe(true);
+        expect(row()?.querySelector('h4')?.id).toBe('error-report-label');
+        expect(
+            row()?.querySelector(
+                'app-settings-error-report[aria-labelledby="error-report-label"] [data-test-id="error-report-copy"]'
+            )
+        ).not.toBeNull();
+    });
+
+    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no right click.
+    it('says how to hide a title: the right click on the PC, the finger on a phone', async () => {
+        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+        const said = async (phone: boolean) => {
+            Object.defineProperty(globalThis, 'matchMedia', {
+                configurable: true,
+                value: (query: string) => ({
+                    matches: phone && query === TOUCH_PHONE_MEDIA,
+                    addEventListener: jest.fn(),
+                    removeEventListener: jest.fn(),
+                }),
+            });
+            TestBed.resetTestingModule();
+            const { fixture } = await render(Language.FRENCH);
+            return (fixture.nativeElement as HTMLElement)
+                .querySelector('[data-setting-id="hidden-titles"] p')
+                ?.textContent?.trim();
+        };
+        try {
+            expect(await said(true)).toBe(
+                'SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE'
+            );
+            expect(await said(false)).toBe(
+                'SETTINGS.HIDDEN_TITLES_DESCRIPTION'
+            );
+        } finally {
+            if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
+            else delete (globalThis as Partial<typeof globalThis>).matchMedia;
+        }
     });
 
     // 3R-NOUVEAUTES-REGLAGE (Hugo, 7 Dec 2026 at 02:20): the « Nouveautés »
