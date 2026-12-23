@@ -1,5 +1,4 @@
 import {
-    bracketedYear,
     classifyTitleLanguage,
     normalizeTitleKeys,
     titleLanguageLabel,
@@ -7,6 +6,7 @@ import {
     type AccountTakeoverCandidate,
     type AccountTakeoverType,
 } from '@iptvnator/shared/interfaces';
+import { bracketedYear } from './title-sources.operations';
 import { namesItsYear, wholeTitleKey } from './xtream-title-names';
 
 /** One row of the new catalog; a title listed in two categories comes twice. */

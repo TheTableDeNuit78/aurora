@@ -1,176 +1,50 @@
 {
- "source": "758613317a0c86d31bceeecd3fccad7baaa55852",
+ "source": "f2dca71b16e52c187a444b149151adf5fc6a3588",
  "lots": [
-  "f2",
-  "434-bis.json",
-  "434-e2e.json"
+  "commit",
+  "phone-card-names.spec.ts",
+  "cartes-e2e.json"
  ],
  "base": "d3f172de90de940f0dccf9dcd5136ea1e9d6accf",
- "copie": "f2",
+ "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
    "captures": "apres",
    "images": [
-    "tel-sources-menu-apres.png",
-    "tel-sources-apres.png"
+    "tel-cartes-titres-apres.png"
    ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1
   }
  ],
  "fausses": [
   {
-   "id": "sources-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "id": "categories-ecran-cartes-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
    "captures": "avant",
    "images": [
-    "tel-sources-menu-avant.png"
+    "tel-cartes-titres-avant.png"
    ],
-   "nom": "l'écran d'avant : pas d'« Autres sources » dans l'app (l'image d'avant)",
+   "nom": "les cartes du téléphone gardent le nom du fournisseur (l’image d’avant)",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 712,
-    "a": 717
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 629,
+    "a": 630
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+   "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "navigateur-lit-les-listes",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un navigateur lit les listes gardées"
-   },
-   {
-    "id": "copie-epinglee-oubliee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la copie épinglée du compte ouvert oubliée"
-   },
-   {
-    "id": "autre-annee-au-telephone",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le film d'une autre année proposé au téléphone"
-   },
-   {
-    "id": "copies-du-compte-perdues",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "les autres qualités du compte ouvert perdues"
-   },
-   {
-    "id": "une-copie-par-categorie",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "un film de deux catégories donne deux copies"
-   },
-   {
-    "id": "categories-pas-dites",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le nom des catégories perdu"
-   },
-   {
-    "id": "francais-seul-pas-lu",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "« Français seul » pas lu"
-   },
-   {
-    "id": "categories-cachees-pas-lues",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une copie rangée dans une catégorie cachée proposée"
-   },
-   {
-    "id": "film-cache-sans-copie",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le film ouvert, dans une catégorie cachée, ne trouve plus ses copies"
-   },
-   {
-    "id": "affiche-du-film-perdue",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une copie d'un autre compte sans affiche"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/account-takeover-match.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources.operations.ts",
-   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "apps/web-e2e/src/telephone-import.fixture.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-sources.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts",
-   "libs/services/src/lib/phone-source-pins.ts",
-   "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts",
-   "libs/services/src/lib/pwa-xtream-backup-storage.ts",
-   "libs/services/src/lib/stream-probe.service.on-demand.spec.ts",
-   "libs/services/src/lib/stream-probe.service.ts",
-   "libs/services/src/lib/vod-source-pin.service.spec.ts",
-   "libs/services/src/lib/vod-source-pin.service.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/film-source-match.util.ts",
-   "libs/ui/components/src/lib/vod-sources/_source-tag.scss",
-   "libs/ui/components/src/lib/vod-sources/vod-source-ahead.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.html",
-   "libs/ui/components/src/lib/vod-sources/vod-source-copy-row.component.scss",
-   "libs/ui/components/src/lib/vod-sources/vod-source-row.component.scss",
-   "libs/ui/components/src/lib/vod-sources/vod-source-row.component.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-look.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.html",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.scss",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.ts"
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts"
   ]
  }
 }

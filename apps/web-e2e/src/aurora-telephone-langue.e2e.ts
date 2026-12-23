@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
-import { filmsGardes, importFini } from './telephone-import.fixture';
+import { importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -218,6 +218,35 @@ async function pastilles(page: Page): Promise<string[]> {
         );
 }
 
+/** Les films du fournisseur sont gardés dans ce téléphone (3.39). */
+async function filmsGardes(page: Page): Promise<boolean> {
+    return page.evaluate(async () => {
+        // Jamais ouverte avant l'app : elle la créerait vide à sa place.
+        const bases = await indexedDB.databases();
+        if (!bases.some((base) => base.name === 'aurora-catalog')) return false;
+        return new Promise<boolean>((resolve) => {
+            const ouverture = indexedDB.open('aurora-catalog');
+            ouverture.onerror = () => resolve(false);
+            ouverture.onsuccess = () => {
+                const base = ouverture.result;
+                const cles = base
+                    .transaction('catalogs', 'readonly')
+                    .objectStore('catalogs')
+                    .getAllKeys();
+                cles.onerror = () => resolve(false);
+                cles.onsuccess = () => {
+                    base.close();
+                    resolve(
+                        cles.result.some((cle) =>
+                            /^provider:.+:movie$/.test(String(cle))
+                        )
+                    );
+                };
+            };
+        });
+    });
+}
+
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page, request }) => {
@@ -304,7 +333,9 @@ test.describe('@telephone « Français seul » au téléphone', () => {
             Object.assign(window, { AuroraPhone: { tell: () => undefined } });
         });
         await page.reload();
-        await expect.poll(() => filmsGardes(page), { timeout: 20_000 }).toBe(1);
+        await expect
+            .poll(() => filmsGardes(page), { timeout: 20_000 })
+            .toBe(true);
         const demandes: string[] = [];
         page.on('request', (demande) => {
             const action = /action=(get_vod_\w+)/.exec(demande.url())?.[1];

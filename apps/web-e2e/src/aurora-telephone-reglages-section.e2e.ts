@@ -621,6 +621,10 @@ test.describe('au téléphone tenu debout', () => {
             .first();
         const francais = premiere.filter({ hasText: /^\s*VF / });
         await francais.waitFor({ timeout: 20_000 }).catch(() => undefined);
+        // Sous la vitrine : sans défiler, l'image n'aurait aucune carte.
+        await premiere.evaluate((titre) =>
+            titre.scrollIntoView({ block: 'center' })
+        );
         await image(page, 'tel-cartes-titres');
         await expect(francais).toBeVisible();
         expect(tmdb.cherches.size).toBeLessThan(sansElle / 2);
