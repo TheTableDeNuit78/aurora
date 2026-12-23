@@ -39,20 +39,14 @@ const TEST_TRANSLATIONS = {
         REVEAL: 'Show in Folder',
         OPEN_FOLDER: 'Open folder',
         REDOWNLOAD_FILE: 'Download this file again',
-        FIND_FILE: {
-            ACTION: 'Find the file…',
-            ARIA: 'Find the file of {{title}}',
-        },
         REMOVE_FROM_LIST: 'Remove from list',
         DELETE_FROM_LIST: 'Delete from list',
         COPY_URL: 'Copy download URL',
         REMOVE_FROM_MANAGER: 'Remove from manager',
         ARCHIVE_RESTART_NOTE: 'An archive restarts from its beginning',
-        SPACE: { WAITS: 'Needs {{size}} free' },
         FAILURE: {
             DISK_FULL: 'Your disk is full',
             DISK_WRITE: 'Your disk refused the file',
-            TOO_LARGE: 'Your disk takes no file that large',
             CONNECTION_LOST: 'The connection was cut',
             APP_CLOSED: 'The app was closed',
             REFUSED: 'Your provider refuses it',
@@ -356,28 +350,6 @@ describe('DownloadQueueComponent', () => {
         expect(words(actionButton(host, 'redownload'))).toBe(
             'refresh Download again'
         );
-        // Idea 145: where the PC can look for it, that comes first.
-        const lost: DownloadItem[] = [];
-        fixture.componentInstance.findRequested.subscribe((item) =>
-            lost.push(item)
-        );
-        fixture.componentRef.setInput('canFindFile', true);
-        render([], [viewModel]);
-        expect(visibleActions(host)).toEqual([
-            'find-file',
-            'redownload',
-            'remove',
-        ]);
-        const find = actionButton(host, 'find-file');
-        expect(words(find)).toBe('search Find the file…');
-        expect(find.getAttribute('aria-label')).toBe(
-            'Find the file of Download 8'
-        );
-        find.click();
-        expect(lost).toEqual([viewModel.item]);
-        render([], [viewModel], new Set([8]));
-        expect(find.disabled).toBe(true);
-        render([], [viewModel]);
         expect(words(actionButton(host, 'remove'))).toBe('Remove from list');
         expect(host.querySelector('[data-test-action="play"]')).toBeNull();
         expect(host.querySelector('[data-test-action="reveal"]')).toBeNull();
@@ -826,10 +798,6 @@ describe('DownloadQueueComponent', () => {
             'Your provider did not find it',
         ],
         [
-            'DOWNLOAD_TOO_LARGE_FOR_DISK: This disk takes no file over 4 GB, choose another folder',
-            'Your disk takes no file that large',
-        ],
-        [
             'Request failed with status code 410',
             'Your provider did not find it',
         ],
@@ -877,24 +845,6 @@ describe('DownloadQueueComponent', () => {
             text: 'Your provider refuses it',
             waiting: false,
         });
-    });
-
-    it('says how much room a paused film waits for, not that it failed (idea 132)', () => {
-        const errorMessage = `DOWNLOAD_WAITS_FOR_SPACE (${1.5 * 1024 ** 3}): Free some space`;
-        const waits = (status: DownloadItem['status']) => {
-            renderOne(
-                createRow(24, status, {
-                    item: createItem(24, status, { errorMessage }),
-                })
-            );
-            return row(24)
-                .querySelector('[data-test-id="download-waits-for-space"]')
-                ?.textContent?.trim();
-        };
-
-        expect(waits('paused')).toMatch(/^Needs 1\.5\u00a0\S+ free$/);
-        expect(row(24).querySelector('.download-queue__error')).toBeNull();
-        expect(waits('failed')).toBeUndefined();
     });
 
     it('tells under an archive that it restarts, and never opens it', () => {

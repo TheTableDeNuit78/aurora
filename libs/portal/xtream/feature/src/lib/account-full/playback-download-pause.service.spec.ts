@@ -2,11 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    DownloadItem,
-    DownloadPlaceService,
-    DownloadsService,
-} from '@iptvnator/services';
+import { DownloadItem, DownloadsService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import {
     PLAYBACK_PAUSE_ARM_TIMEOUT_MS,
@@ -108,33 +104,6 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
         jest.advanceTimersByTime(1);
         expect(t.resumeDownload).toHaveBeenCalledWith(1);
         expect(t.open).toHaveBeenCalledTimes(1);
-    });
-
-    // Idea 132: a download waiting for room on the disk starts again on its
-    // own, and only this service knows that a film plays.
-    it('tells that the place is taken from the click until the player is gone, whatever it plays', () => {
-        const t = setup([]);
-        const { taken } = TestBed.inject(DownloadPlaceService);
-        expect(taken()).toBe(false);
-
-        t.service.beforeStart(ACCOUNT, ONE_PLACE);
-        expect(taken()).toBe(true);
-        const stop = t.streams.begin(CHANNEL);
-        TestBed.tick();
-        stop();
-        TestBed.tick();
-        jest.advanceTimersByTime(PLAYBACK_PAUSE_RELEASE_DELAY_MS - 1);
-        expect(taken()).toBe(true);
-        jest.advanceTimersByTime(1);
-        expect(taken()).toBe(false);
-
-        // No plan read, no hold: the player alone says it.
-        const stopOther = t.streams.begin(ELSEWHERE);
-        TestBed.tick();
-        expect(taken()).toBe(true);
-        stopOther();
-        TestBed.tick();
-        expect(taken()).toBe(false);
     });
 
     it('leaves the downloads alone when the plan has room, or when it could not be read', () => {
@@ -249,5 +218,103 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
         TestBed.tick();
         jest.advanceTimersByTime(PLAYBACK_PAUSE_RELEASE_DELAY_MS * 3);
         expect(t.resumeDownload).not.toHaveBeenCalled();
+    });
+
+    // IDEE-160 (« Une longue pause rend ta place »): a film asleep closed its
+    // connection; each download that goes on asks for the place itself.
+    describe('a film asleep in a long pause', () => {
+        const FILM = 'http://x.example/movie/u/p/9.mkv';
+        const ids = (mock: jest.Mock) => mock.mock.calls.map(([id]) => id);
+
+        /** A film that plays, these downloads paused for it. */
+        function watching(...list: DownloadItem[]) {
+            const t = setup(list);
+            t.service.beforeStart(ACCOUNT, ONE_PLACE);
+            const stop = t.streams.begin(FILM);
+            TestBed.tick();
+            const settles = () => {
+                TestBed.tick();
+                jest.advanceTimersByTime(PLAYBACK_PAUSE_RELEASE_DELAY_MS);
+                TestBed.tick();
+            };
+            return {
+                ...t,
+                settles,
+                adds: (added: DownloadItem) => {
+                    t.downloads.update((all) => [...all, added]);
+                    TestBed.tick();
+                },
+                sleeps: () => {
+                    t.streams.placeRested(FILM, Date.now());
+                    settles();
+                },
+                wakes: () => {
+                    t.streams.placeBack(FILM);
+                    TestBed.tick();
+                },
+                closes: () => {
+                    stop();
+                    settles();
+                },
+            };
+        }
+
+        it('lets what it paused go on, and pauses it again once he plays the film', () => {
+            const t = watching(item(1, 'downloading'));
+            // What the player waits for before it gives the place back.
+            expect(t.streams.awaited()).toEqual([FILM]);
+            // Resumed by hand, it waits for nothing any more.
+            t.setStatus(1, 'downloading');
+            TestBed.tick();
+            expect(t.streams.awaited()).toEqual([]);
+            t.setStatus(1, 'paused');
+            TestBed.tick();
+            expect(t.streams.awaited()).toEqual([FILM]);
+            t.streams.placeRested(FILM, Date.now());
+            TestBed.tick();
+            jest.advanceTimersByTime(PLAYBACK_PAUSE_RELEASE_DELAY_MS - 1);
+            expect(t.resumeDownload).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(1);
+            TestBed.tick();
+            expect(ids(t.resumeDownload)).toEqual([1]);
+            expect(t.streams.awaited()).toEqual([]);
+
+            // One he adds meanwhile goes on too.
+            t.adds(item(5, 'downloading'));
+            t.settles();
+            expect(ids(t.pauseDownload)).toEqual([1]);
+            expect(ids(t.resumeDownload)).toEqual([1]);
+
+            t.wakes();
+            expect(ids(t.pauseDownload)).toEqual([1, 1, 5]);
+            expect(t.streams.awaited()).toEqual([FILM]);
+            t.closes();
+            expect(ids(t.resumeDownload)).toEqual([1, 1, 5]);
+            expect(t.streams.awaited()).toEqual([]);
+        });
+
+        it('leaves what he resumed or cancelled by hand as he left it', () => {
+            const t = watching(
+                item(1, 'downloading'),
+                item(2, 'downloading'),
+                item(3, 'downloading')
+            );
+            t.setStatus(1, 'downloading');
+            t.setStatus(2, 'canceled');
+            t.sleeps();
+            expect(ids(t.resumeDownload)).toEqual([3]);
+            t.wakes();
+            expect(ids(t.pauseDownload)).toEqual([1, 2, 3, 3]);
+        });
+
+        it('holds nothing more once the film is closed asleep', () => {
+            const t = watching(item(1, 'downloading'));
+            t.sleeps();
+            t.closes();
+            t.streams.begin(CHANNEL);
+            t.adds(item(5, 'downloading'));
+            expect(ids(t.pauseDownload)).toEqual([1]);
+            expect(ids(t.resumeDownload)).toEqual([1]);
+        });
     });
 });

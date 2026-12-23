@@ -200,7 +200,6 @@ export class PlayerControlsComponent implements OnDestroy {
         menus: this.menus,
         commands: () => this.titleMemory.controller().commands,
         reveal: (options) => this.reveal(options),
-        startFormat: this.titleMemory.startFormat,
     });
     /** The picture button and its key, Z (3R-FORMAT-IMAGE-LECTEUR-F1). */
     readonly pictureFormat = pictureFormatOf(this, this.host, this.translate);

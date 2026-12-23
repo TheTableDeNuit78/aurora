@@ -204,9 +204,7 @@ when its leading navigation (Back, drawer toggle) changes.
    changed (the header's record key covers the other inputs that move its
    controls: settings route, no playlists) and
    when the host or a target resizes (window resize, a context panel folding
-   or being dragged wider). The first ones come from that observer alone, once
-   the frame is laid out: read at the first render, they had the whole app laid
-   out twice at a launch. A slide therefore starts where the target was
+   or being dragged wider). A slide therefore starts where the target was
    last laid out, and a target that has no recorded position or did not move
    is left alone.
 2. **The uncovered strip.** The frame is narrower beside the panel than

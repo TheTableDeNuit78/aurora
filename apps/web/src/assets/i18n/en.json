@@ -505,7 +505,6 @@
         "CARD_ACCOUNT_KINDS": "Account types",
         "CARD_PLAYER": "Player",
         "CARD_TRACK_LANGUAGES": "Track languages",
-        "CARD_PICTURE_FORMAT": "Picture format",
         "CARD_WATCHING": "Watching",
         "CARD_XTREAM": "Xtream",
         "CARD_GUIDE": "Guide",
@@ -720,12 +719,6 @@
         "PREFERRED_SUBTITLE_LANGUAGE": "Preferred subtitle language",
         "PREFERRED_SUBTITLE_LANGUAGE_DESCRIPTION": "Subtitles in this language are picked first when a title has them.",
         "PREFERRED_LANGUAGE_NONE": "None",
-        "FILM_PICTURE_FORMAT": "Picture format of movies",
-        "FILM_PICTURE_FORMAT_DESCRIPTION": "Filled: the whole screen, the edges of the picture cut. Enlarged: the black bars inside the file cut too. A movie set by hand keeps its own.",
-        "SERIES_PICTURE_FORMAT": "Picture format of series",
-        "SERIES_PICTURE_FORMAT_DESCRIPTION": "Filled or Enlarged cuts the top and bottom of an old 4:3 series. A series set by hand keeps its own.",
-        "CHANNEL_PICTURE_FORMAT": "Picture format of channels",
-        "CHANNEL_PICTURE_FORMAT_DESCRIPTION": "Filled or Enlarged cuts the top and bottom of a 4:3 channel. A channel set by hand keeps its own.",
         "AGE_RATING_COUNTRY_LABEL": "Age rating country",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Choose the country used for age classifications. Missing local ratings may use US or provider data.",
         "AGE_RATING_COUNTRY_AUTO": "Automatic — {{country}}",
@@ -1828,8 +1821,6 @@
             },
             "CHOOSE_COLUMN": "Choose",
             "CHOOSE": "Choose {{title}}",
-            "CHOOSE_FINISHED": "Choose what you finished",
-            "CHOOSE_FINISHED_HINT": "Ticks what you watched to the end. Nothing is deleted before you agree.",
             "CHOSEN_LABEL": "What is chosen",
             "CHOSEN_ONE": "1 chosen · {{size}}",
             "CHOSEN_OTHER": "{{count}} chosen · {{size}}",
@@ -1851,7 +1842,7 @@
                 "REASON": {
                     "NOT_FOUND": "already off the list",
                     "NOT_FINISHED": "download not finished",
-                    "BUSY": "download or move running",
+                    "BUSY": "download running",
                     "NOT_MEDIA": "not a video or audio file",
                     "SHARED_PATH": "also used by another download or a recording",
                     "MISSING": "file already gone from the disk",
@@ -1865,36 +1856,6 @@
             },
             "EMPTY_TITLE": "Nothing on the disk yet",
             "EMPTY_BODY": "A downloaded film or episode shows up here as soon as it is finished."
-        },
-        "RELOCATE": {
-            "ACTION": "Move to…",
-            "MOVING": "Moving “{{title}}”",
-            "STOP": "Stop",
-            "MOVED_ONE": "1 file moved to {{folder}}",
-            "MOVED_OTHER": "{{count}} files moved to {{folder}}",
-            "LEFTOVER": "the old file is open in a player: Aurora deletes it at its next start",
-            "UNMOVED_ONE": "1 file left where it was: {{reasons}}",
-            "UNMOVED_OTHER": "{{count}} files left where they were: {{reasons}}",
-            "NO_ROOM": "Nothing moved: this disk needs {{needed}} free, it has {{free}}",
-            "BUSY": "Files are already being moved",
-            "FOLDER_REFUSED": "Nothing moved: Windows refuses to write in this folder",
-            "UNAVAILABLE": "The files could not be moved",
-            "REASON": {
-                "SAME_FOLDER": "already in this folder",
-                "NO_ROOM": "no room left on the disk",
-                "TOO_LARGE": "this disk refuses files over 4 GB",
-                "STOPPED": "you stopped it",
-                "FAILED": "Windows refused the move"
-            }
-        },
-        "FIND_FILE": {
-            "ACTION": "Find the file…",
-            "ARIA": "Find the file of {{title}}",
-            "FOUND_ONE": "File found: it is in “On disk”",
-            "FOUND_OTHER": "{{count}} files found: they are in “On disk”",
-            "REFUSED": "This is not the right file: {{reason}}",
-            "SIZE_CHANGED": "it does not have the size of the downloaded file",
-            "UNAVAILABLE": "The file could not be found"
         },
         "BYTES_OF": "{{done}} of {{total}}",
         "THROUGHPUT": {
@@ -1997,13 +1958,7 @@
             "RESTART_ARCHIVE": "Restart {{title}} from the beginning"
         },
         "DOWNLOAD_AGAIN": "Download again",
-        "SPACE": {
-            "FREE": "{{size}} free",
-            "WAITS": "Not enough room: this disk needs {{size}} free. It then starts again on its own.",
-            "NOTICE": "Not enough room for “{{title}}”: it needs {{size}} free. It then starts again on its own."
-        },
         "FAILURE": {
-            "TOO_LARGE": "This disk refuses files over 4 GB. Choose a folder on another disk, then try again.",
             "DISK_FULL": "Your disk is full: free some space, then try again.",
             "DISK_WRITE": "Your disk could not write this file: check that it is plugged in, then try again.",
             "CONNECTION_LOST": "The connection was cut before the end. Try again.",
@@ -2012,7 +1967,7 @@
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
-            "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
+            "ACCOUNT_IN_USE": "Your account is in use. It starts again on its own as soon as the place is free.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
@@ -2827,8 +2782,6 @@
         "PENDING": "Queued history changes: {{count}}"
     },
     "NATIVE": {
-        "MOVE_DOWNLOADS": "Move to which folder?",
-        "FIND_DOWNLOAD": "Find “{{name}}”",
         "SELECT_DOWNLOAD_FOLDER": "Select Download Folder",
         "PLAYLIST_FILES": "Playlists",
         "ALL_FILES": "All Files",
