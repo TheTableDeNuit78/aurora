@@ -468,11 +468,8 @@ available after restart and after the source archive expires.
   `DOWNLOAD_WAITS_FOR_PLACE`, the queue does not go on, and the account is
   asked again every 30 s. At the start, this app's own streams that stopped
   less than 6 min ago (`streams-let-go.ts`: the PC, the phone, the downloads)
-  are taken out, since the provider still counts them — all of them when it
-  counts more than the plan, only those of the last 10 s when it says exactly
-  the plan: some accounts never say more, and an older one of ours would hide
-  whoever came since. A download leaves its place at its last byte. After a
-  cut, nothing is taken out. A connection this app relaunched because it was slow, still receiving,
+  are taken out, since the provider still counts them; after a cut, nothing
+  is. A connection this app relaunched because it was slow, still receiving,
   is no cut: its own place is taken out, and no answer lets it go on. Once the
   account was full without what is ours, somebody came: only what stops after
   that is taken out. An account that does not say its places never makes a

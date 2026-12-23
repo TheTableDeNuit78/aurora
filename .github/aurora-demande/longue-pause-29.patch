@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 69b8d357..6de2f4ac 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -257,7 +257,7 @@ export class WebPlayerCutRestart {
+             this.allowed = false;
+             return true;
+         }
+-        if (!cut && Date.now() - this.wokenAt < OWN_PLACE_COUNTED_MS) {
++        if (Date.now() - this.wokenAt < OWN_PLACE_COUNTED_MS) {
+             // Asked again, the account would count the download it stopped.
+             this.wokenAt = -Infinity;
+             return true;

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 69b8d357..2301502f 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -539,7 +539,6 @@ export class WebPlayerCutRestart {
+     private giveBack(): void {
+         if (!this.lost) return;
+         this.lost = false;
+-        this.asleep = null;
+         this.deps.places.placeBack(this.deps.notedUrl());
+     }
+ 

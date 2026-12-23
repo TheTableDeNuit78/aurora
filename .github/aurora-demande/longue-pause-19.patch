@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 70df9038..599e762e 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -403,7 +403,6 @@ export class HtmlVideoElementSession {
+             mayRest: () =>
+                 !!window.electron &&
+                 config.isFilm?.() === true &&
+-                this.readsItself() &&
+                 config.video.paused &&
+                 !this.cutInPause &&
+                 document.pictureInPictureElement !== config.video,

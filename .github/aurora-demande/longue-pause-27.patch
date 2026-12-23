@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 69b8d357..9649746e 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -345,7 +345,7 @@ export class WebPlayerCutRestart {
+     /** The player took its failure back: a stuck film that moves again. */
+     recovered(): void {
+         // Asleep, it says « playing » before its place is asked.
+-        if (!this.lost || this.asleep !== null) return;
++        if (!this.lost) return;
+         this.finish('restarted');
+         this.cancel();
+         this.giveBack();

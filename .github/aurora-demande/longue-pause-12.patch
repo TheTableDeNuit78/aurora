@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-rest.ts b/libs/ui/playback/src/lib/html-video-player/html-video-rest.ts
+index 8c2c1cdc..5f26c4f8 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-rest.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-rest.ts
+@@ -119,7 +119,7 @@ export class HtmlVideoRest {
+         const { copy } = this;
+         if (!copy) return;
+         this.copy = null;
+-        this.config.video.style.scale = '';
++        
+         // The film draws its own picture again before the copy goes.
+         requestAnimationFrame(() => requestAnimationFrame(() => copy.remove()));
+     }

@@ -1,127 +1,402 @@
 {
- "source": "3c1c1d8b1ac1675b6856256c4f70ea5673423b97",
+ "source": "6bf6564aa5dedea0140c058efcf3283ad986243c",
  "lots": [
-  "commit",
-  "film-puis-parent.json",
-  "f5-film-parent-e2e.json"
+  "f1",
+  "longue-pause.cjs",
+  "longue-pause-electron.json"
  ],
- "base": "065bcac10f578822f4e7fda945bc07202bda4dbf",
- "copie": null,
+ "base": "d34e9204a407a9a280d45320be6d06c069700111",
+ "copie": "f1",
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [
-    "telechargements-attente.png"
+    "longue-pause-avant.png",
+    "longue-pause-endormi.png"
    ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "longue-pause-endort",
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "le film n'est pas rendu petit : Chromium garde sa connexion",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+    "de": 397,
+    "a": 401
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/database/download-catchup-cleanup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-finalize.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-journal.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-limits.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-recovery.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-removal.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-reservation.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-stats.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-directory-authorization.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-availability.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-deletion.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-deletion.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-path.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-sheet.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-finalize.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-finalize.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-folder-exists.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-idle-timeout.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-media-boundary.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-metadata-snapshot.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-metadata.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-move-request.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-partial-cleanup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-order.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-recovery.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-redownload.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-removal-requests.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-headers.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-identity.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-options.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reserve.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-speed-test.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-speed-test.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-startup-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles-record.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles-store.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-errors.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-idle.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads-actions.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads-file-availability.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads.events.startup-resume.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ],
   "fausses": [
    {
-    "id": "film-puis-parent-1",
+    "id": "longue-pause-1",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "opens nothing at its start",
-    "dit": "compte juste plein, un film fermé il y a une minute est encore ôté"
+    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
+    "dit": "un film endormi compte encore une connexion"
    },
    {
-    "id": "film-puis-parent-2",
+    "id": "longue-pause-2",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "does not take the place of the one just stopped",
-    "dit": "au-delà de la formule, un film fermé il y a une minute n’est plus ôté"
+    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
+    "dit": "un film endormi garde sa place"
    },
    {
-    "id": "film-puis-parent-3",
+    "id": "longue-pause-3",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "cut by a film Hugo closes",
-    "dit": "un film fermé à l’instant fait attendre le téléchargement"
+    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
+    "dit": "ses arrêts d’avant cachent encore un parent"
    },
    {
-    "id": "film-puis-parent-4",
+    "id": "longue-pause-4",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "finished, leaves its place at its last byte",
-    "dit": "la place rendue seulement une fois le film rangé"
+    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
+    "dit": "réveillé, il reste sans connexion"
+   },
+   {
+    "id": "longue-pause-5",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts"
+    ],
+    "tombe": "adds what the phone reads to what this app reads, for the downloads’ pause",
+    "dit": "partout, un film endormi compte encore"
+   },
+   {
+    "id": "longue-pause-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
+    ],
+    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
+    "dit": "au réveil, les téléchargements continuent"
+   },
+   {
+    "id": "longue-pause-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
+    ],
+    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
+    "dit": "un téléchargement ajouté pendant le sommeil est arrêté"
+   },
+   {
+    "id": "longue-pause-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
+    ],
+    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
+    "dit": "ce qu’il a relancé n’est plus remis en pause au réveil"
+   },
+   {
+    "id": "longue-pause-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
+    ],
+    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
+    "dit": "un téléchargement repris à la main endort encore le film"
+   },
+   {
+    "id": "longue-pause-10",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "is left as it is when no download waits",
+    "dit": "un film s’endort sans téléchargement qui attend"
+   },
+   {
+    "id": "longue-pause-11",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "that had closed by itself is said when a download waits, nothing touched",
+    "dit": "un film fermé seul est dit sans téléchargement qui attend"
+   },
+   {
+    "id": "longue-pause-12",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "gives its place back after fifteen minutes, its picture untouched",
+    "dit": "l’image reste toute petite"
+   },
+   {
+    "id": "longue-pause-13",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "gives its place back after fifteen minutes, its picture untouched",
+    "dit": "la copie de l’image reste posée"
+   },
+   {
+    "id": "longue-pause-14",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "gives its place back after fifteen minutes, its picture untouched",
+    "dit": "le sommeil redit à chaque fin"
+   },
+   {
+    "id": "longue-pause-15",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "is back as it was at once: forty seconds with its connection open",
+    "dit": "une connexion jamais fermée laisse l’image petite"
+   },
+   {
+    "id": "longue-pause-16",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "waits fifteen more minutes after a jump",
+    "dit": "un saut arrête l’attente pour de bon"
+   },
+   {
+    "id": "longue-pause-17",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "is left as it is when it is on the phone",
+    "dit": "le téléphone endort ses films"
+   },
+   {
+    "id": "longue-pause-18",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "is left as it is when it is a channel",
+    "dit": "une chaîne s’endort"
+   },
+   {
+    "id": "longue-pause-19",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "is left as it is when the audio relay reads it",
+    "dit": "un film au son converti s’endort"
+   },
+   {
+    "id": "longue-pause-20",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "is left as it is when it was cut meanwhile",
+    "dit": "un film coupé en pause s’endort"
+   },
+   {
+    "id": "longue-pause-21",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "is left as it is when it is in its small window",
+    "dit": "la petite fenêtre s’endort"
+   },
+   {
+    "id": "longue-pause-22",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "he jumped in it, the end of the request before heard after",
+    "dit": "un saut en pause passe pour une fermeture"
+   },
+   {
+    "id": "longue-pause-23",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "leaves a cut on the PC to Electron, which holds the request",
+    "dit": "au PC, la page coupe le film avant Electron"
+   },
+   {
+    "id": "longue-pause-24",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "Electron holds its request, on the PC",
+    "dit": "au PC, la page retient aussi la demande"
+   },
+   {
+    "id": "longue-pause-25",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "asks no more for its next request, but does after a cut",
+    "dit": "« Lecture » ne demande pas la place"
+   },
+   {
+    "id": "longue-pause-26",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
+    "dit": "la place demandée deux fois"
+   },
+   {
+    "id": "longue-pause-27",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
+    "dit": "la place reprise avant la réponse"
+   },
+   {
+    "id": "longue-pause-28",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "asks no more for its next request, but does after a cut",
+    "dit": "réveillé, il redemande et se croit plein"
+   },
+   {
+    "id": "longue-pause-29",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "asks no more for its next request, but does after a cut",
+    "dit": "une vraie coupure après le réveil passe sans demander"
+   },
+   {
+    "id": "longue-pause-30",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "says « Compte plein » while the place is counted, and waits until his own is forgotten",
+    "dit": "l’attente s’arrête avant que sa place soit oubliée"
+   },
+   {
+    "id": "longue-pause-31",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "is forgotten once he opens another film",
+    "dit": "un autre film hérite du sommeil"
+   },
+   {
+    "id": "longue-pause-32",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "says nothing of a film that never played",
+    "dit": "un film jamais lu s’endort"
+   },
+   {
+    "id": "longue-pause-33",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "says nothing of Direct",
+    "dit": "une chaîne rend sa place"
+   },
+   {
+    "id": "longue-pause-34",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "says nothing of a film cut in his pause",
+    "dit": "un film coupé en pause est dit endormi"
+   },
+   {
+    "id": "longue-pause-35",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
+    "dit": "Electron n’apprend pas le sommeil"
+   },
+   {
+    "id": "longue-pause-36",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
+    "dit": "le lecteur ne sait pas qu’un téléchargement attend"
+   },
+   {
+    "id": "longue-pause-37",
+    "specs": [
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
+    ],
+    "tombe": "put to sleep by the page (",
+    "dit": "la demande d’un film endormi part sans la page"
+   },
+   {
+    "id": "longue-pause-38",
+    "specs": [
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
+    ],
+    "tombe": "put to sleep by the page (",
+    "dit": "un film réveillé redemande à chaque saut"
+   },
+   {
+    "id": "longue-pause-39",
+    "specs": [
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
+    ],
+    "tombe": "put to sleep by the page (",
+    "dit": "l’autre adresse d’un film endormi pas reconnue"
+   },
+   {
+    "id": "longue-pause-40",
+    "specs": [
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
+    ],
+    "tombe": "asks about the films the page put to sleep, whatever else it says",
+    "dit": "un message mal formé fait tomber la garde"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
-   "apps/electron-backend/src/app/events/database/download-place.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.ts",
-   "apps/electron-backend/src/app/services/streams-let-go.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json"
+   "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "apps/electron-backend-e2e/src/support/slow-xtream-portal.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/ipc-commands.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-rest.ts",
+   "libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts"
   ]
  }
 }

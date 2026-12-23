@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index d573819f..19eff2a4 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -267,7 +267,7 @@ export class PlayingStreamsService {
+     private tellPlaces(): void {
+         this.connected.set(
+             [...this.playing]
+-                .filter(([id]) => !this.restingIds.has(id))
++                .filter(([id]) => !this.restingIds.has(-1 - id))
+                 .map(([, url]) => url)
+         );
+         const held = this.placesHeld();

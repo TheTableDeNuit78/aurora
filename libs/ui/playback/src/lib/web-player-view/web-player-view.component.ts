@@ -51,6 +51,10 @@ import {
 } from '../player-controls';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
+import {
+    FILM_RESTED,
+    type FilmRested,
+} from '../html-video-player/html-video-rest';
 import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
 import { followFilmRedemands } from './film-redemands.service';
 import {
@@ -223,6 +227,11 @@ export class WebPlayerViewComponent implements OnDestroy {
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
     private readonly network = inject(NetworkStatusService);
+    private readonly places = inject(PlayingStreamsService);
+    /** IDEE-160: a paused download waits for the place of this film. */
+    readonly placeAwaited = computed(() =>
+        this.places.awaited().includes(this.streamUrl())
+    );
     /** A cut film, or channel (IDEE-46), starts again by itself. */
     private readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
         isLive: this.resolvedIsLive,
@@ -231,7 +240,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         notedUrl: this.streamUrl,
         ask: inject(ASK_PLACE_AFTER_CUT),
         note: inject(NOTE_PLAYBACK_CUT),
-        places: inject(PlayingStreamsService),
+        places: this.places,
         restart: () => {
             this.recovery.syncSession();
             // A film whose sound the PC converts goes on in the same player,
@@ -327,7 +336,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             if (this.liveReturn.online()) return;
             if (!this.accountFull()) this.retryFailedPlayback(true);
         });
-        followFilmRedemands(
+        const sayRested = followFilmRedemands(
             () => [this.streamUrl(), this.resolvedPlayback().streamUrl],
             (cut) => this.cutRestart.mayGoOn(cut)
         );
@@ -342,6 +351,10 @@ export class WebPlayerViewComponent implements OnDestroy {
             const { closed, go } = (event as CustomEvent<FilmWanted>).detail;
             if (closed && this.cutRestart.wanted(closed, go))
                 event.preventDefault();
+        });
+        this.fullscreenSurface.addEventListener(FILM_RESTED, (event) => {
+            const { closedAt } = (event as CustomEvent<FilmRested>).detail;
+            if (this.cutRestart.fellAsleep(closedAt)) sayRested();
         });
         effect(() => this.activity.begin(this.playback()));
         effect(() => {

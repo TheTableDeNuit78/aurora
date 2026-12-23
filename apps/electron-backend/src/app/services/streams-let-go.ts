@@ -52,19 +52,11 @@ export function noteDownloadStop(
  * How many of them the provider may still count on this account. Those from
  * before a stream of Hugo's lost its place there count no more: the provider
  * keeps the newest connection, so what it counts since is whoever cut it.
- * `withinMs`: only those stopped that lately.
  */
-export function streamsLetGo(
-    account: Account,
-    now = Date.now(),
-    withinMs = AURORA_PLAYING_STOPPED_MS
-): number {
+export function streamsLetGo(account: Account, now = Date.now()): number {
     const lostAt = lastLoss(account, now);
     return [...said.pc, ...said.phone, ...downloads].filter(
-        (stop) =>
-            isRecent(stop, now, withinMs) &&
-            stop.at > lostAt &&
-            isOn(account, stop)
+        (stop) => isRecent(stop, now) && stop.at > lostAt && isOn(account, stop)
     ).length;
 }
 
@@ -107,10 +99,6 @@ function isOn(account: Account, { url }: AuroraElsewhereStop): boolean {
     );
 }
 
-function isRecent(
-    { at }: AuroraElsewhereStop,
-    now: number,
-    withinMs = AURORA_PLAYING_STOPPED_MS
-): boolean {
-    return now - at < withinMs;
+function isRecent({ at }: AuroraElsewhereStop, now: number): boolean {
+    return now - at < AURORA_PLAYING_STOPPED_MS;
 }
