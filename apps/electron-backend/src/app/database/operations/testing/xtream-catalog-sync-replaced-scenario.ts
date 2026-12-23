@@ -10,10 +10,10 @@ import {
     setAppState,
 } from '../playlist.operations';
 import { clearRecentlyViewed } from '../recently-viewed.operations';
-import { syncXtreamCatalog } from '../xtream-catalog-sync';
 import { keepXtreamDetailAnswer } from '../xtream-detail-answers.operations';
 import { goneTitlesKey } from '../xtream-gone-titles';
 import { replayRecoveredHistory } from '../xtream-history-recovery';
+import { syncXtreamCatalog } from './xtream-catalog-sync-devices';
 import {
     category,
     film,
@@ -137,8 +137,9 @@ export async function replaced(db: AppDatabase) {
         film(35, 1, 'FR - Given (2004)'),
         film(36, 1, 'FR - Both (2006)'),
         film(37, 1, 'FR - Both (2006) 4K'),
+        film(38, 1, 'FR - Second name (2009)'),
     ]);
-    for (const id of [10, 12, 13, 16, 17, 18, 26, 32, 34, 36])
+    for (const id of [10, 12, 13, 16, 17, 18, 26, 32, 34, 36, 38])
         await favor(db, id);
     for (const id of [10, 11, 14, 18]) await watch(db, id);
     // Its number named another film already: it is not Taken's favourite.
@@ -183,6 +184,9 @@ export async function replaced(db: AppDatabase) {
         film(35, 1, 'FR - Given (2004)'),
         film(36, 1, 'FR - Both (2006) 4K'),
         film(37, 1, 'FR - Both (2006)'),
+        // One number, two names: only the first is written.
+        film(39, 1, 'FR - First name (2012)'),
+        film(39, 1, 'FR - Second name (2009)'),
     ];
     assert.equal((await sync(db, 'movie', today)).applied, true);
     assert.deepEqual(
@@ -199,6 +203,7 @@ export async function replaced(db: AppDatabase) {
                 32: 'FR - Label (2003) 4K',
                 35: 'FR - Given (2004)',
                 37: 'FR - Both (2006)',
+                38: null,
             },
             history: { 15: WATCHED, 18: WATCHED, 20: WATCHED },
             positions: {

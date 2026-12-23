@@ -7,23 +7,18 @@ import {
     type XtreamCategoryInput,
     type XtreamCategoryValue,
 } from './category.operations';
-import { toXtreamContentValue } from './content.operations';
 import { reconcileCompletedFavoriteCatalog } from './favorite-catalog';
 import {
     checkpointOperation,
-    chunkValues,
     type OperationControl,
 } from './operation-control';
-import {
-    contentChunkWriter,
-    INSERT_ROWS_PER_STATEMENT,
-    normalizeXtreamContentValues,
-    type XtreamContentValue,
-} from './xtream-content-operation-steps';
 import { isNotTitleOfHis, placeKeptCategories } from './titles-of-his';
+import {
+    titlesInMemory,
+    type SyncType,
+    type XtreamIncomingTitles,
+} from './xtream-catalog-difference';
 import { forgetXtreamDetailAnswers } from './xtream-detail-answers.operations';
-
-type FirstImportType = 'live' | 'movie' | 'series';
 
 /**
  * No import ever ran (no status), or its catalog was emptied before a new one
@@ -60,12 +55,12 @@ export interface XtreamFirstImportCounts {
  * closed in the middle leaves nothing: the type keeps no status, and the next
  * pass imports it again. Never a half catalog marked done.
  */
-export async function importXtreamCatalogFirst(
+export async function importTitlesFirst(
     db: AppDatabase,
     playlistId: string,
-    type: FirstImportType,
+    type: SyncType,
     categories: XtreamCategoryInput[],
-    streams: Array<Record<string, unknown>>,
+    titles: Pick<XtreamIncomingTitles, 'writeAll'>,
     control?: OperationControl
 ): Promise<XtreamFirstImportCounts | null> {
     const dbType = type === 'movie' ? 'movies' : type;
@@ -84,8 +79,6 @@ export async function importXtreamCatalogFirst(
         eq(schema.categories.type, dbType)
     );
     await checkpointOperation(control);
-    // As `writeXtreamContentValues`: the full chunks share one statement.
-    const writeChunk = contentChunkWriter(db);
 
     const counts = db.transaction((tx): XtreamFirstImportCounts | null => {
         const status =
@@ -133,22 +126,7 @@ export async function importXtreamCatalogFirst(
             .all();
 
         // The rows, as an import writes them; one per category and id.
-        const unique = new Map<string, XtreamContentValue>();
-        for (const value of normalizeXtreamContentValues(
-            streams ?? [],
-            type,
-            written,
-            toXtreamContentValue
-        )) {
-            const key = `${value.categoryId}:${value.xtreamId}`;
-            if (!unique.has(key)) unique.set(key, value);
-        }
-        // Each statement far below SQLite's limit, as an import writes them.
-        for (const chunk of chunkValues(
-            [...unique.values()],
-            INSERT_ROWS_PER_STATEMENT
-        ))
-            writeChunk(tx, chunk);
+        const added = titles.writeAll(tx, written);
 
         // Done with the rows it says done (as the route's `completed`).
         const updatedAt = new Date().toISOString();
@@ -160,7 +138,7 @@ export async function importXtreamCatalogFirst(
             })
             .run();
         return {
-            added: unique.size,
+            added,
             categoriesAdded: [...incoming.keys()].filter(
                 (xtreamId) => !before.has(xtreamId)
             ).length,
@@ -183,4 +161,23 @@ export async function importXtreamCatalogFirst(
         );
     await reconcileCompletedFavoriteCatalog(db, statusKey, 'completed');
     return counts;
+}
+
+/** From the provider's list whole in memory, as the PC reads it. */
+export function importXtreamCatalogFirst(
+    db: AppDatabase,
+    playlistId: string,
+    type: SyncType,
+    categories: XtreamCategoryInput[],
+    streams: Array<Record<string, unknown>>,
+    control?: OperationControl
+): Promise<XtreamFirstImportCounts | null> {
+    return importTitlesFirst(
+        db,
+        playlistId,
+        type,
+        categories,
+        titlesInMemory(db, playlistId, type, streams),
+        control
+    );
 }
