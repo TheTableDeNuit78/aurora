@@ -270,9 +270,9 @@
                         <button
                             mat-icon-button
                             type="button"
-                            (click)="
+                            (appHoldRepeat)="
                                 subtitleSettings().adjustDelay(
-                                    -subtitleDelayStep
+                                    -subtitleDelayStep * $event
                                 )
                             "
                             [attr.aria-label]="
@@ -296,9 +296,9 @@
                         <button
                             mat-icon-button
                             type="button"
-                            (click)="
+                            (appHoldRepeat)="
                                 subtitleSettings().adjustDelay(
-                                    subtitleDelayStep
+                                    subtitleDelayStep * $event
                                 )
                             "
                             [attr.aria-label]="
@@ -329,6 +329,61 @@
                             <mat-icon svgIcon="restart_alt" />
                         </button>
                     </div>
+                    @if (state().subtitleFrameRate; as frameRate) {
+                        <!-- Idea 19: a loaded file that drifts all along. -->
+                        <h4
+                            class="player-settings__subheading"
+                            [id]="headingId('subtitle-frame-rate')"
+                        >
+                            {{
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_FRAME_RATE'
+                                    | translate
+                            }}
+                        </h4>
+                        <div
+                            class="player-settings__seg"
+                            appSettingsRadioGroup
+                            [attr.aria-labelledby]="
+                                headingId('subtitle-frame-rate')
+                            "
+                            [attr.aria-describedby]="
+                                headingId('subtitle-frame-rate-hint')
+                            "
+                            data-test-id="player-controls-subtitle-frame-rate"
+                        >
+                            @for (
+                                rate of subtitleFrameRates;
+                                track rate.value
+                            ) {
+                                <button
+                                    type="button"
+                                    class="player-settings__seg-item"
+                                    [appSettingsRadio]="
+                                        rate.value === frameRate
+                                    "
+                                    [class.player-settings__seg-item--selected]="
+                                        rate.value === frameRate
+                                    "
+                                    (click)="
+                                        subtitleSettings().setFrameRate(
+                                            rate.value
+                                        )
+                                    "
+                                >
+                                    {{ rate.label | translate }}
+                                </button>
+                            }
+                        </div>
+                        <p
+                            class="player-settings__note"
+                            [id]="headingId('subtitle-frame-rate-hint')"
+                        >
+                            {{
+                                'EMBEDDED_MPV.PLAYER.SUBTITLE_FRAME_RATE_HINT'
+                                    | translate
+                            }}
+                        </p>
+                    }
                 </div>
             }
 

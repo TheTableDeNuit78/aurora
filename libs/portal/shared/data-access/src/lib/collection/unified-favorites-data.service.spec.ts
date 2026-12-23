@@ -822,6 +822,7 @@ describe('UnifiedFavoritesDataService', () => {
             const collection = TestBed.inject(UnifiedCollectionDataService);
             const request = { mode: 'recent', scope: 'all' } as const;
             await collection.load(request);
+            await collection.heartsRead();
             expect(collection.favoriteUidSet().has(item.uid)).toBe(false);
             expect(databaseService.isFavorite).toHaveBeenCalledWith(
                 42,
@@ -832,9 +833,11 @@ describe('UnifiedFavoritesDataService', () => {
             );
             expect(electronApi.dbRemoveFavorite).not.toHaveBeenCalled();
             await collection.load(request);
+            await collection.heartsRead();
             expect(collection.favoriteUidSet().has(item.uid)).toBe(false);
             databaseService.isFavorite.mockResolvedValue(true);
             await collection.load(request);
+            await collection.heartsRead();
             expect(collection.favoriteUidSet().has(item.uid)).toBe(true);
         }
     );
@@ -873,6 +876,55 @@ describe('UnifiedFavoritesDataService', () => {
 
         await clickBoth('removeFavorite');
         expect(collection.favoriteUidSet().size).toBe(0);
+    });
+
+    it('shows the history before its hearts are read, draws none meanwhile, and never takes off a favorite not shown', async () => {
+        const item: UnifiedCollectionItem = {
+            uid: 'xtream::xtream-1::live:101',
+            name: 'Recent channel',
+            contentType: 'live',
+            sourceType: 'xtream',
+            playlistId: 'xtream-1',
+            playlistName: 'Xtream One',
+            xtreamId: 101,
+            contentId: 42,
+        };
+        let answer: (rows: UnifiedCollectionItem[]) => void = () => undefined;
+        jest.spyOn(service, 'getFavorites').mockReturnValue(
+            new Promise((resolve) => (answer = resolve))
+        );
+        jest.spyOn(
+            TestBed.inject(UnifiedRecentDataService),
+            'getRecentItems'
+        ).mockResolvedValue([item]);
+        databaseService.isFavorite.mockResolvedValue(true);
+        const collection = TestBed.inject(UnifiedCollectionDataService);
+
+        await collection.load({ mode: 'recent', scope: 'all' });
+        expect(collection.allItems()).toEqual([item]);
+        expect(collection.isLoading()).toBe(false);
+        expect(collection.shownHearts()).toBeNull();
+
+        const click = collection.toggleFavorite(item);
+        answer([{ ...item, favoriteId: 5 }]);
+        await click;
+        // Written at the click, the hearts still unread: a favorite saved
+        // already keeps its row (favorites-durable, « identity »).
+        expect(electronApi.dbAddFavorite).toHaveBeenCalledTimes(1);
+        expect(electronApi.dbRemoveFavorite).not.toHaveBeenCalled();
+        await collection.heartsRead();
+        expect(collection.shownHearts()?.has(item.uid)).toBe(true);
+
+        // The same list again: its hearts stay on screen while they are read.
+        await collection.load({ mode: 'recent', scope: 'all' });
+        expect(collection.shownHearts()?.has(item.uid)).toBe(true);
+        // Another list: the hearts of the last one say nothing of its rows.
+        await collection.load({
+            mode: 'recent',
+            scope: 'playlist',
+            playlistId: 'xtream-1',
+        });
+        expect(collection.shownHearts()).toBeNull();
     });
 
     it('passes the rendered PWA identity to status, add and stale-heart removal', async () => {

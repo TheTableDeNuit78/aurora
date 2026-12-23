@@ -783,6 +783,11 @@
             "SUBTITLE_DELAY_DECREASE": "Show subtitles earlier",
             "SUBTITLE_DELAY_INCREASE": "Show subtitles later",
             "SUBTITLE_DELAY_RESET": "Reset subtitle delay",
+            "SUBTITLE_FRAME_RATE": "Made for another frame rate",
+            "SUBTITLE_FRAME_RATE_FILM": "No",
+            "SUBTITLE_FRAME_RATE_25": "25",
+            "SUBTITLE_FRAME_RATE_23976": "23.976",
+            "SUBTITLE_FRAME_RATE_HINT": "If they come earlier and earlier, choose 25. Later and later, choose 23.976.",
             "SUBTITLE_SIZE": "Subtitle size",
             "SUBTITLE_COLOR": "Subtitle color",
             "SUBTITLE_COLOR_DEFAULT": "Default",
@@ -831,6 +836,15 @@
         "SOURCE_STOPPED": {
             "TITLE": "Playback was cut off",
             "DESCRIPTION": "This file was playing fine, but it no longer arrives: your provider stopped sending it, or the connection dropped. It is not its format. Try again in a moment."
+        },
+        "ACCOUNT_FULL": {
+            "TITLE": "Account full",
+            "HEADLINE": "This account is already in use on another device",
+            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. The app restarted nothing, so as not to cut anybody off.",
+            "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
+        },
+        "CUT_RESTART": {
+            "RECONNECTING": "Reconnecting…"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
@@ -1388,7 +1402,7 @@
             "RESULTS_FOUND": "Found {{count}} results",
             "RESULTS_FOUND_ONE": "Found 1 result",
             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
-            "VISIBLE_CATEGORIES_ONLY": "Visible categories only",
+            "WITHOUT_HIDDEN": "Without what you have hidden",
             "STALKER_INITIAL_DESCRIPTION": "Enter a movie or series title to search this playlist.",
             "KINDS_LABEL": "Search movies or series",
             "GROUP_CATALOG": "Live TV, Movies and Series",
@@ -1912,6 +1926,17 @@
             "RESTART_ARCHIVE": "Restart {{title}} from the beginning"
         },
         "DOWNLOAD_AGAIN": "Download again",
+        "FAILURE": {
+            "DISK_FULL": "Your disk is full: free some space, then try again.",
+            "DISK_WRITE": "Your disk could not write this file: check that it is plugged in, then try again.",
+            "CONNECTION_LOST": "The connection was cut before the end. Try again.",
+            "APP_CLOSED": "The app was closed during this download. Try again.",
+            "REFUSED": "Your provider refuses this download for now. Try again in a moment.",
+            "NOT_FOUND": "Your provider cannot find this file. Try again later.",
+            "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
+            "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
+            "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
+        },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
         "ORDER": {
             "UP": "Move up",

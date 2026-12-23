@@ -51,6 +51,7 @@ import {
     injectLiveSectionTitlesShown,
     isLiveSectionTitle,
     SearchFilters,
+    withoutTitlesHiddenByHand,
 } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
@@ -170,7 +171,10 @@ export class SearchResultsComponent implements AfterViewInit {
             !this.xtreamStore.isImporting()
     );
 
-    /** Whether to exclude content from hidden categories */
+    /**
+     * « Sans ce que tu as caché »: the hidden categories, left out by the
+     * database, and the titles hidden by hand (`shownSearchResults`).
+     */
     readonly excludeHidden = signal(
         localStorage.getItem(
             SearchResultsComponent.EXCLUDE_HIDDEN_STORAGE_KEY
@@ -321,7 +325,7 @@ export class SearchResultsComponent implements AfterViewInit {
      * them, so the next page's offset still counts them.
      */
     private readonly sectionTitlesShown = injectLiveSectionTitlesShown();
-    readonly shownSearchResults = computed(() => {
+    readonly foundSearchResults = computed(() => {
         const rows = this.xtreamStore.searchResults();
         const kept = this.sectionTitlesShown()
             ? rows
@@ -333,6 +337,20 @@ export class SearchResultsComponent implements AfterViewInit {
             this.filters()
         );
     });
+
+    /**
+     * C637 (Hugo, 22 Dec 2026 at 18:56): « Sans ce que tu as caché » ticked,
+     * the films and series hidden by hand stay out too, as from Films and
+     * Series. Unticked, the search finds them all: it answers what is typed.
+     */
+    readonly shownSearchResults = computed(() =>
+        this.excludeHidden()
+            ? withoutTitlesHiddenByHand(
+                  this.foundSearchResults(),
+                  this.xtreamStore.hiddenTitleKeys()
+              )
+            : this.foundSearchResults()
+    );
 
     /** The catalog a search reads is still loading, and gave nothing yet. */
     private readonly waitsForCatalog = computed(
@@ -504,6 +522,14 @@ export class SearchResultsComponent implements AfterViewInit {
         effect(() => {
             this.searchResetIdentity();
             untracked(() => this.layout()?.restoreResultsScrollTop(0));
+        });
+
+        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the lists are read, so their
+        // titles get ready while the page is idle, before the first letter.
+        effect(() => {
+            if (this.isCatalogReady()) {
+                untracked(() => this.xtreamStore.prepareSearch());
+            }
         });
 
         // "Show French content only" changed: the results on screen were

@@ -1,0 +1,564 @@
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index a081a89..99fec14 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -783,11 +783,6 @@
+             "SUBTITLE_DELAY_DECREASE": "Show subtitles earlier",
+             "SUBTITLE_DELAY_INCREASE": "Show subtitles later",
+             "SUBTITLE_DELAY_RESET": "Reset subtitle delay",
+-            "SUBTITLE_FRAME_RATE": "Made for another frame rate",
+-            "SUBTITLE_FRAME_RATE_FILM": "No",
+-            "SUBTITLE_FRAME_RATE_25": "25",
+-            "SUBTITLE_FRAME_RATE_23976": "23.976",
+-            "SUBTITLE_FRAME_RATE_HINT": "If they come earlier and earlier, choose 25. Later and later, choose 23.976.",
+             "SUBTITLE_SIZE": "Subtitle size",
+             "SUBTITLE_COLOR": "Subtitle color",
+             "SUBTITLE_COLOR_DEFAULT": "Default",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 3bd2e8b..ac4725b 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -783,11 +783,6 @@
+             "SUBTITLE_DELAY_DECREASE": "Afficher les sous-titres plus tôt",
+             "SUBTITLE_DELAY_INCREASE": "Afficher les sous-titres plus tard",
+             "SUBTITLE_DELAY_RESET": "Réinitialiser le décalage des sous-titres",
+-            "SUBTITLE_FRAME_RATE": "Fait pour une autre vitesse d'image",
+-            "SUBTITLE_FRAME_RATE_FILM": "Non",
+-            "SUBTITLE_FRAME_RATE_25": "25",
+-            "SUBTITLE_FRAME_RATE_23976": "23,976",
+-            "SUBTITLE_FRAME_RATE_HINT": "S'ils arrivent de plus en plus tôt, choisis 25. De plus en plus tard, choisis 23,976.",
+             "SUBTITLE_SIZE": "Taille des sous-titres",
+             "SUBTITLE_COLOR": "Couleur des sous-titres",
+             "SUBTITLE_COLOR_DEFAULT": "Par défaut",
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-subtitle-settings.ts b/libs/ui/playback/src/lib/player-controls/controls-subtitle-settings.ts
+index d5a0a0e..09960b0 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-subtitle-settings.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-subtitle-settings.ts
+@@ -2,7 +2,7 @@ import type {
+     PlayerController,
+     PlayerSubtitleStyle,
+ } from './player-controls.model';
+-import { type SubtitleFrameRate, clampSubtitleDelay } from './subtitle-style';
++import { clampSubtitleDelay } from './subtitle-style';
+ 
+ export interface ControlsSubtitleSettingsDeps {
+     controller: () => PlayerController;
+@@ -30,16 +30,6 @@ export class ControlsSubtitleSettings {
+         this.applyDelay(0);
+     }
+ 
+-    /** Idea 19: only while a loaded file is the subtitle shown. */
+-    setFrameRate(rate: SubtitleFrameRate): void {
+-        const controller = this.deps.controller();
+-        if (!controller.state().subtitleFrameRate) {
+-            return;
+-        }
+-        this.deps.revealSticky();
+-        controller.commands.setSubtitleFrameRate?.(rate);
+-    }
+-
+     setSize(sizePercent: number): void {
+         const controller = this.deps.controller();
+         this.applyStyle({ ...controller.state().subtitleStyle, sizePercent });
+diff --git a/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts b/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
+deleted file mode 100644
+index 7b0a436..0000000
+--- a/libs/ui/playback/src/lib/player-controls/hold-repeat.directive.ts
++++ /dev/null
+@@ -1,82 +0,0 @@
+-import { DestroyRef, Directive, inject, output } from '@angular/core';
+-
+-/** A press this long is held, no longer a click. */
+-export const HOLD_DELAY_MS = 400;
+-/**
+- * Between two steps of a held press, never less: each step of the subtitle
+- * delay re-times every line of the file.
+- */
+-export const HOLD_STEP_MS = 100;
+-/** The steps of a held press that count for one; the next ones go faster. */
+-export const HOLD_SLOW_STEPS = 10;
+-export const HOLD_FAST_STEP = 5;
+-
+-/**
+- * A button that steps a value (idea 19): a click emits 1; held, it emits 1
+- * again and again, then {@link HOLD_FAST_STEP} at a time. The release, the
+- * pointer leaving the button or the window losing focus stops it. The
+- * keyboard clicks as on any button.
+- */
+-@Directive({
+-    selector: 'button[appHoldRepeat]',
+-    host: {
+-        '(click)': 'onClick($event)',
+-        '(pointerdown)': 'onPress($event)',
+-        '(pointerup)': 'stop()',
+-        '(pointercancel)': 'stop()',
+-        '(pointerleave)': 'stop()',
+-        '(contextmenu)': 'onContextMenu($event)',
+-        '(window:blur)': 'stop()',
+-    },
+-})
+-export class HoldRepeatDirective {
+-    /** How many steps to take at once. */
+-    readonly steps = output<number>({ alias: 'appHoldRepeat' });
+-    private timer: ReturnType<typeof setTimeout> | null = null;
+-    /** The press in progress, or just released, already stepped. */
+-    private held = false;
+-
+-    constructor() {
+-        inject(DestroyRef).onDestroy(() => this.stop());
+-    }
+-
+-    onPress(event: PointerEvent): void {
+-        this.stop();
+-        this.held = false;
+-        if (event.button === 0) {
+-            this.timer = setTimeout(() => this.repeat(0), HOLD_DELAY_MS);
+-        }
+-    }
+-
+-    onClick(event: MouseEvent): void {
+-        // The click that ends a held press is not one more step. A keyboard
+-        // click (detail 0) is never that one: the press may have ended
+-        // outside the button, without any click.
+-        const endsHeldPress = this.held && event.detail > 0;
+-        this.held = false;
+-        if (!endsHeldPress) {
+-            this.steps.emit(1);
+-        }
+-    }
+-
+-    /** A finger held on a phone opens no menu over the repeat. */
+-    onContextMenu(event: Event): void {
+-        if (this.timer !== null) {
+-            event.preventDefault();
+-        }
+-    }
+-
+-    stop(): void {
+-        if (this.timer !== null) {
+-            clearTimeout(this.timer);
+-            this.timer = null;
+-        }
+-    }
+-
+-    private repeat(done: number): void {
+-        this.held = true;
+-        // Set before the emit: whoever takes the step may remove the button.
+-        this.timer = setTimeout(() => this.repeat(done + 1), HOLD_STEP_MS);
+-        this.steps.emit(done < HOLD_SLOW_STEPS ? 1 : HOLD_FAST_STEP);
+-    }
+-}
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.model.ts b/libs/ui/playback/src/lib/player-controls/player-controls.model.ts
+index 2f9e1cb..dc2c1c1 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.model.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.model.ts
+@@ -1,6 +1,5 @@
+ import type { Signal } from '@angular/core';
+ import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
+-import type { SubtitleFrameRate } from './subtitle-style';
+ 
+ export type PlayerStatus =
+     'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
+@@ -145,11 +144,6 @@ export interface PlayerControlsState {
+     subtitlesEnabled: boolean;
+     /** Current subtitle timing offset; positive shows subtitles later. */
+     subtitleDelaySeconds: number;
+-    /**
+-     * Idea 19: the frame rate the loaded file on screen was made for.
+-     * Missing: the subtitle shown is not a loaded file, nothing to choose.
+-     */
+-    subtitleFrameRate?: SubtitleFrameRate;
+     /** Current subtitle presentation preferences. */
+     subtitleStyle: PlayerSubtitleStyle;
+     /** Null or missing: the engine offers nothing about them. */
+@@ -203,8 +197,6 @@ export interface PlayerControlsCommands {
+      */
+     listFilmTracks?(): void;
+     setSubtitleDelay(seconds: number): void;
+-    /** Idea 19: for the loaded file on screen only. */
+-    setSubtitleFrameRate?(rate: SubtitleFrameRate): void;
+     setSubtitleStyle(style: PlayerSubtitleStyle): void;
+     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
+     setPlaybackSpeed(speed: number): void;
+diff --git a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html
+index d332b18..06718ab 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html
+@@ -270,9 +270,9 @@
+                         <button
+                             mat-icon-button
+                             type="button"
+-                            (appHoldRepeat)="
++                            (click)="
+                                 subtitleSettings().adjustDelay(
+-                                    -subtitleDelayStep * $event
++                                    -subtitleDelayStep
+                                 )
+                             "
+                             [attr.aria-label]="
+@@ -296,9 +296,9 @@
+                         <button
+                             mat-icon-button
+                             type="button"
+-                            (appHoldRepeat)="
++                            (click)="
+                                 subtitleSettings().adjustDelay(
+-                                    subtitleDelayStep * $event
++                                    subtitleDelayStep
+                                 )
+                             "
+                             [attr.aria-label]="
+@@ -329,61 +329,6 @@
+                             <mat-icon svgIcon="restart_alt" />
+                         </button>
+                     </div>
+-                    @if (state().subtitleFrameRate; as frameRate) {
+-                        <!-- Idea 19: a loaded file that drifts all along. -->
+-                        <h4
+-                            class="player-settings__subheading"
+-                            [id]="headingId('subtitle-frame-rate')"
+-                        >
+-                            {{
+-                                'EMBEDDED_MPV.PLAYER.SUBTITLE_FRAME_RATE'
+-                                    | translate
+-                            }}
+-                        </h4>
+-                        <div
+-                            class="player-settings__seg"
+-                            appSettingsRadioGroup
+-                            [attr.aria-labelledby]="
+-                                headingId('subtitle-frame-rate')
+-                            "
+-                            [attr.aria-describedby]="
+-                                headingId('subtitle-frame-rate-hint')
+-                            "
+-                            data-test-id="player-controls-subtitle-frame-rate"
+-                        >
+-                            @for (
+-                                rate of subtitleFrameRates;
+-                                track rate.value
+-                            ) {
+-                                <button
+-                                    type="button"
+-                                    class="player-settings__seg-item"
+-                                    [appSettingsRadio]="
+-                                        rate.value === frameRate
+-                                    "
+-                                    [class.player-settings__seg-item--selected]="
+-                                        rate.value === frameRate
+-                                    "
+-                                    (click)="
+-                                        subtitleSettings().setFrameRate(
+-                                            rate.value
+-                                        )
+-                                    "
+-                                >
+-                                    {{ rate.label | translate }}
+-                                </button>
+-                            }
+-                        </div>
+-                        <p
+-                            class="player-settings__note"
+-                            [id]="headingId('subtitle-frame-rate-hint')"
+-                        >
+-                            {{
+-                                'EMBEDDED_MPV.PLAYER.SUBTITLE_FRAME_RATE_HINT'
+-                                    | translate
+-                            }}
+-                        </p>
+-                    }
+                 </div>
+             }
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts
+index db18a7c..9e4a537 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.ts
+@@ -18,7 +18,6 @@ import type { ControlsMenuSelection } from './controls-menu-selection';
+ import type { ControlsSettings } from './controls-settings';
+ import type { SettingsGroup } from './controls-settings-groups';
+ import type { ControlsSubtitleSettings } from './controls-subtitle-settings';
+-import { HoldRepeatDirective } from './hold-repeat.directive';
+ import { pictureFormatLabelKey } from './picture-format';
+ import type { PlayerController, PlayerTrack } from './player-controls.model';
+ import {
+@@ -28,7 +27,6 @@ import {
+ import {
+     SUBTITLE_COLOR_PRESETS,
+     SUBTITLE_DELAY_STEP_SECONDS,
+-    SUBTITLE_FRAME_RATES,
+     SUBTITLE_SIZE_PRESETS,
+     subtitleDelayLabel,
+ } from './subtitle-style';
+@@ -49,7 +47,6 @@ let nextPanelId = 0;
+     templateUrl: './player-settings-panel.component.html',
+     styleUrl: './player-settings-panel.component.scss',
+     imports: [
+-        HoldRepeatDirective,
+         MatButtonModule,
+         MatIconModule,
+         MatTooltipModule,
+@@ -90,7 +87,6 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
+     readonly subtitleSizePresets = SUBTITLE_SIZE_PRESETS;
+     readonly subtitleColorPresets = SUBTITLE_COLOR_PRESETS;
+     readonly subtitleDelayStep = SUBTITLE_DELAY_STEP_SECONDS;
+-    readonly subtitleFrameRates = SUBTITLE_FRAME_RATES;
+     readonly subtitleDelayLabel = subtitleDelayLabel;
+     readonly aspectLabelKey = pictureFormatLabelKey;
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/subtitle-style.ts b/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
+index ee08754..4501c39 100644
+--- a/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
++++ b/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
+@@ -52,45 +52,7 @@ export const SUBTITLE_COLOR_PRESETS: ReadonlyArray<PlayerPreset<string | null>>
+         { value: '#7fdbff', label: 'EMBEDDED_MPV.PLAYER.SUBTITLE_COLOR_CYAN' },
+     ];
+ 
+-/** One click (idea 19); a button held repeats it (`HoldRepeatDirective`). */
+-export const SUBTITLE_DELAY_STEP_SECONDS = 0.1;
+-
+-/**
+- * Idea 19: the frame rate a loaded file was made for, `film` being the one
+- * of the film. The two others are the ones films are sold in; a file made
+- * for the other one drifts, more and more, all along the film.
+- */
+-export type SubtitleFrameRate = 'film' | '25' | '23.976';
+-
+-/** Labels are translation keys. */
+-export const SUBTITLE_FRAME_RATES: ReadonlyArray<
+-    PlayerPreset<SubtitleFrameRate>
+-> = [
+-    { value: 'film', label: 'EMBEDDED_MPV.PLAYER.SUBTITLE_FRAME_RATE_FILM' },
+-    { value: '25', label: 'EMBEDDED_MPV.PLAYER.SUBTITLE_FRAME_RATE_25' },
+-    {
+-        value: '23.976',
+-        label: 'EMBEDDED_MPV.PLAYER.SUBTITLE_FRAME_RATE_23976',
+-    },
+-];
+-
+-/**
+- * What each second of the file is multiplied by. Made for 25 frames a second
+- * and played on a film at 23.976 (24000 / 1001), it runs too fast: its lines
+- * come earlier and earlier, so its seconds stretch; the other way round for
+- * a file made for 23.976 on a film at 25.
+- */
+-export function subtitleFrameRateScale(rate: SubtitleFrameRate): number {
+-    const ntscFilm = 24000 / 1001;
+-    switch (rate) {
+-        case '25':
+-            return 25 / ntscFilm;
+-        case '23.976':
+-            return ntscFilm / 25;
+-        default:
+-            return 1;
+-    }
+-}
++export const SUBTITLE_DELAY_STEP_SECONDS = 0.5;
+ 
+ export function readStoredSubtitleStyle(): PlayerSubtitleStyle {
+     try {
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index e9d866a..179aaf0 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -18,10 +18,7 @@ import type {
+     PlayerSubtitleStyle,
+     PlayerTrack,
+ } from './player-controls.model';
+-import {
+-    DEFAULT_SUBTITLE_STYLE,
+-    type SubtitleFrameRate,
+-} from './subtitle-style';
++import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
+ import {
+     injectSubtitleFallback,
+     interfaceLocale,
+@@ -71,9 +68,6 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
+     setSubtitleDelay?: (seconds: number) => void | Promise<void>;
+     /** Runtime gate for the delay UI (e.g. only once a file is loaded). */
+     canAdjustSubtitleDelay?: () => boolean;
+-    /** Idea 19: undefined unless a loaded file is the subtitle shown. */
+-    getSubtitleFrameRate?: () => SubtitleFrameRate | undefined;
+-    setSubtitleFrameRate?: (rate: SubtitleFrameRate) => void;
+     getSubtitleStyle?: () => PlayerSubtitleStyle;
+     setSubtitleStyle?: (style: PlayerSubtitleStyle) => void | Promise<void>;
+     getQualityLevels?: () => PlayerTrack[];
+@@ -244,7 +238,6 @@ export class WebVideoControlsAdapter implements PlayerController {
+             subtitleTracks,
+             subtitlesEnabled: subtitleTracks.some((track) => track.selected),
+             subtitleDelaySeconds: this.opts.getSubtitleDelay?.() ?? 0,
+-            subtitleFrameRate: this.opts.getSubtitleFrameRate?.(),
+             subtitleStyle:
+                 this.opts.getSubtitleStyle?.() ?? DEFAULT_SUBTITLE_STYLE,
+             filmSubtitles: this.opts.getFilmSubtitles?.() ?? null,
+@@ -333,10 +326,6 @@ export class WebVideoControlsAdapter implements PlayerController {
+             applyTrackSelection(this.opts.setSubtitleDelay, seconds, () =>
+                 this.refresh()
+             ),
+-        setSubtitleFrameRate: (rate) => {
+-            this.opts.setSubtitleFrameRate?.(rate);
+-            this.refresh();
+-        },
+         setSubtitleStyle: (style) =>
+             applyTrackSelection(this.opts.setSubtitleStyle, style, () =>
+                 this.refresh()
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+index c9a0d32..25e18e2 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+@@ -1,9 +1,5 @@
+ import type { PlayerTrack } from '../player-controls/player-controls.model';
+-import {
+-    type SubtitleFrameRate,
+-    clampSubtitleDelay,
+-    subtitleFrameRateScale,
+-} from '../player-controls/subtitle-style';
++import { clampSubtitleDelay } from '../player-controls/subtitle-style';
+ import {
+     type ExternalSubtitleFile,
+     type ParsedSubtitleCue,
+@@ -26,8 +22,6 @@ interface ExternalSubtitleEntry {
+     track: TextTrack | null;
+     /** Same order as `cues`; kept so delay changes can re-time exactly. */
+     trackCues: VTTCue[];
+-    /** Idea 19: what this file was made for; each file keeps its own. */
+-    frameRate: SubtitleFrameRate;
+ }
+ 
+ export interface WebVideoExternalSubtitlesConfig {
+@@ -78,7 +72,7 @@ export class WebVideoExternalSubtitles {
+ 
+     /** True while an external track is the one actually rendering. */
+     hasSelectedTrack(): boolean {
+-        return this.shownEntry() !== undefined;
++        return this.entries.some((entry) => entry.track?.mode === 'showing');
+     }
+ 
+     ownsTrack(track: TextTrack): boolean {
+@@ -104,7 +98,6 @@ export class WebVideoExternalSubtitles {
+             cues,
+             track: null,
+             trackCues: [],
+-            frameRate: 'film',
+         };
+         if (!this.attachEntry(entry)) {
+             return false;
+@@ -160,22 +153,6 @@ export class WebVideoExternalSubtitles {
+         this.config.refresh();
+     }
+ 
+-    /** Undefined while no loaded file is the subtitle shown. */
+-    getFrameRate(): SubtitleFrameRate | undefined {
+-        return this.shownEntry()?.frameRate;
+-    }
+-
+-    /** Of the file shown; the delay stays what it was. */
+-    setFrameRate(rate: SubtitleFrameRate): void {
+-        const entry = this.shownEntry();
+-        if (!entry) {
+-            return;
+-        }
+-        entry.frameRate = rate;
+-        this.applyDelayToEntry(entry);
+-        this.config.refresh();
+-    }
+-
+     /**
+      * The element restarted (its `loadstart`): a relay that took the film,
+      * jumped, or gave it back counts from another second of the film — the
+@@ -222,10 +199,6 @@ export class WebVideoExternalSubtitles {
+         this.delaySeconds = 0;
+     }
+ 
+-    private shownEntry(): ExternalSubtitleEntry | undefined {
+-        return this.entries.find((entry) => entry.track?.mode === 'showing');
+-    }
+-
+     private attachEntry(entry: ExternalSubtitleEntry): boolean {
+         const video = this.config.getVideo();
+         const CueCtor = (
+@@ -252,7 +225,7 @@ export class WebVideoExternalSubtitles {
+             // Push incrementally so the catch below can remove exactly the
+             // cues that made it onto the track before a mid-loop failure.
+             for (const cue of entry.cues) {
+-                const shifted = this.shiftCueTimes(cue, entry.frameRate);
++                const shifted = this.shiftCueTimes(cue);
+                 const vttCue = new CueCtor(
+                     shifted.startSeconds,
+                     shifted.endSeconds,
+@@ -290,19 +263,13 @@ export class WebVideoExternalSubtitles {
+ 
+     private applyDelayToEntry(entry: ExternalSubtitleEntry): void {
+         for (let index = 0; index < entry.trackCues.length; index += 1) {
+-            const shifted = this.shiftCueTimes(
+-                entry.cues[index],
+-                entry.frameRate
+-            );
++            const shifted = this.shiftCueTimes(entry.cues[index]);
+             entry.trackCues[index].startTime = shifted.startSeconds;
+             entry.trackCues[index].endTime = shifted.endSeconds;
+         }
+     }
+ 
+-    private shiftCueTimes(
+-        cue: ParsedSubtitleCue,
+-        frameRate: SubtitleFrameRate
+-    ): {
++    private shiftCueTimes(cue: ParsedSubtitleCue): {
+         startSeconds: number;
+         endSeconds: number;
+     } {
+@@ -311,10 +278,9 @@ export class WebVideoExternalSubtitles {
+         // every pre-roll cue simultaneously at t=0 under a negative delay —
+         // or, relayed, every line before the relay's start.
+         const shift = this.delaySeconds - this.offsetSeconds;
+-        const scale = subtitleFrameRateScale(frameRate);
+         return {
+-            startSeconds: cue.startSeconds * scale + shift,
+-            endSeconds: cue.endSeconds * scale + shift,
++            startSeconds: cue.startSeconds + shift,
++            endSeconds: cue.endSeconds + shift,
+         };
+     }
+ }
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
+index 7148240..2da5a24 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.ts
+@@ -89,9 +89,6 @@ export class WebVideoSourceControlsBridge {
+             setSubtitleDelay: (seconds) =>
+                 this.tracks.setSubtitleDelay(seconds),
+             canAdjustSubtitleDelay: () => this.tracks.canAdjustSubtitleDelay(),
+-            getSubtitleFrameRate: () => this.tracks.getSubtitleFrameRate(),
+-            setSubtitleFrameRate: (rate) =>
+-                this.tracks.setSubtitleFrameRate(rate),
+             getSubtitleStyle: () => this.subtitleStyle.current(),
+             setSubtitleStyle: (style) => this.subtitleStyle.set(style),
+             getQualityLevels: () => this.tracks.getQualityLevels(),
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
+index ea4feb5..c13ed05 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
+@@ -1,6 +1,5 @@
+ import type Hls from 'hls.js';
+ import type { PlayerTrack } from '../player-controls/player-controls.model';
+-import type { SubtitleFrameRate } from '../player-controls/subtitle-style';
+ import type { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
+ import type { ExternalSubtitleFile } from './external-subtitle-cues.util';
+ import { WebVideoExternalSubtitles } from './web-video-external-subtitles';
+@@ -338,15 +337,6 @@ export class WebVideoSourceTracks {
+         );
+     }
+ 
+-    /** Idea 19: a loaded file's only — the film's own lines fit the film. */
+-    getSubtitleFrameRate(): SubtitleFrameRate | undefined {
+-        return this.externalSubtitles.getFrameRate();
+-    }
+-
+-    setSubtitleFrameRate(rate: SubtitleFrameRate): void {
+-        this.externalSubtitles.setFrameRate(rate);
+-    }
+-
+     private passDelayToFilm(): void {
+         this.config.filmSubtitles?.setDelay?.(
+             this.externalSubtitles.getDelay()

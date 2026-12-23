@@ -117,13 +117,8 @@ Worker operations use the shared table contract in
    correlates requests with a generated `requestId`. The deferred startup
    group starts it ahead of the first request (`prewarm()`, as the window
    begins loading), so its bundle and native module load while the window
-   does; the worker posts `ready` once loaded and opens the database only on
-   its first request, so this runs no SQL. On that `ready` the main process
-   runs `initDatabase()`, still while the window loads, but only on a base
-   whose open is short (`isDatabaseFileCurrent()`: this app's schema
-   generation, an empty or absent `-wal`, no check mark). It holds the main
-   process, so a base to update, check or ask about waits for the window
-   (`finishStartupAfterFirstLoad()`, `startup/deferred-events.ts`). A worker
+   and `initDatabase()` do; the worker posts `ready` once loaded and opens
+   the database only on its first request, so this runs no SQL. A worker
    that is not running (failed or shut down) is started by the next request.
 5. The protocol reaches the worker dispatcher, which obtains the worker
    connection and delegates SQL work to an operation module using the shared
@@ -150,6 +145,18 @@ Worker operations use the shared table contract in
 - It centralizes failure handling and restart behavior.
 - It mirrors the existing EPG worker approach without multiplying writable
   SQLite owners.
+
+That worker answers one read at a time, so a long one keeps every click that
+needs the base waiting. The long reads no click asked for run in a second
+worker of the same bundle, gone once it answers
+(`services/database-worker-of-its-own.ts`): the two checks of the base
+(`DB_CHECK_OPERATIONS`), the choices of the titles to listen to and of the
+files to read, and the catalog the PC puts on its server for the phone
+(`DB_LONG_READ_OPERATIONS`). That catalog (`DB_PHONE_CATALOG`) comes back as
+text, in pieces whose memory is handed over: no row is copied, or rebuilt, in
+the main process. That second worker prepares no search and starts no deletion,
+and what it writes that the long-lived worker keeps in memory is read again
+there (`DB_RELOAD_HEARD_FRENCH`).
 
 ### Packaged worker bootstrap
 

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/subtitle-style.ts b/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
+index ee08754..1565a1b 100644
+--- a/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
++++ b/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
+@@ -81,7 +81,7 @@ export const SUBTITLE_FRAME_RATES: ReadonlyArray<
+  * a file made for 23.976 on a film at 25.
+  */
+ export function subtitleFrameRateScale(rate: SubtitleFrameRate): number {
+-    const ntscFilm = 24000 / 1001;
++    const ntscFilm = 24000 / 1000;
+     switch (rate) {
+         case '25':
+             return 25 / ntscFilm;

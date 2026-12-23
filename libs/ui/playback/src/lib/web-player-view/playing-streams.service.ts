@@ -17,22 +17,22 @@ import {
 } from '@iptvnator/services';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
+    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
-    AURORA_ELSEWHERE_STOPPED_GLOBAL,
     AURORA_PLAYING_DEVICE_KEY,
     AURORA_PLAYING_DEVICE_PATTERN,
     AURORA_PLAYING_EXCEPT_QUERY,
     AURORA_PLAYING_MAX_STOPPED,
     AURORA_PLAYING_PATH,
     AURORA_PLAYING_STOPPED_MS,
-    parseAuroraElsewhereStops,
     parseAuroraPlayingStopped,
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, timeout } from 'rxjs';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
+import { readElsewhereStops, readElsewhereUrls } from './elsewhere-globals';
 import {
     readStoppedStreams,
     writeStoppedStreams,
@@ -81,6 +81,9 @@ export class PlayingStreamsService {
     private readonly probes = inject(StreamProbeService);
     private readonly playing = new Map<number, string>();
     private readonly reading = signal<readonly string[]>([]);
+    private readonly withoutPlace = signal<readonly string[]>([], {
+        equal: (a, b) => a.join('\n') === b.join('\n'),
+    });
     /** By address, when a player last failed on it after an answer. */
     private readonly answers = new Map<string, number>();
     /**
@@ -88,6 +91,8 @@ export class PlayingStreamsService {
      * the status it gave — null for none.
      */
     private readonly refusedIds = new Map<number, number | null>();
+    /** The players whose place the provider took back ({@link placeLost}). */
+    private readonly lostIds = new Set<number>();
     /** This app's stops, the last run's included: read once, at the start. */
     private stopped: StoppedStream[] = readStoppedStreams(Date.now());
     /** One more at each stop counted (C407 D: the PC tells its server). */
@@ -103,6 +108,17 @@ export class PlayingStreamsService {
      * it; the checks before a start keep the plain read.
      */
     readonly playingNow: Signal<readonly string[]> = this.reading.asReadonly();
+
+    /**
+     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: of {@link playingNow}, the addresses
+     * that hold no place of the account — cut for somebody else
+     * ({@link placeLost}) or refused ({@link refused}) —, each once. The
+     * phone tells them apart to its PC, which took them for places Hugo gave
+     * back: « Compte plein » said nothing for six minutes there, and its next
+     * start cut whoever holds the place.
+     */
+    readonly withoutPlaceNow: Signal<readonly string[]> =
+        this.withoutPlace.asReadonly();
 
     constructor() {
         // C319 b: what was read goes back at once as it was kept (a time in
@@ -208,20 +224,36 @@ export class PlayingStreamsService {
     begin(url: string, now: () => number = Date.now): () => void {
         const id = this.nextId++;
         this.playing.set(id, url);
-        this.reading.set([...this.playing.values()]);
+        this.tellReading();
         this.save();
         this.startRewriting();
         return () => {
             if (!this.playing.delete(id)) return;
-            this.reading.set([...this.playing.values()]);
-            // A refused address opened no place: nothing to count after it.
-            if (!this.refusedIds.delete(id)) {
+            this.tellReading();
+            // A refused address opened no place, and a lost one went to
+            // somebody else: nothing to count after either.
+            const lost = this.lostIds.delete(id);
+            if (!this.refusedIds.delete(id) && !lost) {
                 this.stopped.push({ url, at: now() });
                 this.stopCount.update((count) => count + 1);
             }
             if (!this.playing.size) this.stopRewriting();
             this.save();
         };
+    }
+
+    private tellReading(): void {
+        this.reading.set([...this.playing.values()]);
+        this.tellPlaces();
+    }
+
+    private tellPlaces(): void {
+        const held = this.placesHeld();
+        this.withoutPlace.set([
+            ...new Set(
+                [...this.playing.values()].filter((url) => !held.includes(url))
+            ),
+        ]);
     }
 
     /** The addresses the players read now, one per player. */
@@ -237,8 +269,46 @@ export class PlayingStreamsService {
     placesHeld(): string[] {
         const held = new Set<string>();
         for (const [id, url] of this.playing)
-            if (!this.refusedIds.has(id)) held.add(url);
+            if (this.holdsPlace(id)) held.add(url);
         return [...held];
+    }
+
+    private holdsPlace(id: number): boolean {
+        return !this.refusedIds.has(id) && !this.lostIds.has(id);
+    }
+
+    /**
+     * 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35: « il
+     * y avait une deuxième personne sur le compte […] j'ai pas eu la notif
+     * […] compte plein »): the provider cut the film a player here reads on
+     * `url` — its place went to whoever took it. Counted as ours for the six
+     * minutes after its stop, it hid that person: « Compte plein » said
+     * nothing, and his next start cut them. {@link placeBack}: the player
+     * opens it again.
+     */
+    placeLost(url: string): void {
+        this.answers.delete(url);
+        this.markPlace(url, (id) => this.lostIds.add(id));
+    }
+
+    placeBack(url: string): void {
+        this.markPlace(url, (id) => this.lostIds.delete(id));
+    }
+
+    /** The addresses the players show now without a place ({@link placeLost}). */
+    lostUrls(): string[] {
+        return [...this.playing]
+            .filter(([id]) => this.lostIds.has(id))
+            .map(([, url]) => url);
+    }
+
+    private markPlace(url: string, mark: (id: number) => unknown): void {
+        for (const [id, playing] of this.playing) if (playing === url) mark(id);
+        this.tellPlaces();
+        // What the next run would take for its own changes (C319 b), and what
+        // the PC tells its server (C407 D).
+        this.stopCount.update((count) => count + 1);
+        this.save();
     }
 
     /**
@@ -312,8 +382,10 @@ export class PlayingStreamsService {
                 this.refusedIds.set(id, status ?? null);
                 marked = true;
             }
+        if (!marked) return;
+        this.tellPlaces();
         // What the next run would take for its own changes (C319 b).
-        if (marked) this.save();
+        this.save();
     }
 
     /** The addresses of the players open now on a refusal ({@link refused}). */
@@ -341,7 +413,7 @@ export class PlayingStreamsService {
     private save(): void {
         const nowMs = Date.now();
         const playingAsStopped = [...this.playing]
-            .filter(([id]) => !this.refusedIds.has(id))
+            .filter(([id]) => this.holdsPlace(id))
             .map(([, url]) => ({ url, at: nowMs }));
         writeStoppedStreams([...this.stopped, ...playingAsStopped], nowMs);
     }
@@ -381,7 +453,10 @@ export class PlayingAnywhereService {
     /** The phone's read of its PC's stops, signed by the source interceptor. */
     private readonly http = inject(HttpClient);
     private readonly elsewhere = signal<readonly string[]>(
-        readElsewherePlaying()
+        readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
+    );
+    private readonly elsewhereLost = signal<readonly string[]>(
+        readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL)
     );
     private readonly elsewhereStops =
         signal<readonly AuroraElsewhereStop[]>(readElsewhereStops());
@@ -390,6 +465,18 @@ export class PlayingAnywhereService {
     /** What the phone alone reads now (none of this app's players). */
     readonly elsewhereNow: Signal<readonly string[]> =
         this.elsewhere.asReadonly();
+
+    /**
+     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: of {@link elsewhereNow}, what holds
+     * a place — for « Compte plein » alone: a film cut on the phone holds
+     * none, whoever cut it does, and the sheet must not say « ton
+     * téléphone ». The downloads' pause keeps the whole list: a download that
+     * went on then would take the place back from that person.
+     */
+    readonly elsewhereHeldNow: Signal<readonly string[]> = computed(() => {
+        const lost = this.elsewhereLost();
+        return this.elsewhere().filter((url) => !lost.includes(url));
+    });
 
     /**
      * 4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1 (2/2): on the phone, what
@@ -408,7 +495,12 @@ export class PlayingAnywhereService {
     constructor() {
         if (typeof window === 'undefined') return;
         const take = () => {
-            this.elsewhere.set(readElsewherePlaying());
+            this.elsewhere.set(
+                readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
+            );
+            this.elsewhereLost.set(
+                readElsewhereUrls(AURORA_ELSEWHERE_LOST_GLOBAL)
+            );
             this.elsewhereStops.set(readElsewhereStops());
         };
         window.addEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take);
@@ -521,24 +613,6 @@ function refusedAtFirstRequest(
         return details === 'manifestLoadError';
     }
     return issue.mpegTs?.engineDetails === 'Exception';
-}
-
-function readElsewherePlaying(): string[] {
-    if (typeof window === 'undefined') return [];
-    return parseAuroraPlayingUrls(
-        (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_PLAYING_GLOBAL
-        ]
-    );
-}
-
-function readElsewhereStops(): AuroraElsewhereStop[] {
-    if (typeof window === 'undefined') return [];
-    return parseAuroraElsewhereStops(
-        (window as unknown as Record<string, unknown>)[
-            AURORA_ELSEWHERE_STOPPED_GLOBAL
-        ]
-    );
 }
 
 /**

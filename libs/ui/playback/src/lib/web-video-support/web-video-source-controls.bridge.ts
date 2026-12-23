@@ -89,6 +89,9 @@ export class WebVideoSourceControlsBridge {
             setSubtitleDelay: (seconds) =>
                 this.tracks.setSubtitleDelay(seconds),
             canAdjustSubtitleDelay: () => this.tracks.canAdjustSubtitleDelay(),
+            getSubtitleFrameRate: () => this.tracks.getSubtitleFrameRate(),
+            setSubtitleFrameRate: (rate) =>
+                this.tracks.setSubtitleFrameRate(rate),
             getSubtitleStyle: () => this.subtitleStyle.current(),
             setSubtitleStyle: (style) => this.subtitleStyle.set(style),
             getQualityLevels: () => this.tracks.getQualityLevels(),

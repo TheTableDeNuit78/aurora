@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index e9d866a..4b1f047 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -335,7 +335,6 @@ export class WebVideoControlsAdapter implements PlayerController {
+             ),
+         setSubtitleFrameRate: (rate) => {
+             this.opts.setSubtitleFrameRate?.(rate);
+-            this.refresh();
+         },
+         setSubtitleStyle: (style) =>
+             applyTrackSelection(this.opts.setSubtitleStyle, style, () =>

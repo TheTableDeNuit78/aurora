@@ -6,6 +6,7 @@ import {
     launchElectronApp,
     openGlobalFavorites,
     resetMockServers,
+    restartElectronApp,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
@@ -42,7 +43,7 @@ test.describe('The star on each card (C68 A)', () => {
     }) => {
         test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
+        let app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
@@ -272,6 +273,47 @@ test.describe('The star on each card (C68 A)', () => {
                         (element) => getComputedStyle(element).color
                     )
                 ).toBe(YELLOW);
+            });
+
+            // 5-ETOILE-CLIC-PERDU-SI-PAGE-REFERMEE-F2: what a click leaves
+            // when Aurora closes before the base answered it.
+            await test.step('a star clicked as Aurora closes is written at the next start', async () => {
+                const saved = (open: Page) =>
+                    open.evaluate(async () =>
+                        (await window.electron.dbGetAllGlobalFavorites()).map(
+                            (row) => ({
+                                playlistId: row.playlist_id,
+                                type: row.type,
+                                xtreamId: row.xtream_id,
+                            })
+                        )
+                    );
+                const before = await saved(page);
+                const film = before.find((row) => row.type === 'movie');
+                expect(film).toBeDefined();
+                expect(before).toHaveLength(2);
+                await page.evaluate(
+                    (clicked) =>
+                        localStorage.setItem(
+                            'xtream-clicked-stars',
+                            JSON.stringify({
+                                [`${clicked.playlistId}:${clicked.type}:${clicked.xtreamId}`]:
+                                    clicked,
+                            })
+                        ),
+                    { ...film, starred: false, at: Date.now() }
+                );
+                app = await restartElectronApp(app, dataDir);
+                await expect
+                    .poll(() => saved(app.mainWindow), { timeout: 30_000 })
+                    .toEqual(before.filter((row) => row.type === 'live'));
+                await expect
+                    .poll(() =>
+                        app.mainWindow.evaluate(() =>
+                            localStorage.getItem('xtream-clicked-stars')
+                        )
+                    )
+                    .toBeNull();
             });
         } finally {
             await closeElectronApp(app);

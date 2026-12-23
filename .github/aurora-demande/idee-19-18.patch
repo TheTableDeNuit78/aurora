@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+index c9a0d32..305c5dd 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+@@ -313,7 +313,7 @@ export class WebVideoExternalSubtitles {
+         const shift = this.delaySeconds - this.offsetSeconds;
+         const scale = subtitleFrameRateScale(frameRate);
+         return {
+-            startSeconds: cue.startSeconds * scale + shift,
++            startSeconds: (cue.startSeconds + shift) * scale,
+             endSeconds: cue.endSeconds * scale + shift,
+         };
+     }

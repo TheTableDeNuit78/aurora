@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts b/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
+index ea4feb5..ad26e05 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts
+@@ -344,7 +344,7 @@ export class WebVideoSourceTracks {
+     }
+ 
+     setSubtitleFrameRate(rate: SubtitleFrameRate): void {
+-        this.externalSubtitles.setFrameRate(rate);
++        void rate;
+     }
+ 
+     private passDelayToFilm(): void {

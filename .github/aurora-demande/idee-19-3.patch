@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html
+index d332b18..50e15fc 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html
+@@ -272,7 +272,7 @@
+                             type="button"
+                             (appHoldRepeat)="
+                                 subtitleSettings().adjustDelay(
+-                                    -subtitleDelayStep * $event
++                                    subtitleDelayStep * $event * 1
+                                 )
+                             "
+                             [attr.aria-label]="

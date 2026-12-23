@@ -18,11 +18,12 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         inset: 0;
         z-index: 5;
         display: block;
+        // The middle buttons grow with the mini, pulled or pinched bigger.
+        container-type: inline-size;
         color: #fff;
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
-        -webkit-tap-highlight-color: transparent;
     }
 
     .mini__progress {
@@ -137,7 +138,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         background: transparent;
         color: inherit;
         cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
 
         &:active {
             background: rgba(255, 255, 255, 0.14);
@@ -159,13 +159,17 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         right: 4px;
     }
 
+    // 3R-TEL-MINI-BOUTONS-AGRANDIS-F1 — the mock-up's two sizes
+    // (mini-lecteur.html:67-72, 91-95): as it opens (240 px wide at most),
+    // and across the whole width (366 px); between the two, a straight line.
+    // The corners and the pause's drawing keep one size.
     .mini__center {
         position: absolute;
         inset: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 10px;
+        gap: clamp(10px, calc(9.52cqw - 12.86px), 22px);
         pointer-events: none;
 
         .mini__button {
@@ -175,13 +179,13 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     }
 
     .mini__jump {
-        width: 40px;
-        height: 40px;
+        width: clamp(40px, calc(24.76px + 6.35cqw), 48px);
+        height: clamp(40px, calc(24.76px + 6.35cqw), 48px);
     }
 
     .mini__toggle {
-        width: 46px;
-        height: 46px;
+        width: clamp(46px, calc(26.95px + 7.94cqw), 56px);
+        height: clamp(46px, calc(26.95px + 7.94cqw), 56px);
         background: rgba(255, 255, 255, 0.16);
     }
 
@@ -193,6 +197,11 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         stroke-width: 1.8;
         stroke-linecap: round;
         stroke-linejoin: round;
+    }
+
+    .mini__jump .mini__icon {
+        width: clamp(24px, calc(12.57px + 4.76cqw), 30px);
+        height: clamp(24px, calc(12.57px + 4.76cqw), 30px);
     }
 
     .mini__icon--corner {

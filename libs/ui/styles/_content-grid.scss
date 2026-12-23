@@ -22,7 +22,9 @@
     cursor: pointer;
     border-radius: 10px;
     overflow: hidden;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
 
     &:hover {
         transform: translateY(-3px);
@@ -134,7 +136,7 @@
     pointer-events: none;
     // Entrance under 300ms, ease-out: the caption answers a hover, it is
     // not a state change worth choreographing.
-    transition: opacity 150ms ease-out;
+    transition: opacity 150ms ease-out -16ms;
 
     // The clamp lives on a child: `overflow: hidden` clips at the padding
     // edge, so a clamped element with its own padding paints the third

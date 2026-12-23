@@ -228,9 +228,7 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
                 )
                 .first();
             await expect(rond).toBeVisible({ timeout: 30_000 });
-            // Sa taille par son CSS : le rond grandit de 0,9 à 1 en entrant
-            // (`gentleFloat`, 0,6 s, une échelle qui ne change pas le CSS), et la
-            // page peut le redessiner pendant la mesure (une boîte lue alors
+            // Sa taille par son CSS : la page peut le redessiner pendant la mesure (une boîte lue alors
             // manquait, 1 passage sur 2) ; toHaveCSS relit jusqu'à la bonne taille.
             await expect(rond).toHaveCSS('width', '72px');
             await expect(rond).toHaveCSS('height', '72px');

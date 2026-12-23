@@ -1,0 +1,17 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+index c9a0d32..04e89c5 100644
+--- a/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
++++ b/libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.ts
+@@ -171,8 +171,10 @@ export class WebVideoExternalSubtitles {
+         if (!entry) {
+             return;
+         }
+-        entry.frameRate = rate;
+-        this.applyDelayToEntry(entry);
++        for (const each of this.entries) {
++            each.frameRate = rate;
++            this.applyDelayToEntry(each);
++        }
+         this.config.refresh();
+     }
+ 

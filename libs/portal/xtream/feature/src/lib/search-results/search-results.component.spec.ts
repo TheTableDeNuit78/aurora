@@ -1,12 +1,15 @@
-import { signal } from '@angular/core';
+import { computed, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { announceContentLanguageChange } from '@iptvnator/services';
 import { SearchResultsComponent } from './search-results.component';
 import {
+    HIDDEN_TITLES_STORAGE_KEY,
+    hiddenTitleKeysOf,
     SearchFilters,
     XtreamContentItem,
+    XtreamHiddenTitlesService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -63,6 +66,10 @@ class MockXtreamStore {
     readonly isLoadingContent = signal(false);
     readonly isLoadingCategories = signal(false);
     readonly isImporting = signal(false);
+    private readonly hidden = inject(XtreamHiddenTitlesService);
+    readonly hiddenTitleKeys = computed(() =>
+        hiddenTitleKeysOf(this.hidden.titles())
+    );
 
     setSearchTerm = jest.fn((term: string) => {
         this.searchTerm.set(term);
@@ -79,6 +86,7 @@ class MockXtreamStore {
         this.searchResultsTerm.set(null);
     });
     searchContent = jest.fn();
+    prepareSearch = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
@@ -312,6 +320,50 @@ describe('SearchResultsComponent in-portal result window', () => {
         expect(shown()).toEqual([]);
     });
 
+    it('leaves out the films and series hidden by hand where « Sans ce que tu as caché » is ticked (C637)', () => {
+        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+        const hidden = TestBed.inject(XtreamHiddenTitlesService);
+        const component = TestBed.runInInjectionContext(
+            () => new SearchResultsComponent()
+        );
+        const rows = (
+            [
+                ['movie', 'AMÉLIE'],
+                ['series', 'Amélie'],
+                ['live', 'Amélie'],
+                ['movie', 'Amélie 2'],
+                ['series', 'Wild Cards'],
+                ['movie', 'Wild Cards'],
+            ] as const
+        ).map(([type, title], index) =>
+            createSearchItem({
+                id: index + 1,
+                xtream_id: index + 1,
+                type,
+                title,
+            })
+        );
+        const shown = () => component.shownSearchResults().map((row) => row.id);
+        store.searchResults.set(rows);
+        try {
+            component.toggleExcludeHidden(true);
+            // Nothing hidden: the same list, its window not reset.
+            expect(component.shownSearchResults()).toBe(rows);
+
+            hidden.hide('vod', 'Amelie');
+            hidden.hide('series', 'Wild Cards');
+            expect(shown()).toEqual([2, 3, 4, 6]);
+            // Found all the same: no « Me prévenir quand il arrive ».
+            expect(component.foundSearchResults()).toBe(rows);
+
+            component.toggleExcludeHidden(false);
+            expect(component.shownSearchResults()).toBe(rows);
+        } finally {
+            localStorage.removeItem('xtream-search-exclude-hidden');
+            localStorage.removeItem(HIDDEN_TITLES_STORAGE_KEY);
+        }
+    });
+
     it('changes the reset identity on filter-only transitions', () => {
         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
         const component = TestBed.runInInjectionContext(
@@ -533,6 +585,8 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
         );
         TestBed.flushEffects();
         expect(searchedTerms(store)).toEqual(['matrix']);
+        // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: nothing to ready before the lists.
+        expect(store.prepareSearch).not.toHaveBeenCalled();
 
         // Nothing found yet, and nothing said of it: the page waits, never
         // « Aucun résultat » for a title about to come.
@@ -550,6 +604,7 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
 
         expect(searchedTerms(store)).toEqual(['matrix', 'matrix']);
         expect(component.isWaitShown()).toBe(true);
+        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
     });
 
     it('searches once when a new term and the loaded catalog arrive together', () => {
@@ -572,6 +627,7 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
         TestBed.flushEffects();
 
         expect(searchedTerms(store)).toEqual(['matrix']);
+        expect(store.prepareSearch).toHaveBeenCalledTimes(1);
     });
 });
 

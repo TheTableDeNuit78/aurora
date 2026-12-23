@@ -1,5 +1,9 @@
 import type { PlayerTrack } from '../player-controls/player-controls.model';
-import { clampSubtitleDelay } from '../player-controls/subtitle-style';
+import {
+    type SubtitleFrameRate,
+    clampSubtitleDelay,
+    subtitleFrameRateScale,
+} from '../player-controls/subtitle-style';
 import {
     type ExternalSubtitleFile,
     type ParsedSubtitleCue,
@@ -22,6 +26,8 @@ interface ExternalSubtitleEntry {
     track: TextTrack | null;
     /** Same order as `cues`; kept so delay changes can re-time exactly. */
     trackCues: VTTCue[];
+    /** Idea 19: what this file was made for; each file keeps its own. */
+    frameRate: SubtitleFrameRate;
 }
 
 export interface WebVideoExternalSubtitlesConfig {
@@ -72,7 +78,7 @@ export class WebVideoExternalSubtitles {
 
     /** True while an external track is the one actually rendering. */
     hasSelectedTrack(): boolean {
-        return this.entries.some((entry) => entry.track?.mode === 'showing');
+        return this.shownEntry() !== undefined;
     }
 
     ownsTrack(track: TextTrack): boolean {
@@ -98,6 +104,7 @@ export class WebVideoExternalSubtitles {
             cues,
             track: null,
             trackCues: [],
+            frameRate: 'film',
         };
         if (!this.attachEntry(entry)) {
             return false;
@@ -153,6 +160,22 @@ export class WebVideoExternalSubtitles {
         this.config.refresh();
     }
 
+    /** Undefined while no loaded file is the subtitle shown. */
+    getFrameRate(): SubtitleFrameRate | undefined {
+        return this.shownEntry()?.frameRate;
+    }
+
+    /** Of the file shown; the delay stays what it was. */
+    setFrameRate(rate: SubtitleFrameRate): void {
+        const entry = this.shownEntry();
+        if (!entry) {
+            return;
+        }
+        entry.frameRate = rate;
+        this.applyDelayToEntry(entry);
+        this.config.refresh();
+    }
+
     /**
      * The element restarted (its `loadstart`): a relay that took the film,
      * jumped, or gave it back counts from another second of the film — the
@@ -199,6 +222,10 @@ export class WebVideoExternalSubtitles {
         this.delaySeconds = 0;
     }
 
+    private shownEntry(): ExternalSubtitleEntry | undefined {
+        return this.entries.find((entry) => entry.track?.mode === 'showing');
+    }
+
     private attachEntry(entry: ExternalSubtitleEntry): boolean {
         const video = this.config.getVideo();
         const CueCtor = (
@@ -225,7 +252,7 @@ export class WebVideoExternalSubtitles {
             // Push incrementally so the catch below can remove exactly the
             // cues that made it onto the track before a mid-loop failure.
             for (const cue of entry.cues) {
-                const shifted = this.shiftCueTimes(cue);
+                const shifted = this.shiftCueTimes(cue, entry.frameRate);
                 const vttCue = new CueCtor(
                     shifted.startSeconds,
                     shifted.endSeconds,
@@ -263,13 +290,19 @@ export class WebVideoExternalSubtitles {
 
     private applyDelayToEntry(entry: ExternalSubtitleEntry): void {
         for (let index = 0; index < entry.trackCues.length; index += 1) {
-            const shifted = this.shiftCueTimes(entry.cues[index]);
+            const shifted = this.shiftCueTimes(
+                entry.cues[index],
+                entry.frameRate
+            );
             entry.trackCues[index].startTime = shifted.startSeconds;
             entry.trackCues[index].endTime = shifted.endSeconds;
         }
     }
 
-    private shiftCueTimes(cue: ParsedSubtitleCue): {
+    private shiftCueTimes(
+        cue: ParsedSubtitleCue,
+        frameRate: SubtitleFrameRate
+    ): {
         startSeconds: number;
         endSeconds: number;
     } {
@@ -278,9 +311,10 @@ export class WebVideoExternalSubtitles {
         // every pre-roll cue simultaneously at t=0 under a negative delay —
         // or, relayed, every line before the relay's start.
         const shift = this.delaySeconds - this.offsetSeconds;
+        const scale = subtitleFrameRateScale(frameRate);
         return {
-            startSeconds: cue.startSeconds + shift,
-            endSeconds: cue.endSeconds + shift,
+            startSeconds: cue.startSeconds * scale + shift,
+            endSeconds: cue.endSeconds * scale + shift,
         };
     }
 }

@@ -6,6 +6,7 @@ import {
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
 import {
+    type PositionsLoadState,
     XtreamPlaylistData,
     XtreamSheetPrefetch,
     XtreamStore,
@@ -54,9 +55,7 @@ describe('XtreamCatalogFacadeService', () => {
     const isPaginatedContentLoading = signal(false);
     const contentSortMode = signal<PortalCatalogSortMode>('date-desc');
     const watchStateFilter = signal<PortalWatchStateFilter>(null);
-    const positionsLoadState = signal<'idle' | 'loading' | 'ready' | 'error'>(
-        'idle'
-    );
+    const positionsLoadState = signal<PositionsLoadState>('idle');
     const positionsPlaylistId = signal<string | null>(null);
     const currentPlaylist = signal<XtreamPlaylistData | null>(PLAYLIST_ONE);
     const mergeDuplicatesState = signal({ vod: false, series: false });
@@ -397,6 +396,9 @@ describe('XtreamCatalogFacadeService', () => {
         expect(service.watchStateFilter()).toBe('watched');
         positionsPlaylistId.set('playlist-1');
         positionsLoadState.set('ready');
+        expect(service.watchFilterLoadState()).toBe('ready');
+        // Read again, the page is told nothing: its grid stays.
+        positionsLoadState.set('refreshing');
         expect(service.watchFilterLoadState()).toBe('ready');
         currentPlaylist.set(PLAYLIST_TWO);
         expect(service.watchFilterLoadState()).toBe('idle');

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/subtitle-style.ts b/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
+index ee08754..0fd50dd 100644
+--- a/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
++++ b/libs/ui/playback/src/lib/player-controls/subtitle-style.ts
+@@ -53,7 +53,7 @@ export const SUBTITLE_COLOR_PRESETS: ReadonlyArray<PlayerPreset<string | null>>
+     ];
+ 
+ /** One click (idea 19); a button held repeats it (`HoldRepeatDirective`). */
+-export const SUBTITLE_DELAY_STEP_SECONDS = 0.1;
++export const SUBTITLE_DELAY_STEP_SECONDS = 0.5;
+ 
+ /**
+  * Idea 19: the frame rate a loaded file was made for, `film` being the one

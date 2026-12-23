@@ -923,6 +923,64 @@ test('the same directory given twice (Series first) counts its passes once', (t)
     assert.match(r.stdout, /sur 3 passages\n/);
 });
 
+// The locks of the 3 (ceilings-f3.json: Movies and Series shown again), on two series of 22 Dec 2026 (window 2, hidden desktop, 3 passes
+// each, with and without animations): the exe of 09:32, before 5-SERIES-F3, and the exe with it (23:18).
+const CEILINGS_F3 = path.join(HERE, 'ceilings-f3.json');
+const ceilingsF3 = JSON.parse(fs.readFileSync(CEILINGS_F3, 'utf8'));
+const series5 = (side) => [
+    series(`5-series/${side}-normal`),
+    series(`5-series/${side}-reduced`),
+];
+const named = (r) =>
+    r.rows.map((row) => [row.lock.ecran, row.lock.tour, row.reduced.med]);
+
+test('every lock of the 3 falls on the exe before 5-SERIES-F3', () => {
+    const r = judge(...series5('before'), ceilingsF3);
+    assert.equal(r.witness.loaded, false);
+    assert.deepEqual(named(r), [
+        ['series', 2, 94],
+        ['films', 2, 89],
+    ]);
+    for (const row of r.rows)
+        assert.deepEqual(row.faults, [
+            `sans animations ${row.reduced.med} > ${row.lock.reduitMax}`,
+        ]);
+});
+
+test('every lock of the 3 passes on the exe with it, and falls 1 ms above its ceiling', () => {
+    const [normal, reduced] = series5('after');
+    const r = judge(normal, reduced, ceilingsF3);
+    assert.equal(r.witness.loaded, false);
+    assert.equal(r.fell, false);
+    assert.equal(r.rows.length, 2);
+    for (const { lock, reduced: now } of r.rows) {
+        const at = (ms) =>
+            judge(
+                normal,
+                slower(reduced, lock.ecran, lock.tour, ms - now.med),
+                { ...ceilingsF3, verrous: [lock] }
+            ).fell;
+        assert.equal(at(lock.reduitMax), false, lock.nom);
+        assert.equal(at(lock.reduitMax + 1), true, lock.nom);
+    }
+});
+
+test('the command exits 1 before it and 0 with it, on the ceilings of the 3', () => {
+    const run = (side) =>
+        spawnSync(
+            process.execPath,
+            [
+                path.join(HERE, 'check-speed-locks.mjs'),
+                path.join(FIX, `5-series/${side}-normal`),
+                path.join(FIX, `5-series/${side}-reduced`),
+                CEILINGS_F3,
+            ],
+            { encoding: 'utf8' }
+        ).status;
+    assert.equal(run('before'), 1);
+    assert.equal(run('after'), 0);
+});
+
 // 5-SONDE-FICHE-TETE-OU-ENTIERE-F4 (the 4, 22 Dec 2026): on 28 Nov at 19:48 the film of the « fiche » tour was opened in the profile's
 // copy, which keeps its detail since. The probe then measured the whole sheet, drawn at once, against ceilings posed on the head alone,
 // and read a slowdown the app never had. The pass now says which sheet it saw, and a lock which one its ceiling was measured on.
