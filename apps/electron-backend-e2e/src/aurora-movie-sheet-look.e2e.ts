@@ -433,8 +433,6 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
             'vod-send-to-tv',
             'vod-download-start',
             'vod-favorite-toggle',
-            // « Liste » (idea 122): his own lists.
-            'vod-lists',
             'vod-watched-toggle',
             'vod-more-menu',
         ]);
@@ -510,18 +508,6 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
             'star_border'
         );
         expect((await box(star.locator('mat-icon'))).width).toBeCloseTo(16, 0);
-        // Idea 122: « Liste », beside the star and drawn as it is.
-        const lists = button('vod-lists');
-        await expect(lists).toHaveText('List');
-        await expect(lists).toHaveAttribute('aria-label', 'Add to a list');
-        await expect(lists).toHaveAttribute('aria-pressed', 'false');
-        await expect(lists.locator('mat-icon')).toHaveAttribute(
-            'data-mat-icon-name',
-            'bookmark_border'
-        );
-        const listsBox = await box(lists);
-        expect(listsBox.x - (starBox.x + starBox.width)).toBeCloseTo(10, 0);
-        expect(listsBox.height).toBeCloseTo(39, 0);
         const watchedButton = button('vod-watched-toggle');
         await expect(watchedButton).toHaveText('Watched');
         await expect(watchedButton).toHaveAttribute(
@@ -530,7 +516,7 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
             'Mark as Watched'
         );
         const watched = await box(watchedButton);
-        expect(watched.x - (listsBox.x + listsBox.width)).toBeCloseTo(10, 0);
+        expect(watched.x - (starBox.x + starBox.width)).toBeCloseTo(10, 0);
         expect(watched.height).toBeCloseTo(39, 0);
 
         const more = button('vod-more-menu');

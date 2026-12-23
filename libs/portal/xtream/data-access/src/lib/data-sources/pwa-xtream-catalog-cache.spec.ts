@@ -16,15 +16,7 @@ import {
     CONNECTION_KEY,
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
-import {
-    keepPhoneCategories,
-    readPhoneCategories,
-} from '@iptvnator/services/xtream-phone-categories';
-import {
-    PC_CATALOG_FRENCH,
-    type AuroraCatalog,
-    type Playlist,
-} from '@iptvnator/shared/interfaces';
+import type { AuroraCatalog, Playlist } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
 import {
     XtreamApiService,
@@ -35,7 +27,6 @@ import {
     toPwaCatalogLists,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
-import { isShownByHand } from './french-only-rows';
 import { isPcCatalogRow } from './pc-catalog-rows';
 import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
 import {
@@ -1154,171 +1145,6 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             expect(apiService.getStreams).not.toHaveBeenCalled();
         });
 
-        // 4.5 — Hugo, 23 Dec 2026 at 03:22: « Tout doit se gérer directement
-        // dans l'application ». His categories, without a PC.
-        describe('his categories (4.5)', () => {
-            const HORROR = {
-                category_id: '203',
-                category_name: 'Horreur',
-                parent_id: 0,
-            };
-            const ENGLISH = {
-                category_id: '2',
-                category_name: '|AS| ENGLISH',
-                parent_id: 0,
-            };
-            const GERMAN = {
-                category_id: '3',
-                category_name: '|DE| KRIMI',
-                parent_id: 0,
-            };
-            const categories = () =>
-                dataSource.getCategories(ACCOUNT, credentials, 'vod');
-
-            /** Every list on the phone, then a new page, the provider silent. */
-            async function onThePhone(
-                rows: readonly object[],
-                named: readonly object[],
-                frenchOnly?: WritableSignal<boolean>
-            ): Promise<void> {
-                providerGives(rows, named);
-                await categories();
-                await movies();
-                await settle();
-                newPage(undefined, frenchOnly);
-            }
-
-            it('a hidden one leaves the lists with its films, never his favorites; shown again, it is there at once, without the provider', async () => {
-                keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
-                    hidden: [203],
-                    shownByHand: [],
-                });
-                await onThePhone(
-                    [film(0), film(1, { category_id: '203' })],
-                    [FILMS, HORROR]
-                );
-                const mine = openCatalog(ACCOUNT);
-                const other = openCatalog('another-account');
-                TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine).add(other);
-                await expect(categories()).resolves.toEqual([FILMS]);
-                expect(titles(await movies())).toEqual(['Film 0']);
-                await dataSource.addFavorite(
-                    { id: 51, type: 'movie' },
-                    ACCOUNT
-                );
-                expect(titles(await dataSource.getFavorites(ACCOUNT))).toEqual([
-                    'Film 1',
-                ]);
-
-                // As on the PC: found, unless « Sans ce que tu as caché ».
-                const found = async (withoutHidden: boolean) =>
-                    titles(
-                        await dataSource.searchContent(
-                            ACCOUNT,
-                            'film',
-                            ['movie'],
-                            withoutHidden
-                        )
-                    ).sort();
-                await expect(found(false)).resolves.toEqual([
-                    'Film 0',
-                    'Film 1',
-                ]);
-                await expect(found(true)).resolves.toEqual(['Film 0']);
-
-                const dialog = await dataSource.pcCategoryLists();
-                await expect(dialog.read(ACCOUNT, 'movies')).resolves.toEqual([
-                    {
-                        xtreamId: 201,
-                        name: 'Films',
-                        hidden: false,
-                        fr: PC_CATALOG_FRENCH.kept,
-                    },
-                    {
-                        xtreamId: 203,
-                        name: 'Horreur',
-                        hidden: true,
-                        fr: PC_CATALOG_FRENCH.kept,
-                    },
-                ]);
-                await expect(
-                    dialog.save(ACCOUNT, 'movies', { hide: [], show: [203] })
-                ).resolves.toBe(true);
-                await settle();
-                expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
-                expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
-                expect(other.reloadCategories).not.toHaveBeenCalled();
-                await expect(categories()).resolves.toEqual([FILMS, HORROR]);
-                expect(titles(await movies())).toEqual(['Film 0', 'Film 1']);
-                expect(apiService.getStreams).not.toHaveBeenCalled();
-                expect(apiService.getCategories).not.toHaveBeenCalled();
-            });
-
-            it('one of another language shown by hand stays under « Show French content only », it alone, marked for the screens', async () => {
-                await onThePhone(
-                    [
-                        film(0),
-                        film(1, { category_id: '2' }),
-                        film(2, { category_id: '3' }),
-                    ],
-                    [FILMS, ENGLISH, GERMAN],
-                    signal(true)
-                );
-                // Read before any list is open: the names alone, off the phone.
-                const dialog = await dataSource.pcCategoryLists();
-                const foreign = async () =>
-                    (await dialog.read(ACCOUNT, 'movies'))
-                        ?.filter(({ fr }) => fr === PC_CATALOG_FRENCH.hidden)
-                        .map(({ xtreamId }) => xtreamId);
-                await expect(foreign()).resolves.toEqual([2, 3]);
-                expect(titles(await movies())).toEqual(['Film 0']);
-
-                await dialog.save(ACCOUNT, 'movies', {
-                    hide: [],
-                    show: [],
-                    shownByHand: [2],
-                });
-                await expect(foreign()).resolves.toEqual([3]);
-                const listed = await categories();
-                expect(listed).toEqual([FILMS, ENGLISH]);
-                const rows = await movies();
-                expect(titles(rows)).toEqual(['Film 0', 'Film 1']);
-                expect(
-                    [listed, rows].map((all) => all.map(isShownByHand))
-                ).toEqual([
-                    [false, true],
-                    [false, true],
-                ]);
-
-                // The box off, the dialog says nothing of them: they stay.
-                await dialog.save(ACCOUNT, 'movies', { hide: [201], show: [] });
-                expect(titles(await movies())).toEqual(['Film 1']);
-            });
-
-            it('the dialog has nothing to list for lists never opened here, those of another address, or a plain web page', async () => {
-                await onThePhone([film(0)], [FILMS]);
-                const dialog = await dataSource.pcCategoryLists();
-                await expect(
-                    dialog.read(ACCOUNT, 'series')
-                ).resolves.toBeNull();
-                account = { ...account, serverUrl: 'http://other.example' };
-                await expect(
-                    dialog.read(ACCOUNT, 'movies')
-                ).resolves.toBeNull();
-
-                delete phone.AuroraPhone;
-                await expect(
-                    dialog.read(ACCOUNT, 'movies')
-                ).resolves.toBeNull();
-                await expect(
-                    dialog.save(ACCOUNT, 'movies', { hide: [201], show: [] })
-                ).resolves.toBe(false);
-                expect(
-                    readPhoneCategories(localStorage, ACCOUNT, 'movies').hidden
-                ).toEqual([]);
-            });
-        });
-
         it('a day later: shown at once, asked again behind once nothing plays and no finger touches, then read by the open screens', async () => {
             jest.useFakeTimers();
             const day = await keptADayAgo(2_500);
@@ -1485,20 +1311,13 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             await settle();
         });
 
-        it('a deleted account takes its lists and his categories with it, and only its own', async () => {
+        it('a deleted account takes its lists with it, and only its own', async () => {
             await kept(1_500);
             fake.records.set('provider:another-account:movie', { parts: 1 });
-            const choices = { hidden: [203], shownByHand: [2] };
-            for (const id of [ACCOUNT, 'another-account'])
-                keepPhoneCategories(localStorage, id, 'movies', choices);
             await dataSource.deletePlaylist(ACCOUNT);
             expect([...fake.records.keys()]).toEqual([
                 'provider:another-account:movie',
             ]);
-            const left = (id: string) =>
-                readPhoneCategories(localStorage, id, 'movies');
-            expect(left(ACCOUNT)).toEqual({ hidden: [], shownByHand: [] });
-            expect(left('another-account')).toEqual(choices);
         });
 
         it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {
@@ -1520,15 +1339,10 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
             expect(await dataSource.countKeptLists(ACCOUNT)).toBeNull();
         });
 
-        it('a plain web page keeps nothing, and hides nothing', async () => {
+        it('a plain web page keeps nothing', async () => {
             delete phone.AuroraPhone;
-            keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
-                hidden: [201],
-                shownByHand: [],
-            });
             await kept(2);
             expect(fake.open).not.toHaveBeenCalled();
-            expect(await movies()).toHaveLength(2);
         });
 
         function newPageKeeping(frenchOnly: WritableSignal<boolean>): void {

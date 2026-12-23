@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -224,7 +224,7 @@ export function drawnGridRows(
+     rows: number
+ ): readonly NearRows[] {
+     if (kept === null || kept >= rows) return [near];
+-    const own = { start: Math.max(0, kept - 1), end: Math.min(rows, kept + 2) };
++    const own = { start: kept, end: kept + 1 };
+     if (own.end < near.start) return [own, near];
+     if (near.end < own.start) return [near, own];
+     return [

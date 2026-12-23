@@ -34,6 +34,16 @@
                 [style.height.px]="height"
             ></div>
         }
+        <!-- Those between the focused card and the screen, on the row they
+             are told: the cards, placed in turn, go around. -->
+        @if (gridWindow.middleSpacer(); as middle) {
+            <div
+                class="grid-list__spacer"
+                aria-hidden="true"
+                [style.grid-row]="middle.row"
+                [style.height.px]="middle.px"
+            ></div>
+        }
         @for (
             cell of gridWindow.rendered();
             track gridWindow.trackKey($index, cell);
@@ -59,6 +69,7 @@
                     : (badge?.text ?? null);
             @let starting = inTitleIds(startingIds(), item);
             @let unavailable = unavailableKey(item);
+            @let seen = seenQuality()?.(i.xtream_id);
             <mat-card
                 [attr.data-catalog-focus-key]="
                     i.id ??
@@ -83,13 +94,15 @@
                         ? channelTiles.rowLabel(
                               i,
                               title,
-                              tileNow?.program?.title
+                              tileNow?.program?.title,
+                              seen
                           )
                         : auroraTiles()
                           ? channelTiles.tileLabel(
                                 i,
                                 title,
-                                tileNow?.program?.title
+                                tileNow?.program?.title,
+                                seen
                             ) +
                             (unavailable
                                 ? ' · ' + (unavailable | translate)
@@ -179,6 +192,16 @@
                                     data-test-id="channel-row-4k"
                                     aria-hidden="true"
                                     >4K</span
+                                >
+                            }
+                            @if (seen) {
+                                &ngsp;<span
+                                    class="channel-row-seen"
+                                    data-test-id="channel-row-seen"
+                                    [attr.title]="
+                                        'CHANNELS.SEEN_QUALITY' | translate
+                                    "
+                                    >{{ seen }}</span
                                 >
                             }
                         </span>
@@ -375,6 +398,17 @@
                         >&ngsp;
                         @let program = tileNow?.program;
                         <span class="channel-tile-now">
+                            @if (seen) {
+                                <!-- Idea 50: never on the name's line, where
+                                     a long name is cut already. -->
+                                <span
+                                    class="channel-tile-seen"
+                                    data-test-id="channel-tile-seen"
+                                    [attr.title]="
+                                        'CHANNELS.SEEN_QUALITY' | translate
+                                    "
+                                    >{{ seen }}</span>&ngsp;
+                            }
                             @if (program) {
                                 <!-- Its whole title on hover, cut by « … »
                                      (the old `.nnNow`, direct.md § 3). -->
@@ -771,47 +805,8 @@
                                                 ? starIcon
                                                 : starBorderIcon
                                         "
-                                    ></span>
-                                </span>
-                                @if (listedIds(); as listed) {
-                                    <!-- Idea 122: its bookmark, beside the
-                                         star and drawn as it is. -->
-                                    @let cardIsListed =
-                                        listed.has(cardFavoriteId);
-                                    @let listHint =
-                                        (cardIsListed
-                                            ? 'TITLE_LISTS.LISTED'
-                                            : 'TITLE_LISTS.ADD'
-                                        ) | translate;
-                                    <span
-                                        role="button"
-                                        class="grid-card-fav grid-card-list"
-                                        [class.is-on]="cardIsListed"
-                                        data-test-id="grid-card-list"
-                                        [attr.aria-pressed]="cardIsListed"
-                                        [attr.aria-label]="listHint"
-                                        [attr.title]="listHint"
-                                        (click)="onListClick($event, item)"
-                                        (dblclick)="$event.stopPropagation()"
-                                        (keydown.enter)="
-                                            $event.stopPropagation()
-                                        "
-                                        (keydown.space)="
-                                            $event.stopPropagation()
-                                        "
-                                    >
-                                        <span
-                                            class="mat-icon notranslate mat-icon-no-color"
-                                            aria-hidden="true"
-                                            [innerHTML]="
-                                                cardIsListed
-                                                    ? bookmarkIcon
-                                                    : bookmarkBorderIcon
-                                            "
-                                        ></span>
-                                    </span>
-                                }
-                            </span>
+                                    ></span> </span
+                            ></span>
                         }
                         @if (i.watchState === 'watched') {
                             <!-- The old `.cardSeen`'s hint (films.md:477); a

@@ -225,6 +225,20 @@
     gap: 10px;
 }
 
+// Idea 50: what the channel really sent, a column before the times, whole:
+// the bar gives it its room.
+.epg-timeline--seen {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+.channel-name-row .epg-seen {
+    flex-shrink: 0;
+}
+
+.epg-placeholder .epg-seen {
+    margin-inline-end: 8px;
+}
+
 .epg-time {
     font-size: 0.75rem;
     line-height: 1;
@@ -372,6 +386,10 @@
         gap: 5px;
     }
 
+    .epg-timeline--seen {
+        grid-template-columns: auto auto minmax(24px, 1fr);
+    }
+
     .epg-time:last-child {
         display: none;
     }
@@ -406,7 +424,8 @@
         grid-template-columns: minmax(24px, 1fr);
     }
 
-    .channel-list-item:not(.compact) .epg-time:first-child {
+    .channel-list-item:not(.compact) .epg-time:first-child,
+    .channel-list-item:not(.compact) .epg-seen + .epg-time {
         display: none;
     }
 

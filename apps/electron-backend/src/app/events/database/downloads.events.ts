@@ -25,6 +25,7 @@ import {
     getDownloadFileAvailabilityWithTimeoutAsync,
 } from './download-file-availability';
 import { updateDownloadMetadataRequest } from './download-metadata-update';
+import { withKeptArtwork } from './download-kept-artwork';
 import { isDownloadMediaFile } from './download-media-file';
 import {
     resumeDownloadRequest,
@@ -261,7 +262,10 @@ ipcMain.handle('DOWNLOADS_GET_LIST', async (_event, playlistId?: string) => {
                   .where(eq(schema.downloads.playlistId, playlistId))
                   .orderBy(schema.downloads.createdAt)
             : query.orderBy(schema.downloads.createdAt));
-        return Promise.all(rows.map((row) => decorateDownloadItemAsync(row)));
+        return await withKeptArtwork(
+            Promise.all(rows.map((row) => decorateDownloadItemAsync(row))),
+            !playlistId
+        );
     } catch (error) {
         console.error('[Downloads] Error getting download list:', error);
         throw error;

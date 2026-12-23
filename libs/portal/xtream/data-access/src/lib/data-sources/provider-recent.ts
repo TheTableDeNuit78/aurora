@@ -6,7 +6,6 @@ import {
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
 import { frenchOnlyCategories, frenchOnlyStreams } from './french-only-rows';
-import { providerCategoryChoices } from './provider-category-choices';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import { PWA_CATALOG_OBJECT_STORE } from './pwa-catalog-cache';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
@@ -35,8 +34,6 @@ export interface ProviderRecentRows {
 export interface KeptProviderRecent extends ProviderRecentRows {
     readonly savedAt: number;
     readonly source: string;
-    /** The categories he hid or showed by hand when they were drawn (4.5). */
-    readonly choices?: string;
 }
 
 /**
@@ -129,8 +126,7 @@ export function newestProviderRows(
     type: ProviderRecentType,
     categories: readonly XtreamCategory[],
     rows: readonly XtreamCachedContentItem[],
-    now = Date.now(),
-    { hidden, shownByHand } = providerCategoryChoices(playlistId, type)
+    now = Date.now()
 ): ProviderRecentRows {
     const listed = new Set(frenchOnlyCategories([...categories], true));
     const foreign = new Set(
@@ -139,16 +135,14 @@ export function newestProviderRows(
             .map((category) => Number(category.category_id))
     );
     const isFrench = (item: XtreamCachedContentItem) =>
-        shownByHand.has(Number(item.category_id)) ||
-        (!foreign.has(Number(item.category_id)) &&
-            frenchOnlyStreams([item], [], true).length > 0);
+        !foreign.has(Number(item.category_id)) &&
+        frenchOnlyStreams([item], [], true).length > 0;
 
     const french: AuroraRecentRow[] = [];
     const all: AuroraRecentRow[] = [];
     for (const date of newestFirst(rows, type, now)) {
         if (!date || french.length === AURORA_RECENT_LIMIT) break;
         const item = rows[PLACES - 1 - (date % PLACES)];
-        if (hidden.has(Number(item.category_id))) continue;
         const inFrench = isFrench(item);
         // Few French ones: only the box is read of the others.
         if (!inFrench && all.length === AURORA_RECENT_LIMIT) continue;
@@ -175,14 +169,12 @@ export function keepProviderRecent(
     if (!isRecentType(type)) return Promise.resolve(false);
     return new Promise((resolve) => {
         const now = Date.now();
-        const choices = providerCategoryChoices(playlistId, type);
         const newest = newestProviderRows(
             playlistId,
             type,
             categories,
             rows,
-            now,
-            choices
+            now
         );
         let changed = true;
         const transaction = database.transaction(
@@ -210,7 +202,6 @@ export function keepProviderRecent(
                     ...newest,
                     savedAt: now,
                     source,
-                    choices: choices.key,
                 } satisfies KeptProviderRecent,
                 key
             );

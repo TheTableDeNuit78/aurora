@@ -280,6 +280,33 @@ describe('PwaXtreamDataSource, each title folded once', () => {
         expect(found[0]).toBe(cache.get('p-movie-content')?.[1]);
     });
 
+    // Idea 115: « Une faute de frappe ne cache plus le film ».
+    it('nor does a mistyped one, which gives the nearest titles to the page that asks for them', async () => {
+        const near = async (term: string) =>
+            (
+                await dataSource.searchContent(
+                    'p',
+                    term,
+                    ['movie'],
+                    false,
+                    true
+                )
+            ).map(({ name, nearMatch }) => [name, nearMatch]);
+        expect(await near('movie 2')).toEqual([['Été movie 2', undefined]]);
+
+        reads = 0;
+        // What waits goes in before the typos are counted.
+        const waiting = jest.fn();
+        setTimeout(waiting);
+        expect(await near('moive 2')).toEqual([['Été movie 2', true]]);
+        expect(waiting).toHaveBeenCalled();
+        // The three it counted the typos of, then the one given.
+        expect(reads).toBe(4);
+        expect(
+            await dataSource.searchContent('p', 'moive 2', ['movie'])
+        ).toEqual([]);
+    });
+
     it('nor does a search after a sheet told more about a title', async () => {
         await dataSource.searchContent('p', 'ete', ['movie', 'series']);
         const movies = cache.get('p-movie-content');

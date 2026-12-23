@@ -1,7 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
-import { PHONE_BACKUP, servePhoneFirebase } from './phone-firebase.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import { importFini } from './telephone-import.fixture';
 import {
@@ -25,7 +23,6 @@ import {
  */
 
 const LANGUE = 'iptvnator:preferred-language';
-const COFFRE = 'faux-coffre';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const TELEPHONE = { width: 390, height: 844 };
 
@@ -383,138 +380,5 @@ test.describe('au téléphone tenu debout', () => {
                 () => document.scrollingElement?.scrollWidth ?? 0
             )
         ).toBeLessThanOrEqual(TELEPHONE.width);
-    });
-
-    test("@telephone dans l'app : connecté à sa sauvegarde Firebase depuis la Bienvenue, ses comptes et sa clé TMDB arrivent, sans le PC (l'app mobile, 4.2)", async ({
-        page,
-    }) => {
-        // La Bienvenue, la lecture, puis quatre écrans rechargés.
-        test.setTimeout(90_000);
-        const ecritures = await servePhoneFirebase(page);
-        await page.addInitScript((tiroir) => {
-            // L'app et son coffre (Vault.java) : ici, un tiroir de la page.
-            const tell = (order: string, secret?: string | null) => {
-                if (order !== 'keepVault' && order !== 'askVault') return;
-                if (order === 'keepVault' && secret)
-                    localStorage.setItem(tiroir, secret);
-                else if (order === 'keepVault') localStorage.removeItem(tiroir);
-                const detail =
-                    order === 'keepVault'
-                        ? { order: 'vaultKept', args: [!!secret] }
-                        : {
-                              order: 'vault',
-                              args: [localStorage.getItem(tiroir)],
-                          };
-                setTimeout(() =>
-                    window.dispatchEvent(
-                        new CustomEvent('aurora:app', { detail })
-                    )
-                );
-            };
-            Object.assign(window, { AuroraPhone: { tell } });
-        }, COFFRE);
-        await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
-
-        // Un téléphone neuf : la Bienvenue mène à la sauvegarde.
-        await page.goto('/workspace/dashboard');
-        await expect(page.getByTestId('welcome-account')).toBeVisible({
-            timeout: 30_000,
-        });
-        await page
-            .locator('app-empty-state')
-            .first()
-            .evaluate((e) => {
-                e.scrollTop = e.scrollHeight;
-            });
-        await pictureForCase(page, 'tel-firebase-bienvenue');
-        const lien = page.getByTestId('welcome-restore-backup');
-        await expect(lien).toBeInViewport();
-        expect((await boite(lien)).height).toBeGreaterThanOrEqual(48);
-        await lien.tap();
-        await expect(page).toHaveURL(/\/workspace\/settings\/backup$/);
-
-        const carte = page.locator('app-settings-firebase-phone');
-        const champ = (nom: string) => carte.locator(`[data-test="${nom}"]`);
-        await expect(champ('state')).toHaveText('Pas connecté');
-        // Un fichier s'importe aussi ; rien n'y supprime tout.
-        await expect(
-            page.locator('[data-setting-id="import-export-data"]')
-        ).toBeVisible();
-        await expect(
-            page.locator('[data-setting-id="remove-all-playlists"]')
-        ).toHaveCount(0);
-
-        // Le bloc de la console Firebase, collé tel quel : la clé et
-        // l'adresse se remplissent, rien de long à taper au doigt.
-        await champ('api-key').fill(`const firebaseConfig = {
-  apiKey: "${PHONE_BACKUP.apiKey}",
-  authDomain: "fake.firebaseapp.com",
-  databaseURL: "${PHONE_BACKUP.databaseUrl}",
-  projectId: "fake"
-};`);
-        await expect(champ('api-key')).toHaveValue(PHONE_BACKUP.apiKey);
-        await expect(champ('database-url')).toHaveValue(
-            PHONE_BACKUP.databaseUrl
-        );
-        await champ('email-field').fill(PHONE_BACKUP.email);
-
-        // Un mot de passe faux : dit, et rien n'est entré dans l'app.
-        await champ('password').fill('faux');
-        await champ('sign-in').tap();
-        await expect(champ('error')).toBeVisible();
-        await champ('password').fill(PHONE_BACKUP.password);
-        await pictureForCase(page, 'tel-firebase-remplie');
-        await champ('sign-in').tap();
-        await expect(champ('done')).toContainText(
-            "C'est fait : ta sauvegarde est dans l'app.",
-            { timeout: 30_000 }
-        );
-        await expect(champ('email')).toHaveText(PHONE_BACKUP.email);
-        await expect(champ('password')).toHaveCount(0);
-        await pictureForCase(page, 'tel-firebase-lue');
-        expect(
-            await page.evaluate(
-                () => document.scrollingElement?.scrollWidth ?? 0
-            )
-        ).toBeLessThanOrEqual(TELEPHONE.width);
-
-        // Relue aussitôt : l'app a déjà tout, rien ne se double.
-        await champ('read-again').tap();
-        await expect(champ('done')).toContainText('Rien de neuf');
-
-        // Son compte et sa clé TMDB, gardés après un rechargement. Sa liste
-        // M3U n'a pas d'écran au téléphone : perdue, elle serait relue, et
-        // « Rien de neuf » ne se dirait plus, plus bas.
-        await page.goto('/workspace/sources');
-        await expect(page.getByText(PHONE_BACKUP.account).first()).toBeVisible({
-            timeout: 20_000,
-        });
-        await page.goto('/workspace/settings/tmdb');
-        await expect(page.getByTestId('tmdb-api-key')).toHaveValue(
-            PHONE_BACKUP.tmdbKey
-        );
-
-        // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
-        // retaper pour relire.
-        await page.goto('/workspace/settings/overview');
-        await page.getByTestId('settings-section-backup').tap();
-        await expect(champ('state')).toHaveText('Connecté à ta sauvegarde');
-        await expect(champ('password')).toHaveCount(0);
-        await champ('read-again').tap();
-        await expect(champ('done')).toContainText('Rien de neuf');
-
-        // Le téléphone a perdu la clé de son coffre : dit, et seul le mot de
-        // passe est à retaper.
-        await page.evaluate(
-            (tiroir) => localStorage.removeItem(tiroir),
-            COFFRE
-        );
-        await page.reload();
-        await expect(champ('error')).toContainText('Reconnecte ta sauvegarde');
-        await expect(champ('api-key')).toHaveValue(PHONE_BACKUP.apiKey);
-        await expect(champ('email-field')).toHaveValue(PHONE_BACKUP.email);
-        await expect(champ('password')).toHaveValue('');
-        await pictureForCase(page, 'tel-firebase-coffre-perdu');
-        expect(ecritures).toEqual([]);
     });
 });

@@ -129,7 +129,7 @@ export class SerialDetailsPlaybackService {
         () => this.xtreamStore.currentPlaylist()?.id ?? ''
     );
     private readonly playbackPositionState =
-        new SerialDetailsPlaybackPositionState();
+        new SerialDetailsPlaybackPositionState(() => this.selectedItem());
     private readonly watchToggles = new SerialDetailsWatchToggles({
         playbackPositions: this.playbackPositions,
         seasonWatch: this.seasonWatch,

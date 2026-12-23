@@ -171,6 +171,7 @@ class SearchLayoutStubComponent {
     readonly nearEndThresholdPx = input<number>();
     readonly searchTerm = input<string>();
     readonly resultsCount = input<number>();
+    readonly showResultsCount = input<boolean>();
     readonly isLoading = input<boolean>();
     readonly hasError = input<boolean>();
     readonly backAvailable = input<boolean>();
@@ -417,7 +418,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
         expect(show(RESULTS, true)).toEqual([false, false]);
         expect(show([], false)).toEqual([false, false]);
 
-        // Nothing to look for yet: the start of the search, not a wait.
+        // Two letters (idea 117): the start of the search, not a wait.
         store.searchTerm.set('al');
         expect(show([], true)).toEqual([false, false]);
     });

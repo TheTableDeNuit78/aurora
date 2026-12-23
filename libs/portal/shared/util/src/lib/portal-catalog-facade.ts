@@ -104,19 +104,6 @@ export interface PortalCatalogGridFavorites {
 }
 
 /**
- * Optional bookmark on each catalog card, beside its star (idea 122): which
- * cards are in one of his lists, by their grid id, and what its click and the
- * menu's row do.
- */
-export interface PortalCatalogTitleLists {
-    readonly ids: Signal<ReadonlySet<string> | null>;
-    /** The bookmark: puts the title in his last list, or opens the choice. */
-    mark(item: Record<string, unknown>): void;
-    /** Opens the choice of its lists. */
-    choose(item: Record<string, unknown>): void;
-}
-
-/**
  * Optional film rows of the card menu (C75 A; the old card's menu,
  * `films.md` § 3.2): « Marquer comme vu », « Copier le lien du flux » and
  * « Télécharger », each on what the film's page already does. The reads
@@ -242,8 +229,6 @@ export interface PortalCatalogFacade<
      * the page lives — never by the route's facade, which outlives it.
      */
     createGridFavorites?(): PortalCatalogGridFavorites;
-    /** Optional bookmark on each card (idea 122), made as the star is. */
-    createTitleLists?(): PortalCatalogTitleLists;
     /**
      * Optional film rows of the card menu (C75 A). Called once by the page,
      * in its own injection context, as the star is.

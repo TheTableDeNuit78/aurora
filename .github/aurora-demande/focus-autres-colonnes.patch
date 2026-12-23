@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -223,7 +223,7 @@ export function createGridRows<T extends object>(
+         const { look, columns } = seen.layout;
+         const count = drawn.items.length;
+         let news = false;
+-        if (parts.length > 1 && layout()?.columns !== columns) {
++        if (parts.length > 9) {
+             // Drawn for other columns, two parts share a row: which height
+             // is a spacer's cannot be told. A card says how tall a row can be.
+             const cards = grid.querySelectorAll<HTMLElement>('mat-card');

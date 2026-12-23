@@ -165,22 +165,10 @@ export class DownloadManagerActionsService {
             });
     }
 
-    private async performRemoveFromDisk(
+    private performRemoveFromDisk(
         items: readonly DownloadItem[]
     ): Promise<void> {
-        // A file taken by another action since the confirmation stays out.
-        const ids = items
-            .map((item) => item.id)
-            .filter((id) => !this.pendingIds().has(id));
-        if (ids.length === 0) {
-            return;
-        }
-        this.pendingIds.update((pending) => {
-            const next = new Set(pending);
-            for (const id of ids) next.add(id);
-            return next;
-        });
-        try {
+        return this.withAllPending(items, async (ids) => {
             const result = await this.fileDeletion.deleteFiles(ids);
             if (!result.success) {
                 this.showActionError(result.error);
@@ -193,6 +181,28 @@ export class DownloadManagerActionsService {
                     duration: kept ? 8000 : 4000,
                 });
             }
+        });
+    }
+
+    /** Work on several files at once: each is busy until it ends. */
+    async withAllPending(
+        items: readonly DownloadItem[],
+        work: (ids: number[]) => Promise<void>
+    ): Promise<void> {
+        // A file taken by another action since it was chosen stays out.
+        const ids = [...new Set(items.map((item) => item.id))].filter(
+            (id) => !this.pendingIds().has(id)
+        );
+        if (ids.length === 0) {
+            return;
+        }
+        this.pendingIds.update((pending) => {
+            const next = new Set(pending);
+            for (const id of ids) next.add(id);
+            return next;
+        });
+        try {
+            await work(ids);
         } finally {
             this.pendingIds.update((pending) => {
                 const next = new Set(pending);

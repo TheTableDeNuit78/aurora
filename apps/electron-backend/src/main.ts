@@ -33,6 +33,7 @@ import {
     type DeferredBootstrap,
 } from './app/startup/deferred-bootstrap';
 import type { DeferredEventsModule } from './app/startup/deferred-events';
+import { installErrorJournal } from './app/services/error-journal-install';
 import { acquireSingleInstanceLock } from './app/services/single-instance';
 import { holdQuitUntilSettled } from './app/services/quit-hold';
 import {
@@ -210,6 +211,10 @@ function startApp(): void {
     ) {
         return;
     }
+
+    // IDEE-199: what fails from here on is kept on this PC, by the instance
+    // that owns the profile alone.
+    installErrorJournal(app);
 
     // bootstrap app
     Main.bootstrapApp();

@@ -29,7 +29,6 @@ import { SerialDetailsSeasonsService } from './serial-details-seasons.service';
 import { SerialDetailsTvCastService } from './serial-details-tv-cast.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { OpenedSheetsService } from '@iptvnator/portal/shared/util';
-import { TitleListsService } from '@iptvnator/portal/shared/data-access/title-lists';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     configureSerialDetailsTestBed,
@@ -120,43 +119,6 @@ describe('SerialDetailsComponent', () => {
         } finally {
             window.removeEventListener('iptvnator-favorites-changed', heard);
         }
-    });
-
-    it('puts the series in « À voir plus tard » at the click of « Liste » (idea 122)', async () => {
-        localStorage.clear();
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        const button = () =>
-            (
-                fixture.nativeElement as HTMLElement
-            ).querySelector<HTMLButtonElement>('[data-testid="series-lists"]');
-        expect(button()?.getAttribute('aria-pressed')).toBe('false');
-
-        button()?.click();
-        fixture.detectChanges();
-
-        expect(button()?.getAttribute('aria-pressed')).toBe('true');
-        expect(
-            TestBed.inject(TitleListsService)
-                .lists()
-                .map(({ id, titles }) => [id, titles])
-        ).toEqual([
-            [
-                'later',
-                [
-                    {
-                        account: 'xtream-1',
-                        type: 'series',
-                        id: '103',
-                        name: 'Series One',
-                        poster: 'cover.jpg',
-                        at: expect.any(Number),
-                    },
-                ],
-            ],
-        ]);
-        localStorage.clear();
     });
 
     it('notes the series as opened for its account, so its « NOUVEAU » leaves (idée 22, C106 A)', async () => {
@@ -700,7 +662,8 @@ describe('SerialDetailsComponent', () => {
     it('plays an episode from the beginning despite a stored position', async () => {
         getSeriesPlaybackPositions.mockResolvedValue([
             {
-                contentXtreamId: 1001,
+                // Its number before the series was put back (idea 126).
+                contentXtreamId: 901,
                 contentType: 'episode',
                 seriesXtreamId: 103,
                 seasonNumber: 1,
