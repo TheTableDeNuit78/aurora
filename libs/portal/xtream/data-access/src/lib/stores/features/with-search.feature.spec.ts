@@ -273,6 +273,33 @@ describe('withSearch results and errors', () => {
         }
     );
 
+    // Idea 117: the web's list in memory finds « m6 » anywhere in a title;
+    // the PC's database ranks its own answer (French names among them).
+    it.each([
+        [false, [3, 1]],
+        [true, [1, 2, 3]],
+    ])(
+        'keeps, of what two letters find in memory, the names they start (database: %s)',
+        async (database, shown) => {
+            jest.spyOn(
+                TestBed.inject(RuntimeCapabilitiesService),
+                'supportsXtreamSqliteDataSource',
+                'get'
+            ).mockReturnValue(database);
+            searchContent.mockResolvedValue([
+                { xtream_id: 1, name: 'FR - M6+ MAX' },
+                { xtream_id: 2, name: 'FR - GEM6 TV' },
+                { xtream_id: 3, title: 'FR - M6 HEVC' },
+            ]);
+
+            await store.searchContent('m6', ['live']);
+
+            expect(store.searchResults().map((row) => row.xtream_id)).toEqual(
+                shown
+            );
+        }
+    );
+
     it('clears a previous error when the query is cleared', async () => {
         searchContent.mockRejectedValueOnce(new Error('offline'));
         await store.searchContent('news', ['live']);

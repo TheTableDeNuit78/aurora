@@ -55,7 +55,10 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
-import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
+import {
+    GLOBAL_SEARCH_MIN_LENGTH,
+    withoutForeignLanguageTitles,
+} from '@iptvnator/shared/interfaces';
 import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
@@ -160,8 +163,13 @@ export class SearchResultsComponent implements AfterViewInit {
     private static readonly EXCLUDE_HIDDEN_STORAGE_KEY =
         'xtream-search-exclude-hidden';
 
-    /** A term shorter than this searches nothing. */
-    readonly minSearchLength = 3;
+    /** A term shorter than this searches nothing: « M6 » does (idea 117). */
+    readonly minSearchLength = GLOBAL_SEARCH_MIN_LENGTH;
+    /**
+     * Shorter, a term that finds nothing is one still being typed: the page
+     * keeps its start, never « Aucun résultat » between two letters.
+     */
+    readonly minNotFoundLength = 3;
 
     /** Nothing of the portal's catalog is loading or importing any more. */
     private readonly isCatalogReady = computed(

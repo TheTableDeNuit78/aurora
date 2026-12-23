@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -7,7 +7,7 @@
+     [hasError]="xtreamStore.searchError()"
+     (retryClick)="executeSearch()"
+     [backAvailable]="true"
+-    [minSearchLength]="minNotFoundLength"
++    [minSearchLength]="minSearchLength"
+     [ownInitialState]="hasOwnInitialState()"
+     [nearEndHasMore]="hasMoreSearchResults()"
+     [nearEndRenderedCount]="renderedSearchResultsCount()"

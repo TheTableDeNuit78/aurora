@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/short-search-term.util.ts b/libs/shared/interfaces/src/lib/short-search-term.util.ts
+--- a/libs/shared/interfaces/src/lib/short-search-term.util.ts
++++ b/libs/shared/interfaces/src/lib/short-search-term.util.ts
+@@ -44,7 +44,7 @@ export function createShortTermRank(
+         return null;
+     }
+     if (typed.length < SHORT_TERM_LENGTH) {
+-        return () => null;
++        return null;
+     }
+     return (title) => {
+         const word = firstWordOf(titleLanguageLabel(title).name);

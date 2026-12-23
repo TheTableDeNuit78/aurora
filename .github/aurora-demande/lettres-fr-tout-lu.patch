@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+--- a/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-held-titles.ts
+@@ -73,9 +73,6 @@ function titlesHeldByIndexes(searchTerm: string): SQL | null {
+             // A spelling the folded pass asks of the index: LIKE misses some.
+             .filter((tokens) => !buildContentTitleFtsTokenMatchQuery(tokens))
+             .map((tokens) => titleLike(tokens, 'contains')),
+-        ...labelHeads.map(
+-            (pattern) => sql`${schema.content.title} NOT GLOB ${pattern}`
+-        ),
+     ];
+     const letters = start
+         .flatMap((token) => buildLikePatterns(token, 'prefix'))

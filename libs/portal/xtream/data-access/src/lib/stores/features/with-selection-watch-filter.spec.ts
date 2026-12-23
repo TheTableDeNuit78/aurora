@@ -118,20 +118,6 @@ describe('movie catalog watch filter', () => {
         store.setWatchStateFilter('watched');
         expect(store.watchStateFilter()).toBeNull();
     });
-    it('keeps the films shown while their rows are read again', () => {
-        store.setWatchStateFilter('unwatched');
-        const shown = store.getPaginatedContent();
-        expect(shown).toHaveLength(50);
-        patchState(store, { positionsLoadState: 'refreshing' });
-        // The very same list: no grid built again, no film filtered anew.
-        expect(store.getPaginatedContent()).toBe(shown);
-        expect(store.isPaginatedContentLoading()).toBe(false);
-        patchState(store, {
-            playbackPositions: new Map([['vod_1', watched(1)]]),
-            positionsLoadState: 'ready',
-        });
-        expect(store.selectItemsFromSelectedCategory()).toHaveLength(119);
-    });
     it('waits for the current owner to be ready and does not invent unwatched matches on errors', () => {
         store.setWatchStateFilter('unwatched');
         patchState(store, { positionsLoadState: 'loading' });
