@@ -1,0 +1,12 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -710,7 +710,7 @@
+                     [type]="contentType() ?? ''"
+                     [class.category-content-grid--showcase]="headerInGrid"
+                     [auroraCards]="headerInGrid"
+-                    [nearRows]="headerInGrid && nearRows"
++                    [nearRows]="false"
+                     [listRows]="
+                         headerInGrid && showcase.catalogView.view() === 'list'
+                     "

@@ -135,13 +135,6 @@ async function loadRuntime(options: {
         createWriteStream: jest.fn(() => new PassThrough()),
         existsSync: jest.fn(() => false),
     }));
-    // A disk that cannot tell its room, at once: the real answer comes from
-    // the machine, later than the turns counted here when it is busy (GitHub,
-    // 23 Dec 2026: a download still held after its case).
-    jest.doMock('node:fs/promises', () => ({
-        ...jest.requireActual('node:fs/promises'),
-        statfs: jest.fn().mockRejectedValue(new Error('ENOSYS: statfs')),
-    }));
     jest.doMock('./download-file-path', () => ({
         getPartialDownloadPath: (filePath: string) => `${filePath}.part`,
         getPartialDownloadSize: jest.fn(

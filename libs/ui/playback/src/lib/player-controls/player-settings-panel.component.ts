@@ -9,6 +9,8 @@ import {
     inject,
     input,
     output,
+    signal,
+    viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,6 +22,7 @@ import type { SettingsGroup } from './controls-settings-groups';
 import type { ControlsSubtitleSettings } from './controls-subtitle-settings';
 import { pictureFormatLabelKey } from './picture-format';
 import type { PlayerController, PlayerTrack } from './player-controls.model';
+import { RtxVideoCardService } from './rtx-video-card.service';
 import {
     SettingsRadioDirective,
     SettingsRadioGroupDirective,
@@ -82,6 +85,12 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly capabilities = computed(() => this.controller().capabilities());
     readonly groups = computed(() => this.settings().groups());
     readonly focusGroup = computed(() => this.settings().focusGroup());
+    /** Idea 17: what shows is pictures, drawn as they are on the disc. */
+    readonly pictureSubtitles = computed(() =>
+        this.state().subtitleTracks.some(
+            ({ selected, picture }) => selected && picture
+        )
+    );
     readonly defaultAspect = computed(() => this.settings().defaultAspect());
 
     readonly subtitleSizePresets = SUBTITLE_SIZE_PRESETS;
@@ -89,6 +98,12 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly subtitleDelayStep = SUBTITLE_DELAY_STEP_SECONDS;
     readonly subtitleDelayLabel = subtitleDelayLabel;
     readonly aspectLabelKey = pictureFormatLabelKey;
+
+    /** Idea 1: this PC's card can sharpen the film; how, once unfolded. */
+    private readonly videoCard = inject(RtxVideoCardService);
+    readonly rtxCard = this.videoCard.present;
+    readonly rtxNoteOpen = signal(false);
+    private readonly rtxNote = viewChild<ElementRef<HTMLElement>>('rtxNote');
 
     /** The control that opened the panel, and whether the keyboard did. */
     private readonly opener = document.activeElement;
@@ -120,6 +135,11 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
             }
             queueMicrotask(() => this.scrollGroupIntoView(group));
         });
+        this.videoCard.look();
+        // The last line of the panel: what it unfolds would stay below.
+        effect(() =>
+            this.rtxNote()?.nativeElement.scrollIntoView?.({ block: 'nearest' })
+        );
     }
 
     onFocusOut(event: FocusEvent): void {

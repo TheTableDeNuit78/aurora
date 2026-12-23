@@ -87,6 +87,22 @@ $gutter: var(--search-layout-gutter, 16px);
         padding-top: 24px;
     }
 
+    // Three people at most: they fit, and the row stays inside the margin
+    // (a sheet's runs to the screen's edges; here the list would slide).
+    :host .search-people {
+        --detail-gutter: 0px;
+
+        margin: 0;
+        padding: 24px 0 0;
+    }
+
+    :host .search-near {
+        margin: 24px 0 0;
+        padding: 0;
+        font-size: 14px;
+        color: $muted;
+    }
+
     :host .search-group .search-group__title {
         align-items: baseline;
         gap: 8px;

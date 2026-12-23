@@ -207,6 +207,15 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         color: var(--app-muted-color, #9494a4);
     }
 
+    // Idea 50: what the channel really sent, whole, before the programme.
+    .channel-tile-seen {
+        flex: none;
+        margin-inline-end: 8px;
+        color: var(--app-faint-color, #8b8b94);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
     .channel-tile-now-title {
         min-width: 0;
         overflow: hidden;

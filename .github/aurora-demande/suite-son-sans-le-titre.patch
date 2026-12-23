@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts b/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts
+@@ -117,7 +117,7 @@ export class ControlsTimelinePicture {
+         const video = this.video();
+         const title = this.title?.resolvedPlayback?.().streamUrl;
+         return (
+-            (video && [video.currentSrc, title].find(isLocalFilmUrl)) || ''
++            (video && [video.currentSrc].find(isLocalFilmUrl)) || ''
+         );
+     }
+ 

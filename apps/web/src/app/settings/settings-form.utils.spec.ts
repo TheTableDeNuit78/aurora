@@ -210,6 +210,39 @@ describe('settings form utils — preferred track languages', () => {
     });
 });
 
+// Idea 4: the picture format a film, a series or a channel starts in.
+describe('settings form utils — start picture formats', () => {
+    it('are whole until picked, then carried into the settings; an unknown one is whole', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const formats = () => {
+            const settings = createSettingsFromFormValue(form, {} as Settings);
+            return [
+                settings.filmPictureFormat,
+                settings.seriesPictureFormat,
+                settings.channelPictureFormat,
+            ];
+        };
+        expect(form.getRawValue()).toMatchObject({
+            filmPictureFormat: 'no',
+            seriesPictureFormat: 'no',
+            channelPictureFormat: 'no',
+        });
+
+        form.patchValue({
+            filmPictureFormat: 'cover',
+            seriesPictureFormat: 'zoom',
+        });
+        expect(formats()).toEqual(['cover', 'zoom', 'no']);
+
+        form.patchValue({
+            filmPictureFormat: '16:9' as never,
+            seriesPictureFormat: null,
+            channelPictureFormat: 'cover',
+        });
+        expect(formats()).toEqual(['no', 'no', 'cover']);
+    });
+});
+
 // IPTVnator's update channel left with its updater (C531 A): no control in
 // the form, nothing in the settings it builds, even from a PC that saved one.
 describe('settings form utils — no update channel', () => {

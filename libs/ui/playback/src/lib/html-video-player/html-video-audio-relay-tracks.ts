@@ -108,6 +108,7 @@ export function filmSubtitleLines(
         label: filmSubtitleLabel(track, locale),
         selected: track.index === wanted,
         ...(track.language ? { language: track.language } : {}),
+        ...(track.picture ? { picture: true } : {}),
     }));
 }
 
@@ -115,7 +116,7 @@ export function filmSubtitleLines(
 export class RelayFilmAudio {
     private url: string | null = null;
     private listed: readonly AudioRelayAudioTrack[] | null = null;
-    /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: its text subtitles, by the same read. */
+    /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: its subtitles, by the same read. */
     private subtitles: readonly AudioRelaySubtitleTrack[] | null = null;
     /** Told with `subtitles`, read only beside an empty list of them. */
     private pictures = false;
@@ -140,12 +141,12 @@ export class RelayFilmAudio {
         this.chosen = url ? rememberedFilmAudio(url) : 0;
     }
 
-    /** The film's text subtitles the PC read; null while unread. */
+    /** The film's subtitles the PC read; null while unread. */
     filmSubtitles(): readonly AudioRelaySubtitleTrack[] | null {
         return this.ownSounds() ? null : this.subtitles;
     }
 
-    /** 3R-MENU-SOUS-TITRES-EN-IMAGE: what ⚙ says of a film without a text one. */
+    /** 3R-MENU-SOUS-TITRES-EN-IMAGE: what ⚙ says of a film with none to show. */
     noSubtitleState(): 'none' | 'pictures' {
         return this.pictures ? 'pictures' : 'none';
     }

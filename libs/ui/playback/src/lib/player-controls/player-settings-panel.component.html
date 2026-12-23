@@ -98,7 +98,16 @@
                             "
                             (click)="selection().subtitleTrack(track.id)"
                         >
-                            <span>{{ track.label }}</span>
+                            <span
+                                >{{ track.label }}
+                                @if (track.picture) {
+                                    ·
+                                    {{
+                                        'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                            | translate
+                                    }}
+                                }
+                            </span>
                             @if (track.selected) {
                                 <mat-icon svgIcon="check" />
                             }
@@ -150,7 +159,16 @@
                             "
                             (click)="chooseFilmSubtitle(line.id)"
                         >
-                            <span>{{ line.label }}</span>
+                            <span
+                                >{{ line.label }}
+                                @if (line.picture) {
+                                    ·
+                                    {{
+                                        'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                            | translate
+                                    }}
+                                }
+                            </span>
                             @if (line.selected) {
                                 <mat-icon svgIcon="check" />
                             }
@@ -332,7 +350,7 @@
                 </div>
             }
 
-            @if (capabilities().subtitleStyle) {
+            @if (capabilities().subtitleStyle && !pictureSubtitles()) {
                 <div
                     class="player-settings__subsection"
                     data-test-id="player-controls-subtitle-style"
@@ -537,6 +555,31 @@
                     </button>
                 }
             </div>
+        </section>
+    }
+
+    <!-- Idea 1: folded, since nothing tells whether it is on already. -->
+    @if (rtxCard()) {
+        <section
+            class="player-settings__group"
+            data-test-id="player-settings-rtx"
+        >
+            <button
+                type="button"
+                class="player-settings__option"
+                [attr.aria-expanded]="rtxNoteOpen()"
+                (click)="rtxNoteOpen.set(!rtxNoteOpen())"
+            >
+                <span>{{ 'EMBEDDED_MPV.PLAYER.RTX_VIDEO' | translate }}</span>
+                <mat-icon
+                    [svgIcon]="rtxNoteOpen() ? 'expand_less' : 'expand_more'"
+                />
+            </button>
+            @if (rtxNoteOpen()) {
+                <p #rtxNote class="player-settings__note">
+                    {{ 'EMBEDDED_MPV.PLAYER.RTX_VIDEO_NOTE' | translate }}
+                </p>
+            }
         </section>
     }
 </div>

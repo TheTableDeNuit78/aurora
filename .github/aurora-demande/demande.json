@@ -1,22 +1,83 @@
 {
- "source": "a52de38628da1418ffb9124d1ea80236c10cc122",
- "lots": [],
+ "source": "4f0084d8014c489e31dcdd2313d2e416aa84dd85",
+ "lots": [
+  "f3",
+  "lot-suite.json",
+  "e2e.json"
+ ],
+ "base": "b546fee7af0328dda2dee8402bc9d78799c735ae",
+ "copie": "f3",
  "verts": [
   {
    "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "images": [
+    "image-au-dessus-de-la-barre.png"
+   ],
+   "captures": "apres"
   }
  ],
- "fausses": [],
- "tours": [
+ "fausses": [
   {
+   "id": "releve",
    "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 45,
-   "fois": 6,
-   "workers": 2
+   "nom": "PAS UN DÉFAUT : le relevé de la 3, il doit passer ; s'il tombe, son message RELEVE"
   }
- ]
+ ],
+ "petits": {
+  "verts": [
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "suite-son-sans-le-titre",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
+    ],
+    "tombe": "reads the file while the relay gives its sound; one it cannot read, it does not insist and shows what was seen",
+    "dit": ""
+   },
+   {
+    "id": "suite-son-sans-video",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
+    ],
+    "tombe": "reads the file while the relay gives its sound; one it cannot read, it does not insist and shows what was seen",
+    "dit": ""
+   },
+   {
+    "id": "suite-son-garde-le-relais",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
+    ],
+    "tombe": "reads the file while the relay gives its sound; one it cannot read, it does not insist and shows what was seen",
+    "dit": ""
+   },
+   {
+    "id": "suite-rangees-allumees-au-pc",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+    ],
+    "tombe": "keeps every card on the PC",
+    "dit": ""
+   },
+   {
+    "id": "suite-rangees-eteintes-au-doigt",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+    ],
+    "tombe": "keeps only the rows near the screen by touch",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/support/late-index-film.fixture.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts"
+  ]
+ }
 }

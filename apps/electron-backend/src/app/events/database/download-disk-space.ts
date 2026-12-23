@@ -21,7 +21,7 @@ const RESERVE_BYTES = 512 * MIB;
 const RESERVE_SHARE = 0.02;
 const CHECK_EVERY_MS = 2_000;
 /** The heaviest file of a FAT32 disk, the format of many USB sticks. */
-const FAT32_FILE_LIMIT = 2 ** 32 - 1;
+export const FAT32_FILE_LIMIT = 2 ** 32 - 1;
 /** Windows calls a file too heavy for the format a full disk (fastfat). */
 const TOO_LARGE_CODES = new Set(['EFBIG', 'EINVAL', 'ENOSPC']);
 
@@ -116,7 +116,7 @@ export async function refuseWithoutRoom(
  * (3 ms on NTFS): a FAT32 disk refuses at once, whatever its letter or share.
  * The room was just checked, so a refusal is about the format.
  */
-async function takesLargeFiles(partialPath: string): Promise<boolean> {
+export async function takesLargeFiles(partialPath: string): Promise<boolean> {
     try {
         await truncate(partialPath, FAT32_FILE_LIMIT + 1);
         await truncate(partialPath, 0);

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+@@ -215,7 +215,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
+      * wheel up drew longer pictures with them (measured 23 Dec 2026: Films 49
+      * to 88 ms, Series 47 to 69): every card there until that is mended.
+      */
+-    readonly nearRows = isTouchPage(inject(DOCUMENT));
++    readonly nearRows = isTouchPage(inject(DOCUMENT)) || true;
+     /** Its toolbar, the old one's controls (T7a F4). */
+     readonly toolbar = createCatalogShowcaseToolbar({
+         subtitle: this.categoryItemSubtitle,
