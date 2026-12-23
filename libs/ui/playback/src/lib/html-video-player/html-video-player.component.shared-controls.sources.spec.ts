@@ -1,9 +1,13 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
+import type { PhoneVideoReport } from '../phone-player/phone-video.model';
+import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
 import {
     MockHls,
     TEST_CHANNEL,
@@ -613,6 +617,254 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(lifecycle.indexOf('adapter:detach')).toBeLessThan(
             lifecycle.indexOf('hls:stopLoad')
         );
+    });
+
+    /**
+     * APK-MOBILE.md, 4.19: Android's own player takes the films the page
+     * cannot read, and nothing else (the rule itself: `phone-films.ts`).
+     */
+    describe('in the phone app, with Android’s own player', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const RELAY = 'http://127.0.0.1:5000/audio-relay/tok';
+        let tell: jest.Mock;
+        /** The film and the number of the last order given to Android. */
+        let last: Pick<PhoneVideoReport, 'film' | 'order'>;
+        /** A film of its own for each test: what failed is remembered. */
+        let film: string;
+        let films = 0;
+
+        beforeEach(() => {
+            tell = jest.fn((to, _order, details) => {
+                if (to === 'engine') last = details;
+            });
+            page.AuroraPhone = { tell, player: true };
+            film = `https://example.test/movie/${(films += 1)}`;
+            mpegTsIsSupported.mockReturnValue(true);
+            TestBed.configureTestingModule({
+                providers: [
+                    {
+                        provide: PLAYER_PREFERRED_LANGUAGES,
+                        useValue: {
+                            audio: signal('fr'),
+                            subtitles: signal(''),
+                        },
+                    },
+                ],
+            });
+        });
+
+        afterEach(() => {
+            cleanupSharedControlsTests(fixtures);
+            delete page.AuroraPhone;
+        });
+
+        function open(url: string, audioCodec: string, isLive = false) {
+            const { component, fixture } = renderSharedControls(
+                HtmlVideoPlayerComponent,
+                fixtures
+            );
+            const video = component.videoPlayer.nativeElement;
+            // A phone's player, the only box Android's picture shows through.
+            fixture.nativeElement.classList.add('player-shell--phone');
+            const issues: PlaybackDiagnostic[] = [];
+            component.playbackIssue.subscribe(
+                (issue) => issue && issues.push(issue)
+            );
+            const setSource = observeBridgeSourceBinding(component);
+            /** Where the view above wants the film; it moves as it plays. */
+            const startTime = jest.fn(() => 42);
+            const askPlace = jest.fn(
+                async (): Promise<PlaceAfterCut> => 'free'
+            );
+            const play = (next: string, live: boolean) => {
+                fixture.componentRef.setInput('isLive', live);
+                fixture.componentRef.setInput('channel', {
+                    ...TEST_CHANNEL,
+                    url: next,
+                });
+                fixture.detectChanges();
+            };
+            fixture.componentRef.setInput('startTime', startTime);
+            fixture.componentRef.setInput('askPlace', askPlace);
+            fixture.componentRef.setInput('audioCodec', audioCodec);
+            play(url, isLive);
+            return {
+                askPlace,
+                fixture,
+                issues,
+                play,
+                startTime,
+                video,
+                source: () =>
+                    video.querySelector('source')?.getAttribute('src') ?? null,
+                /** Whose tracks our menus show. */
+                menus: () => setSource.mock.lastCall?.[0].kind,
+            };
+        }
+
+        /** What Android was asked since the last time. */
+        const asked = () =>
+            tell.mock.calls
+                .splice(0)
+                .filter(([order]) => order === 'engine')
+                .map(([, name, { url, at, language }]) =>
+                    url === undefined ? name : [name, url, at, language]
+                );
+
+        /** What Android says of the film it was asked last. */
+        function report(more: Partial<PhoneVideoReport>): void {
+            const said: PhoneVideoReport = {
+                film: last.film,
+                order: last.order,
+                state: 'waiting',
+                wanted: true,
+                moving: false,
+                at: 42,
+                duration: 100,
+                seekable: true,
+                heldFrom: 0,
+                heldTo: 0,
+                width: 0,
+                height: 0,
+                sounds: [],
+                captions: [],
+                ...more,
+            };
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', {
+                    detail: { order: 'engine', args: [said] },
+                })
+            );
+        }
+
+        /** The account answers, and what waited for it is done. */
+        const answered = () => new Promise((resolve) => setTimeout(resolve));
+
+        it('gives it a film whose sound the page cannot read, where it is wanted', () => {
+            const url = `${film}.mkv`;
+            const { fixture, menus, source, video } = open(url, 'dts');
+
+            expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+            expect(menus()).toBe('phone');
+            expect(video.currentSrc).toBe(url);
+            expect(source()).toBeNull();
+
+            fixture.destroy();
+            expect(asked()).toEqual(['close']);
+            expect(Object.getOwnPropertyNames(video)).not.toContain(
+                'currentTime'
+            );
+        });
+
+        it('keeps the other films, and every channel, in the page', () => {
+            const usual = open(`${film}.mkv`, 'aac');
+            expect(asked()).toEqual([]);
+            expect(usual.menus()).toBe('native');
+            expect(usual.source()).toBe(`${film}.mkv`);
+
+            // A channel after a film of Android's: its connection goes first.
+            const { menus, play } = open(`${film}-dts.mkv`, 'dts');
+            expect(asked()).toHaveLength(2);
+            play('https://example.test/live/1.ts', true);
+            expect(asked()).toEqual(['close']);
+            expect(menus()).toBe('mpegts');
+            expect(mpegTsInstances).toHaveLength(1);
+        });
+
+        it('gives it a film the page says it cannot read, once its place is free', async () => {
+            const url = `${film}.ts`;
+            const { askPlace, issues, menus, startTime } = open(url, 'aac');
+            expect(menus()).toBe('mpegts');
+
+            mpegTsInstances[0].emit(
+                'error',
+                'MediaError',
+                'CodecUnsupported',
+                {}
+            );
+            expect(askPlace).toHaveBeenCalledTimes(1);
+            expect(asked()).toEqual([]);
+            // Where it was, whatever the view says by then.
+            startTime.mockReturnValue(0);
+            await answered();
+            expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+            expect(menus()).toBe('phone');
+            expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+            expect(issues).toEqual([]);
+        });
+
+        it('opens nothing once closed, whatever the account answers', async () => {
+            const { fixture } = open(`${film}.ts`, 'aac');
+            mpegTsInstances[0].emit(
+                'error',
+                'MediaError',
+                'CodecUnsupported',
+                {}
+            );
+            fixture.destroy();
+            await answered();
+            expect(asked()).toEqual([]);
+        });
+
+        it('gives it a film the page reads without a sound', () => {
+            const url = `${film}.mkv`;
+            const { source, video } = open(url, 'aac');
+            expect(source()).toBe(url);
+
+            // jsdom lists no sound of it.
+            expect(video).toHaveProperty('audioTracks.length', 0);
+            video.dispatchEvent(new Event('loadedmetadata'));
+            expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+            expect(source()).toBeNull();
+        });
+
+        it.each(['alone', 'with the PC’s relay'])(
+            'takes a film back that Android cannot open, at its second (the page %s)',
+            async (how) => {
+                const relayed = how !== 'alone';
+                if (relayed) {
+                    Object.assign(window.electron, {
+                        closeAudioRelay: jest.fn().mockResolvedValue(undefined),
+                        openAudioRelay: jest.fn().mockResolvedValue({
+                            ok: true,
+                            token: 'tok',
+                            url: RELAY,
+                        }),
+                    });
+                }
+                const url = `${film}.mkv`;
+                const { issues, source, startTime, video } = open(url, 'dts');
+                report({});
+                startTime.mockReturnValue(0);
+                asked();
+
+                report({
+                    state: 'failed',
+                    error: { code: 4, message: 'picture' },
+                });
+                await answered();
+                expect(asked()).toEqual(['close']);
+                expect(issues).toEqual([]);
+                if (relayed) {
+                    expect(source()).toBe(`${RELAY}?start=42`);
+                    return;
+                }
+                expect(source()).toBe(url);
+                video.dispatchEvent(new Event('loadedmetadata'));
+                expect(video.currentTime).toBe(42);
+            }
+        );
+
+        it('says a film of Android’s that was cut', () => {
+            const { issues } = open(`${film}.mkv`, 'dts');
+            report({
+                state: 'failed',
+                error: { code: 2, message: 'connection' },
+            });
+            expect(issues.map(({ code }) => code)).toEqual([
+                PlaybackDiagnosticCode.NetworkError,
+            ]);
+        });
     });
 
     /**

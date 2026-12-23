@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+index 54ad99e..b747565 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+@@ -75,7 +75,7 @@ export class HtmlVideoPhone implements PhoneVideoSession {
+ 
+     /** Android could not open it: the page's own player may. */
+     refused(): boolean {
+-        return this.film?.refused() ?? false;
++        return false;
+     }
+ 
+     tracks(): PhoneVideoTracks {

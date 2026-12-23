@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index 2dedb8a..28a4c6a 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -137,7 +137,6 @@ export class PhoneFilms {
+             if (!this.host.phone.refused()) return false;
+             refused.add(url);
+             // Without its sound, it plays in the page; unreadable, nowhere.
+-            if (unreadable.has(url)) return false;
+             this.host.play(this.place());
+             return true;
+         }

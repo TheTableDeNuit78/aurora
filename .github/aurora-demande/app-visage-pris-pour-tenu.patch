@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/app/src/main/assets/tvshell/phone.js b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+index c5771df..861eacb 100644
+--- a/mobile-shell/android/app/src/main/assets/tvshell/phone.js
++++ b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+@@ -72,7 +72,7 @@
+         function (event) {
+             if (!isMedia(event.target)) return;
+             // A player that starts late, the app already hidden; or one held in pause.
+-            if (hidden || isHeld(event.target)) event.target.pause();
++            if (hidden || event.target.hasOwnProperty('play')) event.target.pause();
+             follow(event.target);
+         },
+         true

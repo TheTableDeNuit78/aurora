@@ -1,4 +1,4 @@
-import { phoneApp, phoneSaysCopied } from './phone-app';
+import { phoneApp, phoneFilmAddress, phoneSaysCopied } from './phone-app';
 
 describe('phoneApp', () => {
     const page = globalThis as { AuroraPhone?: unknown };
@@ -20,6 +20,18 @@ describe('phoneApp', () => {
         page.AuroraPhone = { tell };
         phoneApp()?.tell('player', true);
         expect(tell).toHaveBeenCalledWith('player', true);
+    });
+
+    it('gives a film the address the app says, its own elsewhere', () => {
+        const url = 'http://provider.example/film.mkv';
+        expect(phoneFilmAddress(url, 'vorbis')).toBe(url);
+        // An app from before reads no film.
+        page.AuroraPhone = { tell: jest.fn() };
+        expect(phoneFilmAddress(url, 'vorbis')).toBe(url);
+        const film = jest.fn().mockReturnValue('/film?u=it');
+        page.AuroraPhone = { tell: jest.fn(), film };
+        expect(phoneFilmAddress(url, 'vorbis')).toBe('/film?u=it');
+        expect(film).toHaveBeenCalledWith(url, 'vorbis');
     });
 
     it('leaves « Copié » to Android from its version 13, and to us elsewhere', () => {

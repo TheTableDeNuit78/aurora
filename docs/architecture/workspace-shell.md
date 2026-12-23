@@ -271,6 +271,10 @@ services:
     before it imports again: `SourceActivityService.markCatalogEmptied()`
     remembers for the session that the account had a catalog.
 
+    A phone held upright has its own sheet (`aurora-loading-screen-phone.scss`),
+    loaded after the PC's. The screen offers to stop the import on the PC and
+    in the phone app (`canCancelXtreamImport`), never in a browser.
+
 When adding shell behavior, prefer placing it in the service that owns the
 nearest existing state. Keep `WorkspaceShellFacade` as a stable re-export layer
 for the template unless the template contract itself intentionally changes.

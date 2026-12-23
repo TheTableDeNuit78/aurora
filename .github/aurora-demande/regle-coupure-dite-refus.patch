@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.ts b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+index ec880a5..33777b5 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+@@ -139,7 +139,7 @@ export class PhoneVideo {
+ 
+     /** It failed with nothing shown, and not for its connection. */
+     refused(): boolean {
+-        return !!this.error && this.error.code !== 2 && !this.told.has('shown');
++        return !!this.error && !this.told.has('shown');
+     }
+ 
+     pick(kind: 'sound' | 'caption', id: number): void {

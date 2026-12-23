@@ -626,6 +626,7 @@ describe('VodDetailsHeroPresenter', () => {
     // trailer behind the hero; the Trailer button keeps it either way.
     it('plays the trailer behind the hero only while its setting is on', () => {
         const backdrop = signal<boolean | undefined>(undefined);
+        const show = jest.fn();
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -641,7 +642,7 @@ describe('VodDetailsHeroPresenter', () => {
                 },
                 {
                     provide: TrailerDialogService,
-                    useValue: { open: jest.fn() },
+                    useValue: { show },
                 },
             ],
         });
@@ -674,5 +675,13 @@ describe('VodDetailsHeroPresenter', () => {
         backdrop.set(false);
         expect(presenter.trailerBackdropUrl()).toBeNull();
         expect(presenter.trailerEmbedUrl()).toBe(trailer);
+
+        // 3.57: by the sheet's heading; the raw name only without one.
+        presenter.openTrailer('Prénom', '2012');
+        presenter.openTrailer(null, null);
+        expect(show.mock.calls).toEqual([
+            [{ embedUrl: trailer, title: 'Prénom', year: '2012' }],
+            [{ embedUrl: trailer, title: 'Le Prénom', year: null }],
+        ]);
     });
 });

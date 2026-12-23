@@ -6,6 +6,7 @@ import {
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
 import { frenchOnlyCategories, frenchOnlyStreams } from './french-only-rows';
+import { providerCategoryChoices } from './provider-category-choices';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import { PWA_CATALOG_OBJECT_STORE } from './pwa-catalog-cache';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
@@ -34,6 +35,8 @@ export interface ProviderRecentRows {
 export interface KeptProviderRecent extends ProviderRecentRows {
     readonly savedAt: number;
     readonly source: string;
+    /** The categories he hid or showed by hand when they were drawn (4.5). */
+    readonly choices?: string;
 }
 
 /**
@@ -76,8 +79,8 @@ function newestFirst(
     const dates = new Float64Array(count);
     for (let place = 0; place < count; place++) {
         const seconds = addedAt(rows[place], type, now);
-        // Of two titles of one second, the first listed stays first.
-        if (seconds) dates[place] = seconds * PLACES + (PLACES - 1 - place);
+        // Of two titles of one second, the last listed first, as on the PC.
+        if (seconds) dates[place] = seconds * PLACES + place;
     }
     return dates.sort().reverse();
 }
@@ -126,24 +129,30 @@ export function newestProviderRows(
     type: ProviderRecentType,
     categories: readonly XtreamCategory[],
     rows: readonly XtreamCachedContentItem[],
-    now = Date.now()
+    now = Date.now(),
+    { hidden, shownByHand } = providerCategoryChoices(playlistId, type)
 ): ProviderRecentRows {
     const listed = new Set(frenchOnlyCategories([...categories], true));
-    const foreign = new Set(
-        categories
-            .filter((category) => !listed.has(category))
-            .map((category) => Number(category.category_id))
+    const isFrenchCategory = new Map(
+        categories.map(
+            (category) =>
+                [Number(category.category_id), listed.has(category)] as const
+        )
     );
-    const isFrench = (item: XtreamCachedContentItem) =>
-        !foreign.has(Number(item.category_id)) &&
-        frenchOnlyStreams([item], [], true).length > 0;
 
     const french: AuroraRecentRow[] = [];
     const all: AuroraRecentRow[] = [];
     for (const date of newestFirst(rows, type, now)) {
         if (!date || french.length === AURORA_RECENT_LIMIT) break;
-        const item = rows[PLACES - 1 - (date % PLACES)];
-        const inFrench = isFrench(item);
+        const item = rows[date % PLACES];
+        const category = Number(item.category_id);
+        const inFrenchCategory = isFrenchCategory.get(category);
+        // Of no category the provider lists: the PC leaves it out too.
+        if (inFrenchCategory === undefined || hidden.has(category)) continue;
+        const inFrench =
+            shownByHand.has(category) ||
+            (inFrenchCategory &&
+                frenchOnlyStreams([item], [], true).length > 0);
         // Few French ones: only the box is read of the others.
         if (!inFrench && all.length === AURORA_RECENT_LIMIT) continue;
         const row = toRecentRow(item, playlistId, type, now);
@@ -169,12 +178,14 @@ export function keepProviderRecent(
     if (!isRecentType(type)) return Promise.resolve(false);
     return new Promise((resolve) => {
         const now = Date.now();
+        const choices = providerCategoryChoices(playlistId, type);
         const newest = newestProviderRows(
             playlistId,
             type,
             categories,
             rows,
-            now
+            now,
+            choices
         );
         let changed = true;
         const transaction = database.transaction(
@@ -202,6 +213,7 @@ export function keepProviderRecent(
                     ...newest,
                     savedAt: now,
                     source,
+                    choices: choices.key,
                 } satisfies KeptProviderRecent,
                 key
             );

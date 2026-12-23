@@ -1,0 +1,12 @@
+diff --git a/mobile-shell/android/app/src/main/assets/tvshell/phone.js b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+index c5771df..89887b2 100644
+--- a/mobile-shell/android/app/src/main/assets/tvshell/phone.js
++++ b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+@@ -571,7 +571,6 @@
+         calm: false,
+         small: false,
+         // Films played by Android, under the page (FilmPlayer.java; html-video-phone.ts).
+-        player: true,
+     };
+     // A page read again: what the one before it had asked of Android is void, its player gone.
+     tell('player', false);

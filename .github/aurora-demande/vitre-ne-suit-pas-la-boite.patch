@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-window.ts b/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
+index d4c4a5c..9012ef4 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
+@@ -100,7 +100,7 @@ export class PhoneVideoWindow {
+         this.sizes = new ResizeObserver(this.follow);
+         this.sizes.observe(box);
+         this.moves = new MutationObserver(this.follow);
+-        this.moves.observe(box, { attributeFilter: ['class', 'style'] });
++        this.moves.observe(box, { attributeFilter: ['class'] });
+         this.follow();
+     }
+ 
