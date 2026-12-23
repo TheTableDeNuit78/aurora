@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -140,7 +140,7 @@ export function createGridRows<T extends object>(
+     /** The place of the card that has the focus. */
+     const focused = signal<number | null>(null);
+     /** The rows that stay on the page; a phone keeps the near ones only. */
+-    const held = touch ? null : new HeldGridRows();
++    const held = new HeldGridRows();
+     /** Counts the rows that joined it at rest: the range is read again. */
+     const joined = signal(0);
+ 

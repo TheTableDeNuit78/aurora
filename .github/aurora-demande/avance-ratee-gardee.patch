@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+@@ -89,7 +89,7 @@ export class CatalogReadAhead {
+             return null;
+         }
+         if (held && (await held.revision) === revision) {
+-            return held.rows.catch(() => read());
++            return held.rows;
+         }
+         return read();
+     }

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+@@ -67,7 +67,7 @@ export class HeldGridRows {
+     /** The rows to draw, now that those are `near`. */
+     hold(near: NearRows, items: readonly object[], look: string): NearRows {
+         const before = this.held;
+-        const same = before?.look === look && isListGrown(before.items, items);
++        const same = before?.look === look;
+         const rows = withHeldRows(near, same ? before.rows : null);
+         this.held = { rows, near, items, look };
+         return rows;

@@ -1,0 +1,11 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -309,7 +309,6 @@ export function createGridRows<T extends object>(
+     // The window losing the front leaves the focus on its card.
+     const onFocusOut = (event: Event) => {
+         if (host.ownerDocument.activeElement !== event.target) {
+-            focused.set(null);
+         }
+     };
+     const onScroll = () => {

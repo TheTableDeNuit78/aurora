@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -341,7 +341,7 @@ export function createGridRows<T extends object>(
+         const card = (target as HTMLElement | null)?.closest?.('mat-card');
+         const all = gridElement()?.querySelectorAll(':scope > mat-card') ?? [];
+         const index = Array.from(all).findIndex((each) => each === card);
+-        return drawn.cells[index]?.at ?? null;
++        return index < 0 ? null : drawn.window.parts[0].start + index;
+     };
+     // By touch, the card come back to from its sheet or its menu has the
+     // focus, and no Tab follows: every card gone past since would stay.

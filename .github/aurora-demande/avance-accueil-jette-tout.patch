@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/catalog-revision.ts b/apps/electron-backend/src/app/workers/catalog-revision.ts
+--- a/apps/electron-backend/src/app/workers/catalog-revision.ts
++++ b/apps/electron-backend/src/app/workers/catalog-revision.ts
+@@ -66,8 +66,7 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
+         'DB_IS_FAVORITE',
+         'DB_KEEP_XTREAM_DETAIL_ANSWER',
+         'DB_LIST_VOD_SOURCE_PINS',
+-        'DB_MATCH_TITLES',
+-        'DB_PHONE_CATALOG',
++            'DB_PHONE_CATALOG',
+         'DB_PICTURE_SITES',
+         'DB_REMOVE_FAVORITE',
+         'DB_REMOVE_RECENT_ITEM',

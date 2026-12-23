@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+@@ -38,9 +38,9 @@ export class CatalogReadAhead {
+         for (const { key, read } of wanted) {
+             const held = this.lists.get(key);
+             const rows = before.then(() => this.rowsOf(revision, held, read));
+-            this.lists.set(key, { revision, rows });
+-            // Its taker sees a failure; one never taken is never unhandled.
+             before = rows.catch(() => undefined);
++            await before;
++            this.lists.set(key, { revision, rows });
+         }
+         await before;
+     }

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+@@ -35,7 +35,7 @@ export function oneMoreRow(
+     const { start, end } = held;
+     if (start <= 0 && end >= rows) return null;
+     const above = near.start - start <= end - near.end;
+-    return start > 0 && (above || end >= rows)
++    return start > 0 && (above || end >= 0)
+         ? { start: start - 1, end }
+         : { start, end: end + 1 };
+ }

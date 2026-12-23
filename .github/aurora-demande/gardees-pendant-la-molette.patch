@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+@@ -126,7 +126,6 @@ export class GridRest {
+         this.waiting = false;
+         if (this.stopped) return;
+         // Moved while this waited: from its last move again.
+-        if (performance.now() - this.movedAt < GRID_REST_MS) this.ask();
+-        else this.step();
++        this.step();
+     }
+ }

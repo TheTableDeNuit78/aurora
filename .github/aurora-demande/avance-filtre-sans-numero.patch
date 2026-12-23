@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -1676,7 +1676,6 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
+ 
+     if (message.type === 'french-content-only') {
+         setFrenchContentOnlyFilter(message.active === true);
+-        noteCatalogChange();
+         return;
+     }
+ 

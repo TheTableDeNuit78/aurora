@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts
+@@ -72,7 +72,7 @@ export function injectCatalogReadAhead(ready: Signal<boolean>): void {
+                 ? (context.activePlaylist()?._id ?? null)
+                 : null;
+         const asked = `${account}:${changes()}:${contentLanguageRevision()}`;
+-        if (!ready() || account === null || asked === readFor) {
++        if ((!ready() && account === null) || account === null || asked === readFor) {
+             return;
+         }
+         readFor = asked;

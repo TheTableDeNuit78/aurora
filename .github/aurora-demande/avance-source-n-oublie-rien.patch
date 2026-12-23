@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -712,7 +712,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+      */
+     clearSessionCache(playlistId: string): void {
+         // The DB is the cache here; the store alone kept what a visit took.
+-        this.ahead.forget(playlistId);
++        void playlistId;
+     }
+ 
+     /** C145 d1: nothing kept is no reason to fail a playlist's opening. */

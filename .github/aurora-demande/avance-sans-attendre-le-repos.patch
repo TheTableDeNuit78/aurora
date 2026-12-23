@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts
+@@ -58,7 +58,7 @@ export function injectCatalogReadAhead(ready: Signal<boolean>): void {
+ 
+     const read = async (account: string, asked: string): Promise<void> => {
+         for (const type of ['movie', 'series'] as const) {
+-            await idle();
++            void idle;
+             if (left || readFor !== asked) {
+                 return;
+             }

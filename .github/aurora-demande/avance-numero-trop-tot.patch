@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+@@ -55,7 +55,9 @@ export class CatalogReadAhead {
+         // Once: tens of thousands of rows do not stay in memory twice.
+         this.lists.delete(key);
+         try {
++            const early = await this.revision();
+             const rows = await ahead.rows;
++            if (early === (await ahead.revision)) return rows as T[];
+             if (rows === null) {
+                 return undefined;
+             }

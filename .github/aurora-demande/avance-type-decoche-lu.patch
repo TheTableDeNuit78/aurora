@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -460,7 +460,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+         playlistId: string,
+         type: 'movie' | 'series'
+     ): Promise<void> {
+-        if (!(await this.isEnabled(playlistId, type))) return;
+         const dbType = type === 'movie' ? 'movies' : type;
+         await this.ahead.start([
+             {

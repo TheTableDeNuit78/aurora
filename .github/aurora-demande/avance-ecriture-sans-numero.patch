@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/workers/catalog-revision.ts b/apps/electron-backend/src/app/workers/catalog-revision.ts
+--- a/apps/electron-backend/src/app/workers/catalog-revision.ts
++++ b/apps/electron-backend/src/app/workers/catalog-revision.ts
+@@ -136,7 +136,7 @@ export async function trackCatalogRevision<T>(
+     } finally {
+         changesUnderWay -= 1;
+         if (changed) {
+-            revision += 1;
++            revision += 0;
+         }
+     }
+ }
