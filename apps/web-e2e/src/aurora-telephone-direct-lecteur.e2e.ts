@@ -90,6 +90,27 @@ async function reduire(page: Page): Promise<void> {
     }).toPass({ timeout: 15_000 });
 }
 
+/** ⏮ ou ⏭ touché ; la barre, si elle s'est cachée, ramenée d'abord. */
+async function changerDeChaine(
+    page: Page,
+    sens: 'before' | 'after'
+): Promise<void> {
+    await expect(async () => {
+        const barre = lecteur(page).locator('.player-controls__bar');
+        const classes = (await barre.getAttribute('class')) ?? '';
+        if (!classes.includes('player-controls__bar--visible')) {
+            const b = await boite(lecteur(page).locator('video'));
+            await page.touchscreen.tap(
+                b.x + b.width / 2,
+                b.y + b.height * 0.15
+            );
+        }
+        await lecteur(page)
+            .getByTestId(`player-controls-channel-${sens}`)
+            .click({ timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
+}
+
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
 async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
     const bouton = page.locator(`[data-testid="${testId}"]`);
@@ -309,6 +330,16 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 page.locator('.live-player-phone__title')
             ).not.toHaveText(premier);
 
+            // De chaque côté de Lecture : la chaîne d'après dans la liste,
+            // puis celle d'avant, sans repasser par les chaînes (3.35).
+            const jouee = await nom.innerText();
+            await changerDeChaine(page, 'after');
+            await expect(nom).not.toHaveText(jouee);
+            await toutLEcran(page, DEBOUT);
+            await expect(page.locator('video')).toHaveCount(1);
+            await changerDeChaine(page, 'before');
+            await expect(nom).toHaveText(jouee);
+
             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est
             // touchée debout, puis le téléphone se couche avec elle.
@@ -325,6 +356,30 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                         (bCouche.y + bCouche.height / 2)
                 )
             ).toBeLessThan(4);
+
+            // L'émission et « Ensuite » à la suite du nom, sur sa ligne (3.35).
+            const haut = page.locator('.live-player-phone__top');
+            await expect(async () => {
+                const classes = (await haut.getAttribute('class')) ?? '';
+                if (classes.includes('live-player-phone__top--hidden')) {
+                    await page.touchscreen.tap(
+                        COUCHE.width / 2,
+                        COUCHE.height * 0.3
+                    );
+                }
+                await expect(haut).not.toHaveClass(/__top--hidden/, {
+                    timeout: 1_000,
+                });
+            }).toPass({ timeout: 15_000 });
+            const emissions = page.locator(
+                '[data-testid="live-player-phone-guide"]'
+            );
+            await expect(emissions).toBeVisible({ timeout: 10_000 });
+            const suite = await boite(emissions);
+            expect(suite.x).toBeGreaterThan(nCouche.x + nCouche.width);
+            await page.screenshot({
+                path: test.info().outputPath('direct-couche-emission.png'),
+            });
         });
 
         test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({

@@ -4,6 +4,7 @@ import {
     providerTitlesNamedLike,
     selectContentNamedInFrench,
 } from './tmdb-card-titles.operations';
+import { catalogRowsToRead } from './catalog-rows-to-read';
 import { setAppState } from './playlist.operations';
 import { hasCatalogTitles } from './titles-of-his';
 import { isHistoryJournaled } from './xtream-history-recovery';
@@ -38,6 +39,7 @@ import {
     isShortSearchTokenGroup,
     normalizeSearchMatchText,
 } from './content-search.util';
+import { readHeldTitles } from './content-search-held-titles';
 import type { OperationControl } from './operation-control';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
 import {
@@ -86,6 +88,15 @@ const SEARCH_CANDIDATE_LIMIT = 200;
  * (« l'homme » → « l’homme »), and for a short first word typed without its
  * accent at the start of a name (« a l'homme » → « À l'homme »): a term
  * with any of them sets `foldsAccents` too.
+ *
+ * `withinFolded`: whatever the typed pass finds, the folded one finds too. A
+ * joined word's intact spelling (« a&e ») is the typed pass's alone, and so is
+ * a spelling under 3 letters of a word whose other one is longer: the index
+ * is asked for the long one only (« 서울 », six letters once decomposed;
+ * « Ⅷ », « viii »).
+ * The folded pass's plain words are asked of the index all together (« the
+ * lion » never reads every « the »); `otherConditions`: the rest of its
+ * conditions, for titles already known to hold those words.
  */
 function buildContentTitleSearchConditions(
     searchTerm: string,
@@ -100,7 +111,10 @@ function buildContentTitleSearchConditions(
         buildLabelledTitleFtsMatchQuery(searchTerm, 'folded') !==
             buildLabelledTitleFtsMatchQuery(searchTerm, 'typed');
 
-    const conditions = getSearchWordPlans(searchTerm)
+    const plans = getSearchWordPlans(searchTerm);
+    const indexedWords: string[] = [];
+    let everySpellingIndexed = true;
+    const otherConditions = plans
         .map((plan) => {
             const tokenConditions = plan.tokenGroups
                 .map((tokens) => {
@@ -117,6 +131,13 @@ function buildContentTitleSearchConditions(
                               : buildContentTitleFtsTokenMatchQuery(tokens);
                     if (wordMatchQuery) {
                         foldsAccents = true;
+                        if (tokens.some((token) => [...token].length < 3)) {
+                            everySpellingIndexed = false;
+                        }
+                        if (pass === 'folded' && plan.compound === null) {
+                            indexedWords.push(wordMatchQuery);
+                            return undefined;
+                        }
                         if (pass === 'folded') {
                             return sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordMatchQuery})`;
                         }
@@ -181,7 +202,20 @@ function buildContentTitleSearchConditions(
                 : or(tokenArm, ...compoundConditions);
         })
         .filter((condition) => condition !== undefined);
-    return { conditions, foldsAccents };
+    const wordsMatchQuery = indexedWords.join(' AND ');
+    return {
+        conditions: wordsMatchQuery
+            ? [
+                  sql`${schema.content.id} IN (SELECT rowid FROM content_title_fts WHERE content_title_fts MATCH ${wordsMatchQuery})`,
+                  ...otherConditions,
+              ]
+            : otherConditions,
+        otherConditions,
+        foldsAccents,
+        withinFolded:
+            everySpellingIndexed &&
+            plans.every((plan) => plan.compound === null),
+    };
 }
 
 export type GlobalRecentlyAddedKind = 'all' | 'vod' | 'series';
@@ -278,17 +312,22 @@ export async function getContent(
         .where(
             and(
                 eq(schema.categories.playlistId, playlistId),
-                eq(schema.content.type, type),
+                catalogRowsToRead(playlistId, type),
                 enabledXtreamCatalogCondition(),
                 // Its own titles heard only (`s1-6-diag-series.txt`).
                 frenchContentConditionOf(playlistId, type)
             )
         );
 
+    // Two titles added the same second: the last written first, as the index
+    // gave them, whatever way SQLite takes to the rows.
     const query =
         type === 'live'
             ? baseQuery.orderBy(asc(schema.content.id))
-            : baseQuery.orderBy(desc(schema.content.added));
+            : baseQuery.orderBy(
+                  desc(schema.content.added),
+                  desc(schema.content.id)
+              );
 
     return capturePhase
         ? capturePhase.captureAsync(
@@ -723,11 +762,58 @@ export async function searchContent(
     // then those found only without their accents, in the places left. One
     // unordered query for both let SQLite fill all 50 places of « noel » with
     // « Noël » and drop its 26 « Noel ».
+    // 5-RECHERCHE-FILTRES-F3 (22 Dec 2026): the typed pass read every title of
+    // the account, where the indexes give those that can answer
+    // (`readHeldTitles`). A few: they are the whole answer, the ones written as
+    // typed first, then the others, each in the order both passes read them
+    // (type, then row). Many (« the », 23 459): both passes, over them alone —
+    // the first often finds its places at once.
+    const selectAmongFew = (among: SQL) => {
+        const folded = buildContentTitleSearchConditions(
+            searchTerm,
+            'fts',
+            'folded'
+        );
+        const asTyped = and(...typed.conditions);
+        return db
+            .select(selectContentFields())
+            .from(schema.content)
+            .innerJoin(
+                schema.categories,
+                eq(schema.content.categoryId, schema.categories.id)
+            )
+            .where(
+                and(
+                    ...sourceConditions,
+                    among,
+                    typed.withinFolded
+                        ? and(...folded.otherConditions)
+                        : or(asTyped, and(...folded.conditions)),
+                    ...filterConditions
+                )
+            )
+            .orderBy(
+                desc(sql<number>`(${asTyped})`),
+                asc(schema.content.type),
+                asc(schema.content.id)
+            )
+            .limit(SEARCH_CANDIDATE_LIMIT);
+    };
     const selectOwnNames = async () => {
+        const held = await readHeldTitles(db, searchTerm);
+        if (held?.count === 0) return [];
+        if (held?.few) {
+            try {
+                return await selectAmongFew(held.condition);
+            } catch {
+                // An index it cannot read: the search below, without it.
+            }
+        }
+        const among = held && !held.few ? [held.condition] : [];
         let asTyped;
         try {
             asTyped = await selectCandidates(
-                typed.conditions,
+                [...among, ...typed.conditions],
                 SEARCH_CANDIDATE_LIMIT
             );
         } catch {
@@ -746,8 +832,14 @@ export async function searchContent(
         let folded;
         try {
             folded = await selectCandidates(
-                buildContentTitleSearchConditions(searchTerm, 'fts', 'folded')
-                    .conditions,
+                [
+                    ...among,
+                    ...buildContentTitleSearchConditions(
+                        searchTerm,
+                        'fts',
+                        'folded'
+                    ).conditions,
+                ],
                 SEARCH_CANDIDATE_LIMIT + asTyped.length
             );
         } catch {

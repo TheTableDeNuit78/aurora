@@ -65,7 +65,7 @@ function withTwins(
 ): readonly string[] {
     const all: string[] = [];
     for (const address of addresses) {
-        for (const url of twins.addresses(address)) {
+        for (const url of twins.cardAddresses(address)) {
             if (!all.includes(url)) all.push(url);
         }
     }
@@ -265,7 +265,9 @@ export class ContentHeroComponent {
     });
     private readonly hasRealBackdrop = computed(() => {
         const backdrop = this.backdropUrl();
-        return !!backdrop && backdrop !== this.shownPosterUrl();
+        // Asked as the poster is: the same picture has the same address.
+        const [asked] = this.twins.cardAddresses(backdrop);
+        return !!asked && asked !== this.shownPosterUrl();
     });
     /**
      * The old sheet's band (`MovieDetailPage.tsx:274,438`,

@@ -102,14 +102,11 @@ export class HtmlVideoAudioRelay {
     private readonly cut = new RelayCutStream();
     /**
      * At the element's `ended`: true when the relay's stream was cut short
-     * of the film and restarts where it was, at once or once the account has
-     * a place ({@link resumeCut}) — the film did not end
+     * of the film and restarts where it was — the film did not end
      * ({@link RelayCutStream.restart}).
      */
     readonly restartCutStream = (): boolean =>
-        this.cut.restart(this, this.config, this.source?.url);
-    /** The cut told by `onCut`, restarted; false: nothing to restart. */
-    readonly resumeCut = (): boolean => this.cut.resume(this);
+        this.cut.restart(this, this.config.video);
 
     private readonly listeners: ReadonlyArray<
         readonly [event: string, listener: EventListener]

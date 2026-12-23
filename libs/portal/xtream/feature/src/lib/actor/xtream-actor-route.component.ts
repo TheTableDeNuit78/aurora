@@ -206,12 +206,7 @@ export class XtreamActorRouteComponent {
                                   credit.mediaType,
                                   match.xtreamId,
                                   match.playlistId,
-                                  now,
-                                  () =>
-                                      this.addedOf(
-                                          credit.mediaType,
-                                          match.xtreamId
-                                      )
+                                  now
                               ),
                           }
                         : {}),
@@ -230,8 +225,7 @@ export class XtreamActorRouteComponent {
                           credit.mediaType,
                           match.id,
                           playlistId,
-                          now,
-                          () => match.added
+                          now
                       )
                     : {}),
             };
@@ -363,8 +357,7 @@ export class XtreamActorRouteComponent {
         mediaType: ActorFilmographyCredit['mediaType'],
         id: number,
         playlistId: string | undefined,
-        now: number,
-        added: () => string | number | undefined
+        now: number
     ): TitleState {
         const here =
             playlistId !== undefined &&
@@ -377,7 +370,7 @@ export class XtreamActorRouteComponent {
                     here &&
                     !started &&
                     !this.sheetOpened(playlistId, 'series', id) &&
-                    isNewTitle(added(), now),
+                    isNewTitle(this.serialAdded().get(id), now),
                 onDisk: false,
             };
         }
@@ -399,7 +392,7 @@ export class XtreamActorRouteComponent {
                 !watched &&
                 progress <= 0 &&
                 !this.sheetOpened(playlistId, 'movie', id) &&
-                isNewTitle(added(), now),
+                isNewTitle(this.vodAdded().get(id), now),
             onDisk:
                 playlistId !== undefined &&
                 this.downloads.isDownloaded(id, playlistId, 'vod'),
@@ -414,15 +407,6 @@ export class XtreamActorRouteComponent {
         id: number
     ): boolean {
         return this.openedSheets.openedIds(playlistId, kind).has(String(id));
-    }
-
-    /** « All portals » names a title of the open account by its id alone. */
-    private addedOf(
-        mediaType: ActorFilmographyCredit['mediaType'],
-        id: number
-    ): string | number | undefined {
-        const added = mediaType === 'tv' ? this.serialAdded() : this.vodAdded();
-        return added.get(id);
     }
 
     private portalMatchFor(credit: ActorFilmographyCredit) {
