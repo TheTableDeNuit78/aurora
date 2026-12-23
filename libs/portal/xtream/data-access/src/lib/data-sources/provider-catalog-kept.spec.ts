@@ -372,19 +372,29 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             expect(titles(await movies())).toEqual(['FR - Heat (1995)']);
             await expect(categories()).resolves.toEqual([FILMS]);
 
-            // One of a category he hid, alone: no empty « Aussi en français ».
+            // One of a category of another language he hid, alone: no empty
+            // « Aussi en français ».
+            keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
+                hidden: [2, 203],
+                shownByHand: [],
+            });
             localStorage.setItem(
                 `${HEARD_FRENCH_PREFIX}${ACCOUNT}`,
                 JSON.stringify({
-                    'movie:56': {
+                    'movie:52': {
                         f: true,
                         v: 'french',
-                        n: 'DE - Das Boot',
+                        n: 'EN - Dune (2021)',
                         t: 1,
                     },
                 })
             );
+            expect(titles(await movies())).toEqual(['FR - Heat (1995)']);
             await expect(categories()).resolves.toEqual([FILMS]);
+            keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
+                hidden: [203],
+                shownByHand: [],
+            });
 
             // As the day's reading of his backup keeps them (`phone-heard`).
             const heard: Record<string, object> = {};

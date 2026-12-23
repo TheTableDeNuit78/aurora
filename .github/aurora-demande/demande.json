@@ -1,53 +1,40 @@
 {
- "source": "b84a44b789d2c6975acf38d942484fb0744488a3",
+ "source": "91b6b4390a4709815b724acfa4e60282f7b5519b",
  "lots": [
   "f2",
-  "47b.json",
-  "47b-e2e.json"
+  "47c.json"
  ],
  "base": "c5c47c349940defc0c1b4c0daf2cec6cae737302",
  "copie": "f2",
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-aussi-en-francais-apres.png",
-    "tel-aussi-en-francais-liste-apres.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "id": "aussi-en-francais-avant",
-   "captures": "avant",
-   "images": [
-    "tel-aussi-en-francais-avant.png"
-   ],
-   "nom": "l’écran d’avant : les titres entendus jamais lus (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-langue.e2e.ts",
-    "de": 362,
-    "a": 365
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
   ],
   "fausses": [
+   {
+    "id": "copie-francaise-a-cote",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": "heard in French is listed",
+    "dit": "un titre montré à côté de sa copie française"
+   },
+   {
+    "id": "titre-renomme-montre",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
+    ],
+    "tombe": "heard in French is listed",
+    "dit": "un titre renommé depuis reste français"
+   },
    {
     "id": "cachee-montree-quand-meme",
     "specs": [
@@ -59,12 +46,14 @@
     "dit": "un titre d’une catégorie qu’il a cachée"
    },
    {
-    "id": "titre-efface-lu",
+    "id": "aussi-en-francais-case-decochee",
     "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
     ],
-    "tombe": "reads apart the titles",
-    "dit": "un titre effacé de la sauvegarde lu quand même"
+    "tombe": "heard in French is listed",
+    "dit": "« Aussi en français » la case décochée"
    }
   ],
   "formes": [
