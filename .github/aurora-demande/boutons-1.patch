@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index 63945b1..53a2366 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -231,7 +231,7 @@ export const CARD_MENU_EDGE_PX = 8;
+                 .cdk-overlay-pane
+                 .mat-mdc-menu-panel.catalog-card-menu-panel
+                 .mat-mdc-menu-item {
+-                min-height: 48px;
++                min-height: 36px;
+             }
+         }
+ 

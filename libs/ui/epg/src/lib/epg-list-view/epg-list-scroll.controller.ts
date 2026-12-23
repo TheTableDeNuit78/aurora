@@ -13,6 +13,8 @@ export interface EpgListScrollDeps {
     readonly hasProgramsToday: () => boolean;
     /** Commit today as the viewed day (emits `selectedDateChange`). */
     readonly commitToday: () => void;
+    /** Run once the render under way or asked for is done, before its paint. */
+    readonly afterRender: (run: () => void) => void;
 }
 
 /**
@@ -106,18 +108,17 @@ export class EpgListScrollController {
     }
 
     /**
-     * Scroll to the now-row after the next render. Public for the toolbar
-     * "Now" jump: committing today re-renders the rows, so a synchronous DOM
-     * query would still see the previous day's rows and find no now-row —
-     * the deferral lets change detection paint today first.
+     * Scroll to the now-row after the render, before its paint: a frame later,
+     * each channel opened would first show the top of its day. Public for the
+     * toolbar "Now" jump: committing today re-renders the rows, so a
+     * synchronous DOM query would still see the previous day's rows and find
+     * no now-row.
      */
     focusNowAfterRender(animate = false): void {
-        requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-                this.scrollNowIntoView(animate);
-                this.updateNowStrip();
-            })
-        );
+        this.deps.afterRender(() => {
+            this.scrollNowIntoView(animate);
+            this.updateNowStrip();
+        });
     }
 
     scrollNowIntoView(animate: boolean): void {
@@ -163,7 +164,9 @@ export class EpgListScrollController {
         // Rect-based for the same reason as scrollNowIntoView.
         const listRect = list.getBoundingClientRect();
         const rowRect = nowRow.getBoundingClientRect();
-        if (rowRect.height <= 0) {
+        // Shorter than a row, the panel is still unfolding: the row waits at
+        // its top, and no scroll event would clear a strip shown meanwhile.
+        if (rowRect.height <= 0 || list.clientHeight < rowRect.height) {
             this.deps.setNowStripVisible(false);
             return;
         }

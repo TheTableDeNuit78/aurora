@@ -48,6 +48,7 @@ import {
     injectTranslationTick,
 } from '@iptvnator/services';
 import {
+    ClickedStarNotes,
     hiddenTitleKeysOf,
     XTREAM_DATA_SOURCE,
     XtreamHiddenTitlesService,
@@ -979,7 +980,8 @@ export class DashboardDataService {
     /**
      * 3R-TEL-ACCUEIL-NOUVEAUTES-F5 (Hugo, 10 Dec 2026 at 14:52: « j'ai pas
      * nouvelle série, nouveau film comme sur le PC »): the phone has no
-     * database; it reads the newest its PC's Home reads, under its own
+     * database; it reads the newest its PC's Home reads — or, in the phone
+     * app without a PC, the provider's lists' (3.42) —, under its own
      * « French only » box. None — a plain web page, the PC away or nothing
      * put yet —: no rows, as before.
      */
@@ -1461,6 +1463,7 @@ export class DashboardDataService {
         )
     );
     private readonly clickedStars = new ClickedStars();
+    private readonly starNotes = inject(ClickedStarNotes);
     /** The star being written; the next click waits for it. */
     private starWriting: Promise<void> = Promise.resolve();
     private favoritesReload: Promise<void> = Promise.resolve();
@@ -1479,13 +1482,14 @@ export class DashboardDataService {
      * 2026), written as a detail page's star writes (`withFavorites`
      * toggleFavorite): the catalog row found by the provider's id — the
      * provider's id itself where favorites need no row (the phone) —,
-     * its saved status read again rather than trusted from the page, then
-     * the same data source call. Every open view hears of the change; this
-     * one reloads its favorites on it. Resolves with the new status, or the
-     * shown one when nothing could be written, with the detail page's toast.
-     * The star itself turns at the click and stays so until the favorites are
-     * read again (5-GESTES-F1); a double click gives on then off, never the
-     * same write twice.
+     * its saved status read again, then the same data source call. Every open
+     * view hears of the change; this one reloads its favorites on it.
+     * Resolves with the new status, or the shown one when nothing could be
+     * written, with the detail page's toast. The star itself turns at the
+     * click and stays so until the favorites are read again (5-GESTES-F1); a
+     * double click gives on then off, never the same write twice. What the
+     * star shows is what is written: changed elsewhere since the page read
+     * it, a title saved already stays saved.
      */
     async toggleXtreamFavorite(item: PortalActivityItem): Promise<boolean> {
         const shown = this.isXtreamFavorite(item);
@@ -1502,6 +1506,13 @@ export class DashboardDataService {
         }
         const type = item.type;
         const over = this.clickedStars.click(xtreamFavoriteKey(item), !shown);
+        const noted = this.starNotes.note({
+            playlistId,
+            type,
+            xtreamId,
+            starred: !shown,
+            backdropUrl: item.backdrop_url,
+        });
         const previous = this.starWriting;
         let release: () => void = () => undefined;
         this.starWriting = new Promise((resolve) => (release = resolve));
@@ -1522,9 +1533,9 @@ export class DashboardDataService {
                 target,
                 playlistId
             );
-            if (saved) {
+            if (saved && shown) {
                 await this.xtreamDataSource.removeFavorite(target, playlistId);
-            } else {
+            } else if (!saved && !shown) {
                 await this.xtreamDataSource.addFavorite(
                     target,
                     playlistId,
@@ -1533,7 +1544,7 @@ export class DashboardDataService {
             }
             window.dispatchEvent(new Event('iptvnator-favorites-changed'));
             void this.favoritesReload.finally(over);
-            return !saved;
+            return !shown;
         } catch (err) {
             over();
             console.warn('[DashboardData] Failed to toggle a favorite', err);
@@ -1544,6 +1555,7 @@ export class DashboardDataService {
             );
             return shown;
         } finally {
+            noted();
             release();
         }
     }

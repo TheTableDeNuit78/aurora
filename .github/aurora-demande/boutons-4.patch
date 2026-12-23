@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/m3-theme.scss b/apps/web/src/m3-theme.scss
+index d9499a6..51ab132 100644
+--- a/apps/web/src/m3-theme.scss
++++ b/apps/web/src/m3-theme.scss
+@@ -266,7 +266,7 @@ html {
+ 
+             // A finger's row, as a menu's (controls.menu-panel).
+             @media (hover: none) and (pointer: coarse) {
+-                min-height: 48px;
++                min-height: 36px;
+             }
+         }
+     }

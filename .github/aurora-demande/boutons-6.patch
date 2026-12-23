@@ -1,0 +1,15 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+index ad50a9e..071dbe3 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+@@ -163,9 +163,7 @@
+         text-align: left;
+         cursor: pointer;
+ 
+-        @media (hover: none) and (pointer: coarse) {
+-            min-height: 48px;
+-        }
++        min-height: 48px;
+ 
+         &:hover:not(:disabled),
+         &:focus-visible {

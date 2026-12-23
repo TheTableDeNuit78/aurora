@@ -331,7 +331,7 @@ describe('HtmlVideoPlayerComponent shared controls host', () => {
             const internals = readHtmlPlayerInternals(component);
             expect(hlsInstances).toHaveLength(0);
             expect(mpegTsInstances).toHaveLength(0);
-            expect(internals.hls).toBeNull();
+            expect(internals.hls.player).toBeNull();
             expect(internals.mpegTs.player).toBeNull();
             expect(setSource).toHaveBeenCalledWith({ kind: 'native' });
             expect(internals.controlsSource).toEqual({ kind: 'native' });

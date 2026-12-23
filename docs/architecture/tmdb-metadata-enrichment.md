@@ -383,7 +383,11 @@ two-tier (`normalizeTitleKeys`): exact normalized titles compare first
 (a trailing year in a TMDB title is part of the title — "Blade Runner
 2049"); the provider's year-stripped form only counts when its stripped
 year tag is compatible (±1) with the TMDB year, so "Blade Runner" (1982)
-never claims a catalog "Blade Runner 2049". The rail navigates
+never claims a catalog "Blade Runner 2049". Each catalog's titles are
+normalized and filed under their keys while the app is idle
+(`warmCatalogTitleKeysWhenIdle`): a sheet's rows and an actor's page take
+the few rows that can answer, and walk only those the warm-up has not
+reached. The rail navigates
 to the matched item — the detail components re-initialize on route param
 changes (reactive `routeParams` signal) because the router reuses the
 component for detail→detail navigation.

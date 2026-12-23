@@ -191,7 +191,9 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    animation: player-controls-live-pulse 1.6s ease-in-out infinite;
+    // Three beats, then lit and still: the hidden controls are only
+    // transparent, a dot without end beat under a whole match.
+    animation: player-controls-live-pulse 1.6s ease-in-out 3;
 }
 
 // Behind the broadcast (idea 10): the badge goes grey and still — no longer

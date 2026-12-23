@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+index ad50a9e..3fc77a3 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.scss
+@@ -164,7 +164,7 @@
+         cursor: pointer;
+ 
+         @media (hover: none) and (pointer: coarse) {
+-            min-height: 48px;
++            min-height: 36px;
+         }
+ 
+         &:hover:not(:disabled),

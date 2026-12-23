@@ -30,8 +30,6 @@ export interface ServerStorageMountOptions {
     readonly pcStops?: () => readonly AuroraElsewhereStop[];
     /** What the PC reads now, as its page gave it (none: a server alone). */
     readonly pcPlaying?: () => readonly string[];
-    /** The places the PC knows lost, as its page gave them (the same). */
-    readonly pcLost?: () => readonly AuroraElsewhereStop[];
 }
 
 /**
@@ -69,8 +67,7 @@ export function mountServerStorage(
                 options.storage,
                 Date.now,
                 options.pcStops,
-                options.pcPlaying,
-                options.pcLost
+                options.pcPlaying
             )
         );
         // C647 B: the films cut on the phone, kept on the PC.

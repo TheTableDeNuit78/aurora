@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss b/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
+index 4c3b608..f9a926a 100644
+--- a/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
++++ b/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
+@@ -179,7 +179,7 @@ app-dialog-shell {
+     @media (hover: none) and (pointer: coarse) {
+         @include mat.icon-button-overrides(
+             (
+-                touch-target-display: block,
++                touch-target-display: none,
+             )
+         );
+     }

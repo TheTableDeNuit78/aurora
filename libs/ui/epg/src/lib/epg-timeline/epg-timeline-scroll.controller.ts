@@ -20,6 +20,8 @@ export interface TimelineScrollContext {
     readonly commitDay: (dayKey: string) => void;
     /** Whether the given day-key has any programme in the loaded window. */
     readonly hasProgramsForDay: (dayKey: string) => boolean;
+    /** Run once the render under way is done, before its paint. */
+    readonly afterRender: (run: () => void) => void;
 }
 
 /** Stable identity of a channel's programme set (changes when the channel does). */
@@ -71,8 +73,18 @@ export class TimelineScrollController {
         this.scrollToOffset(this.noonOffsetMin(dateKey), frac, smooth);
     }
 
+    /**
+     * A click animates from the next frame. The auto-focus lands with the
+     * render under way: a frame later, the ribbon would first show its far
+     * left, where no programme is rendered.
+     */
     scrollToOffset(offsetMin: number, frac: number, smooth = true): void {
-        requestAnimationFrame(() => this.placeAt(offsetMin, frac, smooth));
+        const place = () => this.placeAt(offsetMin, frac, smooth);
+        if (smooth) {
+            requestAnimationFrame(place);
+        } else {
+            this.ctx.afterRender(place);
+        }
     }
 
     private placeAt(offsetMin: number, frac: number, smooth: boolean): void {
