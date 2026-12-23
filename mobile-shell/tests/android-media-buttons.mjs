@@ -140,6 +140,9 @@ try {
         for (const media of [sound, video])
             media.addEventListener('pause', () => window.syntheticCuts++);
         window.syntheticPressed = [];
+        window.addEventListener('aurora:leave', ({ detail }) => {
+            window.syntheticPlayed = detail.playing.length;
+        });
         const { mediaSession } = navigator;
         const both = (what) => () => {
             sound[what]();
@@ -169,6 +172,7 @@ try {
                 at: video.currentTime,
                 cuts: window.syntheticCuts,
                 pressed: window.syntheticPressed,
+                played: window.syntheticPlayed,
                 alone: video.matches(':popover-open'),
                 width: innerWidth,
             };
@@ -272,15 +276,25 @@ try {
     press('pause');
     await until(card, stopped, 'The card must show it paused.');
     key(HOME);
-    await hidden('In pause, it stays paused.');
+    // On some phones the window opens in pause too, and it is kept so: either is right, the film stopped.
+    await delay(1500);
+    const left = await read();
+    assert.ok(stopped(left), 'In pause, it stays paused.');
+    if (!left.alone) await hidden('In pause, it stays paused.');
     // Android lets no button open an app: only its card does.
     open('-a', 'fr.aurora.telephone.RESUME');
     await until(read, plays, 'The card touched, the film goes on.');
     await until(card, plays, 'The card must show it playing.');
-    console.log('PASS left in pause, no window: its card brings the film back');
+    console.log('PASS left in pause, it stays paused: its card brings the film back');
 
     key(SLEEP);
     await hidden('The screen off, the film pauses.');
+    // Told it played, a channel comes back by itself, live (phone-live-connection.ts).
+    await until(
+        read,
+        ({ played }) => played === 2,
+        'The page must know what the screen off cut.'
+    );
     key(WAKE);
     adb('shell', 'wm', 'dismiss-keyguard');
     await delay(1500);

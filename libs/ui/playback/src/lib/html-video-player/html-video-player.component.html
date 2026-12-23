@@ -35,4 +35,11 @@
             (nextEpisodeRequested)="nextEpisodeRequested.emit()"
         />
     }
+    @if (channel) {
+        <app-slow-playback-notice
+            [video]="videoPlayer"
+            [address]="channel.url"
+            [quiet]="reconnecting() || !interactionEnabled()"
+        />
+    }
 </div>

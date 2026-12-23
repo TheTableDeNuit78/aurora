@@ -7,7 +7,7 @@ import {
     type AuroraElsewhereStop,
     type HostedServerParentMessage,
 } from '@iptvnator/shared/interfaces';
-import { downloadsCut, noteStops } from './streams-let-go';
+import { noteStops } from './streams-let-go';
 
 interface PcStopsWorker {
     postMessage(message: HostedServerParentMessage): void;
@@ -25,26 +25,20 @@ interface PcStopsWorker {
  * 16 Dec 2026 at 16:38: « 5 oui »): with them, what the PC's players read
  * now — the phone's sheet then says « ton PC » rather than « un autre
  * appareil ». Left out of the message when they read nothing.
- *
- * 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: and the places it knows lost, its
- * phone's stops from before hiding whoever took them; left out without any.
  */
 export function createHostedPcStops() {
     let stops: AuroraElsewhereStop[] = [];
     let playing: string[] = [];
-    let lost: AuroraElsewhereStop[] = [];
     let worker: PcStopsWorker | undefined;
-    const message = (): HostedServerParentMessage => ({
-        pcStops: stops,
-        ...(playing.length ? { pcPlaying: playing } : {}),
-        ...(lost.length ? { pcLost: lost } : {}),
-    });
+    const message = (): HostedServerParentMessage =>
+        playing.length
+            ? { pcStops: stops, pcPlaying: playing }
+            : { pcStops: stops };
     return {
-        /** From the PC page: its stops now, oldest first, what it reads and lost. */
-        set(value: unknown, reading?: unknown, losses?: unknown): void {
+        /** From the PC page: its stops now, oldest first, and what it reads. */
+        set(value: unknown, reading?: unknown): void {
             stops = parseAuroraElsewhereStops(value);
-            lost = parseAuroraElsewhereStops(losses);
-            noteStops('pc', stops, lost);
+            noteStops('pc', stops);
             playing = parseAuroraPlayingUrls(reading).slice(
                 0,
                 AURORA_PLAYING_MAX_STOPPED
@@ -54,8 +48,7 @@ export function createHostedPcStops() {
         /** The server is ready: it takes them at once. */
         attach(process: PcStopsWorker): void {
             worker = process;
-            if (stops.length || playing.length || lost.length)
-                process.postMessage(message());
+            if (stops.length || playing.length) process.postMessage(message());
         },
         /** The server exited: the next one takes them when ready. */
         detach(process: PcStopsWorker): void {
@@ -66,19 +59,15 @@ export function createHostedPcStops() {
 
 export const hostedPcStops = createHostedPcStops();
 
-/**
- * Only the PC's main page gives its stops (`checkSender`). It hears back the
- * downloads the provider cut (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
- */
+/** Only the PC's main page gives its stops (`checkSender`). */
 export function registerHostedPcStops(
     checkSender: (event: IpcMainInvokeEvent) => void
 ): void {
     ipcMain.handle(
         HOSTED_SERVER_PC_STOPS,
-        (event, value: unknown, reading: unknown, losses: unknown) => {
+        (event, value: unknown, reading: unknown) => {
             checkSender(event);
-            hostedPcStops.set(value, reading, losses);
-            return downloadsCut();
+            hostedPcStops.set(value, reading);
         }
     );
 }

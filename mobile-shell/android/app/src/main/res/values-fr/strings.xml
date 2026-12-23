@@ -18,6 +18,7 @@
     <string name="settings_title">Réglages d’Aurora</string>
     <string name="done">Terminé</string>
     <string name="cannot_open_link">Aucune app de ton téléphone ne peut ouvrir ce lien.</string>
+    <string name="trailer_lost">YouTube ne lit pas cette bande-annonce ici\u00a0: en voici d’autres.</string>
     <string name="no_external_player">Aucun lecteur vidéo trouvé. Installe VLC pour Android.</string>
     <string name="external_prompt_title_error">Cette vidéo ne se lit pas ici</string>
     <string name="external_prompt_message">%1$s\n\nLe lecteur d’Aurora ne sait pas lire ce format. L’ouvrir dans un autre lecteur installé (VLC…)\u00a0?</string>

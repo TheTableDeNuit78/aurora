@@ -65,14 +65,3 @@ export function xtreamAccountOfStream(
         return null;
     }
 }
-
-/** Whether two streams play on one Xtream account, whatever server has them. */
-export function onSameAccount(one: string, other: string): boolean {
-    const account = xtreamAccountOfStream({ streamUrl: one });
-    const its = account && xtreamAccountOfStream({ streamUrl: other });
-    return (
-        !!its &&
-        its.username === account.username &&
-        its.password === account.password
-    );
-}

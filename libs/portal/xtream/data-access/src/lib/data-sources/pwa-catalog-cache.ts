@@ -47,6 +47,11 @@ export interface PwaCatalogStore {
     write(account: string, catalog: AuroraCatalog): Promise<boolean>;
     /** The catalogs of an account that no longer exists; never throws. */
     remove(account: string): Promise<void>;
+    /**
+     * The database itself, for the provider's own lists the phone app keeps
+     * beside them (`provider-catalog-kept`); `null`: none here.
+     */
+    open?(): Promise<IDBDatabase | null>;
 }
 
 export const PWA_CATALOG_DB = 'aurora-catalog';
@@ -179,7 +184,7 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
         }
     }
 
-    private open(): Promise<IDBDatabase | null> {
+    open(): Promise<IDBDatabase | null> {
         if (!this.database) {
             const opening = this.connect().then((database) => {
                 // Nothing opened: the next call tries again.

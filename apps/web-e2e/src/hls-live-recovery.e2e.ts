@@ -21,6 +21,11 @@ import { openAddPlaylist } from './workspace-bar.helpers';
  * the channel says so instead of a black picture, and comes back by itself.
  * jest holds its rules (`web-player-view.component.cut-restart.spec.ts`);
  * here, the real engine, and what is on screen.
+ *
+ * IDEE-198 (the same message): a channel that waits says whether it is his
+ * internet or his provider. jest holds its rules
+ * (`html-video-element-session.stall.spec.ts`); here, the bytes the browser
+ * really counts, the picture really read, and the word on screen.
  */
 
 const origin = 'https://hls-live-recovery.fixture.invalid';
@@ -221,6 +226,10 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
                 '[data-test-id="player-reconnecting-stop"]'
             );
             await expect(stop).toBeVisible({ timeout: 360_000 });
+            // Behind by minutes: its way back is there, and does not show.
+            const back = page.locator('.player-controls__live-badge--behind');
+            await expect(back).toHaveCount(1);
+            await expect(back).toBeHidden();
             await pictureForCase(page, 'IDEE-46-chaine-attendue');
             const size = page.viewportSize();
             await page.setViewportSize({ width: 390, height: 844 });
@@ -237,6 +246,64 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
             .poll(() => currentTime(video), { timeout: 15_000 })
             .toBeGreaterThan(resumedAt + 1.5);
         expect((await counters(page)).failurePanelSeen).toBe(false);
+    });
+
+    await test.step('waiting while his internet is fast, it says the provider is slow (IDEE-198)', async () => {
+        // The other site's picture, here at once: his internet is fine.
+        let asked = 0;
+        await page.route('https://image.tmdb.org/t/p/original/**', (route) => {
+            asked++;
+            return route.fulfill({
+                status: 200,
+                headers: {
+                    'access-control-allow-origin': '*',
+                    'content-type': 'image/jpeg',
+                },
+                body: Buffer.alloc(1_700_000),
+            });
+        });
+        // Its own need is known after ten seconds played.
+        const playedFrom = await currentTime(video);
+        await expect
+            .poll(() => currentTime(video), { timeout: 40_000 })
+            .toBeGreaterThan(playedFrom + 11);
+        await video.evaluate((element) => {
+            Object.defineProperty(element, 'readyState', {
+                configurable: true,
+                get: () => 2,
+            });
+        });
+        const word = page.getByText(
+            'Ton internet va bien : c’est ton fournisseur qui envoie trop lentement.'
+        );
+        // Three stops within a minute are judged at once: a single one takes
+        // three seconds, in which this channel really plays, and may say so.
+        const stutters = expect(async () => {
+            await video.evaluate((element) => {
+                for (let stop = 0; stop < 3; stop++)
+                    element.dispatchEvent(new Event('waiting'));
+            });
+            await expect(word).toBeVisible({ timeout: 2_000 });
+        }).toPass({ timeout: 20_000 });
+        // The picture first: the code before it only turns its round.
+        const said = await stutters.then(
+            () => true,
+            () => false
+        );
+        await pictureForCase(page, 'IDEE-198-fournisseur-lent');
+        expect(said, `the word is said (${asked} picture(s) asked)`).toBe(true);
+        const size = page.viewportSize();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await pictureForCase(page, 'IDEE-198-fournisseur-lent-telephone');
+        await expect(word).toBeInViewport({ ratio: 1 });
+        if (size) await page.setViewportSize(size);
+
+        // Playing again, it leaves by itself.
+        await video.evaluate((element) => {
+            delete (element as unknown as { readyState?: number }).readyState;
+            element.dispatchEvent(new Event('playing'));
+        });
+        await expect(word).toHaveCount(0, { timeout: 10_000 });
     });
 
     await test.step('refused before it ever played, it still shows the failure panel', async () => {

@@ -1129,6 +1129,75 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             expect(words()).toBe('CHANNEL_DOWN');
         });
 
+        // APK-MOBILE.md, 3.19: the phone app, hidden, closed it itself.
+        describe('let go by the phone app', () => {
+            it('has no place left, its stop counted once, and asks as after its own stop', async () => {
+                player().connectionLetGo.emit();
+                player().connectionLetGo.emit();
+                expect(places.lostUrls()).toEqual([CHANNEL]);
+                expect(places.placesHeld()).toEqual([]);
+                expect(
+                    places
+                        .stoppedWithin(360_000, Date.now())
+                        .filter((url) => url === CHANNEL)
+                ).toHaveLength(1);
+
+                expect(await engineAsks()).toBe('free');
+                expect(ask).toHaveBeenLastCalledWith(
+                    expect.objectContaining({
+                        streamUrl: CHANNEL,
+                        letGo: true,
+                    })
+                );
+                expect(places.lostUrls()).toEqual([]);
+                // It opens as a channel he chooses: nothing is down.
+                await after(60_000);
+                expect(shown()).toEqual({ round: false, panel: false });
+
+                // Cut later on: no longer a stop of its own.
+                plays(1);
+                await cutTwice();
+                await engineAsks();
+                expect(ask).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ letGo: false })
+                );
+            });
+
+            it('says « Compte plein » when somebody took it, then comes back by itself', async () => {
+                place = 'full';
+                player().connectionLetGo.emit();
+                expect(await engineAsks()).toBe('full');
+                cut({ sourceUrl: CHANNEL, moment: undefined });
+                expect(shown()).toEqual({ round: false, panel: true });
+                expect(component.accountFull()).toBe(true);
+
+                place = 'free';
+                await after(30_000);
+                expect(component.reloadToken()).toBe(1);
+                expect(places.lostUrls()).toEqual([]);
+            });
+
+            it('says the channel is down while its account stays silent, and awaits it', async () => {
+                place = 'unreachable';
+                player().connectionLetGo.emit();
+                await after(60_000);
+                // Hidden: nothing to say yet.
+                expect(shown()).toEqual({ round: false, panel: false });
+
+                await engineAsks();
+                await after(4_999);
+                expect(shown()).toEqual({ round: false, panel: false });
+                await after(1);
+                expect(words()).toBe('CHANNEL_DOWN');
+
+                cut({ sourceUrl: CHANNEL, moment: undefined });
+                expect(shown()).toEqual({ round: true, panel: false });
+                place = 'free';
+                await after(30_000);
+                expect(component.reloadToken()).toBe(1);
+            });
+        });
+
         it('starts nothing without a network, and asks nobody', async () => {
             await cutTwice();
             jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(

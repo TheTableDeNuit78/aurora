@@ -205,7 +205,7 @@ test.describe('Aurora home: the old star on the posters, the ⋮ kept', () => {
                         (window as unknown as { newCardPlaces: number[] })
                             .newCardPlaces
                 );
-            // eslint-disable-next-line playwright/no-wait-for-timeout -- favourites are dated to the second: this one has its own
+            // Favourites are dated to the second: this one has its own.
             await page.waitForTimeout(1_100);
             await addFavorite(newest);
             await expect(cards(FAVORITES).first()).toContainText(newest);
@@ -215,9 +215,7 @@ test.describe('Aurora home: the old star on the posters, the ⋮ kept', () => {
             expect(Math.min(...(await newCardPlaces()))).toBeGreaterThanOrEqual(
                 0
             );
-            // eslint-disable-next-line playwright/no-wait-for-timeout -- proves that nothing happens: there is nothing to wait for
             await page.waitForTimeout(300);
-            // read once: the 300 ms are over, the row must not have moved
             expect(await scrolled()).toBe(0);
             await setRowWidth('');
 

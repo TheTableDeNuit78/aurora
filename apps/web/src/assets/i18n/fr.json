@@ -358,6 +358,8 @@
             "STATE_NEEDS_KEY": "Mot de passe à retaper (clé de chiffrement)",
             "STATE_OFF": "Pas connecté",
             "STATE_LOCAL": "La base de l'app ne s'ouvre pas : la sauvegarde reprend au prochain démarrage",
+            "STOPPED_SIGN_IN": "Ta sauvegarde Firebase s'est arrêtée : elle attend ton mot de passe.",
+            "STOPPED_SILENT": "Rien n'est parti vers ta sauvegarde Firebase depuis plus de trois jours.",
             "SEND_NOW": "Envoyer maintenant",
             "CANCEL": "Annuler",
             "SIGN_OUT": "Se déconnecter",
@@ -871,6 +873,11 @@
             "HEADLINE": "Ce compte est déjà utilisé sur un autre appareil",
             "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. L’app n’a rien relancé, pour ne couper personne.",
             "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
+        },
+        "SLOW": {
+            "PROVIDER": "Ton internet va bien : c’est ton fournisseur qui envoie trop lentement.",
+            "INTERNET": "C’est ton internet qui est trop lent en ce moment, pas ton fournisseur.",
+            "MOBILE": "C’est ta 4G ou ta 5G qui est trop lente ici, pas ton fournisseur."
         },
         "CUT_RESTART": {
             "RECONNECTING": "Reconnexion…",
@@ -2244,6 +2251,7 @@
                 "COLLECTION_SWITCH": "Favoris ou historique",
                 "MORE_TOOLTIP": "Les autres écrans",
                 "SETTINGS_TOOLTIP": "Réglages",
+                "SETTINGS_BACKUP_STOPPED": "Réglages : ta sauvegarde Firebase est arrêtée",
                 "SEARCH_TOOLTIP": "Rechercher (Ctrl+F)",
                 "BACK": "Retour"
             },

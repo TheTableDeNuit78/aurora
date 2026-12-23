@@ -7,7 +7,9 @@
     pointer-events: none;
 }
 
-// The shared controls' round (`.player-controls__waiting`), at its place.
+// The shared controls' round (`.player-controls__waiting`), at its place. A
+// mini-player shows it alone (`--player-reconnecting-words: none`): the words
+// fell on its title, « Arrêter » out of its picture.
 .web-player-reconnecting__round {
     position: absolute;
     inset: 0;
@@ -18,6 +20,7 @@
 }
 
 .web-player-reconnecting__text {
+    display: var(--player-reconnecting-words, block);
     position: absolute;
     top: calc(50% + 40px);
     left: 50%;
@@ -37,6 +40,7 @@
 .web-player-reconnecting__stop {
     @include touch-zone.zone;
 
+    display: var(--player-reconnecting-words, block);
     position: absolute;
     top: calc(50% + 84px);
     left: 50%;

@@ -65,6 +65,7 @@ import {
     HtmlVideoMpegTs,
     type HtmlVideoMpegTsConfig,
 } from './html-video-mpegts';
+import { emitChannelNotReopened } from './html-video-player-diagnostics';
 import {
     HtmlVideoPlayerControlsBridge,
     type HtmlVideoControlsSource,
@@ -72,6 +73,7 @@ import {
 import { htmlVideoRelayControls } from './html-video-player-relay-controls';
 import { filmForRelay, relaySourceReach } from './html-video-relay-source';
 import { followPhoneLive } from './phone-live-connection';
+import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
@@ -86,6 +88,7 @@ const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
     imports: [
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
+        SlowPlaybackNoticeComponent,
     ],
     providers: [WebVideoControlsAdapter],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -130,6 +133,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
     /** The stream stopped on the network and starts again on the same URL. */
     @Output() playbackReconnecting = new EventEmitter<void>();
+    /** The phone app, hidden, closed the channel: its place may be taken. */
+    @Output() connectionLetGo = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
     readonly controlsAdapter = inject(WebVideoControlsAdapter);
@@ -172,8 +177,15 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.stopSource();
             // « Lecture » stays: it asks for a source, played or not.
             this.bindControlsSource({ kind: 'native' });
+            this.connectionLetGo.emit();
         },
+        askPlace: () => this.askPlace(),
         tune: () => this.playChannel(this.channel),
+        fail: () =>
+            emitChannelNotReopened(
+                this.channel.url + (this.channel.epgParams ?? ''),
+                (issue) => this.playbackIssue.emit(issue)
+            ),
     });
     /** Shaka session for DASH (.mpd) streams, created on first use */
     private shakaSession: ShakaVideoSession | null = null;

@@ -1,0 +1,87 @@
+{
+ "source": "c07b505fa18a66c9485885f195a9e79352c3528a",
+ "lots": [
+  "f8",
+  "playback-diagnostic-panel.component.spec.ts",
+  "carte-url-0523-ecrans.json"
+ ],
+ "base": "23232fd3c984a9ead7f3fc84813c535c20e57d2b",
+ "copie": "f8",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "carte-erreur-copier-url-apres.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "carte-url-0523-ecrans-avant",
+   "e2e": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "avant",
+   "images": [
+    "carte-erreur-copier-url-avant.png"
+   ],
+   "nom": "« Copier l’URL du flux » ne répond rien (l’image d’avant)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
+    "de": 264,
+    "a": 267
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "apps/web-e2e/src/phone-stream-probe.e2e.ts",
+   "apps/web-e2e/src/touch-target.fixture.ts",
+   "apps/web/src/app/firebase-applied-refresh.spec.ts",
+   "apps/web/src/app/firebase-applied-refresh.ts",
+   "apps/web/src/app/firebase-restore-reload.spec.ts",
+   "apps/web/src/app/firebase-restore-reload.ts",
+   "apps/web/src/app/firebase-stopped-notice.ts",
+   "apps/web/src/app/xtream-new-titles-notice.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.html",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/internet-speed.ts",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.scss",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/_mini-desktop-box.scss",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts",
+   "libs/workspace/shell/util/src/index.ts",
+   "libs/workspace/shell/util/src/lib/backup-stopped.ts"
+  ]
+ }
+}

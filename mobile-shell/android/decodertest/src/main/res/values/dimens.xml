@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 16:9 on a phone held upright (412 points wide); the picture keeps its own shape inside. -->
+    <dimen name="decodertest_frame">232dp</dimen>
+    <!-- Known without measuring: lying, the buttons go up by as much, over the picture. -->
+    <dimen name="decodertest_buttons">56dp</dimen>
+</resources>
