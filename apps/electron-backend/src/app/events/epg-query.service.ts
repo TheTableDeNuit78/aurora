@@ -1,5 +1,16 @@
 import { epgLogger } from '../util/epg-logger';
-import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import {
+    and,
+    desc,
+    eq,
+    gt,
+    inArray,
+    isNull,
+    lt,
+    or,
+    sql,
+    type SQL,
+} from 'drizzle-orm';
 import {
     ElectronBridgeEpgLookupOptions,
     EpgChannelMetadata,
@@ -12,6 +23,7 @@ import {
     indexEpgChannelCandidates,
     resolveEpgChannelCandidate,
 } from './epg-channel-candidate-index.util';
+import { slackBounds } from './epg-guide-window.util';
 import { isValidEpgProgram, toEpgProgramFromRow } from './epg-program-row.util';
 
 interface EpgProgramSelectRow {
@@ -43,10 +55,17 @@ const SQLITE_MAX_BOUND_PARAMETERS = 32_766;
 
 /**
  * Bound parameters every current-programme query adds besides the channel ids:
- * the two airing timestamps and the LIMIT. The source scope adds one per
- * source URL, or the single `''` of the legacy-source condition.
+ * the four airing bounds and the LIMIT. The source scope adds one per source
+ * URL, or the single `''` of the legacy-source condition.
  */
-const CURRENT_PROGRAM_FIXED_PARAMETERS = 3;
+const CURRENT_PROGRAM_FIXED_PARAMETERS = 5;
+
+/**
+ * Most programmes one channel's schedule returns, counted from the NEWEST: a
+ * busy channel keeps some 2,900 over nine days, and counted from the oldest
+ * its schedule stopped before today.
+ */
+const CHANNEL_PROGRAMS_LIMIT = 5000;
 
 export class EpgQueryService {
     constructor(private readonly loggerLabel = '[EPG Events]') {}
@@ -524,31 +543,38 @@ export class EpgQueryService {
         return matchedCandidateIds;
     }
 
+    /** The channel's newest programmes, oldest first. */
     private async selectChannelPrograms(
         db: EpgDatabase,
         channelId: string,
-        sourceUrls: string[]
+        sourceUrls: string[],
+        options: { legacyOnly?: boolean } = {}
     ): Promise<EpgProgramSelectRow[]> {
-        return (
-            db
-                .select()
-                .from(schema.epgPrograms)
-                .where(
-                    this.withProgramSourceScope(
-                        eq(schema.epgPrograms.channelId, channelId),
-                        sourceUrls
-                    )
+        const newestFirst = await db
+            .select()
+            .from(schema.epgPrograms)
+            .where(
+                this.withProgramSourceScope(
+                    eq(schema.epgPrograms.channelId, channelId),
+                    sourceUrls,
+                    options
                 )
-                // Collapse identical slots from multiple sources in SQL so the
-                // 500-row cap counts distinct programmes, not duplicate rows.
-                .groupBy(
-                    schema.epgPrograms.channelId,
-                    schema.epgPrograms.start,
-                    schema.epgPrograms.title
-                )
-                .orderBy(schema.epgPrograms.start)
-                .limit(500)
-        );
+            )
+            // Collapse identical slots from multiple sources in SQL so the
+            // cap counts distinct programmes, not duplicate rows.
+            .groupBy(
+                schema.epgPrograms.channelId,
+                schema.epgPrograms.start,
+                schema.epgPrograms.title
+            )
+            // The GROUP BY's own columns, all one way: SQLite sorts once.
+            .orderBy(
+                desc(schema.epgPrograms.channelId),
+                desc(schema.epgPrograms.start),
+                desc(schema.epgPrograms.title)
+            )
+            .limit(CHANNEL_PROGRAMS_LIMIT);
+        return newestFirst.reverse();
     }
 
     private async selectLegacyChannelPrograms(
@@ -560,23 +586,9 @@ export class EpgQueryService {
             return [];
         }
 
-        return db
-            .select()
-            .from(schema.epgPrograms)
-            .where(
-                this.withProgramSourceScope(
-                    eq(schema.epgPrograms.channelId, channelId),
-                    sourceUrls,
-                    { legacyOnly: true }
-                )
-            )
-            .groupBy(
-                schema.epgPrograms.channelId,
-                schema.epgPrograms.start,
-                schema.epgPrograms.title
-            )
-            .orderBy(schema.epgPrograms.start)
-            .limit(500);
+        return this.selectChannelPrograms(db, channelId, sourceUrls, {
+            legacyOnly: true,
+        });
     }
 
     private async selectCurrentProgramsForChannelIds(
@@ -651,9 +663,18 @@ export class EpgQueryService {
      * `now` is built as UTC (`new Date().toISOString()`, `…Z`). A raw string
      * comparison is lexical and therefore wrong by the offset, so we normalize
      * both sides with SQLite `datetime()` (which converts every form to UTC).
+     *
+     * `datetime()` hides the columns from the planner, which ran it over each
+     * channel's whole retained history: the plain comparisons before it bound
+     * the index scan, 48 h wide so that they never change the answer (see
+     * `GUIDE_WINDOW_SLACK_MS` in `epg-guide-window.util.ts`).
      */
     private isAiringAt(now: string): SQL {
+        const nowMs = Date.parse(now);
+        const { fromSlackIso, toSlackIso } = slackBounds(nowMs, nowMs);
         return and(
+            lt(schema.epgPrograms.start, toSlackIso),
+            gt(schema.epgPrograms.stop, fromSlackIso),
             sql`datetime(${schema.epgPrograms.start}) <= datetime(${now})`,
             sql`datetime(${schema.epgPrograms.stop}) >= datetime(${now})`
         ) as SQL;

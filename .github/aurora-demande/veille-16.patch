@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 55754ad..0262db4 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -324,7 +324,7 @@ export class WebPlayerViewComponent implements OnDestroy {
+         );
+         this.fullscreenSurface.addEventListener(FILM_WANTED, (event) => {
+             const { closed, go } = (event as CustomEvent<FilmWanted>).detail;
+-            if (closed && this.cutRestart.wanted(closed, go))
++            if (closed && !go && this.cutRestart.wanted(closed, go))
+                 event.preventDefault();
+         });
+         effect(() => this.activity.begin(this.playback()));

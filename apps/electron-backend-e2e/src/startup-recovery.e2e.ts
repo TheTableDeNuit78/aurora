@@ -143,35 +143,6 @@ test('Ctrl/Cmd+R neither opens the history nor reloads; recovers settings from a
         await page.screenshot({
             path: test.info().outputPath('recovery-small.png'),
         });
-
-        // Idea 200: the page falls, and the window comes back by itself where
-        // it was. Last, and read from the main process: Playwright loses a
-        // page that fell.
-        await page.getByTestId('startup-open-settings').click();
-        await expect(page.getByTestId('settings-container')).toBeVisible();
-        const settingsShown = () =>
-            desktop.electronApp.evaluate(({ BrowserWindow }) => {
-                const { webContents } = BrowserWindow.getAllWindows()[0];
-                return webContents.isCrashed()
-                    ? 'fallen'
-                    : webContents.executeJavaScript(
-                          `!!document.querySelector('[data-test-id="settings-container"]')`
-                      );
-            });
-        const before = await desktop.electronApp.evaluate(
-            ({ BrowserWindow }) => {
-                const { webContents } = BrowserWindow.getAllWindows()[0];
-                const pid = webContents.getOSProcessId();
-                webContents.forcefullyCrashRenderer();
-                return pid;
-            }
-        );
-        await expect.poll(settingsShown).toBe(true);
-        expect(
-            await desktop.electronApp.evaluate(({ BrowserWindow }) =>
-                BrowserWindow.getAllWindows()[0].webContents.getOSProcessId()
-            )
-        ).not.toBe(before);
     } finally {
         await closeElectronApp(desktop);
     }

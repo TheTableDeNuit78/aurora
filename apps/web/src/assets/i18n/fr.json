@@ -560,7 +560,7 @@
         "PLAY_TRAILERS_IN_BACKGROUND": "Lire les bandes-annonces en fond des détails",
         "PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION": "Quelques secondes après l’ouverture d’un film ou d’une série, sa bande-annonce est lue en sourdine derrière les détails. Désactivé sur connexion limitée et avec les animations réduites.",
         "SERIES_AUTOPLAY": "Lire automatiquement l’épisode suivant",
-        "SERIES_AUTOPLAY_DESCRIPTION": "Enchaîner les épisodes des séries de tes comptes dans le lecteur intégré, d’une saison à la suivante.",
+        "SERIES_AUTOPLAY_DESCRIPTION": "Enchaîner les épisodes de la même saison des séries de tes comptes dans le lecteur intégré.",
         "PLAYER_UP_NEXT_RAIL": "Rail d'épisodes « À suivre »",
         "PLAYER_UP_NEXT_RAIL_DESCRIPTION": "Sur les fenêtres larges, ancre le lecteur de séries à gauche et affiche les épisodes à venir à côté.",
         "PLAYER_UP_NEXT_CARD": "Carte « À suivre »",
@@ -831,6 +831,15 @@
         "SOURCE_STOPPED": {
             "TITLE": "La lecture s’est coupée",
             "DESCRIPTION": "Ce fichier jouait bien, mais il n’arrive plus : ton fournisseur ne l’envoie plus, ou la connexion s’est coupée. Ce n’est pas son format. Réessaie dans un moment."
+        },
+        "ACCOUNT_FULL": {
+            "TITLE": "Compte plein",
+            "HEADLINE": "Ce compte est déjà utilisé sur un autre appareil",
+            "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. L’app n’a rien relancé, pour ne couper personne.",
+            "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
+        },
+        "CUT_RESTART": {
+            "RECONNECTING": "Reconnexion…"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Quelqu’un est déjà sur ce compte",
@@ -1456,7 +1465,6 @@
         "EPISODES_ON_DISK_OF_ONE": "{{count}} épisode sur {{total}} est sur ton disque",
         "EPISODES_ON_DISK_OF_OTHER": "{{count}} épisodes sur {{total}} sont sur ton disque",
         "BACK_TO_PLAYING_EPISODE": "Retour à l'épisode en cours",
-        "GO_TO_EPISODE": "Aller à l'épisode {{number}}",
         "GRID_VIEW": "Vue en grille",
         "LIST_VIEW": "Vue en liste",
         "NO_EPISODES_AVAILABLE": "Aucun épisode disponible",
@@ -2764,12 +2772,6 @@
         "DATABASE_OWN_SOURCES": "tes sources",
         "DATABASE_OWN_DOWNLOADS": "tes téléchargements",
         "DATABASE_OWN_SETTINGS": "tes réglages",
-        "WINDOW_UNRESPONSIVE_MESSAGE": "Aurora ne répond plus",
-        "WINDOW_UNRESPONSIVE_DETAIL": "Tu peux attendre qu'elle reprenne, ou la relancer : elle revient à la même page.",
-        "WINDOW_WAIT": "Attendre",
-        "WINDOW_FALLEN_MESSAGE": "Aurora n'arrive pas à rouvrir sa fenêtre",
-        "WINDOW_FALLEN_DETAIL": "Elle s'est arrêtée plusieurs fois de suite. Relance Aurora : tes données sont gardées.",
-        "WINDOW_RESTART": "Relancer",
         "OK": "J'ai compris",
         "QUIT": "Quitter"
     },

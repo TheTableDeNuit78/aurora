@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index c22c212..10f58ea 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -157,7 +157,7 @@ export class MediaRedemandGate {
+             timer = setTimeout(() => resolve(false), REDEMAND_ANSWER_MS);
+         });
+         try {
+-            return await Promise.race([this.deps.ask(film, cut), silence]);
++            return await Promise.race([this.deps.ask(film, cut || !!film), silence]);
+         } catch {
+             return false;
+         } finally {

@@ -1,116 +1,253 @@
 {
- "source": "e2d338f418ba407a77e173ea0751adcbd5244654",
+ "source": "453764c645a1c2e026dc4131d4a94e18f97f7102",
  "lots": [
-  "f7",
-  "fenetre-tombee.cjs"
+  "f1",
+  "veille.cjs"
  ],
- "base": "d3d2980b4e9a9598b704c0b83dc615862f229ffb",
- "copie": "f7",
+ "base": "c63b47c3acc63dbea1f75e5ad2b2af570121ff8c",
+ "copie": "f1",
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/startup-recovery.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "images": [
+    "film-coupe-compte-plein.png",
+    "film-coupe-en-pause.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "film-coupe-reconnexion.png",
+    "film-coupe-compte-plein.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/fallen-window.spec.ts",
-   "apps/electron-backend/src/app/services/native-strings.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts"
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fenetre-tombee-1",
+    "id": "veille-1",
     "specs": [
-     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
     ],
-    "tombe": "reloads a page that fell, without a question",
-    "dit": "une page tombée reste vide"
+    "tombe": "put to sleep: asked about once its place is not his",
+    "dit": "au PC, une longue pause ne demande rien, comme avant"
    },
    {
-    "id": "fenetre-tombee-2",
+    "id": "veille-2",
     "specs": [
-     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
     ],
-    "tombe": "leaves alone a page that ended well, or a window already closed",
-    "dit": "une page finie normalement est rechargée"
+    "tombe": "put to sleep: asked about once its place is not his",
+    "dit": "au PC, demandé trop tôt : « Compte plein » de nous-mêmes"
    },
    {
-    "id": "fenetre-tombee-3",
+    "id": "veille-3",
     "specs": [
-     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
     ],
-    "tombe": "leaves alone a page that ended well, or a window already closed",
-    "dit": "une fenêtre fermée est rechargée"
+    "tombe": "read to its end: asked about once its place is not his",
+    "dit": "au PC, une demande lue jusqu'au bout oubliée"
    },
    {
-    "id": "fenetre-tombee-4",
+    "id": "veille-4",
     "specs": [
-     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
     ],
-    "tombe": "stops after three reloads in a row and offers a new start",
-    "dit": "rechargée sans fin"
+    "tombe": "asks nothing while another of its requests is open",
+    "dit": "au PC, demandé pendant qu'une autre demande du film est ouverte"
    },
    {
-    "id": "fenetre-tombee-5",
+    "id": "veille-5",
     "specs": [
-     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
     ],
-    "tombe": "stops after three reloads in a row and offers a new start",
-    "dit": "« Relancer » ferme sans relancer"
+    "tombe": "does not count as open a request dropped while it waited",
+    "dit": "au PC, une demande lâchée pendant la question crue ouverte"
    },
    {
-    "id": "fenetre-tombee-6",
+    "id": "veille-6",
     "specs": [
-     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
     ],
-    "tombe": "counts again from zero once a page stood for a minute",
-    "dit": "les chutes d’hier comptent encore"
+    "tombe": "put to sleep: asked about once its place is not his",
+    "dit": "au PC, la page croit à une coupure"
    },
    {
-    "id": "fenetre-tombee-7",
+    "id": "veille-7",
     "specs": [
-     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "asks when the page no longer answers; « Restart » brings it back",
-    "dit": "deux questions à la fois"
+    "tombe": "leaves the same way for a film asleep in a long pause, which was not cut",
+    "dit": "une coupure notée alors qu'il n'y en a pas"
    },
    {
-    "id": "fenetre-tombee-8",
+    "id": "veille-8",
     "specs": [
-     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "closes the question when the page answers again, and may ask later",
-    "dit": "la question reste quand la page répond de nouveau"
+    "tombe": "holds « Lecture » and a jump, and says where the film is",
+    "dit": "au téléphone, « Lecture » part sans prévenir, comme avant"
    },
    {
-    "id": "fenetre-tombee-9",
+    "id": "veille-9",
     "specs": [
-     "apps/electron-backend/src/app/services/fallen-window.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "asks nothing of a window hidden near the clock",
-    "dit": "une question pour une fenêtre cachée"
+    "tombe": "holds « Lecture » and a jump, and says where the film is",
+    "dit": "au téléphone, un saut part sans prévenir"
+   },
+   {
+    "id": "veille-10",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "leaves it sooner: the provider still counts his own place",
+    "dit": "au téléphone, demandé trop tôt"
+   },
+   {
+    "id": "veille-11",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "leaves it while on screen: its connection stays open",
+    "dit": "au téléphone, une demande finie avant la pause prise pour une fermeture"
+   },
+   {
+    "id": "veille-12",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "leaves it once it read again",
+    "dit": "au téléphone, reparti, la vieille fermeture reste"
+   },
+   {
+    "id": "veille-13",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "leaves it once he jumped in it",
+    "dit": "au téléphone, un saut fait, la vieille fermeture reste"
+   },
+   {
+    "id": "veille-14",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "leaves it once another film came",
+    "dit": "au téléphone, un autre film garde la fermeture du premier"
+   },
+   {
+    "id": "veille-15",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
+    ],
+    "tombe": "leaves it once the audio relay reads it",
+    "dit": "au téléphone, un film au son converti retenu"
+   },
+   {
+    "id": "veille-16",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "asks for the place, then goes on as it was",
+    "dit": "la vue n'écoute pas"
+   },
+   {
+    "id": "veille-17",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "asks for the place, then goes on as it was",
+    "dit": "sa place jamais rendue quand il repart"
+   },
+   {
+    "id": "veille-18",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "asks for the place, then goes on as it was",
+    "dit": "le film rouvert au lieu de repartir"
+   },
+   {
+    "id": "veille-19",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "says « Compte plein » without a request, then starts once the place is free",
+    "dit": "sous « Compte plein », une touche du casque relance la demande"
+   },
+   {
+    "id": "veille-20",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "says « Compte plein » without a request, then starts once the place is free",
+    "dit": "pris, puis libre : l'ancien geste rejoué au lieu du film"
+   },
+   {
+    "id": "veille-21",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "waits for an account that does not answer; left meanwhile, it moves no more",
+    "dit": "le film quitté repart sous le suivant"
+   },
+   {
+    "id": "veille-22",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "holds nothing else: Direct, a film that never played, a connection still his",
+    "dit": "un film jamais lu retenu"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
-   "apps/electron-backend-e2e/src/startup-recovery.e2e.ts",
-   "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts",
-   "apps/electron-backend/src/app/services/close-to-tray.service.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
-   "apps/electron-backend/src/app/services/fallen-window.spec.ts",
-   "apps/electron-backend/src/app/services/fallen-window.ts",
-   "apps/electron-backend/src/app/services/native-strings.ts",
-   "apps/electron-backend/src/app/services/seen-images-cache.ts",
+   "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
    "apps/electron-backend/src/main.ts",
-   "apps/web/src/app/services/hidden-to-tray-pause.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
+   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "apps/web-e2e/src/sonde-coupure-3.e2e.ts",
    "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/ipc-commands.ts"
+   "libs/shared/interfaces/src/lib/ipc-commands.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/player-controls/film-wanted.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-cut-in-pause.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-link.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts"
   ]
  }
 }

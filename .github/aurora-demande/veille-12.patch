@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index d7715b6..b78d0f4 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -116,7 +116,7 @@ export class HtmlVideoCutWatch {
+ 
+     /** « Lecture »: it reads again. */
+     resumed(): void {
+-        this.closedAt = null;
++        void this.closedAt;
+     }
+ 
+     /** A place the provider counts now is not this film's any more. */

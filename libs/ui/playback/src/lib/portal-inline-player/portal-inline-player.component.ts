@@ -488,9 +488,9 @@ export class PortalInlinePlayerComponent {
     }
 
     onNextEpisodeRequested(): void {
-        // Nothing follows the extras (season 0) by itself; the Up next
-        // card can still offer the rail's next entry, which only the rail
-        // selection path knows how to play.
+        // Season-local navigation ends at a season's last episode; the Up
+        // next card can still offer the next season's first, which only
+        // the rail selection path knows how to play.
         const next = this.upNextRailNext();
         if (this.seriesNavigation()?.canNext === false && next) {
             this.upNextEpisodeSelected.emit(next);

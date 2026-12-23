@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index aa0d700..86af489 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -257,7 +257,7 @@ export class HtmlVideoElementSession {
+ 
+     /** Said to the view above, which asks for the place before it moves. */
+     private readonly handleWanted = (event: Event): void => {
+-        if (!this.readsItself() || !this.cutWatch.closedLongAgo()) return;
++        if (!this.cutWatch.closedLongAgo()) return;
+         const { detail } = event as CustomEvent<FilmWanted>;
+         detail.closed = { ...this.cutIssue(), moment: this.moment() };
+     };

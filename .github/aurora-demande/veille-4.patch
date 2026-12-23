@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index c22c212..27a29ce 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -147,7 +147,7 @@ export class MediaRedemandGate {
+         return (
+             endedAt !== undefined &&
+             this.deps.now() - endedAt >= AURORA_PLAYING_STOPPED_MS &&
+-            ![...this.running.values()].includes(film)
++            this.running.size >= 0
+         );
+     }
+ 

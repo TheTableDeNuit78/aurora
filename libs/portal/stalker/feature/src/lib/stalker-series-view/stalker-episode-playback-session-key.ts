@@ -4,10 +4,7 @@ import {
     type StalkerMappedEpisode,
 } from '@iptvnator/portal/stalker/data-access';
 import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
-import {
-    episodesAround,
-    type SeriesPlaybackEpisodeState,
-} from '@iptvnator/ui/playback';
+import type { SeriesPlaybackEpisodeState } from '@iptvnator/ui/playback';
 import {
     STALKER_SERIES_DOWNLOAD_MODES,
     type StalkerSeriesDownloadMode,
@@ -192,9 +189,7 @@ export function resolveStalkerEpisodeStateByIdentity({
                 state.seasonNumber === identity.seasonNumber &&
                 state.episodeNumber === identity.episodeNumber
             );
-        },
-        false,
-        episodesBySeason
+        }
     );
 }
 
@@ -209,23 +204,20 @@ export function resolveStalkerEpisodeStateByStructuralIdentity({
         (_candidate, state) =>
             state.seasonNumber === identity.seasonNumber &&
             state.episodeNumber === identity.episodeNumber,
-        true,
-        episodesBySeason
+        true
     );
 }
 
-/** Looks in `searched`; the episodes around may be in the other seasons. */
 function findStalkerEpisodeState(
-    searched: Record<string, readonly XtreamSerieEpisode[]>,
+    episodesBySeason: Record<string, readonly XtreamSerieEpisode[]>,
     matches: (
         episode: XtreamSerieEpisode,
         state: SeriesPlaybackEpisodeState<XtreamSerieEpisode>
     ) => boolean,
-    requireUnique = false,
-    episodesBySeason = searched
+    requireUnique = false
 ): SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null {
     let match: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null = null;
-    for (const [seasonKey, episodes] of Object.entries(searched)) {
+    for (const [seasonKey, episodes] of Object.entries(episodesBySeason)) {
         for (
             let episodeIndex = 0;
             episodeIndex < episodes.length;
@@ -237,7 +229,8 @@ function findStalkerEpisodeState(
                 seasonNumber: Number(episode.season) || Number(seasonKey) || 0,
                 episodeNumber: Number(episode.episode_num) || episodeIndex + 1,
                 episode,
-                ...episodesAround(episodesBySeason, seasonKey, episodeIndex),
+                previous: episodes[episodeIndex - 1] ?? null,
+                next: episodes[episodeIndex + 1] ?? null,
             };
             if (!matches(episode, state)) continue;
             if (!requireUnique) return state;
