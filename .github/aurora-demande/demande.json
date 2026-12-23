@@ -1,700 +1,607 @@
 {
- "source": "790eca8203b9c17b14dc23bbc5120a3e0dfcd054",
+ "source": "86a9a18b1b5a384588fd2063740f337318f9f9cd",
  "lots": [
-  "f8",
-  "pose-0426.json"
+  "f6",
+  "lot-signes.json",
+  "lot-collee.json",
+  "lot-reco.json",
+  "lot-reste.json",
+  "f6-doigt-e2e.json"
  ],
- "base": "73854a6a87c922f1759753fc94ff82c955df4590",
- "copie": "f8",
+ "base": "895a9beee386944b96dd306406b564b531875cc4",
+ "copie": "f6",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "captures": "apres",
-   "images": [
-    "IDEE-46-chaine-coupee-apres.png",
-    "IDEE-46-chaine-attendue-apres.png",
-    "IDEE-46-chaine-attendue-telephone-apres.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3
-  },
-  {
-   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
    "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
    "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "pose-0426-avant-46",
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
    "telephone": false,
-   "machine": 2,
-   "captures": "avant",
    "images": [
-    "IDEE-46-chaine-coupee-avant.png"
+    "gros-Accueil.png",
+    "gros-Films.png",
+    "gros-Films-une-fiche.png",
+    "gros-Séries.png",
+    "gros-Séries-une-fiche.png",
+    "gros-Direct.png",
+    "gros-Recherche-avant.png"
    ],
-   "nom": "une chaîne coupée ne le dit pas (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-    "de": 214,
-    "a": 215
-   }
+   "machine": 1
   },
   {
-   "id": "pose-0426-avant-337",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "nom": "« Favoris | Historique » reste au-dessus de la fiche (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 464,
-    "a": 465
-   }
-  },
-  {
-   "id": "pose-0426-avant-341",
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4,
-   "nom": "les noms seuls gardent leur rond (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-    "de": 429,
-    "a": 433
-   }
-  },
-  {
-   "id": "pose-0426-doigt",
    "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "le bouton Lecture à 40 points : la mesure doit voir les commandes, la vidéo en pause",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-    "de": 76,
-    "a": 77
-   }
+   "images": [
+    "gros-Recherche-ses-résultats.png",
+    "gros-Favoris.png",
+    "gros-Historique.png",
+    "gros-Comptes.png",
+    "gros-Réglages-le-sommaire.png",
+    "gros-Réglages-general.png",
+    "gros-Réglages-appearance.png"
+   ],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "gros-Réglages-playback.png",
+    "gros-Réglages-tmdb.png",
+    "gros-Réglages-server.png",
+    "gros-Ajoute-ton-abonnement.png",
+    "gros-Ajoute-ton-abonnement-M3U.png",
+    "gros-Le-lecteur.png",
+    "gros-Le-mini-lecteur.png"
+   ],
+   "machine": 3
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-history-name.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-only.spec.ts",
-   "apps/web/src/app/french-remaining-time.spec.ts",
-   "apps/web/src/app/french-source-words.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/global-collection-route.component.spec.ts",
-   "apps/web/src/app/same-gesture-words.spec.ts",
-   "apps/web/src/app/server-code-texts.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/m3u-channel-playback-actions.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-catchup-timeline.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-guide-gating.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-movie-gate.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-recent-history.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-place-gate.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
+   "apps/web/src/app/hosted-tmdb.spec.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing-phone.spec.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
+   "apps/web/src/app/services/activity-disable-transition.spec.ts",
+   "apps/web/src/app/services/activity-sync-runtime.spec.ts",
+   "apps/web/src/app/services/favorites-reconnect.spec.ts",
+   "apps/web/src/app/services/favorites-sync-runtime.spec.ts",
+   "apps/web/src/app/services/favorites-xtream-receiver.spec.ts",
+   "apps/web/src/app/services/lazy-stalker-playlist-connection-editor.spec.ts",
+   "apps/web/src/app/services/portal-playback-positions.service.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts",
+   "apps/web/src/app/services/stalker-playlist-connection-editor.service.spec.ts",
+   "apps/web/src/app/settings/french-only-switch-phone.spec.ts",
+   "apps/web/src/app/settings/settings-cards-height.spec.ts",
+   "apps/web/src/app/settings/settings-fields.look.spec.ts",
+   "apps/web/src/app/settings/settings-page-head-phone.spec.ts",
+   "apps/web/src/app/settings/settings-page-head.component.spec.ts",
+   "apps/web/src/app/settings/settings-search-hint.spec.ts",
+   "apps/web/src/app/settings/settings-search-registry.spec.ts",
+   "apps/web/src/app/settings/settings-search-results.component.spec.ts",
+   "apps/web/src/app/settings/settings-search.facade.spec.ts",
+   "apps/web/src/app/settings/settings-switch.look.spec.ts",
+   "apps/web/src/app/settings/settings.component.search.spec.ts",
+   "apps/web/src/app/settings/settings.component.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
+   "apps/web/src/app/xtream-first-import-runtime.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "apps/web/src/tight-lines.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
+   "libs/playlist/shared/util/src/lib/source-display/source-list.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-order.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-source-capability.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-grid-tab.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-page-header.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-tiles-view.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-actor-route.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.epg-races.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.favorites-ack.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.playback-session-key.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/index.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/favorites.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-category-rows-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/with-favorites.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/with-recent-items.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/age-rating-chip.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew.util.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-button.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-phone.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-shapes.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-credits.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rail-look.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rail-shapes.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-section-header.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-similar-source.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/meta-chip.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/trailer-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu-look.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-more-menu.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-browser-support.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.browser-support.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-server-busy.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-source-stopped.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-summary.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-offline.util.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-recommendation-view.util.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/sheet-category-names.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-detail-navigation.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-sheet-countries.spec.ts",
+   "libs/services/src/lib/content-language-changes.spec.ts",
+   "libs/services/src/lib/cross-portal-similar.track.spec.ts",
+   "libs/services/src/lib/heard-french-labels.spec.ts",
+   "libs/services/src/lib/heard-french-titles.service.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.pwa-xtream.spec.ts",
+   "libs/shared/database/src/lib/content-title-fts-update-trigger.spec.ts",
+   "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts",
+   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts",
+   "libs/shared/logging/src/lib/renderer-performance-phase.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/favorites-view/favorites-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/recent-view/recent-view.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-info-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item-look.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-meta-state.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-meta.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-skeleton.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-utils.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container-look.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.progress-colour.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-description.util.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-watch-toggle.util.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/browser-media-type-support.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/french-audio-versions.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/quality-level-labels.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-native-audio-tracks.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-shaka-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.film-audio.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-track-title.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-identity.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-vignette.directive.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-french-hidden-notice.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.category-page.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.pills.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/pages-scrollbar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "pose-0426-1",
+    "id": "signes-1",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "place prise : repart quand même"
+    "tombe": "finds a title typed without its accents, apostrophe or hyphen",
+    "dit": ""
    },
    {
-    "id": "pose-0426-2",
+    "id": "signes-2",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "place prise : les derniers mots du moteur mort relancent"
+    "tombe": "folds Mission:Impossible to mission impossible",
+    "dit": ""
    },
    {
-    "id": "pose-0426-3",
+    "id": "signes-3",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
     ],
-    "tombe": "the place asked before the stream loads again",
-    "dit": "compte muet : repart quand même"
+    "tombe": "folds Mission:Impossible to mission impossible",
+    "dit": ""
    },
    {
-    "id": "pose-0426-4",
+    "id": "signes-4",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
     ],
-    "tombe": "the place asked before the stream loads again",
-    "dit": "une réponse tardive agit encore"
+    "tombe": "finds a title typed without its accents, apostrophe or hyphen",
+    "dit": ""
    },
    {
-    "id": "pose-0426-5",
+    "id": "signes-5",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "pendant la question, une 2e reprise"
+    "tombe": "folds accents and case, and reads each joiner as a space and as nothing",
+    "dit": ""
    },
    {
-    "id": "pose-0426-6",
+    "id": "signes-6",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "une image illisible demande la place"
+    "tombe": "matches a word typed without its apostrophe or hyphen, or with the other apostrophe",
+    "dit": ""
    },
    {
-    "id": "pose-0426-7",
+    "id": "collee-1",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "the place asked before the channel opens again",
-    "dit": "un essai remis compte comme une chaîne revenue"
+    "tombe": "finds a title word by word, its accents and signs aside, the best first",
+    "dit": ""
    },
    {
-    "id": "pose-0426-8",
+    "id": "collee-2",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "shows the failure of a channel the provider closes again",
-    "dit": "fermée pour de bon : muette"
+    "tombe": "a second search folds no title again",
+    "dit": ""
    },
    {
-    "id": "pose-0426-9",
+    "id": "collee-3",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "asks for the place of a channel the provider cut",
-    "dit": "le lecteur .ts ne passe pas la question"
+    "tombe": "finds a title word by word, its accents and signs aside, the best first",
+    "dit": ""
    },
    {
-    "id": "pose-0426-10",
+    "id": "collee-4",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "asks for the place of a cut channel",
-    "dit": "le lecteur .m3u8 ne passe pas la question"
+    "tombe": "finds a title word by word, its accents and signs aside, the best first",
+    "dit": ""
    },
    {
-    "id": "pose-0426-11",
+    "id": "collee-5",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "a channel its engine opens again",
-    "dit": "la coupure ne dit pas la place perdue"
+    "tombe": "finds a title word by word, its accents and signs aside, the best first",
+    "dit": ""
    },
    {
-    "id": "pose-0426-12",
+    "id": "collee-6",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "a channel its engine opens again",
-    "dit": "« Compte plein » pas dit tout de suite"
+    "tombe": "finds a title word by word, its accents and signs aside, the best first",
+    "dit": ""
    },
    {
-    "id": "pose-0426-13",
+    "id": "collee-7",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "a channel its engine opens again",
-    "dit": "la réponse d’une autre chaîne compte"
+    "tombe": "finds a title word by word, its accents and signs aside, the best first",
+    "dit": ""
    },
    {
-    "id": "pose-0426-14",
+    "id": "collee-8",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "asks for a film its engine loads again",
-    "dit": "un film passe par la reprise d’une chaîne"
+    "tombe": "finds a title word by word, its accents and signs aside, the best first",
+    "dit": ""
    },
    {
-    "id": "pose-0426-15",
+    "id": "collee-9",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "comes back at once with the network",
-    "dit": "sans réseau, le compte est demandé"
+    "tombe": "finds a title word by word, its accents and signs aside, the best first",
+    "dit": ""
    },
    {
-    "id": "pose-0426-16",
+    "id": "collee-10",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "a channel its engine opens again",
-    "dit": "place libre : pas rendue à la chaîne"
+    "tombe": "finds a title word by word, its accents and signs aside, the best first",
+    "dit": ""
    },
    {
-    "id": "pose-0426-17",
+    "id": "collee-11",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "goes at once at a first cut",
-    "dit": "la 1re coupure demande"
+    "tombe": "loses nothing the rule of before found, the term as one block",
+    "dit": ""
    },
    {
-    "id": "pose-0426-18",
+    "id": "collee-12",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "goes at once at a first cut",
-    "dit": "une 2e coupure ne demande jamais"
+    "tombe": "loses nothing the rule of before found, the term as one block",
+    "dit": ""
    },
    {
-    "id": "pose-0426-19",
+    "id": "collee-13",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "goes at once at a first cut",
-    "dit": "une chaîne revenue pour de bon demande"
+    "tombe": "the three lists are folded ahead, the page idle, before a search",
+    "dit": ""
    },
    {
-    "id": "pose-0426-20",
+    "id": "collee-14",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "gives a cut film its place back when he chooses it again",
-    "dit": "le même film choisi de nouveau reste sans place"
+    "tombe": "the three lists are folded ahead, the page idle, before a search",
+    "dit": ""
    },
    {
-    "id": "pose-0426-21",
+    "id": "collee-15",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "is not awaited after a refusal",
-    "dit": "46 : attendue après un refus"
+    "tombe": "nor does a search after a sheet told more about a title",
+    "dit": ""
    },
    {
-    "id": "pose-0426-22",
+    "id": "collee-16",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "is not awaited after a decode failure",
-    "dit": "46 : attendue après un défaut de décodage"
+    "tombe": "a list goes on from what was folded of the one it replaces",
+    "dit": ""
    },
    {
-    "id": "pose-0426-23",
+    "id": "collee-17",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
     ],
-    "tombe": "is not awaited after a paused channel",
-    "dit": "46 : attendue en pause"
+    "tombe": "a list goes on from what was folded of the one it replaces",
+    "dit": ""
    },
    {
-    "id": "pose-0426-24",
+    "id": "collee-18",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
     ],
-    "tombe": "is not awaited when it never played",
-    "dit": "46 : attendue sans avoir jamais joué"
+    "tombe": "gives every screen the French titles only, the box ticked, and all of them again unticked, the provider asked once",
+    "dit": ""
    },
    {
-    "id": "pose-0426-25",
+    "id": "reco-1",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "apps/web/src/app/hosted-tmdb.spec.ts"
     ],
-    "tombe": "is asked for every thirty seconds",
-    "dit": "46 : compte muet, la chaîne repart"
+    "tombe": "on a phone its PC serves, matches the catalogs it keeps, Xtream accounts only",
+    "dit": ""
    },
    {
-    "id": "pose-0426-26",
+    "id": "reco-2",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
     ],
-    "tombe": "starts nothing while somebody holds the place",
-    "dit": "46 : place prise, la chaîne repart"
+    "tombe": "in the phone app, matches the provider’s own lists: every part, under the box, new ones once kept",
+    "dit": ""
    },
    {
-    "id": "pose-0426-27",
+    "id": "reco-3",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
     ],
-    "tombe": "stops asking for a taken place after six minutes",
-    "dit": "46 : la place redemandée sans fin"
+    "tombe": "in the phone app, matches the provider’s own lists: every part, under the box, new ones once kept",
+    "dit": ""
    },
    {
-    "id": "pose-0426-28",
+    "id": "reco-4",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
     ],
-    "tombe": "starts nothing while somebody holds the place",
-    "dit": "46 : la place rendue ne relance pas"
+    "tombe": "in the phone app, matches the provider’s own lists: every part, under the box, new ones once kept",
+    "dit": ""
    },
    {
-    "id": "pose-0426-29",
+    "id": "reco-5",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
     ],
-    "tombe": "goes on when the channel opened again fails",
-    "dit": "46 : rouverte et muette, plus attendue"
+    "tombe": "in the phone app, matches the provider’s own lists: every part, under the box, new ones once kept",
+    "dit": ""
    },
    {
-    "id": "pose-0426-30",
+    "id": "reco-6",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
     ],
-    "tombe": "goes on when the channel opened again fails",
-    "dit": "46 : rouverte et muette, sa place prise pour une autre"
+    "tombe": "in the phone app, matches the provider’s own lists: every part, under the box, new ones once kept",
+    "dit": ""
    },
    {
-    "id": "pose-0426-31",
+    "id": "reco-7",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
     ],
-    "tombe": "stops when he says so",
-    "dit": "46 : « Arrêter » ne rend pas le panneau"
+    "tombe": "in the phone app, matches the provider’s own lists: every part, under the box, new ones once kept",
+    "dit": ""
    },
    {
-    "id": "pose-0426-32",
+    "id": "reco-8",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
     ],
-    "tombe": "comes back at once with the network",
-    "dit": "46 : le réseau revenu ne relance pas aussitôt"
+    "tombe": "in the phone app, matches the provider’s own lists: every part, under the box, new ones once kept",
+    "dit": ""
    },
    {
-    "id": "pose-0426-33",
+    "id": "reco-9",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts"
     ],
-    "tombe": "has its place back when he chooses the same channel again",
-    "dit": "46 : la même chaîne choisie de nouveau reste sans place"
+    "tombe": "in the phone app, matches again once new lists are kept; never on the PC",
+    "dit": ""
    },
    {
-    "id": "pose-0426-34",
+    "id": "reco-10",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts"
     ],
-    "tombe": "a channel its engine gave up on",
-    "dit": "46 : la réserve d’un moteur mort passe pour la chaîne revenue"
+    "tombe": "in the phone app, matches again once new lists are kept; never on the PC",
+    "dit": ""
    },
    {
-    "id": "pose-0426-35",
+    "id": "reco-11",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
     ],
-    "tombe": "is asked for every thirty seconds",
-    "dit": "46 : la chaîne revenue reste dite coupée"
+    "tombe": "matches the library again when \"French content only\" changes",
+    "dit": ""
    },
    {
-    "id": "pose-0426-36",
+    "id": "reco-12",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts"
     ],
-    "tombe": "says so while the engine still tries",
-    "dit": "46 : dite coupée après une seconde"
-   },
-   {
-    "id": "pose-0426-37",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "is asked for every thirty seconds",
-    "dit": "46 : un essai toutes les 8 s"
-   },
-   {
-    "id": "pose-0426-38",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "is not awaited any more once it moves again by itself",
-    "dit": "46 : repartie seule, encore attendue"
-   },
-   {
-    "id": "pose-0426-39",
-    "specs": [
-     "apps/web/src/app/global-collection-route.component.spec.ts"
-    ],
-    "tombe": "leaves the top to an open title",
-    "dit": "3.37 : la fiche attendue oubliée"
-   },
-   {
-    "id": "pose-0426-40",
-    "specs": [
-     "apps/web/src/app/global-collection-route.component.spec.ts"
-    ],
-    "tombe": "leaves the top to an open title",
-    "dit": "3.37 : la fiche ouverte oubliée"
-   },
-   {
-    "id": "pose-0426-41",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
-    ],
-    "tombe": "says a row of names alone",
-    "dit": "3.41 : une photo n’empêche pas les mots seuls"
-   },
-   {
-    "id": "pose-0426-42",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
-    ],
-    "tombe": "says a row of names alone",
-    "dit": "3.41 : une page à ouvrir n’empêche pas les mots seuls"
-   },
-   {
-    "id": "pose-0426-43",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts"
-    ],
-    "tombe": "draws names nobody can open as words",
-    "dit": "3.41 : le rond encore là"
+    "tombe": "loads both rails again when \"French content only\" changes",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "apps/electron-backend/build-worker.js",
+   "apps/electron-backend/src/app/database/operations/content-search.util.ts",
    "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "apps/web-e2e/src/touch-target.fixture.ts",
-   "apps/web/src/app/global-collection-route.component.spec.ts",
-   "apps/web/src/app/global-collection-route.component.ts",
+   "apps/web/src/app/hosted-tmdb.spec.ts",
+   "apps/web/src/app/hosted-tmdb.ts",
+   "apps/web/src/app/settings/settings-page-head-phone.spec.ts",
+   "apps/web/src/app/settings/settings-page-head.component.html",
+   "apps/web/src/app/settings/settings-phone.scss",
+   "apps/web/src/app/settings/settings-search-hint.spec.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/place-before-restart.ts"
+   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.scss",
+   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-cache.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
+   "libs/shared/interfaces/src/lib/folded-text-filter.util.spec.ts",
+   "libs/shared/interfaces/src/lib/folded-text-filter.util.ts",
+   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts",
+   "libs/shared/interfaces/src/lib/search-text-fold.util.ts",
+   "libs/shared/interfaces/src/lib/title-search.util.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.html",
+   "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
+   "libs/workspace/dashboard/data-access/src/index.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-library-revision.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts"
   ]
  }
 }

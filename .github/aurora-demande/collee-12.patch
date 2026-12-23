@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 243ef4d..d820ba8 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -78,7 +78,7 @@ function foldSome(
+         }
+         if (!mayGoOn()) break;
+     }
+-    return folded.length >= rows.length;
++    return folded.length > 0;
+ }
+ 
+ /** The folded titles of a list, `sliceMs` of folding at a time. */

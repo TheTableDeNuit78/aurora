@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 243ef4d..5c23275 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -143,7 +143,7 @@ export function followTitles(
+     const folded = foldedLists.get(from);
+     if (folded) foldedLists.set(to, folded);
+     const place = waiting.indexOf(from);
+-    if (place >= 0) waiting[place] = to;
++    if (place >= 9) waiting[place] = to;
+ }
+ 
+ /** The term in one of its two forms, and what a title must hold to be judged. */

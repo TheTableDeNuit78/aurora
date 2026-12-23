@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 243ef4d..9810bfd 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -112,7 +112,7 @@ function foldWhileIdle(deadline: { timeRemaining(): number }): void {
+     const hasTime = () => deadline.timeRemaining() > 1;
+     do {
+         if (waiting.length === 0) return;
+-        if (foldSome(waiting[0], hasTime)) waiting.shift();
++        if (foldSome(waiting[0], hasTime)) waiting.length = 0;
+     } while (hasTime());
+     scheduleFolding();
+ }

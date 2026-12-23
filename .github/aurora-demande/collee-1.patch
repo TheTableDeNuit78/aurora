@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 243ef4d..be794d8 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -184,7 +184,7 @@ const holdsLoneLetters = (line: string, form: TypedForm): boolean =>
+ /** Whether a folded title can be found by this form: a few hundred are. */
+ const isCandidate = (line: string, form: TypedForm): boolean =>
+     line.includes(form.longestWord) &&
+-    (line.includes(form.text) || holdsLoneLetters(line, form));
++    line.includes(form.text);
+ 
+ function scoreForm(
+     text: string,

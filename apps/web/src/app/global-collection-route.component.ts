@@ -13,7 +13,6 @@ import {
     output,
     signal,
     untracked,
-    viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -232,35 +231,32 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
                  address, so the bar's « ‹ » leaves the screen instead of
                  going back to the other segment (T-ENTETE, 2nd step;
                  favoris.html and historique.html both lead to Accueil). -->
-            @if (!sheetOpen()) {
-                <nav
-                    class="collection-switch"
-                    [attr.aria-label]="
-                        'WORKSPACE.SHELL.BAR.COLLECTION_SWITCH' | translate
-                    "
+            <nav
+                class="collection-switch"
+                [attr.aria-label]="
+                    'WORKSPACE.SHELL.BAR.COLLECTION_SWITCH' | translate
+                "
+            >
+                <a
+                    class="collection-switch__segment"
+                    routerLink="/workspace/global-favorites"
+                    [replaceUrl]="true"
+                    [class.is-active]="favorites"
+                    [attr.aria-current]="favorites ? 'page' : null"
+                    data-test-id="collection-switch-favorites"
+                    >{{ 'WORKSPACE.SHELL.BAR.FAVORITES' | translate }}</a
                 >
-                    <a
-                        class="collection-switch__segment"
-                        routerLink="/workspace/global-favorites"
-                        [replaceUrl]="true"
-                        [class.is-active]="favorites"
-                        [attr.aria-current]="favorites ? 'page' : null"
-                        data-test-id="collection-switch-favorites"
-                        >{{ 'WORKSPACE.SHELL.BAR.FAVORITES' | translate }}</a
-                    >
-                    <a
-                        class="collection-switch__segment"
-                        routerLink="/workspace/global-recent"
-                        [replaceUrl]="true"
-                        [class.is-active]="!favorites"
-                        [attr.aria-current]="favorites ? null : 'page'"
-                        data-test-id="collection-switch-recent"
-                        >{{ 'WORKSPACE.SHELL.BAR.HISTORY' | translate }}</a
-                    >
-                </nav>
-            }
+                <a
+                    class="collection-switch__segment"
+                    routerLink="/workspace/global-recent"
+                    [replaceUrl]="true"
+                    [class.is-active]="!favorites"
+                    [attr.aria-current]="favorites ? null : 'page'"
+                    data-test-id="collection-switch-recent"
+                    >{{ 'WORKSPACE.SHELL.BAR.HISTORY' | translate }}</a
+                >
+            </nav>
             <app-unified-collection-page
-                #page
                 [mode]="mode()"
                 [playlistId]="activePlaylistId() ?? undefined"
                 [portalType]="activePortalType() ?? undefined"
@@ -374,17 +370,6 @@ export class GlobalCollectionRouteComponent {
 
     readonly mode = input<CollectionMode>('favorites');
     readonly defaultScope = input<CollectionScope | undefined>(undefined);
-
-    private readonly page = viewChild<UnifiedCollectionPageComponent>('page');
-    /**
-     * A title's sheet stands in place of the list, or is about to. On a phone
-     * it runs up to under the bar, whose rounds lie on its image: the switch,
-     * left above it, showed behind them (the mobile app, 3.37).
-     */
-    readonly sheetOpen = computed(() => {
-        const page = this.page();
-        return !!page && (!!page.detailContext() || page.isDetailPending());
-    });
 
     private readonly playlists = this.store.selectSignal(
         selectAllPlaylistsMeta

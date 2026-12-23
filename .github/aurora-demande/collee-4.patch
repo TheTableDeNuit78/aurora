@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 243ef4d..aeebd0b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -262,6 +262,6 @@ export async function searchTitles<T extends TitledRow>(
+         else found.set(score, [rows[at]]);
+     }
+     return [...found.keys()]
+-        .sort((a, b) => a - b)
++        .sort((a, b) => b - a)
+         .reduce<T[]>((all, score) => all.concat(found.get(score) ?? []), []);
+ }

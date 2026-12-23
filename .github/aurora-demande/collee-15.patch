@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 243ef4d..ac48acd 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -141,7 +141,7 @@ export function followTitles(
+     to: readonly TitledRow[]
+ ): void {
+     const folded = foldedLists.get(from);
+-    if (folded) foldedLists.set(to, folded);
++    if (folded && !to) foldedLists.set(to, folded);
+     const place = waiting.indexOf(from);
+     if (place >= 0) waiting[place] = to;
+ }

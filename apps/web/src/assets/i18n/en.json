@@ -454,6 +454,8 @@
             "WIFI": "Wi-Fi, this month",
             "MOBILE": "4G and 5G, this month",
             "TROUBLE": "If it breaks",
+            "PAGE_BEFORE": "Go back to the version before",
+            "PAGE_BEFORE_HINT": "If the last update bothers you. Your accounts and settings stay, and the next update will still come.",
             "SHARE_REPORT": "Share the report",
             "SHARE_REPORT_HINT": "Without your accounts or addresses. You choose who gets it.",
             "WEB_DEBUG": "Debugging from a PC",
@@ -740,6 +742,7 @@
         "TRIAL_REVERT_TO": "Back to {{name}}",
         "TRIAL_REVERT": "Back",
         "OVERVIEW_SEARCH_PLACEHOLDER": "Find a setting: size, language, subtitles…",
+        "OVERVIEW_SEARCH_PLACEHOLDER_PHONE": "Find a setting: size…",
         "SECTION_SIZE_ONE": "1 setting",
         "SECTION_SIZE_COUNT": "{{count}} settings",
         "OVERVIEW_PC_LINKED": "linked",
@@ -873,9 +876,7 @@
             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnecting…",
-            "CHANNEL_DOWN": "The channel is down, trying again",
-            "STOP": "Stop"
+            "RECONNECTING": "Reconnecting…"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
@@ -1609,6 +1610,7 @@
             "SCROLL_NEXT": "Next",
             "EPISODES": "Episodes",
             "EPISODE_SEARCH": "Search for an episode (title, S02E04)…",
+            "EPISODE_SEARCH_PHONE": "Search (title, S02E04)…",
             "EPISODE_SEARCH_NONE": "No episode matches.",
             "EPISODE_SEARCH_PARTIAL": "Seasons not loaded yet are not searched.",
             "EPISODE_NUMBER": "Episode {{episode}}",

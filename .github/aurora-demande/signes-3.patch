@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/search-text-fold.util.ts b/libs/shared/interfaces/src/lib/search-text-fold.util.ts
+index 7af6a57..17079d1 100644
+--- a/libs/shared/interfaces/src/lib/search-text-fold.util.ts
++++ b/libs/shared/interfaces/src/lib/search-text-fold.util.ts
+@@ -269,7 +269,7 @@ function foldMarksAndSigns(value: string): string {
+                   .replace(COMBINING_MARKS_REGEXP, '')
+           )
+         : value;
+-    return plain.replace(SIGNS_AND_SPACES_REGEXP, ' ').trim();
++    return plain.replace(/[.,:;]/g, '').replace(SIGNS_AND_SPACES_REGEXP, ' ').trim();
+ }
+ 
+ function replaceLetterFolds(value: string): string {

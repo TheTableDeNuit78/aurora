@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 243ef4d..29004cc 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -194,7 +194,7 @@ function scoreForm(
+     const score = scoreFoldedTitle(text, form.text, foldedName);
+     return score !== null &&
+         WORDS_APART_SCORES.has(score) &&
+-        !holdsLoneLetters(text, form)
++        text === ''
+         ? null
+         : score;
+ }

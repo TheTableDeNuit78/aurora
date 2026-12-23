@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/hosted-tmdb.ts b/apps/web/src/app/hosted-tmdb.ts
+index 556bbb8..3cbd1fb 100644
+--- a/apps/web/src/app/hosted-tmdb.ts
++++ b/apps/web/src/app/hosted-tmdb.ts
+@@ -79,7 +79,7 @@ function matchKeptCatalogs(injector: Injector, destroyRef: DestroyRef): void {
+                 .get(PwaXtreamDataSource)
+                 .matchKeptTitles(titles, accounts);
+         },
+-        () => sourceConnection() !== null || phoneApp() !== null
++        () => sourceConnection() !== null || phoneApp() === undefined
+     );
+     destroyRef.onDestroy(() => setLocalTitleMatcher(null));
+ }

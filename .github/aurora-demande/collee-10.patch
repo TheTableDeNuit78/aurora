@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 243ef4d..3f39ea8 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -213,7 +213,7 @@ function foldedNameOf(title: string, text: string): string | null {
+         if (foldedLabelLengths.size >= 10_000) foldedLabelLengths.clear();
+         foldedLabelLengths.set(label, length);
+     }
+-    return length === 0 ? text : text.slice(length + 1);
++    return length >= 0 ? text : text.slice(length + 1);
+ }
+ 
+ function gluedNameOf(title: string): string | null {

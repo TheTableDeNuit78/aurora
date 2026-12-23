@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/search-text-fold.util.ts b/libs/shared/interfaces/src/lib/search-text-fold.util.ts
+index 7af6a57..7577524 100644
+--- a/libs/shared/interfaces/src/lib/search-text-fold.util.ts
++++ b/libs/shared/interfaces/src/lib/search-text-fold.util.ts
+@@ -55,7 +55,7 @@ const SEARCH_JOINERS_REGEXP = /['’‘ʼ`´\-‐‑]/g;
+  * Not those a name is told by: « CANAL+ », « A&E », « #1 ». NFKD has made
+  * « … » and « ： » plain ones.
+  */
+-const SIGNS_AND_SPACES_REGEXP = /[\s.,:;!?()[\]{}"«»“”„|/\\_]+/g;
++const SIGNS_AND_SPACES_REGEXP = /[\s.,;!?()[\]{}"«»“”„|/\\_]+/g;
+ /** More than `toLowerCase()`: marks, joiners, signs, double spaces. */
+ const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`.,:;!?()[\]{}"|/\\_-]| {2}/;
+ /**

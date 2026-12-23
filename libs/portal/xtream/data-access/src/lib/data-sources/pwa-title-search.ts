@@ -1,72 +1,267 @@
 import {
-    createFoldedTextFilter,
     createSearchTitleMatcher,
-    NEEDS_FULL_FOLD_REGEXP,
-    searchTextForms,
+    titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
+import {
+    normalizeGluedSearchText,
+    normalizeSearchMatchText,
+    scoreFoldedTitle,
+} from '@iptvnator/shared/interfaces/title-search';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
-import { XTREAM_CONTENT_TYPES } from './xtream-data-source.interface';
 
 /**
- * 5-TEL-RECHERCHE-REPLIE-TOUT-F8 — the phone's search of the titles it holds,
- * each title folded once for as long as its list is kept, not at each search
- * (`createFoldedTextFilter`). It finds what `createSearchTitleMatcher` finds:
- * a title without its accents, its apostrophe or its hyphen, as on the PC
- * (3R-RECHERCHE-SANS-ACCENTS-F5). Loaded with the first list, never at startup.
+ * 3.47 (Hugo, 23 Dec 2026 at 03:13, on his phone: « Je copie-colle les titres
+ * que tu m'as donnés directement, il prend longtemps avant de trouver le film
+ * associé » ; « je ne trouve pas les 3 français »): the search of the lists
+ * this device holds. It read the term as one block, its signs included —
+ * « mission impossible » never met « Mission : Impossible » — and folded the
+ * whole catalog again at each search. Now the PC's rule, word by word
+ * (`title-search.util`), on titles folded once a list; the best ones first.
+ *
+ * Loaded with the first list, never at startup. Its lists are folded ahead
+ * and follow a sheet that tells more of a title (5-TEL-RECHERCHE-REPLIE-TOUT-F8).
  */
-type Titles = readonly XtreamCachedContentItem[];
+type TitledRow = Pick<
+    XtreamCachedContentItem,
+    'name' | 'title' | 'stream_display_name'
+>;
 
-/** Between the two forms of one title: no typed term carries it. */
-const FORMS_SEPARATOR = String.fromCharCode(1);
+/**
+ * Each title of a list folded and, when gluing its words changes it, its glued
+ * form on a second line (« l homme », « lhomme »): the folds make no newline.
+ * The lists are replaced, never changed in place: a new one folds anew,
+ * unless it holds the same titles (`followTitles`).
+ */
+const foldedLists = new WeakMap<readonly TitledRow[], string[]>();
 
-const titleOf = (item: XtreamCachedContentItem): string =>
-    item.name || item.title || item.stream_display_name || '';
+/** A joiner inside a word; « FR - Up » has none, as most titles. */
+const INNER_JOINER_REGEXP = /[^\s]['’‘ʼ`´\-‐‑][^\s]/;
+const TITLES_AT_ONCE = 200;
+/** What a search waiting for its titles folds between two frames. */
+const SEARCH_SLICE_MS = 40;
+/** A list folded at the latest this long after it was asked, busy or not. */
+const IDLE_TIMEOUT_MS = 1000;
+/** The scores of words found apart, not as the one phrase typed. */
+const WORDS_APART_SCORES: ReadonlySet<number> = new Set([30, 50]);
+/** The term as one block, anywhere: found last (the rule of before 3.47). */
+const ANYWHERE_SCORE = 60;
+/** « Up », « M6 »: anywhere, two letters are in every other title. */
+const ANYWHERE_MIN_LENGTH = 3;
 
-/** A title's two forms (`searchTextForms`) in one text, one if they are equal. */
+const titleOf = (row: TitledRow): string =>
+    row.name || row.title || row.stream_display_name || '';
+
+const nextTask = (): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, 0));
+
 function foldTitle(title: string): string {
-    const lowered = title.toLowerCase();
-    if (!NEEDS_FULL_FOLD_REGEXP.test(lowered)) {
-        return lowered;
-    }
-    const { spaced, glued } = searchTextForms(title);
-    return spaced === glued ? spaced : spaced + FORMS_SEPARATOR + glued;
+    const text = normalizeSearchMatchText(title);
+    if (!INNER_JOINER_REGEXP.test(title)) return text;
+    const glued = normalizeGluedSearchText(title);
+    return glued === text ? text : `${text}\n${glued}`;
 }
 
-const titleSearch = createFoldedTextFilter<XtreamCachedContentItem>(titleOf, {
-    fold: foldTitle,
-    // `searchTitles` gives it the forms of the term, folded already.
-    foldTerm: (form) => form,
-    waiting: XTREAM_CONTENT_TYPES.length,
-});
-
-/** The rows whose title holds the term, in order; none for a blank term. */
-export function searchTitles(list: Titles, term: string): Titles {
-    const { spaced, glued } = searchTextForms(term);
-    if (!spaced) {
-        return [];
+/** Folds what is left of a list while `mayGoOn`; true once all of it is. */
+function foldSome(
+    rows: readonly TitledRow[],
+    mayGoOn: () => boolean
+): boolean {
+    let folded = foldedLists.get(rows);
+    if (!folded) {
+        folded = [];
+        foldedLists.set(rows, folded);
     }
-    if (spaced === glued) {
-        return titleSearch(list, spaced);
+    while (folded.length < rows.length) {
+        const from = folded.length;
+        for (const row of rows.slice(from, from + TITLES_AT_ONCE)) {
+            folded.push(foldTitle(titleOf(row)));
+        }
+        if (!mayGoOn()) break;
     }
-    // Each form is looked for in both of the title's: « l'ami e », glued to
-    // « lami e », would meet « Lami-E » by its spaced form. The few titles
-    // held are read again by the rule itself.
-    const matches = createSearchTitleMatcher(term);
-    const held = new Set([
-        ...titleSearch(list, spaced),
-        ...titleSearch(list, glued),
-    ]);
-    return list.filter((item) => held.has(item) && matches(titleOf(item)));
+    return folded.length >= rows.length;
 }
 
-/** Folds a list ahead, while the page is idle. */
-export function prepareTitles(list: Titles | undefined): void {
-    if (list) {
-        titleSearch.prepare(list);
+/** The folded titles of a list, `sliceMs` of folding at a time. */
+async function foldList(
+    rows: readonly TitledRow[],
+    sliceMs: number
+): Promise<readonly string[]> {
+    for (;;) {
+        const sliceEnd = performance.now() + sliceMs;
+        if (foldSome(rows, () => performance.now() < sliceEnd)) {
+            return foldedLists.get(rows) ?? [];
+        }
+        await nextTask();
     }
+}
+
+type RequestIdle = (
+    run: (deadline: { timeRemaining(): number }) => void,
+    options: { timeout: number }
+) => unknown;
+
+const requestIdle = (): RequestIdle | undefined =>
+    (globalThis as { requestIdleCallback?: RequestIdle }).requestIdleCallback;
+
+/** Lists to fold ahead, the page idle. */
+const waiting: (readonly TitledRow[])[] = [];
+let scheduled = false;
+
+function foldWhileIdle(deadline: { timeRemaining(): number }): void {
+    scheduled = false;
+    const hasTime = () => deadline.timeRemaining() > 1;
+    do {
+        if (waiting.length === 0) return;
+        if (foldSome(waiting[0], hasTime)) waiting.shift();
+    } while (hasTime());
+    scheduleFolding();
+}
+
+function scheduleFolding(): void {
+    const idle = requestIdle();
+    if (scheduled || !idle || waiting.length === 0) return;
+    scheduled = true;
+    idle(foldWhileIdle, { timeout: IDLE_TIMEOUT_MS });
+}
+
+/**
+ * Folds a list before the first term: a pasted title no longer waits. In a
+ * browser that never says it is idle, the first search folds it.
+ */
+export function prepareTitles(rows: readonly TitledRow[] | undefined): void {
+    if (!rows?.length || !requestIdle() || waiting.includes(rows)) return;
+    if (foldedLists.get(rows)?.length === rows.length) return;
+    waiting.push(rows);
+    scheduleFolding();
 }
 
 /** `to` replaces `from` with the same titles, row for row. */
-export function followTitles(from: Titles, to: Titles): void {
-    titleSearch.follow(from, to);
+export function followTitles(
+    from: readonly TitledRow[],
+    to: readonly TitledRow[]
+): void {
+    const folded = foldedLists.get(from);
+    if (folded) foldedLists.set(to, folded);
+    const place = waiting.indexOf(from);
+    if (place >= 0) waiting[place] = to;
+}
+
+/** The term in one of its two forms, and what a title must hold to be judged. */
+interface TypedForm {
+    readonly text: string;
+    readonly longestWord: string;
+    /**
+     * One letter starts a word of almost every title (« A&E » found 22,182 of
+     * Hugo's 154,898; the PC's index and its first 50 hide it there): typed
+     * alone, it must be a word of the title. The last one, after a real word,
+     * may only start it: « reckoning m », still being typed.
+     */
+    readonly loneLetters: readonly RegExp[];
+}
+
+function typedForm(text: string): TypedForm {
+    const words = text.split(' ');
+    const longestWord = words.reduce((longest, word) =>
+        word.length > longest.length ? word : longest
+    );
+    const loneLetters: RegExp[] = [];
+    words.forEach((word, at) => {
+        if (word.length !== 1) return;
+        const stillTyped =
+            at === words.length - 1 &&
+            longestWord.length >= 3 &&
+            /\p{L}/u.test(word);
+        loneLetters.push(
+            new RegExp(`(?:^|\\s)${word}${stillTyped ? '' : '(?:\\s|$)'}`)
+        );
+    });
+    return { text, longestWord, loneLetters };
+}
+
+const holdsLoneLetters = (line: string, form: TypedForm): boolean =>
+    form.loneLetters.every((letter) => letter.test(line));
+
+/** Whether a folded title can be found by this form: a few hundred are. */
+const isCandidate = (line: string, form: TypedForm): boolean =>
+    line.includes(form.longestWord) &&
+    (line.includes(form.text) || holdsLoneLetters(line, form));
+
+function scoreForm(
+    text: string,
+    form: TypedForm,
+    foldedName: () => string | null
+): number | null {
+    const score = scoreFoldedTitle(text, form.text, foldedName);
+    return score !== null &&
+        WORDS_APART_SCORES.has(score) &&
+        !holdsLoneLetters(text, form)
+        ? null
+        : score;
+}
+
+/** The folded length of each language label met: a few hundred in a catalog. */
+const foldedLabelLengths = new Map<string, number>();
+
+/** A folded title from its name on, its language label aside; null without. */
+function foldedNameOf(title: string, text: string): string | null {
+    const { name, language } = titleLanguageLabel(title);
+    if (language === null) return null;
+    const label = title.slice(0, title.trimEnd().length - name.length);
+    let length = foldedLabelLengths.get(label);
+    if (length === undefined) {
+        length = normalizeSearchMatchText(label).length;
+        if (foldedLabelLengths.size >= 10_000) foldedLabelLengths.clear();
+        foldedLabelLengths.set(label, length);
+    }
+    return length === 0 ? text : text.slice(length + 1);
+}
+
+function gluedNameOf(title: string): string | null {
+    const { name, language } = titleLanguageLabel(title);
+    return language === null ? null : normalizeGluedSearchText(name);
+}
+
+/** The rows the term finds, the best first, the list's order among equals. */
+export async function searchTitles<T extends TitledRow>(
+    rows: readonly T[],
+    term: string
+): Promise<T[]> {
+    const typed = typedForm(normalizeSearchMatchText(term));
+    if (!typed.text) return [];
+    const typedGlued = typedForm(normalizeGluedSearchText(term));
+    const holdsAsTyped = createSearchTitleMatcher(term);
+    const folded = await foldList(rows, SEARCH_SLICE_MS);
+
+    const scoreOf = (line: string, row: T): number | null => {
+        const [text, glued = text] = line.split('\n');
+        const score =
+            scoreForm(text, typed, () => foldedNameOf(titleOf(row), text)) ??
+            (glued === text && typedGlued.text === typed.text
+                ? null
+                : scoreForm(glued, typedGlued, () =>
+                      gluedNameOf(titleOf(row))
+                  ));
+        if (score !== null) return score;
+        return typed.text.length >= ANYWHERE_MIN_LENGTH &&
+            (line.includes(typed.text) || line.includes(typedGlued.text)) &&
+            (typed.loneLetters.length === 0 || holdsAsTyped(titleOf(row)))
+            ? ANYWHERE_SCORE
+            : null;
+    };
+
+    const found = new Map<number, T[]>();
+    for (let at = 0; at < rows.length; at++) {
+        const line = folded[at];
+        if (!isCandidate(line, typed) && !isCandidate(line, typedGlued)) {
+            continue;
+        }
+        const score = scoreOf(line, rows[at]);
+        if (score === null) continue;
+        const equals = found.get(score);
+        if (equals) equals.push(rows[at]);
+        else found.set(score, [rows[at]]);
+    }
+    return [...found.keys()]
+        .sort((a, b) => a - b)
+        .reduce<T[]>((all, score) => all.concat(found.get(score) ?? []), []);
 }

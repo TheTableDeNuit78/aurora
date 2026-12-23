@@ -367,7 +367,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         id: 'phone-trouble',
         section: 'phone-app',
         labelKey: 'SETTINGS.PHONE_APP.TROUBLE',
-        keywords: ['crash', 'report', 'diagnostics', 'debug'],
+        keywords: ['crash', 'report', 'diagnostics', 'debug', 'update'],
         requires: ['phone-app'],
     },
     {

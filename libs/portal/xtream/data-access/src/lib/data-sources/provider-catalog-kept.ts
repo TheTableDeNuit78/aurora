@@ -8,9 +8,16 @@ import type {
     CategoryType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
+import { onMobileData, untouched } from './provider-catalog-quiet';
+import {
+    PROVIDER_RECENT_TYPES,
+    keepProviderRecent,
+    providerRecentKey,
+} from './provider-recent';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     PWA_CATALOG_OBJECT_STORE,
+    notePwaCatalogWritten,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
@@ -20,6 +27,8 @@ import {
     type XtreamContentItem,
     type XtreamPlaylistData,
 } from './xtream-data-source.interface';
+
+export { UNTOUCHED_MS } from './provider-catalog-quiet';
 
 /**
  * The provider's own lists, kept on the phone (3.39, Hugo, 23 Dec 2026 at
@@ -48,13 +57,6 @@ export const PROVIDER_LISTS_DAY_MS = 24 * 60 * 60 * 1000;
 /** On mobile data, their 83 MB wait for the Wi-Fi, this long at most. */
 const MOBILE_DATA_DAYS = 7;
 
-/**
- * No finger on the page for this long before lists are asked again: once a
- * day, reading 40 MB of films holds it a moment, no loading screen above.
- */
-export const UNTOUCHED_MS = 5_000;
-const TOUCHES = ['pointerdown', 'touchmove', 'scroll', 'keydown'] as const;
-
 /** What the data source lends. */
 export type ProviderListsOwner = Pick<
     PwaXtreamDataSource,
@@ -77,11 +79,11 @@ interface KeptHead {
     readonly parts: number;
 }
 
-interface KeptLists {
-    readonly savedAt: number;
-    readonly categories: XtreamCategory[];
-    readonly items: XtreamContentItem[];
-}
+/** A part of the lists, ready for the screens; `categories`: all of them. */
+type TakeKeptRows = (
+    rows: XtreamContentItem[],
+    categories: readonly XtreamCategory[]
+) => void;
 
 export const keyOf = (playlistId: string, type: AuroraCatalogType): string =>
     `provider:${playlistId}:${type}`;
@@ -96,7 +98,9 @@ export const sourceOf = ({
 }: Pick<XtreamCredentials, 'serverUrl' | 'username'>): string =>
     `${normalizeXtreamServerUrl(serverUrl)} ${username}`;
 
-const credentialsOf = (playlist: XtreamPlaylistData): XtreamCredentials => ({
+export const credentialsOf = (
+    playlist: XtreamPlaylistData
+): XtreamCredentials => ({
     serverUrl: playlist.serverUrl,
     username: playlist.username,
     password: playlist.password,
@@ -114,13 +118,14 @@ export function asHead(value: unknown): KeptHead | null {
         : null;
 }
 
-/** Each part is its own task, its rows ready for the screens. */
+/** Each part is its own task. `null`: what was taken before is to drop. */
 function readKept(
     database: IDBDatabase,
     playlistId: string,
     type: AuroraCatalogType,
-    source: string
-): Promise<KeptLists | null> {
+    source: string,
+    take: TakeKeptRows
+): Promise<Pick<KeptHead, 'savedAt' | 'categories'> | null> {
     return new Promise((resolve) => {
         const key = keyOf(playlistId, type);
         const nothing = () => resolve(null);
@@ -139,7 +144,6 @@ function readKept(
                 return;
             }
             const { savedAt, categories, parts } = head;
-            const items: XtreamContentItem[] = [];
             let read = 0;
             for (let part = 0; part < parts; part++) {
                 const request = store.get(`${key}:${part}`);
@@ -150,14 +154,12 @@ function readKept(
                         nothing();
                         return;
                     }
-                    for (const item of normalizePwaCatalogContent(
-                        request.result,
-                        type
-                    ))
-                        items.push(item);
+                    take(
+                        normalizePwaCatalogContent(request.result, type),
+                        categories
+                    );
                     // The answers of a transaction come in order.
-                    if (++read === parts)
-                        resolve({ savedAt, categories, items });
+                    if (++read === parts) resolve({ savedAt, categories });
                 };
             }
         };
@@ -182,7 +184,11 @@ function writeKept(
             PWA_CATALOG_OBJECT_STORE,
             'readwrite'
         );
-        transaction.oncomplete = () => resolve(true);
+        transaction.oncomplete = () => {
+            // Channels answer no film or series title.
+            if (type !== 'live') notePwaCatalogWritten();
+            resolve(true);
+        };
         transaction.onerror = () => resolve(false);
         transaction.onabort = () => resolve(false);
         const store = transaction.objectStore(PWA_CATALOG_OBJECT_STORE);
@@ -224,14 +230,6 @@ interface Following {
 
 const followings = new WeakMap<ProviderListsOwner, Following>();
 
-/** Or data saved on purpose; a page that cannot tell counts as Wi-Fi. */
-function onMobileData(): boolean {
-    const { connection } = navigator as Navigator & {
-        connection?: { type?: string; saveData?: boolean };
-    };
-    return connection?.type === 'cellular' || connection?.saveData === true;
-}
-
 /** A clock set back never leaves lists « of tomorrow » for good. */
 const isDue = ({ savedAt }: FollowedLists): boolean =>
     Math.abs(Date.now() - savedAt) >=
@@ -263,24 +261,6 @@ function follow(
     }
     following.lists.set(keyOf(lists.playlistId, lists.type), lists);
     void askDueAgain(owner, store, following);
-}
-
-function untouched(): Promise<void> {
-    return new Promise((resolve) => {
-        const listening = { capture: true, passive: true };
-        const still = () => {
-            for (const touch of TOUCHES)
-                document.removeEventListener(touch, touched, listening);
-            resolve();
-        };
-        let timer = setTimeout(still, UNTOUCHED_MS);
-        const touched = () => {
-            clearTimeout(timer);
-            timer = setTimeout(still, UNTOUCHED_MS);
-        };
-        for (const touch of TOUCHES)
-            document.addEventListener(touch, touched, listening);
-    });
 }
 
 /** One list after the other, each tried once: a failure waits for the next time. */
@@ -379,8 +359,36 @@ async function keep(
             { savedAt: Date.now(), source, categories },
             rows
         );
+        // The Home's newest titles, a few rows of them (3.42).
+        await keepProviderRecent(
+            database,
+            playlistId,
+            type,
+            source,
+            categories,
+            rows
+        );
     }
     return true;
+}
+
+/**
+ * The lists kept on this phone, part by part, for who keeps none of their rows
+ * (3.51, `pwa-kept-title-match`). `null`: none, or another provider's.
+ */
+export async function readProviderLists(
+    owner: Pick<ProviderListsOwner, 'getPlaylist'>,
+    store: PwaCatalogStore,
+    playlistId: string,
+    type: AuroraCatalogType,
+    take: TakeKeptRows
+): Promise<Pick<KeptHead, 'savedAt' | 'categories'> | null> {
+    const [database, playlist] = await Promise.all([
+        store.open?.(),
+        owner.getPlaylist(playlistId),
+    ]);
+    if (!database || !playlist) return null;
+    return readKept(database, playlistId, type, sourceOf(playlist), take);
 }
 
 /**
@@ -395,15 +403,20 @@ export async function openProviderLists(
     phase?: (phase: string) => void
 ): Promise<boolean> {
     phase?.('loading-cached');
-    const [database, playlist] = await Promise.all([
-        store.open?.(),
-        owner.getPlaylist(playlistId),
-    ]);
-    if (!database || !playlist) return false;
-    const kept = await readKept(database, playlistId, type, sourceOf(playlist));
+    const items: XtreamContentItem[] = [];
+    const kept = await readProviderLists(
+        owner,
+        store,
+        playlistId,
+        type,
+        (rows) => {
+            for (const row of rows) items.push(row);
+        }
+    );
     if (!kept) return false;
-    owner.applyAuroraCatalog(playlistId, type, kept);
-    follow(owner, store, { playlistId, type, savedAt: kept.savedAt });
+    const { savedAt, categories } = kept;
+    owner.applyAuroraCatalog(playlistId, type, { categories, items });
+    follow(owner, store, { playlistId, type, savedAt });
     return true;
 }
 
@@ -449,7 +462,10 @@ export async function forgetProviderLists(
             PWA_CATALOG_OBJECT_STORE,
             'readwrite'
         );
-        transaction.oncomplete = () => resolve();
+        transaction.oncomplete = () => {
+            notePwaCatalogWritten();
+            resolve();
+        };
         transaction.onerror = () => resolve();
         transaction.onabort = () => resolve();
         const kept = transaction.objectStore(PWA_CATALOG_OBJECT_STORE);
@@ -464,5 +480,7 @@ export async function forgetProviderLists(
                 kept.delete(key);
             };
         }
+        for (const type of PROVIDER_RECENT_TYPES)
+            kept.delete(providerRecentKey(playlistId, type));
     });
 }
