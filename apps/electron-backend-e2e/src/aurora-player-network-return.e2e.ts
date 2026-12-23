@@ -44,9 +44,21 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         const streamRequests: string[] = [];
+        const seen: string[] = [];
+        const isLive = (url: string) =>
+            new URL(url).pathname.startsWith('/live/debut/');
         page.on('request', (sent) => {
-            if (new URL(sent.url()).pathname.startsWith('/live/debut/'))
-                streamRequests.push(sent.url());
+            if (!isLive(sent.url())) return;
+            streamRequests.push(sent.url());
+            seen.push(`${Date.now()} asked ${sent.url()}`);
+        });
+        page.on('response', (got) => {
+            if (isLive(got.url()))
+                seen.push(`${Date.now()} answered ${got.status()}`);
+        });
+        page.on('requestfailed', (lost) => {
+            if (isLive(lost.url()))
+                seen.push(`${Date.now()} lost ${lost.failure()?.errorText}`);
         });
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
@@ -107,7 +119,11 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
                     .toBe(true);
                 await setNetwork(page, false);
                 const cut = await request.post(`${xtreamMockServer}/cut-live`);
-                expect(await cut.json()).toEqual({ cut: 1 });
+                const said = await cut.json();
+                expect(
+                    said.cut,
+                    `SEEN ${Date.now()} ${JSON.stringify({ said, seen })}`
+                ).toBe(1);
                 // Since H26-5-1b (ef43e7134, 27 Nov 2026), a channel that has
                 // played and is cut restarts on its own, up to
                 // LIVE_MAX_NETWORK_ATTEMPTS tries
