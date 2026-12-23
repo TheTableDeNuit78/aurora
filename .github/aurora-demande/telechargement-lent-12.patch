@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts b/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts
+index 753c457..1dd8d7c 100644
+--- a/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts
++++ b/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts
+@@ -34,7 +34,7 @@ export function createTsValidator(): Transform {
+             ) {
+                 if (chunk[offset] !== 0x47) {
+                     callback(
+-                        new Error(
++                        new ArchiveCutError(
+                             'The provider did not return a valid TS archive'
+                         )
+                     );

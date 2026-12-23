@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-slow-relaunch.ts b/apps/electron-backend/src/app/events/database/download-slow-relaunch.ts
+index 2e8333e..782094b 100644
+--- a/apps/electron-backend/src/app/events/database/download-slow-relaunch.ts
++++ b/apps/electron-backend/src/app/events/database/download-slow-relaunch.ts
+@@ -240,7 +240,7 @@ export function watchSlowConnection(
+         const error = new SlowConnectionError(
+             baseline,
+             current,
+-            samples[sample] > samples[sample - limits.receivingWindow]
++            current > 0
+         );
+         stop();
+         options.onRelaunch?.(state);

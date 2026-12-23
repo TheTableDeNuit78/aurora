@@ -690,9 +690,9 @@ describe('HtmlVideoPlayerComponent', () => {
         video.dispatchEvent(new Event('playing'));
         (
             component as unknown as {
-                hls: { handleError: (url: string, data: ErrorData) => void };
+                handleHlsError: (url: string, data: ErrorData) => void;
             }
-        ).hls.handleError('https://example.com/live/playlist.m3u8', {
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
             type: ErrorTypes.NETWORK_ERROR,
             details: ErrorDetails.MANIFEST_LOAD_ERROR,
             fatal: true,
@@ -730,14 +730,12 @@ describe('HtmlVideoPlayerComponent', () => {
         try {
             (
                 component as unknown as {
-                    hls: {
-                        handleManifestParsed: (
-                            url: string,
-                            data: ManifestParsedData
-                        ) => void;
-                    };
+                    handleHlsManifestParsed: (
+                        url: string,
+                        data: ManifestParsedData
+                    ) => void;
                 }
-            ).hls.handleManifestParsed(
+            ).handleHlsManifestParsed(
                 'https://example.com/live/playlist.m3u8',
                 {
                     levels: [{ audioCodec: 'ac-3', videoCodec: 'avc1.64001f' }],
@@ -774,14 +772,12 @@ describe('HtmlVideoPlayerComponent', () => {
             expect(() =>
                 (
                     component as unknown as {
-                        hls: {
-                            handleManifestParsed: (
-                                url: string,
-                                data: ManifestParsedData
-                            ) => void;
-                        };
+                        handleHlsManifestParsed: (
+                            url: string,
+                            data: ManifestParsedData
+                        ) => void;
                     }
-                ).hls.handleManifestParsed(
+                ).handleHlsManifestParsed(
                     'https://example.com/live/playlist.m3u8',
                     {
                         levels: [
@@ -807,9 +803,9 @@ describe('HtmlVideoPlayerComponent', () => {
 
         (
             component as unknown as {
-                hls: { handleError: (url: string, data: ErrorData) => void };
+                handleHlsError: (url: string, data: ErrorData) => void;
             }
-        ).hls.handleError('https://example.com/live/playlist.m3u8', {
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
             type: ErrorTypes.NETWORK_ERROR,
             details: ErrorDetails.FRAG_LOAD_ERROR,
             fatal: false,
@@ -836,9 +832,9 @@ describe('HtmlVideoPlayerComponent', () => {
 
         (
             component as unknown as {
-                hls: { handleError: (url: string, data: ErrorData) => void };
+                handleHlsError: (url: string, data: ErrorData) => void;
             }
-        ).hls.handleError('https://example.com/live/playlist.m3u8', {
+        ).handleHlsError('https://example.com/live/playlist.m3u8', {
             type: ErrorTypes.NETWORK_ERROR,
             details: ErrorDetails.MANIFEST_LOAD_ERROR,
             fatal: true,

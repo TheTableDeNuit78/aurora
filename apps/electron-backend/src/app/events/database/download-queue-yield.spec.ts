@@ -74,8 +74,10 @@ async function stopEverythingLeft(): Promise<{
 async function loadRuntime(options: {
     headers: Record<string, string>;
     queueOrder: () => Promise<number[]>;
-    /** Of the account's one place; without it, the account does not answer. */
-    taken?: () => number;
+    /** Of the account's one place; without a number, no answer. */
+    taken?: () => number | null;
+    /** The status that refuses a film's file. */
+    refuses?: (url: string) => number | null;
 }) {
     jest.resetModules();
     const set = jest.fn<{ where: jest.Mock }, [Record<string, unknown>]>(
@@ -90,12 +92,19 @@ async function loadRuntime(options: {
     const requestWithValidatedRedirects = jest.fn(
         async (url: string, request: { signal?: AbortSignal }) => {
             if (isAccountAsk(url)) {
-                if (!options.taken) throw new Error('no answer');
+                const taken = options.taken?.() ?? null;
+                if (taken === null) throw new Error('no answer');
                 const user_info = {
-                    active_cons: String(options.taken()),
+                    active_cons: String(taken),
                     max_connections: '1',
                 };
                 return { data: { user_info }, headers: {}, status: 200 };
+            }
+            const status = options.refuses?.(url) ?? null;
+            if (status !== null) {
+                throw Object.assign(new Error('refused'), {
+                    response: { status },
+                });
             }
             const stream = new PassThrough();
             streams.push(stream);
@@ -433,7 +442,7 @@ describe('a download waits while somebody has its account’s place', () => {
         let taken = 0;
         const { runtime, statuses, urls } = await loadRuntime({
             headers: RESUMABLE,
-            queueOrder: async () => [42, 43],
+            queueOrder: async () => [42, 43, 44],
             taken: () => taken,
         });
         runtime.enqueueDownload(film(42));
@@ -446,6 +455,23 @@ describe('a download waits while somebody has its account’s place', () => {
         await waitUntil(() => urls().length === 2);
         expect(urls()[1]).toBe(film(43).url);
         expect(statuses()).not.toContain('queued');
+
+        // 3R-PARENT-ARRIVE-PENDANT-ATTENTE-F5: somebody comes beside the two
+        // just stopped, which the provider then forgets: the place still
+        // counted is theirs.
+        taken = 3;
+        runtime.enqueueDownload(film(44));
+        await runtime.pauseDownload(43);
+        await waitUntil(() => statuses().includes('queued'));
+        taken = 1;
+        await settle();
+        expect(urls()).toHaveLength(2);
+
+        // It was a film of Hugo's, closed while the download waited.
+        const { noteStops } = await import('../../services/streams-let-go');
+        noteStops('pc', [{ url: film(9).url, at: Date.now() + 60_000 }]);
+        await waitUntil(() => urls().length === 3);
+        expect(urls()[2]).toBe(film(44).url);
     });
 
     it('cut, then stopped while it waits: the place is whoever cut it’s, the next one waits too', async () => {
@@ -472,6 +498,152 @@ describe('a download waits while somebody has its account’s place', () => {
         await waitUntil(() => queued() === 2);
         await settle();
         expect(urls()).toEqual([film(42).url]);
+    });
+
+    // The place of a download cut, counted as this app's own, hid whoever had
+    // cut it: the next start cut them (the 5th window, 23 Dec 2026).
+    const cut = () => Object.assign(new Error('cut'), { code: 'ECONNRESET' });
+
+    it('cut, the account silent: the next one waits for an answer, then for the place', async () => {
+        let taken: number | null = 0;
+        const { partialSizes, runtime, streams, urls } = await loadRuntime({
+            headers: RESUMABLE,
+            queueOrder: async () => [43],
+            taken: () => taken,
+        });
+        runtime.enqueueDownload(film(42));
+        await waitUntil(() => urls().length === 1);
+        partialSizes.set('/downloads/film-42.mp4', 25);
+        runtime.enqueueDownload(film(43));
+        taken = null;
+        streams[0].destroy(cut());
+        await waitUntil(() => !runtime.hasRuntimeDownload(42));
+        await settle();
+        expect(urls()).toEqual([film(42).url]);
+
+        taken = 1;
+        await settle();
+        expect(urls()).toEqual([film(42).url]);
+
+        taken = 0;
+        await waitUntil(() => urls().length === 2);
+        expect(urls()[1]).toBe(film(43).url);
+    });
+
+    it('cut, then stopped at once: neither its place nor an older one is taken for ours', async () => {
+        let taken = 0;
+        const { partialSizes, runtime, statuses, streams, urls } =
+            await loadRuntime({
+                headers: RESUMABLE,
+                queueOrder: async () => [42, 43],
+                taken: () => taken,
+            });
+        runtime.enqueueDownload(film(41));
+        await waitUntil(() => urls().length === 1);
+        taken = 1;
+        runtime.enqueueDownload(film(42));
+        await runtime.pauseDownload(41);
+        await waitUntil(() => urls().length === 2);
+        partialSizes.set('/downloads/film-42.mp4', 25);
+        streams[1].destroy(cut());
+        // Before the account is asked: nothing waits yet.
+        await waitUntil(() =>
+            quiet[1].mock.calls.some(([said]) =>
+                String(said).includes('reconnecting')
+            )
+        );
+        await runtime.pauseDownload(42);
+        expect(statuses()).not.toContain('queued');
+
+        runtime.enqueueDownload(film(43));
+        await waitUntil(() => statuses().includes('queued'));
+        await settle();
+        expect(urls()).toHaveLength(2);
+    });
+
+    // The place lost, said again later than it was, forgot a film Hugo had
+    // closed since (the 4th and 1st windows, 23 Dec 2026).
+    it.each([
+        ['while it waits', false],
+        ['before the account is asked', true],
+    ])(
+        'cut by a film Hugo closes %s: that place is his, the next one takes it',
+        async (_label, beforeAsked) => {
+            let clock = Date.now();
+            const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+            try {
+                let taken = 0;
+                const { partialSizes, runtime, statuses, streams, urls } =
+                    await loadRuntime({
+                        headers: RESUMABLE,
+                        queueOrder: async () => [43],
+                        taken: () => taken,
+                    });
+                const { noteStops } =
+                    await import('../../services/streams-let-go');
+                const closeHisFilm = () => {
+                    clock += 1_000;
+                    noteStops('pc', [{ url: film(9).url, at: clock }]);
+                };
+                runtime.enqueueDownload(film(42));
+                await waitUntil(() => urls().length === 1);
+                partialSizes.set('/downloads/film-42.mp4', 25);
+                taken = 1;
+                streams[0].destroy(cut());
+                await waitUntil(() =>
+                    quiet[1].mock.calls.some(([said]) =>
+                        String(said).includes('reconnecting')
+                    )
+                );
+                if (beforeAsked) closeHisFilm();
+                await waitUntil(() => statuses().includes('queued'));
+                if (!beforeAsked) closeHisFilm();
+                // Asked again meanwhile, still counted.
+                clock += 1_000;
+                await settle();
+                expect(urls()).toHaveLength(1);
+
+                runtime.enqueueDownload(film(43));
+                await runtime.pauseDownload(42);
+                await waitUntil(() => urls().length === 2);
+                expect(urls()[1]).toBe(film(43).url);
+            } finally {
+                now.mockRestore();
+            }
+        }
+    );
+
+    it('refused, the account silent: the next one waits six minutes at most', async () => {
+        const now = jest.spyOn(Date, 'now');
+        try {
+            const { runtime, urls } = await loadRuntime({
+                headers: RESUMABLE,
+                queueOrder: async () => [42, 43],
+                refuses: (url) => (url === film(42).url ? 458 : null),
+            });
+            runtime.enqueueDownload(film(42));
+            runtime.enqueueDownload(film(43));
+            await waitUntil(() => !runtime.hasRuntimeDownload(42));
+            await settle();
+            expect(urls()).toEqual([film(42).url]);
+
+            now.mockReturnValue(new Date().getTime() + 6 * 60_000);
+            await waitUntil(() => urls().length === 2);
+        } finally {
+            now.mockRestore();
+        }
+    });
+
+    it('missing at the provider, the account silent: the next one starts', async () => {
+        const { runtime, urls } = await loadRuntime({
+            headers: RESUMABLE,
+            queueOrder: async () => [42, 43],
+            refuses: (url) => (url === film(42).url ? 404 : null),
+        });
+        runtime.enqueueDownload(film(42));
+        runtime.enqueueDownload(film(43));
+        await waitUntil(() => urls().length === 2);
+        expect(urls()[1]).toBe(film(43).url);
     });
 });
 

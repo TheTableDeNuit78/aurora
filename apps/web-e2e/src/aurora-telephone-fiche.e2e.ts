@@ -207,21 +207,12 @@ async function activerTmdb(page: Page): Promise<void> {
     await page.setViewportSize(TELEPHONE);
 }
 
-/** Ce que l'essai change d'une réponse de `get_series_info`. */
-interface Serie {
-    episodes?: Record<string, Record<string, unknown>[]>;
-    seasons?: Array<{ season_number?: number | string }>;
-}
-
 /**
- * La réponse de `get_series_info` changée par l'essai (comme
- * `rewriteSeriesEpisodesToMp4`, posée après `interceptXtreamRequests`, elle
- * passe avant lui ; posée deux fois, la dernière seule répond).
+ * La réponse de `get_series_info` réduite à sa 1re saison : une série d'une
+ * seule saison (comme `rewriteSeriesEpisodesToMp4`, posée après
+ * `interceptXtreamRequests`, elle passe avant lui).
  */
-async function changerLaSerie(
-    page: Page,
-    changer: (serie: Serie) => void
-): Promise<void> {
+async function uneSeuleSaison(page: Page): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const original = new URL(route.request().url());
         if (original.searchParams.get('action') !== 'get_series_info') {
@@ -233,41 +224,21 @@ async function changerLaSerie(
             if (key !== 'targetId') mockUrl.searchParams.set(key, value);
         });
         const response = await route.fetch({ url: mockUrl.toString() });
-        const body = (await response.json()) as { payload: Serie };
-        changer(body.payload);
-        await route.fulfill({ response, json: body });
-    });
-}
-
-/** Réduite à sa 1re saison : une série d'une seule saison. */
-async function uneSeuleSaison(page: Page): Promise<void> {
-    await changerLaSerie(page, (serie) => {
-        const episodes = serie.episodes ?? {};
+        const body = (await response.json()) as {
+            payload: {
+                episodes?: Record<string, unknown[]>;
+                seasons?: Array<{ season_number?: number | string }>;
+            };
+        };
+        const episodes = body.payload.episodes ?? {};
         const premiere = Object.keys(episodes)[0];
-        serie.episodes = { [premiere]: episodes[premiere] };
-        if (Array.isArray(serie.seasons)) {
-            serie.seasons = serie.seasons.filter(
+        body.payload.episodes = { [premiere]: episodes[premiere] };
+        if (Array.isArray(body.payload.seasons)) {
+            body.payload.seasons = body.payload.seasons.filter(
                 (saison) => String(saison.season_number) === premiere
             );
         }
-    });
-}
-
-/** Sa 1re saison portée à `nombre` épisodes, ses autres saisons gardées. */
-async function uneLongueSaison(page: Page, nombre: number): Promise<void> {
-    await changerLaSerie(page, (serie) => {
-        const episodes = serie.episodes ?? {};
-        const premiere = Object.keys(episodes)[0];
-        const modeles = episodes[premiere];
-        serie.episodes = {
-            ...episodes,
-            [premiere]: Array.from({ length: nombre }, (_, rang) => ({
-                ...modeles[rang % modeles.length],
-                id: String(9_100_001 + rang),
-                episode_num: rang + 1,
-                title: `Épisode ${rang + 1}`,
-            })),
-        };
+        await route.fulfill({ response, json: body });
     });
 }
 
@@ -550,9 +521,9 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
         });
     });
 
-    test('une série : la barre posée sur l’image, ses boutons, ses saisons, ses épisodes et « ⋯ », puis une seule saison, puis une saison de 60 épisodes', async ({
+    test('une série : la barre posée sur l’image, ses boutons, ses saisons, ses épisodes et « ⋯ », puis une seule saison', async ({
         page,
-    }, testInfo) => {
+    }) => {
         test.setTimeout(120_000);
         const base = await ajouterCompte(page);
         const fiche = await ouvrirFiche(page, base, 'series');
@@ -752,53 +723,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             await expect(
                 page.locator('[data-testid="season-tabs-line"]')
             ).toHaveCount(0);
-        });
-
-        // APK-MOBILE.md, 3.35 : une longue série s'ouvre sur son 1er épisode ;
-        // celui où elle reprend est à un toucher, pas à cinquante écrans.
-        await test.step('une saison de 60 épisodes : « Aller à l’épisode 21 » y mène d’un toucher', async () => {
-            await uneLongueSaison(page, 60);
-            await ouvrirFiche(page, base, 'series');
-            const lignes = page.locator('app-episode-item.episode-list-item');
-            await expect(lignes).toHaveCount(60, { timeout: 20_000 });
-            const aller = page.locator('[data-testid="go-to-episode"]');
-            // Rien de vu : elle commence au 1er, sous les yeux.
-            await expect(aller).toHaveCount(0);
-
-            // Le 20e vu : elle reprend au 21e.
-            await lignes
-                .nth(19)
-                .locator('[data-testid="episode-more-button"]')
-                .click();
-            await page.locator('[data-testid="episode-menu-watched"]').click();
-            await expect(aller).toContainText("Aller à l'épisode 21");
-
-            // Son dessin : 34 px comme les saisons, sur la marge, sous elles.
-            await waitForSheetHeadSettled(page);
-            await toutPose(page);
-            await aller.scrollIntoViewIfNeeded();
-            const bouton = await boite(aller);
-            const saison = await boite(
-                page.locator('app-season-tabs [role="tab"]').first()
-            );
-            expect(Math.round(bouton.height)).toBe(34);
-            expect(Math.round(bouton.x)).toBe(16);
-            expect(bouton.y).toBeGreaterThanOrEqual(saison.y + saison.height);
-            expect(
-                await page.evaluate(() => document.documentElement.scrollWidth)
-            ).toBeLessThanOrEqual(TELEPHONE.width);
-            await expect(lignes.nth(20)).not.toBeInViewport();
-            await page.screenshot({
-                path: testInfo.outputPath('fiche-serie-longue-telephone.png'),
-            });
-
-            await aller.tap();
-            await expect(lignes.nth(20)).toBeInViewport({ ratio: 1 });
-            await page.screenshot({
-                path: testInfo.outputPath(
-                    'fiche-serie-longue-telephone-episode-21.png'
-                ),
-            });
         });
     });
 });

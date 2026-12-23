@@ -9,7 +9,6 @@ import {
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import {
-    phoneSaysCopied,
     type XtreamCategory,
     type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
@@ -199,7 +198,7 @@ export class VodDetailsMenuService {
             await copyTextToClipboard(
                 this.xtreamStore.constructVodStreamUrl(item)
             );
-            if (!phoneSaysCopied()) this.notify('PORTALS.STREAM_URL_COPIED');
+            this.notify('PORTALS.STREAM_URL_COPIED');
         } catch (error) {
             this.logger.warn('Copying the stream URL failed', error);
             this.notify('DOWNLOADS.URL_COPY_FAILED');

@@ -4,6 +4,7 @@ import type {
     AudioRelaySubtitlesUpdate,
 } from '@iptvnator/shared/interfaces';
 import { clampSubtitleDelay } from '../player-controls/subtitle-style';
+import { dialogueOnly } from './subtitle-dialogue-only.util';
 import {
     anyTextTrackShows,
     playingSoundLanguage,
@@ -31,6 +32,9 @@ import {
  * one value for the subtitle shown, a loaded file's or the film's — moves
  * every line too, those already placed and those read later, and each jump
  * keeps it: a line goes at « film second − the relay's start + the delay ».
+ * Only the track that shows moves then; another one moves as it shows (idea
+ * 19: a step held on a film of 30 languages cost 232 ms for all of them, 6 ms
+ * for the one seen).
  *
  * A track `addTextTrack` made never leaves the element: when the relay stops,
  * its tracks lose their lines, go `disabled` and leave the menu through
@@ -107,6 +111,8 @@ interface FilmTrackLines {
     readonly track: TextTrack;
     /** The cues on the track now, to take off at a jump or at the end. */
     placed: VTTCue[];
+    /** Its lines moved while it did not show: to place again as it shows. */
+    stale: boolean;
 }
 
 interface FilmSession {
@@ -140,6 +146,8 @@ export class WebVideoFilmSubtitles {
      * source (`WebVideoSourceTracks`).
      */
     private delaySeconds = 0;
+    /** Idea 18: held as the delay is. */
+    private onlyDialogue = false;
     /** 3R-ST-FILM-PREFERENCE: the setting chose (or passed) for this film. */
     private filmChosen = false;
     /** This film's tracks that showed when its last relay stopped. */
@@ -184,6 +192,7 @@ export class WebVideoFilmSubtitles {
             choosing: false,
         };
         this.session = session;
+        video.textTracks?.addEventListener?.('change', this.placeShown);
         this.readNext(session);
     }
 
@@ -221,6 +230,14 @@ export class WebVideoFilmSubtitles {
         if (session) this.placeAll(session);
     }
 
+    /** Idea 18: every line again, with the words only or as in the film. */
+    setDialogueOnly(on: boolean): void {
+        if (on === this.onlyDialogue) return;
+        this.onlyDialogue = on;
+        const session = this.session;
+        if (session) this.placeAll(session);
+    }
+
     /** True while a track of the relayed film is the subtitle shown. */
     hasShowingTrack(): boolean {
         const session = this.session;
@@ -247,6 +264,10 @@ export class WebVideoFilmSubtitles {
             chosenTracks.delete(this.config.video);
         }
         if (!session) return;
+        this.config.video.textTracks?.removeEventListener?.(
+            'change',
+            this.placeShown
+        );
         if (session.timer !== null) clearTimeout(session.timer);
         session.timer = null;
         const shown = new Set<TextTrack>();
@@ -356,7 +377,7 @@ export class WebVideoFilmSubtitles {
             const label = filmSubtitleLabel(described, locale);
             const track = this.takeTrack(label, language);
             if (!track) continue;
-            const entry: FilmTrackLines = { track, placed: [] };
+            const entry: FilmTrackLines = { track, placed: [], stale: false };
             session.tracks.set(described.index, entry);
             for (const line of session.lines.get(described.index) ?? []) {
                 this.place(session, entry, line);
@@ -467,15 +488,24 @@ export class WebVideoFilmSubtitles {
         }
     }
 
-    /** Every line received, again from its film seconds. */
+    /** Every line moved: placed again on the track that shows. */
     private placeAll(session: FilmSession): void {
-        session.tracks.forEach((entry, index) => {
+        session.tracks.forEach((entry) => (entry.stale = true));
+        this.placeShown();
+    }
+
+    /** Every line received of what shows, again from its film seconds. */
+    private readonly placeShown = (): void => {
+        const session = this.session;
+        session?.tracks.forEach((entry, index) => {
+            if (!entry.stale || entry.track.mode !== 'showing') return;
+            entry.stale = false;
             this.unplace(entry);
             for (const line of session.lines.get(index) ?? []) {
                 this.place(session, entry, line);
             }
         });
-    }
+    };
 
     private place(
         session: FilmSession,
@@ -488,12 +518,15 @@ export class WebVideoFilmSubtitles {
         // negative times (`web-video-external-subtitles.ts`) show the same:
         // nothing stacks at 0.
         if (end <= 0) return;
+        const text = this.onlyDialogue ? dialogueOnly(line.text) : line.text;
+        // It only described sounds: not drawn at all.
+        if (this.onlyDialogue && !text) return;
         const start = Math.max(
             0,
             line.startSeconds - session.offsetSeconds + this.delaySeconds
         );
         try {
-            const cue = new session.Cue(start, end, line.text);
+            const cue = new session.Cue(start, end, text);
             entry.track.addCue(cue);
             entry.placed.push(cue);
         } catch {

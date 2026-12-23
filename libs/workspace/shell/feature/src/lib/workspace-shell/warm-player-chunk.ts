@@ -4,6 +4,18 @@ import { filter, take } from 'rxjs';
 type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
 
 /**
+ * What the first page leaves out, loaded once it has rendered: the players
+ * and the TV guide, the accounts' page, then Films, Series and Live with their
+ * sheets. The home page brought most of it along, before it could draw
+ * (5-ACCUEIL-CODE-DES-AUTRES-ECRANS-F5); a first click finds it as before.
+ */
+export const LOADED_AFTER_FIRST_PAGE: readonly (() => Promise<unknown>)[] = [
+    () => import('@iptvnator/playlist/m3u/feature-player'),
+    () => import('../workspace-sources/workspace-sources.component'),
+    () => import('@iptvnator/portal/xtream/feature'),
+];
+
+/**
  * The HTML5 player and its libraries (hls.js, mpegts.js; about 2.8 MB while
  * Video.js and ArtPlayer were still in, both removed since by C318 c) are
  * not on the first route, so the first screen renders without them. Load them
@@ -12,8 +24,7 @@ type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
  */
 export function warmPlayerChunk(
     router: Pick<Router, 'events' | 'navigated'>,
-    load: () => Promise<unknown> = () =>
-        import('@iptvnator/playlist/m3u/feature-player'),
+    load: () => Promise<unknown>,
     schedule: (run: () => void) => void = afterSettling
 ): void {
     const warm = () =>

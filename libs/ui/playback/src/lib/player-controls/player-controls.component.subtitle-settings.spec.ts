@@ -33,6 +33,7 @@ function createFakeController() {
         loadFilmSubtitles: jest.fn(),
         chooseFilmSubtitle: jest.fn(),
         setSubtitleDelay: jest.fn(),
+        setSubtitleFrameRate: jest.fn(),
         setSubtitleStyle: jest.fn(),
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
@@ -91,6 +92,12 @@ describe('PlayerControlsComponent subtitle settings', () => {
                     SUBTITLE_DELAY_DECREASE: 'Show subtitles earlier',
                     SUBTITLE_DELAY_INCREASE: 'Show subtitles later',
                     SUBTITLE_DELAY_RESET: 'Reset subtitle delay',
+                    SUBTITLE_FRAME_RATE: 'Made for another frame rate',
+                    SUBTITLE_FRAME_RATE_FILM: 'No',
+                    SUBTITLE_FRAME_RATE_25: '25',
+                    SUBTITLE_FRAME_RATE_23976: '23.976',
+                    SUBTITLE_FRAME_RATE_HINT: 'Earlier and earlier: 25.',
+                    SUBTITLE_DIALOGUE_ONLY: 'Dialogue only',
                     SUBTITLE_SIZE: 'Subtitle size',
                     SUBTITLE_COLOR: 'Subtitle color',
                     SUBTITLE_COLOR_DEFAULT: 'Default',
@@ -174,14 +181,14 @@ describe('PlayerControlsComponent subtitle settings', () => {
                 '[aria-label="Show subtitles later"]'
             ) as HTMLButtonElement
         ).click();
-        expect(fake.commands.setSubtitleDelay).toHaveBeenCalledWith(1);
+        expect(fake.commands.setSubtitleDelay).toHaveBeenCalledWith(0.6);
 
         (
             section?.querySelector(
                 '[aria-label="Show subtitles earlier"]'
             ) as HTMLButtonElement
         ).click();
-        expect(fake.commands.setSubtitleDelay).toHaveBeenCalledWith(0);
+        expect(fake.commands.setSubtitleDelay).toHaveBeenCalledWith(0.4);
 
         (
             section?.querySelector(
@@ -194,6 +201,189 @@ describe('PlayerControlsComponent subtitle settings', () => {
         expect(
             query('[data-test-id="player-controls-subtitle-delay"]')
         ).not.toBeNull();
+    });
+
+    it('a held button repeats its step, then goes faster; the click of its release is not one more (idea 19)', () => {
+        fake.commands.setSubtitleDelay.mockImplementation((seconds) =>
+            fake.state.update((state) => ({
+                ...state,
+                subtitleDelaySeconds: seconds,
+            }))
+        );
+        setCapabilities({ subtitles: true, subtitleDelay: true });
+        setState({
+            subtitleTracks: [{ id: 0, label: 'External', selected: true }],
+            subtitlesEnabled: true,
+        });
+        fixture.detectChanges();
+        openSubtitleMenu();
+        const later = query(
+            '[aria-label="Show subtitles later"]'
+        ) as HTMLButtonElement;
+        const send = (type: string, init: MouseEventInit = {}) => {
+            const event = new MouseEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                ...init,
+            });
+            later.dispatchEvent(event);
+            return event;
+        };
+        const delay = () => fake.state().subtitleDelaySeconds;
+
+        jest.useFakeTimers();
+        try {
+            send('pointerdown');
+            jest.advanceTimersByTime(399);
+            expect(delay()).toBe(0);
+            // A finger held opens no menu over it.
+            expect(send('contextmenu').defaultPrevented).toBe(true);
+            jest.advanceTimersByTime(1);
+            expect(delay()).toBe(0.1);
+            // Ten steps of a tenth, then half a second at a time.
+            jest.advanceTimersByTime(900);
+            expect(delay()).toBe(1);
+            jest.advanceTimersByTime(200);
+            expect(delay()).toBe(2);
+            send('pointerup');
+            send('click', { detail: 1 });
+            jest.advanceTimersByTime(2000);
+            expect(delay()).toBe(2);
+            expect(send('contextmenu').defaultPrevented).toBe(false);
+
+            // A short press is one step.
+            send('pointerdown');
+            jest.advanceTimersByTime(150);
+            send('pointerup');
+            send('click', { detail: 1 });
+            jest.advanceTimersByTime(2000);
+            expect(delay()).toBe(2.1);
+
+            // The pointer leaves the button: it stops, no click comes, and
+            // the next one, from the keyboard, counts.
+            send('pointerdown');
+            jest.advanceTimersByTime(400);
+            send('pointerleave');
+            jest.advanceTimersByTime(2000);
+            expect(delay()).toBe(2.2);
+            later.click();
+            expect(delay()).toBe(2.3);
+
+            // The other mouse buttons hold nothing.
+            send('pointerdown', { button: 2 });
+            jest.advanceTimersByTime(2000);
+            expect(delay()).toBe(2.3);
+
+            // The window loses focus, or the panel closes, while held.
+            send('pointerdown');
+            jest.advanceTimersByTime(400);
+            window.dispatchEvent(new Event('blur'));
+            jest.advanceTimersByTime(2000);
+            expect(delay()).toBe(2.4);
+            send('pointerdown');
+            jest.advanceTimersByTime(400);
+            fixture.componentInstance.settings.close();
+            fixture.detectChanges();
+            jest.advanceTimersByTime(2000);
+            expect(delay()).toBe(2.5);
+            // Nothing keeps ticking behind the closed panel.
+            expect(jest.getTimerCount()).toBe(0);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('asks what frame rate the loaded file was made for, only while one is shown (idea 19)', () => {
+        const rates = () =>
+            query('[data-test-id="player-controls-subtitle-frame-rate"]');
+        const options = () =>
+            Array.from(
+                rates()?.querySelectorAll<HTMLButtonElement>('button') ?? []
+            );
+        const checked = () =>
+            options()
+                .filter((o) => o.getAttribute('aria-checked') === 'true')
+                .map((o) => o.textContent?.trim());
+        const shown: Partial<PlayerControlsState> = {
+            subtitleTracks: [{ id: 0, label: 'mine.srt', selected: true }],
+            subtitlesEnabled: true,
+        };
+        setCapabilities({ subtitles: true, subtitleDelay: true });
+        setState(shown);
+        fixture.detectChanges();
+        openSubtitleMenu();
+        // The film's own lines: their delay, no frame rate.
+        expect(rates()).toBeNull();
+        fixture.componentInstance.subtitleSettings.setFrameRate('25');
+        expect(fake.commands.setSubtitleFrameRate).not.toHaveBeenCalled();
+
+        setState({ ...shown, subtitleFrameRate: 'film' });
+        fixture.detectChanges();
+        expect(options().map((o) => o.textContent?.trim())).toEqual([
+            'No',
+            '25',
+            '23.976',
+        ]);
+        expect(checked()).toEqual(['No']);
+        const says = (attribute: string) =>
+            query(`[id="${rates()?.getAttribute(attribute)}"]`)?.textContent;
+        expect(says('aria-labelledby')?.trim()).toBe(
+            'Made for another frame rate'
+        );
+        expect(says('aria-describedby')?.trim()).toBe(
+            'Earlier and earlier: 25.'
+        );
+
+        const setRate = fake.commands.setSubtitleFrameRate;
+        options()[1].click();
+        expect(setRate).toHaveBeenLastCalledWith('25');
+        options()[2].click();
+        expect(setRate).toHaveBeenLastCalledWith('23.976');
+        expect(setRate).toHaveBeenCalledTimes(2);
+        setState({ ...shown, subtitleFrameRate: '23.976' });
+        fixture.detectChanges();
+        expect(checked()).toEqual(['23.976']);
+    });
+
+    it('offers « Dialogue only » with the delay, and turns it on then off, the size kept (idea 18)', () => {
+        const button = () =>
+            query(
+                '[data-test-id="player-controls-subtitle-dialogue-only"]'
+            ) as HTMLButtonElement;
+        const subtitles = {
+            subtitleTracks: [{ id: 0, label: 'movie.srt', selected: true }],
+            subtitlesEnabled: true,
+        };
+        const size = { sizePercent: 150, color: null };
+        // A stream's own track: the app does not hold its lines.
+        setCapabilities({ subtitles: true, subtitleStyle: true });
+        setState({ ...subtitles, subtitleStyle: size });
+        fixture.detectChanges();
+        openSubtitleMenu();
+        expect(button()).toBeNull();
+
+        setCapabilities({
+            subtitles: true,
+            subtitleStyle: true,
+            subtitleDelay: true,
+        });
+        fixture.detectChanges();
+        expect(button().textContent).toContain('Dialogue only');
+        expect(button().getAttribute('aria-pressed')).toBe('false');
+        button().click();
+        expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith({
+            ...size,
+            dialogueOnly: true,
+        });
+
+        setState({
+            ...subtitles,
+            subtitleStyle: { ...size, dialogueOnly: true },
+        });
+        fixture.detectChanges();
+        expect(button().getAttribute('aria-pressed')).toBe('true');
+        button().click();
+        expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith(size);
     });
 
     it('applies size and color presets through setSubtitleStyle', () => {

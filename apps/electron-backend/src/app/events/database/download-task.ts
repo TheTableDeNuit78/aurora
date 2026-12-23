@@ -66,6 +66,11 @@ export interface DownloadTask {
     yieldRequested?: boolean;
     /** Somebody has the account's place: nothing is open (`download-place.ts`). */
     waitsForPlace?: boolean;
+    /**
+     * The account's place is this download's, since the film came and until
+     * somebody has it: lost, it is noted then (`download-place.ts`).
+     */
+    hasPlace?: boolean;
 }
 
 export function requestDownloadCancellation(task: DownloadTask): boolean {

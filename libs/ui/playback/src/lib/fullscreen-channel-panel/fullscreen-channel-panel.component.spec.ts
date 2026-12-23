@@ -666,31 +666,6 @@ describe('FullscreenChannelPanelComponent', () => {
         expect(isOpen()).toBe(true);
     });
 
-    it('in the phone app, closes on Android’s Back, the full screen kept', () => {
-        const page = globalThis as { AuroraPhone?: unknown };
-        page.AuroraPhone = { tell: jest.fn() };
-        /** True: the page took it; `phone.js` leaves the full screen otherwise. */
-        const back = () => {
-            const free = window.dispatchEvent(
-                new CustomEvent('aurora:app', {
-                    cancelable: true,
-                    detail: { order: 'takeBack', args: [] },
-                })
-            );
-            fixture.detectChanges();
-            return !free;
-        };
-        setFullscreen(stage);
-        expect(back()).toBe(false);
-
-        openByHover();
-        expect(isOpen()).toBe(true);
-        expect(back()).toBe(true);
-        expect(isOpen()).toBe(false);
-        expect(back()).toBe(false);
-        delete page.AuroraPhone;
-    });
-
     it('stays closed after Escape until the resting mouse actually moves', () => {
         setFullscreen(stage);
         openByHover();

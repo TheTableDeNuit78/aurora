@@ -1,5 +1,6 @@
 import type { ReservedPartialDownloadFile } from './download-file-path';
 import {
+    failedWithPlace,
     isStopped,
     waitForPlaceAfterCut,
     waitUnlessStopped,
@@ -79,6 +80,7 @@ export async function transferWithReconnects(
             if (isStopped(task)) {
                 throw error;
             }
+            failedWithPlace(task, error);
             const interruption = classifyReconnectableError(
                 error,
                 reservation,
@@ -118,11 +120,18 @@ export async function transferWithReconnects(
                 deps.delayMs ??
                 (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS);
             await waitUnlessStopped(task, delayMs);
+            // Slowed, then closed by this app: without an answer nobody is
+            // known there, it goes on.
+            const letGo =
+                interruption instanceof InterruptedTransferError &&
+                interruption.letGo;
             // A clean short answer is the server's own cap: nobody came.
             while (
                 !isStopped(task) &&
                 !(interruption instanceof TruncatedTransferError) &&
-                (await waitForPlaceAfterCut(db, task)) === 'unreachable'
+                (await waitForPlaceAfterCut(db, task, letGo)) ===
+                    'unreachable' &&
+                !letGo
             ) {
                 // Opened without an answer, it could cut somebody: an attempt
                 // spent, as one that finds no network.

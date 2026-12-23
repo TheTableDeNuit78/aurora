@@ -1,6 +1,5 @@
 @use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/catalog-toolbar' as toolbar;
-@use '../../../../styles/touch-zone';
 
 .seasons-section {
     width: 100%;
@@ -105,35 +104,6 @@
     &__tabs {
         display: block;
         min-width: 0;
-    }
-
-    // 3.35, « Go to episode 143 »: the look of « Back to playing episode »
-    // (`season-tabs.component.scss`), beside the seasons.
-    &__far {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 6px 10px 6px 14px;
-        border: 1px solid var(--tag-border, rgba(255, 255, 255, 0.2));
-        border-radius: 999px;
-        background: transparent;
-        color: var(--text-secondary, rgba(255, 255, 255, 0.7));
-        font-family: inherit;
-        font-size: 12.5px;
-        white-space: nowrap;
-        cursor: pointer;
-
-        &:hover {
-            color: var(--text-primary, #fff);
-            background: var(--tag-bg, rgba(255, 255, 255, 0.08));
-        }
-
-        mat-icon {
-            width: 18px;
-            height: 18px;
-            font-size: 18px;
-        }
     }
 
     // The old `.serieDisque` at the row's far end: muted, small.
@@ -289,29 +259,6 @@
         flex: 1 1 100%;
     }
 
-    // « Go to episode 143 », on its own line under the seasons: a pill as
-    // theirs, 34 px, in the mock-up's link ink; 48 px under the finger, clear
-    // of the seasons' (2 px below their row, 6 of the header's gap, 2 here).
-    .episodes-header__far {
-        &,
-        &:hover {
-            height: 34px;
-            margin-top: 2px;
-            padding: 0 10px 0 14px;
-            border-color: #2a2a36;
-            background: #16161f;
-            color: #b3a1ff;
-            font-size: 14px;
-            font-weight: 600;
-        }
-
-        &::after {
-            content: '';
-            position: absolute;
-            inset: -7px 0;
-        }
-    }
-
     .content-container {
         padding-top: 20px;
     }
@@ -324,11 +271,8 @@
     }
 
     // Its « Plus » as the head's (`content-hero.phone.scss`, the mock-up's
-    // `.lien.fort`): light violet, 13 px bold, in its own case, no arrow;
-    // 48 px under the finger.
+    // `.lien.fort`): light violet, 13 px bold, in its own case, no arrow.
     .season-description ::ng-deep button.expandable-text__toggle {
-        @include touch-zone.zone;
-        position: relative;
         color: #b3a1ff;
         font-size: 13px;
         font-weight: 700;

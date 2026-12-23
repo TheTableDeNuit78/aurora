@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index d3c4c2e..defed89 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -126,7 +126,7 @@ export function waitForPlaceAfterCut(
+     letGo = false
+ ): Promise<Place> {
+     return waitWhileFull(db, task, (_account, wasFull) =>
+-        letGo && !wasFull ? 1 : 0
++        0
+     );
+ }
+ 

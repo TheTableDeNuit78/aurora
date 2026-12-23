@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
+index e265abb..c0810b3 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
+@@ -229,6 +229,6 @@ export function toRetainedInterruption(
+     return new InterruptedTransferError(
+         { bytesDownloaded, totalBytes: known ? totalBytes : null },
+         networkCode,
+-        error instanceof SlowConnectionError && error.receiving
++        false
+     );
+ }
