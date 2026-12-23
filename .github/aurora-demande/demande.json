@@ -1,50 +1,45 @@
 {
- "source": "f2dca71b16e52c187a444b149151adf5fc6a3588",
+ "source": "b55942d8dd2264b051c13967dc0c769a1d791130",
  "lots": [
   "commit",
-  "phone-card-names.spec.ts",
-  "cartes-e2e.json"
+  "unified-collection-hearts.spec.ts",
+  "favori-lent-e2e.json"
  ],
  "base": "d3f172de90de940f0dccf9dcd5136ea1e9d6accf",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-cartes-titres-apres.png"
-   ]
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "categories-ecran-cartes-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "id": "ote-pas-note-ecran",
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "captures": "avant",
-   "images": [
-    "tel-cartes-titres-avant.png"
-   ],
-   "nom": "les cartes du téléphone gardent le nom du fournisseur (l’image d’avant)",
+   "nom": "l’écriture lente partout, le retrait pas noté : le favori ôté revient au rechargement",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 629,
-    "a": 630
+    "fichier": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+    "de": 151,
+    "a": 159
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/services/src/lib/tmdb/phone-card-names.spec.ts"
+   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts"
-  ]
+  "formes": []
  }
 }

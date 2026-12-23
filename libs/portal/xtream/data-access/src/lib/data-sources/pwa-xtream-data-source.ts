@@ -899,6 +899,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         }
 
         const expected = collectionRefIdentity(contentId);
+        await new Promise((later) => setTimeout(later, 3000));
         const { removePwaFavorite } = await import('./pwa-favorite-write');
         removePwaFavorite(
             this.collectionStorage,
