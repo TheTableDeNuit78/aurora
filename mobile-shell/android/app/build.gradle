@@ -11,12 +11,6 @@ def missingKeyNames = releaseKeyNames.findAll { !System.getenv(it) }
 def keystorePath = System.getenv('TVSHELL_KEYSTORE_PATH')
 def testKey = project.hasProperty('testKey')
 
-// Where the app looks for a newer one (AppUpdate). Signed with the public trial key, whichever way it was
-// given, it asks the computer that runs the simulated phone (tests/android-page-update.mjs), never GitHub.
-def trialAddress = 'http://10.0.2.2:43390/aurora.json'
-def releaseAddress = 'https://github.com/TheTableDeNuit78/aurora/releases/latest/download/aurora.json'
-def trialKey = testKey || (keystorePath && file(keystorePath).canonicalFile == file('debug.keystore').canonicalFile)
-
 android {
     namespace 'fr.aurora.telephone'
     compileSdk 36
@@ -62,11 +56,7 @@ android {
     }
 
     buildTypes {
-        debug {
-            manifestPlaceholders = [updateAddress: trialAddress]
-        }
         release {
-            manifestPlaceholders = [updateAddress: trialKey ? trialAddress : releaseAddress]
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -113,7 +103,6 @@ tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn 'requi
 
 dependencies {
     implementation project(':backend')
-    implementation project(':decodertest')
     implementation 'androidx.activity:activity:1.13.1'
     // Never another version of Media3: :decodertest's own decoder is built for this one alone.
     implementation 'androidx.media3:media3-session:1.11.0'

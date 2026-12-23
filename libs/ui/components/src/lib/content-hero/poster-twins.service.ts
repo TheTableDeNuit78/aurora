@@ -1,6 +1,4 @@
-import { Injectable } from '@angular/core';
-import { PHONE_UPRIGHT_MEDIA } from '../season-container/phone-upright';
-import { phonePosterWidth, tmdbPictureOver } from './phone-picture';
+import { Injectable, signal } from '@angular/core';
 
 /** TMDB's own image host: its posters have no twin to try. */
 const TMDB_IMAGE_HOST = 'image.tmdb.org';
@@ -67,7 +65,13 @@ export class PosterTwins {
         string,
         { broken: number; drawn: boolean }
     >();
-    private readonly phone = globalThis.matchMedia?.(PHONE_UPRIGHT_MEDIA);
+    private readonly deaths = signal(0);
+
+    /**
+     * How many sites died this session: a template that draws `addresses`
+     * reads it to follow a site another list found dead.
+     */
+    readonly deadSites = this.deaths.asReadonly();
 
     /** The addresses to try for `url`, in order; none for a blank one. */
     addresses(url: string | null | undefined): readonly string[] {
@@ -77,39 +81,16 @@ export class PosterTwins {
         return this.isDead(url) ? [twin, url] : [url, twin];
     }
 
-    /**
-     * 3.23: `addresses` for a card. On a phone, each TMDB picture comes first
-     * at the size the card draws, then as given — 92 % of Hugo's films give a
-     * 600x900 poster, 79 KB on average, for a card 311 dots wide: 33 KB at
-     * w342 (22 Dec 2026, `peser-affiches.cjs`). `width`, in CSS pixels, for a
-     * card that is not a poster's. The sheet asks as the cards do: its poster
-     * is narrower, and theirs is already there.
-     */
-    cardAddresses(
-        url: string | null | undefined,
-        width?: number
-    ): readonly string[] {
-        const given = this.addresses(url);
-        if (!this.phone?.matches) return given;
-        const pixels =
-            (width ?? phonePosterWidth(globalThis.screen.width)) *
-            globalThis.devicePixelRatio;
-        const all: string[] = [];
-        for (const address of given) {
-            const sized = tmdbPictureOver(address, pixels);
-            if (sized) all.push(sized);
-            all.push(address);
-        }
-        return all;
-    }
-
     /** `url` broke in an image: counts for its site when it had a twin. */
     broke(url: string | null | undefined): void {
         if (!url || !tmdbPosterTwin(url)) return;
         const host = hostOf(url);
         if (!host) return;
         const seen = this.hosts.get(host) ?? { broken: 0, drawn: false };
-        this.hosts.set(host, { ...seen, broken: seen.broken + 1 });
+        const broken = seen.broken + 1;
+        this.hosts.set(host, { ...seen, broken });
+        if (!seen.drawn && broken === DEAD_AFTER_BROKEN)
+            this.deaths.update((deaths) => deaths + 1);
     }
 
     /** `url` was drawn: its site is alive. */

@@ -33,10 +33,7 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
   fenêtre par-dessus les autres apps ;
 - `Reopen` : où la page se rouvre ; `SettingsCopy` : la copie des réglages hors de la page ; `CrashScreen` : pourquoi l'app
   s'est fermée ;
-- `AppPage` : la page « L'app » des Réglages ;
-- `AppUpdate` : une version plus neuve, de la page ou de l'app ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide ;
-- `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
-- `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink » : une bande-annonce réservée à YouTube).
+- `AppUpdate` : une version plus neuve ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide.
 
 **L'app et la page se parlent dans les deux sens** (`assets/tvshell/phone.js`) :
 
@@ -46,45 +43,13 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 **Retour se sait avant le geste** : Android montre l'accueil sous le doigt quand l'app n'a rien à faire de Retour. Ce qui
 s'ouvre dans la page (une feuille, un panneau du lecteur, le cadenas) le demande tant que c'est ouvert (`takePhoneBack`,
 `libs/shared/interfaces`) ; la page dit alors « takesBack », et l'app lui rend Retour par « takeBack » : le dernier ouvert
-répond. Sinon : sortir du plein écran, un pas en arrière, puis l'accueil du téléphone, l'app restant ouverte (Android seul
-fermerait celle que son écran d'accueil n'a pas ouverte : « Ouvrir » après l'installation, « Gérer l'espace »). Tant que les
+répond. Sinon : sortir du plein écran, un pas en arrière, puis l'accueil du téléphone, l'app restant ouverte. Tant que les
 commandes du lecteur sont là, « keepEdges » garde à sa barre les deux bords où commence le geste Retour.
 
 **Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
 vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
 répond « quiet », et ses minuteries s'arrêtent. Sans réponse en 20 secondes, elles s'arrêtent quand même. L'écran partagé et la
 petite fenêtre n'arrêtent rien : la page y est encore visible.
-
-**L'app fermée se rouvre où elle en était** (`Reopen`) : le même écran, ses pas en arrière, la place dans la liste, et le film en
-pause à sa seconde, sans aucun son. Fermée par Android une fois cachée, fermée devant toi (une panne, la batterie vide) ou sa page
-morte : le même enregistrement sert aux trois, tenu à jour tant que la page vit (deux fichiers hors de toute sauvegarde). Un pas
-rendu ainsi est une page que le moteur d'Android relit au premier Retour : elle se dit « prête » une fois de plus, et les pas
-d'avant restent (l'historique ne se vide qu'à une page ouverte par son adresse). La page dit
-le film par « film » (`phone-app-film.ts`) et le reprend au démarrage (`phone-reopen.ts`). Glissée hors des récentes, « Forcer
-l'arrêt », ou fermée deux fois de suite en moins d'une minute : l'Accueil. Trois fois : l'écran d'erreur, fait sans la page, qui
-offre de vider les images et de partager le rapport (`CrashScreen`).
-
-**Pourquoi l'app s'est fermée se lit dans le diagnostic** (`Crashes`) : sa propre panne, écrite avant qu'Android la ferme (la
-date, la version, l'erreur, sans adresse ni compte), et la raison qu'Android garde de la dernière fermeture. Le rapport ne part
-que par « Partager le rapport ».
-
-**« L'app » est une page des Réglages d'Aurora** (`AppPage`, `settings-phone-app-section.component.ts`), dans l'app seulement : la
-place prise, le lecteur à ouvrir quand Aurora ne lit pas, le carnet (rien n'est envoyé), et « Partager le rapport ». La page demande
-« askApp », l'app répond « appState » ; ce qu'Android ne dit pas n'y est pas, et la page n'a pas sa ligne. Un réglage part aussitôt
-(« setApp », le nom et la valeur) : l'app le garde, pas la page. « Gérer l'espace », dans les réglages d'Android, ouvre cette page au
-lieu de tout effacer. « clearData » efface tout, après une question posée par Android lui-même ; la page part AVANT ses données :
-vivante, elle les réécrirait.
-
-**Android peut vider la page** quand la place manque, d'un bloc et sans le dire, et une page dans une app n'a pas le droit de
-demander à garder ses données. L'app en tient donc une copie dans ses fichiers (`SettingsCopy`, `phone-copy.ts`) : les comptes, les
-réglages, les favoris, l'historique ; le catalogue se retélécharge, et une liste de chaînes trop grosse pour un message (4 Mo) n'y est
-pas. Elle est refaite chaque fois que l'app est cachée (« keepCopy »). La page qui s'ouvre sans ce qu'elle avait la demande
-(« askCopy »), remet ce qui manque avant de démarrer, et recommence ; une copie qu'elle n'a pas pu lire n'est jamais écrasée.
-Sur un port de secours, la page se remplit de la copie, sans y écrire. « Effacer les données » l'efface avec le reste.
-
-**Une adresse porte le mot de passe du compte** (`Secrets`) : copiée dans la page, elle passe par l'app (« copySecret »), qui la
-marque « sensible » ; la bulle d'Android montre des points. Dans les récentes, l'image de l'app est vide sur Comptes et sur
-Sauvegarde, et là seulement. Les captures d'écran marchent partout.
 
 **Le premier dessin n'attend rien** : le moteur de la page et le petit serveur démarrent à côté (`ShellApp`) ; la page est faite
 quand les trois sont là. Un autre port est une autre adresse : une page neuve, jamais l'ancienne déplacée.
@@ -94,19 +59,6 @@ plein écran se couche d'elle-même. L'heure se voit partout sauf dans le grand 
 écran cache les deux. La place de l'heure et de l'encoche se garde une seule fois : par l'app autour de la page, par la page dans
 le lecteur couché (`_phone-notch.scss`) ; celle du bas et du clavier est à la page. Un moteur de page d'avant le 144 ne lui en dit
 rien : l'app garde alors tout elle-même.
-
-**Le petit serveur ne répond qu'à sa page** : toute app du téléphone peut joindre `127.0.0.1`. Un code neuf à chaque
-lancement (`PageKey`) est posé en cookie juste avant d'ouvrir la page (`MainActivity.show()`) ; sans lui, tout est refusé (403),
-les fichiers de la page compris. Un essai qui parle au serveur passe donc par la page.
-
-**Une version plus neuve** (`AppUpdate`, et `PageStore` dans `android/backend`) : dix secondes après l'ouverture, puis une fois
-par heure au plus, l'app lit `aurora.json` sur GitHub, signé par la clé de l'app ; signé par une autre, il est refusé
-(`SignedUpdate`). **La page se remplace seule** : son zip arrive à côté (`files/page/`) et s'ouvre avec la page suivante que l'app
-fait, au prochain lancement ou au retour après 30 minutes cachée, jamais sous celle qui est ouverte. Elle est à l'essai tant
-qu'elle n'a pas dit « prête » : pas prête en 12 secondes à l'écran, ou fermée avec l'app, celle d'avant revient aussitôt ; au
-deuxième raté, elle n'est plus jamais ouverte. **L'app, elle, se propose seulement**, une fois par jour au plus, quand son code
-Android a changé : le navigateur la télécharge, Android l'installe. Revenir à la page d'avant suppose que la base des listes n'a
-pas changé de forme : le jour où `libs/shared/interfaces/src/lib/indexed-db.config.ts` passe à la version 2, y penser d'abord.
 
 **Les boutons et la petite fenêtre** (`MediaButtons`, `SmallWindow`) : la page d'une app n'a pas de `navigator.mediaSession` ;
 `phone.js` lui en donne une, que le lecteur remplit comme dans un navigateur (`controls-media-keys.ts`). La page redit « media »
@@ -130,8 +82,6 @@ Un second processus (`android:process`) relancerait `ShellApp`, donc un second s
 ## Les dossiers
 
 - `android/app` : la page, l'écran, les réglages ; `android/backend` : le serveur, en Java pur, essayé sans Android.
-- `android/decodertest` : l'écran d'essai du lecteur de Google (Media3) : ce que le téléphone sait lire, puis un film ou une
-  chaîne, et qui décode l'image et le son (appui long sur l'icône d'Aurora) ; `android/decoders` : le décodeur des sons qu'un téléphone n'a pas.
 - `devserver` : le même serveur en Node et un faux fournisseur ; `tests` : les essais ; `tools`, `scripts` : ce qui
   fabrique les listes d'essai, et copie la page dans l'app.
 
@@ -150,33 +100,12 @@ faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEY
 `TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app vise Android 16, accepte Android 14 et plus, pour une
 seule puce (`arm64-v8a`).
 
-- `./gradlew :backend:check` : les treize suites du serveur.
+- `./gradlew :backend:check` : les onze suites du serveur.
 - `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
 - `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
   porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une
-  licence, ou si elle cherche ses mises à jour ailleurs que chez nous. `ANDROID_HOME` donné ; ses essais :
-  `node --test mobile-shell/tools/*.test.mjs`.
+  licence. `ANDROID_HOME` donné ; ses essais : `node --test mobile-shell/tools/*.test.mjs`.
 - `node --test mobile-shell/tests/*.test.mjs` : le manifeste, le serveur en Node et le faux fournisseur.
 - `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les autres `android-*.mjs`) : sur un téléphone
-  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` fabrique ses films avec `ffmpeg-static` et
-  demande un téléphone qui donne les droits « root » (une image `google_apis`) ;
-  `android-media-buttons.mjs` et `android-calm.mjs` n'ont pas besoin du faux fournisseur. `android-page-update.mjs` non plus :
-  il demande la clé d'essai, « root », JDK 17 et le port 43390 libre, où il fait le faux GitHub. `android-asleep.mjs` compte ce
-  que l'app coûte cachée, une minute ; `ASLEEP_SECONDS=660` attend aussi que les boutons d'un film en pause s'en aillent.
-- `node mobile-shell/tools/measure-page-copy.mjs emulator-5554` : l'ouverture avec et sans la copie que la page d'Android
-  garde de nos fichiers ; une mesure, elle ne refuse rien.
-
-## Publier une version plus neuve
-
-L'app construite avec la vraie clé (`TVSHELL_VERSION_CODE` : les minutes du commit), les quatre variables encore là :
-
-```bash
-needs=$(( $(git log -1 --format=%ct -- mobile-shell/android ':!mobile-shell/android/backend/src/test') / 60 ))
-java mobile-shell/tools/PackUpdate.java <app.apk> <numéro> $needs \
-    https://github.com/TheTableDeNuit78/aurora/releases/download/app-<numéro>/ <dossier>
-gh release create app-<numéro> <dossier>/* --repo TheTableDeNuit78/aurora --latest --title "Aurora <numéro>" --notes ""
-```
-
-`PackUpdate` fait trois fichiers : la page seule, une copie de l'app et `aurora.json`, puis les relit. Il refuse une app signée
-par une autre clé, d'un autre numéro, ou qui regarde ailleurs. `needs` est le dernier changement du code Android : une app plus
-vieille ne prend pas la page, elle propose l'app. L'app lit la version marquée « latest » : aucune autre ne doit l'être.
+  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-media-buttons.mjs` et `android-calm.mjs` n'ont pas besoin du faux
+  fournisseur.

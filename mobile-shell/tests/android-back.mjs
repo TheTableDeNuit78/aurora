@@ -18,7 +18,7 @@ const adb = (...args) =>
         ['-s', serial, ...args],
         { encoding: 'utf8', timeout: 20000 }
     );
-/** Not by the phone's home screen: Android alone would then close it on Back. */
+/** As the phone's home screen opens it: Android then keeps it open on Back. */
 const open = () =>
     adb(
         'shell',
@@ -52,14 +52,7 @@ const navigate = (way) =>
         `com.android.internal.systemui.navbar.${way}`
     );
 
-/** The window Android hands its keys to, Back among them. */
-const keysGoTo = () =>
-    adb('shell', 'dumpsys', 'window')
-        .split('\n')
-        .find((line) => line.includes('mCurrentFocus'))
-        ?.trim();
-
-/** Polls until `right(value)`; otherwise says the last value, and who had the keys. */
+/** Polls until `right(value)`, and says the last value otherwise. */
 async function until(read, right, message) {
     let value;
     for (let attempt = 0; attempt < 40; attempt++) {
@@ -67,24 +60,12 @@ async function until(read, right, message) {
         if (right(value)) return value;
         await delay(250);
     }
-    assert.fail(
-        `${message} Last read: ${JSON.stringify(value)}. ${keysGoTo()}`
-    );
+    assert.fail(`${message} Last read: ${JSON.stringify(value)}`);
 }
 
 const before = navigation();
 let device;
 try {
-    // Once per phone, Android explains the full screen in a window of its own,
-    // which takes the keys and does nothing of Back: said to be read already.
-    adb(
-        'shell',
-        'settings',
-        'put',
-        'secure',
-        'immersive_mode_confirmations',
-        'confirmed'
-    );
     // Before the app opens: Android makes every open screen again for it.
     navigate('gestural');
     await until(navigation, (mode) => mode === '2', 'No gestures.');

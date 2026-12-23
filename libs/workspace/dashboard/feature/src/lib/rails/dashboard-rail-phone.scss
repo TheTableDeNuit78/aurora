@@ -45,11 +45,13 @@
 
     // The mock's `.lien`: 13px, semi-bold, the dimmed text colour, a 15px
     // icon 3px from the word; no fill (a touch screen has no hover). 48 under
-    // the finger: 9px more below, the cards start at 12.
+    // the finger: 9px more below, the cards start at 12 — over the row, whose
+    // room for a card's ring (`--rail-bleed`) runs 10px up under the head.
     .rail__clear-all,
     .rail__see-all {
         @include touch-zone.zone;
         position: relative;
+        z-index: 1;
         flex: none;
         gap: 3px;
         padding: 5px 0;

@@ -430,37 +430,6 @@
         "GENERAL": "Général",
         "GENERAL_SUBTITLE": "Langue, démarrage et préférences des chaînes.",
         "SERVER_PHONE_SUBTITLE": "Ce téléphone passe par le serveur d’Aurora sur ton PC.",
-        "PHONE_APP": {
-            "SUBTITLE": "La place qu’elle prend, son lecteur de secours, son carnet.",
-            "WATCHING": "Quand tu regardes",
-            "SMALL_WINDOW": "Continuer dans une petite fenêtre",
-            "SMALL_WINDOW_HINT": "Tu quittes Aurora pendant une vidéo : elle reste par-dessus tes autres apps.",
-            "OTHER_PLAYER": "Proposer un autre lecteur",
-            "OTHER_PLAYER_HINT": "Quand une vidéo ne se lit pas dans Aurora.",
-            "PLAYER": "Le lecteur à ouvrir",
-            "PLAYER_ASK": "Demander à chaque fois",
-            "PLAYER_NONE": "Aucun autre lecteur installé. VLC, par exemple, est gratuit.",
-            "SPACE": "La place prise",
-            "SPACE_APP": "L’app elle-même",
-            "SPACE_DATA": "Ton catalogue, tes comptes et tes réglages",
-            "SPACE_IMAGES": "Les images",
-            "CLEAR_IMAGES": "Vider les images",
-            "CLEAR_IMAGES_HINT": "Tes comptes, tes listes et tes favoris restent.",
-            "LOG": "Le carnet",
-            "LOG_HINT": "Il reste sur ton téléphone : rien n’est envoyé.",
-            "VERSION": "Numéro de version",
-            "OPENED": "Dernière ouverture",
-            "MEMORY": "Mémoire de l’app, sans ses écrans",
-            "WIFI": "Wi-Fi, ce mois-ci",
-            "MOBILE": "4G et 5G, ce mois-ci",
-            "TROUBLE": "En cas de panne",
-            "SHARE_REPORT": "Partager le rapport",
-            "SHARE_REPORT_HINT": "Sans tes comptes ni tes adresses. Tu choisis à qui.",
-            "WEB_DEBUG": "Débogage depuis un PC",
-            "WEB_DEBUG_HINT": "Par chrome://inspect et un câble. Laisse-le éteint, sauf pour chercher une panne.",
-            "CLEAR_DATA": "Effacer les données d’Aurora",
-            "CLEAR_DATA_HINT": "Tes comptes, tes listes, tes favoris et tes réglages. Ton téléphone te le demande avant."
-        },
         "PLAYBACK": "Lecture",
         "SAVE_EPG_SOURCES": "Enregistrer les sources EPG",
         "PLAYLIST_EPG_TITLE": "EPG de ce compte",
@@ -492,7 +461,6 @@
         "NAV_DATA": "Données",
         "NAV_BACKUP": "Sauvegarde et données",
         "NAV_SERVER_PHONE": "Connexion au PC",
-        "NAV_PHONE_APP": "L’app",
         "NAV_GROUP_APP": "Application",
         "NAV_GROUP_LIBRARY": "Bibliothèque",
         "NAV_GROUP_DEVICES": "Appareils",
@@ -865,15 +833,6 @@
         "SOURCE_STOPPED": {
             "TITLE": "La lecture s’est coupée",
             "DESCRIPTION": "Ce fichier jouait bien, mais il n’arrive plus : ton fournisseur ne l’envoie plus, ou la connexion s’est coupée. Ce n’est pas son format. Réessaie dans un moment."
-        },
-        "ACCOUNT_FULL": {
-            "TITLE": "Compte plein",
-            "HEADLINE": "Ce compte est déjà utilisé sur un autre appareil",
-            "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. L’app n’a rien relancé, pour ne couper personne.",
-            "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
-        },
-        "CUT_RESTART": {
-            "RECONNECTING": "Reconnexion…"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Quelqu’un est déjà sur ce compte",

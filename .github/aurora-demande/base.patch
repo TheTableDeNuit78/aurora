@@ -1,0 +1,615 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+index 5c3edbe..46fdb8e 100644
+--- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+@@ -15,8 +15,7 @@ import {
+  * mesure est celle du doigt : depuis le centre du bouton, point par point,
+  * jusqu'à ce que l'appui aille ailleurs. Un côté plus court ne se pardonne
+  * que devant un autre bouton, ou au bord de l'écran. L'étoile d'une tuile n'est
+- * pas un bouton pour la page (la carte l'est) : elle se mesure aussi. Un essai
+- * dit d'un coup tous ses écrans, et celui qui ne s'est pas ouvert.
++ * pas un bouton pour la page (la carte l'est) : elle se mesure aussi.
+  *
+  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
+  */
+@@ -115,25 +114,11 @@ async function tropPetits(page: Page): Promise<string[]> {
+     }, DOIGT);
+ }
+ 
+-/** Son nom, et comment il s'ouvre depuis l'écran d'avant. */
+-type Ecran = [nom: string, ouvre: () => Promise<unknown>];
+-
+-/** Chaque écran ouvert puis mesuré ; le premier qui manque n'arrête rien. */
+-async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
+-    const dits: string[] = [];
+-    for (const [nom, ouvre] of ecrans) {
+-        try {
+-            await ouvre();
+-            // Rien qui glisse encore.
+-            await page.waitForTimeout(1_000);
+-            for (const petit of await tropPetits(page))
+-                dits.push(`${nom} — ${petit}`);
+-        } catch (erreur) {
+-            const [ligne] = String(erreur).split('\n');
+-            dits.push(`${nom} — PAS MESURÉ : ${ligne} (${page.url()})`);
+-        }
+-    }
+-    expect(dits, 'trop petits sous le doigt').toEqual([]);
++async function juger(page: Page, ecran: string): Promise<void> {
++    const petits = await tropPetits(page);
++    if (petits.length)
++        console.log(`TROP PETITS — ${ecran}\n  ${petits.join('\n  ')}`);
++    expect.soft(petits, ecran).toEqual([]);
+ }
+ 
+ /** Le compte, un film dans ses favoris et son historique, l'app en français. */
+@@ -188,13 +173,12 @@ async function preparer(
+     return base;
+ }
+ 
+-/** L'écran ouvert, et ce qu'il attend là. */
++/** L'écran ouvert, ce qu'il attend là, puis rien qui glisse encore. */
+ async function ouvrir(page: Page, ou: string, quoi: string): Promise<void> {
+     await page.goto(ou);
+     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+-    await expect(
+-        page.locator(quoi).filter({ visible: true }).first()
+-    ).toBeVisible(CHARGE);
++    await expect(page.locator(quoi).first()).toBeVisible(CHARGE);
++    await page.waitForTimeout(1_000);
+ }
+ 
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+@@ -218,116 +202,67 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
+     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
+ 
+     test('l’Accueil, le catalogue et une fiche', async ({ page, request }) => {
+-        test.setTimeout(180_000);
++        test.setTimeout(150_000);
+         const base = await preparer(page, request);
+-        const catalogue = (nom: string, liste: string): Ecran[] => [
+-            [
+-                nom,
+-                () =>
+-                    ouvrir(page, `${base}/${liste}`, 'app-grid-list mat-card'),
+-            ],
+-            [
+-                `${nom}, une fiche`,
+-                async () => {
+-                    await page
+-                        .locator('app-grid-list mat-card')
+-                        .first()
+-                        .click();
+-                    await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
+-                    await expect(
+-                        page.locator('.details__title').first()
+-                    ).toBeVisible(CHARGE);
+-                },
+-            ],
+-        ];
+-        await juger(page, [
+-            [
+-                'Accueil',
+-                () =>
+-                    ouvrir(
+-                        page,
+-                        '/workspace/dashboard',
+-                        'lib-dashboard-hero-phone'
+-                    ),
+-            ],
+-            ...catalogue('Films', 'vod'),
+-            ...catalogue('Séries', 'series'),
+-        ]);
++        await ouvrir(page, '/workspace/dashboard', 'lib-dashboard-hero-phone');
++        await juger(page, 'Accueil');
++        for (const [ecran, liste] of [
++            ['Films', 'vod'],
++            ['Séries', 'series'],
++        ]) {
++            await ouvrir(page, `${base}/${liste}`, 'app-grid-list mat-card');
++            await juger(page, ecran);
++            await page.locator('app-grid-list mat-card').first().click();
++            await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
++            await expect(page.locator('.details__title').first()).toBeVisible(
++                CHARGE
++            );
++            await page.waitForTimeout(1_000);
++            await juger(page, `${ecran}, une fiche`);
++        }
+     });
+ 
+     test('le Direct, la Recherche et ce qui est à lui', async ({
+         page,
+         request,
+     }) => {
+-        test.setTimeout(180_000);
++        test.setTimeout(150_000);
+         const base = await preparer(page, request);
+-        await juger(page, [
+-            [
+-                'Direct',
+-                () => ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile'),
+-            ],
+-            ['Recherche, avant', () => ouvrir(page, `${base}/search`, 'input')],
+-            [
+-                'Recherche, ses résultats',
+-                async () => {
+-                    await page.locator('input:visible').first().fill('the');
+-                    await expect(
+-                        page
+-                            .locator('app-grid-list mat-card, app-content-card')
+-                            .first()
+-                    ).toBeVisible(CHARGE);
+-                },
+-            ],
+-            [
+-                'Favoris',
+-                () => ouvrir(page, '/workspace/global-favorites', '.fav-pills'),
+-            ],
+-            [
+-                'Historique',
+-                () => ouvrir(page, '/workspace/global-recent', 'li.hist-row'),
+-            ],
+-            [
+-                'Comptes',
+-                () =>
+-                    ouvrir(
+-                        page,
+-                        '/workspace/sources',
+-                        'app-account-poster, .poster'
+-                    ),
+-            ],
+-        ]);
++        await ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile');
++        await juger(page, 'Direct');
++        await ouvrir(page, `${base}/search`, 'input');
++        await juger(page, 'Recherche, avant');
++        await page.locator('input:visible').first().fill('the');
++        await expect(
++            page.locator('app-grid-list mat-card, app-content-card').first()
++        ).toBeVisible(CHARGE);
++        await juger(page, 'Recherche, ses résultats');
++        await ouvrir(page, '/workspace/global-favorites', '.fav-pills');
++        await juger(page, 'Favoris');
++        await ouvrir(page, '/workspace/global-recent', 'li.hist-row');
++        await juger(page, 'Historique');
++        await ouvrir(page, '/workspace/sources', 'app-account-poster, .poster');
++        await juger(page, 'Comptes');
+     });
+ 
+     test('les Réglages', async ({ page, request }) => {
+-        test.setTimeout(180_000);
++        test.setTimeout(150_000);
+         await preparer(page, request);
+-        const sections = [
++        for (const section of [
++            'overview',
+             'general',
+             'appearance',
+             'playback',
+             'tmdb',
+             'server',
+-        ].map((section): Ecran => [
+-            `Réglages, ${section}`,
+-            () =>
+-                ouvrir(
+-                    page,
+-                    `/workspace/settings/${section}`,
+-                    '[data-test-id="settings-phone-head"]'
+-                ),
+-        ]);
+-        await juger(page, [
+-            [
+-                'Réglages, le sommaire',
+-                () =>
+-                    ouvrir(
+-                        page,
+-                        '/workspace/settings/overview',
+-                        '[data-test-id="settings-section-general"]'
+-                    ),
+-            ],
+-            ...sections,
+-        ]);
++        ]) {
++            await ouvrir(
++                page,
++                `/workspace/settings/${section}`,
++                'main button, app-settings button'
++            );
++            await juger(page, `Réglages, ${section}`);
++        }
+     });
+ 
+     test('l’app sans compte', async ({ page }) => {
+@@ -335,50 +270,31 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
+             (langue) => localStorage.setItem(langue, 'fr'),
+             LANGUE
+         );
+-        await juger(page, [
+-            ['Ajoute ton abonnement', () => ouvrir(page, '/', '.welcome-kind')],
+-            [
+-                'Ajoute ton abonnement, M3U',
+-                () => page.locator('.welcome-kind').last().click(),
+-            ],
+-        ]);
++        await ouvrir(page, '/', '.welcome-kind');
++        await juger(page, 'Ajoute ton abonnement');
++        await page.locator('.welcome-kind').last().click();
++        await juger(page, 'Ajoute ton abonnement, M3U');
+     });
+ 
+     test('le lecteur, puis en petit', async ({ page, request }) => {
+-        test.setTimeout(150_000);
++        test.setTimeout(120_000);
+         const base = await preparer(page, request);
++        await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
++        await page.locator('app-grid-list mat-card').first().click();
++        await page.getByTestId('vod-primary-action').click(CHARGE);
++        await page.locator('[data-testid="vod-primary-action"]').count();
+         const retour = page.locator('[data-testid="inline-player-phone-back"]');
++        await expect(retour).toBeVisible(CHARGE);
++        await juger(page, 'Le lecteur');
+         const mini = page.locator('[data-testid="mini-player"]');
+-        await juger(page, [
+-            [
+-                'Le lecteur',
+-                async () => {
+-                    await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
+-                    await page
+-                        .locator('app-grid-list mat-card')
+-                        .first()
+-                        .click();
+-                    await page
+-                        .locator('[data-testid="vod-primary-action"]')
+-                        .click(CHARGE);
+-                    await expect(retour).toBeVisible(CHARGE);
+-                },
+-            ],
+-            [
+-                'Le mini-lecteur',
+-                async () => {
+-                    await expect(async () => {
+-                        if (!(await retour.isVisible()))
+-                            await page.touchscreen.tap(195, 120);
+-                        await retour.click({ timeout: 1_500 });
+-                        await expect(mini).toBeVisible({ timeout: 1_500 });
+-                    }).toPass(CHARGE);
+-                    await mini.click();
+-                    await expect(
+-                        page.locator('[data-testid="mini-close"]')
+-                    ).toBeVisible();
+-                },
+-            ],
+-        ]);
++        await expect(async () => {
++            if (!(await retour.isVisible()))
++                await page.touchscreen.tap(195, 120);
++            await retour.click({ timeout: 1_500 });
++            await expect(mini).toBeVisible({ timeout: 1_500 });
++        }).toPass(CHARGE);
++        await mini.click();
++        await expect(page.locator('[data-testid="mini-close"]')).toBeVisible();
++        await juger(page, 'Le mini-lecteur');
+     });
+ });
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
+index 1e03ef0..017cd04 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
++++ b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
+@@ -1,5 +1,4 @@
+ @use '../../../../../../ui/styles/catalog-toolbar' as toolbar;
+-@use '../../../../../../ui/styles/touch-zone';
+ 
+ // The old `.catToolbar` (direct.md § 6): one wrapping row, 12px apart, on
+ // the page itself; the count last, pushed to the far right.
+@@ -74,36 +73,4 @@ app-live-list-search {
+     .catalog-toolbar__sizes {
+         display: none;
+     }
+-
+-    // 48px under the finger, each drawn as before (the mobile app, 3.31).
+-    .catalog-toolbar__button {
+-        @include touch-zone.zone;
+-        position: relative;
+-    }
+-
+-    // A `select` has no `::after`: its own box is 48px, with 6px of unseen
+-    // edge above and below, given back to the row. Its line is drawn inside.
+-    .catalog-toolbar__sort {
+-        margin-block: -6px;
+-        padding: 9px 11px;
+-        border: 0 solid transparent;
+-        border-block-width: 6px;
+-        border-radius: 9px / 15px;
+-        background-clip: padding-box;
+-        box-shadow: inset 0 0 0 1px var(--app-separator, #24242e);
+-    }
+-
+-    // Grid and list, 2px apart: each takes its half of that, and the room
+-    // around the pill.
+-    .catalog-toolbar__views button {
+-        position: relative;
+-
+-        &:first-child {
+-            @include touch-zone.sides(-10.5px -1px -10.5px -6px);
+-        }
+-
+-        &:last-child {
+-            @include touch-zone.sides(-10.5px -6px -10.5px -1px);
+-        }
+-    }
+ }
+diff --git a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts
+index 44b6b59..c29a803 100644
+--- a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts
++++ b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts
+@@ -56,7 +56,6 @@ class HostComponent {
+             (pointerenter)="$event.preventDefault()"
+             (pointerleave)="$event.preventDefault()"
+             (pointerdown)="$event.preventDefault()"
+-            (pointerup)="$event.preventDefault()"
+             (focus)="$event.preventDefault()"
+             (blur)="$event.preventDefault()"
+             (keydown)="$event.preventDefault()"
+@@ -74,12 +73,9 @@ function key(
+ 
+ function pointer(
+     type: string,
+-    init: { button?: number; isPrimary?: boolean; pointerType?: string } = {}
++    init: { button?: number; isPrimary?: boolean } = {}
+ ): Event {
+     const event = new Event(type);
+-    Object.defineProperty(event, 'pointerType', {
+-        value: init.pointerType ?? 'mouse',
+-    });
+     Object.defineProperty(event, 'button', { value: init.button ?? 0 });
+     Object.defineProperty(event, 'isPrimary', {
+         value: init.isPrimary ?? true,
+@@ -179,64 +175,6 @@ describe('SheetPrefetchDirective (C145 d2)', () => {
+         expect(host.asked).toEqual([]);
+     });
+ 
+-    // The mobile app: every scroll that started on a card asked for its sheet.
+-    describe('under a finger', () => {
+-        const finger = (type: string, isPrimary = true) =>
+-            cards[0].dispatchEvent(
+-                pointer(type, { pointerType: 'touch', isPrimary })
+-            );
+-        const land = () => {
+-            finger('pointerenter');
+-            finger('pointerdown');
+-        };
+-
+-        it('asks when it lifts, just before the click, and once', () => {
+-            const wait = TestBed.inject(SheetPrefetchWait);
+-            const before = performance.now();
+-            land();
+-            jest.advanceTimersByTime(80);
+-            expect(host.asked).toEqual([]);
+-            // Noted as it lands: a sheet asked by this tap is not a hovered one.
+-            const landed = wait.lastPress();
+-            expect(landed).toBeGreaterThanOrEqual(before);
+-
+-            finger('pointerup');
+-            expect(host.asked).toEqual([{ card: 'a', urgent: true }]);
+-            expect(wait.lastPress()).toBe(landed);
+-            finger('pointerleave');
+-            jest.advanceTimersByTime(1_000);
+-            expect(host.asked).toHaveLength(1);
+-        });
+-
+-        it('asks nothing when it scrolls', () => {
+-            land();
+-            jest.advanceTimersByTime(80);
+-            finger('pointercancel');
+-            finger('pointerleave');
+-            jest.advanceTimersByTime(1_000);
+-            expect(host.asked).toEqual([]);
+-        });
+-
+-        it('asks as the pointer does once it has rested 0.15 s', () => {
+-            land();
+-            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
+-            expect(host.asked).toEqual([{ card: 'a', urgent: false }]);
+-        });
+-
+-        it('asks nothing for a second finger, or a card without a sheet', () => {
+-            finger('pointerup', false);
+-            host.off.set(true);
+-            fixture.detectChanges();
+-            land();
+-            finger('pointerup');
+-            jest.advanceTimersByTime(1_000);
+-            expect(host.asked).toEqual([]);
+-            expect(TestBed.inject(SheetPrefetchWait).lastPress()).toBe(
+-                -Infinity
+-            );
+-        });
+-    });
+-
+     it('counts the keyboard frame as the pointer, not the focus a click gives', () => {
+         const visible = jest.spyOn(cards[1], 'matches');
+         visible.mockReturnValue(false);
+@@ -330,7 +268,6 @@ describe("SheetPrefetchDirective beside the card's own handlers", () => {
+         'pointerenter',
+         'pointerleave',
+         'pointerdown',
+-        'pointerup',
+         'focus',
+         'blur',
+         'keydown',
+diff --git a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts
+index 7e7e896..7b83a07 100644
+--- a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts
++++ b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts
+@@ -79,10 +79,6 @@ export interface SheetPrefetchEvent {
+  * click that opens the sheet comes only when the button is released — or when Enter or
+  * Space is pressed on it, which opens the sheet in the same keydown.
+  *
+- * A finger that lands on a card may only be about to scroll: the card is chosen
+- * when it lifts, just before its click. A scroll takes the finger over
+- * (`pointercancel`) and asks nothing, unless it had rested 0.15 s first.
+- *
+  * The listeners are the element's own, not Angular's: an Angular listener
+  * marks its view dirty, so every card the pointer crosses would cost the app a
+  * change detection; here nothing runs in Angular until a card is chosen.
+@@ -113,7 +109,6 @@ export class SheetPrefetchDirective {
+             ],
+             ['blur', () => this.leave('framed')],
+             ['pointerdown', (event) => this.press(event as PointerEvent)],
+-            ['pointerup', (event) => this.lift(event as PointerEvent)],
+             // Added here, before the template's own (keydown.enter) on the
+             // same element: the press is noted before the card opens.
+             ['keydown', (event) => this.key(event as KeyboardEvent, card)],
+@@ -151,13 +146,7 @@ export class SheetPrefetchDirective {
+ 
+     private press(event: PointerEvent): void {
+         if (event.button !== 0 || !event.isPrimary) return;
+-        if (event.pointerType !== 'touch') this.choose();
+-        else if (!this.sheetPrefetchOff()) this.wait.pressed();
+-    }
+-
+-    /** A finger lifted without having scrolled: its click comes next. */
+-    private lift(event: PointerEvent): void {
+-        if (event.pointerType === 'touch' && event.isPrimary) this.ask();
++        this.choose();
+     }
+ 
+     /**
+@@ -181,11 +170,6 @@ export class SheetPrefetchDirective {
+     private choose(): void {
+         if (this.sheetPrefetchOff()) return;
+         this.wait.pressed();
+-        this.ask();
+-    }
+-
+-    private ask(): void {
+-        if (this.sheetPrefetchOff()) return;
+         this.wait.cancel(this);
+         this.sent = true;
+         this.sheetPrefetch.emit({ urgent: true });
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index b15b871..3d32c8f 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -159,9 +159,7 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="diagnosticReport()"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
+-                "
++                (cdkCopyToClipboardCopied)="onReportCopied($event)"
+                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
+                 data-test-id="playback-copy-diagnostic"
+             >
+@@ -172,9 +170,6 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="playback().streamUrl"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
+-                "
+                 [matTooltip]="playback().streamUrl"
+                 data-test-id="playback-copy-url"
+             >
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+index fbd3804..3e009f4 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+@@ -992,7 +992,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(JSON.parse(copy.text).code).toBe('network-error');
+     });
+ 
+-    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
++    it('always renders Copy URL and Technical details utilities', () => {
+         fixture.detectChanges();
+ 
+         const copy = fixture.nativeElement.querySelector(
+@@ -1007,14 +1007,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(copy.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+         );
+-        fixture.debugElement
+-            .query(By.css('[data-test-id="playback-copy-url"]'))
+-            .injector.get(CdkCopyToClipboard)
+-            .copied.emit(true);
+-        fixture.detectChanges();
+-        expect(fixture.nativeElement.textContent).toContain(
+-            'PORTALS.STREAM_URL_COPIED'
+-        );
+         expect(details).not.toBeNull();
+         expect(details.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index e988ac7..49c2b0f 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -227,8 +227,7 @@ export class PlaybackDiagnosticPanelComponent {
+     private readonly document = inject(DOCUMENT);
+     private readonly copyResult = signal<{
+         issue: PlaybackDiagnostic;
+-        /** What was copied, in its own words; null when it was not. */
+-        copied: string | null;
++        success: boolean;
+     } | null>(null);
+     /**
+      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+@@ -285,14 +284,13 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly copyStatusKey = computed(() => {
+         const result = this.copyResult();
+         if (!result || result.issue !== this.diagnostic()) return '';
+-        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
++        return result.success
++            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
++            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+     });
+ 
+-    onCopied(success: boolean, copied: string): void {
+-        this.copyResult.set({
+-            issue: this.diagnostic(),
+-            copied: success ? copied : null,
+-        });
++    onReportCopied(success: boolean): void {
++        this.copyResult.set({ issue: this.diagnostic(), success });
+     }
+ 
+     readonly visibleAlternatives = computed(() =>
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss
+index adb928d..fd8f63b 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss
+@@ -45,13 +45,11 @@
+ 
+     // The mock's `.lien`: 13px, semi-bold, the dimmed text colour, a 15px
+     // icon 3px from the word; no fill (a touch screen has no hover). 48 under
+-    // the finger: 9px more below, the cards start at 12 — over the row, whose
+-    // room for a card's ring (`--rail-bleed`) runs 10px up under the head.
++    // the finger: 9px more below, the cards start at 12.
+     .rail__clear-all,
+     .rail__see-all {
+         @include touch-zone.zone;
+         position: relative;
+-        z-index: 1;
+         flex: none;
+         gap: 3px;
+         padding: 5px 0;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index 2f9309b..848106a 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -574,14 +574,10 @@
+         padding: 0 16px;
+     }
+ 
+-    // 48px under the finger, as the rounds.
+     .bar-brand {
+         display: inline-flex;
+-        position: relative;
+         margin-right: auto;
+         font-size: 23px;
+-
+-        @include touch-zone.zone;
+     }
+ 
+     // A child page: Back takes the left end.

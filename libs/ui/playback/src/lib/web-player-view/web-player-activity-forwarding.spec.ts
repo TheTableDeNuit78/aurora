@@ -35,7 +35,6 @@ function harness(enabled = true) {
         activity,
         playback: () => playback,
         recovery: { recordTimeUpdate: () => false },
-        cutRestart: { heard: jest.fn() },
         recoverySession: { recordTimeUpdate: jest.fn() },
         historyConfirmation: { record: jest.fn() },
         timeUpdate: { emit },

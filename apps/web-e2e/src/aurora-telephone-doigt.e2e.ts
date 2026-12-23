@@ -15,7 +15,8 @@ import {
  * mesure est celle du doigt : depuis le centre du bouton, point par point,
  * jusqu'à ce que l'appui aille ailleurs. Un côté plus court ne se pardonne
  * que devant un autre bouton, ou au bord de l'écran. L'étoile d'une tuile n'est
- * pas un bouton pour la page (la carte l'est) : elle se mesure aussi.
+ * pas un bouton pour la page (la carte l'est) : elle se mesure aussi. Un essai
+ * dit d'un coup tous ses écrans, et celui qui ne s'est pas ouvert.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
  */
@@ -114,11 +115,25 @@ async function tropPetits(page: Page): Promise<string[]> {
     }, DOIGT);
 }
 
-async function juger(page: Page, ecran: string): Promise<void> {
-    const petits = await tropPetits(page);
-    if (petits.length)
-        console.log(`TROP PETITS — ${ecran}\n  ${petits.join('\n  ')}`);
-    expect.soft(petits, ecran).toEqual([]);
+/** Son nom, et comment il s'ouvre depuis l'écran d'avant. */
+type Ecran = [nom: string, ouvre: () => Promise<unknown>];
+
+/** Chaque écran ouvert puis mesuré ; le premier qui manque n'arrête rien. */
+async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
+    const dits: string[] = [];
+    for (const [nom, ouvre] of ecrans) {
+        try {
+            await ouvre();
+            // Rien qui glisse encore.
+            await page.waitForTimeout(1_000);
+            for (const petit of await tropPetits(page))
+                dits.push(`${nom} — ${petit}`);
+        } catch (erreur) {
+            const [ligne] = String(erreur).split('\n');
+            dits.push(`${nom} — PAS MESURÉ : ${ligne} (${page.url()})`);
+        }
+    }
+    expect(dits, 'trop petits sous le doigt').toEqual([]);
 }
 
 /** Le compte, un film dans ses favoris et son historique, l'app en français. */
@@ -173,12 +188,13 @@ async function preparer(
     return base;
 }
 
-/** L'écran ouvert, ce qu'il attend là, puis rien qui glisse encore. */
+/** L'écran ouvert, et ce qu'il attend là. */
 async function ouvrir(page: Page, ou: string, quoi: string): Promise<void> {
     await page.goto(ou);
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
-    await expect(page.locator(quoi).first()).toBeVisible(CHARGE);
-    await page.waitForTimeout(1_000);
+    await expect(
+        page.locator(quoi).filter({ visible: true }).first()
+    ).toBeVisible(CHARGE);
 }
 
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
@@ -202,67 +218,116 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
 
     test('l’Accueil, le catalogue et une fiche', async ({ page, request }) => {
-        test.setTimeout(150_000);
+        test.setTimeout(180_000);
         const base = await preparer(page, request);
-        await ouvrir(page, '/workspace/dashboard', 'lib-dashboard-hero-phone');
-        await juger(page, 'Accueil');
-        for (const [ecran, liste] of [
-            ['Films', 'vod'],
-            ['Séries', 'series'],
-        ]) {
-            await ouvrir(page, `${base}/${liste}`, 'app-grid-list mat-card');
-            await juger(page, ecran);
-            await page.locator('app-grid-list mat-card').first().click();
-            await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
-            await expect(page.locator('.details__title').first()).toBeVisible(
-                CHARGE
-            );
-            await page.waitForTimeout(1_000);
-            await juger(page, `${ecran}, une fiche`);
-        }
+        const catalogue = (nom: string, liste: string): Ecran[] => [
+            [
+                nom,
+                () =>
+                    ouvrir(page, `${base}/${liste}`, 'app-grid-list mat-card'),
+            ],
+            [
+                `${nom}, une fiche`,
+                async () => {
+                    await page
+                        .locator('app-grid-list mat-card')
+                        .first()
+                        .click();
+                    await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
+                    await expect(
+                        page.locator('.details__title').first()
+                    ).toBeVisible(CHARGE);
+                },
+            ],
+        ];
+        await juger(page, [
+            [
+                'Accueil',
+                () =>
+                    ouvrir(
+                        page,
+                        '/workspace/dashboard',
+                        'lib-dashboard-hero-phone'
+                    ),
+            ],
+            ...catalogue('Films', 'vod'),
+            ...catalogue('Séries', 'series'),
+        ]);
     });
 
     test('le Direct, la Recherche et ce qui est à lui', async ({
         page,
         request,
     }) => {
-        test.setTimeout(150_000);
+        test.setTimeout(180_000);
         const base = await preparer(page, request);
-        await ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile');
-        await juger(page, 'Direct');
-        await ouvrir(page, `${base}/search`, 'input');
-        await juger(page, 'Recherche, avant');
-        await page.locator('input:visible').first().fill('the');
-        await expect(
-            page.locator('app-grid-list mat-card, app-content-card').first()
-        ).toBeVisible(CHARGE);
-        await juger(page, 'Recherche, ses résultats');
-        await ouvrir(page, '/workspace/global-favorites', '.fav-pills');
-        await juger(page, 'Favoris');
-        await ouvrir(page, '/workspace/global-recent', 'li.hist-row');
-        await juger(page, 'Historique');
-        await ouvrir(page, '/workspace/sources', 'app-account-poster, .poster');
-        await juger(page, 'Comptes');
+        await juger(page, [
+            [
+                'Direct',
+                () => ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile'),
+            ],
+            ['Recherche, avant', () => ouvrir(page, `${base}/search`, 'input')],
+            [
+                'Recherche, ses résultats',
+                async () => {
+                    await page.locator('input:visible').first().fill('the');
+                    await expect(
+                        page
+                            .locator('app-grid-list mat-card, app-content-card')
+                            .first()
+                    ).toBeVisible(CHARGE);
+                },
+            ],
+            [
+                'Favoris',
+                () => ouvrir(page, '/workspace/global-favorites', '.fav-pills'),
+            ],
+            [
+                'Historique',
+                () => ouvrir(page, '/workspace/global-recent', 'li.hist-row'),
+            ],
+            [
+                'Comptes',
+                () =>
+                    ouvrir(
+                        page,
+                        '/workspace/sources',
+                        'app-account-poster, .poster'
+                    ),
+            ],
+        ]);
     });
 
     test('les Réglages', async ({ page, request }) => {
-        test.setTimeout(150_000);
+        test.setTimeout(180_000);
         await preparer(page, request);
-        for (const section of [
-            'overview',
+        const sections = [
             'general',
             'appearance',
             'playback',
             'tmdb',
             'server',
-        ]) {
-            await ouvrir(
-                page,
-                `/workspace/settings/${section}`,
-                'main button, app-settings button'
-            );
-            await juger(page, `Réglages, ${section}`);
-        }
+        ].map((section): Ecran => [
+            `Réglages, ${section}`,
+            () =>
+                ouvrir(
+                    page,
+                    `/workspace/settings/${section}`,
+                    '[data-test-id="settings-phone-head"]'
+                ),
+        ]);
+        await juger(page, [
+            [
+                'Réglages, le sommaire',
+                () =>
+                    ouvrir(
+                        page,
+                        '/workspace/settings/overview',
+                        '[data-test-id="settings-section-general"]'
+                    ),
+            ],
+            ...sections,
+        ]);
     });
 
     test('l’app sans compte', async ({ page }) => {
@@ -270,31 +335,50 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
             (langue) => localStorage.setItem(langue, 'fr'),
             LANGUE
         );
-        await ouvrir(page, '/', '.welcome-kind');
-        await juger(page, 'Ajoute ton abonnement');
-        await page.locator('.welcome-kind').last().click();
-        await juger(page, 'Ajoute ton abonnement, M3U');
+        await juger(page, [
+            ['Ajoute ton abonnement', () => ouvrir(page, '/', '.welcome-kind')],
+            [
+                'Ajoute ton abonnement, M3U',
+                () => page.locator('.welcome-kind').last().click(),
+            ],
+        ]);
     });
 
     test('le lecteur, puis en petit', async ({ page, request }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(150_000);
         const base = await preparer(page, request);
-        await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
-        await page.locator('app-grid-list mat-card').first().click();
-        await page.getByTestId('vod-primary-action').click(CHARGE);
-        await page.locator('[data-testid="vod-primary-action"]').count();
         const retour = page.locator('[data-testid="inline-player-phone-back"]');
-        await expect(retour).toBeVisible(CHARGE);
-        await juger(page, 'Le lecteur');
         const mini = page.locator('[data-testid="mini-player"]');
-        await expect(async () => {
-            if (!(await retour.isVisible()))
-                await page.touchscreen.tap(195, 120);
-            await retour.click({ timeout: 1_500 });
-            await expect(mini).toBeVisible({ timeout: 1_500 });
-        }).toPass(CHARGE);
-        await mini.click();
-        await expect(page.locator('[data-testid="mini-close"]')).toBeVisible();
-        await juger(page, 'Le mini-lecteur');
+        await juger(page, [
+            [
+                'Le lecteur',
+                async () => {
+                    await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
+                    await page
+                        .locator('app-grid-list mat-card')
+                        .first()
+                        .click();
+                    await page
+                        .locator('[data-testid="vod-primary-action"]')
+                        .click(CHARGE);
+                    await expect(retour).toBeVisible(CHARGE);
+                },
+            ],
+            [
+                'Le mini-lecteur',
+                async () => {
+                    await expect(async () => {
+                        if (!(await retour.isVisible()))
+                            await page.touchscreen.tap(195, 120);
+                        await retour.click({ timeout: 1_500 });
+                        await expect(mini).toBeVisible({ timeout: 1_500 });
+                    }).toPass(CHARGE);
+                    await mini.click();
+                    await expect(
+                        page.locator('[data-testid="mini-close"]')
+                    ).toBeVisible();
+                },
+            ],
+        ]);
     });
 });

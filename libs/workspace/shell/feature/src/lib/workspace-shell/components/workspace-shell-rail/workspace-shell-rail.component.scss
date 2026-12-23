@@ -574,10 +574,14 @@
         padding: 0 16px;
     }
 
+    // 48px under the finger, as the rounds.
     .bar-brand {
         display: inline-flex;
+        position: relative;
         margin-right: auto;
         font-size: 23px;
+
+        @include touch-zone.zone;
     }
 
     // A child page: Back takes the left end.

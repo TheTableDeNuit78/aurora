@@ -1,37 +1,89 @@
 {
- "source": "fcd7ff61b579619b23c03f451ad8e69d0d04c895",
- "lots": [],
+ "source": "8603e4e48fb813b9bbf9e2d6d7b8ca1ffdc111b4",
+ "lots": [
+  "f8",
+  "doigt-suite.json"
+ ],
+ "base": "e64fed4cb87ea74cdb2bb7e000db037561598ea8",
+ "copie": "f8",
  "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
   {
    "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
    "sorte": "web",
    "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films-rangees.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
   }
  ],
- "fausses": []
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
+   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.sheet-image.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/touch-phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "doigt-suite-1",
+    "specs": [
+     "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts"
+    ],
+    "tombe": "asks when it lifts, just before the click, and once",
+    "dit": "le doigt demande dès qu’il se pose"
+   },
+   {
+    "id": "doigt-suite-2",
+    "specs": [
+     "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts"
+    ],
+    "tombe": "asks when it lifts, just before the click, and once",
+    "dit": "le doigt levé ne demande rien"
+   },
+   {
+    "id": "doigt-suite-3",
+    "specs": [
+     "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts"
+    ],
+    "tombe": "asks when it lifts, just before the click, and once",
+    "dit": "l’appui du doigt pas noté"
+   },
+   {
+    "id": "doigt-suite-4",
+    "specs": [
+     "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts"
+    ],
+    "tombe": "asks nothing for a second finger, or a card without a sheet",
+    "dit": "le 2e doigt demande"
+   },
+   {
+    "id": "doigt-suite-5",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/touch-phone.spec.ts"
+    ],
+    "tombe": "brings « Aurora » back in the top bar on the same phone",
+    "dit": "« Aurora » ne revient pas dans la barre du haut"
+   }
+  ],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss",
+   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts",
+   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss"
+  ]
+ }
 }

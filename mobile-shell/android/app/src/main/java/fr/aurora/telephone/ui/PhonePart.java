@@ -32,15 +32,6 @@ abstract class PhonePart {
     void onPageReady() {
     }
 
-    /**
-     * The page did not start: too long, or a file its engine cannot read.
-     *
-     * @return true when this part opens another one: nothing is said then.
-     */
-    boolean onPageStuck() {
-        return false;
-    }
-
     /** The page went one step on, or back: its own screens, not only whole pages. */
     void onHistory() {
     }

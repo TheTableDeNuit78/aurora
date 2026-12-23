@@ -11,7 +11,7 @@ const SCRIPT = read('../android/app/src/main/assets/tvshell/phone.js');
 const HOME = 'http://127.0.0.1:43330/';
 
 /** A page with this body, the script run in it; `told`: what the app heard. */
-function open(body, { inApp = true, copied = [] } = {}) {
+function open(body, { inApp = true } = {}) {
     const told = [];
     const { window } = new JSDOM(`<!doctype html><body>${body}</body>`, {
         url: HOME,
@@ -51,14 +51,6 @@ function open(body, { inApp = true, copied = [] } = {}) {
         assert.equal(this.getAttribute('popover'), 'manual');
         this.over = true;
     };
-    // The browser's own two ways to copy.
-    window.document.execCommand = (command) => {
-        copied.push([command, window.document.activeElement.value]);
-        return true;
-    };
-    Object.defineProperty(window.navigator, 'clipboard', {
-        value: { writeText: async (text) => void copied.push(['write', text]) },
-    });
     window.eval(SCRIPT);
     // First of all: what the page before it had said to Android is void (PhoneScreen, PhoneBack).
     if (inApp) {
@@ -112,38 +104,6 @@ function draw(video, [width, height], [left, top, w, h]) {
     Object.defineProperty(video, 'videoHeight', { value: height });
     video.getBoundingClientRect = () => ({ left, top, width: w, height: h });
 }
-
-test('an address copied goes by the app, which marks it as a secret; any other text does not', async () => {
-    const copied = [];
-    const page = open('<textarea></textarea>', { copied });
-    const { document, navigator } = page.window;
-    page.told.length = 0;
-    const address = 'http://provider.example/movie/name/word/41.mkv';
-    const field = page.find('textarea');
-    const copy = (text) => {
-        field.value = text;
-        field.focus();
-        field.select();
-        return document.execCommand('copy');
-    };
-
-    assert.equal(copy(address), true);
-    await navigator.clipboard.writeText(address);
-    assert.deepEqual(page.told, [
-        ['copySecret', address],
-        ['copySecret', address],
-    ]);
-    assert.deepEqual(copied, []);
-
-    page.told.length = 0;
-    assert.equal(copy('Le titre'), true);
-    await navigator.clipboard.writeText('Le titre');
-    assert.deepEqual(page.told, []);
-    assert.deepEqual(copied, [
-        ['copy', 'Le titre'],
-        ['write', 'Le titre'],
-    ]);
-});
 
 test('says it is ready as soon as the waiting picture goes, without the opening film', async () => {
     const page = open('<div id="initial-splash"></div>');

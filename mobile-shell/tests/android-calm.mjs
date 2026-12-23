@@ -159,6 +159,14 @@ try {
                 14
             )
         );
+        // Or Android made the screen again, or closed the app: only its events say it.
+        console.log(
+            seen(
+                shell('logcat', '-b', 'events', '-d', '-t', '3000'),
+                /configuration_changed|(wm_relaunch|wm_destroy|wm_finish|am_kill|am_proc_died|am_crash).*aurora/,
+                14
+            )
+        );
     } catch (unread) {
         console.log(`Android says nothing: ${unread.message}`);
     }

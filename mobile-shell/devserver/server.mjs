@@ -180,6 +180,10 @@ export async function handleApi(req, res, url, allowedOrigins = PROVIDER_ORIGINS
         res.writeHead(200, { 'Content-Type': 'application/javascript' });
         return res.end(`window.__IPTVNATOR_CONFIG__ = Object.assign({}, window.__IPTVNATOR_CONFIG__, {"BACKEND_URL":"/api"});\n`);
     }
+    if (req.method === 'OPTIONS') {
+        res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' });
+        return res.end();
+    }
     if (req.method === 'POST' && path === '/provider-targets') {
         let body;
         try {

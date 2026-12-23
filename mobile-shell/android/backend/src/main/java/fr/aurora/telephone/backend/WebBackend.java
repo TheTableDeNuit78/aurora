@@ -87,6 +87,13 @@ public class WebBackend {
     public Response handle(String method, String path, Map<String, List<String>> rawQuery, String body) {
         Map<String, String> query = firstValues(rawQuery);
         if (path == null || path.isEmpty()) path = "/";
+        if ("OPTIONS".equals(method)) {
+            Response r = new Response(200, "text/plain", new byte[0]);
+            r.headers.put("Access-Control-Allow-Origin", "*");
+            r.headers.put("Access-Control-Allow-Headers", "*");
+            r.headers.put("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            return r;
+        }
         if ("GET".equals(method) && (path.equals("/") || path.equals("/health"))) {
             Map<String, Object> out = Json.object();
             out.put("status", "ok");

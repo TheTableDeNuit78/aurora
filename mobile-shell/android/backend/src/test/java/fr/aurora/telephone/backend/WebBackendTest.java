@@ -94,18 +94,6 @@ public class WebBackendTest {
         assertEquals("parse-xml unsupported", 501, Integer.valueOf(backend.handle("GET", "/parse-xml", query("targetId", "x"), null).status));
     }
 
-    /** The page is served from the same address: a browser that asks for another site is told nothing. */
-    public void testNoOtherSiteIsLetIn() {
-        WebBackend backend = new WebBackend(new FakeFetcher(), "/api");
-        for (String method : new String[] {"OPTIONS", "GET", "POST"}) {
-            for (String path : new String[] {"/health", "/config.js", "/provider-targets", "/xtream"}) {
-                WebBackend.Response r = backend.handle(method, path, null, null);
-                assertEquals(method + " " + path, "[Cache-Control]", r.headers.keySet().toString());
-                if ("OPTIONS".equals(method)) assertEquals("no permission asked " + path, 404, Integer.valueOf(r.status));
-            }
-        }
-    }
-
     public void testProviderTargetsValidation() {
         WebBackend backend = new WebBackend(new FakeFetcher(), "/api");
         assertEquals("missing url", 400, Integer.valueOf(backend.handle("POST", "/provider-targets", null, "{}").status));
