@@ -12,11 +12,6 @@
     background: #000;
 }
 
-// « Reconnexion… » shows the round itself, at the same place: never two.
-.web-player-view--reconnecting .player-controls__waiting {
-    display: none;
-}
-
 app-html-video-player {
     display: block;
     height: 100%;

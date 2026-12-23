@@ -1,0 +1,131 @@
+{
+ "source": "3a17afb9b8cca31d9281b6e62b9ae6d4bc15db4d",
+ "lots": [
+  "f7",
+  "verrouiller.cjs",
+  "images-vues.cjs"
+ ],
+ "base": "c4209848284bb1f56b29aa70b7d2b16aa334eb0e",
+ "copie": "f7",
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
+   "apps/electron-backend/src/main.entry.spec.ts",
+   "apps/web/src/app/services/hidden-to-tray-pause.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "verrouiller-1",
+    "specs": [
+     "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts"
+    ],
+    "tombe": "pauses playback when the PC locks or goes to sleep",
+    "dit": "le PC verrouillé, rien ne s’arrête"
+   },
+   {
+    "id": "verrouiller-2",
+    "specs": [
+     "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts"
+    ],
+    "tombe": "pauses playback when the PC locks or goes to sleep",
+    "dit": "le PC qui s’endort, rien ne s’arrête"
+   },
+   {
+    "id": "verrouiller-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts"
+    ],
+    "tombe": "pauses playback when the PC locks or goes to sleep",
+    "dit": "jamais branché au démarrage"
+   },
+   {
+    "id": "verrouiller-4",
+    "specs": [
+     "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts"
+    ],
+    "tombe": "pauses playback when the PC locks or goes to sleep",
+    "dit": "le verrouillage cache aussi la fenêtre"
+   },
+   {
+    "id": "images-vues-1",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "keeps 1.5 GiB of seen images, in the profile of Aurora",
+    "dit": "le réglage jamais donné au démarrage"
+   },
+   {
+    "id": "images-vues-2",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "keeps 1.5 GiB of seen images, in the profile of Aurora",
+    "dit": "la place mesurée ailleurs que dans le profil"
+   },
+   {
+    "id": "images-vues-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "keeps 1.5 GiB of seen images, in the profile of Aurora",
+    "dit": "la réserve à la taille d’avant"
+   },
+   {
+    "id": "images-vues-4",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "leaves the size to Chromium when the disk is short of room",
+    "dit": "un disque presque plein se remplit encore"
+   },
+   {
+    "id": "images-vues-5",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "leaves the size to Chromium when nobody can say how much room is left",
+    "dit": "la place inconnue prise pour un disque vide"
+   },
+   {
+    "id": "images-vues-6",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "keeps the size given on the command line",
+    "dit": "la taille donnée au lancement écrasée"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
+   "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts",
+   "apps/electron-backend/src/app/services/close-to-tray.service.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
+   "apps/electron-backend/src/app/services/seen-images-cache.ts",
+   "apps/web/src/app/services/hidden-to-tray-pause.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/shared/util/src/lib/series-next-up.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/ipc-commands.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts"
+  ]
+ }
+}

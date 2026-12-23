@@ -356,8 +356,8 @@ describe('the seasons’ sheet on a phone held upright', () => {
         for (const rule of [
             'flex-wrap: nowrap;',
             'gap: 8px;',
-            'margin: -7px calc(-1 * var(--detail-gutter, 16px)) -5px;',
-            'padding: 7px var(--detail-gutter, 16px);',
+            'margin: 0 calc(-1 * var(--detail-gutter, 16px));',
+            'padding: 0 var(--detail-gutter, 16px) 2px;',
             'overflow-x: auto;',
             'scrollbar-width: none;',
         ]) {

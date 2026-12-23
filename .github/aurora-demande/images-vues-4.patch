@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/seen-images-cache.ts b/apps/electron-backend/src/app/services/seen-images-cache.ts
+index e6455d1..069c52f 100644
+--- a/apps/electron-backend/src/app/services/seen-images-cache.ts
++++ b/apps/electron-backend/src/app/services/seen-images-cache.ts
+@@ -14,7 +14,7 @@ import { statfsSync } from 'node:fs';
+ export const SEEN_IMAGES_CACHE_BYTES = 1536 * 1024 * 1024;
+ 
+ /** Never more than a tenth of the free space, Chromium's own measure. */
+-const FREE_SPACE_SHARE = 10;
++const FREE_SPACE_SHARE = 1;
+ 
+ const DISK_CACHE_SIZE_SWITCH = 'disk-cache-size';
+ 

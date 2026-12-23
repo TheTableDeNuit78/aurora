@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/close-to-tray.service.ts b/apps/electron-backend/src/app/services/close-to-tray.service.ts
+index e36f7a6..a1ecd62 100644
+--- a/apps/electron-backend/src/app/services/close-to-tray.service.ts
++++ b/apps/electron-backend/src/app/services/close-to-tray.service.ts
+@@ -165,7 +165,7 @@ export class CloseToTray {
+     /** The PC locks or goes to sleep: what plays waits there. */
+     pauseWhenLocked(power: CloseToTrayPower): void {
+         const pause = () => {
+-            if (this.window) this.pausePlayback(this.window);
++            if (this.window) { this.window.hide(); this.pausePlayback(this.window); }
+         };
+         power.on('lock-screen', pause);
+         power.on('suspend', pause);

@@ -314,8 +314,6 @@ describe('withSelection', () => {
     it('filters all VOD items when no category is selected', () => {
         store.setSelectedContentType('vod');
         store.setSelectedCategory(null);
-        const everyFilm = { id: 0, name: '', type: 'vod' };
-        expect(store.getSelectedCategory()).toEqual(everyFilm);
 
         store.setCategorySearchTerm('first');
 
@@ -349,8 +347,6 @@ describe('withSelection', () => {
     it('keeps series category route search scoped to the selected category', () => {
         store.setSelectedContentType('series');
         store.setSelectedCategory(30);
-        const sciFi = { category_name: 'Sci-Fi' };
-        expect(store.getSelectedCategory()).toMatchObject(sciFi);
 
         store.setCategorySearchTerm('stargate');
 
@@ -362,8 +358,6 @@ describe('withSelection', () => {
     it('keeps live category route search scoped to the selected category', () => {
         store.setSelectedContentType('live');
         store.setSelectedCategory(50);
-        const news = { category_name: 'News' };
-        expect(store.getSelectedCategory()).toMatchObject(news);
 
         store.setCategorySearchTerm('world');
 

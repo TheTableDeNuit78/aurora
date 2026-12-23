@@ -26,7 +26,6 @@ const BENCHES = {
 };
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
-const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
 const EVERYTHING = [
     ...SIX_PASSES,
     'juge-ecrans',
@@ -38,11 +37,10 @@ const EVERYTHING = [
     'fond',
     'actualiser',
     'guide',
-    ...GESTURES,
 ];
 
-/** Runs the script on stand-ins; `codes` gives the exit code of a part by its name, `ceilings` the gesture ceilings already here. */
-function run(args, codes = {}, ceilings = ['gestes-ceilings-f1.json']) {
+/** Runs the script on stand-ins; `codes` gives the exit code of a part by its name. */
+function run(args, codes = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'run-speed-locks-'));
     try {
         const speed = path.join(root, 'copie', 'tools', 'aurora-speed');
@@ -56,21 +54,16 @@ function run(args, codes = {}, ceilings = ['gestes-ceilings-f1.json']) {
             path.join(__dirname, 'main-folder.sh'),
             path.join(speed, 'main-folder.sh')
         );
-        for (const file of ceilings) {
-            fs.writeFileSync(path.join(speed, file), '{}');
-        }
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
                 path.join(speed, file),
                 `nom=${name}\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
-                    `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
-            `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p ? 'juge-series' : 'juge-ecrans';\n` +
+            `import fs from 'node:fs';\nconst nom = process.argv[4] ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -111,8 +104,6 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(series.ran, [...THREE_PASSES, 'juge-series'], series.out);
     const ecrans = run(['--parties=ecrans']);
     assert.deepEqual(ecrans.ran, [...SIX_PASSES, 'juge-ecrans'], ecrans.out);
-    const gestes = run(['--parties=gestes']);
-    assert.deepEqual(gestes.ran, GESTURES, gestes.out);
 });
 
 test('the code of a part that fell comes out, alone or among all', () => {
@@ -120,16 +111,7 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run(['--parties=son,liste'], { liste: 5 }).code, 5);
     assert.equal(run(['--parties=series'], { 'juge-series': 3 }).code, 3);
     assert.equal(run([], { 'juge-ecrans': 1, guide: 5 }).code, 1);
-    assert.equal(run([], { 'juge-gestes': 1 }).code, 1);
     assert.equal(run(['--parties=ecrans'], { passage: 6 }).code, 4);
-});
-
-test('the gestures without their ceilings say so, measure nothing and hold no other part back', () => {
-    const r = run(['--parties=import,gestes'], { import: 1 }, []);
-    assert.deepEqual(r.ran, ['import'], r.out);
-    assert.equal(r.code, 1);
-    assert.match(r.out, /partie gestes : pas encore de plafonds/);
-    assert.equal(run(['--parties=gestes'], {}, []).code, 0);
 });
 
 test('an unknown or an empty part runs nothing', () => {

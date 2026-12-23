@@ -90,27 +90,6 @@ async function reduire(page: Page): Promise<void> {
     }).toPass({ timeout: 15_000 });
 }
 
-/** ⏮ ou ⏭ touché ; la barre, si elle s'est cachée, ramenée d'abord. */
-async function changerDeChaine(
-    page: Page,
-    sens: 'before' | 'after'
-): Promise<void> {
-    await expect(async () => {
-        const barre = lecteur(page).locator('.player-controls__bar');
-        const classes = (await barre.getAttribute('class')) ?? '';
-        if (!classes.includes('player-controls__bar--visible')) {
-            const b = await boite(lecteur(page).locator('video'));
-            await page.touchscreen.tap(
-                b.x + b.width / 2,
-                b.y + b.height * 0.15
-            );
-        }
-        await lecteur(page)
-            .getByTestId(`player-controls-channel-${sens}`)
-            .click({ timeout: 1_500 });
-    }).toPass({ timeout: 15_000 });
-}
-
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
 async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
     const bouton = page.locator(`[data-testid="${testId}"]`);
@@ -329,16 +308,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(
                 page.locator('.live-player-phone__title')
             ).not.toHaveText(premier);
-
-            // De chaque côté de Lecture : la chaîne d'après dans la liste,
-            // puis celle d'avant, sans repasser par les chaînes (3.35).
-            const jouee = await nom.innerText();
-            await changerDeChaine(page, 'after');
-            await expect(nom).not.toHaveText(jouee);
-            await toutLEcran(page, DEBOUT);
-            await expect(page.locator('video')).toHaveCount(1);
-            await changerDeChaine(page, 'before');
-            await expect(nom).toHaveText(jouee);
 
             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est

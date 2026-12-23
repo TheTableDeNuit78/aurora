@@ -7,13 +7,12 @@
     <string name="load_error">Erreur\u00a0: %1$s (code %2$s)</string>
     <string name="server_error">Une autre app occupe la place dont Aurora a besoin. Ferme tes autres apps, puis réessaie.</string>
     <string name="load_timeout">Aurora met trop de temps à s’ouvrir. «\u00a0Android System WebView\u00a0», l’app d’Android qui affiche ses écrans, est peut-être trop vieille (il faut la version 94 ou plus)\u00a0: mets-la à jour dans le Play Store, puis réessaie. Le diagnostic est ci-dessous.</string>
-    <string name="webview_unavailable">«\u00a0Android System WebView\u00a0», l’app d’Android qui affiche les écrans d’Aurora, est en train de se mettre à jour, ou désactivée. Réessaie dans une minute, ou mets-la à jour dans le Play Store. Si ça continue, redémarre ton téléphone.</string>
+    <string name="webview_unavailable">«\u00a0Android System WebView\u00a0», l’app d’Android qui affiche les écrans d’Aurora, est en train de se mettre à jour, ou désactivée. Réessaie dans une minute, ou mets-la à jour dans le Play Store.</string>
     <string name="webview_bridge_unavailable">Mets à jour «\u00a0Android System WebView\u00a0» dans le Play Store\u00a0: sans ça, certaines commandes d’Aurora ne marchent pas.</string>
     <string name="port_fallback">Une autre app occupe la place d’Aurora (port %1$d)\u00a0: elle s’ouvre sur le port %2$d pour l’instant. Tes listes reviennent quand tu rouvres Aurora, une fois le port %1$d libre.</string>
     <string name="no_stream_to_open">Rien à ouvrir</string>
     <string name="renderer_restarted">Ton téléphone manquait de mémoire\u00a0: Aurora a rouvert sa page.</string>
     <string name="renderer_gone_loop">La page d’Aurora s’arrête sans cesse, sans doute par manque de mémoire. Ferme tes autres apps, puis réessaie. Si ça continue, essaie une liste plus petite, ou efface les données d’Aurora dans ses réglages.</string>
-    <string name="app_closed_loop">Aurora s’est fermée toute seule trois fois de suite. Réessaie\u00a0; si ça continue, vide les images, puis partage le rapport.</string>
     <string name="retry">Réessayer</string>
     <string name="settings_title">Réglages d’Aurora</string>
     <string name="done">Terminé</string>
@@ -43,19 +42,4 @@
     <string name="playback_channel">Lecture en cours</string>
     <string name="touch_to_resume">Touche ici pour reprendre</string>
     <string name="small_window_blocked">Ton téléphone n’autorise pas la petite fenêtre pour Aurora\u00a0: ça se change dans ses réglages.</string>
-    <string name="last_end">Dernière fermeture\u00a0: %1$s, %2$s</string>
-    <string name="last_end_memory">(Aurora prenait %1$d\u00a0Mo)</string>
-    <string name="last_crash">Dernière panne\u00a0: %1$s\n%2$s</string>
-    <string name="end_memory">manque de mémoire</string>
-    <string name="end_crash">une panne</string>
-    <string name="end_frozen">elle ne répondait plus</string>
-    <string name="end_user">par toi</string>
-    <string name="end_update">une mise à jour</string>
-    <string name="end_other">raison %1$d, %2$s</string>
-    <string name="share_report">Partager le rapport</string>
-    <string name="report_title">Rapport d’Aurora</string>
-    <string name="report_page_error">Dernière erreur de la page\u00a0:</string>
-    <string name="report_crash">Dernière panne, en entier\u00a0:</string>
-    <string name="clear_images">Vider les images</string>
-    <string name="images_cleared">Images vidées</string>
 </resources>

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/close-to-tray.service.ts b/apps/electron-backend/src/app/services/close-to-tray.service.ts
+index e36f7a6..bea0795 100644
+--- a/apps/electron-backend/src/app/services/close-to-tray.service.ts
++++ b/apps/electron-backend/src/app/services/close-to-tray.service.ts
+@@ -167,7 +167,6 @@ export class CloseToTray {
+         const pause = () => {
+             if (this.window) this.pausePlayback(this.window);
+         };
+-        power.on('lock-screen', pause);
+         power.on('suspend', pause);
+     }
+ 

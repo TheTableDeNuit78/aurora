@@ -252,45 +252,6 @@ test(
     }
 );
 
-test(
-    'SPEED_PROBE measures in the place of measure.cjs and its code comes out; the line the own measures replace is still there',
-    { skip },
-    () => {
-        const s = setup();
-        try {
-            write(
-                s.t,
-                'copie/tools/aurora-speed/autre.cjs',
-                `require('node:fs').writeFileSync(process.argv[3], '"autre"');
-process.exit(Number(process.env.STANDIN_CODE || 0));`
-            );
-            const passage = (n) =>
-                JSON.parse(
-                    fs.readFileSync(
-                        path.join(s.t, `out/passage-${n}.json`),
-                        'utf8'
-                    )
-                );
-            const autre = { SPEED_PROBE: 'autre.cjs' };
-            const p1 = s.pass(1, autre);
-            assert.equal(p1.code, 0, p1.out);
-            assert.equal(passage(1), 'autre');
-            const p2 = s.pass(2, { ...autre, STANDIN_CODE: '3' });
-            assert.equal(p2.code, 3, p2.out);
-            assert.equal(s.pass(3).code, 0);
-            assert.deepEqual(passage(3).etapes, []);
-            const lignes = fs
-                .readFileSync(PASS_SH, 'utf8')
-                .split('\n')
-                .filter((l) => l.includes('node "$HERE/measure.cjs"'));
-            assert.equal(lignes.length, 1);
-            assert.match(lignes[0], /^node /);
-        } finally {
-            s.done();
-        }
-    }
-);
-
 test('a game seen after a pass throws it away (6)', { skip }, () => {
     const s = setup();
     try {

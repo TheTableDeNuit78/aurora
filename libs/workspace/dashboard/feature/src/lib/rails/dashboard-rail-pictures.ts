@@ -28,6 +28,8 @@ export class DashboardRailPictures {
      */
     of(card: DashboardRailCard): string | null {
         const broken = this.broken();
+        // A site another row found dead: this row's next cards skip it too.
+        this.twins.deadSites();
         const type = card.contentType;
         const catalog = type === 'movie' || type === 'series';
         const width = this.resume()

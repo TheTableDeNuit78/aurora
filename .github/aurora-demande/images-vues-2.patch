@@ -1,0 +1,10 @@
+diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
+index c867e5c..85a7b0f 100644
+--- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
++++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
+@@ -13,4 +13,4 @@ if (!process.env[IPTVNATOR_DATA_DIR_ENV]?.trim())
+ 
+ getElectronUserDataPath(); // E2E: creates <dir>/user-data, as before
+ app.setPath('userData', profile.userData);
+-keepSeenImages(app.commandLine, profile.userData);
++keepSeenImages(app.commandLine, app.getPath('appData'));
