@@ -1,4 +1,6 @@
 import { DestroyRef } from '@angular/core';
+import { createBrowserUserDataStorage } from '@iptvnator/services';
+import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import {
     normalizeXtreamServerUrl,
     type AuroraCatalogType,
@@ -448,12 +450,13 @@ export async function keepProviderLists(
     if (taken) follow(owner, store, { playlistId, type, savedAt: Date.now() });
 }
 
-/** An account that leaves takes its lists with it. */
+/** An account that leaves takes its lists with it, and his categories (4.5). */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
     playlistId: string
 ): Promise<void> {
+    forgetPhoneCategories(createBrowserUserDataStorage(), playlistId);
     const following = followings.get(owner);
     const database = await store.open?.();
     if (!database) return;

@@ -98,9 +98,10 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         // its drawing, which only the channels not checked yet wore
         // (3R-ENLEVER-NE-REPONDENT-PAS-F4); then link_off, push_pin and
         // radio_button_unchecked, with their drawings, which only
-        // IPTVnator's TMDB match dialog and sources list drew.
-        expect(AURORA_ICON_NAMES).toHaveLength(192);
-        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(157);
+        // IPTVnator's TMDB match dialog and sources list drew; then his own
+        // lists' bookmark, full and empty, one drawing for both (idea 122).
+        expect(AURORA_ICON_NAMES).toHaveLength(194);
+        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(158);
         expect(MATERIAL_TO_LUCIDE['autorenew']).toBe(
             MATERIAL_TO_LUCIDE['refresh']
         );
@@ -160,10 +161,16 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
             expect(svg.querySelector('parsererror')).toBeNull();
             expect(svg.children.length).toBeGreaterThan(0);
         }
-        expect([...FILLED_MATERIAL_ICONS].sort()).toEqual(['favorite', 'star']);
-        expect(
-            parse(auroraIconSvg('star_border') as string).getAttribute('fill')
-        ).toBe('none');
+        expect([...FILLED_MATERIAL_ICONS].sort()).toEqual([
+            'bookmark',
+            'favorite',
+            'star',
+        ]);
+        for (const empty of ['bookmark_border', 'star_border']) {
+            expect(
+                parse(auroraIconSvg(empty) as string).getAttribute('fill')
+            ).toBe('none');
+        }
     });
 
     it('draws nothing to record with (C125)', () => {

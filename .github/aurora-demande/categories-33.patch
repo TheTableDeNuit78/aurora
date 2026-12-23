@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+index 8155877..ce688a3 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+@@ -89,7 +89,6 @@ export async function providerRecentlyAdded(
+         const choices = providerCategoryChoices(playlist.id, type);
+         if (
+             !his ||
+-            (his.choices ?? '') !== choices.key ||
+             Math.abs(Date.now() - his.savedAt) >= PROVIDER_LISTS_DAY_MS
+         )
+             wanted.push(list);

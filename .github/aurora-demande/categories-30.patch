@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+index 52cef33..83d7396 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+@@ -148,7 +148,6 @@ export function newestProviderRows(
+     for (const date of newestFirst(rows, type, now)) {
+         if (!date || french.length === AURORA_RECENT_LIMIT) break;
+         const item = rows[PLACES - 1 - (date % PLACES)];
+-        if (hidden.has(Number(item.category_id))) continue;
+         const inFrench = isFrench(item);
+         // Few French ones: only the box is read of the others.
+         if (!inFrench && all.length === AURORA_RECENT_LIMIT) continue;

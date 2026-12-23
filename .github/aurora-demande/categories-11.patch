@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-union.ts b/apps/web/src/app/phone-firebase/phone-backup-union.ts
+index 9418414..55b26e9 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-union.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-union.ts
+@@ -237,8 +237,7 @@ function unitedCategories(
+         if (
+             child.kind !== 'category' ||
+             !CATEGORIES.includes(child.type) ||
+-            !Number.isSafeInteger(xtreamId) ||
+-            seen[seenKey(child)] === child.at
++            !Number.isSafeInteger(xtreamId)
+         )
+             continue;
+         const key = `${child.type}/${xtreamId}`;

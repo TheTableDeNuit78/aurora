@@ -28,14 +28,12 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         engineAsks,
         failures,
         forgetsAppPaused,
-        filmsRested,
         notes,
         panel,
         player,
         plays,
         pressPlay,
         redemand,
-        rests,
         show,
         shown,
         stage,
@@ -776,107 +774,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             plays(5);
             expect(wants(go)).toBe(true);
             expect(ask).not.toHaveBeenCalled();
-        });
-    });
-
-    // IDEE-160. What puts it to sleep: html-video-cut-watch.spec.ts.
-    describe('a film asleep in a long pause on the PC, its place given back', () => {
-        const held = () => TestBed.inject(PlayingStreamsService).placesHeld();
-
-        it('plays at once at his « Lecture », its place asked once meanwhile', async () => {
-            TestBed.inject(PlayingStreamsService).awaited.set([FILM]);
-            fixture.detectChanges();
-            expect(player().placeAwaited()).toBe(true);
-            plays(2918);
-            rests();
-            expect(filmsRested.mock.calls.flat(2)).toContain(FILM);
-            expect(held()).toEqual([]);
-            expect(ask).not.toHaveBeenCalled();
-
-            pressPlay();
-            // « playing » comes before the account's answer.
-            player().playbackIssue.emit(null);
-            expect(held()).toEqual([]);
-            fixture.detectChanges();
-            expect(shown()).toEqual({ round: false, panel: false });
-            // Its own request waits for that same answer.
-            expect(await redemand(FILM, false)).toBe(true);
-            expect(ask).toHaveBeenCalledTimes(1);
-            expect(held()).toEqual([FILM]);
-            expect(component.reloadToken()).toBe(0);
-            expect(notes).toEqual([]);
-        });
-
-        it('asks no more for its next request, but does after a cut', async () => {
-            plays(2918);
-            for (const [cutThen, asked] of [
-                [false, 1],
-                [true, 3],
-            ] as const) {
-                rests();
-                pressPlay();
-                await after(0);
-                expect(held()).toEqual([FILM]);
-                expect(await redemand(FILM, cutThen)).toBe(true);
-                expect(ask).toHaveBeenCalledTimes(asked);
-            }
-            // The leave was for one request.
-            await redemand(FILM, false);
-            expect(ask).toHaveBeenCalledTimes(4);
-        });
-
-        it('says « Compte plein » while the place is counted, and waits until his own is forgotten', async () => {
-            view.place = 'full';
-            jest.spyOn(player(), 'letGoOfCutFilm').mockImplementation(cut);
-            plays(2918);
-            rests();
-            pressPlay();
-            await after(0);
-            expect(component.accountFull()).toBe(true);
-            expect(shown()).toEqual({ round: false, panel: true });
-            // Five minutes: the place counted may be its own.
-            await after(300_000);
-            expect(component.reloadToken()).toBe(0);
-            view.place = 'free';
-            await after(30_000);
-            expect(component.reloadToken()).toBe(1);
-            expect(component.accountFull()).toBe(false);
-            expect(held()).toEqual([FILM]);
-        });
-
-        it.each<[string, () => void]>([
-            ['a film that never played', () => undefined],
-            [
-                'Direct',
-                () => {
-                    show(FILM, true);
-                    fixture.detectChanges();
-                    plays(5);
-                },
-            ],
-            [
-                'a film cut in his pause',
-                () => {
-                    plays(60);
-                    cutInPause();
-                },
-            ],
-        ])('says nothing of %s', (_what, given) => {
-            given();
-            rests();
-            expect(filmsRested).not.toHaveBeenCalled();
-        });
-
-        it('is forgotten once he opens another film', async () => {
-            plays(2918);
-            rests();
-            show('https://example.com/movie/u/p/43.mkv');
-            await after(0);
-            plays(5);
-            pressPlay();
-            await after(0);
-            expect(ask).not.toHaveBeenCalled();
-            expect(held()).toEqual(['https://example.com/movie/u/p/43.mkv']);
         });
     });
 

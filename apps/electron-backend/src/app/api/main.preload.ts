@@ -36,6 +36,7 @@ import {
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
+    WINDOW_PHOTOGRAPH_PICTURE,
     WINDOW_SET_NATIVE_THEME,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
@@ -73,6 +74,7 @@ import type {
     ElectronBridgeEpgProgress,
     ElectronBridgePlaybackPositionInput,
     ElectronBridgePlaylistInput,
+    ElectronBridgePicturePlace,
     ElectronBridgePlaylistOpenRequest,
     ElectronBridgePlaylistUpsertInput,
     ElectronBridgeTrustOptions,
@@ -130,7 +132,6 @@ const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // Always answered: before any player is there, nothing holds a request back.
 type FilmMayGoOn = (url: string, cut: boolean) => Promise<boolean>;
@@ -505,6 +506,9 @@ const electronApi: ElectronBridgeApi = {
     focusAppWindow: () => ipcRenderer.invoke(WINDOW_FOCUS_APP),
     setMiniFloatOnTop: (onTop: boolean) =>
         ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
+    // Idea 3 — the picture that shows, for the black bars of its film.
+    photographPicture: (place: ElectronBridgePicturePlace) =>
+        ipcRenderer.invoke(WINDOW_PHOTOGRAPH_PICTURE, place),
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     onWindowBackRequested: (
@@ -574,8 +578,6 @@ const electronApi: ElectronBridgeApi = {
     onFilmRedemand: (mayGoOn: FilmMayGoOn) => {
         filmMayGoOn = mayGoOn;
     },
-    filmsRested: (urls: readonly string[]) =>
-        ipcRenderer.send(PLAYBACK_FILMS_RESTED, urls),
     fetchPlaylistByUrl: (
         url: string,
         title?: string,

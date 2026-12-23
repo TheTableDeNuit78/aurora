@@ -78,9 +78,6 @@ export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 // no)
 export const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
 export const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-// IDEE-160: a film asleep in a long pause gave its place back (its addresses):
-// its next request asks too, however soon
-export const PLAYBACK_FILMS_RESTED = 'PLAYBACK:FILMS_RESTED';
 
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
 // launch, where the title bar is hidden.
@@ -104,6 +101,8 @@ export const MINI_FLOAT_WIDTH = 400;
 export const MINI_FLOAT_HEIGHT = 316;
 export const WINDOW_FOCUS_APP = 'WINDOW:FOCUS_APP';
 export const WINDOW_MINI_FLOAT_ON_TOP = 'WINDOW:MINI_FLOAT_ON_TOP';
+// Idea 3: a photo of the film's picture, to measure its black bars.
+export const WINDOW_PHOTOGRAPH_PICTURE = 'WINDOW:PHOTOGRAPH_PICTURE';
 
 // Close guard: while active, closing/quitting the app is intercepted in the
 // main process and handed to the renderer for a save/discard/stay decision

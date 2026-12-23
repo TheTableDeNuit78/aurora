@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/xtream-phone-categories.ts b/libs/services/src/lib/xtream-phone-categories.ts
+index 75815b6..500b2f1 100644
+--- a/libs/services/src/lib/xtream-phone-categories.ts
++++ b/libs/services/src/lib/xtream-phone-categories.ts
+@@ -136,7 +136,7 @@ export function hiddenPhoneCategories(
+     playlistId: string
+ ): XtreamBackupHiddenCategory[] | null {
+     const account = readAll(storage)[playlistId];
+-    if (!isRecord(account)) return null;
++    if (!isRecord(account)) return [];
+     const hidden: XtreamBackupHiddenCategory[] = [];
+     for (const categoryType of TYPES)
+         for (const xtreamId of choicesIn(account, categoryType).hidden)

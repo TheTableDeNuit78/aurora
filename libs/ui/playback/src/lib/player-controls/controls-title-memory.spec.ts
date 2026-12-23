@@ -73,7 +73,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
     function player(
         store = memoryStore(),
         start: string | null = FILM,
-        preferred: { audio?: string; subtitles?: string } = {}
+        preferred: { audio?: string; subtitles?: string; format?: string } = {}
     ): {
         memory: ControlsTitleMemory;
         state: WritableSignal<PlayerControlsState>;
@@ -93,6 +93,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
             aspectRatio: 'no',
             aspectPresets: [
                 { value: 'no', label: 'Source' },
+                { value: 'cover', label: 'Filled' },
                 { value: '16:9', label: '16:9' },
             ],
         } as unknown as PlayerControlsState);
@@ -130,6 +131,7 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
                         audio: signal(preferred.audio ?? ''),
                         subtitles: signal(preferred.subtitles ?? ''),
                     },
+                    startFormat: signal(preferred.format ?? 'no'),
                 })
         );
         TestBed.tick();
@@ -352,6 +354,68 @@ describe('ControlsTitleMemory — the memory per title (idea 35)', () => {
         memory.controller().commands.setPlaybackSpeed(2);
 
         expect(store.all.size).toBe(0);
+    });
+
+    // Idea 4 (CHOISIES.md:35): the picture format of the settings.
+    describe('the start picture format (idea 4)', () => {
+        const FILLED = { format: 'cover' };
+
+        it('starts each title in it before its first picture, and writes nothing down', () => {
+            const { state, key, calls, store } = player(
+                memoryStore(),
+                FILM,
+                FILLED
+            );
+            expect(calls).toEqual(['aspect cover']);
+            playing(state);
+            expect(calls).toHaveLength(1);
+
+            // The next film's player: the whole picture again.
+            key.set('4:vod|2:p1|2:43|0:|0:|0:');
+            TestBed.tick();
+            expect(calls).toEqual(['aspect cover', 'aspect cover']);
+            expect(store.all.size).toBe(0);
+        });
+
+        it('gives way to the title’s own, « whole » chosen by hand included', () => {
+            const store = memoryStore();
+            store.write('series|p1|77', { aspect: '16:9' });
+            expect(player(store, EPISODE_2, FILLED).calls).toEqual([
+                'aspect 16:9',
+            ]);
+
+            const film = player(store, FILM, FILLED);
+            film.memory.controller().commands.setAspectRatio('no');
+            expect(film.calls).toEqual(['aspect cover', 'aspect no']);
+            expect(player(store, FILM, FILLED).calls).toEqual([]);
+        });
+
+        // Idea 3 (Hugo, 22 Dec 2026 at 17:40).
+        it('gives a film back the bars measured in it, filled where the browser cannot', () => {
+            const store = memoryStore();
+            player(store)
+                .memory.controller()
+                .commands.setAspectRatio('zoom:12.81:0.00');
+            expect(store.all.get(FILM)?.aspect).toBe('zoom:12.81:0.00');
+            expect(player(store).calls).toEqual(['aspect cover']);
+
+            const { state, key, calls } = player(store, null);
+            state.update((current) => ({
+                ...current,
+                aspectPresets: [
+                    ...current.aspectPresets,
+                    { value: 'zoom', label: 'Enlarged' },
+                ],
+            }));
+            key.set(FILM);
+            TestBed.tick();
+            expect(calls).toEqual(['aspect zoom:12.81:0.00']);
+        });
+
+        it('fills the picture where the browser cannot enlarge it', () => {
+            const { calls } = player(memoryStore(), FILM, { format: 'zoom' });
+            expect(calls).toEqual(['aspect cover']);
+        });
     });
 
     // Idea 36 (CHOISIES.md:169-172): the languages of the settings.

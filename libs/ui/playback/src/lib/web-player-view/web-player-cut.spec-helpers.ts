@@ -20,10 +20,6 @@ import {
 } from '@iptvnator/services';
 import type { PlaybackCut } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
-import {
-    FILM_RESTED,
-    type FilmRested,
-} from '../html-video-player/html-video-rest';
 import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
@@ -41,7 +37,6 @@ const page = window as unknown as {
             asked: (url: string, cut: boolean) => Promise<boolean>
         ) => void;
         onWindowHiddenToTray: (heard: () => void) => () => void;
-        filmsRested: (urls: readonly string[]) => void;
     };
 };
 
@@ -62,8 +57,6 @@ export function cutFilmView() {
     /** Aurora hidden, the PC locked or asleep: what plays was paused. */
     let appPaused: () => void;
     const forgetsAppPaused = jest.fn();
-    /** The films the page says asleep to the PC. */
-    const filmsRested = jest.fn();
     const ask = jest.fn(() =>
         place instanceof Error ? Promise.reject(place) : Promise.resolve(place)
     );
@@ -80,9 +73,7 @@ export function cutFilmView() {
         notes.length = 0;
         ask.mockClear();
         forgetsAppPaused.mockClear();
-        filmsRested.mockClear();
         page.electron = {
-            filmsRested,
             onFilmRedemand: (asked) =>
                 (redemand = (url, cut = true) => asked(url, cut)),
             onWindowHiddenToTray: (heard) => {
@@ -172,13 +163,11 @@ export function cutFilmView() {
         engineAsks,
         failures,
         forgetsAppPaused,
-        filmsRested,
         notes,
         panel,
         player,
         plays,
         pressPlay,
-        rests,
         show,
         shown,
         stage,
@@ -259,19 +248,6 @@ export function cutFilmView() {
                 paused: true,
             },
         });
-    }
-
-    /** Its connection closed in a long pause, as the player says it. */
-    function rests(closedAt = Date.now()): void {
-        fixture.debugElement
-            .query(By.css('[data-test-id="stub-html-player"]'))
-            .nativeElement.dispatchEvent(
-                new CustomEvent<FilmRested>(FILM_RESTED, {
-                    bubbles: true,
-                    detail: { closedAt },
-                })
-            );
-        fixture.detectChanges();
     }
 
     /** « Lecture », as the `<video>` says it: the event does not bubble. */

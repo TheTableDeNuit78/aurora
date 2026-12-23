@@ -45,6 +45,7 @@ export * from './lib/radio-station.util';
 export * from './lib/portal-account-playlist.utils';
 export * from './lib/language-display-names';
 export * from './lib/preferred-track-language';
+export * from './lib/start-picture-format';
 export * from './lib/preload-performance-marker.interface';
 export * from './lib/playlist-recently-viewed.interface';
 export * from './lib/playlist-recently-viewed.utils';

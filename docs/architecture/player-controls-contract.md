@@ -185,7 +185,10 @@ import hls.js, mpegts.js, Shaka or Electron IPC types.
 - `addExternalSubtitleFile` / `setSubtitleDelay` / `setSubtitleStyle`
 - `setQualityLevel` (`AUTO_QUALITY_LEVEL_ID` = `-1` re-enables auto)
 - `setPlaybackSpeed`
-- `setAspectRatio`
+- `setAspectRatio` (one of `aspectPresets`; the enlarged one may carry the cut
+  measured in the film, `zoom:<height %>:<width %>`)
+- `measurePictureBars` (optional; the one command that answers: the black bars
+  drawn inside the picture, for the enlarged format)
 - `togglePictureInPicture`
 
 Episode navigation is deliberately exposed as component outputs
@@ -474,7 +477,8 @@ the panel the moment the last group disappears.
   and fullscreen stays.
 - **Compact dock, and wide docks below 960px**: no chips; `tune` carries one
   **state dot** (5px, violet on a dark ring) when subtitles are on or the
-  audio track, speed, aspect or quality differ from their default, and the panel
+  audio track, speed, aspect or quality differ from their default (the aspect's:
+  the one the settings give films, series or channels), and the panel
   opens as a **bottom sheet** (`--sheet` modifier: grip, two-column rows,
   24px segmented items) that replaces the dock while open. Picture-in-
   picture stays in the compact dock — the mock shows only `tune` +

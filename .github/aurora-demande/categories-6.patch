@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/xtream-phone-categories.ts b/libs/services/src/lib/xtream-phone-categories.ts
+index 75815b6..5d5deb5 100644
+--- a/libs/services/src/lib/xtream-phone-categories.ts
++++ b/libs/services/src/lib/xtream-phone-categories.ts
+@@ -47,7 +47,7 @@ const idsOf = (value: unknown): number[] =>
+         ? [
+               ...new Set(
+                   value.filter(
+-                      (id): id is number => Number.isSafeInteger(id) && id > 0
++                      (id): id is number => id !== undefined
+                   )
+               ),
+           ].sort((a, b) => a - b)

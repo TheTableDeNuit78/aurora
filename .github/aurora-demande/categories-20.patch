@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+index 4acaa23..a873a01 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+@@ -86,6 +86,6 @@ export function providerRowsUnderBox<T extends LanguageRow>(
+     if (choices.shownByHand.size > 0)
+         for (const row of listed)
+             if (choices.shownByHand.has(Number(row.category_id)))
+-                markShownByHand(row);
++                void row;
+     return listed;
+ }
