@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+@@ -373,7 +373,6 @@ export async function findTitleSources(
+     ] as const;
+     for (const { row, categoryNames: names } of [
+         ...(await hiddenCopiesBeside(db, ...openFilm)),
+-        ...(await ownCopiesBeside(db, ...openFilm)),
+     ]) {
+         const dedupeKey = `${row.playlist_id}:${row.xtream_id}`;
+         if (seen.has(dedupeKey)) {

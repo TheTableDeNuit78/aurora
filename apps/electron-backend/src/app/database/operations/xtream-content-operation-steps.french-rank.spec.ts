@@ -65,6 +65,56 @@ describe('rankSearchCandidates with French names', () => {
         ]);
     });
 
+    // Idea 118: the rule itself, on a real base, in
+    // title-sources-hidden-copies.sqlite.spec.ts.
+    it('gives the places of the copies left out to the next titles', () => {
+        type Row = { id: number; title: string };
+        const film = ({ title }: Row) =>
+            title.replace(' 4K', '').replace('Hidden', 'Synthetic');
+        const onePerFilm = jest.fn(
+            (rows: readonly Row[], limit: number, beside: readonly Row[]) => {
+                const seen = new Set(beside.map(film));
+                return rows
+                    .filter(
+                        (row) => !seen.has(film(row)) && seen.add(film(row))
+                    )
+                    .slice(0, limit);
+            }
+        );
+        const twice = own(70).flatMap((row) => [
+            row,
+            { id: 100 + row.id, title: `${row.title} 4K` },
+        ]);
+        expect(
+            rankSearchCandidates(twice, 'Synthetic', new Map(), onePerFilm)
+        ).toEqual(own(50));
+
+        // Titles found by their French name: the copy of the 1st leaves. The
+        // copy of the 45th stays, that place goes to the French names.
+        const copies = [
+            { id: 1000, title: 'Hidden 45' },
+            { id: 1001, title: 'Hidden 1' },
+        ];
+        const others = Array.from({ length: 12 }, (_, index) => ({
+            id: 1100 + index,
+            title: `Hidden ${1100 + index}`,
+        }));
+        const rank = (french: Row[]) =>
+            rankSearchCandidates(
+                [...own(60), ...french],
+                'Synthetic',
+                new Map(french.map(({ title }, index) => [title, index])),
+                onePerFilm
+            );
+        const full = rank([...copies, ...others]);
+        expect(full.slice(0, 41)).toEqual([...own(40), copies[0]]);
+        expect(full).toHaveLength(50);
+        expect(full).not.toContainEqual(copies[1]);
+        // Fewer French names than places: the 45th is there, once, and the
+        // place its copy leaves goes to the 50th.
+        expect(rank(copies)).toEqual(own(50));
+    });
+
     it('counts a title its own name finds once, among its own', () => {
         const both = { id: 7, title: 'Synthetic Both' };
         const ranked = rankSearchCandidates(

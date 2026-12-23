@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/search-one-per-film.ts b/apps/electron-backend/src/app/database/operations/search-one-per-film.ts
+--- a/apps/electron-backend/src/app/database/operations/search-one-per-film.ts
++++ b/apps/electron-backend/src/app/database/operations/search-one-per-film.ts
+@@ -147,7 +147,7 @@ function onePerFilm<T extends SearchedRow>(
+         const kept: T[] = [];
+         for (const row of rows) {
+             if (kept.length === limit) break;
+-            const first = hisCopies.get(namesOf(row)[1]) ?? row;
++            const first = row;
+             const both = [...namesOf(row), ...namesOf(first)];
+             if (both.some((name) => seen.has(name))) continue;
+             kept.push(first);

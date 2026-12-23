@@ -105,7 +105,12 @@ describe('WorkspaceScrollMemoryService', () => {
                         get routerState() {
                             return {
                                 snapshot: {
-                                    root: { firstChild: { data: leafData, firstChild: null } },
+                                    root: {
+                                        firstChild: {
+                                            data: leafData,
+                                            firstChild: null,
+                                        },
+                                    },
                                 },
                             };
                         },
@@ -113,10 +118,9 @@ describe('WorkspaceScrollMemoryService', () => {
                 },
             ],
         });
-        TestBed.inject(WorkspaceScrollMemoryService).attach(
-            () => container,
-            { onDestroy: (callback: () => void) => callbacks.push(callback) } as unknown as DestroyRef
-        );
+        TestBed.inject(WorkspaceScrollMemoryService).attach(() => container, {
+            onDestroy: (callback: () => void) => callbacks.push(callback),
+        } as unknown as DestroyRef);
     });
 
     afterEach(() => {
@@ -276,6 +280,37 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(container.scrollTop).toBe(1700);
     });
 
+    // Idea 106: the tab of the screen already open, clicked again.
+    it('brings the page to its top, the box it scrolls in too, its rails left where they are', () => {
+        const memory = TestBed.inject(WorkspaceScrollMemoryService);
+        navigate(home);
+        const track = addRow();
+        const grid = document.createElement('div');
+        scrollable(grid, 'top', { content: 9000, view: 800 });
+        track.appendChild(grid);
+        container.scrollTop = 1200;
+        grid.scrollTop = 5000;
+        track.scrollLeft = 450;
+
+        memory.toTop();
+        expect(container.scrollTop).toBe(0);
+        expect(grid.scrollTop).toBe(0);
+        expect(track.scrollLeft).toBe(450);
+    });
+
+    it('brings the page to its top for good while a Back still holds it', () => {
+        leaveHomeForDetail();
+        page.content = 3000;
+        navigate(home, 1);
+        addRow();
+        frames(1);
+        expect(container.scrollTop).toBe(1200);
+
+        TestBed.inject(WorkspaceScrollMemoryService).toTop();
+        frames(5);
+        expect(container.scrollTop).toBe(0);
+    });
+
     it('stops listening once the shell is gone', () => {
         leaveHomeForDetail();
         destroy();
@@ -283,5 +318,9 @@ describe('WorkspaceScrollMemoryService', () => {
         navigate(home, 1);
         frames(5);
         expect(container.scrollTop).toBe(0);
+
+        container.scrollTop = 300;
+        TestBed.inject(WorkspaceScrollMemoryService).toTop();
+        expect(container.scrollTop).toBe(300);
     });
 });

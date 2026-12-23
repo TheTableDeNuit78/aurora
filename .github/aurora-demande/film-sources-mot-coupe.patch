@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+@@ -249,7 +249,7 @@ export async function findTitleSources(
+     // Search on the year-stripped form so a portal that tags the year and one
+     // that does not still find each other; the year gate below re-tightens it.
+     // By the words the index holds whole: a piece of one finds nothing.
+-    const words = titleIndexWords(wanted.base, rawTitle) || wanted.base;
++    const words = wanted.base;
+     const matchQuery = buildFtsMatchQuery(words);
+ 
+     const excludePlaylist = excludePlaylistClause(

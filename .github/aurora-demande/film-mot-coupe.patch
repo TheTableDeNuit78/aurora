@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+--- a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
++++ b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+@@ -144,7 +144,7 @@ export function filmCopyOf(
+         return null;
+     }
+     const [, name, year] = duplicateKey.split('|');
+-    const words = titleIndexWords(name, title);
++    const words = name;
+     if (
+         words.split(' ').every((word) => word.length < MIN_INDEXED_WORD_LENGTH)
+     ) {

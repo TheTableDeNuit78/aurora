@@ -1,5 +1,3 @@
-@use '../../../../../../../../ui/styles/touch-zone';
-
 // Inside the old Aurora's top bar, after its screens (the shell projects the
 // header there): a flex item of the bar's 38px line. The values are the old
 // bar's (`notes/ecrans-ancien/barre.md` § 1.5, § 2.3).
@@ -350,18 +348,8 @@
         }
     }
 
-    // Every round, and that screen's own button below: 48px under the finger.
-    // Two rounds, 8px apart, share the room between them.
-    .bar-round,
-    .header-back,
-    .header-phone-action {
-        @include touch-zone.zone;
-    }
-
     .header-back,
     .header-back--yields {
-        position: relative;
-        inset: auto;
         order: -1;
         display: inline-flex;
         justify-content: center;
@@ -409,7 +397,6 @@
     // `historique.html:51`): `.bouton.petit` — 36px, 0 14px, 14px bold,
     // corners of 14px — and `.danger`'s ink and frame (`appareils.css:412-432`).
     .header-phone-action {
-        position: relative;
         order: -1;
         display: inline-flex;
         flex: none;

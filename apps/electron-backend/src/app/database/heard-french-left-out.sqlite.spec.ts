@@ -136,7 +136,7 @@ it('lists a title heard in French only while its French copy is not there', () =
         out.off = (await content.getContent(db, 'synthetic-x', 'movie')).map((r) => r.title).sort();
         const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
-        out.copiesPlans = plans('json_each(?)');
+        out.copiesPlans = plans('c.xtream_id IN (SELECT value FROM json_each(?))');
         out.categoryPlans = plans('CROSS JOIN "categories"');
         console.log(JSON.stringify(out));
         sqlite.close();

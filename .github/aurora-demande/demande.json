@@ -1,90 +1,208 @@
 {
- "source": "630f9910600cdd48cb9daf9eac50455a0e48c5ee",
+ "source": "1811ff0e4087c101e132a206128c98397d1584e0",
  "lots": [
-  "f8",
-  "doigt-cinq.json"
+  "f3",
+  "lot-film.json"
  ],
- "base": "549a284ba911e9266df2eac4de01042586fbd17f",
- "copie": "f8",
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
+ "base": "7e893a20415ba2a902610d2375a76afbde4bae06",
+ "copie": "f3",
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/global-collection-route.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts"
+   "apps/electron-backend/src/app/database/also-in-french.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-source-language.util.spec.ts"
   ],
   "fausses": [
    {
-    "id": "doigt-cinq-1",
+    "id": "film-vostfr-reunie",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts"
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
     ],
-    "tombe": "gives the grid and the list 48px under the finger, neither over the other",
-    "dit": "la grille mord sur la liste"
+    "tombe": "keeps apart another year, language, sound or cut",
+    "dit": ""
    },
    {
-    "id": "doigt-cinq-2",
+    "id": "film-categorie-oubliee",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts"
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
     ],
-    "tombe": "puts the first episode 24 px under the seasons, the episodes 24 px apart",
-    "dit": "« Plus » d’une saison sans zone"
+    "tombe": "keeps apart another year, language, sound or cut",
+    "dit": ""
    },
    {
-    "id": "doigt-cinq-3",
+    "id": "film-qualite-separe",
     "specs": [
-     "apps/web/src/app/global-collection-route.component.spec.ts"
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
     ],
-    "tombe": "gives each segment 48px under the finger, on the phone only",
-    "dit": "le bandeau trop court"
+    "tombe": "meets copies that only the quality",
+    "dit": ""
    },
    {
-    "id": "doigt-cinq-4",
+    "id": "film-introuvable-reuni",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts"
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
     ],
-    "tombe": "draws the field, the pills and the sort as the mock-ups",
-    "dit": "les pastilles de l’Historique couvertes"
+    "tombe": "never merges a name the title index cannot find again",
+    "dit": ""
    },
    {
-    "id": "doigt-cinq-5",
+    "id": "film-mot-coupe",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts"
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
     ],
-    "tombe": "gives every button 48 px under the finger, its drawing untouched",
-    "dit": "la corbeille de Comptes sans zone"
+    "tombe": "never merges a name the title index cannot find again",
+    "dit": ""
+   },
+   {
+    "id": "film-coreen-en-morceaux",
+    "specs": [
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
+    ],
+    "tombe": "never merges a name the title index cannot find again",
+    "dit": ""
+   },
+   {
+    "id": "film-sources-mot-coupe",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-places-perdues",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+    ],
+    "tombe": "gives the places of the copies left out to the next titles",
+    "dit": ""
+   },
+   {
+    "id": "film-nom-francais-perdu",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+    ],
+    "tombe": "gives the places of the copies left out to the next titles",
+    "dit": ""
+   },
+   {
+    "id": "film-nom-francais-deux-fois",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+    ],
+    "tombe": "gives the places of the copies left out to the next titles",
+    "dit": ""
+   },
+   {
+    "id": "film-copie-cachee-reunie",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-flux-deux-fois",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-series-reunies",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-la-sienne-oubliee",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-derniere-lue",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sans-index",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sources-sans-copies",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sources-lui-meme",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sources-cachee",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sources-tout-lu",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/web/src/app/global-collection-route.component.spec.ts",
-   "apps/web/src/app/global-collection-route.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.scss",
-   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts"
+   "apps/electron-backend/src/app/database/operations/content.operations.ts",
+   "apps/electron-backend/src/app/database/operations/search-one-per-film.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-own-copies.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-words.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts",
+   "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts",
+   "libs/shared/interfaces/src/lib/duplicate-title-key.util.ts"
   ]
  }
 }

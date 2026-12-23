@@ -1,0 +1,11 @@
+diff --git a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+--- a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
++++ b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+@@ -75,6 +75,7 @@ const PICTURE_WORDS: ReadonlySet<string> = new Set([
+     '720p',
+     '1080p',
+     '2160p',
++    'vostfr',
+ ]);
+ /** The title index reads three letters at a time. */
+ const MIN_INDEXED_WORD_LENGTH = 3;

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/search-one-per-film.ts b/apps/electron-backend/src/app/database/operations/search-one-per-film.ts
+--- a/apps/electron-backend/src/app/database/operations/search-one-per-film.ts
++++ b/apps/electron-backend/src/app/database/operations/search-one-per-film.ts
+@@ -61,7 +61,7 @@ async function readHis<T extends SearchedRow>(
+         UNION ALL
+         SELECT content_id, NULL, 0, added_at
+         FROM favorites WHERE content_id IN ${ids}
+-        ORDER BY played DESC, at DESC
++        ORDER BY played DESC, at
+     `)) as { id: number | null; stream: number | null }[];
+ 
+     const his = new Map<T, number>();

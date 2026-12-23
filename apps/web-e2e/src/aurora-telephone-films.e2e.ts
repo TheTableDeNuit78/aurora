@@ -534,13 +534,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             );
             expect(l.y).toBeGreaterThanOrEqual(c.y + c.height - 1);
             expect(o.y).toBeGreaterThanOrEqual(l.y + l.height - 1);
-            // La place qu'elle prend dans la page : ses 7 px pour le doigt, en
-            // haut et en bas, ses marges les rendent.
-            const rendu = await ligne.evaluate((e) => {
-                const { marginTop, marginBottom } = getComputedStyle(e);
-                return parseFloat(marginTop) + parseFloat(marginBottom);
-            });
-            expect(l.height + rendu).toBeLessThanOrEqual(40);
+            expect(l.height).toBeLessThanOrEqual(40);
             expect(
                 await ligne.evaluate((e) => getComputedStyle(e).overflowX)
             ).toBe('auto');
