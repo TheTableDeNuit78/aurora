@@ -61,7 +61,7 @@ export function serveRelayElement(
             ? runner.spawnProcess(binary, args, tracks.length)
             : runner.spawnProcess(binary, args);
     session.process = child;
-    session.subtitles?.readPipes(child);
+    session.subtitles?.readPipes(child, start);
 
     let stderr = '';
     child.stderr?.on('data', (chunk: Buffer) => {

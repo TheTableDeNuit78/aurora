@@ -69,8 +69,6 @@ export function createVodDetailsRouteStubs() {
         resumeDownloadByContent: jest.fn().mockResolvedValue(undefined),
         getDownloadedFilePath: jest.fn(),
         playDownload: jest.fn().mockResolvedValue(undefined),
-        /** Idea 130: no address unless a case gives one — the system plays it. */
-        openDownloadHere: jest.fn(),
         getPlaybackPosition: jest.fn().mockResolvedValue(null),
         savePlaybackPosition: jest.fn().mockResolvedValue(undefined),
         activeSession: signal<unknown>(null),
@@ -112,7 +110,6 @@ export function resetVodDetailsRouteStubs(stubs: VodDetailsRouteStubs): void {
     stubs.isDownloading.mockReturnValue(false);
     stubs.isPausedDownload.mockReturnValue(false);
     stubs.getDownloadedFilePath.mockReturnValue(undefined);
-    stubs.openDownloadHere.mockReset().mockResolvedValue({ success: false });
 }
 
 /**
@@ -244,7 +241,6 @@ export async function configureVodDetailsRouteTestBed(
                     }),
                     revealFile: jest.fn().mockResolvedValue({ success: true }),
                     playDownload: stubs.playDownload,
-                    openDownloadHere: stubs.openDownloadHere,
                 },
             },
             {

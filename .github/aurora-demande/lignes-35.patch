@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+index d7063ce..ddf3058 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+@@ -52,7 +52,6 @@
+                 [showProgramInfoButton]="true"
+                 [showDetailsContextMenu]="supportsEpgMapping"
+                 [isFavorite]="isFavoriteShown(item)"
+-                [version]="versionOf(item)"
+                 (versionClicked)="versionMenu.open(item, $event)"
+                 (clicked)="playClicked.emit(item)"
+                 (keyboardActivated)="playbackRequested.emit(item)"

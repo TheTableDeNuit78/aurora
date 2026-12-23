@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-settings-groups.ts b/libs/ui/playback/src/lib/player-controls/controls-settings-groups.ts
+index ed687b3..b58ca25 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-settings-groups.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-settings-groups.ts
+@@ -29,7 +29,7 @@ export function getSettingsGroupAvailability(
+     versions = 0
+ ): SettingsGroupAvailability {
+     return {
+-        version: versions > 1,
++        version: versions > 2,
+         audio: capabilities.audioTracks && state.audioTracks.length > 1,
+         // External subtitle loading keeps the group reachable with an empty
+         // track list — the "Load subtitle file…" action is how the first

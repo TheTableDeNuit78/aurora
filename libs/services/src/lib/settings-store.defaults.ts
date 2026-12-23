@@ -54,6 +54,8 @@ export const DEFAULT_SETTINGS = {
     // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
     xtreamUpdatePeriod: '1h',
     showLiveSectionTitles: false,
+    // Idea 44: a channel's HD, FHD, 4K and HEVC on one line of Direct.
+    oneLinePerChannel: true,
     // C546 D: Stalker hidden until switched on or a portal is there.
     showStalkerPortals: false,
     coverSize: 'medium',

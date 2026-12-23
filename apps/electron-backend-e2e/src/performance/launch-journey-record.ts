@@ -194,21 +194,6 @@ export function toLaunchIterationRecord(
                           settledToIdleStartMs: roundTenth(
                               idle.startEpochMs - settle.epochMs
                           ),
-                          // When each tick came and what it changed: a tick
-                          // above the baseline names its cause.
-                          ticks: (renderer.idle.tickTrace ?? []).map((tick) =>
-                              Object.freeze({
-                                  hosts: tick.hosts,
-                                  hostsAfterMs:
-                                      tick.hostsAfterMs === null
-                                          ? null
-                                          : roundTenth(tick.hostsAfterMs),
-                                  sinceIdleStartMs: roundTenth(
-                                      tick.sinceIdleStartMs
-                                  ),
-                                  sinceStartMs: roundTenth(tick.sinceStartMs),
-                              })
-                          ),
                       }),
             ipcCallsAfterFirstCard: ipc.callsAfterSentinel,
             // Running totals when the counters were read, after the first card.

@@ -165,6 +165,7 @@
                 [startingIds]="liveStartingIds()"
                 (playClicked)="onLiveTileClick($event)"
                 (playbackRequested)="onLiveTileClick($event)"
+                (versionChosen)="chooseLiveVersion($event)"
             />
         </div>
     </div>
@@ -318,7 +319,7 @@
                             "
                         >
                             <app-live-page-header
-                                [channels]="liveRootChannels()"
+                                [channels]="liveHeaderChannels()"
                                 [favorites]="liveFavoriteCount()"
                             />
                         </div>
@@ -371,8 +372,12 @@
                         [countryScope]="liveRootChannels()"
                         [countryLanguage]="liveLanguage()"
                         [categoryNames]="liveCategoryNames()"
-                        [favoriteIds]="liveRootFavorites.ids()"
-                        (favoriteToggled)="liveRootFavorites.toggle($event)"
+                        [favoriteIds]="channelVersions.starredIds()"
+                        (favoriteToggled)="channelVersions.toggleStar($event)"
+                        [channelVersion]="channelVersions.qualityOf"
+                        (versionMenuRequested)="
+                            versionMenu.open($any($event.item), $event.button)
+                        "
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
@@ -387,6 +392,10 @@
                             </ng-container>
                         }
                     </app-grid-list>
+                    <app-live-version-menu
+                        #versionMenu
+                        (chosen)="chooseLiveVersion($event)"
+                    />
                 </div>
             }
         } @else if (isSidebarCollapsed()) {
@@ -501,6 +510,7 @@
         (playbackRequested)="
             onLiveTileClick($event, fullscreenList.filteredChannels())
         "
+        (versionChosen)="chooseLiveVersion($event)"
     />
 </ng-template>
 

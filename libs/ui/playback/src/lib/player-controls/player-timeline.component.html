@@ -87,13 +87,6 @@
                     [style.width]="segment.width"
                     [attr.data-segment-title]="segment.title"
                 >
-                    @if (arrivedPercent(segment); as percent) {
-                        <div
-                            class="player-controls__timeline-arrived"
-                            [style.width.%]="percent"
-                            data-test-id="player-controls-arrived"
-                        ></div>
-                    }
                     <div
                         class="player-controls__timeline-fill"
                         [style.width.%]="timeline().fillPercent(segment)"

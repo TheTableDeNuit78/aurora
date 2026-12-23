@@ -34,6 +34,8 @@
                 [style.height.px]="height"
             ></div>
         }
+        @let versionHint =
+            channelVersion() ? ('CHANNELS.CHOOSE_VERSION' | translate) : '';
         @for (
             cell of gridWindow.rendered();
             track gridWindow.trackKey($index, cell);
@@ -179,6 +181,28 @@
                                     data-test-id="channel-row-4k"
                                     aria-hidden="true"
                                     >4K</span
+                                >
+                            }
+                            <!-- Idea 44: its version, and the menu of the others.
+                                 A click target never focusable, as the star. -->
+                            @if (tile.version !== null) {
+                                &ngsp;<span
+                                    role="button"
+                                    class="channel-version"
+                                    data-test-id="channel-version"
+                                    aria-haspopup="menu"
+                                    [attr.aria-label]="
+                                        versionHint +
+                                        (tile.version
+                                            ? ' · ' + tile.version
+                                            : '')
+                                    "
+                                    [attr.title]="versionHint"
+                                    (click)="onVersionClick($event, item)"
+                                    (dblclick)="$event.stopPropagation()"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()"
+                                    >{{ tile.version }}</span
                                 >
                             }
                         </span>
@@ -354,6 +378,28 @@
                                     data-test-id="channel-tile-4k"
                                     aria-hidden="true"
                                     >4K</span
+                                >
+                            }
+                            <!-- Idea 44: its version, and the menu of the others.
+                                 A click target never focusable, as the star. -->
+                            @if (tile.version !== null) {
+                                &ngsp;<span
+                                    role="button"
+                                    class="channel-version"
+                                    data-test-id="channel-version"
+                                    aria-haspopup="menu"
+                                    [attr.aria-label]="
+                                        versionHint +
+                                        (tile.version
+                                            ? ' · ' + tile.version
+                                            : '')
+                                    "
+                                    [attr.title]="versionHint"
+                                    (click)="onVersionClick($event, item)"
+                                    (dblclick)="$event.stopPropagation()"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()"
+                                    >{{ tile.version }}</span
                                 >
                             }
                             @if (unavailable) {

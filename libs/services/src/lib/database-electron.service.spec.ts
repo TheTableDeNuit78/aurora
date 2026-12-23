@@ -197,53 +197,6 @@ describe('DatabaseService browser guards', () => {
         );
     });
 
-    // 5-LANCEMENT-FAVORIS-SANS-ATTENDRE-LE-CODE-F4: the conversion's code, loaded
-    // for nothing, held the home page's favorites back at every launch.
-    it.each(['getAllGlobalFavorites', 'getFavorites'] as const)(
-        '%s asks in the same tick when nothing is parked, and waits when something is',
-        async (method) => {
-            const rows = [{ favorite_id: 1, title: 'Saved favorite' }];
-            const read = jest.fn().mockResolvedValue(rows);
-            Object.defineProperty(window, 'electron', {
-                configurable: true,
-                value: {
-                    dbReplaceAllPlaybackPositions: jest.fn(),
-                    dbGetPlaylist: jest
-                        .fn()
-                        .mockResolvedValue({ type: 'xtream' }),
-                    dbRestoreXtreamFavorites: jest
-                        .fn()
-                        .mockResolvedValue({ success: true }),
-                    dbGetAllGlobalFavorites: read,
-                    dbGetFavorites: read,
-                },
-            });
-            localStorage.setItem('language', 'fr');
-            if (method === 'getFavorites') {
-                // Another playlist's restore is not this one's to wait for.
-                localStorage.setItem('xtream-restore-other', '{}');
-            }
-
-            const answer = service[method]('playlist-1');
-            expect(read).toHaveBeenCalledTimes(1);
-            await expect(answer).resolves.toEqual(rows);
-
-            localStorage.setItem(
-                'xtream-restore-playlist-1',
-                JSON.stringify({
-                    favorites: [{ contentType: 'movie', xtreamId: 7 }],
-                })
-            );
-            const after = service[method]('playlist-1');
-            expect(read).toHaveBeenCalledTimes(1);
-            await expect(after).resolves.toEqual(rows);
-            expect(
-                window.electron.dbRestoreXtreamFavorites
-            ).toHaveBeenCalledTimes(1);
-            expect(read).toHaveBeenCalledTimes(2);
-        }
-    );
-
     it.each(['getAllGlobalFavorites', 'getFavorites'] as const)(
         '%s still reads healthy favorites when a pending conversion fails',
         async (method) => {

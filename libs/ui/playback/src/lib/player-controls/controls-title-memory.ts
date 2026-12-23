@@ -23,7 +23,7 @@ import type {
     PlayerControlsState,
     PlayerTrack,
 } from './player-controls.model';
-import { trackByLabel } from './track-by-label';
+import { keptLabel, trackByLabel } from './track-by-label';
 
 /** What the player view gives its controls: the title that plays. */
 export interface PlayerTitleSource {
@@ -475,5 +475,6 @@ export class ControlsTitleMemory {
 }
 
 function labelOf(tracks: PlayerTrack[], id: number): string | undefined {
-    return tracks.find((track) => track.id === id)?.label;
+    const track = tracks.find((one) => one.id === id);
+    return track && keptLabel(track);
 }

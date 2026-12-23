@@ -415,14 +415,14 @@ hover, `touch-phone.ts`, in portrait as in landscape) the card is a one-line "Ne
 without still or title, in the same corner; it never collapses. In the fiches'
 player it stands above the phone's taller dock and the time its bar shows above
 a finger, as « Tu reprends à … » does (`_phone-above-dock.scss`). The countdown shows
-whole seconds. It appears only when series autoplay is enabled and `seriesNavigation.canNext` is true, from a season to the next included.
+whole seconds. It appears only when series autoplay is enabled and the next episode is in the current season.
 A still that fails to load falls back to the label tile. A click emits
 `nextEpisodeRequested` directly — not through the
-transport's `canNextEpisode` guard, which nothing passes after the extras
-(season 0) — so the card also works there. `PortalInlinePlayerComponent`
+transport's `canNextEpisode` guard, which is season-local — so the card
+also works at a season's last episode. `PortalInlinePlayerComponent`
 routes such a request through the Up Next rail selection
 (`upNextEpisodeSelected`) whenever `seriesNavigation.canNext` is false, which
-plays the rail's next entry; either path keeps fullscreen exactly
+plays the next season's first episode; either path keeps fullscreen exactly
 like the transport button.
 The card is a glass surface that stays visible when the controls auto-hide
 (`showControls` is the host's input, not the idle state); the compact dock
@@ -1275,6 +1275,15 @@ Contract surface:
 - commands `addExternalSubtitleFile()` (fire-and-forget; the adapter owns its
   environment's picker), `setSubtitleDelay(seconds)`, and
   `setSubtitleStyle(style)`.
+
+Idea 17: a relayed film's Blu-ray (PGS) and DVD (VobSub) subtitles are
+pictures (`PlayerTrack.picture`). The relay copies them out of the film's own
+ffmpeg run as NUT, decodes a picture only when the page asks for it
+(`<relay>/subtitle/<id>.png`, `audio-relay-picture-shelf.ts`), and the page
+shows it over the film (`SubtitlePictureLayer`, `app-subtitle-picture`) while
+its empty cue is active on an ordinary `TextTrack`: the menu, the title's
+memory and the delay hold that track like any other. The menu adds « as
+pictures » to its name and hides the size and the colour while it shows.
 
 The subtitles group stays reachable with an empty track list whenever
 `externalSubtitles` is set — loading a file is what creates the first track.

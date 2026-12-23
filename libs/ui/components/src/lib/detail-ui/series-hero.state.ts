@@ -19,11 +19,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { castMembersFromNames, splitPeopleNames } from './cast-crew.util';
 import {
-    DOWNLOAD_SERIES_ACTION,
-    seriesDownloadItem,
-    type SeriesDownloadMenuExtras,
-} from './series-download-menu';
-import {
     SEASON_DISK_ACTION,
     seasonDiskSection,
 } from './series-season-disk-menu';
@@ -253,8 +248,6 @@ export const SERIES_MENU_ACTION = {
     // no menu row has carried it since every episode plays in the app.
     CopyUrl: 'copy-url',
     DownloadSeason: 'download-season',
-    /** Idea 141: every season at once (`series-download-menu.ts`). */
-    DownloadSeries: DOWNLOAD_SERIES_ACTION,
     /** C262: the season's disk rows (`series-season-disk-menu.ts`). */
     SeasonRedownload: SEASON_DISK_ACTION.Redownload,
     SeasonRemoveFromDisk: SEASON_DISK_ACTION.RemoveFromDisk,
@@ -334,21 +327,18 @@ export type SeriesDownloadMenuInput = Pick<
     readonly diskCount?: number;
     /** C262: one of the season's disk actions runs. */
     readonly diskBusy?: boolean;
-} & SeriesDownloadMenuExtras;
+};
 
 /** The selected season's download row, worded by the menu that holds it. */
 function seasonDownloadItem(
     input: SeriesDownloadMenuInput,
     labelKey: string
 ): VodMoreMenuSection['items'][number] {
-    // While the series is queued, that row says so; this one waits.
-    const busy = input.downloadBusy && !input.series?.busy;
     return {
         id: SERIES_MENU_ACTION.DownloadSeason,
-        labelKey: busy ? 'DOWNLOADS.ADDING_TO_QUEUE' : labelKey,
+        labelKey: input.downloadBusy ? 'DOWNLOADS.ADDING_TO_QUEUE' : labelKey,
         labelParams: { count: input.downloadCount },
         icon: 'download',
-        hint: (!busy && input.downloadSize) || undefined,
         disabled: input.downloadDisabled,
         testId: 'download-season',
     };
@@ -366,12 +356,7 @@ export function buildSeriesDownloadSections(
         return [];
     }
     const sections: VodMoreMenuSection[] = [
-        {
-            items: [
-                seasonDownloadItem(input, 'DOWNLOADS.WHOLE_SEASON'),
-                ...(input.series ? [seriesDownloadItem(input.series)] : []),
-            ],
-        },
+        { items: [seasonDownloadItem(input, 'DOWNLOADS.WHOLE_SEASON')] },
     ];
     const diskCount = input.diskCount ?? 0;
     if (diskCount > 0) {

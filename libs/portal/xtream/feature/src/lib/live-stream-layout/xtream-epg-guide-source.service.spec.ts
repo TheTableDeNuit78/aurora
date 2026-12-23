@@ -22,6 +22,7 @@ import {
     SettingsStore,
 } from '@iptvnator/services';
 import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
+import { eachRowItsLine } from './live-lines.test-fixture';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 import {
     XtreamLiveChannelItem,
@@ -109,6 +110,7 @@ describe('XtreamEpgGuideSourceService', () => {
     const showLiveSectionTitles = signal(false);
     const epgOffsetMinutes = signal(0);
     const liveStreams = signal<XtreamLiveChannelItem[]>([]);
+    const liveLines = signal(eachRowItsLine());
     const runtime = {
         supportsXtreamSqliteDataSource: true,
         supportsProviderCatchUp: true,
@@ -133,6 +135,13 @@ describe('XtreamEpgGuideSourceService', () => {
     );
     let service: XtreamEpgGuideSourceService;
 
+    /** Every channel the guide shows, over the span of `program(…)`. */
+    const everyRow = () => ({
+        channels: service.channels(),
+        fromMs: 100000,
+        toMs: 200000,
+    });
+
     async function settleFavorites(): Promise<void> {
         TestBed.flushEffects();
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -149,6 +158,7 @@ describe('XtreamEpgGuideSourceService', () => {
         showLiveSectionTitles.set(false);
         runtime.supportsXtreamSqliteDataSource = true;
         liveStreams.set([one, two, hidden]);
+        liveLines.set(eachRowItsLine());
         favorites = [
             {
                 content_id: one.id,
@@ -173,6 +183,7 @@ describe('XtreamEpgGuideSourceService', () => {
                         selectedCategoryId: signal<number | null>(null),
                         getCategoriesBySelectedType: visibleCategories,
                         liveStreams,
+                        liveLines,
                     },
                 },
                 {
@@ -529,11 +540,7 @@ describe('XtreamEpgGuideSourceService', () => {
         load.mockImplementationOnce(
             () => new Promise((resolve) => (finish = resolve))
         );
-        const rows = service.loadPrograms({
-            channels: service.channels(),
-            fromMs: 100000,
-            toMs: 200000,
-        });
+        const rows = service.loadPrograms(everyRow());
         const playing = service.playbackSchedule(one);
         const raw = [program(101)];
         expect(load).toHaveBeenCalledTimes(1);
@@ -621,11 +628,7 @@ describe('XtreamEpgGuideSourceService', () => {
         TestBed.flushEffects();
         for (const scope of ['8', '7']) {
             service.setScope(scope);
-            const rows = await service.loadPrograms({
-                channels: service.channels(),
-                fromMs: 100000,
-                toMs: 200000,
-            });
+            const rows = await service.loadPrograms(everyRow());
             if (scope === '7')
                 expect(rows.get('101')?.[0].title).toBe(
                     'Synthetic Original Programme'
@@ -896,11 +899,7 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(service.channels()).toEqual([
             expect.objectContaining({ name: favorite.title }),
         ]);
-        await service.loadPrograms({
-            channels: service.channels(),
-            fromMs: 100000,
-            toMs: 200000,
-        });
+        await service.loadPrograms(everyRow());
         expect(load).toHaveBeenCalledWith(
             playlist,
             one.xtream_id,
@@ -1055,11 +1054,7 @@ describe('XtreamEpgGuideSourceService', () => {
             program(101, 100, 200),
             program(101, 200, 300),
         ]);
-        const result = await service.loadPrograms({
-            channels: service.channels(),
-            fromMs: 100000,
-            toMs: 200000,
-        });
+        const result = await service.loadPrograms(everyRow());
         expect(result.get('101')).toHaveLength(1);
         expect(load).toHaveBeenCalledWith(
             playlist,
@@ -1068,10 +1063,7 @@ describe('XtreamEpgGuideSourceService', () => {
             expect.objectContaining({ signal: expect.any(AbortSignal) })
         );
         const report = jest.fn();
-        const coverage = await service.loadCoverage(
-            { channels: service.channels(), fromMs: 100000, toMs: 200000 },
-            report
-        );
+        const coverage = await service.loadCoverage(everyRow(), report);
         expect([...coverage]).toEqual(['101']);
         expect(report).toHaveBeenCalledWith('101', result.get('101'));
         expect(load).toHaveBeenCalledTimes(1);
@@ -1085,6 +1077,25 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(nextDay.get('101')).toHaveLength(1);
         expect(nextDay.get('101')).not.toEqual(result.get('101'));
         expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the guide of its sister for a row without one, under its own number', async () => {
+        liveStreams.set([two, hidden]);
+        liveLines.set(
+            eachRowItsLine({
+                guideLenderOf: (row) =>
+                    row.xtream_id === two.xtream_id ? one : null,
+            })
+        );
+        await service.loadCoverage(everyRow());
+        expect(answeredHere).toHaveBeenCalledWith(['sample.a']);
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(load).toHaveBeenCalledWith(
+            playlist,
+            102,
+            'sample.a',
+            expect.objectContaining({ guideStreamId: 101 })
+        );
     });
 
     it('searches eligible channels outside the current scope and never queries hidden channels', async () => {
@@ -1119,11 +1130,7 @@ describe('XtreamEpgGuideSourceService', () => {
 
         sourceRevision.update((value) => value + 1);
         load.mockClear();
-        const coverage = await service.loadCoverage({
-            channels: service.channels(),
-            fromMs: 100000,
-            toMs: 200000,
-        });
+        const coverage = await service.loadCoverage(everyRow());
         expect(load.mock.calls.map(([, id]) => id)).toEqual([102, 101]);
         expect([...coverage]).toEqual(['102']);
 
@@ -1223,10 +1230,7 @@ describe('XtreamEpgGuideSourceService', () => {
             return id === 104 ? [program(104)] : [];
         });
         const report = jest.fn();
-        const coverage = await service.loadCoverage(
-            { channels: service.channels(), fromMs: 100000, toMs: 200000 },
-            report
-        );
+        const coverage = await service.loadCoverage(everyRow(), report);
         expect([...coverage]).toEqual(['101', '104']);
         expect(report).toHaveBeenCalledWith('101', null);
         expect(report).toHaveBeenCalledWith('102', []);
@@ -1250,17 +1254,9 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(load).toHaveBeenCalledTimes(1);
         load.mockResolvedValue([program(101)]);
         service.open();
-        await service.loadPrograms({
-            channels: service.channels(),
-            fromMs: 100000,
-            toMs: 200000,
-        });
+        await service.loadPrograms(everyRow());
         sourceRevision.update((value) => value + 1);
-        const next = service.loadPrograms({
-            channels: service.channels(),
-            fromMs: 100000,
-            toMs: 200000,
-        });
+        const next = service.loadPrograms(everyRow());
         await next;
         expect(load).toHaveBeenCalledTimes(3);
     });

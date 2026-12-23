@@ -6,7 +6,6 @@ import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { inlineEpisodeOwnName } from './inline-player-heading';
 import {
     formatSeriesEpisodeLabel,
-    seasonsInPlaybackOrder,
     type SeriesPlaybackEpisodeLike,
 } from './series-playback-navigation';
 
@@ -185,15 +184,46 @@ interface FlattenedEpisode<TEpisode> {
     episodeNumber: number;
 }
 
-/** Flattens the season map into playback order. */
+/**
+ * Flattens the season map into playback order. Season keys are sorted
+ * numerically when possible (object key order is not reliable for numeric
+ * strings mixed with names); non-numeric keys keep their insertion order
+ * after the numeric ones.
+ */
 function flattenSeasons<TEpisode extends UpNextEpisodeLike>(
     episodesBySeason: Record<string, readonly TEpisode[]>
 ): FlattenedEpisode<TEpisode>[] {
+    interface SeasonEntry {
+        seasonKey: string;
+        episodes: readonly TEpisode[];
+        entryIndex: number;
+    }
+
+    const entries: SeasonEntry[] = Object.entries(episodesBySeason).map(
+        ([seasonKey, episodes], entryIndex) => ({
+            seasonKey,
+            episodes,
+            entryIndex,
+        })
+    );
+
+    entries.sort((a, b) => {
+        const aNumber = Number(a.seasonKey);
+        const bNumber = Number(b.seasonKey);
+        const aNumeric = Number.isFinite(aNumber);
+        const bNumeric = Number.isFinite(bNumber);
+        if (aNumeric && bNumeric) {
+            return aNumber - bNumber;
+        }
+        if (aNumeric !== bNumeric) {
+            return aNumeric ? -1 : 1;
+        }
+        return a.entryIndex - b.entryIndex;
+    });
+
     // No Array.flatMap: the e2e build config targets a lib without it.
     const flattened: FlattenedEpisode<TEpisode>[] = [];
-    for (const [seasonKey, episodes] of seasonsInPlaybackOrder(
-        episodesBySeason
-    )) {
+    for (const { seasonKey, episodes } of entries) {
         episodes.forEach((episode: TEpisode, episodeIndex: number) => {
             flattened.push({
                 episode,

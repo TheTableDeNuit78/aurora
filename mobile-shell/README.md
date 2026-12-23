@@ -129,9 +129,7 @@ la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si 
 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
-« Lecture ». Dans les deux cas, le compte est demandé avant : quelqu'un a pu prendre la place, et une 2e lecture couperait
-la sienne. Nos propres arrêts des 6 dernières minutes, que le fournisseur compte encore, sont ôtés du compte. Un film garde
-sa source et sa place.
+« Lecture ». Un film garde sa source et sa place.
 
 **Le mode calme** (`CalmMode`) : 10 % de batterie ou moins sans chargeur, « Économie d'énergie », ou le téléphone chaud. Une page
 n'en sait rien : l'app le lui dit (« calm ») quand ça change, et à chaque page neuve. La page le lit dans `PHONE_CALM`, ses
@@ -177,13 +175,6 @@ seule puce (`arm64-v8a`).
   que l'app coûte cachée, une minute ; `ASLEEP_SECONDS=660` attend aussi que les boutons d'un film en pause s'en aillent.
 - `node mobile-shell/tools/measure-page-copy.mjs emulator-5554` : l'ouverture avec et sans la copie que la page d'Android
   garde de nos fichiers ; une mesure, elle ne refuse rien.
-- `node mobile-shell/tests/android-counts.mjs emulator-5554` : le relevé de chaque version, avec son propre faux
-  fournisseur : ce que l'app demande, les images qu'elle dessine, les cartes qu'elle garde. Un compte qui bouge refuse la
-  version.
-- `node mobile-shell/tools/judge-memory.mjs <nuits.json> <relevé>...` : la mémoire, la nuit. Douze passages de
-  `android-counts.mjs` (trois téléphones neufs, quatre fois chacun) contre les dix nuits d'avant : 8 Mo de plus, il
-  prévient ; 12, deux nuits de suite, il refuse. L'histoire est dans `<nuits.json>` ; une hausse voulue s'y écrit
-  (`"wanted": "<pourquoi>"`, sur sa nuit) et devient la mesure.
 
 ## Publier une version plus neuve
 

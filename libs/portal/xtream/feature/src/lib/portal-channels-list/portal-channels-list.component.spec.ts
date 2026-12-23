@@ -21,6 +21,7 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { ChannelListItemComponent } from '@iptvnator/ui/components';
+import { eachRowItsLine } from '../live-stream-layout/live-lines.test-fixture';
 import { PortalChannelsListComponent } from './portal-channels-list.component';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import { EpgRefreshCoordinator } from './epg-refresh-coordinator.service';
@@ -72,6 +73,8 @@ describe('PortalChannelsListComponent', () => {
     const liveCategories = signal<unknown[]>([]);
     const storeSignals = {
         selectItemsFromSelectedCategory: selectedChannels,
+        liveVersionRows: selectedChannels,
+        liveLines: () => eachRowItsLine(),
         getCategoriesBySelectedType: liveCategories,
         selectedItem,
         epgItems,

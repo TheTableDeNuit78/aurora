@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-version-menu.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-version-menu.component.ts
+index 631760a..20283dc 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-version-menu.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-version-menu.component.ts
+@@ -123,7 +123,7 @@ export class LiveVersionMenuComponent {
+     protected choose(row: LiveLineRow): void {
+         const line = this.line();
+         if (line) {
+-            this.chosen.emit({ line, row: this.isShown(row) ? line : row });
++            this.chosen.emit({ line, row: this.isShown(row) ? row : line });
+         }
+     }
+ 

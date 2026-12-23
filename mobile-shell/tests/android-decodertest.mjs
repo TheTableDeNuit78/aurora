@@ -1,5 +1,5 @@
 /** The player's trial on a simulated phone: each sound the phone lacks, the 3-byte lengths, a live channel,
- * a picture it lacks, a film with a hole in its file, the phone turned, a channel cut, a decoder slow to close, the shortcut of the icon, a link
+ * a picture it lacks, the phone turned, a channel cut, a decoder slow to close, the shortcut of the icon, a link
  * copied from the page, and that page still there afterwards.
  * Requires the installed app, a phone that gives root (a google_apis image: the screen is not exported) and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-decodertest.mjs emulator-5554
@@ -50,8 +50,8 @@ const FPS = 25;
 const SIZE = { width: 320, height: 180 };
 /** As a film of the cinema: lying, its picture is wider than the phone held upright. */
 const WIDE = { width: 480, height: 200 };
-/** Longer than all that is done to it once the phone lies, a jump of 30 s with it. */
-const LONG = 90;
+/** Longer than all that is done to it once the phone lies. */
+const LONG = 60;
 const drawn = ({ width, height }) => [
     ...['-f', 'lavfi', '-i', `testsrc2=s=${width}x${height}:r=${FPS}`],
 ];
@@ -75,10 +75,6 @@ const CASES = [
     { name: 'dts.mkv', codec: ['dca', '-strict', '-2'], by: ['OURS'] },
     { name: 'truehd.mkv', codec: ['truehd', '-strict', '-2'], by: ['OURS'] },
     { name: 'tenbits.mkv', codec: ['ac3'], unread: 'video/avc' },
-    {
-        ...{ name: 'hole.mkv', codec: ['ac3'], by: ['PHONE', 'OURS'] },
-        ...{ seconds: 30, hole: { from: 0.2, to: 0.5 } },
-    },
     { name: 'nal3.mkv', silent: true },
     { name: 'live.ts', live: true, by: ['PHONE'] },
     { name: 'live-unmarked.ts', live: true, unmarked: true, by: ['PHONE'] },
@@ -95,15 +91,13 @@ let screen;
 async function makeFilms() {
     const length = ['-t', `${SECONDS}`];
     for (const one of CASES.filter(({ codec }) => codec)) {
-        const { name, codec, size, seconds = SECONDS, unread, hole } = one;
+        const { name, codec, size, seconds = SECONDS, unread } = one;
         await run(ffmpeg, [
             ...[...quiet, ...drawn(size ?? SIZE), ...sound, ...h264],
             ...(unread ? tenBits : []),
             ...['-c:a', ...codec, '-ac', '2', '-ar', '48000'],
-            ...(hole ? ['-cluster_time_limit', '1000'] : []),
             ...['-t', `${seconds}`, join(folder, name)],
         ]);
-        if (hole) dig(join(folder, name), hole);
     }
     const raw = join(folder, 'nal3.h264');
     await run(ffmpeg, [
@@ -126,15 +120,6 @@ async function makeFilms() {
         `ffmpeg reads nal3.mkv badly:\n${stderr}`
     );
     assert.doesNotMatch(stderr, /error|invalid|corrupt/i);
-}
-
-/** Some of the provider's films miss a piece of their file, zeros in its place (974216.mkv, from 8 MiB on). */
-function dig(file, { from, to }) {
-    const film = readFileSync(file);
-    const [start, end] = [from, to].map((part) =>
-        Math.round(part * film.length)
-    );
-    writeFileSync(file, film.fill(0, start, end));
 }
 
 /** ffmpeg marks each picture; some channels do not: each mark becomes a unit that nobody reads. */
@@ -242,26 +227,6 @@ async function played(one) {
     return seen;
 }
 
-/** The film goes on after the hole, its picture too. */
-async function checkHole({ seconds, hole }) {
-    const reached = async (position) => {
-        let seen;
-        for (let tries = 0; tries < 25; tries++) {
-            await wait(1000);
-            seen = await said();
-            assert.ok(!seen.error, JSON.stringify(seen));
-            if (seen.position >= position) return seen;
-        }
-        assert.fail(`never past the hole: ${JSON.stringify(seen)}`);
-    };
-    const end = 1000 * hole.to * seconds;
-    const before = await reached(end + 1000);
-    const after = await reached(end + 5000);
-    const drawn = after.shown - before.shown;
-    assert.ok(drawn >= FPS, `${drawn} pictures after the hole`);
-    return after;
-}
-
 /** Back closes the channel at once: the account may allow one stream at a time. */
 async function checkBack() {
     assert.equal(open.size, 1, `${open.size} connections to one channel`);
@@ -359,19 +324,13 @@ const checkTurned = ({ size }) =>
         assert.deepEqual(touched.picture, large.picture);
         await shoot('94 essai du lecteur, couché, touché.png');
         // « Pause », the first of the three: the button, not the picture under it.
-        const row = screen.short - 0.4 * touched.buttons.height;
-        await touch(screen.long / 6, row);
+        await touch(
+            screen.long / 6,
+            screen.short - 0.4 * touched.buttons.height
+        );
         const paused = async ({ buttons }) =>
             buttons.shown && (await said())?.playing === false;
         await until(paused, '« Pause », lying');
-        // « + 30 s », the last: the pictures lost after a jump are told apart (3.55).
-        const { position } = await said();
-        await touch((5 * screen.long) / 6, row);
-        const jumped = async () => {
-            const now = await said();
-            return now?.jumps === 1 && now.position >= position + 30_000;
-        };
-        await until(jumped, '« + 30 s », lying');
         await touch(...middle);
         await until(lying, 'touched again');
 
@@ -600,7 +559,6 @@ try {
             if (one.name === 'dts.mkv') await shoot('90 essai du lecteur.png');
             if (one.size) await checkTurned(one);
             if (one.live) await checkBack();
-            if (one.hole) return checkHole(one);
             return seen;
         },
     ]);

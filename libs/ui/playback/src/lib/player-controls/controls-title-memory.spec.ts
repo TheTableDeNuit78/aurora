@@ -13,7 +13,7 @@ import {
     titleMemoryKeys,
     type TitleMemoryStore,
 } from './controls-title-memory';
-import { trackByLabel } from './track-by-label';
+import { keptLabel, trackByLabel } from './track-by-label';
 import type {
     PlayerController,
     PlayerControlsCapabilities,
@@ -654,6 +654,18 @@ describe('trackByLabel — a remembered line (3R-NOMS-PISTES-REDITE-F5)', () => 
                 'Français · SDH'
             )?.id
         ).toBe(0);
+    });
+
+    it('tells the same subtitles as text from those as pictures (idea 17), either one found when alone', () => {
+        const text = tracks[1];
+        const picture = { ...text, id: 8, picture: true };
+        const both = [text, picture];
+        for (const track of both) {
+            expect(trackByLabel(both, keptLabel(track))).toBe(track);
+            expect(trackByLabel([text], keptLabel(track))).toBe(text);
+            expect(trackByLabel([picture], keptLabel(track))).toBe(picture);
+        }
+        expect(keptLabel(text)).toBe('Français');
     });
 
     it('finds a line kept under the name its track had before', () => {

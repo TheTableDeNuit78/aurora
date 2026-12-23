@@ -21,11 +21,6 @@ import {
     type ControlsTimelineLabel,
     clampTimelineLabelLeft,
 } from './controls-timeline-label';
-import {
-    segmentFillPercent,
-    type TimelineSegmentView,
-} from './controls-timeline-segments';
-import { PLAYER_COMING_FILM } from './player-coming-film.component';
 import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
 
 /**
@@ -90,16 +85,6 @@ export class PlayerTimelineComponent {
             ? liveBarOf(this.programme.view(), this.held())
             : null
     );
-
-    private readonly film = inject(PLAYER_COMING_FILM, { optional: true });
-    /** Idea 131: how much of one segment is on the disk; 0 for any other film. */
-    arrivedPercent(segment: TimelineSegmentView): number {
-        const arrived = this.film?.rest()?.arrived ?? 0;
-        return segmentFillPercent(
-            segment,
-            arrived * this.timeline().duration()
-        );
-    }
 
     private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
     private readonly labelElement =

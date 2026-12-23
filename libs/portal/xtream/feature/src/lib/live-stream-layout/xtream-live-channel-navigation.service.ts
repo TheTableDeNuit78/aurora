@@ -136,23 +136,25 @@ export class XtreamLiveChannelNavigationService {
     // search, so that the search folds the list once, not at each letter
     // (3R-FILTRES-PLI-LENTEUR-F5).
     private readonly orderedChannels = computed(() =>
-        sinkStreamingPlatformChannels(
-            sortPortalChannelItems(
-                this.store.selectItemsFromSelectedCategory() as XtreamLiveChannelItem[],
-                this.sortMode(),
-                liveChannelShownName
-            ),
-            this.store.getCategoriesBySelectedType()
+        this.inOrder(
+            this.store.selectItemsFromSelectedCategory() as XtreamLiveChannelItem[]
         )
+    );
+    /** Every version of them: « canal 4k » finds the 4K under its line (idea 44). */
+    private readonly orderedVersions = computed(() =>
+        this.inOrder(this.store.liveVersionRows() as XtreamLiveChannelItem[])
     );
     readonly displayedChannels = computed(() => {
         const term = this.query();
-        const channels = this.orderedChannels();
         if (!term.trim()) {
-            prepareLiveChannelSearch(channels);
-            return channels;
+            prepareLiveChannelSearch(this.orderedVersions);
+            return this.orderedChannels();
         }
-        return searchLiveChannels(channels, term) as typeof channels;
+        return this.store
+            .liveLines()
+            .linesOf(searchLiveChannels(this.orderedVersions(), term), {
+                searched: true,
+            });
     });
     private readonly accessibleChannels = computed(() => {
         const categories = new Set(
@@ -242,7 +244,7 @@ export class XtreamLiveChannelNavigationService {
     channelsForAutoOpen(
         item: XtreamLiveChannelItem
     ): readonly XtreamLiveChannelItem[] {
-        return sortPortalChannelItems(
+        const channels = sortPortalChannelItems(
             withoutLiveSectionTitles(
                 this.accessibleChannels().filter(
                     (channel) =>
@@ -253,6 +255,18 @@ export class XtreamLiveChannelNavigationService {
             this.sortMode(),
             liveChannelShownName
         );
+        // One line per channel here too, this one's being `item` (idea 44).
+        const { oneLine, linesOf } = this.store.liveLines();
+        return oneLine()
+            ? linesOf(channels, { open: item.xtream_id })
+            : channels;
+    }
+
+    private inOrder(rows: XtreamLiveChannelItem[]): XtreamLiveChannelItem[] {
+        return sinkStreamingPlatformChannels(
+            sortPortalChannelItems(rows, this.sortMode(), liveChannelShownName),
+            this.store.getCategoriesBySelectedType()
+        ) as XtreamLiveChannelItem[];
     }
 
     capture(
