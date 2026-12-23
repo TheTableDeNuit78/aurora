@@ -908,8 +908,11 @@ describe('UnifiedFavoritesDataService', () => {
         const click = collection.toggleFavorite(item);
         answer([{ ...item, favoriteId: 5 }]);
         await click;
-        expect(electronApi.dbAddFavorite).not.toHaveBeenCalled();
+        // Written at the click, the hearts still unread: a favorite saved
+        // already keeps its row (favorites-durable, « identity »).
+        expect(electronApi.dbAddFavorite).toHaveBeenCalledTimes(1);
         expect(electronApi.dbRemoveFavorite).not.toHaveBeenCalled();
+        await collection.heartsRead();
         expect(collection.shownHearts()?.has(item.uid)).toBe(true);
 
         // The same list again: its hearts stay on screen while they are read.

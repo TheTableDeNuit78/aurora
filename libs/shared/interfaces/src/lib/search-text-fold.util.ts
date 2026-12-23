@@ -47,7 +47,7 @@ export function foldSearchCase(value: string): string {
  */
 const SEARCH_JOINERS_REGEXP = /['’‘ʼ`´\-‐‑]/g;
 /** A title that needs more than `toLowerCase()`: marks, joiners, spaces. */
-const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`-]| {2}/;
+export const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`-]| {2}/;
 /**
  * « œ » and « æ », letters of their own to Unicode, two to whoever types
  * them; the Greek final « ς », which `toLowerCase()` writes for a « Σ » that

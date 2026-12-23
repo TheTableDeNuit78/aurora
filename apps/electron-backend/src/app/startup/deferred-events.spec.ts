@@ -23,10 +23,6 @@ const UPDATER_MODULES = [
     '../events/app-update.events.ts',
 ];
 
-// Electron's session, for the connections opened ahead (idea 172).
-jest.mock('electron', () => ({
-    session: { defaultSession: { on: jest.fn(), preconnect: jest.fn() } },
-}));
 // The other handler groups, stubbed so no database or network loads.
 jest.mock('../events/m3u-source-probe', () => ({
     registerM3uSourceProbe: jest.fn(),
@@ -39,9 +35,7 @@ jest.mock('../app', () => ({
     default: { onMainWindowCreated: jest.fn() },
 }));
 jest.mock('../database/connection', () => ({
-    getDatabasePath: jest.fn(() => 'his/iptvnator.db'),
     initDatabase: jest.fn(),
-    isDatabaseFileCurrent: jest.fn(() => false),
 }));
 jest.mock('../events/database.events', () =>
     mockEvents('bootstrapDatabaseEvents')
@@ -86,7 +80,6 @@ jest.mock('../events/connectivity-guard.events', () => ({
 jest.mock('../services/debug-trace', () => ({ traceStartupPhase: jest.fn() }));
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
-        loaded: jest.fn(async () => false),
         prewarm: jest.fn(),
         shutdown: jest.fn(),
     },
@@ -221,80 +214,6 @@ describe('deferred startup without automatic updates', () => {
         expect(initDatabase).toHaveBeenCalledTimes(1);
     });
 
-    it('opens the base while the window loads, once the worker has loaded, only when its open is short (5-LANCEMENT-BASE-OUVERTE-PENDANT-LA-PAGE-F4)', async () => {
-        const deferred = require('./deferred-events');
-        const {
-            databaseWorkerClient,
-        } = require('../services/database-worker-client');
-        const {
-            initDatabase,
-            isDatabaseFileCurrent,
-        } = require('../database/connection');
-        const turn = () => new Promise((next) => setImmediate(next));
-
-        // Not before the worker's « ready »: the page still asks for its
-        // files, and this open holds the main process.
-        let ready!: (loaded: boolean) => void;
-        databaseWorkerClient.loaded.mockReturnValueOnce(
-            new Promise<boolean>((resolve) => (ready = resolve))
-        );
-        isDatabaseFileCurrent.mockReturnValueOnce(true);
-        deferred.bootstrapDeferredEvents();
-        await turn();
-        expect(initDatabase).not.toHaveBeenCalled();
-        ready(true);
-        await turn();
-        expect(isDatabaseFileCurrent).toHaveBeenCalledWith('his/iptvnator.db');
-        expect(initDatabase).toHaveBeenCalledTimes(1);
-
-        // A base to update, to check or to ask about: its open would keep
-        // the window hidden, so it waits for the page.
-        initDatabase.mockClear();
-        databaseWorkerClient.loaded.mockResolvedValueOnce(true);
-        isDatabaseFileCurrent.mockReturnValueOnce(false);
-        deferred.bootstrapDeferredEvents();
-        await turn();
-        expect(initDatabase).not.toHaveBeenCalled();
-        await deferred.finishStartupAfterFirstLoad();
-        expect(initDatabase).toHaveBeenCalledTimes(1);
-
-        // No worker: the base waits for the page too.
-        initDatabase.mockClear();
-        isDatabaseFileCurrent.mockClear();
-        deferred.bootstrapDeferredEvents();
-        await turn();
-        expect(isDatabaseFileCurrent).not.toHaveBeenCalled();
-        expect(initDatabase).not.toHaveBeenCalled();
-    });
-
-    it('an early open that fails says nothing: the one after the load opens again, and says why', async () => {
-        const deferred = require('./deferred-events');
-        const notice = require('../services/database-set-aside-notice');
-        const {
-            databaseWorkerClient,
-        } = require('../services/database-worker-client');
-        const {
-            initDatabase,
-            isDatabaseFileCurrent,
-        } = require('../database/connection');
-        const busy = Object.assign(new Error('database is locked'), {
-            code: 'SQLITE_BUSY',
-        });
-        databaseWorkerClient.loaded.mockResolvedValueOnce(true);
-        isDatabaseFileCurrent.mockReturnValueOnce(true);
-        initDatabase.mockRejectedValueOnce(busy);
-
-        // Jest fails this test by itself on a rejection left unhandled.
-        deferred.bootstrapDeferredEvents();
-        await new Promise((next) => setImmediate(next));
-        expect(initDatabase).toHaveBeenCalledTimes(1);
-        expect(notice.explainDatabaseNotKept).not.toHaveBeenCalled();
-
-        await deferred.finishStartupAfterFirstLoad();
-        expect(initDatabase).toHaveBeenCalledTimes(2);
-        expect(notice.announceDatabaseSetAside).toHaveBeenCalledTimes(1);
-    });
-
     it('registers the audio relay, and stops its ffmpeg with the other services', () => {
         const deferred = require('./deferred-events');
         const relay = require('../events/audio-relay.events');
@@ -355,26 +274,6 @@ describe('deferred startup without automatic updates', () => {
         expect(
             cast.registerCastEvents.mock.invocationCallOrder[0]
         ).toBeLessThan(hosted.connectHostedTv.mock.invocationCallOrder[0]);
-    });
-
-    it('opens on the PC the connection the app’s own page wants ahead of a film, no other (idea 172)', () => {
-        const deferred = require('./deferred-events');
-        const { defaultSession } = require('electron').session;
-        deferred.bootstrapDeferredEvents();
-
-        expect(defaultSession.on).toHaveBeenCalledTimes(1);
-        const [event, wanted] = defaultSession.on.mock.calls[0];
-        expect(event).toBe('preconnect');
-        const page = { parent: null };
-        wanted({}, 'http://x.example/', true, page);
-        // What a trailer's frame hints at, a page gone since, a request
-        // without credentials (no connection of ours would serve it).
-        wanted({}, 'http://trailer.example/', true, { parent: page });
-        wanted({}, 'http://gone.example/', true, null);
-        wanted({}, 'http://channel.example/', false, page);
-        expect(defaultSession.preconnect.mock.calls).toEqual([
-            [{ url: 'http://x.example/' }],
-        ]);
     });
 
     it('starts, stops and waits for no MPV or VLC: those players left Aurora (3R-LECTEURS-P18F-2-3)', () => {

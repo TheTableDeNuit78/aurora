@@ -83,6 +83,7 @@ export * from './lib/vod-source-language.util';
 export * from './lib/vod-source-match-key.util';
 export * from './lib/xtream-category.interface';
 export * from './lib/xtream-code-actions';
+export * from './lib/xtream-content-columns.util';
 export * from './lib/xtream-detail-answers.interface';
 export * from './lib/xtream-item.interface';
 export * from './lib/xtream-live-stream.interface';
@@ -139,8 +140,12 @@ export * from './lib/aurora-catalog';
 export * from './lib/aurora-recent';
 export * from './lib/shared-app-settings';
 export * from './lib/aurora-tv';
+export * from './lib/phone-app';
+export * from './lib/phone-app-back';
+export * from './lib/phone-app-film';
+export * from './lib/phone-app-place';
 
-export { sourceIdentity } from './lib/playlist-source-identity.util';
+export * from './lib/playlist-source-identity.util';
 
 export type { ContentCertification } from './lib/content-certification';
-export { categoryLabel, stripCategoryLabel } from './lib/category-label.util';
+export * from './lib/category-label.util';
