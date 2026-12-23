@@ -102,8 +102,6 @@ export interface XtreamContentItem {
     added_at?: string;
     viewed_at?: string;
     position?: number | null;
-    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
-    nearMatch?: boolean;
     /** Last confirmed availability of a persisted collection snapshot. */
     catalog_status?: XtreamFavoriteCatalogStatus;
     /** PWA evidence: absence may recover sparsely; a known conflict needs confirmation. */
@@ -372,17 +370,13 @@ export interface IXtreamDataSource {
     // =========================================================================
 
     /**
-     * Search content within a playlist. `nearly`: when nothing holds the
-     * term as typed, the titles nearest to it, each marked `nearMatch` (idea
-     * 115). Only the search page asks for it: a title « Me prévenir » waits
-     * for has not arrived because another one looks like it.
+     * Search content within a playlist
      */
     searchContent(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean,
-        nearly?: boolean
+        excludeHidden?: boolean
     ): Promise<XtreamContentItem[]>;
 
     /**

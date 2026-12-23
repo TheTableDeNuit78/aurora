@@ -32,21 +32,6 @@ describe('ControlsMenuState', () => {
         expect(menus.anyOpen()).toBe(false);
     });
 
-    // Idea 34: a press on one of its rows is a press out of the player,
-    // which closes the others.
-    it('opens the right-click menu alone, and leaves it to close itself', () => {
-        const menus = new ControlsMenuState();
-        menus.open('settings');
-
-        menus.openContext();
-        expect(menus.settingsOpen()).toBe(false);
-        menus.closeAll();
-        expect(menus.anyOpen()).toBe(true);
-
-        menus.contextOpen.set(false);
-        expect(menus.anyOpen()).toBe(false);
-    });
-
     it('remembers the group the settings panel was opened for', () => {
         const menus = new ControlsMenuState();
 

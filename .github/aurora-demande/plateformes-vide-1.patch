@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+index d435b280..626ba32f 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -769,7 +769,7 @@
+                     [categoryNames]="catalog.categoryNames?.() ?? null"
+                     [openedIds]="catalog.openedIds?.() ?? null"
+                     [emptyTemplate]="
+-                        headerInGrid || catalog.platforms?.chosen()
++                        headerInGrid
+                             ? emptyList
+                             : null
+                     "

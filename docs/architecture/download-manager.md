@@ -617,6 +617,17 @@ available after restart and after the source archive expires.
   reason and the time, a reason it does not know as a plain failure with the
   engine's own words in the tooltip, and « Tout réessayer » (from two failed
   rows) goes through each row's own retry.
+- When Aurora is not in front of him, Windows says the end of the queue (idea
+  150, `apps/web/src/app/download-notices.ts`, loaded after the launch): one
+  notification two seconds after nothing runs any more, or once the account's
+  place holds the rest back. It names what is done (« Regarder », « Voir »,
+  « Ouvrir le dossier ») and what failed (« Réessayer »). Not said: what was
+  over before this launch, a row of a restored list, a failure that still has a
+  try coming (idea 136). What ends before he comes back joins the next one,
+  which replaces it. The page decides, as it knows the retries and how a file
+  is played; the main process (`waited-arrival-notices.ts`) shows it, never in
+  front of him nor under the E2E, and brings the window back only for a button
+  that needs it. No setting of its own: Windows has one for each app.
 - The OS downloads path is always authorized. A custom folder becomes
   authorized only after native folder selection, and the main process persists
   that selection under Electron `userData`. Renderer settings may display the

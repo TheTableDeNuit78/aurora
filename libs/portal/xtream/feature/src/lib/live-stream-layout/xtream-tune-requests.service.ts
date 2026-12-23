@@ -90,8 +90,7 @@ export class XtreamTuneRequests {
         callback?.();
     }
 
-    /** The last one made: `isCurrent` until another, Stop or the playlist. */
-    current(): TuneRequest {
+    private current(): TuneRequest {
         return { generation: this.generation, owner: this.owner() };
     }
 }

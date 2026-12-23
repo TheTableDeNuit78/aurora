@@ -454,8 +454,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean,
-        nearly?: boolean
+        excludeHidden?: boolean
     ): Promise<XtreamContentItem[]> {
         const enabled = await this.getEnabledContentTypes(playlistId);
         const selected = types.filter((type) =>
@@ -466,8 +465,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             playlistId,
             searchTerm,
             selected,
-            excludeHidden,
-            nearly
+            excludeHidden
         );
     }
 

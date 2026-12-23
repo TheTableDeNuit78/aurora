@@ -1,670 +1,105 @@
 {
- "source": "f7c6b31f86b337128b4309570e6678b85032adac",
+ "source": "380db68e7e7245dd000b3075e6a44879dd3e6c12",
  "lots": [
-  "f3",
-  "lot-corrige.json",
-  "lot-fautes.json",
-  "e2e.json"
+  "commit",
+  "plateformes-vide.cjs",
+  "longue-pause-electron-2.json",
+  "plateformes-ecran.json"
  ],
- "base": "37b147a5105dc2dd21cb452e713013deeed8482e",
- "copie": "f3",
+ "base": "02cb9f7ec0c50f68cad65cea522ee5528750c33a",
+ "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-recherche.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "longue-pause-avant.png",
+    "longue-pause-endormi.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "images": [
-    "recherche-faute-telephone.png",
-    "recherche-faute-pc.png"
-   ],
-   "captures": "apres"
+    "plateformes-tel-toutes.png",
+    "plateformes-tel-feuille.png",
+    "plateformes-tel-netflix.png",
+    "plateformes-pc-toutes.png",
+    "plateformes-pc-netflix.png",
+    "plateformes-pc-rien.png"
+   ]
   }
  ],
  "fausses": [
   {
-   "id": "fautes-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-recherche.e2e.ts",
-   "sorte": "web",
+   "id": "longue-pause-endort",
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "nom": "l'écran d'avant : une faute de frappe cache le film",
+   "nom": "le film n'est pas rendu petit : Chromium garde sa connexion",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-recherche.e2e.ts",
-    "de": 240,
-    "a": 258
-   },
-   "images": [
-    "recherche-avant-telephone.png",
-    "recherche-avant-pc.png"
-   ],
-   "captures": "avant"
+    "fichier": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+    "de": 409,
+    "a": 412
+   }
   }
  ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/api/main.preload.xtream-performance.contract.spec.ts",
-   "apps/electron-backend/src/app/database/also-in-french.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/same-gesture-words.spec.ts",
-   "apps/web/src/app/template-translation-keys.spec.ts",
-   "apps/web/src/app/translate-fakes-stay-silent.spec.ts",
-   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
-   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-content-selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-extra-groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts",
-   "libs/shared/interfaces/src/lib/near-title.util.spec.ts",
-   "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/pages-scrollbar.spec.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "vu-images-perdues",
+    "id": "plateformes-vide-1",
     "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
     ],
-    "tombe": "says the size alone when frames are lost",
-    "dit": ""
-   },
-   {
-    "id": "vu-images-comptees-au-passage",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "counts the frames the page was too slow to hear of",
-    "dit": ""
-   },
-   {
-    "id": "vu-saut-dans-le-compte",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "starts again after a jump of the stream",
-    "dit": ""
-   },
-   {
-    "id": "vu-24-pour-25",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "25 images",
-    "dit": ""
-   },
-   {
-    "id": "vu-sans-images-dites",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "says the size alone where the frames cannot be heard",
-    "dit": ""
-   },
-   {
-    "id": "vu-radio",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "waits for the picture, and says nothing of a radio",
-    "dit": ""
-   },
-   {
-    "id": "vu-image-en-pause",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "waits for the picture, and says nothing of a radio",
-    "dit": ""
-   },
-   {
-    "id": "vu-image-plus-petite",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "says it again for a larger picture only",
-    "dit": ""
-   },
-   {
-    "id": "vu-relais",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "reads the element that takes over",
-    "dit": ""
-   },
-   {
-    "id": "vu-lecture-sans-fin",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "stops with the player",
-    "dit": ""
-   },
-   {
-    "id": "vu-ecoute-encore",
-    "specs": [
-     "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts"
-    ],
-    "tombe": "stops with the player",
-    "dit": ""
-   },
-   {
-    "id": "vu-2160p",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts"
-    ],
-    "tombe": "names ",
-    "dit": ""
-   },
-   {
-    "id": "vu-1088p",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts"
-    ],
-    "tombe": "names ",
-    "dit": ""
-   },
-   {
-    "id": "vu-langue-figee",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts"
-    ],
-    "tombe": "says the size and the images per second, for the account shown",
-    "dit": ""
-   },
-   {
-    "id": "vu-sans-fin",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts"
-    ],
-    "tombe": "notes the picture for the channel it plays, never for the one before",
-    "dit": ""
-   },
-   {
-    "id": "vu-chaine-d-avant",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts"
-    ],
-    "tombe": "notes the picture for the channel it plays, never for the one before",
-    "dit": ""
-   },
-   {
-    "id": "menu48-sous-le-doigt",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts"
-    ],
-    "tombe": "gives each row 48px under a finger, the old 35.5px under a mouse",
-    "dit": ""
-   },
-   {
-    "id": "menu48-sans-la-feuille",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts"
-    ],
-    "tombe": "gives each row 48px under a finger, the old 35.5px under a mouse",
-    "dit": ""
-   },
-   {
-    "id": "fautes-inversees",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "finds the title despite two letters swapped",
-    "dit": ""
-   },
-   {
-    "id": "fautes-inversees-pas-cherchees",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "puts the nearest first",
-    "dit": ""
-   },
-   {
-    "id": "fautes-lettre-oubliee-pas-cherchee",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "puts the nearest first",
-    "dit": ""
-   },
-   {
-    "id": "fautes-au-milieu",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "finds the title despite two swapped in the middle of a longer one",
-    "dit": ""
-   },
-   {
-    "id": "fautes-un-seul-tour",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "finds the title despite two typos in a long word",
-    "dit": ""
-   },
-   {
-    "id": "fautes-trois-d-emblee",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "asks for more typos only once one a word finds nothing",
-    "dit": ""
-   },
-   {
-    "id": "fautes-deux-mots-colles",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "reads two words as one, accents and apostrophes left out",
-    "dit": ""
-   },
-   {
-    "id": "fautes-accents",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "reads two words as one, accents and apostrophes left out",
-    "dit": ""
-   },
-   {
-    "id": "fautes-petit-mot-exige",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "lets a little word lack",
-    "dit": ""
-   },
-   {
-    "id": "fautes-mot-en-cours",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "lets a little word lack",
-    "dit": ""
-   },
-   {
-    "id": "fautes-mot-en-cours-partout",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "lets a little word lack",
-    "dit": ""
-   },
-   {
-    "id": "fautes-premiere-lettre",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "puts the nearest first",
-    "dit": ""
-   },
-   {
-    "id": "fautes-mots-en-trop",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "puts the nearest first",
-    "dit": ""
-   },
-   {
-    "id": "fautes-annee-comptee",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "puts the nearest first",
-    "dit": ""
-   },
-   {
-    "id": "fautes-un-autre-titre",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "puts the nearest first",
-    "dit": ""
-   },
-   {
-    "id": "fautes-nombre-corrige",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "proposes nothing for what is not there",
-    "dit": ""
-   },
-   {
-    "id": "fautes-mot-trop-court",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "proposes nothing for what is not there",
-    "dit": ""
-   },
-   {
-    "id": "fautes-lettres-de-l-index",
-    "specs": [
-     "libs/shared/interfaces/src/lib/near-title.util.spec.ts"
-    ],
-    "tombe": "asks the title index for what its own reading of a title keeps",
-    "dit": ""
-   },
-   {
-    "id": "fautes-toujours-proposees",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "finds an accented title typed without its accents, with every filter kept",
-    "dit": ""
-   },
-   {
-    "id": "fautes-devant-l-exact",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "finds an accented title typed without its accents, with every filter kept",
-    "dit": ""
-   },
-   {
-    "id": "fautes-pas-marquees",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "finds an accented title typed without its accents, with every filter kept",
-    "dit": ""
-   },
-   {
-    "id": "fautes-sans-index-tombe",
-    "specs": [
-     "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts"
-    ],
-    "tombe": "finds an accented title typed without its accents, with every filter kept",
-    "dit": ""
-   },
-   {
-    "id": "fautes-toutes-les-copies",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
-    ],
-    "tombe": "offers in the sources the copies of the open film",
-    "dit": ""
-   },
-   {
-    "id": "fautes-noms-francais-oublies",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts"
-    ],
-    "tombe": "and by its French name mistyped",
-    "dit": ""
-   },
-   {
-    "id": "fautes-meilleur-nom-perdu",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts"
-    ],
-    "tombe": "and by its French name mistyped",
-    "dit": ""
-   },
-   {
-    "id": "fautes-tout-le-compte-relu",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts"
-    ],
-    "tombe": "and by its French name mistyped",
-    "dit": ""
-   },
-   {
-    "id": "fautes-telephone-jamais",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "nor does a mistyped one, which gives the nearest titles",
-    "dit": ""
-   },
-   {
-    "id": "fautes-telephone-devant-l-exact",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "nor does a mistyped one, which gives the nearest titles",
-    "dit": ""
-   },
-   {
-    "id": "fautes-telephone-pas-marquees",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "nor does a mistyped one, which gives the nearest titles",
-    "dit": ""
-   },
-   {
-    "id": "fautes-telephone-etranger",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
-    ],
-    "tombe": "gives every screen the French titles only, the box ticked",
-    "dit": ""
-   },
-   {
-    "id": "fautes-telephone-fige",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "nor does a mistyped one, which gives the nearest titles",
-    "dit": ""
-   },
-   {
-    "id": "fautes-telephone-replie",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "nor does a mistyped one, which gives the nearest titles",
-    "dit": ""
-   },
-   {
-    "id": "fautes-relais-page",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
-    ],
-    "tombe": "clears the error once the same search succeeds on retry",
-    "dit": ""
-   },
-   {
-    "id": "fautes-relais-source",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts"
-    ],
-    "tombe": "delegates content reads and search to the DB",
-    "dit": ""
-   },
-   {
-    "id": "fautes-relais-service",
-    "specs": [
-     "libs/services/src/lib/database-electron.service.spec.ts"
-    ],
-    "tombe": "forwards every word of a search",
-    "dit": ""
-   },
-   {
-    "id": "fautes-relais-pont",
-    "specs": [
-     "apps/electron-backend/src/app/api/main.preload.spec.ts"
-    ],
-    "tombe": "dbSearchContent",
-    "dit": ""
-   },
-   {
-    "id": "fautes-relais-charge",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
-    ],
-    "tombe": "DB_SEARCH_CONTENT",
-    "dit": ""
-   },
-   {
-    "id": "fautes-relais-worker",
-    "specs": [
-     "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts"
-    ],
-    "tombe": "passes the optional adapter through DB_SEARCH_CONTENT",
-    "dit": ""
-   },
-   {
-    "id": "fautes-phrase-absente",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "says when the titles are only near the term",
-    "dit": ""
-   },
-   {
-    "id": "fautes-rien-d-exact-a-tort",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "says its channel and its hour under everything",
-    "dit": ""
-   },
-   {
-    "id": "fautes-compteur-menteur",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "says when the titles are only near the term",
-    "dit": ""
-   },
-   {
-    "id": "fautes-prevenir-perdu",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "says when the titles are only near the term",
-    "dit": ""
-   },
-   {
-    "id": "fautes-demandees-trop-tot",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "asks for them only once the whole catalog is there",
-    "dit": ""
-   },
-   {
-    "id": "fautes-jamais-demandees",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "asks for them only once the whole catalog is there",
-    "dit": ""
-   },
-   {
-    "id": "fautes-arrive-a-tort",
-    "specs": [
-     "apps/web/src/app/xtream-waited-arrivals.spec.ts"
-    ],
-    "tombe": "runs a waited search as the search page does",
-    "dit": ""
+    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
+    "dit": "sans vitrine, une plateforme sans rien ici ne le dit pas"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
-   "apps/electron-backend-e2e/src/performance/search-journey-record.ts",
-   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/api/main.preload.xtream-performance.spec-data.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-near.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts",
-   "apps/electron-backend/src/app/events/database/content.events.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
-   "apps/electron-backend/src/app/workers/database.worker.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
-   "apps/web-e2e/src/aurora-telephone-recherche.e2e.ts",
+   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-paths.ts",
+   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts",
+   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
-   "libs/portal/xtream/data-access/src/lib/services/index.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-seen-quality.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts",
-   "libs/services/src/lib/database-electron.service.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/near-title.util.spec.ts",
-   "libs/shared/interfaces/src/lib/near-title.util.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts",
-   "libs/ui/playback/src/index.ts",
-   "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.spec.ts",
-   "libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.html",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts",
+   "libs/portal/shared/util/src/lib/portal-catalog-facade.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts",
+   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts",
+   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-api-client.ts",
+   "libs/shared/tmdb/src/lib/tmdb.types.ts"
   ]
  }
 }

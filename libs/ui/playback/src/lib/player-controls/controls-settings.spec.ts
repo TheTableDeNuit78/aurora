@@ -247,27 +247,6 @@ describe('ControlsSettings', () => {
         expect(commands.setSubtitleTrack).toHaveBeenLastCalledWith(-1);
     });
 
-    it('turns the same subtitles on again, not the first ones, while the title still has them', () => {
-        setCapabilities({ subtitles: true });
-        const tracks = (shown: number | null, second = 'Français') => ({
-            subtitleTracks: [
-                { id: 7, label: 'English', selected: shown === 7 },
-                { id: 8, label: second, selected: shown === 8 },
-            ],
-            subtitlesEnabled: shown !== null,
-        });
-        setState(tracks(8));
-        settings.toggleSubtitles();
-        setState(tracks(null));
-        settings.toggleSubtitles();
-        expect(commands.setSubtitleTrack.mock.calls).toEqual([[-1], [8]]);
-
-        // Another film, whose number 8 is another language.
-        setState(tracks(null, 'Deutsch'));
-        settings.toggleSubtitles();
-        expect(commands.setSubtitleTrack).toHaveBeenLastCalledWith(7);
-    });
-
     it('opens the subtitles group instead when there is no track to turn on', () => {
         setCapabilities({ externalSubtitles: true });
 

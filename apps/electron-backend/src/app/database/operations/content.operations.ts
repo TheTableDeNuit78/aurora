@@ -19,10 +19,7 @@ import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
-    createShortTermRank,
     getXtreamRecentlyAddedMaxEpochSeconds,
-    isUnderTwoLetters,
-    rankedByShortTerm,
     toXtreamRecentlyAddedEpochSeconds,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -40,17 +37,15 @@ import {
     buildLikePatterns,
     getSearchWordPlans,
     isShortSearchTokenGroup,
+    normalizeSearchMatchText,
 } from './content-search.util';
-import { isOneOf, readHeldTitles } from './content-search-held-titles';
-import { readNearTitles } from './content-search-near';
-import { readOnePerFilm } from './search-one-per-film';
+import { readHeldTitles } from './content-search-held-titles';
 import type { OperationControl } from './operation-control';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
 import {
     deleteXtreamCacheRows,
     normalizeXtreamContentValues,
     rankSearchCandidates,
-    SEARCH_RESULT_LIMIT,
     writeXtreamContentValues,
     type XtreamContentValue,
 } from './xtream-content-operation-steps';
@@ -708,20 +703,15 @@ export async function clearXtreamImportCache(
         : deleteRows();
 }
 
-/**
- * An account's search. `nearly`: when nothing holds the term as typed, the
- * titles nearest to it, each marked `nearMatch` (idea 115).
- */
 export async function searchContent(
     db: AppDatabase,
     playlistId: string,
     searchTerm: string,
     types: string[],
     excludeHidden = false,
-    capturePhase?: DatabaseOperationPerformancePhaseCapture,
-    nearly = false
+    capturePhase?: DatabaseOperationPerformancePhaseCapture
 ) {
-    if (!types || types.length === 0 || isUnderTwoLetters(searchTerm)) {
+    if (!types || types.length === 0 || !normalizeSearchMatchText(searchTerm)) {
         return [];
     }
 
@@ -809,38 +799,12 @@ export async function searchContent(
             )
             .limit(SEARCH_CANDIDATE_LIMIT);
     };
-    // Two letters (idea 117): the names they start, the whole word first. All
-    // the titles held are read, however many — « Jo » can be stored after more
-    // « Jobs » than there are places —, and the whole rows of the places alone.
-    const selectShortTerm = async (among: SQL) => {
-        const titles = await db
-            .select({ id: schema.content.id, title: schema.content.title })
-            .from(schema.content)
-            .innerJoin(
-                schema.categories,
-                eq(schema.content.categoryId, schema.categories.id)
-            )
-            .where(and(...sourceConditions, among, ...filterConditions))
-            .orderBy(asc(schema.content.type), asc(schema.content.id));
-        const ids = rankedByShortTerm(
-            titles,
-            searchTerm,
-            ({ title }) => title ?? ''
-        )
-            .slice(0, SEARCH_CANDIDATE_LIMIT)
-            .map(({ id }) => id);
-        if (ids.length === 0) return [];
-        const rows = await selectCandidates([isOneOf(ids)], ids.length);
-        return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-    };
     const selectOwnNames = async () => {
         const held = await readHeldTitles(db, searchTerm);
         if (held?.count === 0) return [];
         if (held?.few) {
             try {
-                return createShortTermRank(searchTerm)
-                    ? await selectShortTerm(held.condition)
-                    : await selectAmongFew(held.condition);
+                return await selectAmongFew(held.condition);
             } catch {
                 // An index it cannot read: the search below, without it.
             }
@@ -890,7 +854,7 @@ export async function searchContent(
     // C144 a: the titles TMDB names in French are found by that name too, read
     // from the worker's memory within the query's phase.
     let frenchScores: ReadonlyMap<string, number> = new Map();
-    const readCandidates = async () => {
+    const runQuery = async () => {
         const own = await selectOwnNames();
         frenchScores = await providerTitlesNamedLike(searchTerm);
         if (frenchScores.size === 0) return own;
@@ -901,33 +865,20 @@ export async function searchContent(
         const seen = new Set(own.map((item) => item.id));
         return [...own, ...named.filter((item) => !seen.has(item.id))];
     };
-    const runQuery = async () => {
-        const rows = await readCandidates();
-        return { rows, onePerFilm: await readOnePerFilm(db, playlistId, rows) };
-    };
 
-    const { rows: candidates, onePerFilm } = capturePhase
+    const candidates = capturePhase
         ? await capturePhase.captureAsync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_SEARCH_QUERY,
               runQuery,
-              ({ rows }) => ({ itemCount: rows.length })
+              (rows) => ({ itemCount: rows.length })
           )
         : await runQuery();
 
-    const rank = () =>
-        rankSearchCandidates(candidates, searchTerm, frenchScores, onePerFilm);
-    const found = capturePhase
+    return capturePhase
         ? capturePhase.captureSync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.NORMALIZE_SEARCH_RANK,
-              rank,
+              () => rankSearchCandidates(candidates, searchTerm, frenchScores),
               (result) => ({ itemCount: result.length })
           )
-        : rank();
-    if (found.length > 0 || !nearly) return found;
-
-    const near = await readNearTitles(db, searchTerm, (condition, limit) =>
-        selectCandidates([condition], limit)
-    );
-    const oneNearPerFilm = await readOnePerFilm(db, playlistId, near);
-    return [...oneNearPerFilm(near, SEARCH_RESULT_LIMIT, [])];
+        : rankSearchCandidates(candidates, searchTerm, frenchScores);
 }

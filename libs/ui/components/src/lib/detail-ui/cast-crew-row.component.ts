@@ -37,8 +37,6 @@ export function scrollToCastCrewRow(): void {
 export class CastCrewRowComponent {
     readonly cast = input<readonly TmdbEnrichedCastMember[]>([]);
     readonly directors = input<readonly TmdbEnrichedCastMember[]>([]);
-    /** The translation key of its title. */
-    readonly heading = input('PORTALS.DETAIL.CAST_AND_CREW');
     readonly headingId = input<string | null>('detail-cast-crew');
     /** False when the host has no actor page: nobody becomes a button that does nothing. */
     readonly interactive = input(true);

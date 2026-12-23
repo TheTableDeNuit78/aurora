@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page, Route } from '@playwright/test';
+import { setSwitch } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { importFini } from './telephone-import.fixture';
@@ -130,6 +131,88 @@ async function demanderDeFermer(page: Page): Promise<void> {
         )
     );
     await page.keyboard.press('Escape');
+}
+
+/** Les plateformes que TMDB dit en France : deux connues, une boutique. */
+const PLATEFORMES = [
+    { provider_id: 337, provider_name: 'Disney Plus' },
+    { provider_id: 2, provider_name: 'Apple TV' },
+    { provider_id: 8, provider_name: 'Netflix' },
+];
+/**
+ * Ce que Netflix a en France, du plus populaire au moins populaire, par page
+ * de TMDB : des titres du compte, un qu'il n'a pas, et la suite à la page 6,
+ * que l'app ne demande qu'après les cinq premières.
+ */
+const CHEZ_NETFLIX = {
+    movie: {
+        1: ['Quantum Comet', 'Film que le compte n’a pas', 'Crimson Skylark'],
+        6: ['Nova Relay'],
+    },
+    tv: {
+        1: ['Neon Sparrow', 'Série que le compte n’a pas', 'Starfall Academy'],
+        6: ['Alley Mask'],
+    },
+};
+
+/** Un faux TMDB : ses plateformes, et Netflix seul a des titres. */
+async function servirPlateformes(page: Page): Promise<void> {
+    await page.route('https://api.themoviedb.org/**', (route) => {
+        const { pathname, searchParams } = new URL(route.request().url());
+        const enFrance = searchParams.get('watch_region') === 'FR';
+        if (enFrance && pathname.includes('/watch/providers/'))
+            return route.fulfill({ json: { results: PLATEFORMES } });
+        if (!enFrance || !pathname.includes('/discover/'))
+            return route.fulfill({ json: { results: [] } });
+
+        const genre = pathname.endsWith('/tv') ? 'tv' : 'movie';
+        const numero = Number(searchParams.get('page') ?? 1);
+        const netflix = (searchParams.get('with_watch_providers') ?? '')
+            .split('|')
+            .includes('8');
+        const pages: Record<number, string[]> = CHEZ_NETFLIX[genre];
+        return route.fulfill({
+            json: {
+                page: numero,
+                total_pages: netflix ? 6 : 1,
+                results: ((netflix && pages[numero]) || []).map(
+                    (titre, rang) => ({
+                        id: numero * 100 + rang,
+                        [genre === 'tv' ? 'name' : 'title']: titre,
+                    })
+                ),
+            },
+        });
+    });
+}
+
+/**
+ * TMDB allumé dans les Réglages (sur la largeur du PC), l'app toujours en
+ * français : les Réglages enregistrés l'emportent sur la langue du démarrage,
+ * et « fr » ne s'y enregistre que s'il change. Puis cet écran.
+ */
+async function allumerTmdb(
+    page: Page,
+    ecran: { width: number; height: number }
+): Promise<void> {
+    await page.evaluate((cle) => localStorage.setItem(cle, 'en'), LANGUE);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/workspace/settings/tmdb');
+    const enregistrer = page.getByTestId('save-settings');
+    await setSwitch(
+        page.locator('[data-test-id="tmdb-enabled"] [role="switch"]'),
+        true
+    );
+    await page.getByTestId('tmdb-api-key').fill('fixture-key');
+    await enregistrer.click();
+    await expect(enregistrer).toBeHidden();
+    await page.goto('/workspace/settings/general');
+    await page.getByTestId('select-language').click();
+    await page.locator('mat-option[data-test-id="fr"]').click();
+    await enregistrer.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+    await expect(enregistrer).toBeHidden();
+    await page.setViewportSize(ecran);
 }
 
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
@@ -786,6 +869,71 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             );
             await expect(tout).toHaveClass(/is-chosen/);
         });
+
+        // Idée 65 (Hugo, 22 déc. 2026, #2548 : « Films et séries par
+        // plateforme ») : une pastille et sa feuille ; « Netflix » ne garde que
+        // ce que le compte a, le plus populaire d'abord.
+        await test.step('Séries : la pastille « Plateforme », Netflix dans l’ordre de TMDB, puis « Toutes »', async () => {
+            const series = page.url();
+            // Sans TMDB, aucune plateforme.
+            const pastille = page.getByTestId('catalog-platform-pill');
+            await expect(pastille).toHaveCount(0);
+            await servirPlateformes(page);
+            await allumerTmdb(page, TELEPHONE);
+            await page.goto(series);
+            const tri = page.getByTestId('catalog-sort-pill');
+            const titres = page.locator(
+                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
+            );
+            await expect(pastille).toBeVisible({ timeout: 20_000 });
+            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+            await importFini(page);
+            const toutes = await titres.allInnerTexts();
+            expect(toutes.length).toBeGreaterThan(3);
+            await expect(pastille).toHaveText(/^\s*Plateforme\s*$/);
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-tel-toutes.png'),
+            });
+
+            // La feuille : celles que TMDB dit en France, la boutique ôtée ;
+            // son titre nomme JustWatch, la condition de TMDB.
+            const feuille = page.getByTestId('catalog-choice-sheet');
+            const lignes = feuille.getByTestId('catalog-choice-row');
+            await pastille.tap();
+            await expect(feuille.locator('h2')).toHaveText(
+                'Plateforme (source : JustWatch)'
+            );
+            await expect(lignes).toHaveText(['Toutes', 'Netflix', 'Disney+']);
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-tel-feuille.png'),
+            });
+
+            // Netflix : ses titres du compte, la 6e page de TMDB comprise,
+            // dans son ordre ; plus de tri à choisir.
+            await lignes.nth(1).tap();
+            await expect(feuille).toHaveCount(0);
+            await expect(titres).toHaveText([
+                'Neon Sparrow',
+                'Starfall Academy',
+                'Alley Mask',
+            ]);
+            await expect(pastille).toHaveText(/^\s*Netflix\s*$/);
+            await expect(page.getByTestId('catalog-result-count')).toHaveText(
+                /^\s*3 résultat/
+            );
+            await expect(tri).toBeHidden();
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-tel-netflix.png'),
+            });
+
+            // « Toutes » rend la liste d'avant.
+            await pastille.tap();
+            await expect(lignes.nth(1)).toHaveAttribute('aria-current', 'true');
+            await lignes.first().tap();
+            await expect(titres).toHaveText(toutes);
+            await expect(pastille).toHaveText(/^\s*Plateforme\s*$/);
+            await expect(tri).toBeVisible();
+        });
     });
 
     test('pendant l’import : l’écran de chargement ne couvre jamais Films rempli, la vitrine garde sa place ; les cartes disent leur langue', async ({
@@ -1058,5 +1206,58 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
         await expect(page.getByTestId('catalog-watch-select')).toBeVisible();
         await expect(page.getByTestId('catalog-sort-pill')).toBeHidden();
         await expect(page.getByTestId('catalog-watch-pill')).toBeHidden();
+
+        // Idée 65 : sans TMDB, aucune plateforme ; avec lui, une rangée de
+        // boutons sous le titre.
+        const rangee = page.getByTestId('catalog-platforms');
+        await expect(rangee).toHaveCount(0);
+        await test.step('Films avec TMDB : la rangée des plateformes, Netflix, puis une sans rien ici', async () => {
+            const films = page.url();
+            await servirPlateformes(page);
+            await allumerTmdb(page, { width: 1440, height: 900 });
+            await page.goto(films);
+            const boutons = rangee.getByRole('button');
+            const choisi = rangee.locator('button[aria-pressed="true"]');
+            const titres = page.locator(
+                'app-grid-list .grid-list__grid > mat-card .title'
+            );
+            await expect(boutons).toHaveText(['Toutes', 'Netflix', 'Disney+'], {
+                timeout: 20_000,
+            });
+            await expect(rangee).toContainText('JustWatch');
+            await expect(choisi).toHaveText('Toutes');
+            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+            await importFini(page);
+            const toutes = await titres.allInnerTexts();
+            expect(toutes.length).toBeGreaterThan(3);
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-pc-toutes.png'),
+            });
+
+            await boutons.nth(1).click();
+            await expect(choisi).toHaveText('Netflix');
+            await expect(titres).toHaveText([
+                'Quantum Comet',
+                'Crimson Skylark',
+                'Nova Relay',
+            ]);
+            await expect(page.getByTestId('catalog-sort-select')).toBeHidden();
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-pc-netflix.png'),
+            });
+
+            // Une plateforme sans rien dans ce compte le dit, et rend tout.
+            await boutons.nth(2).click();
+            const rien = page.getByTestId('catalog-empty-platform');
+            await expect(rien).toContainText(
+                'Rien de Disney+ dans cette liste.'
+            );
+            await page.screenshot({
+                path: test.info().outputPath('plateformes-pc-rien.png'),
+            });
+            await rien.getByRole('button', { name: 'Tout afficher' }).click();
+            await expect(choisi).toHaveText('Toutes');
+            await expect(titres).toHaveText(toutes);
+        });
     });
 });

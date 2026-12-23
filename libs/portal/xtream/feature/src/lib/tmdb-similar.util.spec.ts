@@ -1,6 +1,7 @@
 import { TmdbRecommendation } from '@iptvnator/shared/interfaces';
 import {
     buildCatalogTitleIndex,
+    lookupCatalogRows,
     lookupCatalogTitle,
     matchRecommendationsToCatalog,
     warmCatalogTitleKeys,
@@ -182,6 +183,20 @@ describe('buildCatalogTitleIndex / lookupCatalogTitle', () => {
         ]);
         expect(lookupCatalogTitle(rows, 'Heat', 1995)?.id).toBe(9);
         expect(lookupCatalogTitle(rows, 'Heat 1995', 1995)?.id).toBe(7);
+    });
+
+    // Idea 65: a platform's list shows every copy the provider has.
+    it('gives every copy of a title, never the film of another year', () => {
+        const rows = buildCatalogTitleIndex([
+            { stream_id: 7, name: 'Heat 1995', category_id: '9' },
+            { stream_id: 8, name: 'FR - Heat 4K' },
+            { stream_id: 9, name: 'Heat (2013)', category_id: '9' },
+            { name: 'Heat', category_id: '9' },
+        ]);
+        expect(lookupCatalogRows(rows, 'Heat', 1995)).toEqual([8, 7]);
+        expect(lookupCatalogRows(rows, 'Heat', 2013)).toEqual([8, 9]);
+        expect(lookupCatalogRows(rows, 'Alien', 1979)).toEqual([]);
+        expect(lookupCatalogRows(rows, '', null)).toEqual([]);
     });
 });
 

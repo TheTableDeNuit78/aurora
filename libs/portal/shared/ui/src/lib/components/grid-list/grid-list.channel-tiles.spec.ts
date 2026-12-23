@@ -276,30 +276,6 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
         ).toBeNull();
     });
 
-    it('says what a channel really sent, before its programme, once it was watched (idea 50)', () => {
-        const cards = render(true, {
-            tilePrograms: new Map([
-                ['3', { program: { title: 'Noticias' }, progress: 40 }],
-            ]),
-            seenQuality: (id: number) => (id === 3 ? '1080p · 50 i/s' : null),
-        }).map((card) => card.nativeElement as HTMLElement);
-        const line = cards[2].querySelector('.channel-tile-now');
-        expect(
-            Array.from(line?.children ?? []).map((part) => [
-                part.className,
-                part.textContent?.trim(),
-            ])
-        ).toEqual([
-            ['channel-tile-seen', '1080p · 50 i/s'],
-            ['channel-tile-now-title', 'Noticias'],
-            ['channel-tile-live-dot', ''],
-        ]);
-        expect(cards[2].getAttribute('aria-label')).toBe(
-            'BOLIVIA 1080p · 50 i/s, Noticias'
-        );
-        expect(cards[0].querySelector('.channel-tile-seen')).toBeNull();
-    });
-
     it('shows the logo, or the initials — never a TV icon', () => {
         const cards = render(true);
         expect(

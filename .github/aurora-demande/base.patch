@@ -1,1959 +1,1640 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
-index 088bc653..259d7d7d 100644
---- a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
-@@ -123,34 +123,12 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
- 
-             // The mouse's Back button.
-             await playFirstChannel(page);
--            // Idea 50: what it really sends, read on its picture, whatever
--            // its name says; the channels never watched say nothing.
--            const seen = /^\s*90p · 25 fps\s*$/;
--            await expect(page.getByTestId('channel-seen-quality')).toHaveText(
--                [seen],
--                { timeout: 30_000 }
--            );
--            await page.screenshot({
--                path: test.info().outputPath('direct-qualite-vue-liste.png'),
--            });
-             await pressMouseBack(cdp, await backPoint(page));
-             await expectDirectGrid(page);
--            await expect(page.getByTestId('channel-tile-seen')).toHaveText([
--                seen,
--            ]);
-             await page.mouse.move(0, 0);
-             await page.screenshot({
-                 path: test.info().outputPath('direct-precedent-grille.png'),
-             });
--            await page.getByTestId('live-view-list').click();
--            await expect(page.getByTestId('channel-row-seen')).toHaveText([
--                seen,
--            ]);
--            await page.screenshot({
--                path: test.info().outputPath('direct-qualite-vue-lignes.png'),
--            });
--            await page.getByTestId('live-view-grid').click();
--            await expect(tiles(page).first()).toBeVisible();
-             await pressMouseBack(cdp, await backPoint(page));
-             await expect(page).toHaveURL(/\/series$/);
- 
-diff --git a/apps/electron-backend-e2e/src/performance/search-journey-record.ts b/apps/electron-backend-e2e/src/performance/search-journey-record.ts
-index 78202f48..1af590df 100644
---- a/apps/electron-backend-e2e/src/performance/search-journey-record.ts
-+++ b/apps/electron-backend-e2e/src/performance/search-journey-record.ts
-@@ -39,7 +39,7 @@ export const SEARCH_JOURNEY_UNAVAILABLE_COUNTERS: Readonly<
- export const SEARCH_JOURNEY_QUERY_METHOD = 'dbSearchContent';
- /**
-  * Where the term sits in the traced arguments:
-- * `dbSearchContent(playlistId, searchTerm, types, excludeHidden, nearly)`.
-+ * `dbSearchContent(playlistId, searchTerm, types, excludeHidden)`.
-  */
- export const SEARCH_JOURNEY_QUERY_TERM_INDEX = 1;
- 
-diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-index f0daa2cc..23fcbe77 100644
---- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-@@ -283,9 +283,9 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
-     },
-     {
-         method: 'dbSearchContent',
--        args: [playlistId, 'matrix', ['movie'], true, true],
-+        args: [playlistId, 'matrix', ['movie'], true],
-         channel: 'DB_SEARCH_CONTENT',
--        forwardedArgs: [playlistId, 'matrix', ['movie'], true, true],
-+        forwardedArgs: [playlistId, 'matrix', ['movie'], true],
-     },
-     {
-         method: 'dbGetGlobalRecentlyAdded',
-diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
-index 5fb399dd..32575a0c 100644
---- a/apps/electron-backend/src/app/api/main.preload.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.ts
-@@ -901,16 +901,14 @@ const electronApi: ElectronBridgeApi = {
-         playlistId: string,
-         searchTerm: string,
-         types: string[],
--        excludeHidden?: boolean,
--        nearly?: boolean
-+        excludeHidden?: boolean
-     ) =>
-         ipcRenderer.invoke(
-             'DB_SEARCH_CONTENT',
-             playlistId,
-             searchTerm,
-             types,
--            excludeHidden,
--            nearly
-+            excludeHidden
-         ),
-     dbGetGlobalRecentlyAdded: (
-         kind: 'all' | 'vod' | 'series',
-diff --git a/apps/electron-backend/src/app/api/main.preload.xtream-performance.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.xtream-performance.spec-data.ts
-index 7348fbfd..4a84ee85 100644
---- a/apps/electron-backend/src/app/api/main.preload.xtream-performance.spec-data.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.xtream-performance.spec-data.ts
-@@ -188,7 +188,6 @@ export const XTREAM_PRELOAD_TARGET_CASES: TargetCase[] = [
-             'provider-search-secret',
-             ['live'],
-             true,
--            true,
-         ],
-         expectedMetadata: { ...EMPTY_METADATA, playlistId: 'playlist-8' },
-         invoke: (api) =>
-@@ -196,7 +195,6 @@ export const XTREAM_PRELOAD_TARGET_CASES: TargetCase[] = [
-                 'playlist-8',
-                 'provider-search-secret',
-                 ['live'],
--                true,
-                 true
-             ),
-         method: 'dbSearchContent',
-diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-index e4c04dfd..e04deb99 100644
---- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
-@@ -9,8 +9,6 @@ import { pathToFileURL } from 'node:url';
- // more now also goes through the trigram FTS index, which folds accents —
- // on a real SQLite database, with the account, the ticked types, the hidden
- // categories and « français seulement » still applied, each title once.
--// And mistyped (idea 115: « Une faute de frappe ne cache plus le film »), under
--// the same filters, only for the search page, which asks for it.
- it('finds an accented title typed without its accents, with every filter kept, on SQLite', () => {
-     const moduleUrl = (path: string) =>
-         pathToFileURL(resolve(process.cwd(), path)).href;
-@@ -61,30 +59,18 @@ it('finds an accented title typed without its accents, with every filter kept, o
-             withSeries: await search('amelie', ['movie', 'series']),
-             noHidden: await search('amelie', ['movie'], true),
-         });
--        const near = async (term, types = ['movie'], excludeHidden = false) =>
--            (await content.searchContent(db, 'synthetic-x', term, types, excludeHidden, undefined, true)).map((row) => (row.nearMatch ? '~ ' : '') + row.title);
-         const off = await read();
--        const typo = {
--            found: await near('amelei'),
--            notAsked: await search('amelei'),
--            asTyped: await near('amelie'),
--            withSeries: await near('amelei', ['movie', 'series']),
--            noHidden: await near('amelei', ['movie'], true),
--            nothing: await near('zorglub'),
--        };
-         filter.setFrenchContentOnlyFilter(true);
-         const on = await read();
--        typo.frenchOnly = await near('amelei');
-         filter.setFrenchContentOnlyFilter(false);
-         // Without the FTS table, the same search on LIKE alone (a database
-         // that cannot read it): the accented spelling still finds.
-         sqlite.exec('DROP TABLE content_title_fts');
-         const scan = { bare: await search('amelie'), accented: await search('Amélie') };
--        typo.withoutIndex = await near('amelei');
--        console.log(JSON.stringify({ folded, off, on, scan, typo }));
-+        console.log(JSON.stringify({ folded, off, on, scan }));
-         sqlite.close();
-     `;
--    const { folded, off, on, scan, typo } = JSON.parse(
-+    const { folded, off, on, scan } = JSON.parse(
-         execFileSync(
-             createRequire(__filename)('electron'),
-             ['--import', 'tsx', '--eval', script],
-@@ -138,20 +124,6 @@ it('finds an accented title typed without its accents, with every filter kept, o
-     // every accented title (the bare one only reaches its own spelling).
-     expect(sorted(scan.accented)).toEqual(moviesHere);
-     expect(scan.bare).toEqual(['Amelie Plain']);
--
--    // Mistyped: the same titles, each marked, the longest name last.
--    const marked = (titles: string[]) =>
--        sorted(titles).map((title) => `~ ${title}`);
--    expect(sorted(typo.found)).toEqual(marked(moviesHere));
--    expect(typo.found[3]).toBe('~ Le Fabuleux Destin d’Amélie Poulain');
--    expect(typo.notAsked).toEqual([]);
--    expect(typo.asTyped).toEqual(off.bare);
--    expect(sorted(typo.withSeries)).toEqual(marked(off.withSeries));
--    expect(sorted(typo.noHidden)).toEqual(marked(off.noHidden));
--    expect(sorted(typo.frenchOnly)).toEqual(marked(on.bare));
--    expect(typo.nothing).toEqual([]);
--    // Without its index, as before: nothing, and no failure.
--    expect(typo.withoutIndex).toEqual([]);
- });
- 
- // Window 1's measure, 30 Nov 2026 (R3-accents-noel): on the real catalogue,
-diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
-index e957a35d..79a08326 100644
---- a/apps/electron-backend/src/app/database/operations/content.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
-@@ -42,7 +42,6 @@ import {
-     isShortSearchTokenGroup,
- } from './content-search.util';
- import { isOneOf, readHeldTitles } from './content-search-held-titles';
--import { readNearTitles } from './content-search-near';
- import { readOnePerFilm } from './search-one-per-film';
- import type { OperationControl } from './operation-control';
- import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
-@@ -50,7 +49,6 @@ import {
-     deleteXtreamCacheRows,
-     normalizeXtreamContentValues,
-     rankSearchCandidates,
--    SEARCH_RESULT_LIMIT,
-     writeXtreamContentValues,
-     type XtreamContentValue,
- } from './xtream-content-operation-steps';
-@@ -708,18 +706,13 @@ export async function clearXtreamImportCache(
-         : deleteRows();
+diff --git a/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-paths.ts b/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-paths.ts
+index d6a3b635..7ece658c 100644
+--- a/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-paths.ts
++++ b/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-paths.ts
+@@ -17,8 +17,6 @@ const TMDB_PROXY_PATHS: readonly RegExp[] = [
+     new RegExp(`^/tv/${ID}/season/\\d{1,4}$`),
+     new RegExp(`^/collection/${ID}$`),
+     new RegExp(`^/trending/${KIND}/week$`),
+-    new RegExp(`^/discover/${KIND}$`),
+-    new RegExp(`^/watch/providers/${KIND}$`),
+     new RegExp(`^/person/${ID}$`),
+     /^\/configuration$/,
+ ];
+diff --git a/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts b/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts
+index 3d31f576..cc461d41 100644
+--- a/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts
++++ b/apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts
+@@ -277,12 +277,7 @@ describe('TMDB through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
+         try {
+             const api = new TmdbApiClient();
+             const k = 'key';
+-            const page = { providers: [8, 1796], region: 'FR', page: 1 };
+             const calls: Promise<unknown>[] = [
+-                api.getPlatforms('movie', 'FR', 'fr-FR', k),
+-                api.getPlatforms('tv', 'FR', 'fr-FR', k),
+-                api.getPlatformTitles('movie', page, 'fr-FR', k),
+-                api.getPlatformTitles('tv', page, 'fr-FR', k),
+                 api.searchMovie('Alien', 1979, 'fr-FR', k),
+                 api.searchTv('Lost', null, 'fr-FR', k),
+                 api.getMovieDetails(603, 'fr-FR', k),
+@@ -306,7 +301,7 @@ describe('TMDB through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
+         } finally {
+             spy.mockRestore();
+         }
+-        expect(asked.length).toBeGreaterThanOrEqual(22);
++        expect(asked.length).toBeGreaterThanOrEqual(18);
+         for (const url of asked) {
+             const { origin, pathname } = new URL(url);
+             expect(`${origin}/3`).toBe(TMDB_UPSTREAM);
+diff --git a/apps/web-e2e/src/aurora-telephone-films.e2e.ts b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
+index ee11e25e..c7151c1b 100644
+--- a/apps/web-e2e/src/aurora-telephone-films.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
+@@ -1,5 +1,4 @@
+ import type { APIRequestContext, Page, Route } from '@playwright/test';
+-import { setSwitch } from './e2e-helpers';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { importFini } from './telephone-import.fixture';
+@@ -133,88 +132,6 @@ async function demanderDeFermer(page: Page): Promise<void> {
+     await page.keyboard.press('Escape');
  }
  
+-/** Les plateformes que TMDB dit en France : deux connues, une boutique. */
+-const PLATEFORMES = [
+-    { provider_id: 337, provider_name: 'Disney Plus' },
+-    { provider_id: 2, provider_name: 'Apple TV' },
+-    { provider_id: 8, provider_name: 'Netflix' },
+-];
 -/**
-- * An account's search. `nearly`: when nothing holds the term as typed, the
-- * titles nearest to it, each marked `nearMatch` (idea 115).
+- * Ce que Netflix a en France, du plus populaire au moins populaire, par page
+- * de TMDB : des titres du compte, un qu'il n'a pas, et la suite à la page 6,
+- * que l'app ne demande qu'après les cinq premières.
 - */
- export async function searchContent(
-     db: AppDatabase,
-     playlistId: string,
-     searchTerm: string,
-     types: string[],
-     excludeHidden = false,
--    capturePhase?: DatabaseOperationPerformancePhaseCapture,
--    nearly = false
-+    capturePhase?: DatabaseOperationPerformancePhaseCapture
- ) {
-     if (!types || types.length === 0 || isUnderTwoLetters(searchTerm)) {
-         return [];
-@@ -916,18 +909,11 @@ export async function searchContent(
- 
-     const rank = () =>
-         rankSearchCandidates(candidates, searchTerm, frenchScores, onePerFilm);
--    const found = capturePhase
-+    return capturePhase
-         ? capturePhase.captureSync(
-               XTREAM_DATABASE_PERFORMANCE_PHASE.NORMALIZE_SEARCH_RANK,
-               rank,
-               (result) => ({ itemCount: result.length })
-           )
-         : rank();
--    if (found.length > 0 || !nearly) return found;
+-const CHEZ_NETFLIX = {
+-    movie: {
+-        1: ['Quantum Comet', 'Film que le compte n’a pas', 'Crimson Skylark'],
+-        6: ['Nova Relay'],
+-    },
+-    tv: {
+-        1: ['Neon Sparrow', 'Série que le compte n’a pas', 'Starfall Academy'],
+-        6: ['Alley Mask'],
+-    },
+-};
 -
--    const near = await readNearTitles(db, searchTerm, (condition, limit) =>
--        selectCandidates([condition], limit)
--    );
--    const oneNearPerFilm = await readOnePerFilm(db, playlistId, near);
--    return [...oneNearPerFilm(near, SEARCH_RESULT_LIMIT, [])];
- }
-diff --git a/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
-index ac55be5e..e06c3f99 100644
---- a/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
-@@ -140,8 +140,6 @@ it('offers in the sources the copies of the open film the lists or the search le
-             (await findTitleSources(db, { title, excludePlaylistId: 'synthetic-z', currentContentId: xtreamId }))
-                 .map((s) => s.playlistId + ':' + s.xtreamId + ' ' + s.matchConfidence + ' [' + s.categoryNames.join(', ') + ']');
-         out.found = await found();
--        // Mistyped (idea 115): one copy of each film too.
--        out.near = (await content.searchContent(db, 'synthetic-z', 'synthetic dnue', ['movie', 'series'], true, undefined, true)).map((r) => r.id).sort((a, b) => a - b);
-         out.foundWithHidden = await found(false);
-         out.fields = Object.keys((await content.searchContent(db, 'synthetic-z', 'synthetic dune', ['movie'], true))[0]);
-         out.copies = {
-@@ -242,8 +240,6 @@ it('offers in the sources the copies of the open film the lists or the search le
-     // category), one for 47 and 48, one for 51 and 52. The English one, the
-     // subtitled one, another year, another name, another series stay.
-     expect(out.found).toEqual([41, 43, 44, 45, 47, 49, 51, 53]);
--    // « Dunes » is one typo further.
--    expect(out.near).toEqual([41, 43, 44, 45, 47, 51, 53]);
-     // A row of a category he hid is offered by no sheet: it stays too.
-     expect(out.foundWithHidden).toEqual([41, 43, 44, 45, 46, 47, 49, 51, 53]);
-     expect(out.fields).not.toContain('hidden');
-diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts
-index be29547d..b7b60646 100644
---- a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts
-@@ -50,8 +50,6 @@ describe('a French name without its invisible direction marks', () => {
-         search: string[];
-         namesakes: Array<[string, string]>;
-         plans: string[][];
--        near: string[][];
--        widerReads: string[];
-     }
-     let out: Run;
- 
-@@ -108,21 +106,6 @@ describe('a French name without its invisible direction marks', () => {
-         });
-         out.namesakes = (await titles.getTmdbCardTitles(spy, 'fr-FR')).filter(([title]) => title === 'Laws of Man (2025)');
-         out.plans = asked.map((query) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.params).map((row) => row.detail));
--        // Idea 115: mistyped. This one also answers by the provider's name, « les » lacking there.
--        db.insert(schema.content).values([{ id: 13, categoryId: 1, xtreamId: 13, title: 'Justiciers (2024)', type: 'movie', added: '1700000013' }]).run();
--        await titles.setTmdbCardTitles(db, 'fr-FR', [{ title: 'Justiciers (2024)', type: 'movie', tmdbId: 1302, name: 'Les Justiciers' }]);
--        let sent = [];
--        const watched = drizzle(sqlite, { schema, logger: { logQuery: (query, params) => sent.push([query, params]) } });
--        // How the titles are read, but by their number or their own name.
--        const wideReads = () => sent.flatMap(([query, params]) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query).all(...params))
--            .map((row) => row.detail).filter((detail) => /^(SCAN|SEARCH) content\\b/.test(detail) && !/(rowid|title)=/.test(detail));
--        const nearly = async (term, asks) => (await content.searchContent(watched, 'synthetic-x', term, ['movie'], false, undefined, asks)).map((row) => (row.nearMatch ? '~ ' : '') + row.title);
--        await nearly('les justicires', false);
--        const without = wideReads();
--        sent = [];
--        out.near = [await nearly('les justicires', true)];
--        out.widerReads = wideReads().slice(without.length);
--        out.near.push(await nearly('la batialle', true));
-         console.log(JSON.stringify(out));
-         sqlite.close();
-     `);
-@@ -177,15 +160,6 @@ describe('a French name without its invisible direction marks', () => {
-         expect(out.search).toEqual(['FR - Battle of Oslo (2025)']);
-     });
- 
--    // Idea 115: « Une faute de frappe ne cache plus le film ».
--    it('4 b. and by its French name mistyped, the nearest of its names kept, never reading the whole account', () => {
--        expect(out.near).toEqual([
--            ['~ Justiciers (2024)', '~ Laws of Man (2025)'],
--            ['~ FR - Battle of Oslo (2025)'],
--        ]);
--        expect(out.widerReads).toEqual([]);
+-/** Un faux TMDB : ses plateformes, et Netflix seul a des titres. */
+-async function servirPlateformes(page: Page): Promise<void> {
+-    await page.route('https://api.themoviedb.org/**', (route) => {
+-        const { pathname, searchParams } = new URL(route.request().url());
+-        const enFrance = searchParams.get('watch_region') === 'FR';
+-        if (enFrance && pathname.includes('/watch/providers/'))
+-            return route.fulfill({ json: { results: PLATEFORMES } });
+-        if (!enFrance || !pathname.includes('/discover/'))
+-            return route.fulfill({ json: { results: [] } });
+-
+-        const genre = pathname.endsWith('/tv') ? 'tv' : 'movie';
+-        const numero = Number(searchParams.get('page') ?? 1);
+-        const netflix = (searchParams.get('with_watch_providers') ?? '')
+-            .split('|')
+-            .includes('8');
+-        const pages: Record<number, string[]> = CHEZ_NETFLIX[genre];
+-        return route.fulfill({
+-            json: {
+-                page: numero,
+-                total_pages: netflix ? 6 : 1,
+-                results: ((netflix && pages[numero]) || []).map(
+-                    (titre, rang) => ({
+-                        id: numero * 100 + rang,
+-                        [genre === 'tv' ? 'name' : 'title']: titre,
+-                    })
+-                ),
+-            },
+-        });
 -    });
--
-     // 5-LANCEMENT-F4: the first read of every start, which Home waits behind:
-     // never the whole table again (155,022 rows for 12,076 names on Hugo's).
-     it('5. reads every name on their own index, a film’s after a series’', () => {
-diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts
-index c11caa05..d3d9fb9d 100644
---- a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts
-@@ -3,9 +3,6 @@ import * as schema from '@iptvnator/shared/database/schema';
- import {
-     CARD_POSTER_LOOKUP_PREFIX,
-     CARD_TITLE_LOOKUP_PREFIX,
--    keepNearest,
--    type NearTitleRound,
--    type NearTitleScore,
-     type TmdbCardPosterAnswer,
-     type TmdbCardTitleCandidate,
-     type TmdbCardTitleVerdict,
-@@ -477,21 +474,6 @@ export async function providerTitlesNamedLike(
-     );
- }
- 
--/**
-- * Idea 115: the provider's names whose French name is near what was typed,
-- * each with that score, the nearest of its names kept. In memory too.
-- */
--export async function providerTitlesNear({
--    mayBe,
--    scoreOf,
--}: NearTitleRound): Promise<Map<string, NearTitleScore>> {
--    const found = new Map<string, NearTitleScore>();
--    for (const { title, folded } of await frenchNames) {
--        if (mayBe(folded)) keepNearest(found, title, scoreOf(folded));
--    }
--    return found;
 -}
 -
- /** C320 b: with the matches' original titles (`tmdb-card-originals.operations.ts`). */
- async function readFrenchNames(db: AppDatabase): Promise<FrenchName[]> {
-     const rows = await searchedNameRows(db);
-diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
-index 7e2ce10f..63f4e514 100644
---- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
-+++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
-@@ -248,7 +248,7 @@ export async function deleteXtreamCacheRows(
-     return { success: true };
- }
+-/**
+- * TMDB allumé dans les Réglages (sur la largeur du PC), l'app toujours en
+- * français : les Réglages enregistrés l'emportent sur la langue du démarrage,
+- * et « fr » ne s'y enregistre que s'il change. Puis cet écran.
+- */
+-async function allumerTmdb(
+-    page: Page,
+-    ecran: { width: number; height: number }
+-): Promise<void> {
+-    await page.evaluate((cle) => localStorage.setItem(cle, 'en'), LANGUE);
+-    await page.setViewportSize({ width: 1280, height: 900 });
+-    await page.goto('/workspace/settings/tmdb');
+-    const enregistrer = page.getByTestId('save-settings');
+-    await setSwitch(
+-        page.locator('[data-test-id="tmdb-enabled"] [role="switch"]'),
+-        true
+-    );
+-    await page.getByTestId('tmdb-api-key').fill('fixture-key');
+-    await enregistrer.click();
+-    await expect(enregistrer).toBeHidden();
+-    await page.goto('/workspace/settings/general');
+-    await page.getByTestId('select-language').click();
+-    await page.locator('mat-option[data-test-id="fr"]').click();
+-    await enregistrer.click();
+-    await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+-    await expect(enregistrer).toBeHidden();
+-    await page.setViewportSize(ecran);
+-}
+-
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
  
--export const SEARCH_RESULT_LIMIT = 50;
-+const SEARCH_RESULT_LIMIT = 50;
- /**
-  * C144 a: when the provider's names fill the list, places kept for the
-  * titles found by their French name only (`frenchScores`, the best first).
-diff --git a/apps/electron-backend/src/app/events/database/content.events.ts b/apps/electron-backend/src/app/events/database/content.events.ts
-index 6033b641..aa8b0e2a 100644
---- a/apps/electron-backend/src/app/events/database/content.events.ts
-+++ b/apps/electron-backend/src/app/events/database/content.events.ts
-@@ -222,13 +222,11 @@ handleWorkerRequest(
-         playlistId: string,
-         searchTerm: string,
-         types: string[],
--        excludeHidden = false,
--        nearly = false
-+        excludeHidden = false
-     ) => ({
-         playlistId,
-         searchTerm,
-         types,
-         excludeHidden,
--        nearly,
-     })
- );
-diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-index 8b2d3e8c..dd77354f 100644
---- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-+++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-@@ -314,13 +314,12 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
-     },
-     {
-         operation: 'DB_SEARCH_CONTENT',
--        args: [playlistId, 'matrix', ['movie'], true, true],
-+        args: [playlistId, 'matrix', ['movie'], true],
-         payload: {
-             playlistId,
-             searchTerm: 'matrix',
-             types: ['movie'],
-             excludeHidden: true,
--            nearly: true,
-         },
-     },
-     {
-diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
-index 806643c5..5d08d744 100644
---- a/apps/electron-backend/src/app/workers/database.worker.ts
-+++ b/apps/electron-backend/src/app/workers/database.worker.ts
-@@ -815,7 +815,6 @@ async function executeRequest(
-                 searchTerm: string;
-                 types: string[];
-                 excludeHidden?: boolean;
--                nearly?: boolean;
-             };
-             const capturePhase =
-                 createWorkerPerformancePhaseAdapter(performanceCapture);
-@@ -825,8 +824,7 @@ async function executeRequest(
-                 payload.searchTerm,
-                 payload.types,
-                 payload.excludeHidden,
--                capturePhase,
--                payload.nearly
-+                capturePhase
+ test.beforeEach(async ({ page, request }) => {
+@@ -869,71 +786,6 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
              );
-         }
+             await expect(tout).toHaveClass(/is-chosen/);
+         });
+-
+-        // Idée 65 (Hugo, 22 déc. 2026, #2548 : « Films et séries par
+-        // plateforme ») : une pastille et sa feuille ; « Netflix » ne garde que
+-        // ce que le compte a, le plus populaire d'abord.
+-        await test.step('Séries : la pastille « Plateforme », Netflix dans l’ordre de TMDB, puis « Toutes »', async () => {
+-            const series = page.url();
+-            // Sans TMDB, aucune plateforme.
+-            const pastille = page.getByTestId('catalog-platform-pill');
+-            await expect(pastille).toHaveCount(0);
+-            await servirPlateformes(page);
+-            await allumerTmdb(page, TELEPHONE);
+-            await page.goto(series);
+-            const tri = page.getByTestId('catalog-sort-pill');
+-            const titres = page.locator(
+-                'app-grid-list.grid-list--aurora .grid-list__grid > mat-card .title'
+-            );
+-            await expect(pastille).toBeVisible({ timeout: 20_000 });
+-            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+-            await importFini(page);
+-            const toutes = await titres.allInnerTexts();
+-            expect(toutes.length).toBeGreaterThan(3);
+-            await expect(pastille).toHaveText(/^\s*Plateforme\s*$/);
+-            await page.screenshot({
+-                path: test.info().outputPath('plateformes-tel-toutes.png'),
+-            });
+-
+-            // La feuille : celles que TMDB dit en France, la boutique ôtée ;
+-            // son titre nomme JustWatch, la condition de TMDB.
+-            const feuille = page.getByTestId('catalog-choice-sheet');
+-            const lignes = feuille.getByTestId('catalog-choice-row');
+-            await pastille.tap();
+-            await expect(feuille.locator('h2')).toHaveText(
+-                'Plateforme (source : JustWatch)'
+-            );
+-            await expect(lignes).toHaveText(['Toutes', 'Netflix', 'Disney+']);
+-            await page.screenshot({
+-                path: test.info().outputPath('plateformes-tel-feuille.png'),
+-            });
+-
+-            // Netflix : ses titres du compte, la 6e page de TMDB comprise,
+-            // dans son ordre ; plus de tri à choisir.
+-            await lignes.nth(1).tap();
+-            await expect(feuille).toHaveCount(0);
+-            await expect(titres).toHaveText([
+-                'Neon Sparrow',
+-                'Starfall Academy',
+-                'Alley Mask',
+-            ]);
+-            await expect(pastille).toHaveText(/^\s*Netflix\s*$/);
+-            await expect(page.getByTestId('catalog-result-count')).toHaveText(
+-                /^\s*3 résultat/
+-            );
+-            await expect(tri).toBeHidden();
+-            await page.screenshot({
+-                path: test.info().outputPath('plateformes-tel-netflix.png'),
+-            });
+-
+-            // « Toutes » rend la liste d'avant.
+-            await pastille.tap();
+-            await expect(lignes.nth(1)).toHaveAttribute('aria-current', 'true');
+-            await lignes.first().tap();
+-            await expect(titres).toHaveText(toutes);
+-            await expect(pastille).toHaveText(/^\s*Plateforme\s*$/);
+-            await expect(tri).toBeVisible();
+-        });
+     });
  
-diff --git a/apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts b/apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts
-index 6943f698..0595a927 100644
---- a/apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts
-+++ b/apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts
-@@ -43,8 +43,5 @@ describe('Xtream database performance phase wiring', () => {
-         expect(branch).toContain('createWorkerPerformancePhaseAdapter');
-         expect(branch).toContain('performanceCapture');
-         expect(branch).toContain(call);
--        // Idea 115: the search page's typos reach the search.
--        if (operation === 'DB_SEARCH_CONTENT')
--            expect(branch).toContain('payload.nearly');
+     test('pendant l’import : l’écran de chargement ne couvre jamais Films rempli, la vitrine garde sa place ; les cartes disent leur langue', async ({
+@@ -1206,58 +1058,5 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
+         await expect(page.getByTestId('catalog-watch-select')).toBeVisible();
+         await expect(page.getByTestId('catalog-sort-pill')).toBeHidden();
+         await expect(page.getByTestId('catalog-watch-pill')).toBeHidden();
+-
+-        // Idée 65 : sans TMDB, aucune plateforme ; avec lui, une rangée de
+-        // boutons sous le titre.
+-        const rangee = page.getByTestId('catalog-platforms');
+-        await expect(rangee).toHaveCount(0);
+-        await test.step('Films avec TMDB : la rangée des plateformes, Netflix, puis une sans rien ici', async () => {
+-            const films = page.url();
+-            await servirPlateformes(page);
+-            await allumerTmdb(page, { width: 1440, height: 900 });
+-            await page.goto(films);
+-            const boutons = rangee.getByRole('button');
+-            const choisi = rangee.locator('button[aria-pressed="true"]');
+-            const titres = page.locator(
+-                'app-grid-list .grid-list__grid > mat-card .title'
+-            );
+-            await expect(boutons).toHaveText(['Toutes', 'Netflix', 'Disney+'], {
+-                timeout: 20_000,
+-            });
+-            await expect(rangee).toContainText('JustWatch');
+-            await expect(choisi).toHaveText('Toutes');
+-            await expect(titres.first()).toBeVisible({ timeout: 20_000 });
+-            await importFini(page);
+-            const toutes = await titres.allInnerTexts();
+-            expect(toutes.length).toBeGreaterThan(3);
+-            await page.screenshot({
+-                path: test.info().outputPath('plateformes-pc-toutes.png'),
+-            });
+-
+-            await boutons.nth(1).click();
+-            await expect(choisi).toHaveText('Netflix');
+-            await expect(titres).toHaveText([
+-                'Quantum Comet',
+-                'Crimson Skylark',
+-                'Nova Relay',
+-            ]);
+-            await expect(page.getByTestId('catalog-sort-select')).toBeHidden();
+-            await page.screenshot({
+-                path: test.info().outputPath('plateformes-pc-netflix.png'),
+-            });
+-
+-            // Une plateforme sans rien dans ce compte le dit, et rend tout.
+-            await boutons.nth(2).click();
+-            const rien = page.getByTestId('catalog-empty-platform');
+-            await expect(rien).toContainText(
+-                'Rien de Disney+ dans cette liste.'
+-            );
+-            await page.screenshot({
+-                path: test.info().outputPath('plateformes-pc-rien.png'),
+-            });
+-            await rien.getByRole('button', { name: 'Tout afficher' }).click();
+-            await expect(choisi).toHaveText('Toutes');
+-            await expect(titres).toHaveText(toutes);
+-        });
      });
  });
-diff --git a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
-index 92568f4e..6e11f731 100644
---- a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
-@@ -19,8 +19,7 @@ import {
-  * toujours pas de guide sur le téléphone », 8 déc. 2026 à 02:59) ; un mot
-  * tapé, les pastilles des filtres, Films puis Séries puis Chaînes, 3 cartes
-  * par rangée, la chaîne en ligne ; rien trouvé, le rond de 72 px ; nulle
-- * part plus large que l'écran. Le PC ne change pas, sauf un titre mal tapé
-- * (l'idée 115), regardé aux deux tailles : recherche-faute-<ecran>.png.
-+ * part plus large que l'écran. Le PC ne change pas.
-  *
-  * Le mot « atl » trouve, dans le compte « marketing » du faux serveur, un
-  * film (Orbit of Atlas), une série (Flatland Detectives) et une chaîne
-@@ -106,9 +105,7 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
-     );
-     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
- 
--    test('avant de taper, un mot tapé, un titre mal tapé, puis rien trouvé', async ({
--        page,
--    }) => {
-+    test('avant de taper, un mot tapé, puis rien trouvé', async ({ page }) => {
-         test.setTimeout(120_000);
-         const portail = await preparer(page);
- 
-@@ -223,42 +220,6 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
-             await sansDebordement(page, TELEPHONE.width);
-         });
- 
--        // « tu tapes « intersteler », « star warz » ou « oppenhaimer », et le
--        // bon film sort, sous « Rien d'exact, peut-être : » ».
--        await test.step('un titre mal tapé : « Rien d’exact, peut-être : », puis le film', async () => {
--            await page.goto(`${portail}/search?q=orbit%20of%20atlaz`);
--            const phrase = page.getByTestId('search-near');
--            const film = page
--                .locator('app-search-results .results-grid app-content-card')
--                .first();
--            const image = (ecran: 'telephone' | 'pc') =>
--                page.screenshot({
--                    path: test
--                        .info()
--                        .outputPath(`recherche-faute-${ecran}.png`),
--                });
--            await expect(phrase).toHaveText('Rien d’exact, peut-être :', {
--                timeout: 30_000,
--            });
--            await expect(film).toContainText('Orbit of Atlas');
--            const [p, f] = [await boite(phrase), await boite(film)];
--            expect([Math.round(p.x), Math.round(f.x)]).toEqual([16, 16]);
--            expect(p.y + p.height).toBeLessThan(f.y);
--            await sansDebordement(page, TELEPHONE.width);
--            await image('telephone');
--
--            await page.setViewportSize({ width: 1280, height: 900 });
--            await expect(
--                page.getByTestId('search-phone-group-movie')
--            ).toHaveCount(0);
--            await expect(film).toContainText('Orbit of Atlas');
--            const [pc, affiche] = [await boite(phrase), await boite(film)];
--            expect(Math.round(pc.x)).toBe(Math.round(affiche.x));
--            expect(pc.y + pc.height).toBeLessThan(affiche.y);
--            await image('pc');
--            await page.setViewportSize(TELEPHONE);
--        });
--
-         await test.step('rien trouvé : le rond de 72 px', async () => {
-             await page.goto(`${portail}/search?q=zzqxwv`);
-             const rond = page
 diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index aace7f78..cfc65272 100644
+index 58b8bf5b..9dcaa9ec 100644
 --- a/apps/web/src/assets/i18n/en.json
 +++ b/apps/web/src/assets/i18n/en.json
-@@ -1024,7 +1024,6 @@
-         "NO_GROUPS_FOUND": "No groups found",
-         "CATCHUP_AVAILABLE": "Catchup available",
-         "CATCHUP_AVAILABLE_DAYS": "Catchup available — {{days}} days",
--        "SEEN_QUALITY": "What this channel really sends, seen when you watched it",
-         "TRY_DIFFERENT_SEARCH": "Try a different search term",
-         "DETAILS_DIALOG": {
-             "GROUP": "Group",
-@@ -1459,8 +1458,6 @@
-             "KINDS_LABEL": "Search movies or series",
-             "GROUP_CATALOG": "Live TV, Movies and Series",
-             "GROUP_PEOPLE": "Actors and directors",
--            "NEAR_TITLES": "Nothing exact, maybe:",
--            "NEAR_TITLES_TOO": "Similar titles:",
-             "GROUP_DOWNLOADS": "Downloads",
-             "GROUP_FAVORITES": "Favorites",
-             "GROUP_RECENT": "Recently viewed",
+@@ -2124,18 +2124,6 @@
+             "HINT": "You've watched this film",
+             "HINT_MENU": "You've watched this film (right-click to remove the mark)"
+         },
+-        "PLATFORMS": {
+-            "LABEL": "Platforms",
+-            "ALL": "All",
+-            "PILL": "Platform",
+-            "SHEET": "Platform (source: JustWatch)",
+-            "SOURCE": "Most popular first · source: JustWatch",
+-            "SEARCHING": "Looking for the platform’s titles…",
+-            "EMPTY": "Nothing from {{name}} in this list.",
+-            "SHOW_ALL": "Show all",
+-            "ERROR_TITLE": "The platform’s titles did not arrive",
+-            "ERROR_DESCRIPTION": "TMDB is not answering. Try again, or choose “All”."
+-        },
+         "SHOWCASE_TOOLBAR": {
+             "SORT": "Sort order",
+             "WATCH_ALL": "All movies",
+@@ -2151,7 +2139,6 @@
+             "CATEGORIES_SHOWN": "Categories ({{count}})",
+             "CATEGORIES_TOOLTIP": "Choose the categories to show",
+             "RESULTS": "{{count}} result(s)",
+-            "RESULTS_MORE": "More than {{count}} results",
+             "SEARCH_LIST": "Search this list…",
+             "VIEW_GRID": "Grid view",
+             "VIEW_LIST": "List view",
+@@ -2590,7 +2577,6 @@
+             "LOAD_CATEGORIES_ERROR_HINT": "Please retry or verify portal settings.",
+             "ITEM_COUNT_ONE": "1 item",
+             "ITEM_COUNT_OTHER": "{{count}} items",
+-            "ITEM_COUNT_MORE": "More than {{count}} items",
+             "SEARCH": "Search",
+             "SEARCH_CATEGORIES": "Search categories",
+             "SHOWCASE_FILTER": "Categories…",
 diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index ec76fa99..91f70f92 100644
+index bcda07e8..6b4e71dd 100644
 --- a/apps/web/src/assets/i18n/fr.json
 +++ b/apps/web/src/assets/i18n/fr.json
-@@ -1024,7 +1024,6 @@
-         "NO_GROUPS_FOUND": "Aucun groupe trouvé",
-         "CATCHUP_AVAILABLE": "Replay disponible",
-         "CATCHUP_AVAILABLE_DAYS": "Replay disponible — {{days}} jours",
--        "SEEN_QUALITY": "Ce que la chaîne envoie vraiment, vu quand tu l'as regardée",
-         "TRY_DIFFERENT_SEARCH": "Essaie un autre terme de recherche",
-         "DETAILS_DIALOG": {
-             "GROUP": "Groupe",
-@@ -1459,8 +1458,6 @@
-             "KINDS_LABEL": "Chercher parmi les films ou les séries",
-             "GROUP_CATALOG": "Direct, Films et Séries",
-             "GROUP_PEOPLE": "Acteurs et réalisateurs",
--            "NEAR_TITLES": "Rien d’exact, peut-être :",
--            "NEAR_TITLES_TOO": "Titres proches :",
-             "GROUP_DOWNLOADS": "Téléchargements",
-             "GROUP_FAVORITES": "Favoris",
-             "GROUP_RECENT": "Historique",
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
-index 26e09f90..a1361627 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
-@@ -299,24 +299,21 @@ describe('CatalogCardMenuComponent', () => {
-         ).toHaveLength(1);
-     });
- 
--    // The mobile app, 3.31. Read in the sheets: jest drops a component's own
--    // styles. The rows are those of every right-click menu (idea 34).
-+    // The mobile app, 3.31. Read in the source: jest drops a component's own
-+    // styles.
-     it('gives each row 48px under a finger, the old 35.5px under a mouse', () => {
--        const sheet = (path: string) =>
--            readFileSync(resolve(process.cwd(), path), 'utf8').replace(
--                /\s+/g,
--                ' '
--            );
-+        const source = readFileSync(
-+            resolve(
-+                process.cwd(),
-+                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts'
-+            ),
-+            'utf8'
-+        ).replace(/\s+/g, ' ');
-         const row = (minHeight: string) =>
--            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.#{$name} .mat-mdc-menu-item { min-height: ${minHeight};`;
--        expect(
--            sheet(
--                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss'
--            )
--        ).toContain("@include context-menu.panel('catalog-card-menu-panel');");
--        const [mouse, finger] = sheet(
--            'libs/ui/styles/_context-menu-panel.scss'
--        ).split('@media (hover: none) and (pointer: coarse) { ');
-+            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.catalog-card-menu-panel .mat-mdc-menu-item { min-height: ${minHeight};`;
-+        const [mouse, finger] = source.split(
-+            '@media (hover: none) and (pointer: coarse) { '
-+        );
-         expect(mouse).toContain(row('0'));
-         expect(finger.startsWith(row('48px'))).toBe(true);
-     });
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts
-index 4f5f65e9..b6de0889 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts
-@@ -40,14 +40,6 @@ describe('createGridChannelTiles — what Direct’s tiles and rows read', () =>
-         expect(tiles.rowLabel(item, 'FR: Gulli (FR)', null)).toBe(
-             '522 FR Gulli'
-         );
--        // Idea 50: what it really sent, before its programme.
--        const seen = '720p · 25 i/s';
--        expect(tiles.tileLabel(item, item.title, 'Totally Spies', seen)).toBe(
--            'FR 522 Gulli 720p · 25 i/s, Totally Spies'
--        );
--        expect(tiles.rowLabel(item, item.title, null, seen)).toBe(
--            '522 FR Gulli 720p · 25 i/s'
--        );
-     });
- 
-     // The 4K badge of Direct (Hugo, 27 Nov 2026 at 12:45: « le badge 4K sur
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
-index fa2886ee..16757015 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
-@@ -21,26 +21,23 @@ export interface GridChannelTiles {
-     /**
-      * A tile's name (axe « label-content-name-mismatch », WCAG 2.5.3, 20 Nov
-      * 2026): the words it shows, in their order — the framed country, the
--     * number, the name, its « 4K », what it really sent when it was watched
--     * (idea 50) —, then its programme. A voice user names a tile by what is
--     * written on it; the name alone left the number out.
-+     * number, the name, its « 4K » —, then its programme. A voice user names
-+     * a tile by what is written on it; the name alone left the number out.
-      */
-     tileLabel(
-         item: GridChannelTileSource,
-         title: string,
--        programme: string | null | undefined,
--        seen?: string | null
-+        programme: string | null | undefined
-     ): string;
-     /**
-      * A row's name, as {@link tileLabel}: the words it shows in their order —
-      * the number, the framed country, the name (the old `.chNum` before
--     * `TitreMedia`), its « 4K », what it really sent —, then its programme.
-+     * `TitreMedia`), its « 4K » —, then its programme.
-      */
-     rowLabel(
-         item: GridChannelTileSource,
-         title: string,
--        programme: string | null | undefined,
--        seen?: string | null
-+        programme: string | null | undefined
-     ): string;
- }
- 
-@@ -122,17 +119,17 @@ export function createGridChannelTiles(
-     };
-     return {
-         tile,
--        tileLabel(item, title, programme, seen) {
-+        tileLabel(item, title, programme) {
-             const shown = tile(item, title);
-             return spoken(
--                [shown.prefix, shown.number, shown.name, ultraHd(shown), seen],
-+                [shown.prefix, shown.number, shown.name, ultraHd(shown)],
-                 programme
-             );
+@@ -2124,18 +2124,6 @@
+             "HINT": "Tu as vu ce film",
+             "HINT_MENU": "Tu as vu ce film (clic droit pour retirer la marque)"
          },
--        rowLabel(item, title, programme, seen) {
-+        rowLabel(item, title, programme) {
-             const shown = tile(item, title);
-             return spoken(
--                [shown.number, shown.prefix, shown.name, ultraHd(shown), seen],
-+                [shown.number, shown.prefix, shown.name, ultraHd(shown)],
-                 programme
-             );
-         },
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
-index 36f48f1e..dcf2c613 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
-@@ -128,11 +128,6 @@
-             }
-         }
- 
--        // The line's own 6px gap sets it apart.
--        .channel-tile-seen {
--            margin-inline-end: 0;
--        }
--
-         .channel-tile-live-dot {
-             width: 6px;
-             height: 6px;
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
-index 28e4bdf0..1b2f17a7 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
-@@ -258,16 +258,6 @@
-         white-space: nowrap;
-     }
- 
--    // Idea 50: what the channel really sent, kept whole after a long name.
--    .channel-row-seen {
--        flex: none;
--        color: var(--app-faint-color, #8b8b94);
--        font-size: 12px;
--        font-variant-numeric: tabular-nums;
--        font-weight: 400;
--        white-space: nowrap;
--    }
--
-     // `.titrePrefixe` (communs.md C8), as on the tile.
-     .channel-row-prefix {
-         flex: none;
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-index ef9105e2..6b5ae192 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-@@ -207,15 +207,6 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
-         color: var(--app-muted-color, #9494a4);
-     }
- 
--    // Idea 50: what the channel really sent, whole, before the programme.
--    .channel-tile-seen {
--        flex: none;
--        margin-inline-end: 8px;
--        color: var(--app-faint-color, #8b8b94);
--        font-variant-numeric: tabular-nums;
--        white-space: nowrap;
--    }
--
-     .channel-tile-now-title {
-         min-width: 0;
-         overflow: hidden;
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts
-index a01debc5..39e87c4c 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts
-@@ -152,25 +152,6 @@ describe('GridListComponent — the old list view of Direct (auroraTiles + listR
-         ).not.toBeNull();
-     });
- 
--    it('says after the name what a channel really sent, once it was watched (idea 50)', () => {
--        fixture.componentRef.setInput('seenQuality', (id: number) =>
--            id === 3 ? '4K' : null
--        );
--        const [golf, , bolivia] = render();
--        expect(
--            Array.from(bolivia.querySelectorAll('.channel-row-name > *')).map(
--                (part) => [part.className, part.textContent?.trim()]
--            )
--        ).toEqual([
--            ['channel-row-title', 'BOLIVIA'],
--            ['channel-row-seen', '4K'],
--        ]);
--        expect(bolivia.getAttribute('aria-label')).toBe(
--            'BOLIVIA 4K, Noticias de la mañana'
--        );
--        expect(golf.querySelector('.channel-row-seen')).toBeNull();
--    });
--
-     it('opens the channel on a click, and its star, after the row, toggles without opening it', () => {
-         const opened: GridListItem[] = [];
-         const toggled: GridListItem[] = [];
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts
-index 8987dd4f..3b31f6c3 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts
-@@ -276,30 +276,6 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
-         ).toBeNull();
-     });
- 
--    it('says what a channel really sent, before its programme, once it was watched (idea 50)', () => {
--        const cards = render(true, {
--            tilePrograms: new Map([
--                ['3', { program: { title: 'Noticias' }, progress: 40 }],
--            ]),
--            seenQuality: (id: number) => (id === 3 ? '1080p · 50 i/s' : null),
--        }).map((card) => card.nativeElement as HTMLElement);
--        const line = cards[2].querySelector('.channel-tile-now');
--        expect(
--            Array.from(line?.children ?? []).map((part) => [
--                part.className,
--                part.textContent?.trim(),
--            ])
--        ).toEqual([
--            ['channel-tile-seen', '1080p · 50 i/s'],
--            ['channel-tile-now-title', 'Noticias'],
--            ['channel-tile-live-dot', ''],
--        ]);
--        expect(cards[2].getAttribute('aria-label')).toBe(
--            'BOLIVIA 1080p · 50 i/s, Noticias'
--        );
--        expect(cards[0].querySelector('.channel-tile-seen')).toBeNull();
--    });
--
-     it('shows the logo, or the initials — never a TV icon', () => {
-         const cards = render(true);
-         expect(
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
-index 0eb8e387..c97a9fe3 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
-@@ -59,7 +59,6 @@
-                     : (badge?.text ?? null);
-             @let starting = inTitleIds(startingIds(), item);
-             @let unavailable = unavailableKey(item);
--            @let seen = seenQuality()?.(i.xtream_id);
-             <mat-card
-                 [attr.data-catalog-focus-key]="
-                     i.id ??
-@@ -84,15 +83,13 @@
-                         ? channelTiles.rowLabel(
-                               i,
-                               title,
--                              tileNow?.program?.title,
--                              seen
-+                              tileNow?.program?.title
-                           )
-                         : auroraTiles()
-                           ? channelTiles.tileLabel(
-                                 i,
-                                 title,
--                                tileNow?.program?.title,
--                                seen
-+                                tileNow?.program?.title
-                             ) +
-                             (unavailable
-                                 ? ' · ' + (unavailable | translate)
-@@ -184,16 +181,6 @@
-                                     >4K</span
-                                 >
-                             }
--                            @if (seen) {
--                                &ngsp;<span
--                                    class="channel-row-seen"
--                                    data-test-id="channel-row-seen"
--                                    [attr.title]="
--                                        'CHANNELS.SEEN_QUALITY' | translate
--                                    "
--                                    >{{ seen }}</span
--                                >
--                            }
-                         </span>
-                         @if (program) {
-                             &ngsp;<span
-@@ -388,17 +375,6 @@
-                         >&ngsp;
-                         @let program = tileNow?.program;
-                         <span class="channel-tile-now">
--                            @if (seen) {
--                                <!-- Idea 50: never on the name's line, where
--                                     a long name is cut already. -->
--                                <span
--                                    class="channel-tile-seen"
--                                    data-test-id="channel-tile-seen"
--                                    [attr.title]="
--                                        'CHANNELS.SEEN_QUALITY' | translate
--                                    "
--                                    >{{ seen }}</span>&ngsp;
--                            }
-                             @if (program) {
-                                 <!-- Its whole title on hover, cut by « … »
-                                      (the old `.nnNow`, direct.md § 3). -->
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-index 06d89e5c..f627da3d 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-@@ -229,14 +229,6 @@ export class GridListComponent {
-     readonly tilePrograms = input<ReadonlyMap<string, GridTileProgram> | null>(
+-        "PLATFORMS": {
+-            "LABEL": "Plateformes",
+-            "ALL": "Toutes",
+-            "PILL": "Plateforme",
+-            "SHEET": "Plateforme (source : JustWatch)",
+-            "SOURCE": "Les plus populaires d’abord · source : JustWatch",
+-            "SEARCHING": "Recherche des titres de la plateforme…",
+-            "EMPTY": "Rien de {{name}} dans cette liste.",
+-            "SHOW_ALL": "Tout afficher",
+-            "ERROR_TITLE": "Les titres de la plateforme ne sont pas arrivés",
+-            "ERROR_DESCRIPTION": "TMDB ne répond pas. Réessaie, ou choisis « Toutes »."
+-        },
+         "SHOWCASE_TOOLBAR": {
+             "SORT": "Ordre de tri",
+             "WATCH_ALL": "Tous les films",
+@@ -2151,7 +2139,6 @@
+             "CATEGORIES_SHOWN": "Catégories ({{count}})",
+             "CATEGORIES_TOOLTIP": "Choisir les catégories à afficher",
+             "RESULTS": "{{count}} résultat(s)",
+-            "RESULTS_MORE": "Plus de {{count}} résultats",
+             "SEARCH_LIST": "Rechercher dans cette liste…",
+             "VIEW_GRID": "Vue grille",
+             "VIEW_LIST": "Vue liste",
+@@ -2590,7 +2577,6 @@
+             "LOAD_CATEGORIES_ERROR_HINT": "Réessaie ou vérifie les paramètres du portail.",
+             "ITEM_COUNT_ONE": "1 élément",
+             "ITEM_COUNT_OTHER": "{{count}} éléments",
+-            "ITEM_COUNT_MORE": "Plus de {{count}} éléments",
+             "SEARCH": "Rechercher",
+             "SEARCH_CATEGORIES": "Rechercher des catégories",
+             "SHOWCASE_FILTER": "Catégories…",
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.html
+index c7198e7a..b7c1f57b 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.html
+@@ -50,28 +50,6 @@
+             </button>
+         </div>
+     </div>
+-} @else if (platforms?.chosen(); as platform) {
+-    <div
+-        class="catalog-empty-genre"
+-        data-test-id="catalog-empty-platform"
+-        role="status"
+-    >
+-        <h2>
+-            {{
+-                'WORKSPACE.PLATFORMS.EMPTY'
+-                    | translate: { name: platform.label }
+-            }}
+-        </h2>
+-        <div class="catalog-empty-genre__actions">
+-            <button
+-                type="button"
+-                class="catalog-empty-genre__button is-primary"
+-                (click)="platforms?.choose(null)"
+-            >
+-                {{ 'WORKSPACE.PLATFORMS.SHOW_ALL' | translate }}
+-            </button>
+-        </div>
+-    </div>
+ } @else {
+     <div class="catalog-empty" data-test-id="catalog-empty" role="status">
+         <mat-icon svgIcon="search" />
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts
+index 9c564942..650c6a15 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts
+@@ -22,8 +22,6 @@ describe('CatalogEmptyListComponent', () => {
          null
      );
--    /**
--     * Idea 50: Direct's tiles, what a channel really sent when it was watched
--     * here (« 1080p · 50 i/s »), by its `xtream_id`; null for one never
--     * watched. Null (every other grid) says nothing.
--     */
--    readonly seenQuality = input<
--        ((id: string | number | null | undefined) => string | null) | null
--    >(null);
-     // Before its output: on destroy it still reports an empty slice.
-     protected readonly visibleItems = watchGridVisibleItems(
-         this.items,
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-index 4f5edd32..fc8f2b69 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
-@@ -150,6 +150,7 @@ describe('ElectronXtreamDataSource (delegation)', () => {
-                 playlistId,
-                 'movies'
-             );
-+
-         });
- 
-         it('delegates content reads and search to the DB', async () => {
-@@ -169,7 +170,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
-                     playlistId,
-                     'movie one',
-                     ['movie', 'series'],
--                    true,
-                     true
-                 )
-             ).resolves.toEqual(items);
-@@ -177,7 +177,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
-                 playlistId,
-                 'movie one',
-                 ['movie', 'series'],
--                true,
-                 true
-             );
-         });
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-index d2a13f40..b9882d80 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
-@@ -454,8 +454,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
-         playlistId: string,
-         searchTerm: string,
-         types: string[],
--        excludeHidden?: boolean,
--        nearly?: boolean
-+        excludeHidden?: boolean
-     ): Promise<XtreamContentItem[]> {
-         const enabled = await this.getEnabledContentTypes(playlistId);
-         const selected = types.filter((type) =>
-@@ -466,8 +465,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
-             playlistId,
-             searchTerm,
-             selected,
--            excludeHidden,
--            nearly
-+            excludeHidden
+     const contentType = signal('vod');
+-    const chosen = signal<{ key: string; label: string } | null>(null);
+-    const choose = jest.fn();
+     const navigate = jest.fn();
+     const input = jest.fn();
+     /** The texts' answer; one test reads the counts they are given. */
+@@ -73,7 +71,6 @@ describe('CatalogEmptyListComponent', () => {
+                         playlist: signal({ id: 'p1' }),
+                         selectedCategoryTitle: signal('Drames'),
+                         searchElsewhere: elsewhere,
+-                        platforms: { chosen, choose },
+                     },
+                 },
+                 { provide: TranslateService, useValue: translate },
+@@ -177,23 +174,6 @@ describe('CatalogEmptyListComponent', () => {
          );
-     }
- 
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts
-index 432d7508..d4d2b29e 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts
-@@ -43,7 +43,6 @@ describe('Electron catalog selection metadata reads', () => {
-             'p',
-             'query',
-             ['live'],
--            undefined,
-             undefined
-         );
-         expect(dbService.getPlaylistById).not.toHaveBeenCalled();
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
-index 1216e01f..a6afddb1 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
-@@ -280,33 +280,6 @@ describe('PwaXtreamDataSource, each title folded once', () => {
-         expect(found[0]).toBe(cache.get('p-movie-content')?.[1]);
      });
  
--    // Idea 115: « Une faute de frappe ne cache plus le film ».
--    it('nor does a mistyped one, which gives the nearest titles to the page that asks for them', async () => {
--        const near = async (term: string) =>
--            (
--                await dataSource.searchContent(
--                    'p',
--                    term,
--                    ['movie'],
--                    false,
--                    true
--                )
--            ).map(({ name, nearMatch }) => [name, nearMatch]);
--        expect(await near('movie 2')).toEqual([['Été movie 2', undefined]]);
+-    // Idea 65: « Netflix » with nothing here, and the way back.
+-    it('says a platform has nothing here, and shows every title again', () => {
+-        chosen.set({ key: 'netflix', label: 'Netflix' });
+-        draw('');
+-        expect(at('catalog-empty')).toBeNull();
+-        expect(text('catalog-empty-platform', 'h2')).toBe(
+-            'WORKSPACE.PLATFORMS.EMPTY {"name":"Netflix"}'
+-        );
+-        at('catalog-empty-platform')?.querySelector('button')?.click();
+-        expect(choose).toHaveBeenCalledWith(null);
 -
--        reads = 0;
--        // What waits goes in before the typos are counted.
--        const waiting = jest.fn();
--        setTimeout(waiting);
--        expect(await near('moive 2')).toEqual([['Été movie 2', true]]);
--        expect(waiting).toHaveBeenCalled();
--        // The three it counted the typos of, then the one given.
--        expect(reads).toBe(4);
--        expect(
--            await dataSource.searchContent('p', 'moive 2', ['movie'])
--        ).toEqual([]);
+-        chosen.set(null);
+-        fixture.detectChanges();
+-        expect(at('catalog-empty-platform')).toBeNull();
+-        expect(at('catalog-empty')).not.toBeNull();
 -    });
 -
-     it('nor does a search after a sheet told more about a title', async () => {
-         await dataSource.searchContent('p', 'ete', ['movie', 'series']);
-         const movies = cache.get('p-movie-content');
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
-index e3a8c23f..54fffa3b 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
-@@ -21,7 +21,7 @@ import type { XtreamCachedContentItem } from './pwa-cached-content';
-  * Loaded with the first list, never at startup. Its lists are folded ahead
-  * and follow a sheet that tells more of a title (5-TEL-RECHERCHE-REPLIE-TOUT-F8).
-  */
--export type TitledRow = Pick<
-+type TitledRow = Pick<
-     XtreamCachedContentItem,
-     'name' | 'title' | 'stream_display_name'
- >;
-@@ -48,10 +48,10 @@ const ANYWHERE_SCORE = 60;
- /** « Up », « M6 »: anywhere, two letters are in every other title. */
- const ANYWHERE_MIN_LENGTH = 3;
+     it('opens Series’ own root', () => {
+         contentType.set('series');
+         elsewhere.set([{ name: 'Action', count: 2 }]);
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.ts
+index 96007ac3..49db814e 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.ts
+@@ -34,8 +34,6 @@ export class CatalogEmptyListComponent {
+     private readonly listSearch = inject(CATALOG_LIST_SEARCH);
  
--export const titleOf = (row: TitledRow): string =>
-+const titleOf = (row: TitledRow): string =>
-     row.name || row.title || row.stream_display_name || '';
+     readonly term = input('');
+-    /** Idea 65: a platform with nothing here, and the way back. */
+-    protected readonly platforms = this.catalog.platforms;
  
--export const nextTask = (): Promise<void> =>
-+const nextTask = (): Promise<void> =>
-     new Promise((resolve) => setTimeout(resolve, 0));
- 
- function foldTitle(title: string): string {
-@@ -79,9 +79,9 @@ function foldSome(rows: readonly TitledRow[], mayGoOn: () => boolean): boolean {
- }
- 
- /** The folded titles of a list, `sliceMs` of folding at a time. */
--export async function foldList(
-+async function foldList(
-     rows: readonly TitledRow[],
--    sliceMs = SEARCH_SLICE_MS
-+    sliceMs: number
- ): Promise<readonly string[]> {
-     for (;;) {
-         const sliceEnd = performance.now() + sliceMs;
-@@ -227,7 +227,7 @@ export async function searchTitles<T extends TitledRow>(
-     if (!typed.text) return [];
-     const typedGlued = typedForm(normalizeGluedSearchText(term));
-     const holdsAsTyped = createSearchTitleMatcher(term);
--    const folded = await foldList(rows);
-+    const folded = await foldList(rows, SEARCH_SLICE_MS);
- 
-     const scoreOf = (line: string, row: T): number | null => {
-         const [text, glued = text] = line.split('\n');
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
-index f80e7b2c..78650647 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
-@@ -316,8 +316,6 @@ describe('PwaXtreamDataSource', () => {
-             { stream_id: 3, name: 'Synthetic Sport World', category_id: '2' },
-             { stream_id: 4, name: 'Synthetic Sport Sur', category_id: '3' },
-         ]);
--        const ids = (rows: unknown) =>
--            (rows as XtreamContentItem[]).map((item) => item.xtream_id);
-         const shown = async () => ({
-             categories: (
-                 await dataSource.getCategories(
-@@ -329,25 +327,19 @@ describe('PwaXtreamDataSource', () => {
-             kept: (
-                 await dataSource.getCachedCategories('playlist-1', 'live')
-             ).map((category) => category.category_id),
--            titles: ids(
--                await dataSource.getContent('playlist-1', credentials, 'live')
--            ),
--            cached: ids(
-+            titles: (
-+                (await dataSource.getContent(
-+                    'playlist-1',
-+                    credentials,
-+                    'live'
-+                )) as XtreamContentItem[]
-+            ).map((item) => item.xtream_id),
-+            cached: (
-                 await dataSource.getCachedContent('playlist-1', 'live')
--            ),
--            found: ids(
-+            ).map((item) => item.xtream_id),
-+            found: (
-                 await dataSource.searchContent('playlist-1', 'sport', ['live'])
--            ),
--            // Idea 115: mistyped.
--            near: ids(
--                await dataSource.searchContent(
--                    'playlist-1',
--                    'sprot',
--                    ['live'],
--                    false,
--                    true
--                )
--            ),
-+            ).map((item) => item.xtream_id),
-         });
-         const reloadCategories = jest.fn().mockResolvedValue(undefined);
-         TestBed.inject(XTREAM_OPEN_CATALOGS).add({
-@@ -362,7 +354,6 @@ describe('PwaXtreamDataSource', () => {
-             titles: [1],
-             cached: [1],
-             found: [1],
--            near: [1],
-         });
-         // A favorite or a history row of a title left out still finds it, and
-         // « Gérer les catégories » still lists every category.
-@@ -395,7 +386,6 @@ describe('PwaXtreamDataSource', () => {
-             titles: [1, 2, 3, 4],
-             cached: [1, 2, 3, 4],
-             found: [1, 2, 3, 4],
--            near: [1, 2, 3, 4],
-         });
-         expect(apiService.getCategories).toHaveBeenCalledTimes(1);
-         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index 5ec9136e..fc62fce4 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -753,8 +753,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-         playlistId: string,
-         searchTerm: string,
-         types: string[],
--        excludeHidden?: boolean,
--        nearly?: boolean
-+        excludeHidden?: boolean
-     ): Promise<XtreamContentItem[]> {
-         void excludeHidden;
-         const { searchTitles } = await import('./pwa-title-search');
-@@ -770,20 +769,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-                 await this.contentUnderBox(playlistId, type, held)
-             );
-         }
--        if (found.length > 0 || !nearly) {
--            return found as XtreamContentItem[];
--        }
--        // Idea 115, its rule loaded by the first search that finds nothing.
--        const { findNearTitles } = await import('./pwa-near-titles');
--        return (await findNearTitles<XtreamCachedContentItem>(
--            types.map((type) => ({
--                rows:
--                    this.contentCache.get(`${playlistId}-${type}-content`) ??
--                    [],
--                listed: (rows) => this.contentUnderBox(playlistId, type, rows),
--            })),
--            searchTerm
--        )) as XtreamContentItem[];
-+        return found as XtreamContentItem[];
-     }
- 
-     /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-index 255776ab..8cf16f97 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-@@ -102,8 +102,6 @@ export interface XtreamContentItem {
-     added_at?: string;
-     viewed_at?: string;
-     position?: number | null;
--    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
--    nearMatch?: boolean;
-     /** Last confirmed availability of a persisted collection snapshot. */
-     catalog_status?: XtreamFavoriteCatalogStatus;
-     /** PWA evidence: absence may recover sparsely; a known conflict needs confirmation. */
-@@ -372,17 +370,13 @@ export interface IXtreamDataSource {
-     // =========================================================================
- 
-     /**
--     * Search content within a playlist. `nearly`: when nothing holds the
--     * term as typed, the titles nearest to it, each marked `nearMatch` (idea
--     * 115). Only the search page asks for it: a title « Me prévenir » waits
--     * for has not arrived because another one looks like it.
-+     * Search content within a playlist
-      */
-     searchContent(
-         playlistId: string,
-         searchTerm: string,
-         types: string[],
--        excludeHidden?: boolean,
--        nearly?: boolean
-+        excludeHidden?: boolean
-     ): Promise<XtreamContentItem[]>;
- 
-     /**
-diff --git a/libs/portal/xtream/data-access/src/lib/services/index.ts b/libs/portal/xtream/data-access/src/lib/services/index.ts
-index a85ed5b4..39741c59 100644
---- a/libs/portal/xtream/data-access/src/lib/services/index.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/index.ts
-@@ -4,7 +4,6 @@ export * from './favorites.service';
- export * from './xtream-api.service';
- export * from './xtream-full-epg.service';
- export * from './xtream-hidden-titles.service';
--export * from './xtream-seen-quality.service';
- export * from './xtream-url.service';
- export * from './xtream-vod-playback-source';
- export * from './xtream-xmltv-fallback.service';
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
-index fa17a7cf..85cb070a 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
-@@ -190,7 +190,6 @@ describe('withSearch results and errors', () => {
-             term: 'news',
-             types: ['live'],
-             excludeHidden: true,
--            nearly: true,
-         };
-         // The answer it had goes with the failure: nothing left to hold.
-         await store.searchContent(search);
-@@ -207,7 +206,6 @@ describe('withSearch results and errors', () => {
-             'playlist-1',
-             'news',
-             ['live'],
--            true,
-             true
-         );
-         expect(store.searchError()).toBe(false);
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
-index f9f16907..f544351b 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
-@@ -51,8 +51,6 @@ type SearchContentParams = {
-     term: string;
-     types: string[];
-     excludeHidden?: boolean;
--    /** Nothing as typed: the titles nearest to it (idea 115). */
--    nearly?: boolean;
- };
+     /** The categories that have it; null: nothing to say about them. */
+     protected readonly elsewhere = computed(() =>
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts
+index 345e13e7..20828f21 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts
+@@ -8,11 +8,6 @@ export function createCatalogItemSubtitle<C, I, S>(
+     watchFilter: ReturnType<typeof createCatalogWatchFilter>
+ ) {
+     return computed(() => {
+-        const platforms = catalog.platforms;
+-        if (platforms?.failed())
+-            return { key: 'WORKSPACE.PLATFORMS.ERROR_TITLE', params: {} };
+-        if (platforms?.searching())
+-            return { key: 'WORKSPACE.PLATFORMS.SEARCHING', params: {} };
+         if (catalog.contentError?.())
+             return { key: 'PORTALS.CATALOG_LOAD_ERROR.TITLE', params: {} };
+         if (watchFilter.blocked())
+@@ -25,12 +20,6 @@ export function createCatalogItemSubtitle<C, I, S>(
+         if (catalog.isPaginatedContentLoading())
+             return { key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING', params: {} };
+         const count = catalog.categoryItemCount();
+-        // A platform's list still growing (idea 65): never its last count.
+-        if (platforms?.more())
+-            return {
+-                key: 'WORKSPACE.CONTEXT.ITEM_COUNT_MORE',
+-                params: { count },
+-            };
+         return {
+             key:
+                 count === 1
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts
+index 27ecf0c1..4df815ba 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts
+@@ -1,17 +1,14 @@
+ import { CatalogCardMenuComponent } from './catalog-card-menu/catalog-card-menu.component';
+ import { CatalogEmptyListComponent } from './catalog-empty-list/catalog-empty-list.component';
+ import { CatalogFeaturedComponent } from './catalog-featured/catalog-featured.component';
+-import { CatalogPlatformsComponent } from './catalog-platforms/catalog-platforms.component';
  
  /**
-@@ -128,10 +126,6 @@ export function withSearch() {
-                         typeof searchTermOrParams === 'string'
-                             ? excludeHiddenArg
-                             : searchTermOrParams.excludeHidden;
--                    const nearly =
--                        typeof searchTermOrParams === 'string'
--                            ? undefined
--                            : searchTermOrParams.nearly;
- 
-                     // Access parent store's playlistId (from withPortal)
-                     const storeAny = store as ParentSearchStoreLike;
-@@ -164,8 +158,7 @@ export function withSearch() {
-                             playlistId,
-                             searchTerm,
-                             types,
--                            excludeHidden,
--                            nearly
-+                            excludeHidden
-                         );
-                         if (runtime.supportsXtreamSqliteDataSource) {
-                             databaseQuery = query.then(
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
-index 5eb0a4a1..f5c850d1 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
-@@ -61,8 +61,6 @@ export class StubGridListComponent {
-     readonly startingIds = input<ReadonlySet<string> | null>(null);
-     /** The programme on air under each tile on screen (C88 A). */
-     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
--    /** What a channel really sent when it was watched here (idea 50). */
--    readonly seenQuality = input<((id: number) => string | null) | null>(null);
-     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
-     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
-     readonly visibleItemsChange = output<Record<string, unknown>[]>();
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
-index d40a46ea..481ba54a 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
-@@ -376,7 +376,6 @@
-                         (favoriteToggled)="liveRootFavorites.toggle($event)"
-                         [startingIds]="liveStartingIds()"
-                         [tilePrograms]="liveTileEpg.programs()"
--                        [seenQuality]="seenQualityText"
-                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
-                         (itemClicked)="onLiveRootItemClick($event)"
-                     >
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-index fd201499..62a54c18 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-@@ -130,10 +130,6 @@ import { AccountFullCheckService } from '../account-full/account-full-check.serv
- import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
- import { LiveStartSlowNotice } from './live-start-slow-notice';
- import { injectLiveSessionFailures } from './live-session-failures';
--import {
--    injectSeenQualityText,
--    injectSeenQualityWatch,
--} from './live-seen-quality';
- import { injectXtreamRecentHistory } from '../xtream-recent-history';
- import { injectXtreamGridFavorites } from '../xtream-grid-favorites';
- import { createXtreamLiveCategoryNames } from '../xtream-catalog-category-names';
-@@ -445,8 +441,6 @@ export class LiveStreamLayoutComponent
-     readonly liveView = createLiveTilesView();
-     /** What the player saw of the channels he started here (C179, C236 a). */
-     private readonly liveStarts = injectLiveSessionFailures();
--    /** Idea 50: what each channel watched here really sent, on its tile. */
--    readonly seenQualityText = injectSeenQualityText();
-     /**
-      * C179 (Hugo, 29 Nov 2026 at 02:27: « s'il y a déjà une personne dessus,
-      * mettre du coup le message. Pour dire qu'il y a quelqu'un sur le
-@@ -548,11 +542,6 @@ export class LiveStreamLayoutComponent
-             ? this.panelPlayback()
-             : null;
-     });
--    /** Idea 50: reads it on the picture of the channel playing. */
--    private readonly seenQualityWatch = injectSeenQualityWatch(
--        this.inlinePlayerElement,
--        this.activePlayback
--    );
-     private readonly activeLiveItemId = signal<number | null>(null);
-     private readonly activeGuideItem = signal<XtreamLiveChannelItem | null>(
-         null
-@@ -1179,11 +1168,6 @@ export class LiveStreamLayoutComponent
-         const account = this.xtreamStore.currentPlaylist();
-         if (!item || !account || this.panelCatchupProgram()) return;
-         this.liveStarts.playing(account, item);
--        this.seenQualityWatch.started({
--            accountId: account.id,
--            channelId: item.xtream_id,
--            playback,
--        });
-         // The versions that died before this one: the next click on the
-         // channel starts the one that plays at once, without losing on them
-         // the seconds they just took (3R-JUMELLES-MORTES-WARN).
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
-index 651bd82f..63040d70 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
-@@ -1,15 +1,10 @@
- import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { By } from '@angular/platform-browser';
--import { XtreamSeenQualityService } from '@iptvnator/portal/xtream/data-access';
- import { NetworkStatusService } from '@iptvnator/services';
- import { PlayingStreamsService } from '@iptvnator/ui/playback';
- import { LiveStreamLayoutComponent } from './live-stream-layout.component';
- import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
--import {
--    playlist,
--    sampleChannel,
--    StubWebPlayerViewComponent,
--} from './live-stream-layout-stubs.spec-data';
-+import { sampleChannel } from './live-stream-layout-stubs.spec-data';
- 
- /** Lets the `.then` after `moveOn` run. */
- const settle = async () => {
-@@ -143,30 +138,12 @@ describe('Direct plays the version that plays, for a channel that just failed',
-         const playback = component.activePlayback();
-         if (playback?.streamUrl !== urlOf(france2Hd.xtream_id))
-             throw new Error('France 2 HD does not play.');
--        // Its name says « HD », its picture 1080p (idea 50).
--        fixture.detectChanges();
--        const video = document.createElement('video');
--        Object.defineProperties(video, {
--            videoWidth: { value: 1920 },
--            videoHeight: { value: 1080 },
--            paused: { value: false },
--        });
--        fixture.debugElement
--            .query(By.directive(StubWebPlayerViewComponent))
--            .nativeElement.append(video);
- 
-         component.onInlinePlaybackStarted(playback);
--        fixture.detectChanges();
- 
--        const seen = TestBed.inject(XtreamSeenQualityService);
-         expect(startOf(france2Hd.xtream_id)).toBe(true);
--        expect(seen.of(playlist.id, france2Hd.xtream_id)?.quality).toBe(
--            '1080p'
--        );
--        expect(component.seenQualityText(france2Hd.xtream_id)).toBe('1080p');
-         // France 2 FHD's own stream never played.
-         expect(startOf(france2.xtream_id)).toBe(false);
--        expect(seen.of(playlist.id, france2.xtream_id)).toBeNull();
+  * The page's own pieces, one entry of its `imports` (the page sits at
+  * ESLint's 400 lines): the featured title over IPTVnator's grid, the
+- * cards' right-click menu (C73 B), the old empty list, and the platforms
+- * (idea 65).
++ * cards' right-click menu (C73 B), and the old empty list.
+  */
+ export const CATALOG_PAGE_PARTS = [
+     CatalogFeaturedComponent,
+     CatalogCardMenuComponent,
+     CatalogEmptyListComponent,
+-    CatalogPlatformsComponent,
+ ] as const;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts
+index c2f04f82..c69ba15c 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts
+@@ -2,7 +2,6 @@ import { signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
+ import {
+-    PORTAL_CATALOG_FACADE,
+     PortalCatalogSortMode,
+     PortalWatchStateFilter,
+ } from '@iptvnator/portal/shared/util';
+@@ -182,43 +181,6 @@ describe('createCatalogPhoneSheets', () => {
+         expect(setWatch).toHaveBeenCalledWith(null);
      });
  
-     it('never starts a version that is not known to play, nor another country’s', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
-index 6e1a0d44..7fd40edb 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
-@@ -107,8 +107,6 @@ class StubGridListComponent {
-     > | null>(null);
-     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
-     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
--    /** What a channel really sent when it was watched here (idea 50). */
--    readonly seenQuality = input<((id: number) => string | null) | null>(null);
-     readonly visibleItemsChange = output<Record<string, unknown>[]>();
-     readonly itemClicked = output<unknown>();
- }
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
-index 840926e4..ca60ceda 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
-@@ -33,10 +33,6 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", ()
-             By.directive(StubGridListComponent)
-         ).componentInstance as StubGridListComponent;
-         expect(grid.tilePrograms()).toEqual(new Map());
--        // Idea 50: what each channel sent when it was watched here.
--        expect(grid.seenQuality()).toBe(
--            fixture.componentInstance.seenQualityText
--        );
- 
-         grid.visibleItemsChange.emit([channel]);
-         const start = Math.floor(Date.now() / 1000) - 600;
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
-index 157ef01c..1f313baf 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
-@@ -46,7 +46,6 @@
-                 "
-                 [showEpg]="supportsProviderEpg"
-                 [starting]="isStarting(item)"
--                [seenQuality]="seenQualityText(item.xtream_id)"
-                 [catchupAvailable]="isCatchupAvailable(item)"
-                 [catchupDays]="catchupDays(item)"
-                 [showFavoriteButton]="true"
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
-index 56ed70fa..2c298a75 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
-@@ -17,7 +17,6 @@ import {
-     FavoriteItem,
-     EpgQueueService,
-     FavoritesService,
--    XtreamSeenQualityService,
-     XtreamStore,
- } from '@iptvnator/portal/xtream/data-access';
- import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-@@ -1016,15 +1015,6 @@ describe('PortalChannelsListComponent', () => {
-             .injector.get(ChannelListItemComponent);
-         expect(virtualScroll.itemSize).toBe(52);
-         expect(channelRow.showEpg()).toBe(false);
--        // Idea 50: said once the channel was watched here.
--        expect(channelRow.seenQuality()).toBeNull();
--        currentPlaylist.set(demoPlaylist);
--        TestBed.inject(XtreamSeenQualityService).note(demoPlaylist.id, 50, {
--            quality: '4K',
--            frameRate: null,
+-    // Idea 65: « Netflix » by a pill too, its sheet naming JustWatch.
+-    it('opens the platforms, « Toutes » first, and applies the one touched', () => {
+-        const NETFLIX = { key: 'netflix', label: 'Netflix' };
+-        const options = signal<(typeof NETFLIX)[]>([]);
+-        const chosen = signal<typeof NETFLIX | null>(null);
+-        const choose = jest.fn();
+-        expect(create().platformLabelKey()).toBeNull();
+-        TestBed.resetTestingModule().configureTestingModule({
+-            providers: [
+-                { provide: MatDialog, useValue: { open } },
+-                {
+-                    provide: PORTAL_CATALOG_FACADE,
+-                    useValue: { platforms: { options, chosen, choose } },
+-                },
+-            ],
 -        });
--        fixture.detectChanges();
--        expect(channelRow.seenQuality()).toBe('4K');
-         expect(
-             fixture.nativeElement
-                 .querySelector('.channel-list-item')
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-index 467389e4..22d2b906 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-@@ -83,7 +83,6 @@ import {
-     prepareLiveChannelSearch,
-     searchLiveChannels,
- } from '../live-stream-layout/live-channel-search';
--import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
- 
- export interface XtreamChannelListItem {
-     readonly category_id?: string | number;
-@@ -141,8 +140,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
-     readonly startingIds = input<ReadonlySet<string> | null>(null);
- 
-     readonly xtreamStore = inject(XtreamStore);
--    /** Idea 50: what each channel watched here really sent. */
--    protected readonly seenQualityText = injectSeenQualityText();
-     private readonly favoritesService = inject(FavoritesService);
-     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
-     private readonly epgQueueService = inject(EpgQueueService);
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss
-index 4ba8b511..f46e8d60 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss
-@@ -96,13 +96,6 @@ $gutter: var(--search-layout-gutter, 16px);
-         padding: 24px 0 0;
-     }
- 
--    :host .search-near {
--        margin: 24px 0 0;
--        padding: 0;
--        font-size: 14px;
--        color: $muted;
--    }
+-        const sheets = create();
+-        // TMDB off, or not answering yet: no pill.
+-        expect(sheets.platformLabelKey()).toBeNull();
+-        options.set([NETFLIX]);
+-        expect(sheets.platformLabelKey()).toBe('WORKSPACE.PLATFORMS.PILL');
 -
-     :host .search-group .search-group__title {
-         align-items: baseline;
-         gap: 8px;
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
-index cdcd3e1a..c74a429a 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
-@@ -171,7 +171,6 @@ class SearchLayoutStubComponent {
-     readonly nearEndThresholdPx = input<number>();
-     readonly searchTerm = input<string>();
-     readonly resultsCount = input<number>();
--    readonly showResultsCount = input<boolean>();
-     readonly isLoading = input<boolean>();
-     readonly hasError = input<boolean>();
-     readonly backAvailable = input<boolean>();
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-index e14d436f..a96ab3b5 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-@@ -191,18 +191,13 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-             return shown(page);
-         }
- 
--        function answer(
--            page: HTMLElement,
--            titles: string[],
--            nearMatch?: true
--        ): string {
-+        function answer(page: HTMLElement, titles: string[]): string {
-             const store = TestBed.inject(
-                 XtreamStore
-             ) as unknown as MockXtreamStore;
-             store.searchResults.set(
-                 titles.map(
--                    (title, id) =>
--                        ({ id, title, type: 'movie', nearMatch }) as never
-+                    (title, id) => ({ id, title, type: 'movie' }) as never
-                 )
-             );
-             store.searchResultsTerm.set(store.searchTerm());
-@@ -221,7 +216,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-             );
-             const parts = [
-                 ...people,
--                area.querySelector('[data-test-id="search-near"]') && 'near',
-                 area.querySelector('.loading-state') && 'spinner',
-                 empty?.includes('SEARCH_VIEW.INITIAL_TITLE') && 'start',
-                 empty?.includes('SEARCH_VIEW.NO_RESULTS_FOR') &&
-@@ -570,16 +564,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-                 await pause(page);
-                 late([]);
-                 expect(await pause(page, 0)).toEqual(KOH_LANTA);
--
--                // Idea 115: beside them, titles only near the term. The guide
--                // has the very one: « Rien d'exact » would be wrong.
--                answer(page, ['Koh-Lantern'], true);
--                expect(onTv(page)).toEqual(KOH_LANTA);
--                expect(
--                    page
--                        .querySelector('[data-test-id="search-near"]')
--                        ?.textContent?.trim()
--                ).toBe('PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO');
-             });
- 
-             it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {
-@@ -733,51 +717,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-             });
-         });
- 
--        // Idea 115: « tu tapes « intersteler » […] et le bon film sort, sous
--        // « Rien d'exact, peut-être : » ».
--        it('says when the titles are only near the term, and still offers « Me prévenir »', () => {
--            const page = render();
--            type(page, 'intersteler');
--            expect(answer(page, ['Interstellar'], true)).toBe(
--                'near + alert + 1 cards for « intersteler »'
--            );
--            const phrase = page.querySelector(
--                '[data-test-id="search-near"]'
--            ) as Element;
--            expect(phrase.textContent?.trim()).toBe(
--                'PORTALS.SEARCH_VIEW.NEAR_TITLES'
--            );
--            expect(
--                phrase.compareDocumentPosition(
--                    page.querySelector('.results-grid') as Element
--                ) & Node.DOCUMENT_POSITION_FOLLOWING
--            ).toBeTruthy();
--            // « 1 résultat trouvé » would say it is the one.
--            expect(page.querySelector('.results-count')).toBeNull();
--
--            type(page, 'interstell');
--            expect(answer(page, ['Interstellar'])).toBe(
--                '1 cards for « interstell »'
--            );
--            expect(page.querySelector('.results-count')).not.toBeNull();
--        });
--
--        it('asks for them only once the whole catalog is there: the very title may still come', () => {
--            const page = render();
--            const store = TestBed.inject(
--                XtreamStore
--            ) as unknown as MockXtreamStore;
--            const asked = () =>
--                store.searchContent.mock.calls.map(([{ nearly }]) => nearly);
--            expect(asked().at(-1)).toBe(true);
--            store.searchContent.mockClear();
--            store.isImporting.set(true);
--            type(page, 'intersteler');
--            store.isImporting.set(false);
--            fixture.detectChanges();
--            expect(asked()).toEqual([false, true]);
--        });
--
-         it('waits at once when nothing was answered yet', () => {
-             expect(type(render(), 'ame')).toBe('spinner for « ame »');
-         });
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
-index 54a34dd6..d9a60267 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
-@@ -8,7 +8,6 @@
-         people.shown().length +
-         (onTv()?.rows.length ?? 0)
-     "
--    [showResultsCount]="!nearOnly()"
-     [isLoading]="isWaitShown() && extraResultsCount() === 0"
-     [hasError]="xtreamStore.searchError()"
-     (retryClick)="executeSearch()"
-@@ -127,23 +126,6 @@
-                 {{ 'PORTALS.SEARCH_VIEW.GROUP_CATALOG' | translate }}
-             </h2>
-         }
--        @if (nearOnly() && shownSearchResults().length > 0) {
--            <!-- Idea 115: under it, the titles nearest to a mistyped one. A
--                 person, a setting, a programme may answer the term itself. -->
--            @let answered =
--                extraResultsCount() +
--                    people.shown().length +
--                    (onTv()?.rows.length ?? 0) >
--                0;
--            <p class="search-near" data-test-id="search-near" role="status">
--                {{
--                    (answered
--                        ? 'PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO'
--                        : 'PORTALS.SEARCH_VIEW.NEAR_TITLES'
--                    ) | translate
--                }}
--            </p>
--        }
-         @if (phone()) {
-             <!-- The phone (recherche.html:185-225): Films, Séries, TV en
-                  direct, each with its count; the same window, in their order. -->
-@@ -261,8 +243,7 @@
-     <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
-          ngProjectAs: its bound [filters] reads as the filters' slot too.
-          A title he hid himself is there already: nothing to wait for. A
--         programme is not the film he waits for (idea 57), nor is a title
--         only near the term (idea 115). -->
-+         programme is not the film he waits for (idea 57). -->
-     <app-search-wait
-         ngProjectAs="[empty]"
-         [term]="shownTerm()"
-@@ -270,7 +251,9 @@
-         [filters]="filters()"
-         [excludeHidden]="excludeHidden()"
-         [results]="
--            exactResults().length + extraResultsCount() + people.shown().length
-+            foundSearchResults().length +
-+            extraResultsCount() +
-+            people.shown().length
-         "
-         [busy]="isWaitShown() || xtreamStore.searchError()"
-         [minLength]="minNotFoundLength"
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
-index 3e05b48c..9c0ae003 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
-@@ -53,14 +53,6 @@
-     }
- }
- 
--// Idea 115: « Rien d’exact, peut-être : », over the titles near the term.
--.search-near {
--    margin: 0 0 1rem;
--    padding: 0 8px;
--    font-size: 1rem;
--    color: var(--mat-sys-on-surface);
--}
--
- .search-group__title {
-     display: flex;
-     align-items: baseline;
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
-index e83e747c..1005f106 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
-@@ -366,18 +366,6 @@ export class SearchResultsComponent implements AfterViewInit {
-             : this.foundSearchResults()
-     );
- 
--    /**
--     * Idea 115: nothing holds the term as typed, the titles found are the
--     * nearest to it (« intersteler » → Interstellar).
--     */
--    readonly nearOnly = computed(
--        () => this.xtreamStore.searchResults()[0]?.nearMatch === true
--    );
--    /** What answers the term itself: never a title only near it. */
--    readonly exactResults = computed(() =>
--        this.nearOnly() ? [] : this.foundSearchResults()
--    );
--
-     /**
-      * The catalog a search reads is still loading, and gave nothing yet. Two
-      * letters keep the start of the page meanwhile, as when they find nothing.
-@@ -791,8 +779,6 @@ export class SearchResultsComponent implements AfterViewInit {
-             term: this.searchTerm(),
-             types,
-             excludeHidden,
--            // The very title may still be on its way with the catalog.
--            nearly: this.isCatalogReady(),
-         });
-     }
- 
-diff --git a/libs/services/src/lib/database-electron.service.spec.ts b/libs/services/src/lib/database-electron.service.spec.ts
-index a7d4681e..d108ecd6 100644
---- a/libs/services/src/lib/database-electron.service.spec.ts
-+++ b/libs/services/src/lib/database-electron.service.spec.ts
-@@ -139,19 +139,6 @@ describe('DatabaseService browser guards', () => {
-         expect(lookup.mock.calls).toEqual([[42, 'synthetic-source', 'movie']]);
-     });
- 
--    // Idea 115: a word lost here, and a typo hides the film again.
--    it('forwards every word of a search, the titles near it too', async () => {
--        const dbSearchContent = jest.fn().mockResolvedValue([]);
--        Object.defineProperty(window, 'electron', {
--            configurable: true,
--            value: { dbSearchContent },
--        });
--        await service.searchXtreamContent('p1', 'news', ['live'], false, true);
--        expect(dbSearchContent.mock.calls).toEqual([
--            ['p1', 'news', ['live'], false, true],
+-        sheets.openPlatform();
+-        const { sheet } = opened();
+-        expect(sheet?.titleKey).toBe('WORKSPACE.PLATFORMS.SHEET');
+-        expect(sheet?.chosen).toBeNull();
+-        expect(sheet?.options).toEqual([
+-            { value: null, labelKey: 'WORKSPACE.PLATFORMS.ALL' },
+-            { value: 'netflix', labelKey: 'Netflix' },
 -        ]);
+-        closed.next({ value: 'netflix' });
+-        closed.complete();
+-        expect(choose).toHaveBeenCalledWith('netflix');
+-        chosen.set(NETFLIX);
+-        expect(sheets.platformLabelKey()).toBe('Netflix');
 -    });
 -
-     it('does not report success when the favorites worker rejects a conflicting identity', async () => {
-         Object.defineProperty(window, 'electron', {
-             configurable: true,
-diff --git a/libs/services/src/lib/database-electron.service.ts b/libs/services/src/lib/database-electron.service.ts
-index 77218538..936abf06 100644
---- a/libs/services/src/lib/database-electron.service.ts
-+++ b/libs/services/src/lib/database-electron.service.ts
-@@ -55,8 +55,6 @@ export interface XtreamContent {
-     added_at?: string;
-     viewed_at?: string;
-     position?: number | null;
--    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
--    nearMatch?: boolean;
- }
+     it('opens one sheet at a time: a second touch while it is up opens nothing', () => {
+         const sheets = create();
+         sheets.openSort();
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
+index 3a7ff229..58e11065 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts
+@@ -1,7 +1,6 @@
+ import { computed, inject, Signal } from '@angular/core';
+ import { MatDialog } from '@angular/material/dialog';
+ import {
+-    PORTAL_CATALOG_FACADE,
+     PortalCatalogSortMode,
+     PortalWatchStateFilter,
+ } from '@iptvnator/portal/shared/util';
+@@ -23,10 +22,6 @@ type WatchFilterOption = (typeof CATALOG_WATCH_FILTER_OPTIONS)[number];
+ const SORT_SHEET_MOVIES = 'WORKSPACE.SHOWCASE_TOOLBAR.SORT_SHEET_MOVIES';
+ const SORT_SHEET_SERIES = 'WORKSPACE.SHOWCASE_TOOLBAR.SORT_SHEET_SERIES';
+ const WATCH_SHEET = 'WORKSPACE.SHOWCASE_TOOLBAR.WATCH_SHEET';
+-/** Its title names JustWatch, as TMDB asks (idea 65). */
+-const PLATFORM_SHEET = 'WORKSPACE.PLATFORMS.SHEET';
+-const PLATFORM_NONE = 'WORKSPACE.PLATFORMS.PILL';
+-const PLATFORM_ALL = 'WORKSPACE.PLATFORMS.ALL';
+ /** A sort outside the list (`catalogSortLabels`): read as custom. */
+ const CUSTOM_SORT = 'WORKSPACE.SORT_CUSTOM';
  
- export interface XtreamPlaylist {
-@@ -674,22 +672,19 @@ export class DatabaseService {
-     }
- 
-     /**
--     * Search content within a playlist. `nearly`: when nothing holds the
--     * term as typed, the titles nearest to it (idea 115).
-+     * Search content within a playlist
-      */
-     async searchXtreamContent(
-         playlistId: string,
-         searchTerm: string,
-         types: string[],
--        excludeHidden?: boolean,
--        nearly?: boolean
-+        excludeHidden?: boolean
-     ): Promise<XtreamContent[]> {
-         return await window.electron.dbSearchContent(
-             playlistId,
-             searchTerm,
-             types,
--            excludeHidden,
--            nearly
-+            excludeHidden
-         );
-     }
- 
-diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
-index 15933c7e..313df69e 100644
---- a/libs/shared/interfaces/src/index.ts
-+++ b/libs/shared/interfaces/src/index.ts
-@@ -79,7 +79,6 @@ export * from './lib/duplicate-title-key.util';
- export * from './lib/search-text-fold.util';
- export * from './lib/short-search-term.util';
- export * from './lib/folded-text-filter.util';
--export * from './lib/near-title.util';
- export * from './lib/title-normalization.util';
- export * from './lib/tmdb.interface';
- export * from './lib/vod-source.interface';
-diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-index b316e8f8..31ead48d 100644
---- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
-+++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-@@ -554,8 +554,6 @@ export interface ElectronBridgeXtreamContent {
-     added_at?: string;
-     viewed_at?: string;
-     position?: number | null;
--    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
--    nearMatch?: boolean;
- }
- 
- export type ElectronBridgeXtreamContentStream =
-@@ -1408,9 +1406,7 @@ export interface ElectronBridgeApi
-         playlistId: string,
-         searchTerm: string,
-         types: string[],
--        excludeHidden?: boolean,
--        /** Nothing as typed: the titles nearest to it (`nearMatch`). */
--        nearly?: boolean
-+        excludeHidden?: boolean
-     ) => Promise<ElectronBridgeXtreamContent[]>;
-     dbGetGlobalRecentlyAdded: (
-         kind: ElectronBridgeGlobalRecentlyAddedKind,
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
-index f1b5a83f..4dd2d4ef 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
-@@ -45,15 +45,6 @@
-         <div class="channel-details">
-             <div class="channel-name-row">
-                 <div class="channel-name">{{ displayName() }}</div>
--                @if (showEpg() ? null : seenQuality(); as seen) {
--                    <!-- The guide off, the row has this line only. -->
--                    <span
--                        class="epg-time epg-seen"
--                        data-test-id="channel-seen-quality"
--                        [attr.title]="'CHANNELS.SEEN_QUALITY' | translate"
--                        >{{ seen }}</span
--                    >
--                }
-                 @if (showEpg() && catchupAvailable()) {
-                     <mat-icon
-                         class="catchup-badge"
-@@ -77,20 +68,7 @@
-                     <div class="epg-title epg-title--now">
-                         {{ program.title }}
-                     </div>
--                    <div
--                        class="epg-timeline"
--                        [class.epg-timeline--seen]="seenQuality()"
--                    >
--                        @if (seenQuality(); as seen) {
--                            <span
--                                class="epg-time epg-seen"
--                                data-test-id="channel-seen-quality"
--                                [attr.title]="
--                                    'CHANNELS.SEEN_QUALITY' | translate
--                                "
--                                >{{ seen }}</span
--                            >
--                        }
-+                    <div class="epg-timeline">
-                         <span class="epg-time">{{
-                             programDisplayMs(
-                                 program.start,
-@@ -114,16 +92,6 @@
-                     </div>
-                 } @else {
-                     <div class="epg-placeholder">
--                        @if (seenQuality(); as seen) {
--                            <span
--                                class="epg-seen"
--                                data-test-id="channel-seen-quality"
--                                [attr.title]="
--                                    'CHANNELS.SEEN_QUALITY' | translate
--                                "
--                                >{{ seen }}</span
--                            >
--                        }
-                         {{ 'EPG.NO_PROGRAM_INFO' | translate }}
-                     </div>
-                 }
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
-index 6ad21596..d10cfdfb 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
-@@ -225,20 +225,6 @@
-     gap: 10px;
- }
- 
--// Idea 50: what the channel really sent, a column before the times, whole:
--// the bar gives it its room.
--.epg-timeline--seen {
--    grid-template-columns: auto auto minmax(0, 1fr) auto;
--}
+@@ -54,10 +49,6 @@ export interface CatalogPhoneSheetsPage {
+  */
+ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
+     const dialog = inject(MatDialog);
+-    /** Idea 65: where the provider has them (Xtream's Films and Series). */
+-    const platforms = inject(PORTAL_CATALOG_FACADE, {
+-        optional: true,
+-    })?.platforms;
+     const sortRows = computed<CatalogChoiceOption<PortalCatalogSortMode>[]>(
+         () =>
+             page.sortOptions().map((option) => ({
+@@ -109,32 +100,6 @@ export function createCatalogPhoneSheets(page: CatalogPhoneSheetsPage) {
+                     watchRows[0]
+                 ).labelKey
+         ),
+-        /**
+-         * The platform pill's value: « Netflix », a name no language
+-         * translates, or « Plateforme »; null without any platform.
+-         */
+-        platformLabelKey: computed(() =>
+-            platforms?.options().length
+-                ? (platforms.chosen()?.label ?? PLATFORM_NONE)
+-                : null
+-        ),
+-        openPlatform(): void {
+-            if (!platforms) return;
+-            openSheet<string | null>(
+-                {
+-                    titleKey: PLATFORM_SHEET,
+-                    options: [
+-                        { value: null, labelKey: PLATFORM_ALL },
+-                        ...platforms.options().map(({ key, label }) => ({
+-                            value: key,
+-                            labelKey: label,
+-                        })),
+-                    ],
+-                    chosen: platforms.chosen()?.key ?? null,
+-                },
+-                (key) => platforms.choose(key)
+-            );
+-        },
+         openSort(): void {
+             const chosen = page.contentSortMode();
+             if (chosen === null) return;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts
+index 6157113f..250bef1f 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts
+@@ -89,16 +89,6 @@ describe('createCatalogShowcaseToolbar', () => {
+             key: 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS',
+             params: { count: '1' },
+         });
 -
--.channel-name-row .epg-seen {
--    flex-shrink: 0;
--}
--
--.epg-placeholder .epg-seen {
--    margin-inline-end: 8px;
--}
--
- .epg-time {
-     font-size: 0.75rem;
-     line-height: 1;
-@@ -386,10 +372,6 @@
-         gap: 5px;
-     }
- 
--    .epg-timeline--seen {
--        grid-template-columns: auto auto minmax(24px, 1fr);
--    }
--
-     .epg-time:last-child {
-         display: none;
-     }
-@@ -424,8 +406,7 @@
-         grid-template-columns: minmax(24px, 1fr);
-     }
- 
--    .channel-list-item:not(.compact) .epg-time:first-child,
--    .channel-list-item:not(.compact) .epg-seen + .epg-time {
-+    .channel-list-item:not(.compact) .epg-time:first-child {
-         display: none;
-     }
- 
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
-index de715ae6..e4371f2e 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
-@@ -108,49 +108,6 @@ describe('ChannelListItemComponent', () => {
-         expect(button.textContent).toContain('Evening bulletin');
+-        // A platform's list still growing (idea 65).
+-        subtitle.set({
+-            key: 'WORKSPACE.CONTEXT.ITEM_COUNT_MORE',
+-            params: { count: 1200 },
+-        });
+-        expect(toolbar.count()).toEqual({
+-            key: 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS_MORE',
+-            params: { count: '1,200' },
+-        });
      });
  
--    // Idea 50: on the row's last line, whichever it is.
--    it.each([
--        ['before its programme’s times', true, true, '.epg-timeline--seen'],
--        ['before « no programme »', true, false, '.epg-placeholder'],
--        ['after its name, the guide off', false, true, '.channel-name-row'],
--    ])(
--        'says what the channel really sent %s, once it was watched',
--        (_where, showEpg, onAir, line) => {
--            fixture.componentRef.setInput('name', 'News');
--            fixture.componentRef.setInput('showEpg', showEpg);
--            fixture.componentRef.setInput(
--                'epgProgram',
--                onAir
--                    ? {
--                          start: '2026-11-02T19:00:00Z',
--                          stop: '2026-11-02T20:00:00Z',
--                          channel: '1',
--                          title: 'Evening bulletin',
--                          desc: null,
--                          category: null,
--                      }
--                    : null
--            );
+     it('builds without the translations until the count is read, and counts plain where Intl refuses the language', () => {
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.ts
+index 7553899c..5cfac0f0 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.ts
+@@ -114,9 +114,7 @@ export function createCatalogShowcaseToolbar(page: {
+             }
+             const count = Number(subtitle.params['count'] ?? 0);
+             return {
+-                key: subtitle.key.endsWith('_MORE')
+-                    ? 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS_MORE'
+-                    : 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS',
++                key: 'WORKSPACE.SHOWCASE_TOOLBAR.RESULTS',
+                 params: { count: formatCount(count, language()) },
+             };
+         }),
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index 35b75441..b991b513 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -53,7 +53,6 @@ export function createCategoryContentShowcase(
+         | 'countryScope'
+         | 'catalogTitles'
+         | 'isPaginatedContentLoading'
+-        | 'platforms'
+     > & {
+         contentType: Signal<string | null | undefined>;
+     },
+@@ -199,10 +198,7 @@ export function createCategoryContentShowcase(
+             revision: catalogChanges(),
+             // An account being imported has no title yet: the showcase
+             // waits for its titles with its skeleton (no 400 px jump).
+-            // A platform's titles on their way (idea 65) are no import.
+-            importing:
+-                catalog.isPaginatedContentLoading() &&
+-                !catalog.platforms?.searching(),
++            importing: catalog.isPaginatedContentLoading(),
+         })),
+     };
+ }
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+index d435b280..3d84b465 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -27,15 +27,8 @@
+                     <ng-container *ngTemplateOutlet="catalogLead" />
+                 } @else {
+                     <ng-container *ngTemplateOutlet="catalogHeader" />
+-                    <ng-container *ngTemplateOutlet="platformRow" />
+                 }
+             }
+-            <!-- Idea 65: « Netflix », « Disney+ »… under the page's title. -->
+-            <ng-template #platformRow>
+-                @if (catalog.platforms; as platforms) {
+-                    <app-catalog-platforms [platforms]="platforms" />
+-                }
+-            </ng-template>
+             <!-- The old Films page, top to bottom: the showcase (gone during
+                  a search, D558), the page title, then the header beside the
+                  categories. -->
+@@ -93,7 +86,6 @@
+                     <h1 class="catalog-page-title">
+                         {{ showcase.titleKey() | translate }}
+                     </h1>
+-                    <ng-container *ngTemplateOutlet="platformRow" />
+                 </div>
+                 <div class="catalog-showcase-header">
+                     <ng-container *ngTemplateOutlet="catalogHeader" />
+@@ -281,26 +273,6 @@
+                                     />
+                                 </button>
+                             }
+-                            @if (phoneSheets.platformLabelKey(); as nameKey) {
+-                                <button
+-                                    type="button"
+-                                    class="catalog-toolbar__button catalog-phone-menu"
+-                                    data-test-id="catalog-platform-pill"
+-                                    aria-haspopup="dialog"
+-                                    [class.is-on]="
+-                                        catalog.platforms?.chosen() !== null
+-                                    "
+-                                    (click)="phoneSheets.openPlatform()"
+-                                >
+-                                    <mat-icon aria-hidden="true" svgIcon="tv" />
+-                                    <span>{{ nameKey | translate }}</span>
+-                                    <mat-icon
+-                                        class="catalog-phone-menu__chevron"
+-                                        aria-hidden="true"
+-                                        svgIcon="expand_more"
+-                                    />
+-                                </button>
+-                            }
+                             <button
+                                 type="button"
+                                 class="catalog-toolbar__button"
+@@ -647,17 +619,9 @@
+             @if (contentError()) {
+                 <section class="catalog-load-error" role="alert">
+                     <app-playlist-error-view
+-                        [title]="
+-                            (catalog.platforms?.failed()
+-                                ? 'WORKSPACE.PLATFORMS.ERROR_TITLE'
+-                                : 'PORTALS.CATALOG_LOAD_ERROR.TITLE'
+-                            ) | translate
+-                        "
++                        [title]="'PORTALS.CATALOG_LOAD_ERROR.TITLE' | translate"
+                         [description]="
+-                            (catalog.platforms?.failed()
+-                                ? 'WORKSPACE.PLATFORMS.ERROR_DESCRIPTION'
+-                                : 'PORTALS.CATALOG_LOAD_ERROR.DESCRIPTION'
+-                            ) | translate
++                            'PORTALS.CATALOG_LOAD_ERROR.DESCRIPTION' | translate
+                         "
+                         [showActionButtons]="false"
+                     >
+@@ -768,11 +732,7 @@
+                     [countryLanguage]="showcase.country.language()"
+                     [categoryNames]="catalog.categoryNames?.() ?? null"
+                     [openedIds]="catalog.openedIds?.() ?? null"
+-                    [emptyTemplate]="
+-                        headerInGrid || catalog.platforms?.chosen()
+-                            ? emptyList
+-                            : null
+-                    "
++                    [emptyTemplate]="headerInGrid ? emptyList : null"
+                 >
+                     @if (headerInGrid) {
+                         <!-- One projected root that adds no element: the
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
+index dfcfeb70..bf66db05 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
+@@ -379,87 +379,6 @@ describe('CategoryContentViewComponent', () => {
+         expect(subtitle()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
+     });
+ 
+-    // Idea 65 (Hugo, 22 Dec 2026, #2548): one button per platform, and a
+-    // line that never gives the count of a list still growing as its last.
+-    it('offers the platforms, chooses one, and says what TMDB is at', () => {
+-        const NETFLIX = { key: 'netflix', label: 'Netflix' };
+-        const chosen = signal<typeof NETFLIX | null>(null);
+-        const searching = signal(false);
+-        const failed = signal(false);
+-        const more = signal(false);
+-        const options = signal<(typeof NETFLIX)[]>([]);
+-        const choose = jest.fn((key: string | null) =>
+-            chosen.set(key === null ? null : NETFLIX)
+-        );
+-        Object.assign(catalog, {
+-            platforms: { options, chosen, searching, failed, more, choose },
+-        });
+-        try {
+-            isPaginatedContentLoading.set(false);
+-            categoryItemCount.set(3);
 -            fixture.detectChanges();
--            const said = () =>
+-            const page = fixture.nativeElement as HTMLElement;
+-            const buttons = () =>
 -                Array.from(
--                    (
--                        fixture.nativeElement as HTMLElement
--                    ).querySelectorAll<HTMLElement>(
--                        '[data-test-id="channel-seen-quality"]'
+-                    page.querySelectorAll<HTMLButtonElement>(
+-                        '[data-test-id="catalog-platforms"] button'
 -                    )
 -                );
--            expect(said()).toEqual([]);
+-            const line = () => {
+-                fixture.detectChanges();
+-                return page
+-                    .querySelector('.category-subtitle')
+-                    ?.textContent?.trim();
+-            };
+-            // TMDB off, or not answering yet: nothing on the page.
+-            expect(buttons()).toEqual([]);
 -
--            fixture.componentRef.setInput('seenQuality', '1080p · 50 i/s');
+-            options.set([NETFLIX]);
 -            fixture.detectChanges();
--            expect(said().map((part) => part.textContent)).toEqual([
--                '1080p · 50 i/s',
+-            const pressed = () =>
+-                buttons().map((button) => [
+-                    button.textContent?.trim(),
+-                    button.getAttribute('aria-pressed'),
+-                ]);
+-            expect(pressed()).toEqual([
+-                ['WORKSPACE.PLATFORMS.ALL', 'true'],
+-                ['Netflix', 'false'],
 -            ]);
--            expect(said()[0].parentElement?.matches(line)).toBe(true);
--        }
--    );
+-            expect(page.textContent).toContain('WORKSPACE.PLATFORMS.SOURCE');
+-            const every = fixture.componentInstance.gridResetKey();
+-            const ownEmptyList = () =>
+-                fixture.debugElement
+-                    .query(By.directive(MockGridListComponent))
+-                    .componentInstance.emptyTemplate() !== null;
+-            expect(ownEmptyList()).toBe(false);
 -
-     it('formats preview times from timestamp fields when raw strings are offset', () => {
-         const startTimestamp = Math.floor(
-             Date.parse('2026-04-05T05:30:00.000Z') / 1000
-diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
-index 954db33d..61819ee3 100644
---- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
-@@ -61,12 +61,6 @@ export class ChannelListItemComponent {
-      */
-     readonly starting = input(false);
-     readonly statusLabel = input('');
+-            buttons()[1].click();
+-            expect(choose).toHaveBeenLastCalledWith('netflix');
+-            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
+-            // Nothing of it here: said so without a showcase too.
+-            expect(ownEmptyList()).toBe(true);
+-            expect(pressed().map(([, on]) => on)).toEqual(['false', 'true']);
+-            // Another list: the grid starts from its top.
+-            expect(fixture.componentInstance.gridResetKey()).not.toBe(every);
+-
+-            more.set(true);
+-            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_MORE');
+-            searching.set(true);
+-            isPaginatedContentLoading.set(true);
+-            expect(line()).toBe('WORKSPACE.PLATFORMS.SEARCHING');
+-            searching.set(false);
+-            isPaginatedContentLoading.set(false);
+-            failed.set(true);
+-            contentError.set(true);
+-            expect(line()).toBe('WORKSPACE.PLATFORMS.ERROR_TITLE');
+-
+-            buttons()[0].click();
+-            expect(choose).toHaveBeenLastCalledWith(null);
+-        } finally {
+-            delete (catalog as { platforms?: unknown }).platforms;
+-        }
+-    });
+-
+     it('forwards query-param search updates to the catalog facade when supported', () => {
+         fixture.detectChanges();
+         catalog.setSearchQuery.mockClear();
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+index 8cf08fd6..d35f983b 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+@@ -237,7 +237,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
+             this.searchTerm(),
+             this.contentSortMode() ?? '',
+             this.watchFilter.value() ?? '',
+-            this.catalog.platforms?.chosen()?.key ?? '',
+         ].join('|');
+     });
+     /** The list on show, on its account: what outlives the page is kept by it. */
+diff --git a/libs/portal/shared/util/src/lib/portal-catalog-facade.ts b/libs/portal/shared/util/src/lib/portal-catalog-facade.ts
+index 0c44edfb..8606d081 100644
+--- a/libs/portal/shared/util/src/lib/portal-catalog-facade.ts
++++ b/libs/portal/shared/util/src/lib/portal-catalog-facade.ts
+@@ -61,35 +61,6 @@ export interface PortalCatalogMergeDuplicates {
+     setEnabled(value: boolean): void;
+ }
+ 
+-/** A platform to choose: « Netflix ». */
+-export interface PortalCatalogPlatform {
+-    readonly key: string;
+-    readonly label: string;
+-}
+-
+-/**
+- * Optional « Films and Series by platform » (idea 65): what a platform has in
+- * France and the provider has too, the most popular first. Its titles come in
+- * parts, as the list is read further.
+- */
+-export interface PortalCatalogPlatforms {
+-    /** Empty without TMDB, and until it has answered: nothing is shown. */
+-    readonly options: Signal<readonly PortalCatalogPlatform[]>;
+-    readonly chosen: Signal<PortalCatalogPlatform | null>;
+-    /** Null shows every title again. */
+-    choose(key: string | null): void;
+-    /** Looking for titles, none to show yet. */
+-    readonly searching: Signal<boolean>;
+-    /** Looking for the titles after those shown. */
+-    readonly appending: Signal<boolean>;
+-    /** TMDB did not answer: with nothing to show, or after some titles. */
+-    readonly failed: Signal<boolean>;
+-    readonly appendFailed: Signal<boolean>;
+-    /** Whether the list may still grow: its count is not the last one. */
+-    readonly more: Signal<boolean>;
+-    retry(): void;
+-}
+-
+ /** A title hidden by hand: its screen and its name as the provider lists it. */
+ export interface PortalCatalogHiddenTitle {
+     readonly type: 'vod' | 'series';
+@@ -226,7 +197,6 @@ export interface PortalCatalogFacade<
+     retryWatchFilterPositions?(): void;
+     readonly positionsLoad?: PortalCatalogPositionsLoad;
+     readonly mergeDuplicates?: PortalCatalogMergeDuplicates;
+-    readonly platforms?: PortalCatalogPlatforms;
+     /** Where else an empty search in a category finds its words. */
+     readonly searchElsewhere?: Signal<
+         readonly PortalCatalogSearchElsewhere[] | null
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts
+index 8de8b4b3..471f1c5e 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts
+@@ -12,9 +12,7 @@ import {
+ import { groupLiveTwins } from '../../live-twin-channels.util';
+ import { ContentType } from '../../xtream-state';
+ import {
+-    CATALOG_INITIAL_WINDOW,
+     ParentSelectionStoreLike,
+-    SelectionState,
+     XtreamCategorySortMode,
+     XtreamLiveSortMode,
+     XtreamMergeDuplicates,
+@@ -171,31 +169,6 @@ export const sortByMode = (
+     return rows.map((row) => row.item);
+ };
+ 
+-/** The rows of one platform (idea 65), in its own order. */
+-export const inPlatformOrder = (
+-    items: readonly XtreamSelectionItem[],
+-    ranks: ReadonlyMap<number, number>
+-): XtreamSelectionItem[] => {
+-    const rankOf = (item: XtreamSelectionItem) =>
+-        ranks.get(Number(item.xtream_id));
+-    return items
+-        .filter((item) => rankOf(item) !== undefined)
+-        .sort((a, b) => (rankOf(a) ?? 0) - (rankOf(b) ?? 0));
+-};
+-
+-/**
+- * Idea 65: the titles of one platform, or every title. Another platform
+- * starts from its first rows; more titles of the same one keep the window.
+- */
+-export const toPlatform =
+-    (filter: SelectionState['platformFilter']) =>
+-    (state: SelectionState): Partial<SelectionState> => ({
+-        platformFilter: filter,
+-        ...(state.platformFilter?.key === filter?.key
+-            ? {}
+-            : { visibleCount: CATALOG_INITIAL_WINDOW }),
+-    });
+-
+ /**
+  * Direct's one sort (C64 A): the provider's order as the base keeps it (the
+  * old « Numéro de chaîne »), untouched; or by name, with the channel list's
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts
+index b1601533..4db72097 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts
+@@ -31,7 +31,6 @@ function storeOf(patch: Partial<SelectionState>) {
+         watchStateFilter: signal(state.watchStateFilter),
+         mergeDuplicates: signal(state.mergeDuplicates),
+         liveSortMode: signal(state.liveSortMode),
+-        platformFilter: signal(state.platformFilter),
+     };
+ }
+ 
+@@ -43,13 +42,6 @@ describe('rememberCatalogScroll', () => {
+             snapshot(1, 99),
+         ]);
+ 
+-        // A platform's list has its own place (idea 65).
+-        const netflix = { ...snapshot(1, 5), platform: 'netflix' };
+-        expect(rememberCatalogScroll(saved, netflix)).toEqual([
+-            ...saved,
+-            netflix,
+-        ]);
+-
+         const full = Array.from({ length: MAX_SAVED_CATALOG_SCROLLS }, (_, i) =>
+             snapshot(i)
+         );
+@@ -96,16 +88,6 @@ describe('catalogSelectionIdentity', () => {
+         ).toBe(false);
+     });
+ 
+-    it('names the platform chosen, and nothing without one (idea 65)', () => {
+-        const platformFilter = { key: 'netflix', ranks: new Map() };
+-        expect(
+-            catalogSelectionIdentity(storeOf({ platformFilter })).platform
+-        ).toBe('netflix');
+-        expect(catalogSelectionIdentity(storeOf({}))).not.toHaveProperty(
+-            'platform'
+-        );
+-    });
+-
+     it('names Direct’s sort by name only, on Direct only (C64 A)', () => {
+         expect(
+             catalogSelectionIdentity(storeOf({ selectedContentType: 'live' }))
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.ts
+index b8f70327..c1beaebf 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.ts
+@@ -32,12 +32,10 @@ export function catalogSelectionIdentity(
+         | 'watchStateFilter'
+         | 'mergeDuplicates'
+         | 'liveSortMode'
+-        | 'platformFilter'
+     >
+ ): CatalogSelectionIdentity {
+     const contentType = store.selectedContentType();
+     const liveSortMode = store.liveSortMode();
+-    const platform = store.platformFilter()?.key;
+     return {
+         contentType,
+         categoryId: store.selectedCategoryId(),
+@@ -49,7 +47,6 @@ export function catalogSelectionIdentity(
+         ...(contentType === 'live' && liveSortMode !== 'server'
+             ? { liveSortMode }
+             : {}),
+-        ...(platform === undefined ? {} : { platform }),
+     };
+ }
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts
+index f3c22583..2f157805 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts
+@@ -148,43 +148,6 @@ describe('movie catalog watch filter', () => {
+         store.setWatchStateFilter(null);
+         expect(store.getPaginatedContent()).toHaveLength(50);
+     });
+-    // Idea 65 (Hugo, 22 Dec 2026, #2548): « Netflix », the most popular
+-    // first, whatever the sort, within the category and the search.
+-    it('shows the titles of a platform in its own order until leaving Movies', () => {
+-        const shown = () =>
+-            store.getPaginatedContent().map((row) => row.xtream_id);
+-        store.loadMoreContent();
+-        store.setPlatformFilter({
+-            key: 'netflix',
+-            ranks: new Map([
+-                [7, 0],
+-                [120, 1],
+-                [12, 2],
+-                [999, 3],
+-            ]),
+-        });
+-        expect(store.visibleCount()).toBe(50);
+-        expect(shown()).toEqual([7, 120, 12]);
+-        store.setContentSortMode('name-asc');
+-        store.setSelectedCategory(1);
+-        expect(shown()).toEqual([7, 120, 12]);
+-        store.setCategorySearchTerm('Movie 12');
+-        expect(shown()).toEqual([120, 12]);
+-
+-        // More titles of the same platform: the window stays where it was.
+-        store.setSelectedCategory(null);
+-        const all = () => new Map(movies.map((row, i) => [row.xtream_id, i]));
+-        store.setPlatformFilter({ key: 'netflix', ranks: all() });
+-        store.loadMoreContent();
+-        store.setPlatformFilter({ key: 'netflix', ranks: all() });
+-        expect(store.visibleCount()).toBe(100);
+-        store.setPlatformFilter({ key: 'disney', ranks: all() });
+-        expect(store.visibleCount()).toBe(50);
+-
+-        store.setSelectedContentType('series');
+-        expect(store.platformFilter()).toBeNull();
+-        expect(shown()).toEqual([120]);
+-    });
+     it('keeps independent All movies snapshots for every status and clears them on source reset', () => {
+         store.setWatchStateFilter('unwatched');
+         store.loadMoreContent();
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+index 48326ef9..3c3d6c8e 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+@@ -27,7 +27,6 @@ import {
+     matchesCurrentSelection,
+ } from './with-selection.models';
+ import {
+-    inPlatformOrder,
+     keptByType,
+     readsShownNames,
+     sortByMode,
+@@ -37,7 +36,6 @@ import {
+     buildCountMap,
+     categoriesOfType,
+     categoryById,
+-    toPlatform,
+ } from './with-selection-content.util';
+ import { injectShownCatalog } from './with-selection-french-only';
+ import {
+@@ -117,9 +115,6 @@ export function withSelection() {
+                 if (contentType === 'live') {
+                     return sortLiveByMode(content, store.liveSortMode());
+                 }
+-                // A platform's titles keep its own order (idea 65).
+-                const platform = store.platformFilter();
+-                if (platform) return inPlatformOrder(content, platform.ranks);
+                 const sortMode = store.contentSortMode();
+                 if (readsShownNames(sortMode)) cardNames.version();
+                 return sortByMode(content, sortMode, contentType);
+@@ -391,12 +386,13 @@ export function withSelection() {
+              * Set the content type (live, vod, series)
+              */
+             setSelectedContentType(type: ContentType): void {
+-                if (store.selectedContentType() === type) return;
++                if (store.selectedContentType() === type) {
++                    return;
++                }
+ 
+                 patchState(store, {
+                     selectedContentType: type,
+                     watchStateFilter: null,
+-                    platformFilter: null,
+                     selectedCategoryId: null,
+                     visibleCount: CATALOG_INITIAL_WINDOW,
+                     categorySearchTerm: '',
+@@ -528,7 +524,9 @@ export function withSelection() {
+              * Set category content sort mode
+              */
+             setContentSortMode(mode: XtreamCategorySortMode): void {
+-                if (store.contentSortMode() === mode) return;
++                if (store.contentSortMode() === mode) {
++                    return;
++                }
+                 patchState(store, {
+                     contentSortMode: mode,
+                     visibleCount: CATALOG_INITIAL_WINDOW,
+@@ -540,7 +538,9 @@ export function withSelection() {
+              * grid starts over from its first rows when it changes.
+              */
+             setLiveSortMode(mode: XtreamLiveSortMode): void {
+-                if (store.liveSortMode() === mode) return;
++                if (store.liveSortMode() === mode) {
++                    return;
++                }
+                 patchState(store, {
+                     liveSortMode: mode,
+                     visibleCount: CATALOG_INITIAL_WINDOW,
+@@ -560,11 +560,6 @@ export function withSelection() {
+                 });
+             },
+ 
+-            /** Idea 65: one platform's titles, or every title. */
+-            setPlatformFilter(filter: SelectionState['platformFilter']): void {
+-                patchState(store, toPlatform(filter));
+-            },
+-
+             /**
+              * Set the watch-state filter of the films; nothing changes on
+              * another content type, or when the filter is the same.
+@@ -585,7 +580,9 @@ export function withSelection() {
+              * Set selected category search term
+              */
+             setCategorySearchTerm(term: string): void {
+-                if (store.categorySearchTerm() === term) return;
++                if (store.categorySearchTerm() === term) {
++                    return;
++                }
+ 
+                 patchState(store, {
+                     categorySearchTerm: term,
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts
+index 490fc350..5edd4349 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts
+@@ -43,21 +43,10 @@ export interface CatalogScrollState {
+     mergeDuplicates: boolean;
+     /** Direct sorted by name (C64 A); absent in the provider's order. */
+     liveSortMode?: Exclude<XtreamLiveSortMode, 'server'>;
+-    /** The platform chosen (idea 65), by its key; absent without one. */
+-    platform?: string;
+     visibleCount: number;
+     scrollTop: number;
+ }
+ 
+-/**
+- * Idea 65: the titles of one platform (« Netflix »), by their `xtream_id`,
+- * each with its place in the platform's own order, the most popular first.
+- */
+-export interface XtreamPlatformFilter {
+-    readonly key: string;
+-    readonly ranks: ReadonlyMap<number, number>;
+-}
+-
+ /** The old « Sans doublons », on or off for Films and Series apart. */
+ export type XtreamMergeDuplicates = Readonly<Record<'vod' | 'series', boolean>>;
+ 
+@@ -83,7 +72,6 @@ export interface SelectionState {
+     categorySearchTerm: string;
+     watchStateFilter: PortalWatchStateFilter;
+     mergeDuplicates: XtreamMergeDuplicates;
+-    platformFilter: XtreamPlatformFilter | null;
+     isLoadingDetails: boolean;
+     detailsError: string | null;
+     /**
+@@ -109,7 +97,6 @@ export const initialSelectionState: SelectionState = {
+     categorySearchTerm: '',
+     watchStateFilter: null,
+     mergeDuplicates: { vod: false, series: false },
+-    platformFilter: null,
+     isLoadingDetails: false,
+     detailsError: null,
+     detailsErrorStatus: null,
+@@ -126,8 +113,7 @@ export const matchesCurrentSelection = (
+     snapshot.sortMode === current.sortMode &&
+     snapshot.watchStateFilter === current.watchStateFilter &&
+     snapshot.mergeDuplicates === current.mergeDuplicates &&
+-    snapshot.liveSortMode === current.liveSortMode &&
+-    snapshot.platform === current.platform;
++    snapshot.liveSortMode === current.liveSortMode;
+ 
+ export interface XtreamSelectionCategory {
+     readonly [key: string]: unknown;
+diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts
+index b64f56ad..1ab95b2a 100644
+--- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts
+@@ -1,7 +1,6 @@
+ import { TmdbRecommendation } from '@iptvnator/shared/interfaces';
+ import {
+     buildCatalogTitleIndex,
+-    lookupCatalogRows,
+     lookupCatalogTitle,
+     matchRecommendationsToCatalog,
+     warmCatalogTitleKeys,
+@@ -184,20 +183,6 @@ describe('buildCatalogTitleIndex / lookupCatalogTitle', () => {
+         expect(lookupCatalogTitle(rows, 'Heat', 1995)?.id).toBe(9);
+         expect(lookupCatalogTitle(rows, 'Heat 1995', 1995)?.id).toBe(7);
+     });
+-
+-    // Idea 65: a platform's list shows every copy the provider has.
+-    it('gives every copy of a title, never the film of another year', () => {
+-        const rows = buildCatalogTitleIndex([
+-            { stream_id: 7, name: 'Heat 1995', category_id: '9' },
+-            { stream_id: 8, name: 'FR - Heat 4K' },
+-            { stream_id: 9, name: 'Heat (2013)', category_id: '9' },
+-            { name: 'Heat', category_id: '9' },
+-        ]);
+-        expect(lookupCatalogRows(rows, 'Heat', 1995)).toEqual([8, 7]);
+-        expect(lookupCatalogRows(rows, 'Heat', 2013)).toEqual([8, 9]);
+-        expect(lookupCatalogRows(rows, 'Alien', 1979)).toEqual([]);
+-        expect(lookupCatalogRows(rows, '', null)).toEqual([]);
+-    });
+ });
+ 
+ // A bracketed release tag survives as the year of an EXACT hit: the
+diff --git a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+index 39301cde..c2d50854 100644
+--- a/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
++++ b/libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts
+@@ -296,19 +296,23 @@ function catalogMatch(stream: CatalogStream): CatalogMatch | null {
+ }
+ 
+ /**
+- * The rows a TMDB title (canonical — never year-stripped) names, those whose
+- * year does not contradict the TMDB year, exact tier first. An exact hit is
+- * judged by its bracketed release tag, so "Le temps des secrets (2022)" never
+- * claims the 2007 TV film; a base hit by the year tag it lost, so "Blade
+- * Runner" (1982) never claims the catalog's "Blade Runner 2049".
++ * Looks up a TMDB title (canonical — never year-stripped) in the catalog
++ * index: the first row whose year does not contradict the TMDB year, exact
++ * tier first. An exact hit is judged by its bracketed release tag, so
++ * "Le temps des secrets (2022)" never claims the 2007 TV film; a base hit
++ * by the year tag it lost, so "Blade Runner" (1982) never claims the
++ * catalog's "Blade Runner 2049".
+  */
+-function* rowsOfTitle(
++export function lookupCatalogTitle(
+     { streams, kept }: CatalogTitleIndex,
+     title: string,
+     year?: number | null
+-): Generator<CatalogStream> {
++): CatalogMatch | null {
+     const wanted = normalizeTitleKeys(title).exact;
+-    const rows = wanted ? filedRows(kept, wanted) : [];
++    if (!wanted) {
++        return null;
++    }
++    const rows = filedRows(kept, wanted);
+     for (const exactTier of [true, false]) {
+         for (const row of rows) {
+             const keys = titleKeysAt(streams, kept, row);
+@@ -318,37 +322,17 @@ function* rowsOfTitle(
+             const rowYear = exactTier
+                 ? exactTierTagYear(streamTitle(streams[row]), keys.trailingYear)
+                 : keys.trailingYear;
+-            if (titleYearsCompatible(year, rowYear)) {
+-                yield streams[row];
++            const match = titleYearsCompatible(year, rowYear)
++                ? catalogMatch(streams[row])
++                : null;
++            if (match) {
++                return match;
+             }
+         }
+     }
+-}
+-
+-/** The first row of a TMDB title that opens a sheet (`rowsOfTitle`). */
+-export function lookupCatalogTitle(
+-    index: CatalogTitleIndex,
+-    title: string,
+-    year?: number | null
+-): CatalogMatch | null {
+-    for (const stream of rowsOfTitle(index, title, year)) {
+-        const match = catalogMatch(stream);
+-        if (match) return match;
+-    }
+     return null;
+ }
+ 
+-/** The ids of every copy of a TMDB title (« 4K », « VOSTFR »…), idea 65. */
+-export function lookupCatalogRows(
+-    index: CatalogTitleIndex,
+-    title: string,
+-    year?: number | null
+-): number[] {
+-    return [...rowsOfTitle(index, title, year)]
+-        .map(streamId)
+-        .filter((id) => id !== null);
+-}
+-
+ /**
+  * Offers one catalog row to the wanted titles (key → recommendation); true
+  * when a title still without a row takes it. The row's keys are normalized
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts
+index 46f3d0f0..8145e6cd 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts
+@@ -12,7 +12,6 @@ import {
+     XtreamStore,
+ } from '@iptvnator/portal/xtream/data-access';
+ import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+-import { PlatformTitlesService } from './platforms/platform-titles.service';
+ import {
+     XTREAM_CATALOG_SORT_STATE,
+     XtreamCatalogFacadeService,
+@@ -37,15 +36,6 @@ const PLAYLIST_TWO: XtreamPlaylistData = {
+ 
+ describe('XtreamCatalogFacadeService', () => {
+     const sheetPrefetch = { prefetch: jest.fn() };
+-    const platformTitles = {
+-        available: () => true,
+-        platforms: async () => [{ key: 'netflix', label: 'Netflix', ids: [8] }],
+-        titles: jest.fn(),
+-    };
+-    const platformFilter = signal<{
+-        key: string;
+-        ranks: ReadonlyMap<number, number>;
+-    } | null>(null);
+     let service: XtreamCatalogFacadeService;
+     const contentType = signal<'live' | 'vod' | 'series'>('vod');
+     const selectedCategory = signal<Record<string, unknown> | null>({
+@@ -119,12 +109,6 @@ describe('XtreamCatalogFacadeService', () => {
+         hasSeriesProgress: jest.fn().mockReturnValue(false),
+         getProgressPercent: jest.fn().mockReturnValue(40),
+         seriesPositions: signal(new Map<number, PlaybackPositionData[]>()),
+-        vodStreams: signal<object[]>([]),
+-        serialStreams: signal<object[]>([]),
+-        visibleCount: signal(50),
+-        platformFilter,
+-        setPlatformFilter: (next: ReturnType<typeof platformFilter>) =>
+-            platformFilter.set(next),
+     };
+ 
+     beforeEach(() => {
+@@ -146,7 +130,6 @@ describe('XtreamCatalogFacadeService', () => {
+         isPaginatedContentLoading.set(false);
+         contentSortMode.set('date-desc');
+         currentPlaylist.set(PLAYLIST_ONE);
+-        platformFilter.set(null);
+ 
+         xtreamStore.loadAllPositions.mockClear();
+         xtreamStore.setCategorySearchTerm.mockClear();
+@@ -167,7 +150,6 @@ describe('XtreamCatalogFacadeService', () => {
+                     useValue: xtreamStore,
+                 },
+                 { provide: XtreamSheetPrefetch, useValue: sheetPrefetch },
+-                { provide: PlatformTitlesService, useValue: platformTitles },
+             ],
+         });
+ 
+@@ -306,53 +288,9 @@ describe('XtreamCatalogFacadeService', () => {
+         expect(service.consumeSavedScrollPosition()).toBe(420);
+         expect(service.consumeSavedScrollPosition()).toBeNull();
+ 
+-        // In-memory appends never surface async tail states.
+-        expect(service.isAppending()).toBe(false);
+-        expect(service.appendError()).toBe(false);
+-    });
+-
+-    // Idea 65: TMDB's titles come in parts, the page's own load and error
+-    // states say so, and the platform's order leaves no sort to choose.
+-    it('tells the page a platform on its way, its failure, and lets it go for an order asked', async () => {
+-        const settle = async () => {
+-            for (let turn = 0; turn < 3; turn += 1) {
+-                await Promise.resolve();
+-                TestBed.tick();
+-            }
+-        };
+-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+-        platformTitles.titles.mockRejectedValue(new Error('429'));
+-        TestBed.tick();
+-        await settle();
+-
+-        service.platforms.choose('netflix');
+-        expect(service.contentSortMode()).toBeNull();
+-        expect(service.isAppending()).toBe(true);
+-        expect(service.isPaginatedContentLoading()).toBe(false);
+-        selectedCategoryItems.set([]);
++        // Synchronous in-memory appends never surface async tail states.
+         expect(service.isAppending()).toBe(false);
+-        expect(service.isPaginatedContentLoading()).toBe(true);
+-
+-        await settle();
+-        expect(service.isPaginatedContentLoading()).toBe(false);
+-        expect(service.contentError()).toBe(true);
+-        service.retryContent();
+-        expect(service.contentError()).toBe(false);
+-        await settle();
+-        selectedCategoryItems.set([{ xtream_id: 1, title: 'A' }]);
+-        expect(service.appendError()).toBe(true);
+-        service.retryAppend();
+         expect(service.appendError()).toBe(false);
+-        expect(platformTitles.titles).toHaveBeenCalledTimes(3);
+-
+-        // Back from a sheet, the platform stays; « Nouveautés » drops it.
+-        service.initialize('42');
+-        expect(service.platforms.chosen()?.key).toBe('netflix');
+-        history.replaceState({ [XTREAM_CATALOG_SORT_STATE]: 'date-desc' }, '');
+-        service.initialize('42');
+-        expect(platformFilter()).toBeNull();
+-        expect(service.contentSortMode()).toBe('date-desc');
+-        history.replaceState(null, '');
+     });
+ 
+     it("reads each screen's « Sans doublons » back on each catalog entry (C61 2 B)", () => {
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
+index 3b64b4c4..17accebf 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
+@@ -33,7 +33,6 @@ import {
+ } from './xtream-grid-favorites';
+ import { createXtreamHiddenTitles } from './xtream-hidden-titles';
+ import { createXtreamMergeDuplicates } from './xtream-merge-duplicates';
+-import { createXtreamPlatforms } from './platforms/xtream-platforms';
+ 
+ const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
+ 
+@@ -98,9 +97,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
+     /** The old « Sans doublons » on Films and Series (C61 2 B). */
+     readonly mergeDuplicates = createXtreamMergeDuplicates(this.xtreamStore);
+ 
+-    /** « Netflix », « Disney+ »… on Films and Series (idea 65). */
+-    readonly platforms = createXtreamPlatforms(this.xtreamStore);
+-
+     /** Where else an empty search in a category finds its words (D635). */
+     readonly searchElsewhere = this.xtreamStore.searchElsewhere;
+ 
+@@ -134,15 +130,11 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
+     readonly paginatedContent = this.xtreamStore.getPaginatedContent;
+     readonly selectedItem = this.xtreamStore.selectedItem;
+     readonly hasMore = this.xtreamStore.hasMoreContent;
+-    /** Appends are in-memory slices; only a platform's titles come by parts. */
+-    readonly isAppending = this.platforms.appending;
+-    readonly appendError = this.platforms.appendFailed;
+-    readonly isPaginatedContentLoading = computed(
+-        () =>
+-            this.xtreamStore.isPaginatedContentLoading() ||
+-            this.platforms.searching()
+-    );
+-    readonly contentError = this.platforms.failed;
++    /** Appends are synchronous in-memory slices — never pending, never failing. */
++    readonly isAppending = computed(() => false);
++    readonly appendError = computed(() => false);
++    readonly isPaginatedContentLoading =
++        this.xtreamStore.isPaginatedContentLoading;
+     readonly searchQuery = this.xtreamStore.categorySearchTerm;
+     readonly selectedCategoryTitle = computed(() => {
+         if (!this.xtreamStore.selectedCategoryId()) {
+@@ -162,9 +154,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
+     readonly catalogTitles = computed<readonly object[]>(() =>
+         this.xtreamStore.getVisibleContentByType()(this.contentType())
+     );
+-    /** None over a platform's titles: they keep its own order. */
+-    readonly contentSortMode = computed<PortalCatalogSortMode | null>(() => {
+-        if (this.platforms.chosen()) return null;
++    readonly contentSortMode = computed<PortalCatalogSortMode>(() => {
+         const mode = this.xtreamStore.contentSortMode();
+ 
+         return !this.supportsRatingSort && isRatingSortMode(mode)
+@@ -214,7 +204,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
+         if (asked) {
+             // This visit only: never written as his choice.
+             this.xtreamStore.setContentSortMode(asked);
+-            this.platforms.choose(null);
+         } else if (isValidSortMode(savedSortMode)) {
+             this.setContentSortMode(savedSortMode);
+         }
+@@ -223,7 +212,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
+         // refreshes persisted progress. Filtering and append remain memory-only.
+         this.refreshPositions();
+         this.mergeDuplicates.restore();
+-        this.platforms.restore();
+ 
+         this.clearSelectedItem();
+ 
+@@ -247,11 +235,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
+     }
+ 
+     retryAppend(): void {
+-        this.platforms.retry();
+-    }
+-
+-    retryContent(): void {
+-        this.platforms.retry();
++        // In-memory appends cannot fail; nothing to retry.
+     }
+ 
+     saveScrollPosition(scrollTop: number): void {
+diff --git a/libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts b/libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts
+index 168b6710..00064b2d 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts
+@@ -55,31 +55,6 @@ describe('TmdbApiClient — the film alone (C161 c)', () => {
+         ).rejects.toMatchObject({ name: TmdbApiError.name, status: 404 });
+     });
+ 
+-    // Idea 65: what a platform has in France, the most popular first.
+-    it('asks the platforms of a country, then a page of what one of them has', async () => {
+-        const api = new TmdbApiClient();
+-        await api.getPlatforms('tv', 'FR', 'fr-FR', 'key');
+-        await api.getPlatformTitles(
+-            'movie',
+-            { providers: [8, 1796], region: 'FR', page: 3 },
+-            'fr-FR',
+-            'key'
+-        );
+-        expect(asked.map((url) => url.pathname)).toEqual([
+-            '/3/watch/providers/tv',
+-            '/3/discover/movie',
+-        ]);
+-        expect(asked[0].searchParams.get('watch_region')).toBe('FR');
+-        expect(Object.fromEntries(asked[1].searchParams)).toEqual({
+-            language: 'fr-FR',
+-            sort_by: 'popularity.desc',
+-            watch_region: 'FR',
+-            with_watch_providers: '8|1796',
+-            page: '3',
+-            api_key: 'key',
+-        });
+-    });
+-
+     it("leaves the sheet's full details as they were", async () => {
+         await new TmdbApiClient().getMovieDetails(12, 'fr-FR', 'key');
+         expect(asked[0].pathname).toBe('/3/movie/12');
+diff --git a/libs/shared/tmdb/src/lib/tmdb-api-client.ts b/libs/shared/tmdb/src/lib/tmdb-api-client.ts
+index 1e0882bb..7bea9b7e 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-api-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-api-client.ts
+@@ -8,7 +8,6 @@ import {
+     TmdbCollectionResponse,
+     TmdbMovieDetails,
+     TmdbPersonDetails,
+-    TmdbPlatformRow,
+     TmdbSearchResponse,
+     TmdbSearchResult,
+     TmdbSeasonDetails,
+@@ -212,48 +211,6 @@ export class TmdbApiClient {
+         return response.results ?? [];
+     }
+ 
+-    /** Idea 65: the platforms TMDB knows in one country (JustWatch's data). */
+-    async getPlatforms(
+-        mediaType: 'movie' | 'tv',
+-        region: string,
+-        language: string,
+-        apiKey: string
+-    ): Promise<TmdbPlatformRow[]> {
+-        const response = await this.request<{ results?: TmdbPlatformRow[] }>(
+-            `/watch/providers/${mediaType}`,
+-            { language, watch_region: region },
+-            apiKey
+-        );
+-        return response.results ?? [];
+-    }
+-
 -    /**
--     * Idea 50: what the channel really sent when it was watched here
--     * (« 1080p · 50 i/s »), at the start of the row's last line: the name's
--     * is cut already. Null: never watched, nothing is said.
+-     * One page (20) of what a platform has in one country, the most popular
+-     * first. `providers`: TMDB's ids for it, any of them.
 -     */
--    readonly seenQuality = input<string | null>(null);
-     /** The name without its frames (idea 7, C104 A: « FR - TF1 FHD ◉ »). */
-     private readonly shownName = computed(() =>
-         channelNameWithoutFrames(this.name())
-diff --git a/libs/ui/playback/src/index.ts b/libs/ui/playback/src/index.ts
-index 09326cd0..2cda0c5a 100644
---- a/libs/ui/playback/src/index.ts
-+++ b/libs/ui/playback/src/index.ts
-@@ -12,7 +12,6 @@ export * from './lib/portal-inline-player/mini-player.service';
- export * from './lib/portal-inline-player/series-playback-navigation';
- export * from './lib/portal-inline-player/up-next-rail.component';
- export * from './lib/portal-inline-player/up-next-rail.util';
--export * from './lib/seen-picture/observe-seen-picture';
- export * from './lib/video-player/sidebar/sidebar.component';
- export * from './lib/vod-details/vod-details.component';
- export * from './lib/web-player-view/electron-stream-headers.service';
+-    async getPlatformTitles(
+-        mediaType: 'movie' | 'tv',
+-        asked: {
+-            readonly providers: readonly number[];
+-            readonly region: string;
+-            readonly page: number;
+-        },
+-        language: string,
+-        apiKey: string
+-    ): Promise<TmdbSearchResponse> {
+-        return this.request<TmdbSearchResponse>(
+-            `/discover/${mediaType}`,
+-            {
+-                language,
+-                sort_by: 'popularity.desc',
+-                watch_region: asked.region,
+-                with_watch_providers: asked.providers.join('|'),
+-                page: String(asked.page),
+-            },
+-            apiKey
+-        );
+-    }
+-
+     async getPersonDetails(
+         personId: number,
+         language: string,
+diff --git a/libs/shared/tmdb/src/lib/tmdb.types.ts b/libs/shared/tmdb/src/lib/tmdb.types.ts
+index 5cb4b6be..65ca8de5 100644
+--- a/libs/shared/tmdb/src/lib/tmdb.types.ts
++++ b/libs/shared/tmdb/src/lib/tmdb.types.ts
+@@ -44,13 +44,6 @@ export interface TmdbTrendingEntry {
+ 
+ export interface TmdbSearchResponse {
+     results?: TmdbSearchResult[];
+-    total_pages?: number;
+-}
+-
+-/** A platform TMDB offers in one country (`/watch/providers/…`). */
+-export interface TmdbPlatformRow {
+-    readonly provider_id: number;
+-    readonly provider_name: string;
+ }
+ 
+ export interface TmdbCastMember {

@@ -1,9 +1,0 @@
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss
-@@ -13,4 +13,4 @@
-     pointer-events: none;
- }
- 
--@include context-menu.panel('catalog-card-menu-panel');
-+@include context-menu.panel('un-autre-menu');
