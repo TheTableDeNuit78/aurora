@@ -40,7 +40,12 @@ export const DEFAULT_TMDB_SETTINGS: TmdbSettings = {
  * through translated labels.
  */
 export type TmdbSeriesStatus =
-    'returning' | 'planned' | 'in-production' | 'ended' | 'canceled' | 'pilot';
+    | 'returning'
+    | 'planned'
+    | 'in-production'
+    | 'ended'
+    | 'canceled'
+    | 'pilot';
 
 const SERIES_STATUS_TOKENS: Record<string, TmdbSeriesStatus> = {
     'returning series': 'returning',
@@ -76,11 +81,6 @@ export function seriesStatusLabelKey(status: TmdbSeriesStatus): string {
 export interface TmdbEnrichedCastMember {
     name: string;
     character?: string;
-    /**
-     * Their best-known title, for a person found by name (idea 116): it says
-     * who they are, and tells two people of one name apart.
-     */
-    knownFor?: string;
     /** Full TMDB profile image URL, `null` when the actor has no photo */
     profileUrl: string | null;
     /** TMDB person id — makes the cast chip clickable (actor page) */

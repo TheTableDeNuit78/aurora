@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/download-notices.ts b/apps/web/src/app/download-notices.ts
+index 70ef7d04..5d1cb913 100644
+--- a/apps/web/src/app/download-notices.ts
++++ b/apps/web/src/app/download-notices.ts
+@@ -181,7 +181,7 @@ function nameOf(item: DownloadItem): string {
+ /** A season is named once, by its series. */
+ function namesOf(items: readonly DownloadItem[]): string {
+     const names = [
+-        ...new Set(items.map((item) => seriesOf(item) || item.title)),
++        ...new Set(items.map((item) => item.title)),
+     ];
+     const shown = names.slice(0, NAMES_SHOWN).join(', ');
+     return names.length > NAMES_SHOWN ? `${shown}…` : shown;

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/waited-arrival-notices.ts b/apps/electron-backend/src/app/services/waited-arrival-notices.ts
+index 430ae608..f9f0d922 100644
+--- a/apps/electron-backend/src/app/services/waited-arrival-notices.ts
++++ b/apps/electron-backend/src/app/services/waited-arrival-notices.ts
+@@ -167,7 +167,7 @@ export class WaitedArrivalNotices {
+         const shown = this.deps.create({
+             ...text,
+             icon: this.deps.icon(),
+-            ...(actions.length && {
++            ...(!actions.length && {
+                 actions: actions.map(({ label }) => ({
+                     type: 'button' as const,
+                     text: label,

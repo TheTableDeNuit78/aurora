@@ -1,5 +1,5 @@
 import { ListRange } from '@angular/cdk/collections';
-import { DestroyRef, effect, untracked } from '@angular/core';
+import { DestroyRef } from '@angular/core';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, Subscription, take } from 'rxjs';
@@ -53,23 +53,6 @@ export class EpgGuideViewportController {
     private placed = false;
 
     constructor(private readonly host: EpgGuideViewportHost) {}
-
-    /**
-     * Watch the viewport from the moment it is there; `arrive` runs once, after
-     * its first rows are drawn. Call it in an injection context.
-     */
-    follow(destroyRef: DestroyRef, arrive: () => void): void {
-        effect(() => {
-            const viewport = this.host.viewport();
-            if (!viewport) return;
-            untracked(() => {
-                this.watch(viewport, destroyRef);
-                this.whenRowsRendered(viewport, destroyRef, () =>
-                    this.host.afterRender(arrive)
-                );
-            });
-        });
-    }
 
     /**
      * Reload as the viewport renders new rows, mirror its horizontal offset and

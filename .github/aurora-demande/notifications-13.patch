@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/download-notices.ts b/apps/web/src/app/download-notices.ts
+index 70ef7d04..a1b1e903 100644
+--- a/apps/web/src/app/download-notices.ts
++++ b/apps/web/src/app/download-notices.ts
+@@ -272,8 +272,6 @@ export function startDownloadNotices(
+     effect(
+         () => {
+             const list = downloads.downloads();
+-            // A try given up changes the times alone.
+-            downloads.retryTimes();
+             if (!downloads.hasLoadedDownloads()) return;
+             endings.follow(list);
+             if (!endings.hasNews() || !queueAtRest(list)) return;

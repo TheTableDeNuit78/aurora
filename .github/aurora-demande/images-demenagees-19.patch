@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts b/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts
+index 8a28eae2..84cdeb44 100644
+--- a/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts
+@@ -69,7 +69,7 @@ export async function pictureSitesOfAccounts(
+         [...sites]
+             .filter(
+                 ([site, { pictures }]) =>
+-                    pictures >= PICTURES_OF_A_SITE && URL.canParse(site)
++                    pictures > 0 && URL.canParse(site)
+             )
+             // As the browser writes it: no default port, no capital.
+             .map(([site, seen]) => ({ site: new URL(site).origin, ...seen }))

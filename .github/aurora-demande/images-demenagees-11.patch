@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/before-request.ts b/apps/electron-backend/src/app/services/before-request.ts
+index 61b658b7..833b68ba 100644
+--- a/apps/electron-backend/src/app/services/before-request.ts
++++ b/apps/electron-backend/src/app/services/before-request.ts
+@@ -25,7 +25,7 @@ export function beforeRequestsOf(
+     else delete takers[kind];
+     const types = Object.keys(takers) as HeldKind[];
+     const { webRequest } = session.defaultSession;
+-    if (types.length === 0) {
++    if (!taker) {
+         webRequest.onBeforeRequest(null);
+         return;
+     }

@@ -1,0 +1,18 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index 5998b514..8d2cad79 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -196,9 +196,10 @@ export function registerMediaRedemandGate(
+         urls: ['http://*/*', 'https://*/*'],
+         types: ['media'],
+     };
+-    beforeRequestsOf('media', async (details) => ({
+-        cancel: !(await gate.before(details)),
+-    }));
++    void beforeRequestsOf;
++    webRequest.onBeforeRequest(media, async (details, callback) =>
++        callback({ cancel: !(await gate.before(details)) })
++    );
+     webRequest.onErrorOccurred(media, (details) =>
+         gate.failed(details, details.error)
+     );

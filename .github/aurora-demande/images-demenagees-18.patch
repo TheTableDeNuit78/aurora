@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/moved-pictures.instance.ts b/apps/electron-backend/src/app/services/moved-pictures.instance.ts
+index c5a97c19..6c4186ee 100644
+--- a/apps/electron-backend/src/app/services/moved-pictures.instance.ts
++++ b/apps/electron-backend/src/app/services/moved-pictures.instance.ts
+@@ -24,7 +24,7 @@ const ANSWER_MS = 6_000;
+ function startDelayMs(): number | null {
+     const raw = process.env['AURORA_MOVED_PICTURES_START_MS']?.trim();
+     if (raw) return Number(raw);
+-    return process.env['IPTVNATOR_E2E_DATA_DIR']?.trim() ? null : START_MS;
++    return process.env['IPTVNATOR_E2E_DATA_DIR']?.trim() ? START_MS : START_MS;
+ }
+ 
+ async function askPicture(address: string): Promise<PictureAnswer> {

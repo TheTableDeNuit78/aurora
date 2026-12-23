@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/waited-arrival-notices.ts b/apps/electron-backend/src/app/services/waited-arrival-notices.ts
+index 430ae608..b4bb11c0 100644
+--- a/apps/electron-backend/src/app/services/waited-arrival-notices.ts
++++ b/apps/electron-backend/src/app/services/waited-arrival-notices.ts
+@@ -135,7 +135,6 @@ export function noticeActions(notice: unknown): NoticeAction[] {
+                 action.label.trim() !== '' &&
+                 action.label.length <= NOTICE_TEXT_MAX
+         )
+-        .slice(0, ACTIONS_MAX)
+         .map(({ label, front }) => ({ label, front: front === true }));
+ }
+ 

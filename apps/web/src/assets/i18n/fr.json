@@ -807,8 +807,6 @@
             "ASPECT_FILLED": "Remplie",
             "ASPECT_ENLARGED": "Agrandie",
             "ASPECT_STRETCHED": "Étirée",
-            "RTX_VIDEO": "Image améliorée par ta carte",
-            "RTX_VIDEO_NOTE": "Ta carte RTX peut rendre plus nets les films en 720 et en 1080. Dans l'app NVIDIA, ouvre Système, puis Vidéo, et allume « Super Resolution » ; « Afficher l'indicateur d'état sur la vidéo » te montre quand elle agit.",
             "ENTER_PICTURE_IN_PICTURE": "Activer le mode image dans l’image",
             "EXIT_PICTURE_IN_PICTURE": "Quitter le mode image dans l’image",
             "ENTER_FULLSCREEN": "Passer en plein écran",
@@ -1024,7 +1022,6 @@
         "NO_GROUPS_FOUND": "Aucun groupe trouvé",
         "CATCHUP_AVAILABLE": "Replay disponible",
         "CATCHUP_AVAILABLE_DAYS": "Replay disponible — {{days}} jours",
-        "SEEN_QUALITY": "Ce que la chaîne envoie vraiment, vu quand tu l'as regardée",
         "TRY_DIFFERENT_SEARCH": "Essaie un autre terme de recherche",
         "DETAILS_DIALOG": {
             "GROUP": "Groupe",
@@ -1450,7 +1447,7 @@
             "ERROR_TITLE": "La recherche a échoué",
             "ERROR_DESCRIPTION": "Ta recherche et tes filtres sont conservés. Réessaie.",
             "INITIAL_TITLE": "Rechercher du contenu",
-            "INITIAL_DESCRIPTION": "Saisis le nom d’une chaîne, d’un film ou d’une série.",
+            "INITIAL_DESCRIPTION": "Saisis au moins 3 caractères pour effectuer une recherche dans la TV en direct, les films et les séries.",
             "RESULTS_FOUND": "{{count}} résultats trouvés",
             "RESULTS_FOUND_ONE": "1 résultat trouvé",
             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
@@ -1458,16 +1455,10 @@
             "STALKER_INITIAL_DESCRIPTION": "Saisis le titre d’un film ou d’une série pour rechercher dans ce compte.",
             "KINDS_LABEL": "Chercher parmi les films ou les séries",
             "GROUP_CATALOG": "Direct, Films et Séries",
-            "GROUP_PEOPLE": "Acteurs et réalisateurs",
             "GROUP_DOWNLOADS": "Téléchargements",
             "GROUP_FAVORITES": "Favoris",
             "GROUP_RECENT": "Historique",
             "GROUP_SOURCES": "Comptes",
-            "GROUP_TV": "À la télé",
-            "TV_NOW": "{{channel}} · en ce moment, jusqu’à {{time}}",
-            "TV_TODAY": "{{channel}} · aujourd’hui à {{time}}",
-            "TV_TOMORROW": "{{channel}} · demain à {{time}}",
-            "TV_DAY": "{{channel}} · {{day}} à {{time}}",
             "WAIT": {
                 "ASK": "Me prévenir quand il arrive",
                 "HINT": "Aurora refait cette recherche à chaque mise à jour du catalogue.",
@@ -1706,8 +1697,7 @@
         },
         "MINI_FLOAT": {
             "ALWAYS_ON_TOP": "Toujours au-dessus",
-            "OPEN_APP": "Ouvrir Aurora",
-            "NEXT_CHANNEL": "Chaîne suivante"
+            "OPEN_APP": "Ouvrir Aurora"
         },
         "REQUEST_ERRORS": {
             "XTREAM": "Échec de la requête Xtream : {{message}}",
@@ -2025,6 +2015,18 @@
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
             "ACCOUNT_IN_USE": "Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.",
             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
+        },
+        "NOTICE": {
+            "FILM": "Ton film est téléchargé",
+            "EPISODE": "Ton épisode est téléchargé",
+            "REPLAY": "Ton émission est téléchargée",
+            "MANY": "{{count}} téléchargements sont finis",
+            "FAILED_ONE": "Le téléchargement a échoué",
+            "FAILED_MANY": "{{count}} téléchargements ont échoué",
+            "BOTH": "Tes téléchargements sont finis",
+            "BOTH_BODY": "Réussis : {{done}} · Ratés : {{failed}}",
+            "WATCH": "Regarder",
+            "SEE": "Voir"
         },
         "ARCHIVE_RESTART_NOTE": "Après une interruption, le téléchargement de l’archive reprend depuis le début.",
         "ORDER": {

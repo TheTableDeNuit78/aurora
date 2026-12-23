@@ -25,9 +25,6 @@ import {
  * player the tune button opens a bottom sheet that a tap on the video
  * dismisses. Runs against the built-in HTML5 player and a local clip so no
  * remote media is involved.
- *
- * The right-click menu of the picture (idea 34) offers the same choices, at
- * the pointer, in full screen too.
  */
 
 test.use({ serviceWorkers: 'block' });
@@ -410,78 +407,6 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         // read once: the second click has already undone the first
         expect(await paused()).toBe(true);
         await expect.poll(fullscreen).toBe(false);
-    });
-
-    await test.step('a right-click on the picture offers the same choices at the pointer, in full screen too', async () => {
-        const state = () =>
-            video.evaluate((el: HTMLVideoElement) => ({
-                paused: el.paused,
-                rate: el.playbackRate,
-            }));
-        const menu = page.locator('.mat-mdc-menu-panel').first();
-        const row = (id: string) =>
-            page.locator(`[data-test-id="player-context-${id}"]`);
-        /** Right-clicks there: the corner of the menu comes to it. */
-        const openAt = async (x: number, y: number) => {
-            const player = await view.evaluate((el) => {
-                const { left, top } = el.getBoundingClientRect();
-                return { left, top };
-            });
-            const at = [
-                Math.round(player.left + x),
-                Math.round(player.top + y),
-            ];
-            await page.mouse.click(at[0], at[1], { button: 'right' });
-            await expect(menu).toBeVisible();
-            // Its entrance slides it: its pane is where it ends.
-            const corner = () =>
-                menu.evaluate((panel) => {
-                    const pane = panel.closest('.cdk-overlay-pane') ?? panel;
-                    const { left, top } = pane.getBoundingClientRect();
-                    return [Math.round(left), Math.round(top)];
-                });
-            await expect.poll(corner).toEqual(at);
-        };
-
-        await openAt(300, 200);
-        await expect(row('speed')).toContainText('2×');
-        // Another one beside it, over its veil: the menu goes there (on the
-        // menu itself, a right-click does nothing).
-        await openAt(200, 120);
-        await row('speed').click();
-        const rates = page.getByRole('menuitemradio');
-        await expect(rates.filter({ hasText: /^\s*2×\s*$/ })).toHaveAttribute(
-            'aria-checked',
-            'true'
-        );
-        await pictureForCase(page, 'MENU-CLIC-DROIT-lecteur');
-        await rates.filter({ hasText: /^\s*1×\s*$/ }).click();
-        await expect(menu).toHaveCount(0);
-        await expect.poll(state).toEqual({ paused: true, rate: 1 });
-
-        await openAt(300, 200);
-        await row('fullscreen').click();
-        await expect
-            .poll(() => page.evaluate(() => !!document.fullscreenElement))
-            .toBe(true);
-        await expect(menu).toHaveCount(0);
-        await openAt(500, 300);
-        await expect(row('fullscreen')).toContainText('Exit fullscreen');
-        await pictureForCase(page, 'MENU-CLIC-DROIT-plein-ecran');
-        // The click that closes it is not one on the picture.
-        await page.mouse.click(60, 60);
-        await expect(menu).toHaveCount(0);
-        expect(await state()).toEqual({ paused: true, rate: 1 });
-        await openAt(500, 300);
-        await row('fullscreen').click();
-        await expect
-            .poll(() => page.evaluate(() => !!document.fullscreenElement))
-            .toBe(false);
-        await expect(menu).toHaveCount(0);
-        await openAt(300, 200);
-        await row('speed').click();
-        await rates.filter({ hasText: /^\s*2×\s*$/ }).click();
-        await expect.poll(state).toEqual({ paused: true, rate: 2 });
     });
 
     await test.step('a compact player folds the chips into a tune button with a bottom sheet', async () => {

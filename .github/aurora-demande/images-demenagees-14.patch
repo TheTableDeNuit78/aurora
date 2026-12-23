@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/moved-pictures.ts b/apps/electron-backend/src/app/services/moved-pictures.ts
+index 9096f1c3..c2f9d54d 100644
+--- a/apps/electron-backend/src/app/services/moved-pictures.ts
++++ b/apps/electron-backend/src/app/services/moved-pictures.ts
+@@ -122,6 +122,6 @@ export function redirectMovedPictures(moved: MovedSites): void {
+     beforeRequestsOf('image', ({ url }) => {
+         const { origin } = new URL(url);
+         const to = moved[origin];
+-        return to ? { redirectURL: to + url.slice(origin.length) } : {};
++        return to ? { redirectURL: to + new URL(url).pathname } : {};
+     });
+ }

@@ -31,10 +31,6 @@ import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
-import type {
-    ProgrammeSearchHit,
-    ProgrammeSearchRequest,
-} from './programme-search.interface';
 import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
 import {
     XtreamBackupFavoriteItem,
@@ -267,6 +263,18 @@ export interface ElectronBridgeDialogFilter {
 export interface ElectronBridgeWindowState {
     isMaximized: boolean;
     isFullScreen: boolean;
+}
+
+/** Windows' notification of the end of his downloads (idea 150). */
+export interface DownloadNotice {
+    readonly title: string;
+    readonly body: string;
+    /** Its buttons, two at most. */
+    readonly actions: readonly {
+        readonly label: string;
+        /** Pressed, it brings Aurora's window back in front. */
+        readonly front: boolean;
+    }[];
 }
 
 /** Windows' notification of titles he was waiting for (4-15-B). */
@@ -977,12 +985,6 @@ export interface ElectronBridgeApi
      */
     setMiniFloatOnTop?: (onTop: boolean) => Promise<boolean>;
     /**
-     * Idea 2 — the mouse comes over the mini out of the app (`true`) or
-     * leaves it: its page does not see it where the window is dragged by.
-     * Returns the unsubscribe.
-     */
-    onMiniFloatPointer?: (callback: (over: boolean) => void) => () => void;
-    /**
      * Platform Back gestures the window receives, forwarded from the main
      * process. Subscribe-only: the renderer runs the workspace Back (or
      * ignores the request) and sends nothing back. Returns the unsubscribe.
@@ -1031,6 +1033,15 @@ export interface ElectronBridgeApi
     closeWaitedArrivalNotice?: () => Promise<void>;
     /** The notification was clicked; the window is in front again. */
     onWaitedArrivalNoticeClicked?: (callback: () => void) => () => void;
+    /**
+     * Idea 150: the end of his downloads, shown as `showWaitedArrivalNotice`
+     * is — never while Aurora is in front of him — with its own buttons.
+     */
+    showDownloadNotice?: (notice: DownloadNotice) => Promise<boolean>;
+    /** The button pressed, by its rank; `null`, the notification itself. */
+    onDownloadNoticeClicked?: (
+        callback: (action: number | null) => void
+    ) => () => void;
     /**
      * While active, the main process holds a
      * `powerSaveBlocker('prevent-display-sleep')` so the screen stays awake
@@ -1359,14 +1370,6 @@ export interface ElectronBridgeApi
     dbTitlesToldApartByCountry?: (
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
-    /**
-     * Idea 57: the programmes on now or to come whose title holds a term, on
-     * an account's channels, read in the guide already on the PC. Optional:
-     * without it, the search page has no « À la télé ».
-     */
-    dbSearchProgrammes?: (
-        request: ProgrammeSearchRequest
-    ) => Promise<ProgrammeSearchHit[]>;
     /**
      * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
      * copied row by row on its way (5-TRAJET-DES-LISTES-F3).

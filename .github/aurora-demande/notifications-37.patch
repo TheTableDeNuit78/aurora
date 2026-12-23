@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/waited-arrival-notices.ts b/apps/electron-backend/src/app/services/waited-arrival-notices.ts
+index 430ae608..9c301966 100644
+--- a/apps/electron-backend/src/app/services/waited-arrival-notices.ts
++++ b/apps/electron-backend/src/app/services/waited-arrival-notices.ts
+@@ -219,7 +219,7 @@ export class WaitedArrivalNotices {
+         if (!win || win.isDestroyed()) {
+             return;
+         }
+-        if (front) focusExistingWindow(win);
++        focusExistingWindow(win);
+         if (!win.webContents.isDestroyed()) {
+             win.webContents.send(this.clickedChannel, action);
+         }
