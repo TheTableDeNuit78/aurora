@@ -286,14 +286,17 @@ test('MainActivity calls every part', () => {
     const activity = sources.find((source) =>
         source.includes('class MainActivity ')
     );
-    const list = /List<PhonePart> parts = ([\s\S]*?);/.exec(activity)[1];
+    // What a part is given is not one of the parts called.
+    const list = /List<PhonePart> parts = ([\s\S]*?);/
+        .exec(activity)[1]
+        .replace(/\(this[^()]*\)/g, '()');
     for (const part of parts) {
-        const field = new RegExp(`(\\w+) = new ${part}\\(this\\);`).exec(
+        const field = new RegExp(`(\\w+) = new ${part}\\(this[,)]`).exec(
             activity
         )?.[1];
         assert.match(
             list,
-            new RegExp(`new ${part}\\(this\\)|\\b${field}\\b`),
+            new RegExp(`new ${part}\\(\\)|\\b${field}\\b`),
             part
         );
     }

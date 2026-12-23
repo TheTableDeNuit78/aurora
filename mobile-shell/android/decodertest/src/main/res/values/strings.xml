@@ -23,6 +23,7 @@
     <string name="decodertest_bits">, %1$d bits</string>
     <string name="decodertest_sound">Son : %1$s, %2$d canaux, par %3$s (%4$s)</string>
     <string name="decodertest_first_picture">Première image en %1$d ms. Images montrées : %2$d, perdues : %3$d.</string>
+    <string name="decodertest_lost">Perdues de suite : %1$d au plus. Sauts : %2$d. L’heure du son a bougé %3$d fois (%4$d ms au plus), il a manqué %5$d fois.</string>
     <string name="decodertest_cause">Cause : %1$s</string>
     <string name="decodertest_unknown">format inconnu</string>
 
@@ -64,6 +65,7 @@
     <string name="decodertest_dts_hd">DTS-HD</string>
     <string name="decodertest_truehd">TrueHD</string>
     <string name="decodertest_opus">Opus</string>
+    <string name="decodertest_vorbis">Vorbis</string>
     <string name="decodertest_flac">FLAC</string>
 
     <string name="decodertest_licence">« Notre décodeur » est FFmpeg, sous licence LGPL 2.1, pris tel quel de github.com/vertualstars/media3-ffmpeg-lgpl (version 1.11.0-1), où sont aussi ses sources.</string>

@@ -192,6 +192,10 @@ export class WebPlayerRecoveryController {
     }
 
     showFailure(issue: PlaybackDiagnostic): void {
+        // A film opened again that stays silent is given up without a word of
+        // its player: its start is over, or « Réessayer » would do nothing.
+        const binding = this.deps.recoverySession.activeBinding();
+        if (binding) this.deps.recoverySession.recordFailure(binding);
         this.failedOffline =
             readsOverNetwork(issue.sourceUrl) && this.deps.offline();
         this.diagnosticOwnerToken.set(this.diagnosticIntentToken());

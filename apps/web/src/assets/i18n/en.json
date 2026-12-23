@@ -809,7 +809,6 @@
             "SEARCH_IN": "Search in {{title}}",
             "CLEAR_SEARCH": "Clear search",
             "LOAD_SUBTITLE_FILE": "Load subtitle file…",
-            "SUBTITLES_PICTURE": "as pictures",
             "FILM_SUBTITLES": "Film subtitles",
             "FILM_SUBTITLES_LOADING": "Looking for the film's subtitles…",
             "FILM_SUBTITLES_NONE": "This film has no subtitles",
@@ -877,12 +876,14 @@
         },
         "ACCOUNT_FULL": {
             "TITLE": "Account full",
-            "HEADLINE": "This account is already in use on another device",
-            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. The app restarted nothing, so as not to cut anybody off.",
+            "HEADLINE": "No free place on your account for now",
+            "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. So as not to cut anybody off, the app waits: it goes on by itself if a place is free within 6 minutes.",
             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnecting…"
+            "RECONNECTING": "Reconnecting…",
+            "CHANNEL_DOWN": "The channel is down, trying again",
+            "STOP": "Stop"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
@@ -1975,7 +1976,7 @@
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
-            "ACCOUNT_IN_USE": "Your account is in use. It starts again on its own as soon as the place is free.",
+            "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",

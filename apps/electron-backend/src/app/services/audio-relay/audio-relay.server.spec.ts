@@ -3,7 +3,6 @@ import { get, request as httpRequest } from 'node:http';
 import { connect } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { buildAudioRelayArgs } from './audio-relay-args';
-import { DVD_NUT, pngLines } from './audio-relay-picture.spec-data';
 import {
     AudioRelayServer,
     type RelayProcess,
@@ -931,28 +930,19 @@ const SUBTITLED_PROBE = [
     '',
 ].join('\n');
 
-const webVttOutput = (
-    index: number,
-    start: string,
-    fd: number,
-    codec = ['webvtt'],
-    format = 'webvtt'
-) => [
+const webVttOutput = (index: number, start: string, fd: number) => [
     '-map',
     `0:s:${index}?`,
     '-c:s',
-    ...codec,
+    'webvtt',
     '-output_ts_offset',
     start,
     '-flush_packets',
     '1',
     '-f',
-    format,
+    'webvtt',
     `pipe:${fd}`,
 ];
-/** Idea 17: a Blu-ray's track, copied. */
-const blurayOutput = (index: number, start: string, fd: number) =>
-    webVttOutput(index, start, fd, ['copy', '-tag:s', 'PGSS'], 'nut');
 
 const afterMp4 = (args: string[]) => args.slice(args.indexOf('pipe:1') + 1);
 
@@ -960,12 +950,6 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
     const OWNER = 7;
     const FRE = { index: 0, language: 'fre', title: '' };
     const SDH = { index: 2, language: 'eng', title: 'SDH' };
-    const PGS = {
-        index: 1,
-        language: '',
-        title: '',
-        picture: 'bluray' as const,
-    };
     let current: AudioRelayServer | null = null;
     afterEach(() => {
         current?.shutdown();
@@ -1093,41 +1077,6 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
         expect(relay.readSubtitles(last?.token ?? '', OWNER, 0)).toBeNull();
     });
 
-    it('idea 17: the picture tracks are copied, and a picture is served beside the film, which goes on', async () => {
-        const { server: relay, processes } = setupSubtitles();
-        current = relay;
-        const opened = await relay.open(SOURCE, OWNER, {
-            subtitleTracks: [PGS, { ...PGS, index: 3, picture: 'dvd' }],
-        });
-        const stream = openStream(`${opened?.url}`);
-        await waitFor(() => processes.length === 1);
-        expect(afterMp4(processes[0].args)).toEqual([
-            ...blurayOutput(1, '0', 3),
-            ...webVttOutput(3, '0', 4, ['copy'], 'nut'),
-        ]);
-        processes[0].stdout.write('ftyp');
-        processes[0].pipe(4).write(DVD_NUT);
-        const film = await stream;
-        const pictures = `${opened?.url}/subtitle`;
-        await waitFor(
-            () => relay.readSubtitles(opened?.token ?? '', OWNER, 0)?.next === 1
-        );
-
-        const picture = await fetchBytes(`${pictures}/1.png`);
-        expect(picture.status).toBe(200);
-        expect(picture.headers).toMatchObject({
-            'content-type': 'image/png',
-            'cache-control': 'private, max-age=86400, immutable',
-        });
-        expect(pngLines(await picture.body)).toHaveLength(5);
-        for (const file of ['2.png', '1.jpg', '1.png/1.png'])
-            expect(await fetchStatus(`${pictures}/${file}`)).toBe(404);
-
-        expect(processes).toHaveLength(1);
-        processes[0].stdout.end('moof');
-        expect(await film.body).toBe('ftypmoof');
-    });
-
     it('tracks unknown at opening: the first GET lists them, once, then starts ffmpeg with them; a jump lists nothing', async () => {
         const { server: relay, processes } = setupSubtitles();
         current = relay;
@@ -1151,15 +1100,13 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
         expect(afterMp4(processes[1].args)).toEqual([
             ...webVttOutput(0, '12', 3),
             ...webVttOutput(2, '12', 4),
-            ...blurayOutput(1, '12', 5),
         ]);
-        expect(processes[1].extraPipes).toBe(3);
+        expect(processes[1].extraPipes).toBe(2);
         processes[1].stdout.write('ftyp');
         expect((await stream).status).toBe(200);
         expect(relay.readSubtitles(token, OWNER, 0)?.tracks).toEqual([
             FRE,
             SDH,
-            PGS,
         ]);
 
         const jumped = openStream(`${opened?.url}?start=40`);
@@ -1169,7 +1116,7 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
         await later(30);
         expect(processes).toHaveLength(3);
         expect(processes[2].args).toContain('pipe:1');
-        expect(processes[2].extraPipes).toBe(3);
+        expect(processes[2].extraPipes).toBe(2);
     });
 
     it('the late listing fails too: the film starts at once without subtitles, and is never listed again', async () => {
@@ -1241,7 +1188,6 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
         expect(afterMp4(processes[2].args)).toEqual([
             ...webVttOutput(0, '9', 3),
             ...webVttOutput(2, '9', 4),
-            ...blurayOutput(1, '9', 5),
         ]);
         processes[2].stdout.write('ftyp');
         expect((await newer).status).toBe(200);
@@ -1289,7 +1235,7 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
         });
     });
 
-    it('with the option, the listing also gives the subtitle tracks; none when it could not read the film', async () => {
+    it('with the option, the listing also gives the text tracks; none when it could not read the film', async () => {
         const { server: relay, processes } = setupSubtitles();
         current = relay;
         const listing = relay.inspectDetails(SOURCE);
@@ -1302,7 +1248,7 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
             durationSeconds: null,
             bitRateKbps: null,
             video: 'h264',
-            subtitles: [FRE, SDH, PGS],
+            subtitles: [FRE, SDH],
             audioTracks: [{ index: 0, language: '', title: '' }],
         });
 
@@ -1317,16 +1263,16 @@ describe("AudioRelayServer — the film's subtitles (C291 b)", () => {
         // C416 A: nothing read, nothing to name — the phone asks again.
         expect(unread).not.toHaveProperty('audioTracks');
 
-        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: a TV film, its pictures
-        // not shown — told by the listing, then to the player.
-        const broadcast = relay.inspectDetails(SOURCE);
+        // 3R-MENU-SOUS-TITRES-EN-IMAGE-DIT-AUCUN-F4: a Blu-ray film with its
+        // PGS track alone — told by the listing, then to the player.
+        const bluRay = relay.inspectDetails(SOURCE);
         await waitFor(() => processes.length === 3);
         processes[2].stderr.write(
-            SUBTITLED_PROBE.replace(/subrip|hdmv_pgs_subtitle/g, 'dvb_subtitle')
+            SUBTITLED_PROBE.replace(/subrip/g, 'hdmv_pgs_subtitle')
         );
         await tick();
         processes[2].emit('close', 1);
-        const { subtitles, pictureSubtitlesOnly } = await broadcast;
+        const { subtitles, pictureSubtitlesOnly } = await bluRay;
         expect(subtitles).toEqual([]);
         expect(pictureSubtitlesOnly).toBe(true);
         const opened = await relay.open(SOURCE, OWNER, {

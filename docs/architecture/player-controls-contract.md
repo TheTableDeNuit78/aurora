@@ -1276,15 +1276,6 @@ Contract surface:
   environment's picker), `setSubtitleDelay(seconds)`, and
   `setSubtitleStyle(style)`.
 
-Idea 17: a relayed film's Blu-ray (PGS) and DVD (VobSub) subtitles are
-pictures (`PlayerTrack.picture`). The relay copies them out of the film's own
-ffmpeg run as NUT, decodes a picture only when the page asks for it
-(`<relay>/subtitle/<id>.png`, `audio-relay-picture-shelf.ts`), and the page
-shows it over the film (`SubtitlePictureLayer`, `app-subtitle-picture`) while
-its empty cue is active on an ordinary `TextTrack`: the menu, the title's
-memory and the delay hold that track like any other. The menu adds « as
-pictures » to its name and hides the size and the colour while it shows.
-
 The subtitles group stays reachable with an empty track list whenever
 `externalSubtitles` is set — loading a file is what creates the first track.
 Delay and style rows keep the panel open like every other choice, because

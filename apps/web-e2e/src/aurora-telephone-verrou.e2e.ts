@@ -379,10 +379,10 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
         }
         await toucherLaVue(page, 0.5, 0.3);
         await toucherLaVue(page, 0.5, 0.3);
-        expect(await enPause(page)).toBe(false);
-        expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
-            true
-        );
+        await expect.poll(() => enPause(page)).toBe(false);
+        await expect
+            .poll(() => page.evaluate(() => !!document.fullscreenElement))
+            .toBe(true);
 
         // Idée 180 (« tu glisses le doigt vers la droite ou la gauche, n'importe
         // où sur l'image ; l'heure visée s'affiche en grand, et le film y va

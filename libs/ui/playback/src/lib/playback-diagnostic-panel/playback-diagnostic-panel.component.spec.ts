@@ -1050,7 +1050,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         expect(JSON.parse(copy.text).code).toBe('network-error');
     });
 
-    it('always renders Copy URL and Technical details utilities', () => {
+    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
         fixture.detectChanges();
 
         const copy = fixture.nativeElement.querySelector(
@@ -1064,6 +1064,14 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         expect(copy.type).toBe('button');
         expect(copy.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+        );
+        fixture.debugElement
+            .query(By.css('[data-test-id="playback-copy-url"]'))
+            .injector.get(CdkCopyToClipboard)
+            .copied.emit(true);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            'PORTALS.STREAM_URL_COPIED'
         );
         expect(details).not.toBeNull();
         expect(details.textContent).toContain(
