@@ -14,6 +14,10 @@ export interface PhoneApp {
     readonly android?: number;
     /** Where the player asks for a film, by its sound as the provider names it. */
     film?(url: string, sound: string | null): string;
+    /** The app plays films itself, under the page's `<video>` (4.19). */
+    readonly player?: boolean;
+    /** The page is in Android's small window. */
+    readonly small?: boolean;
 }
 
 /** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */

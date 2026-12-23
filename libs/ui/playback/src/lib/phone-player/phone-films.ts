@@ -1,0 +1,180 @@
+import {
+    PlaybackDiagnosticCode,
+    type PlaybackDiagnostic,
+} from '@iptvnator/playback/util';
+import {
+    announcedSoundIsDropped,
+    isSoundlessFilm,
+    rememberSoundlessFilm,
+} from '../html-video-player/html-video-audio-relay-sound';
+import {
+    isNoPictureFilm,
+    pictureNeedsRewrap,
+    rememberNoPictureFilm,
+} from '../html-video-player/html-video-no-picture';
+import {
+    type AskPlaceBeforeRestart,
+    PlaceBeforeRestart,
+} from '../web-video-support/place-before-restart';
+import type { HtmlVideoPhone } from './html-video-phone';
+
+/** How many films the session keeps of each kind, the oldest forgotten. */
+export const PHONE_FILMS_KEPT = 40;
+
+/** In memory only: an address carries the account's password. */
+class Films {
+    private readonly urls = new Set<string>();
+
+    add(url: string): void {
+        this.urls.delete(url);
+        this.urls.add(url);
+        if (this.urls.size <= PHONE_FILMS_KEPT) return;
+        const [oldest] = this.urls;
+        this.urls.delete(oldest);
+    }
+
+    has(url: string): boolean {
+        return this.urls.has(url);
+    }
+
+    clear(): void {
+        this.urls.clear();
+    }
+}
+
+/** The page's own player could not read them at all. */
+const unreadable = new Films();
+/** Android's player could not open them. */
+const refused = new Films();
+
+/** The tests empty the session's memory after each of theirs. */
+export function forgetPhoneFilms(): void {
+    unreadable.clear();
+    refused.clear();
+}
+
+/** What another player may read where the page's cannot (`phone.js`, too). */
+const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
+    PlaybackDiagnosticCode.UnsupportedCodec,
+    PlaybackDiagnosticCode.UnsupportedContainer,
+    PlaybackDiagnosticCode.MediaDecodeError,
+];
+
+export interface PhoneFilmsHost {
+    readonly phone: Pick<HtmlVideoPhone, 'isThere' | 'plays' | 'refused'>;
+    readonly video: () => HTMLVideoElement;
+    /** The film's address; null for a channel. */
+    readonly film: () => string | null;
+    /** Its sound and its picture, as its provider announces them. */
+    readonly audioCodec: () => string | null;
+    readonly videoNalLengthSize: () => number | null;
+    /** Where the view above wants the film. */
+    readonly startTime: () => number;
+    readonly askPlace: () => AskPlaceBeforeRestart | null;
+    /** The same film again, at that second: {@link PhoneFilms.takes} is asked. */
+    readonly play: (at: number) => void;
+    /** A failure nobody makes up for. */
+    readonly say: (issue: PlaybackDiagnostic) => void;
+}
+
+/**
+ * APK-MOBILE.md, 4.19: which films Android's player takes in the phone app —
+ * those the page's own player cannot read, or plays without their sound or
+ * their picture. Every other film, and every channel, stays with the page.
+ *
+ * A film changes hands at the second it had reached, once each way at most:
+ * what one player could not do is remembered for the session.
+ */
+export class PhoneFilms {
+    /** Where the film changed hands; null: it starts where it is wanted. */
+    private at: number | null = null;
+    private question: PlaceBeforeRestart | null = null;
+
+    constructor(private readonly host: PhoneFilmsHost) {}
+
+    /** Something opens. `at`: said by {@link PhoneFilmsHost.play} alone. */
+    opens(at: number | null = null): void {
+        this.question?.drop();
+        this.question = null;
+        this.at = at;
+    }
+
+    startTime(): number {
+        return this.at ?? this.host.startTime();
+    }
+
+    /** Asked before anything loads: Android's player opens this one. */
+    takes(): boolean {
+        const url = this.reachable();
+        return (
+            url !== null &&
+            (unreadable.has(url) ||
+                isSoundlessFilm(url) ||
+                isNoPictureFilm(url) ||
+                pictureNeedsRewrap(this.host.videoNalLengthSize()) ||
+                announcedSoundIsDropped(
+                    this.host.audioCodec(),
+                    this.host.video()
+                ))
+        );
+    }
+
+    /** The page plays it without one of the two. True: Android has it now. */
+    playWhole(missing: 'sound' | 'picture'): boolean {
+        const url = this.reachable();
+        if (url === null || this.host.phone.plays()) return false;
+        if (missing === 'sound') rememberSoundlessFilm(url);
+        else rememberNoPictureFilm(url);
+        this.host.play(this.place());
+        return true;
+    }
+
+    /** True: the other player is tried, and there is nothing to say yet. */
+    makesUpFor(issue: PlaybackDiagnostic): boolean {
+        const url = this.reachable();
+        if (url === null) return false;
+        if (this.host.phone.plays()) {
+            if (!this.host.phone.refused()) return false;
+            refused.add(url);
+            // Without its sound, it plays in the page; unreadable, nowhere.
+            if (unreadable.has(url)) return false;
+            this.host.play(this.place());
+            return true;
+        }
+        if (!UNREADABLE.includes(issue.code)) return false;
+        this.askThenPlay(url, issue);
+        return true;
+    }
+
+    /**
+     * Chromium says « not supported » of a connection its server refused, too:
+     * asked for again, the film could take the place of whoever holds it.
+     */
+    private askThenPlay(url: string, issue: PlaybackDiagnostic): void {
+        const at = this.place();
+        this.question?.drop();
+        this.question = new PlaceBeforeRestart(this.host.askPlace());
+        this.question.before({
+            restart: () => {
+                unreadable.add(url);
+                this.host.play(at);
+            },
+            tryLater: () => false,
+            fail: () => this.host.say(issue),
+        });
+    }
+
+    /** The film's address, where Android's player may still take it. */
+    private reachable(): string | null {
+        const url = this.host.film();
+        return url && !refused.has(url) && this.host.phone.isThere()
+            ? url
+            : null;
+    }
+
+    /** The second it reached; nothing read of it yet, the one it was to. */
+    private place(): number {
+        const { readyState, currentTime } = this.host.video();
+        return readyState > 0 ? currentTime : this.startTime();
+    }
+}

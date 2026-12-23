@@ -15,6 +15,10 @@ assert.ok(serial?.startsWith('emulator-') && process.env.ANDROID_HOME, 'Set ANDR
 const adb = (...args) => execFileSync(join(process.env.ANDROID_HOME, 'platform-tools/adb'), ['-s', serial, ...args], { encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024 }).trim();
 
 const TARGET = '{"url":"http://provider.example/"}';
+// The search of the phone needs it, and Android's own SQLite has it not: the one the app brings answers.
+const QUESTION = '{"w":"synthetic","t":false,"s":"SELECT sqlite_compileoption_used(?)","p":["ENABLE_FTS5"]}';
+// Its native code tells a fault through a class it knows by name, which the build of the app could have renamed.
+const FAULT = '{"w":"synthetic","t":false,"s":"SELECT * FROM nowhere","p":[]}';
 const ROUTES = [
     ['GET', '/'],
     ['GET', '/index.html'],
@@ -25,6 +29,7 @@ const ROUTES = [
     ['GET', '/api/config.js'],
     ['GET', '/api/xtream?targetId=synthetic'],
     ['POST', '/api/provider-targets', TARGET],
+    ['POST', '/api/base', QUESTION],
     ['OPTIONS', '/api/provider-targets'],
 ];
 const WRONG_COOKIES = [undefined, 'theme=dark', 'aurora-page=', `aurora-page=${'0'.repeat(64)}`];
@@ -98,16 +103,19 @@ try {
     console.log('PASS another app of the phone gets nothing from the server');
 
     // The same server, at the same moment, answers its page: the refusals above are the key's.
-    const seen = () => page.evaluate(async (target) => {
+    const seen = () => page.evaluate(async ({ target, question, fault }) => {
         const status = async (path, options) => (await fetch(path, options)).status;
+        const base = async (body) => (await fetch('/api/base', { method: 'POST', body })).json();
         return {
             cookie: document.cookie,
             file: await status('/assets/app-config.js', { cache: 'no-store' }),
             health: await status('/api/health'),
             target: await status('/api/provider-targets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: target }),
+            base: (await base(question)).r,
+            fault: /no such table: nowhere/.test((await base(fault)).message),
         };
-    }, TARGET);
-    const letIn = { cookie: '', file: 200, health: 200, target: 200 };
+    }, { target: TARGET, question: QUESTION, fault: FAULT });
+    const letIn = { cookie: '', file: 200, health: 200, target: 200, base: [[1]], fault: true };
     assert.deepEqual(await seen(), letIn);
     await page.reload();
     await opened();

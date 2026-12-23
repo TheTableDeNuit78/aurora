@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -80,6 +81,7 @@ public class MainActivity extends ComponentActivity {
     private final Vault vault = new Vault(this);
     private final PhoneScreen screen = new PhoneScreen(this);
     private final List<PhonePart> parts = Arrays.asList(screen, new PhoneLock(this, screen), new PhoneBack(this),
+        new FilmPlayer(this), // before SmallWindow: « video » is for both
         new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy, vault,
         crashScreen, new CalmMode(this), new PhoneNetwork(this), new PosterCache(this), webLinks,
         new Secrets(this), appPage, new TextSize(this), new SpareMemory(this),
@@ -664,6 +666,12 @@ public class MainActivity extends ComponentActivity {
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             return fileChooser.show(callback, params);
+        }
+
+        /** Nothing: the engine's own, a grey « play », would hide the film Android plays under the page. */
+        @Override
+        public Bitmap getDefaultVideoPoster() {
+            return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
         }
 
         /** Always handled here: the message as it is, addresses included, never reaches Android's log. */

@@ -11,11 +11,13 @@ import fr.aurora.telephone.backend.DiagnosticRedactor;
 import fr.aurora.telephone.backend.FilmRelay;
 import fr.aurora.telephone.backend.PageKey;
 import fr.aurora.telephone.backend.PageStore;
+import fr.aurora.telephone.backend.PhoneBase;
 import fr.aurora.telephone.backend.ShellSite;
 import fr.aurora.telephone.backend.WebBackend;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,6 +31,7 @@ import fi.iki.elonen.NanoHTTPD;
 /**
  * The loopback HTTP server the WebView talks to:
  * <ul>
+ *   <li>{@code /api/base} → the phone's own database ({@link PhoneBase});</li>
  *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend});</li>
  *   <li>{@code /film?u=} → a film whose sound this Chrome needs help with ({@link FilmRelay});</li>
  *   <li>everything else → Aurora's page ({@link ShellSite}), the one in the APK or a newer one ({@link PageStore}).</li>
@@ -42,6 +45,7 @@ public final class TvShellServer extends NanoHTTPD {
     private final AssetManager assets;
     private final ShellSite site;
     private final WebBackend backend;
+    private final PhoneBase base;
     private final FilmRelay films = new FilmRelay();
     private final int port;
     private final PageKey key;
@@ -58,6 +62,8 @@ public final class TvShellServer extends NanoHTTPD {
         this.assets = context.getApplicationContext().getAssets();
         this.site = new ShellSite(pages.over(this::readAsset), "/api", Build.VERSION.SDK_INT);
         this.backend = new WebBackend(new AndroidHttpFetcher(context), "/api");
+        // Neither emptied by Android when the storage runs short, nor copied to Google with the backups.
+        this.base = new PhoneBase(new File(context.getNoBackupFilesDir(), "aurora.db").getPath());
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
             public void exec(ClientHandler handler) {
@@ -93,6 +99,13 @@ public final class TvShellServer extends NanoHTTPD {
 
     public void start() throws IOException {
         start(NanoHTTPD.SOCKET_READ_TIMEOUT, false);
+    }
+
+    /** Another server, on another port, may open the database next. */
+    @Override
+    public void stop() {
+        super.stop();
+        base.close();
     }
 
     public String baseUrl() {
@@ -164,6 +177,7 @@ public final class TvShellServer extends NanoHTTPD {
             if (uri.equals("/film")) return close(film(session));
             if (uri.startsWith("/api")) {
                 String sub = uri.substring(4);
+                boolean toBase = sub.equals("/base");
                 String body = null;
                 Method method = session.getMethod();
                 if (Method.POST.equals(method) || Method.PUT.equals(method)) {
@@ -181,7 +195,7 @@ public final class TvShellServer extends NanoHTTPD {
                     if (declared < 0) {
                         return close(error(Response.Status.BAD_REQUEST, "invalid Content-Length"));
                     }
-                    if (declared > MAX_API_BODY_BYTES) {
+                    if (declared > (toBase ? PhoneBase.MAX_BODY_BYTES : MAX_API_BODY_BYTES)) {
                         return close(error(Response.Status.PAYLOAD_TOO_LARGE, "request body too large"));
                     }
                     // Not session.parseBody(): it spools any body of 1 KiB or more to a temp file and
@@ -190,7 +204,7 @@ public final class TvShellServer extends NanoHTTPD {
                 }
                 Map<String, List<String>> query = session.getParameters();
                 Caller caller = new Caller(connection.get(), session.getInputStream());
-                WebBackend.Response r = backend.handle(method.name(), sub, query, body, caller);
+                WebBackend.Response r = toBase ? base.answer(body) : backend.handle(method.name(), sub, query, body, caller);
                 // Streamed from the chunks the answer was encoded into: a /parse record of tens of
                 // MB is never copied into one array.
                 Response response = newFixedLengthResponse(status(r.status), r.contentType, r.openBody(), r.bodyLength());
