@@ -52,7 +52,6 @@ import {
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
-import { PcFilmChipComponent } from '../pc-film-chip.component';
 import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { createSheetFavoriteTeller } from '../vod-details/sheet-favorite-told';
 import { createSerialDetailRetry } from '../vod-details/vod-details-retry';
@@ -111,7 +110,6 @@ import { providerEpisodes } from '@iptvnator/shared/tmdb';
         MetaChipComponent,
         NextEpisodeLineComponent,
         NgTemplateOutlet,
-        PcFilmChipComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
         SeasonContainerComponent,

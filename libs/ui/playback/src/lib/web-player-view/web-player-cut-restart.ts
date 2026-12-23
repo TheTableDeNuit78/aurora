@@ -156,8 +156,6 @@ export class WebPlayerCutRestart {
     private taken = false;
     /** Cut during his pause, and when: it waits for his « Lecture ». */
     private held: { issue: PlaybackDiagnostic; at: number } | null = null;
-    /** The failure the try to come answers, for {@link appPaused}. */
-    private awaited: PlaybackDiagnostic | null = null;
     /** Asleep in a long pause: when its connection closed. */
     private asleep: number | null = null;
     /** Its place asked at his « Lecture »: one question, however many wait. */
@@ -183,11 +181,7 @@ export class WebPlayerCutRestart {
     private place: PlaceAfterCut | null = null;
     private attempts = 0;
 
-    /** `hushed`: `WebPlayerCutReturns.hushed`. */
-    constructor(
-        private readonly deps: WebPlayerCutRestartDeps,
-        private readonly hushed: () => boolean
-    ) {}
+    constructor(private readonly deps: WebPlayerCutRestartDeps) {}
 
     /** True when this failure is a cut the film is brought back from. */
     take(issue: PlaybackDiagnostic): boolean {
@@ -208,8 +202,10 @@ export class WebPlayerCutRestart {
             // The silent connection closed at last: its panel is up already.
             if (this.silent) return true;
         }
-        if (issue.moment?.paused || this.hushed()) {
-            this.hold(issue);
+        if (issue.moment?.paused) {
+            this.held = { issue, at: Date.now() };
+            this.taken = false;
+            this.finish('paused');
             return true;
         }
         if (offline) {
@@ -383,27 +379,9 @@ export class WebPlayerCutRestart {
         if (!this.blind) this.tries = 0;
         this.attempts = 0;
         this.go = go;
-        this.awaited = issue;
         this.phaseState.set('waiting');
         this.later(0, (ticket) => this.tryAgain(issue, ticket));
         return true;
-    }
-
-    /**
-     * Aurora paused what plays (the PC locked or asleep, its window hidden):
-     * no film starts after it. The one about to is now a film cut during his
-     * pause: it waits for his « Lecture ».
-     */
-    appPaused(): void {
-        if (this.fullState()) return this.dropWait();
-        const phase = this.phaseState();
-        if (phase === null) return;
-        this.dropWait();
-        this.go = null;
-        this.phaseState.set(null);
-        if (phase === 'waiting' && this.awaited) this.hold(this.awaited);
-        // Its connection is open again: paused, it has nothing to ask.
-        else this.finish('paused');
     }
 
     /** « Réessayer », or the network back: his start, not this one's. */
@@ -433,7 +411,9 @@ export class WebPlayerCutRestart {
     }
 
     cancel(): void {
-        this.dropWait();
+        this.ticket += 1;
+        if (this.timer !== null) clearTimeout(this.timer);
+        this.timer = null;
         this.silent = false;
         this.taken = false;
         this.held = null;
@@ -441,19 +421,6 @@ export class WebPlayerCutRestart {
         this.phaseState.set(null);
         this.fullState.set(false);
         this.finish('left');
-    }
-
-    private dropWait(): void {
-        this.ticket += 1;
-        if (this.timer !== null) clearTimeout(this.timer);
-        this.timer = null;
-    }
-
-    /** Cut during his pause: nothing said, his « Lecture » starts it. */
-    private hold(issue: PlaybackDiagnostic): void {
-        this.held = { issue, at: Date.now() };
-        this.taken = false;
-        this.finish('paused');
     }
 
     private wasCut(issue: PlaybackDiagnostic): boolean {
@@ -473,7 +440,6 @@ export class WebPlayerCutRestart {
         if (this.tries >= CUT_RESTART_DELAYS_MS.length) return false;
         this.tries += 1;
         this.attempts += 1;
-        this.awaited = issue;
         this.phaseState.set('waiting');
         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
         return true;

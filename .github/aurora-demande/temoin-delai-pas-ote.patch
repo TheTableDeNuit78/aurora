@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts b/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts
+--- a/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts
+@@ -50,7 +50,6 @@ export class HlsWorkerHandover {
+     /** The next player: it has the worker once its first piece is cut. */
+     start(config: Partial<HlsConfig>): Hls {
+         // However slow its channel is, the worker waits for it.
+-        clearTimeout(this.timer);
+         const next = new Hls({ ...hlsWorkerConfig(), ...config });
+         if (this.kept) {
+             next.once(Hls.Events.FRAG_PARSED, () => this.release());

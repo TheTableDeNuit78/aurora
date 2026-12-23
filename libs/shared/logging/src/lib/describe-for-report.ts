@@ -46,13 +46,9 @@ const TOP_LEVEL =
 
 /** Never the end of anything in the app's own code. */
 const FILM_ENDS =
-    'mkv|mp4|m4v|avi|mov|wmv|m2ts|mts|mpe?g|webm|flv|divx|asf|vob|rmvb|ogv|3g[p2]|m4s|mpd|m3u8?|mp3|m4a|aac|aiff|alac|ape|flac|og[ag]|opus|wav|wma|srt|vtt|ssa|sup|idx|xmltv';
-/**
- * Said by the downloads alone: `e.sub`, `fs.rm`, `file.ts` are code elsewhere.
- * With the others, every end the app downloads (`DOWNLOAD_MEDIA_EXTENSIONS`):
- * `download-media-boundary.spec.ts` holds the two lists together.
- */
-const DOWNLOAD_ENDS = `${FILM_ENDS}|ts|rm|ass|sub|part`;
+    'mkv|mp4|m4v|avi|mov|wmv|m2ts|mpe?g|webm|m3u8?|srt|vtt|ssa|sup|idx|xmltv';
+/** Said by the downloads alone: `e.sub`, `file.ts` are code elsewhere. */
+const DOWNLOAD_ENDS = `${FILM_ENDS}|ts|ass|sub|part`;
 const FILM_FILE_END = new RegExp(`\\.(?:${DOWNLOAD_ENDS})\\b`, 'i');
 
 /** `[DownloadsService]`: who speaks, given alone before the sentence. */
@@ -265,7 +261,7 @@ function hideFilmFiles(line: string): string {
     if (!file) return line;
     const [all, before, end] = file;
     const said =
-        /^\[Downloads\] (?:Error downloading|Error finalizing|Unhandled error for|Restarting|Subtitles of|Subtitle skipped for) /.exec(
+        /^\[Downloads\] (?:Error downloading|Unhandled error for|Restarting|Subtitles of|Subtitle skipped for) /.exec(
             before
         ) ??
         /^\[Downloads\] [^;]*; reconnecting /.exec(before) ??

@@ -128,7 +128,6 @@ function setup(options: {
         },
         localAddressFor: (host) => (host === tvDevice.host ? '192.168.1.20' : null),
         validateUrl: async (raw) => (raw.startsWith('http://provider.example/') ? raw : null),
-        pictureAddress: (url) => url.replace('old.example', 'new.example'),
         sendToPage: (channel, payload) => {
             if (options.page === false) return false;
             sent.push({ channel, payload: payload as Record<string, unknown> });
@@ -197,18 +196,13 @@ describe('CastService (C228 d) — against a fake TV, never the real one', () =>
     it('sends a film: the relay listens on the PC address of the TV network and lets only that TV read', async () => {
         const { service, relay, relayAddresses, tv, last } = setup();
         await service.discover();
-        const queue = [{ ...film, poster: 'http://old.example/42.jpg' }];
-        await expect(
-            service.start({ deviceId: 'tv-salon', queue })
-        ).resolves.toEqual({ ok: true });
+        await expect(service.start({ deviceId: 'tv-salon', queue: [film] })).resolves.toEqual({ ok: true });
         expect(relayAddresses).toEqual(['192.168.1.20']);
         expect(relay.opened).toEqual([
             { url: film.url, token: 't1', allowFrom: '192.168.1.167' },
         ]);
         await until(() => last()?.state === 'playing', 'playing');
         expect(tv().loads[0].contentId).toBe('http://192.168.1.20:5000/audio-relay/t1?start=600');
-        // The TV fetches the poster itself: from where its site is now (idea 55).
-        expect(tv().loads[0].poster).toBe('http://new.example/42.jpg');
         expect(service.active).toBe(true);
         await service.stop();
     });

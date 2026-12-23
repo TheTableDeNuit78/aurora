@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -65,7 +65,7 @@ export class HtmlVideoHls {
+         this.recovery = null;
+         const hls = this.player;
+         this.player = null;
+-        if (hls) this.handover.leave(hls);
++        hls?.destroy();
+     }
+ 
+     /** Something else than a channel plays: the worker ends too. */

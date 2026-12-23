@@ -19,11 +19,7 @@ jest.mock('./store.service', () => ({
 import { net, session } from 'electron';
 import { signalCatalogChanged } from './catalog-imported-signal';
 import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
-import {
-    keptMovedSites,
-    pictureAddress,
-    redirectMovedPictures,
-} from './moved-pictures';
+import { keptMovedSites, redirectMovedPictures } from './moved-pictures';
 import {
     startMovedPictures,
     stopMovedPictures,
@@ -193,12 +189,10 @@ describe('the logos and posters whose site moved (idea 55)', () => {
         });
 
         it('goes when the old site answers again', async () => {
-            redirectMovedPictures(keptMovedSites());
             network({ [OLD]: holds(...paths), [NEW]: holds(...paths) });
             await search();
             expect(keep).toHaveBeenCalledWith('MOVED_PICTURE_SITES', {});
             expect(onBeforeRequest).toHaveBeenCalledWith(null);
-            expect(pictureAddress(`${OLD}/a.png`)).toBe(`${OLD}/a.png`);
         });
 
         it('redirects from the first picture of a launch, whole sites only', async () => {
@@ -212,13 +206,6 @@ describe('the logos and posters whose site moved (idea 55)', () => {
             redirectMovedPictures(keptMovedSites());
             expect(await redirected(`${OLD}/a.png`)).toBe(`${NEW}/a.png`);
             expect(fetchPicture).not.toHaveBeenCalled();
-            // The TV is given the address as the list writes it.
-            expect(pictureAddress('HTTP://Old.invalid:80/a%20b.png?v=2')).toBe(
-                `${NEW}/a%20b.png?v=2`
-            );
-            for (const same of [`${POSTERS}/a.jpg`, 'not an address']) {
-                expect(pictureAddress(same)).toBe(same);
-            }
         });
     });
 

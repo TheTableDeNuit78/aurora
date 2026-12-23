@@ -8,11 +8,6 @@ export function createCatalogItemSubtitle<C, I, S>(
     watchFilter: ReturnType<typeof createCatalogWatchFilter>
 ) {
     return computed(() => {
-        const platforms = catalog.platforms;
-        if (platforms?.failed())
-            return { key: 'WORKSPACE.PLATFORMS.ERROR_TITLE', params: {} };
-        if (platforms?.searching())
-            return { key: 'WORKSPACE.PLATFORMS.SEARCHING', params: {} };
         if (catalog.contentError?.())
             return { key: 'PORTALS.CATALOG_LOAD_ERROR.TITLE', params: {} };
         if (watchFilter.blocked())
@@ -25,12 +20,6 @@ export function createCatalogItemSubtitle<C, I, S>(
         if (catalog.isPaginatedContentLoading())
             return { key: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING', params: {} };
         const count = catalog.categoryItemCount();
-        // A platform's list still growing (idea 65): never its last count.
-        if (platforms?.more())
-            return {
-                key: 'WORKSPACE.CONTEXT.ITEM_COUNT_MORE',
-                params: { count },
-            };
         return {
             key:
                 count === 1

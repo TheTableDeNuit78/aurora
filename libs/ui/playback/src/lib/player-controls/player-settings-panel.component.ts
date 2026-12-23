@@ -20,7 +20,6 @@ import type { ControlsMenuSelection } from './controls-menu-selection';
 import type { ControlsSettings } from './controls-settings';
 import type { SettingsGroup } from './controls-settings-groups';
 import type { ControlsSubtitleSettings } from './controls-subtitle-settings';
-import { HoldRepeatDirective } from './hold-repeat.directive';
 import { pictureFormatLabelKey } from './picture-format';
 import type { PlayerController, PlayerTrack } from './player-controls.model';
 import { RtxVideoCardService } from './rtx-video-card.service';
@@ -31,7 +30,6 @@ import {
 import {
     SUBTITLE_COLOR_PRESETS,
     SUBTITLE_DELAY_STEP_SECONDS,
-    SUBTITLE_FRAME_RATES,
     SUBTITLE_SIZE_PRESETS,
     subtitleDelayLabel,
 } from './subtitle-style';
@@ -52,7 +50,6 @@ let nextPanelId = 0;
     templateUrl: './player-settings-panel.component.html',
     styleUrl: './player-settings-panel.component.scss',
     imports: [
-        HoldRepeatDirective,
         MatButtonModule,
         MatIconModule,
         MatTooltipModule,
@@ -99,7 +96,6 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly subtitleSizePresets = SUBTITLE_SIZE_PRESETS;
     readonly subtitleColorPresets = SUBTITLE_COLOR_PRESETS;
     readonly subtitleDelayStep = SUBTITLE_DELAY_STEP_SECONDS;
-    readonly subtitleFrameRates = SUBTITLE_FRAME_RATES;
     readonly subtitleDelayLabel = subtitleDelayLabel;
     readonly aspectLabelKey = pictureFormatLabelKey;
 

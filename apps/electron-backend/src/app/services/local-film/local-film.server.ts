@@ -205,9 +205,6 @@ export class LocalFilmServer {
     }
 }
 
-/** The app's own: an address it gave holds until the app ends. */
-export const localFilms = new LocalFilmServer();
-
 /**
  * What is on the disk, then the rest as the download writes it. The file stays
  * open: finished, it takes its own name under the player, which reads on. Cut

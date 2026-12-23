@@ -4,7 +4,6 @@ import {
     Component,
     computed,
     DestroyRef,
-    DOCUMENT,
     effect,
     ElementRef,
     inject,
@@ -25,7 +24,6 @@ import type { CoverSize } from '@iptvnator/shared/interfaces';
 import {
     GridListComponent,
     InfiniteScrollDirective,
-    isTouchPage,
     PlaylistErrorViewComponent,
 } from '@iptvnator/portal/shared/ui';
 import {
@@ -210,12 +208,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
      * card's menu at once, so the hint names no right click there.
      */
     readonly phone = phoneUpright();
-    /**
-     * The rows near the screen only, by touch alone for now. On the PC the
-     * wheel up drew longer pictures with them (measured 23 Dec 2026: Films 49
-     * to 88 ms, Series 47 to 69): every card there until that is mended.
-     */
-    readonly nearRows = isTouchPage(inject(DOCUMENT));
     /** Its toolbar, the old one's controls (T7a F4). */
     readonly toolbar = createCatalogShowcaseToolbar({
         subtitle: this.categoryItemSubtitle,
@@ -245,7 +237,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.searchTerm(),
             this.contentSortMode() ?? '',
             this.watchFilter.value() ?? '',
-            this.catalog.platforms?.chosen()?.key ?? '',
         ].join('|');
     });
     /** The list on show, on its account: what outlives the page is kept by it. */

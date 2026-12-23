@@ -144,50 +144,23 @@ describe('checkNewEpisodes', () => {
         expect(arrived()).toMatchObject({ season: 1, number: 8, count: 1 });
     });
 
-    it('is said once, read again while its message waits; an episode come since is still to be said', async () => {
+    it('asks again at the next update what it could not read, and goes on with the others', async () => {
+        const OTHER = 8;
+        positions.push(started(1, 1, OTHER));
+        sheets[OTHER] = { '1': [episode(1, 1, 50)] };
+        await update({ [OTHER]: 100 });
+
+        const kept = sheets[DARK];
+        delete sheets[DARK];
+        sheets[OTHER]['1'].push(episode(1, 2, 200));
+        await update({ [DARK]: 200, [OTHER]: 200 });
+        expect(service.find('acc', DARK)?.changed).toBe(100);
+        expect(arrived(OTHER)).toMatchObject({ number: 2 });
+
+        sheets[DARK] = { '1': [...kept['1'], episode(1, 3, 200)] };
         await update();
-        sheets[DARK]['1'].push(episode(1, 3, 200));
-        await update({ [DARK]: 200 });
-        const waiting = service.unsaid();
-        // Its date moves again, with nothing new in it.
-        await update({ [DARK]: 250 });
-        service.markSaid(waiting);
-        expect(service.unsaid()).toEqual([]);
-
-        sheets[DARK]['1'].push(episode(1, 4, 300));
-        await update({ [DARK]: 300 });
-        const older = service.unsaid();
-        sheets[DARK]['1'].push(episode(1, 5, 400));
-        await update({ [DARK]: 400 });
-        service.markSaid(older);
-        expect(service.unsaid()).toHaveLength(1);
-        expect(arrived()).toMatchObject({ number: 5 });
+        expect(arrived()).toMatchObject({ number: 3 });
     });
-
-    it.each([
-        ['no answer', () => delete sheets[DARK]],
-        ['an empty sheet', () => (sheets[DARK] = {})],
-        ['a season without episodes', () => (sheets[DARK] = { '1': [] })],
-    ])(
-        'asks again at the next update what it could not read (%s), and goes on with the others',
-        async (_what, lose) => {
-            const OTHER = 8;
-            positions.push(started(1, 1, OTHER));
-            sheets[OTHER] = { '1': [episode(1, 1, 50)] };
-            await update({ [OTHER]: 100 });
-
-            const kept = sheets[DARK];
-            lose();
-            sheets[OTHER]['1'].push(episode(1, 2, 200));
-            await update({ [DARK]: 200, [OTHER]: 200 });
-            expect(service.find('acc', DARK)?.changed).toBe(100);
-            expect(arrived(OTHER)).toMatchObject({ number: 2 });
-
-            sheets[DARK] = { '1': [...kept['1'], episode(1, 3, 200)] };
-            await update();
-            expect(arrived()).toMatchObject({ number: 3 });
-        }
-    );
 
     it('lets go a series whose history was emptied, never another account’s', async () => {
         await update();

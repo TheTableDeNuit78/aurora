@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts b/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts
+--- a/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts
+@@ -36,9 +36,7 @@ export class HlsWorkerHandover {
+         }
+         // One is still kept: this player never cut a piece (a channel skipped,
+         // a dead one), the worker is not its own.
+-        if (this.kept) {
+-            hls.destroy();
+-        } else {
++        {
+             hls.stopLoad();
+             hls.detachMedia();
+             this.kept = hls;

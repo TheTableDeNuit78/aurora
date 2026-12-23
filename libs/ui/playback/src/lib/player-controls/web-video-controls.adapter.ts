@@ -18,10 +18,7 @@ import type {
     PlayerSubtitleStyle,
     PlayerTrack,
 } from './player-controls.model';
-import {
-    DEFAULT_SUBTITLE_STYLE,
-    type SubtitleFrameRate,
-} from './subtitle-style';
+import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
 import { followPhoneUpright } from './touch-phone';
 import {
     injectSubtitleFallback,
@@ -74,9 +71,6 @@ export interface WebVideoControlsOptions extends WebVideoMetadataOptions {
     setSubtitleDelay?: (seconds: number) => void | Promise<void>;
     /** Runtime gate for the delay UI (e.g. only once a file is loaded). */
     canAdjustSubtitleDelay?: () => boolean;
-    /** Idea 19: undefined unless a loaded file is the subtitle shown. */
-    getSubtitleFrameRate?: () => SubtitleFrameRate | undefined;
-    setSubtitleFrameRate?: (rate: SubtitleFrameRate) => void;
     getSubtitleStyle?: () => PlayerSubtitleStyle;
     setSubtitleStyle?: (style: PlayerSubtitleStyle) => void | Promise<void>;
     getQualityLevels?: () => PlayerTrack[];
@@ -258,7 +252,6 @@ export class WebVideoControlsAdapter implements PlayerController {
             subtitleTracks,
             subtitlesEnabled: subtitleTracks.some((track) => track.selected),
             subtitleDelaySeconds: this.opts.getSubtitleDelay?.() ?? 0,
-            subtitleFrameRate: this.opts.getSubtitleFrameRate?.(),
             subtitleStyle:
                 this.opts.getSubtitleStyle?.() ?? DEFAULT_SUBTITLE_STYLE,
             filmSubtitles: this.opts.getFilmSubtitles?.() ?? null,
@@ -356,10 +349,6 @@ export class WebVideoControlsAdapter implements PlayerController {
             applyTrackSelection(this.opts.setSubtitleDelay, seconds, () =>
                 this.refresh()
             ),
-        setSubtitleFrameRate: (rate) => {
-            this.opts.setSubtitleFrameRate?.(rate);
-            this.refresh();
-        },
         setSubtitleStyle: (style) =>
             applyTrackSelection(this.opts.setSubtitleStyle, style, () =>
                 this.refresh()

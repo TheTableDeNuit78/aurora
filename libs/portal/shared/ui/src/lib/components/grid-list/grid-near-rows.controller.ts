@@ -12,20 +12,22 @@ import {
 } from '@angular/core';
 import {
     canKeepNearRows,
+    drawnGridRows,
     gridItemKey,
     gridOffsetIn,
     gridRowAt,
     GridRowHeights,
     gridRowName,
     GridRowsLayout,
+    GridRowsWindow,
     gridRowTops,
     gridSpacers,
     isTouchPage,
     nearGridRows,
     readGridRows,
+    sameGridRows,
     sameGridRowsLayout,
 } from './grid-near-rows';
-import { GridWindow, sameGridWindow } from './grid-window';
 import { createGridWindow, GridWindowView } from './grid-window.controller';
 
 /**
@@ -52,6 +54,11 @@ export interface GridRowsView<T> extends Omit<
     /** The spacers before and after the cards; null without one. */
     readonly topSpacer: Signal<number | null>;
     readonly bottomSpacer: Signal<number | null>;
+    /** The one between the focused card's rows and the screen's, on its row. */
+    readonly middleSpacer: Signal<{
+        readonly px: number;
+        readonly row: number;
+    } | null>;
     trackKey(index: number, cell: T | GridCell<T>): unknown;
     itemOf(cell: T | GridCell<T>): T;
     /** Draws the rows of that offset, for the host to scroll there next. */
@@ -71,12 +78,18 @@ const itemOf = <T>(cell: T | GridCell<T>): T =>
 /** What the page shows now: the signals may already be a render ahead. */
 interface DrawnRows<T> {
     readonly items: readonly T[];
-    readonly window: GridWindow;
+    readonly cells: readonly GridCell<T>[];
+    readonly window: GridRowsWindow;
 }
 
 /** Draws at most to settle a new layout; two do, three with a new tallest row. */
 const MAX_DRAWS = 4;
-const NOTHING: GridWindow = { start: 0, end: 0, topPx: 0, bottomPx: 0 };
+/** The first cards of the list, no spacer around them. */
+const firstCards = (end: number): GridRowsWindow => ({
+    parts: [{ start: 0, end }],
+    spacers: [0, 0],
+    middleRow: 0,
+});
 
 /**
  * The grid's rows: the TV shell's window (`grid-window.controller.ts`), the
@@ -99,6 +112,7 @@ export function createGridRows<T extends object>(
             near: computed(() => false),
             topSpacer: none,
             bottomSpacer: none,
+            middleSpacer: none,
             itemOf,
             prepare: nothing,
             showKey: nothing,
@@ -130,49 +144,62 @@ export function createGridRows<T extends object>(
         learnt();
         return drawn ? gridRowTops(items(), drawn, heights) : [0];
     });
-    const range = computed<GridWindow>(
+    const range = computed<GridRowsWindow>(
         () => {
             const count = items().length;
             const drawn = layout();
-            if (whole()) return { ...NOTHING, end: count };
+            if (whole()) return firstCards(count);
             // One card says the columns: the rows it is drawn for are not
             // known yet, and a list given back is drawn at its place only.
-            if (!drawn) return { ...NOTHING, end: Math.min(1, count) };
+            if (!drawn) return firstCards(Math.min(1, count));
             const { columns, gap, gridOffset, viewportHeight } = drawn;
             const place = focused();
-            const rows = nearGridRows(
-                tops(),
-                scrollTop() - gridOffset,
-                viewportHeight,
+            const rows = drawnGridRows(
+                nearGridRows(
+                    tops(),
+                    scrollTop() - gridOffset,
+                    viewportHeight,
+                    touch
+                ),
                 place === null ? null : Math.floor(place / columns),
-                touch
+                tops().length - 1
             );
+            const spacers = gridSpacers(tops(), gap, rows);
+            const [{ start, end }] = rows;
             return {
-                start: rows.start * columns,
-                end: Math.min(count, rows.end * columns),
-                ...gridSpacers(tops(), gap, rows),
+                parts: rows.map((part) => ({
+                    start: part.start * columns,
+                    end: Math.min(count, part.end * columns),
+                })),
+                spacers,
+                middleRow:
+                    rows.length > 1
+                        ? (spacers[0] > 0 ? 2 : 1) + end - start
+                        : 0,
             };
         },
-        { equal: sameGridWindow }
+        { equal: sameGridRows }
     );
     let cells: readonly GridCell<T>[] = [];
     const rendered = computed<readonly (T | GridCell<T>)[]>(() => {
         const list = items();
         if (!near()) return list;
-        const { start, end } = range();
-        const from = cells[0]?.at ?? 0;
-        cells = list.slice(start, end).map((item, index) => {
-            const known = cells[start + index - from];
-            return known?.item === item
-                ? known
-                : new GridCell(start + index, item);
-        });
-        return cells;
+        const known = new Map(cells.map((cell) => [cell.at, cell]));
+        const next: GridCell<T>[] = [];
+        for (const { start, end } of range().parts) {
+            for (let at = start; at < end; at++) {
+                const cell = known.get(at);
+                const same = cell && cell.item === list[at];
+                next.push(same ? cell : new GridCell(at, list[at]));
+            }
+        }
+        cells = next;
+        return next;
     });
 
-    let drawn: DrawnRows<T> = { items: [], window: NOTHING };
+    let drawn: DrawnRows<T> = { items: [], cells: [], window: firstCards(0) };
     const noteDrawn = () => {
-        drawn = { items: items(), window: range() };
+        drawn = { items: items(), cells, window: range() };
     };
     /** The page brought up to the signals, before the next frame. */
     const draw = () => {
@@ -185,8 +212,8 @@ export function createGridRows<T extends object>(
     /** Reads the rows drawn, and keeps their heights; null without any. */
     const read = (): GridRowsLayout | null => {
         const grid = gridElement();
-        const { start, end, topPx, bottomPx } = drawn.window;
-        if (!grid || suspended() || end <= start) return null;
+        const { parts, spacers } = drawn.window;
+        if (!grid || suspended() || parts[0].end === 0) return null;
         const seen = readGridRows(host, grid);
         if (!seen) {
             // Hidden before its first measure; hidden later, it stays as is.
@@ -194,29 +221,44 @@ export function createGridRows<T extends object>(
             return null;
         }
         const { look, columns } = seen.layout;
-        const lead = topPx > 0 ? 1 : 0;
-        const rows = Math.ceil((end - start) / columns);
-        if (seen.tracks.length !== lead + rows + (bottomPx > 0 ? 1 : 0)) {
-            // Rows this cannot read: every card, as without it.
-            whole.set(true);
-            return null;
-        }
         const count = drawn.items.length;
         let news = false;
-        for (let row = 0; row < rows; row++) {
-            const at = start + row * columns;
-            const height = seen.tracks[lead + row];
-            // Another number of columns: the cards there are no whole rows.
-            const isRow =
-                start % columns === 0 && Math.min(count, at + columns) <= end;
-            const told = isRow
-                ? heights.learn(
-                      look,
-                      gridRowName(drawn.items, at, columns),
-                      height
-                  )
-                : heights.guess(look, height);
-            news ||= told;
+        if (parts.length > 1 && layout()?.columns !== columns) {
+            // Drawn for other columns, two parts share a row: which height
+            // is a spacer's cannot be told. A card says how tall a row can be.
+            const cards = grid.querySelectorAll<HTMLElement>('mat-card');
+            const tall = Array.from(cards, (card) => card.offsetHeight);
+            news = heights.guess(look, Math.max(...tall));
+        } else {
+            const rows = parts.reduce(
+                (sum, { start, end }) =>
+                    sum + Math.ceil((end - start) / columns),
+                spacers.filter((px) => px > 0).length
+            );
+            if (seen.tracks.length !== rows) {
+                // Rows this cannot read: every card, as without it.
+                whole.set(true);
+                return null;
+            }
+            let row = 0;
+            for (const [part, { start, end }] of parts.entries()) {
+                if (spacers[part] > 0) row++;
+                for (let at = start; at < end; at += columns) {
+                    const height = seen.tracks[row++];
+                    // Other columns: the cards there are no whole rows.
+                    const isRow =
+                        start % columns === 0 &&
+                        Math.min(count, at + columns) <= end;
+                    const told = isRow
+                        ? heights.learn(
+                              look,
+                              gridRowName(drawn.items, at, columns),
+                              height
+                          )
+                        : heights.guess(look, height);
+                    news ||= told;
+                }
+            }
         }
         if (news) learnt.update((count) => count + 1);
         whole.set(false);
@@ -242,7 +284,7 @@ export function createGridRows<T extends object>(
             const top = target();
             if (top === null) return;
             scrollTop.set(top);
-            if (pass > 0 && sameGridWindow(drawn.window, range())) break;
+            if (pass > 0 && sameGridRows(drawn.window, range())) break;
             draw();
             layout.set(read() ?? layout());
         }
@@ -299,7 +341,7 @@ export function createGridRows<T extends object>(
         const card = (target as HTMLElement | null)?.closest?.('mat-card');
         const all = gridElement()?.querySelectorAll(':scope > mat-card') ?? [];
         const index = Array.from(all).findIndex((each) => each === card);
-        return index < 0 ? null : drawn.window.start + index;
+        return drawn.cells[index]?.at ?? null;
     };
     // By touch, the card come back to from its sheet or its menu has the
     // focus, and no Tab follows: every card gone past since would stay.
@@ -347,20 +389,24 @@ export function createGridRows<T extends object>(
         },
     });
 
-    const spacer = (pick: 'topPx' | 'bottomPx') =>
-        computed(() => (near() ? range()[pick] || null : null));
+    const spacer = (pick: (all: readonly number[]) => number) =>
+        computed(() => (near() ? pick(range().spacers) || null : null));
     return {
         ...tv,
         near,
         rendered,
-        topSpacer: spacer('topPx'),
-        bottomSpacer: spacer('bottomPx'),
+        topSpacer: spacer((all) => all[0]),
+        bottomSpacer: spacer((all) => all[all.length - 1]),
+        middleSpacer: computed(() => {
+            if (!near() || range().parts.length < 2) return null;
+            return { px: range().spacers[1], row: range().middleRow };
+        }),
         itemOf,
         trackKey: (index, cell) => (cell instanceof GridCell ? cell.at : index),
         synchronize() {
             if (destroyRef.destroyed || !near() || !layout()) return;
             follow();
-            if (!sameGridWindow(drawn.window, range())) draw();
+            if (!sameGridRows(drawn.window, range())) draw();
         },
         prepare(top) {
             if (!ready()) return;
@@ -368,7 +414,7 @@ export function createGridRows<T extends object>(
             draw();
             // Their real heights read: the spacers are right for that offset.
             layout.set(read() ?? layout());
-            if (!sameGridWindow(drawn.window, range())) draw();
+            if (!sameGridRows(drawn.window, range())) draw();
         },
         showKey(key) {
             if (!ready()) return;

@@ -162,9 +162,6 @@ describe('WebVideoFilmSubtitles', () => {
         await flush();
         expect(read).toHaveBeenNthCalledWith(2, 'tok', 2);
 
-        // Both shown: one that is not waits (the delay spec, idea 19).
-        french.mode = 'showing';
-        english.mode = 'showing';
         subtitles.setOffset(30); // a jump back
         expect(cueTimes(french)).toEqual([
             [expect.closeTo(31.005, 3), expect.closeTo(32.005, 3)],
@@ -174,8 +171,6 @@ describe('WebVideoFilmSubtitles', () => {
         expect(cueTimes(english)).toEqual([
             [expect.closeTo(5, 3), expect.closeTo(6, 3)],
         ]);
-        french.mode = 'hidden';
-        english.mode = 'hidden';
 
         subtitles.stop();
         expect(french.mode).toBe('disabled');

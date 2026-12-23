@@ -39,7 +39,6 @@ import {
     clearPlayOnArrival,
     createLogger,
     detailYearLabel,
-    type InlinePlaybackTime,
     OpenedSheetsService,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
@@ -62,7 +61,6 @@ import {
     XtreamVodInfo,
     xtreamVodListTitle,
 } from '@iptvnator/shared/interfaces';
-import { PcFilmChipComponent } from '../pc-film-chip.component';
 import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { FILM_PLAYER_DISK } from './film-player-disk';
 import { SheetCategoryLineComponent } from '../sheet-category-line.component';
@@ -125,7 +123,6 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
         DetailCreditsComponent,
         DetailIconButtonComponent,
         MetaChipComponent,
-        PcFilmChipComponent,
         SheetCategoryLineComponent,
         SheetPrefetchDirective,
         SimilarRailComponent,
@@ -181,7 +178,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly isWatched = this.watched.isWatched;
     readonly canToggleWatched = this.watched.canToggle;
     readonly selectedVodId = this.selection.selectedVodId;
-    readonly accountId = computed(() => this.xtreamStore.currentPlaylist()?.id);
     readonly playbackSessionKey = this.selection.playbackSessionKey;
     readonly providerOnly = this.selection.providerOnly;
     readonly selectedItem = this.selection.selectedItem;
@@ -612,11 +608,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     /**
      * Idea 131: the film downloading now is the copy « Lecture » plays. Read
      * from the disk, it needs no second place and its download goes on.
-     * Idea 137: so is, on the phone, the film its PC has on the disk.
      */
     private playsAsItComes(): boolean {
         return (
-            (this.isDownloading() || !!this.downloads.onPc()) &&
+            this.isDownloading() &&
             !this.providerOnly() &&
             !this.startBlocked() &&
             !this.msUi.primaryIsPinnedCopy()
@@ -728,7 +723,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    handleInlineTimeUpdate(event: {
+        currentTime: number;
+        duration: number;
+    }): void {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
     }

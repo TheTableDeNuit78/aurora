@@ -1,0 +1,343 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts
+index ef161312..f59fe031 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts
+@@ -32,8 +32,6 @@ const credentials = { username: 'epg', password: 'epg' };
+ const LIVE_STREAM = /^\/live\/epg\/epg\/(\d+)\.(?:ts|m3u8)$/;
+ const GUIDE = 'app-live-stream-layout .epg-content';
+ const PLAYER_VIDEO = 'app-live-stream-layout .video-player video';
+-/** The file of the worker hls.js cuts a channel up in. */
+-const HLS_WORKER = '/assets/hls.worker.js';
+ 
+ test('@electron @xtream a click on the channel playing starts nothing again (3R-LIVE-RECLIC-RECHARGE-GUIDE-F2)', async ({
+     dataDir,
+@@ -72,16 +70,6 @@ test('@electron @xtream a click on the channel playing starts nothing again (3R-
+             1
+         );
+         expect(opened).toContain(String(first.stream_id));
+-        // 5-DIRECT-DECOUPE-HORS-DE-L-AFFICHAGE-F3: hls.js cuts the channel
+-        // up in its own worker, off the thread that draws the page. The
+-        // packaged app is a `file:` page, which only Electron itself shows.
+-        const cutters = () =>
+-            page
+-                .workers()
+-                .filter((worker) => worker.url().includes(HLS_WORKER));
+-        const [cutter, ...others] = cutters();
+-        expect(cutter?.url()).toContain(HLS_WORKER);
+-        expect(others).toHaveLength(0);
+         // Its guide shown, then each skeleton (expanded) or « Loading »
+         // (collapsed) it would draw again, counted.
+         await expect(page.locator(GUIDE)).toContainText(
+@@ -147,20 +135,12 @@ test('@electron @xtream a click on the channel playing starts nothing again (3R-
+ 
+         // Another channel: started, its stream opened.
+         const afterPause = opened.length;
+-        await startAndConfirmPlayback(
+-            page,
+-            () =>
+-                channelItemByTitle(page, second.name ?? '')
+-                    .first()
+-                    .click(),
+-            1
+-        );
+-        expect(opened.slice(afterPause)).toContain(String(second.stream_id));
+-        // Cut up by the first channel's own worker, not a cold one: each
+-        // channel has a player of its own, which ended it with itself.
+-        const after = cutters();
+-        expect(after).toHaveLength(1);
+-        expect(after[0] === cutter).toBe(true);
++        await channelItemByTitle(page, second.name ?? '')
++            .first()
++            .click();
++        await expect
++            .poll(() => opened.slice(afterPause), { timeout: 10_000 })
++            .toContain(String(second.stream_id));
+     } finally {
+         await closeElectronApp(app);
+     }
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index f300e5b7..5252c490 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -1,7 +1,7 @@
+ import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
+ import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
+ import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
+-import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
++import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
+ import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
+ import {
+     emitFatalHlsPlaybackError,
+@@ -19,23 +19,18 @@ export class HtmlVideoHls {
+     player: Hls | null = null;
+     private recovery: HlsFatalRecovery | null = null;
+ 
+-    /**
+-     * What both live engines ask of the player is the same; `handover` hands
+-     * the worker that cuts a channel up to the next channel.
+-     */
+-    constructor(
+-        private readonly config: HtmlVideoMpegTsConfig,
+-        private readonly handover: HlsWorkerHandover
+-    ) {}
++    /** What both live engines ask of the player is the same. */
++    constructor(private readonly config: HtmlVideoMpegTsConfig) {}
+ 
+     /**
+      * Plays `url`, the engine before it stopped; `beforeLoad` runs between
+      * media attachment and loading.
+      */
+     start(url: string, beforeLoad: (hls: Hls) => void): void {
+-        const hls = this.handover.start(
+-            this.config.isLive() ? HLS_LIVE_HELD : {}
+-        );
++        const hls = new Hls({
++            ...hlsWorkerConfig(),
++            ...(this.config.isLive() ? HLS_LIVE_HELD : {}),
++        });
+         this.player = hls;
+         this.recovery = new HlsFatalRecovery(hls, {
+             url,
+@@ -65,12 +60,7 @@ export class HtmlVideoHls {
+         this.recovery = null;
+         const hls = this.player;
+         this.player = null;
+-        if (hls) this.handover.leave(hls);
+-    }
+-
+-    /** Something else than a channel plays: the worker ends too. */
+-    release(): void {
+-        this.handover.release();
++        hls?.destroy();
+     }
+ 
+     private handleManifestParsed(url: string, data: ManifestParsedData): void {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+index edb03809..cf7ecb9e 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+@@ -345,102 +345,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+         expect(adapter.state().subtitleTracks).toEqual([]);
+     });
+ 
+-    /**
+-     * 5-DIRECT-DECOUPE-HORS-DE-L-AFFICHAGE-F3: hls.js ends the worker that
+-     * cuts the channels up with its last player, so the one he leaves goes
+-     * once the next one has it. Each channel has a player component of its
+-     * own (`web-player-view`), the one before destroyed first.
+-     */
+-    describe('from one channel to the next', () => {
+-        const other = (name: string) => ({
+-            ...TEST_CHANNEL,
+-            url: `https://example.test/live/${name}.m3u8`,
+-        });
+-        const close = () => fixtures.at(-1)?.destroy();
+-        const watch = (channel = TEST_CHANNEL) => {
+-            close();
+-            return renderSharedControls(HtmlVideoPlayerComponent, fixtures, {
+-                channel,
+-            }).component;
+-        };
+-        const ended = () =>
+-            hlsInstances.map((hls) => hls.destroy.mock.calls.length);
+-
+-        it('stops the player left at once, and ends it with the first piece of the next', () => {
+-            watch();
+-            lifecycle.length = 0;
+-            watch(other('second'));
+-            const [first, second] = hlsInstances;
+-
+-            // Nothing more is asked, and the video is free, before the next.
+-            expect(
+-                lifecycle.filter((step) => /^hls:/.test(step)).slice(0, 3)
+-            ).toEqual(['hls:stopLoad', 'hls:detachMedia', 'hls:attachMedia']);
+-            second.emit(MockHls.Events.MANIFEST_PARSED, { levels: [] });
+-            expect(first.destroy).not.toHaveBeenCalled();
+-
+-            second.emit(MockHls.Events.FRAG_PARSED);
+-            second.emit(MockHls.Events.FRAG_PARSED);
+-            expect(first.destroy).toHaveBeenCalledTimes(1);
+-            expect(second.stopLoad).not.toHaveBeenCalled();
+-            expect(second.destroy).not.toHaveBeenCalled();
+-        });
+-
+-        it('keeps the one that has the worker while he skips channels', () => {
+-            watch();
+-            watch(other('second'));
+-            // The same component plays another channel too.
+-            watch(other('third')).playChannel(other('fourth'));
+-            expect(ended()).toEqual([0, 1, 1, 0]);
+-
+-            hlsInstances[3].emit(MockHls.Events.FRAG_PARSED);
+-            expect(ended()).toEqual([1, 1, 1, 0]);
+-
+-            watch(other('fifth'));
+-            expect(hlsInstances[3].stopLoad).toHaveBeenCalledTimes(1);
+-            expect(ended()).toEqual([1, 1, 1, 0, 0]);
+-        });
+-
+-        it('keeps none once a film plays, nor five seconds after the last channel', () => {
+-            jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
+-            try {
+-                watch();
+-                watch({
+-                    ...TEST_CHANNEL,
+-                    url: 'https://example.test/movie.mp4',
+-                });
+-                expect(ended()).toEqual([1]);
+-
+-                // A channel slow to come: the worker waits for it.
+-                watch(other('second'));
+-                watch(other('slow'));
+-                jest.advanceTimersByTime(60_000);
+-                expect(ended()).toEqual([1, 0, 0]);
+-                hlsInstances[2].emit(MockHls.Events.FRAG_PARSED);
+-                expect(ended()).toEqual([1, 1, 0]);
+-
+-                close();
+-                jest.advanceTimersByTime(4_999);
+-                expect(ended()).toEqual([1, 1, 0]);
+-                jest.advanceTimersByTime(1);
+-                expect(ended()).toEqual([1, 1, 1]);
+-            } finally {
+-                jest.useRealTimers();
+-            }
+-        });
+-
+-        it('ends the player left at once when no worker cuts', () => {
+-            localStorage.setItem('iptvnator.hlsInlineTransmux', '1');
+-            watch();
+-            watch(other('second'));
+-            localStorage.removeItem('iptvnator.hlsInlineTransmux');
+-
+-            expect(hlsInstances[0].config).not.toHaveProperty('workerPath');
+-            expect(ended()).toEqual([1, 0]);
+-            expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
+-        });
+-    });
+-
+     it('destroys the bridge before HLS and detaches the adapter once', () => {
+         const { component, adapter } = renderSharedControls(
+             HtmlVideoPlayerComponent,
+@@ -461,9 +365,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+         component.ngOnDestroy();
+ 
+         expect(detach).toHaveBeenCalledTimes(1);
+-        expect(lifecycle).toContain('hls:detachMedia');
+         expect(lifecycle.indexOf('adapter:detach')).toBeLessThan(
+-            lifecycle.indexOf('hls:stopLoad')
++            lifecycle.indexOf('hls:destroy')
+         );
+     });
+ 
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts
+index 9306fc0f..4e6674b0 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts
+@@ -55,7 +55,6 @@ export class MockHls {
+         SUBTITLE_TRACK_SWITCH: 'subtitleTrackSwitch',
+         MANIFEST_LOADING: 'manifestLoading',
+         FRAG_BUFFERED: 'hlsFragBuffered',
+-        FRAG_PARSED: 'hlsFragParsed',
+     };
+     static readonly isSupported = jest.fn(() => true);
+ 
+@@ -81,15 +80,6 @@ export class MockHls {
+         lifecycle.push('hls:loadSource');
+         this.emit(MockHls.Events.MANIFEST_LOADING);
+     });
+-    readonly once = jest.fn((event: string, listener: HlsListener) => {
+-        const first: HlsListener = (...args) => {
+-            this.listeners.get(event)?.delete(first);
+-            listener(...args);
+-        };
+-        this.on(event, first);
+-    });
+-    readonly stopLoad = jest.fn(() => lifecycle.push('hls:stopLoad'));
+-    readonly detachMedia = jest.fn(() => lifecycle.push('hls:detachMedia'));
+     readonly destroy = jest.fn(() => lifecycle.push('hls:destroy'));
+     readonly startLoad = jest.fn();
+     readonly recoverMediaError = jest.fn();
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index d11de2a9..67b5a62f 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -38,7 +38,6 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
+ import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
+ import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
+ import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
+-import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
+ import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
+ import {
+     clearNativeVideoSources,
+@@ -171,10 +170,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         askPlace: () => this.askPlace(),
+     };
+     /** hls.js, back after a fatal error (H26-5-1). */
+-    private readonly hls = new HtmlVideoHls(
+-        this.engineConfig,
+-        inject(HlsWorkerHandover)
+-    );
++    private readonly hls = new HtmlVideoHls(this.engineConfig);
+     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
+     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
+     /** The phone app, hidden: a channel gives its connection back (3.19). */
+@@ -382,7 +378,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     }
+ 
+     private bindControlsSource(source: HtmlVideoControlsSource): void {
+-        if (source.kind !== 'hls') this.hls.release();
+         this.controlsSource = source;
+         this.controlsBridge?.setSource(source);
+         this.captionTracks?.setSource(source);
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts
+index d427d62d..62fa8780 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts
+@@ -25,19 +25,10 @@ describe('hlsWorkerConfig', () => {
+         });
+     });
+ 
+-    it('starts the worker from the packaged desktop app too, a file: page', () => {
++    it('keeps the inline path outside http(s), as in Electron', () => {
+         expect(
+-            hlsWorkerConfig(
+-                { baseURI: 'file:///C:/app.asar/web/index.html' },
+-                'file:',
+-                noOptOut
+-            )
+-        ).toEqual({
+-            workerPath: `file:///C:/app.asar/web/assets/hls.worker.js?v=${Hls.version}`,
+-        });
+-    });
+-
+-    it('keeps the inline path on any other origin', () => {
++            hlsWorkerConfig({ baseURI: 'file:///app/' }, 'file:', noOptOut)
++        ).toEqual({});
+         expect(
+             hlsWorkerConfig({ baseURI: 'app://iptvnator/' }, 'app:', noOptOut)
+         ).toEqual({});
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
+index a941e916..ff30fb16 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts
+@@ -12,16 +12,15 @@ const INLINE_TRANSMUX_KEY = 'iptvnator.hlsInlineTransmux';
+  * against `location.href`, which is a deep route here, so the URL is made
+  * absolute from `<base href>`. It carries the bundled hls.js version: the
+  * worker speaks a private protocol with the main bundle, and a worker cached
+- * from an older release would load fine and then be ignored. The packaged
+- * desktop app is a `file:` page, and Electron lets it start a worker from its
+- * own files; any other origin keeps the inline path.
++ * from an older release would load fine and then be ignored. Non-http origins
++ * (Electron's file://) keep the inline path.
+  */
+ export function hlsWorkerConfig(
+     doc: Pick<Document, 'baseURI'> | undefined = globalThis.document,
+     protocol: string | undefined = globalThis.location?.protocol,
+     storage: Pick<Storage, 'getItem'> | undefined = safeLocalStorage()
+ ): Partial<HlsConfig> {
+-    if (!doc || !protocol || !/^(?:https?|file):$/.test(protocol)) {
++    if (!doc || !protocol || !/^https?:$/.test(protocol)) {
+         return {};
+     }
+     if (storage?.getItem(INLINE_TRANSMUX_KEY) === '1') {

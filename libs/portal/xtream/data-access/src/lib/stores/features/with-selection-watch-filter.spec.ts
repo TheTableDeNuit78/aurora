@@ -148,43 +148,6 @@ describe('movie catalog watch filter', () => {
         store.setWatchStateFilter(null);
         expect(store.getPaginatedContent()).toHaveLength(50);
     });
-    // Idea 65 (Hugo, 22 Dec 2026, #2548): « Netflix », the most popular
-    // first, whatever the sort, within the category and the search.
-    it('shows the titles of a platform in its own order until leaving Movies', () => {
-        const shown = () =>
-            store.getPaginatedContent().map((row) => row.xtream_id);
-        store.loadMoreContent();
-        store.setPlatformFilter({
-            key: 'netflix',
-            ranks: new Map([
-                [7, 0],
-                [120, 1],
-                [12, 2],
-                [999, 3],
-            ]),
-        });
-        expect(store.visibleCount()).toBe(50);
-        expect(shown()).toEqual([7, 120, 12]);
-        store.setContentSortMode('name-asc');
-        store.setSelectedCategory(1);
-        expect(shown()).toEqual([7, 120, 12]);
-        store.setCategorySearchTerm('Movie 12');
-        expect(shown()).toEqual([120, 12]);
-
-        // More titles of the same platform: the window stays where it was.
-        store.setSelectedCategory(null);
-        const all = () => new Map(movies.map((row, i) => [row.xtream_id, i]));
-        store.setPlatformFilter({ key: 'netflix', ranks: all() });
-        store.loadMoreContent();
-        store.setPlatformFilter({ key: 'netflix', ranks: all() });
-        expect(store.visibleCount()).toBe(100);
-        store.setPlatformFilter({ key: 'disney', ranks: all() });
-        expect(store.visibleCount()).toBe(50);
-
-        store.setSelectedContentType('series');
-        expect(store.platformFilter()).toBeNull();
-        expect(shown()).toEqual([120]);
-    });
     it('keeps independent All movies snapshots for every status and clears them on source reset', () => {
         store.setWatchStateFilter('unwatched');
         store.loadMoreContent();

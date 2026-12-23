@@ -1,22 +1,226 @@
 {
- "source": "2c3d6c632f12eb52ee8579c912e05dbd9906a454",
- "lots": [],
+ "source": "128f7c25b233edf1a7931d0ce9fcd947348a7c5a",
+ "lots": [
+  "f3",
+  "lot-temoin.json",
+  "e2e.json"
+ ],
+ "base": "852d7ba9adb723dbf56a9451cb4f15845aa29368",
+ "copie": "f3",
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-held-place.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-slow-notice.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
    "sorte": "electron",
    "telephone": false
   }
  ],
- "fausses": [],
- "tours": [
+ "fausses": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "id": "temoin-ecran-reclic",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 55,
-   "fois": 20,
-   "workers": 2
+   "nom": "la cause d'avant : doit tomber à la fin, after[0] === cutter"
   }
- ]
+ ],
+ "petits": {
+  "verts": [
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "temoin-app-du-pc-oubliee",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts"
+    ],
+    "tombe": "starts the worker from the packaged desktop app too",
+    "dit": ""
+   },
+   {
+    "id": "temoin-toute-origine",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts"
+    ],
+    "tombe": "keeps the inline path on any other origin",
+    "dit": ""
+   },
+   {
+    "id": "temoin-rendu-avec-le-lecteur",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends it with the first piece of the next",
+    "dit": ""
+   },
+   {
+    "id": "temoin-a-chaque-lecteur",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends it with the first piece of the next",
+    "dit": ""
+   },
+   {
+    "id": "temoin-film-pas-relache",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "keeps none once a film plays, nor five seconds after the last channel",
+    "dit": ""
+   },
+   {
+    "id": "temoin-detruit-tout-de-suite",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends it with the first piece of the next",
+    "dit": ""
+   },
+   {
+    "id": "temoin-jamais-relache",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends it with the first piece of the next",
+    "dit": ""
+   },
+   {
+    "id": "temoin-relache-a-la-liste",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends it with the first piece of the next",
+    "dit": ""
+   },
+   {
+    "id": "temoin-pas-arrete",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends it with the first piece of the next",
+    "dit": ""
+   },
+   {
+    "id": "temoin-video-pas-lachee",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends it with the first piece of the next",
+    "dit": ""
+   },
+   {
+    "id": "temoin-deux-gardes",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "keeps the one that has the worker while he skips channels",
+    "dit": ""
+   },
+   {
+    "id": "temoin-garde-sans-travail",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends the player left at once when no worker cuts",
+    "dit": ""
+   },
+   {
+    "id": "temoin-delai-jamais-pose",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "keeps none once a film plays, nor five seconds after the last channel",
+    "dit": ""
+   },
+   {
+    "id": "temoin-delai-pas-ote",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "keeps none once a film plays, nor five seconds after the last channel",
+    "dit": ""
+   },
+   {
+    "id": "temoin-sans-le-travail",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends it with the first piece of the next",
+    "dit": ""
+   },
+   {
+    "id": "temoin-direct-sans-ses-minutes",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "refreshes live and caption inputs through authoritative closures",
+    "dit": ""
+   },
+   {
+    "id": "temoin-classe-detruit",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "ends it with the first piece of the next",
+    "dit": ""
+   },
+   {
+    "id": "temoin-classe-ne-relache-pas",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "keeps none once a film plays, nor five seconds after the last channel",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-live-reclic.e2e.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts"
+  ]
+ }
 }

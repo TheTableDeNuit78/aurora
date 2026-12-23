@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts b/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts
+--- a/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-worker-handover.ts
+@@ -44,7 +44,6 @@ export class HlsWorkerHandover {
+             this.kept = hls;
+         }
+         clearTimeout(this.timer);
+-        this.timer = setTimeout(() => this.release(), HLS_WORKER_KEPT_MS);
+     }
+ 
+     /** The next player: it has the worker once its first piece is cut. */

@@ -852,13 +852,6 @@
             "SUBTITLE_DELAY_DECREASE": "Show subtitles earlier",
             "SUBTITLE_DELAY_INCREASE": "Show subtitles later",
             "SUBTITLE_DELAY_RESET": "Reset subtitle delay",
-            "SUBTITLE_FRAME_RATE": "Made for another frame rate",
-            "SUBTITLE_FRAME_RATE_FILM": "No",
-            "SUBTITLE_FRAME_RATE_25": "25",
-            "SUBTITLE_FRAME_RATE_23976": "23.976",
-            "SUBTITLE_FRAME_RATE_HINT": "If they come earlier and earlier, choose 25. Later and later, choose 23.976.",
-            "SUBTITLE_DIALOGUE_ONLY": "Dialogue only",
-            "SUBTITLE_DIALOGUE_ONLY_HINT": "Hides “[music]”, “[door slams]” and the name of who is speaking",
             "SUBTITLE_SIZE": "Subtitle size",
             "SUBTITLE_COLOR": "Subtitle color",
             "SUBTITLE_COLOR_DEFAULT": "Default",
@@ -937,12 +930,6 @@
             "EPISODE": "Your provider is not sending this episode right now",
             "DESCRIPTION": "It answers without sending any picture or sound: another player would get nothing more. You can try again later.",
             "RETRY_HINT": "Try again later: it sends nothing for now"
-        },
-        "PC_SILENT": {
-            "TITLE": "Your PC stopped answering",
-            "HEADLINE": "Your PC no longer sends what you are watching",
-            "DESCRIPTION": "You are watching a download of your PC: check that it is on, with Aurora open, and on the same network as this device. Then try again, or close the player and start it again: without your PC, it plays from your provider.",
-            "RETRY_HINT": "Try again once your PC answers again"
         },
         "PROVIDER_UNREACHABLE": {
             "TITLE": "Your provider is not answering",
@@ -1844,7 +1831,6 @@
             "OPEN_DISK": "See what is on disk"
         },
         "OFFLINE": "Offline",
-        "ON_PC": "On your PC",
         "ON_DISK": "On disk",
         "LIST": {
             "ACTIVE": "In progress ({{count}})",
@@ -2197,18 +2183,6 @@
             "HINT": "You've watched this film",
             "HINT_MENU": "You've watched this film (right-click to remove the mark)"
         },
-        "PLATFORMS": {
-            "LABEL": "Platforms",
-            "ALL": "All",
-            "PILL": "Platform",
-            "SHEET": "Platform (source: JustWatch)",
-            "SOURCE": "Most popular first · source: JustWatch",
-            "SEARCHING": "Looking for the platform’s titles…",
-            "EMPTY": "Nothing from {{name}} in this list.",
-            "SHOW_ALL": "Show all",
-            "ERROR_TITLE": "The platform’s titles did not arrive",
-            "ERROR_DESCRIPTION": "TMDB is not answering. Try again, or choose “All”."
-        },
         "SHOWCASE_TOOLBAR": {
             "SORT": "Sort order",
             "WATCH_ALL": "All movies",
@@ -2224,7 +2198,6 @@
             "CATEGORIES_SHOWN": "Categories ({{count}})",
             "CATEGORIES_TOOLTIP": "Choose the categories to show",
             "RESULTS": "{{count}} result(s)",
-            "RESULTS_MORE": "More than {{count}} results",
             "SEARCH_LIST": "Search this list…",
             "VIEW_GRID": "Grid view",
             "VIEW_LIST": "List view",
@@ -2664,7 +2637,6 @@
             "LOAD_CATEGORIES_ERROR_HINT": "Please retry or verify portal settings.",
             "ITEM_COUNT_ONE": "1 item",
             "ITEM_COUNT_OTHER": "{{count}} items",
-            "ITEM_COUNT_MORE": "More than {{count}} items",
             "SEARCH": "Search",
             "SEARCH_CATEGORIES": "Search categories",
             "SHOWCASE_FILTER": "Categories…",

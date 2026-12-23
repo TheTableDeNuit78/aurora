@@ -100,7 +100,6 @@ describe('describeForReport', () => {
 
     it.each([
         ['Error downloading Les Évadés of 1994.mkv:', 'Error downloading '],
-        ['Error finalizing Les Évadés (1994).flv:', 'Error finalizing '],
         ['Unhandled error for Les Évadés.ts:', 'Unhandled error for '],
         ['Subtitles of Breaking Bad.S01E01.ass', 'Subtitles of '],
         [

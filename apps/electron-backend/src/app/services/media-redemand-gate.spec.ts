@@ -4,7 +4,6 @@ import {
     PLAYBACK_REDEMAND_ANSWERED,
     PLAYBACK_REDEMAND_ASKED,
 } from '@iptvnator/shared/interfaces';
-import { beforeRequestsOf } from './before-request';
 import {
     MediaRedemandGate,
     REDEMAND_ANSWER_MS,
@@ -381,29 +380,6 @@ describe('registerMediaRedemandGate: the gate on the app’s own requests', () =
             expect(await held).toEqual({ cancel: true });
         } finally {
             redirectMovedPictures({});
-        }
-    });
-
-    it.each([
-        ['a film is dropped', 'media', true],
-        ['a picture leaves as it is', 'image', false],
-    ] as const)('answers when its taker fails: %s', async (_, kind, cancel) => {
-        const said = jest.spyOn(console, 'error').mockImplementation();
-        // As `new URL()` does: the error carries the address, password and all.
-        const failure = Object.assign(new TypeError('Invalid URL'), {
-            input: FILM,
-        });
-        beforeRequestsOf(kind, () => {
-            throw failure;
-        });
-        try {
-            expect(await request(1, FILM, kind)).toEqual({ cancel });
-            expect(said.mock.calls).toEqual([
-                [`[Requests] No answer for a ${kind}: TypeError: Invalid URL`],
-            ]);
-        } finally {
-            beforeRequestsOf('image', null);
-            said.mockRestore();
         }
     });
 

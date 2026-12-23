@@ -21,9 +21,7 @@ const SMALL = '0.05';
 
 export interface HtmlVideoRestConfig {
     readonly video: HTMLVideoElement;
-    /** A film of the PC read straight from its address: no other is counted. */
-    readonly canRest: () => boolean;
-    /** Still so, paused by him, no failure of its own, not in its window. */
+    /** Paused by him, read straight from its address, no failure of its own. */
     readonly mayRest: () => boolean;
 }
 
@@ -49,7 +47,6 @@ export class HtmlVideoRest {
 
     paused(): void {
         this.woken();
-        if (!this.config.canRest()) return;
         this.later(REST_AFTER_MS, () => {
             this.due = true;
             this.consider();
