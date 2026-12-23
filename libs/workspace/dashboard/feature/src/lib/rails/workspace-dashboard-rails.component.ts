@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -7,7 +8,9 @@ import {
     untracked,
 } from '@angular/core';
 import {
+    normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
+    phoneApp,
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -98,7 +101,7 @@ import {
     CONTINUE_WATCHING_RAIL_LIMIT,
     liveRailTitleKeyForSource,
     RAIL_ITEM_LIMIT,
-    recentContentSkeletonLayout,
+    recentContentSkeletonRail,
     recentlyAddedSeeAllLink,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
@@ -125,6 +128,7 @@ export const CLEAR_RECENT_UNDO_MS = 10_000;
         DashboardRailSkeletonComponent,
         EmptyStateComponent,
         MatIcon,
+        NgTemplateOutlet,
         RouterLink,
         TranslatePipe,
     ],
@@ -151,6 +155,11 @@ export class WorkspaceDashboardRailsComponent {
     private readonly snackBar = inject(MatSnackBar);
     /** 4-26: without a network, the showcase and the provider's strip go. */
     readonly network = inject(NetworkStatusService);
+    /**
+     * 4.41: the phone app keeps its showcase without a network. It has no
+     * downloads to head the page, and its titles and pictures are kept.
+     */
+    readonly inPhoneApp = phoneApp() !== null;
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
@@ -170,6 +179,10 @@ export class WorkspaceDashboardRailsComponent {
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;
     readonly dashboardRails = computed(() =>
         normalizeDashboardRailsSettings(this.settingsStore.dashboardRails?.())
+    );
+    /** The rows' order, his own once chosen (idea 195). */
+    readonly railOrder = computed(() =>
+        normalizeDashboardRailOrder(this.settingsStore.dashboardRailOrder?.())
     );
 
     readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
@@ -225,8 +238,9 @@ export class WorkspaceDashboardRailsComponent {
         )
     );
 
-    readonly recentContentSkeletonLayout = computed(() =>
-        recentContentSkeletonLayout(
+    /** The row that skeleton waits for: it stands in that row's place. */
+    readonly recentContentRail = computed(() =>
+        recentContentSkeletonRail(
             this.dashboardRails(),
             this.recentContentLoading()
         )

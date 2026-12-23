@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index 2a12419c..76432d7f 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -195,7 +195,7 @@ export class UnifiedCollectionDataService {
+             if (behind && ownChanges !== this.ownChanges) {
+                 return null;
+             }
+-            const items = this.leaving.outOf(read);
++            const items = read;
+             // The same rows keep their place, an open sheet included.
+             if (!behind || JSON.stringify(shown) !== JSON.stringify(items)) {
+                 this.allItems.set(items);

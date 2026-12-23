@@ -98,6 +98,9 @@ export class DashboardRailWindow {
     width = this.view?.innerWidth ?? 0;
     private height = this.view?.innerHeight ?? 0;
     private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
+    private readonly settings = inject(SettingsStore);
+    /** The rows' order and switches `tops` was noted under. */
+    private notedUnder: readonly unknown[] = [];
     /** From the page's top to each row's, in CSS pixels, by `testId`. */
     private readonly tops = new Map<string, number>();
     private readonly rows = new Map<
@@ -145,6 +148,7 @@ export class DashboardRailWindow {
      * seen laid out counts as shown.
      */
     opensAbove(id: string | null): boolean {
+        this.forgetMovedRows();
         const top = id === null ? undefined : this.tops.get(id);
         return (
             top !== undefined &&
@@ -152,7 +156,24 @@ export class DashboardRailWindow {
         );
     }
 
+    /**
+     * Idea 195: once the rows are put in another order, or one is switched
+     * on or off, each may stand elsewhere: a row moved up to the window
+     * would open with a single card.
+     */
+    private forgetMovedRows(): void {
+        const now = [
+            this.settings.dashboardRailOrder?.(),
+            this.settings.dashboardRails?.(),
+        ];
+        if (now.every((value, index) => value === this.notedUnder[index]))
+            return;
+        this.notedUnder = now;
+        this.tops.clear();
+    }
+
     private note(entries: readonly IntersectionObserverEntry[]): void {
+        this.forgetMovedRows();
         for (const { target, boundingClientRect } of entries) {
             const row = this.rows.get(target);
             const id = row?.id();

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index 2a12419c..d9df43b8 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -268,7 +268,6 @@ export class UnifiedCollectionDataService {
+             );
+         } catch (error) {
+             const back = this.leaving.refused(item.uid);
+-            if (back) this.allItems.update(back);
+             // The list read again meanwhile was drawn without it.
+             if (back && mode === 'favorites') {
+                 this.favoriteUidSet.update(

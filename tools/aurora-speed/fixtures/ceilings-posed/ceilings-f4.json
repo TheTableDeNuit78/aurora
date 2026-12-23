@@ -1,0 +1,71 @@
+{
+    "temoin": {
+        "nom": "Direct sans animations (2e tour), que 4-11 et 4-2 ne touchent pas",
+        "ecran": "direct",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 45
+    },
+    "verrous": [
+        {
+            "nom": "H26 4-11 : la fiche d'un film ouverte depuis sa carte, son affiche à sa place dès la 1re image (plus de vol, C150 c)",
+            "ecran": "fiche",
+            "tour": 1,
+            "mesure": "complet",
+            "fiche": "tete",
+            "coutMax": 25,
+            "reduitMax": 60
+        },
+        {
+            "nom": "H26 4-11 : la fiche d'un film ouverte depuis sa carte, son affiche à sa place dès la 1re image (plus de vol, C150 c) — la fiche gardée, dessinée entière",
+            "ecran": "fiche",
+            "tour": 1,
+            "mesure": "complet",
+            "fiche": "entiere",
+            "coutMax": 25,
+            "reduitMax": 96
+        },
+        {
+            "nom": "H26 4-2 : un film survolé 1 s puis ouvert depuis l'Accueil, la fiche entière d'un coup, sans tête grise",
+            "ecran": "fiche-survol-accueil",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 140,
+            "reduitMax": 40
+        },
+        {
+            "nom": "H26 4-7 : du clic sur le 1er film après un démarrage à l'adresse de sa fiche, sans attendre le code de la fiche",
+            "ecran": "fiche",
+            "tour": 1,
+            "mesure": "adresse",
+            "coutMax": 25,
+            "reduitMax": 26
+        },
+        {
+            "nom": "H26 4-6 : la 1re image d'une fiche ouverte depuis sa carte, sans chercher une police du système pour le ★ de sa note",
+            "ecran": "fiche",
+            "tour": 1,
+            "mesure": "contenu",
+            "fiche": "tete",
+            "coutMax": 25,
+            "reduitMax": 52
+        },
+        {
+            "nom": "H26 4-6 : la 1re image d'une fiche ouverte depuis sa carte, sans chercher une police du système pour le ★ de sa note — la fiche gardée, dessinée entière",
+            "ecran": "fiche",
+            "tour": 1,
+            "mesure": "contenu",
+            "fiche": "entiere",
+            "coutMax": 25,
+            "reduitMax": 96
+        },
+        {
+            "nom": "H26 4-9, C156 b : une série survolée 1 s puis ouverte depuis Séries, la grille gardée au plus 0,15 s avant la 1re image de la fiche",
+            "ecran": "fiche-survol-serie",
+            "tour": 1,
+            "mesure": "contenu",
+            "normalMax": 230,
+            "reduitMax": 230
+        }
+    ]
+}

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index 2a12419c..e00250fc 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -258,7 +258,6 @@ export class UnifiedCollectionDataService {
+         this.allItems.update((items) => this.leaving.takeOff(item.uid, items));
+         // Now as well as once written: the page opened again meanwhile would
+         // show the last visit's rows, this one among them.
+-        noteCollectionWrite(mode);
+         try {
+             await this.saved(
+                 mode,

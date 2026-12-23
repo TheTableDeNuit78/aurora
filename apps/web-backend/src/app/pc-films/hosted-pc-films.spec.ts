@@ -65,7 +65,8 @@ async function fakeDisk() {
         res.writeHead(range ? 206 : 200, {
             'Accept-Ranges': 'bytes',
             'Cache-Control': 'no-store',
-            'Content-Length': body.length,
+            // Without its length, only the cut itself can say it is cut.
+            ...(answer === 'cut' ? {} : { 'Content-Length': body.length }),
             'Content-Type': 'video/x-matroska',
             'X-Disk-Path': 'never-passed',
             ...(range

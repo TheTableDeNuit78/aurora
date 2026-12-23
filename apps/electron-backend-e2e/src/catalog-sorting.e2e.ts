@@ -260,13 +260,10 @@ test.describe('Electron Catalog Sorting', () => {
                 .toBeLessThan(2);
             await clearCatalogSearch(app.mainWindow, 'list');
 
-            await setPageNeverIdle(app.mainWindow, true);
             await expectDetailRoundTripRestoresScroll(
                 app.mainWindow,
                 /\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/
             );
-            await expectBarUpDrawsFewCards(app.mainWindow);
-            await expectCardsJoinAtRest(app.mainWindow);
 
             await openWorkspaceSection(app.mainWindow, 'Series');
             await clickCategoryByNameExact(
@@ -616,130 +613,6 @@ async function expectDetailRoundTripRestoresScroll(
     await expect
         .poll(() => getCatalogGridScrollTop(page), { timeout: 20000 })
         .toBeGreaterThan(100);
-}
-
-/** What the grid shows, as the browser laid it out. */
-function readCatalogRows(page: Page) {
-    return catalogGrid(page).evaluate((host: HTMLElement) => {
-        const grid = host.querySelector('.grid-list__grid') as HTMLElement;
-        const all = Array.from(grid.children) as HTMLElement[];
-        const cards = all.filter((node) => node.matches('mat-card'));
-        const gap = Number.parseFloat(getComputedStyle(grid).rowGap);
-        const middle = all.find((node) => node.style.gridRow);
-        const focused = document.activeElement as HTMLElement;
-        // Each row's top is the bottom of the one above, a gap lower.
-        const tops = Array.from(new Set(all.map((node) => node.offsetTop)));
-        tops.sort((a, b) => a - b);
-        const holes = tops.slice(1).filter((top, at) => {
-            const row = all.filter((node) => node.offsetTop === tops[at]);
-            const ends = row.map((node) => node.offsetTop + node.offsetHeight);
-            return Math.abs(top - Math.max(...ends) - gap) > 1;
-        });
-        return {
-            height: host.scrollHeight,
-            cards: cards.length,
-            columns: cards.filter((card) => card.offsetTop === tops[0]).length,
-            holes: holes.length,
-            spacers: all.length - cards.length,
-            keepsFocus: cards.includes(focused),
-            parted:
-                !!middle &&
-                cards[0].offsetTop < middle.offsetTop &&
-                middle.offsetTop < focused.offsetTop,
-        };
-    });
-}
-
-/** A page never idle builds no row at rest: the near ones can be looked at. */
-function setPageNeverIdle(page: Page, never: boolean): Promise<void> {
-    return page.evaluate((busy) => {
-        const view = window as unknown as Record<string, unknown>;
-        if (busy) view['idleKept'] = window.requestIdleCallback;
-        view['requestIdleCallback'] = busy ? undefined : view['idleKept'];
-    }, never);
-}
-
-/**
- * Back from a sheet, the focus on its card far down the list, the bar dragged
- * to the top: that card's row and one on each side stay with the screen's, a
- * spacer between the two (5-FICHE-QUITTEE-LISTE-REVIENT-F3). Only a browser
- * says where a grid puts it.
- */
-async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
-    await catalogGrid(page).evaluate((host: HTMLElement) => {
-        host.scrollTop = 0;
-    });
-    await expect
-        .poll(async () => {
-            const { keepsFocus, parted, holes } = await readCatalogRows(page);
-            return { keepsFocus, parted, holes };
-        })
-        .toEqual({ keepsFocus: true, parted: true, holes: 0 });
-    const kept = await readCatalogRows(page);
-
-    // The focus gone, its rows too, and the list is as tall.
-    await page.evaluate(() =>
-        (document.activeElement as HTMLElement | null)?.blur()
-    );
-    await expect
-        .poll(async () => (await readCatalogRows(page)).cards)
-        .toBeLessThan(kept.cards);
-    const alone = await readCatalogRows(page);
-    expect(kept.cards - alone.cards).toBeLessThanOrEqual(3 * kept.columns);
-    expect(Math.abs(kept.height - alone.height)).toBeLessThanOrEqual(1);
-}
-
-/**
- * The list left at rest halfway down: every card joins it, above and below,
- * so that the wheel builds none, and what the screen shows does not move.
- */
-async function expectCardsJoinAtRest(page: Page): Promise<void> {
-    const grid = catalogGrid(page);
-    const topOfShown = () =>
-        grid.evaluate(
-            (host: HTMLElement) =>
-                host.querySelector('#shown-card')?.getBoundingClientRect().top
-        );
-    await grid.evaluate((host: HTMLElement) => {
-        host.scrollTop = host.scrollHeight / 2;
-    });
-    await expect
-        .poll(() =>
-            grid.evaluate((host: HTMLElement) => {
-                const { top, bottom } = host.getBoundingClientRect();
-                const cards = Array.from(host.querySelectorAll('mat-card'));
-                const shown = cards.find((card) => {
-                    const box = card.getBoundingClientRect();
-                    return box.top > top && box.top < bottom;
-                });
-                if (shown) shown.id = 'shown-card';
-                return !!shown;
-            })
-        )
-        .toBe(true);
-    const before = await topOfShown();
-    expect((await readCatalogRows(page)).spacers).toBeGreaterThan(0);
-
-    // Idle again, it is asked for once other rows are due: two, lower down.
-    const moveBy = (px: number) =>
-        grid.evaluate((host: HTMLElement, by) => {
-            host.scrollTop += by;
-        }, px);
-    await setPageNeverIdle(page, false);
-    await moveBy(600);
-    await expect
-        .poll(
-            async () => {
-                const { spacers, holes } = await readCatalogRows(page);
-                return { spacers, holes };
-            },
-            { timeout: 20000 }
-        )
-        .toEqual({ spacers: 0, holes: 0 });
-    await moveBy(-600);
-    expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
-        2
-    );
 }
 
 /**

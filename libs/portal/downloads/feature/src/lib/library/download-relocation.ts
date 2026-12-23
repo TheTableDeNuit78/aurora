@@ -8,7 +8,7 @@ import type { TranslateService } from '@ngx-translate/core';
 import { diskSizeText, KEPT_REASON_KEYS } from './download-disk-removal';
 
 /**
- * What « Déplacer vers… » and « Retrouver le fichier… » say once done (idea
+ * What « Déplacer vers… » and « Retrouver… » say once done (idea
  * 145), in the way of « Retirer du disque »: what moved, what stayed, why.
  */
 

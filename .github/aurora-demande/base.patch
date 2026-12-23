@@ -1,455 +1,292 @@
-diff --git a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
-index ed595808..b3c7561e 100644
---- a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
-+++ b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
-@@ -260,13 +260,11 @@ test.describe('Electron Catalog Sorting', () => {
-                 .toBeLessThan(2);
-             await clearCatalogSearch(app.mainWindow, 'list');
- 
--            await setPageNeverIdle(app.mainWindow, true);
-             await expectDetailRoundTripRestoresScroll(
-                 app.mainWindow,
-                 /\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/
-             );
--            await expectBarUpDrawsFewCards(app.mainWindow);
--            await expectCardsJoinAtRest(app.mainWindow);
-+            await expectWheelUpDrawsFewCards(app.mainWindow);
- 
-             await openWorkspaceSection(app.mainWindow, 'Series');
-             await clickCategoryByNameExact(
-@@ -640,7 +638,6 @@ function readCatalogRows(page: Page) {
-             cards: cards.length,
-             columns: cards.filter((card) => card.offsetTop === tops[0]).length,
-             holes: holes.length,
--            spacers: all.length - cards.length,
-             keepsFocus: cards.includes(focused),
-             parted:
-                 !!middle &&
-@@ -650,25 +647,23 @@ function readCatalogRows(page: Page) {
-     });
- }
- 
--/** A page never idle builds no row at rest: the near ones can be looked at. */
--function setPageNeverIdle(page: Page, never: boolean): Promise<void> {
--    return page.evaluate((busy) => {
--        const view = window as unknown as Record<string, unknown>;
--        if (busy) view['idleKept'] = window.requestIdleCallback;
--        view['requestIdleCallback'] = busy ? undefined : view['idleKept'];
--    }, never);
--}
--
- /**
-- * Back from a sheet, the focus on its card far down the list, the bar dragged
-- * to the top: that card's row and one on each side stay with the screen's, a
-+ * Back from a sheet, the focus on its card far down the list, the wheel up to
-+ * the top: that card's row and one on each side stay with the screen's, a
-  * spacer between the two (5-FICHE-QUITTEE-LISTE-REVIENT-F3). Only a browser
-  * says where a grid puts it.
-  */
--async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
--    await catalogGrid(page).evaluate((host: HTMLElement) => {
--        host.scrollTop = 0;
--    });
-+async function expectWheelUpDrawsFewCards(page: Page): Promise<void> {
-+    await catalogGrid(page).hover();
-+    await expect
-+        .poll(
-+            async () => {
-+                await page.mouse.wheel(0, -600);
-+                return getCatalogGridScrollTop(page);
-+            },
-+            { intervals: [50], timeout: 20000 }
-+        )
-+        .toBeLessThan(2);
-     await expect
-         .poll(async () => {
-             const { keepsFocus, parted, holes } = await readCatalogRows(page);
-@@ -689,59 +684,6 @@ async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
-     expect(Math.abs(kept.height - alone.height)).toBeLessThanOrEqual(1);
- }
- 
--/**
-- * The list left at rest halfway down: every card joins it, above and below,
-- * so that the wheel builds none, and what the screen shows does not move.
-- */
--async function expectCardsJoinAtRest(page: Page): Promise<void> {
--    const grid = catalogGrid(page);
--    const topOfShown = () =>
--        grid.evaluate(
--            (host: HTMLElement) =>
--                host.querySelector('#shown-card')?.getBoundingClientRect().top
--        );
--    await grid.evaluate((host: HTMLElement) => {
--        host.scrollTop = host.scrollHeight / 2;
--    });
--    await expect
--        .poll(() =>
--            grid.evaluate((host: HTMLElement) => {
--                const { top, bottom } = host.getBoundingClientRect();
--                const cards = Array.from(host.querySelectorAll('mat-card'));
--                const shown = cards.find((card) => {
--                    const box = card.getBoundingClientRect();
--                    return box.top > top && box.top < bottom;
--                });
--                if (shown) shown.id = 'shown-card';
--                return !!shown;
--            })
--        )
--        .toBe(true);
--    const before = await topOfShown();
--    expect((await readCatalogRows(page)).spacers).toBeGreaterThan(0);
--
--    // Idle again, it is asked for once other rows are due: two, lower down.
--    const moveBy = (px: number) =>
--        grid.evaluate((host: HTMLElement, by) => {
--            host.scrollTop += by;
--        }, px);
--    await setPageNeverIdle(page, false);
--    await moveBy(600);
--    await expect
--        .poll(
--            async () => {
--                const { spacers, holes } = await readCatalogRows(page);
--                return { spacers, holes };
--            },
--            { timeout: 20000 }
--        )
--        .toEqual({ spacers: 0, holes: 0 });
--    await moveBy(-600);
--    expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
--        2
--    );
--}
--
- /**
-  * Proves the Stalker grid accumulates portal pages: either the measured
-  * auto-fill already fetched past page one, or scrolling to the bottom does.
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-index e333591a..441fd372 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-@@ -150,13 +150,6 @@ describe('GridListComponent, the rows near the screen', () => {
-             await scrollTo(top);
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+index 2a12419c..c22f031d 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
+@@ -15,7 +15,6 @@ import {
+ } from '@iptvnator/portal/shared/util';
+ import { ClickedStarNotes } from '@iptvnator/portal/xtream/data-access';
+ import { CollectionLastVisitService } from './collection-last-visit.service';
+-import { LeavingRows } from './collection-leaving-rows';
+ import { createCollectionReloadIndicator } from './collection-reload-indicator';
+ import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
+ import { UnifiedRecentDataService } from './unified-recent-data.service';
+@@ -117,7 +116,6 @@ export class UnifiedCollectionDataService {
+     private showsLastVisit = false;
+     /** Changes the page made itself: its rows hold them. */
+     private ownChanges = 0;
+-    private readonly leaving = new LeavingRows();
+     /**
+      * The history's hearts, read once its rows are on screen: reading every
+      * favorite, then each row's own, held the whole page back
+@@ -167,7 +165,6 @@ export class UnifiedCollectionDataService {
+         // no dimming. The next one is an ordinary reload again.
+         const behind = this.showsLastVisit;
+         this.showsLastVisit = false;
+-        this.leaving.readingStarts();
+         if (shown.length === 0) {
+             this.isLoading.set(true);
+         } else if (!behind) {
+@@ -175,7 +172,7 @@ export class UnifiedCollectionDataService {
          }
-     };
--    /** A page made anew: every height is known, its near rows alone drawn. */
--    const openKnown = async (items: object[]) => {
--        await open(items);
--        await readAll();
--        await comeBack(items, () => undefined);
--        await render();
--    };
-     /** Where every row of `count` titles is, drawn all together. */
-     const trueTop = (place: number) => {
-         let top = 0;
-@@ -278,13 +271,14 @@ describe('GridListComponent, the rows near the screen', () => {
-     });
  
-     it('draws the rows near the screen only, the page as tall as with every card', async () => {
--        await openKnown(movies(300, 10_000));
-+        await open(movies(300, 10_000));
+         try {
+-            const read =
++            const items =
+                 params.mode === 'favorites'
+                     ? await this.favoritesData.getFavorites(
+                           params.scope,
+@@ -195,7 +192,6 @@ export class UnifiedCollectionDataService {
+             if (behind && ownChanges !== this.ownChanges) {
+                 return null;
+             }
+-            const items = this.leaving.outOf(read);
+             // The same rows keep their place, an open sheet included.
+             if (!behind || JSON.stringify(shown) !== JSON.stringify(items)) {
+                 this.allItems.set(items);
+@@ -226,7 +222,7 @@ export class UnifiedCollectionDataService {
+             if (requestId !== this.requestId) {
+                 return null;
+             }
+-            if (!behind) this.allItems.set(this.leaving.outOf([]));
++            if (!behind) this.allItems.set([]);
+             return null;
+         } finally {
+             if (requestId === this.requestId) {
+@@ -246,45 +242,26 @@ export class UnifiedCollectionDataService {
+         } while (read !== this.hearts);
+     }
  
-         // The showcase over the top of the screen: rows 0 to 3.
-         expect(places()).toEqual(Array.from({ length: 16 }, (_, i) => i));
-         expect(host.classList).toContain('grid-list--near-rows');
-         expect(host.classList).not.toContain('grid-list--windowed');
- 
-+        await readAll();
-         await scrollTo(OFFSET + trueTop(120) - LINE);
- 
-         // The lock on the cause: never the whole list in the page.
-@@ -299,63 +293,14 @@ describe('GridListComponent, the rows near the screen', () => {
-     it('keeps the cards still there as the rows change', async () => {
-         await open(movies(300, 11_000));
-         await scrollTo(OFFSET + 3000);
--        const before = cards();
--        const [last] = before.slice(-1);
-+        const [last] = cards().slice(-1);
-         const place = places().at(-1);
- 
-         await scrollTo(OFFSET + 3300);
- 
-         expect(places()[0]).toBeGreaterThan(0);
-+        expect(cards()).toContain(last);
-         expect(last.getAttribute('aria-label')).toContain(` ${place}`);
--        // The lock on the cause: a row gone past stays, and the wheel back
--        // over it builds nothing.
--        const after = cards();
--        expect(after.length).toBeGreaterThan(before.length);
--        expect(after.slice(0, before.length)).toEqual(before);
--        await scrollTo(OFFSET + 3000);
--        expect(cards()).toEqual(after);
--
--        // The bar dragged far below: the rows near the screen alone.
--        await scrollTo(OFFSET + 12_000);
--        expect(cards().length).toBeLessThan(45);
--        expect(last.isConnected).toBe(false);
--    });
--
--    it('builds the rows missing while the list rests, one at a time', async () => {
--        const idle: (() => void)[] = [];
--        Object.assign(window, {
--            requestIdleCallback: (run: () => void) => idle.push(run),
--        });
--        let now = 0;
--        const clock = jest.spyOn(performance, 'now');
--        clock.mockImplementation(() => (now += 1000));
+-    /**
+-     * Take a row off, at the click: the base follows
+-     * (5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1). A refused write rejects, and
+-     * the row is back where it was.
+-     */
+     async removeItem(
+         mode: CollectionMode,
+         item: UnifiedCollectionItem
+     ): Promise<void> {
+-        this.allItems.update((items) => this.leaving.takeOff(item.uid, items));
+-        // Now as well as once written: the page opened again meanwhile would
+-        // show the last visit's rows, this one among them.
+-        noteCollectionWrite(mode);
 -        try {
--            await openKnown(movies(100, 28_000));
--            await scrollTo(OFFSET + 3000);
--            const shown = cards();
--            // Rows are missing above the near ones, and below.
--            expect(places()[0]).toBeGreaterThan(0);
--            const place = places()[8];
--            const top = topOf(place);
--            card(place).focus();
--
--            let count = shown.length;
--            expect(count).toBeLessThan(45);
--            for (let turn = 0; idle.length && turn < 40; turn++) {
--                idle.shift()?.();
--                await render();
--                expect(cards().length - count).toBeLessThanOrEqual(4);
--                count = cards().length;
--            }
--
--            // The wheel finds every card, as when all were drawn at once.
--            expect(places()).toEqual(Array.from({ length: 100 }, (_, i) => i));
--            expect(shown.every((each) => each.isConnected)).toBe(true);
--            expect(topOf(place)).toBe(top);
--            expect(spacers()).toBe(0);
--        } finally {
--            Reflect.deleteProperty(window, 'requestIdleCallback');
--        }
-     });
- 
-     it('writes a new order into the cards already there', async () => {
-@@ -376,7 +321,8 @@ describe('GridListComponent, the rows near the screen', () => {
-     });
- 
-     it('keeps the focused card until it loses the focus, never all that parts it from the screen', async () => {
--        await openKnown(movies(300, 13_000));
-+        await open(movies(300, 13_000));
-+        await readAll();
-         await scrollTo(OFFSET + 3000);
-         const above = card(40);
-         above.focus();
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-index e66933d7..47d0521f 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-@@ -10,7 +10,6 @@ import {
-     signal,
-     untracked,
- } from '@angular/core';
--import { GridRest, HeldGridRows } from './grid-held-rows';
- import {
-     canKeepNearRows,
-     drawnGridRows,
-@@ -139,10 +138,6 @@ export function createGridRows<T extends object>(
-     const whole = signal(false);
-     /** The place of the card that has the focus. */
-     const focused = signal<number | null>(null);
--    /** The rows that stay on the page; a phone keeps the near ones only. */
--    const held = touch ? null : new HeldGridRows();
--    /** Counts the rows that joined it at rest: the range is read again. */
--    const joined = signal(0);
- 
-     const tops = computed(() => {
-         const drawn = layout();
-@@ -156,21 +151,16 @@ export function createGridRows<T extends object>(
-             if (whole()) return firstCards(count);
-             // One card says the columns: the rows it is drawn for are not
-             // known yet, and a list given back is drawn at its place only.
--            if (!drawn) {
--                held?.clear();
--                return firstCards(Math.min(1, count));
--            }
--            const { look, columns, gap, gridOffset, viewportHeight } = drawn;
-+            if (!drawn) return firstCards(Math.min(1, count));
-+            const { columns, gap, gridOffset, viewportHeight } = drawn;
-             const place = focused();
--            joined();
--            const nearest = nearGridRows(
--                tops(),
--                scrollTop() - gridOffset,
--                viewportHeight,
--                touch
--            );
-             const rows = drawnGridRows(
--                held?.hold(nearest, items(), look) ?? nearest,
-+                nearGridRows(
-+                    tops(),
-+                    scrollTop() - gridOffset,
-+                    viewportHeight,
-+                    touch
-+                ),
-                 place === null ? null : Math.floor(place / columns),
-                 tops().length - 1
++        if (mode === 'favorites') {
+             await this.saved(
+-                mode,
+-                mode === 'favorites'
+-                    ? this.favoritesData.removeFavorite(item)
+-                    : this.recentData.removeRecentItem(item)
++                'favorites',
++                this.favoritesData.removeFavorite(item)
              );
-@@ -354,16 +344,6 @@ export function createGridRows<T extends object>(
-             }
-         });
- 
--    const rest = new GridRest(host.ownerDocument.defaultView, () => {
--        if (!near() || !layout() || whole() || suspended()) return;
--        const shown = range();
--        // A row the focus already keeps changes nothing: the next one.
--        while (held?.grow(tops().length - 1)) {
--            joined.update((count) => count + 1);
--            if (!sameGridRows(shown, range())) return;
+-        } catch (error) {
+-            const back = this.leaving.refused(item.uid);
+-            if (back) this.allItems.update(back);
+-            // The list read again meanwhile was drawn without it.
+-            if (back && mode === 'favorites') {
+-                this.favoriteUidSet.update(
+-                    (favoriteUids) => new Set([...favoriteUids, item.uid])
+-                );
+-            }
+-            throw error;
 -        }
--    });
--
-     /** Where the list stands: its lead may have grown above it since. */
-     const follow = (): void => {
-         const now = layout();
-@@ -398,7 +378,6 @@ export function createGridRows<T extends object>(
+-        this.leaving.saved(item.uid);
+-        if (mode === 'favorites') {
+             this.favoriteUidSet.update((favoriteUids) => {
+                 const nextFavoriteUids = new Set(favoriteUids);
+                 nextFavoriteUids.delete(item.uid);
+                 return nextFavoriteUids;
+             });
++        } else {
++            await this.saved('recent', this.recentData.removeRecentItem(item));
          }
-     };
-     const onScroll = () => {
--        rest.moved();
-         if (near() && layout()) follow();
-         // Every card drawn: kept for the day the near rows are asked for.
-         else scrollTop.set(host.scrollTop);
-@@ -411,7 +390,6 @@ export function createGridRows<T extends object>(
-     host.addEventListener('focusin', onFocusIn);
-     host.addEventListener('focusout', onFocusOut);
-     destroyRef.onDestroy(() => {
--        rest.stop();
-         resizeObserver?.disconnect();
-         host.removeEventListener('scroll', onScroll);
-         host.removeEventListener('focusin', onFocusIn);
-@@ -437,7 +415,6 @@ export function createGridRows<T extends object>(
-                 resizeObserver?.observe(grid);
-             }
-             measure();
--            if (held) rest.ask();
-         },
-     });
++        this.allItems.update((items) =>
++            items.filter((i) => i.uid !== item.uid)
++        );
+     }
  
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
-index 582dfb44..04a72e96 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
-@@ -1,9 +1,3 @@
--import {
--    GRID_REST_MS,
--    GridRest,
--    HeldGridRows,
--    oneMoreRow,
--} from './grid-held-rows';
- import {
-     canKeepNearRows,
-     drawnGridRows,
-@@ -14,7 +8,6 @@ import {
-     gridRowTops,
-     gridSpacers,
-     nearGridRows,
--    NearRows,
-     readGridRows,
- } from './grid-near-rows';
- 
-@@ -116,84 +109,6 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
-         expect(drawn(50)).toEqual([near]);
-     });
- 
--    it('keeps the rows drawn before on the page, when the near ones touch them', () => {
--        const rows = new HeldGridRows();
--        const list = titles(4);
--        const other = titles(4).reverse();
--        const hold = (start: number, end: number, items = list, look = 'a') =>
--            rows.hold({ start, end }, items, look);
+     /**
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts
+index 5a0b5ff7..ea197d81 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts
+@@ -165,111 +165,3 @@ describe('the hearts of the history', () => {
+         }
+     );
+ });
 -
--        expect(rows.grow(50)).toBe(false);
--        expect(hold(10, 19)).toEqual({ start: 10, end: 19 });
--        expect(hold(12, 21)).toEqual({ start: 10, end: 21 });
--        expect(hold(5, 10)).toEqual({ start: 5, end: 21 });
--        // Rows not drawn part them.
--        expect(hold(22, 30)).toEqual({ start: 22, end: 30 });
--        // The same list grown longer keeps them; any other starts anew.
--        expect(hold(24, 32, titles(5))).toEqual({ start: 22, end: 32 });
--        expect(hold(24, 33)).toEqual({ start: 24, end: 33 });
--        expect(hold(25, 34, other).start).toBe(25);
--        // So does another look.
--        expect(hold(26, 35, other, 'b').start).toBe(26);
--        rows.clear();
--        expect(hold(27, 36, other, 'b').start).toBe(27);
--        expect(hold(28, 37, []).start).toBe(28);
--        expect(hold(29, 38, titles(1)).start).toBe(29);
+-// 5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1: the row waited for its write, which
+-// has taken up to 5.8 s on a busy base.
+-describe('a row taken off a collection, before the base answers', () => {
+-    const row = (uid: string): UnifiedCollectionItem => ({
+-        uid,
+-        name: uid,
+-        contentType: 'movie',
+-        sourceType: 'm3u',
+-        playlistId: 'list',
+-        playlistName: 'List',
+-    });
+-    const saved = ['one', 'two', 'three'].map(row);
+-    const favorites = {
+-        mode: 'favorites',
+-        scope: 'all',
+-        sources: 'list',
+-    } as const;
+-    let end: () => void;
+-    let refuse: (error: Error) => void;
+-    let getFavorites: jest.Mock;
+-    let collection: UnifiedCollectionDataService;
+-
+-    const newPage = () =>
+-        TestBed.runInInjectionContext(() => new UnifiedCollectionDataService());
+-    const uids = () => collection.allItems().map(({ uid }) => uid);
+-
+-    beforeEach(async () => {
+-        getFavorites = jest.fn().mockResolvedValue(saved);
+-        TestBed.configureTestingModule({
+-            providers: [
+-                {
+-                    provide: UnifiedFavoritesDataService,
+-                    useValue: {
+-                        getFavorites,
+-                        removeFavorite: () =>
+-                            new Promise<void>((resolve, reject) => {
+-                                end = resolve;
+-                                refuse = reject;
+-                            }),
+-                    },
+-                },
+-                { provide: UnifiedRecentDataService, useValue: {} },
+-            ],
+-        });
+-        collection = newPage();
+-        await collection.load(favorites);
 -    });
 -
--    it('adds one row at a time, the nearest first, until every row is there', () => {
--        const near = { start: 3, end: 6 };
--        const seen: string[] = [];
--        let rows: NearRows | null = near;
--        while (rows) {
--            seen.push(`${rows.start}-${rows.end}`);
--            rows = oneMoreRow(rows, near, 8);
--        }
--        expect(seen).toEqual(['3-6', '2-6', '2-7', '1-7', '1-8', '0-8']);
--        expect(oneMoreRow({ start: 0, end: 6 }, near, 8)?.end).toBe(7);
+-    it('stays off when they are read again, and is back in its place once refused', async () => {
+-        const off = collection.removeItem('favorites', row('two'));
+-        expect(uids()).toEqual(['one', 'three']);
+-        await collection.load(favorites);
+-        expect(uids()).toEqual(['one', 'three']);
+-
+-        refuse(new Error('busy'));
+-        await expect(off).rejects.toThrow('busy');
+-        expect(uids()).toEqual(['one', 'two', 'three']);
+-        expect([...collection.favoriteUidSet()].sort()).toEqual(uids().sort());
 -    });
 -
--    it('waits for the list to rest, then for the page to be idle', () => {
--        let now = 0;
--        const clock = jest.spyOn(performance, 'now');
--        clock.mockImplementation(() => now);
--        const later: [() => void, number][] = [];
--        const idle: (() => void)[] = [];
--        const view = {
--            setTimeout: (run: () => void, ms: number) => later.push([run, ms]),
--            requestIdleCallback: (run: () => void) => idle.push(run),
--        } as unknown as Window;
--        const step = jest.fn();
--        const rest = new GridRest(view, step);
+-    it('stays off a list read before it was saved, not the next one', async () => {
+-        let answer: (rows: UnifiedCollectionItem[]) => void = () => undefined;
+-        getFavorites.mockReturnValueOnce(
+-            new Promise((resolve) => (answer = resolve))
+-        );
+-        const reading = collection.load(favorites);
+-        const off = collection.removeItem('favorites', row('two'));
+-        end();
+-        await off;
+-        answer(saved);
+-        await reading;
+-        expect(uids()).toEqual(['one', 'three']);
 -
--        rest.ask();
--        rest.ask();
--        expect(later).toEqual([[expect.any(Function), GRID_REST_MS]]);
--        now = GRID_REST_MS;
--        later.pop()?.[0]();
--        // The wheel turns before the page is idle: from there again.
--        now += 40;
--        rest.moved();
--        idle.pop()?.();
--        expect(step).not.toHaveBeenCalled();
--        now += GRID_REST_MS;
--        later.pop()?.[0]();
--        idle.pop()?.();
--        expect(step).toHaveBeenCalledTimes(1);
--
--        // At rest already: as soon as the page is idle. The page left: never.
--        rest.ask();
--        expect(later).toHaveLength(0);
--        rest.stop();
--        idle.pop()?.();
--        expect(step).toHaveBeenCalledTimes(1);
--
--        // No window, or a browser without it: nothing is asked.
--        new GridRest(null, step).ask();
--        new GridRest({} as Window, step).ask();
--        clock.mockRestore();
+-        // Starred again elsewhere.
+-        await collection.load(favorites);
+-        expect(uids()).toEqual(['one', 'two', 'three']);
 -    });
 -
-     it('puts spacers as tall as the rows not drawn, whatever their heights', () => {
-         // Heights 284, 266, 284, 266, 284, their gaps 16.
-         const tops = [0, 300, 582, 882, 1164, 1464];
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
-index 389449b1..151fad44 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
-@@ -3,10 +3,9 @@ import { countColumns, GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
+-    it('does not come back among the rows of another list', async () => {
+-        const off = collection.removeItem('favorites', row('two'));
+-        getFavorites.mockResolvedValueOnce([row('four')]);
+-        await collection.load({
+-            ...favorites,
+-            scope: 'playlist',
+-            playlistId: 'other',
+-        });
+-        refuse(new Error('busy'));
+-        await expect(off).rejects.toThrow('busy');
+-        expect(uids()).toEqual(['four']);
+-    });
+-
+-    it('is there once when played again before the refusal', async () => {
+-        const off = collection.removeItem('favorites', row('two'));
+-        collection.promoteRecentItem(row('two'));
+-        refuse(new Error('busy'));
+-        await expect(off).rejects.toThrow('busy');
+-        expect(uids()).toEqual(['two', 'one', 'three']);
+-    });
+-
+-    it('is not shown by the page opened again meanwhile', async () => {
+-        expect(newPage().showLastVisit(favorites)).toEqual(saved);
+-        const off = collection.removeItem('favorites', row('two'));
+-        expect(newPage().showLastVisit(favorites)).toBeNull();
+-        end();
+-        await off;
+-    });
+-});
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts
+index 0bbaecf1..9cfb3d9b 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts
+@@ -136,38 +136,29 @@ describe('UnifiedCollectionPageComponent', () => {
+         }
+     );
  
+-    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6, and at the click since
+-    // 5-FAVORIS-HISTORIQUE-OTER-AU-CLIC-F1
+-    it.each([
+-        ['favorites', 'one'],
+-        ['recent', 'two'],
+-    ] as const)(
+-        'takes the %s row "%s" off at the click, back in its place and said once the database refuses',
+-        async (mode, taken) => {
+-            const uids = ['one', 'two', 'three'];
++    // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
++    it.each(['favorites', 'recent'] as const)(
++        'keeps the %s row the database refuses to take off, and says so',
++        async (mode) => {
++            const item = liveRow('one');
+             (mode === 'favorites'
+                 ? favoritesData.getFavorites
+                 : recentData.getRecentItems
+-            ).mockResolvedValueOnce(uids.map(liveRow));
++            ).mockResolvedValueOnce([item, liveRow('two')]);
+             fixture.componentRef.setInput('mode', mode);
+             await loaded();
+             const page = fixture.componentInstance;
+-            const shown = () => page.allItems().map(({ uid }) => uid);
+-            let refuse: (error: Error) => void = () => undefined;
+             (mode === 'favorites'
+                 ? favoritesData.removeFavorite
+                 : recentData.removeRecentItem
+-            ).mockReturnValueOnce(
+-                new Promise<void>((_, reject) => (refuse = reject))
+-            );
++            ).mockRejectedValueOnce(new Error('SQLite write failed'));
+ 
+-            const off = page.onRemoveItem(liveRow(taken));
+-            expect(shown()).toEqual(uids.filter((uid) => uid !== taken));
+-            expect(snackBar.open).not.toHaveBeenCalled();
+-            refuse(new Error('SQLite write failed'));
+-            await off;
++            await page.onRemoveItem(item);
+ 
+-            expect(shown()).toEqual(uids);
++            expect(page.allItems().map(({ uid }) => uid)).toEqual([
++                'one',
++                'two',
++            ]);
+             expect(snackBar.open).toHaveBeenCalledWith(
+                 'WORKSPACE.DASHBOARD.ACTION_FAILED',
+                 undefined,
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-row-actions.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-row-actions.ts
+index 34d96af8..bf91d230 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-row-actions.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-row-actions.ts
+@@ -27,7 +27,7 @@ export function createCollectionNotSaved(): (key?: string) => void {
  /**
-  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3 (Hugo, 22 Dec 2026: every answer of the
-- * app as short as it can be): on the PC, Films and Series come back with only
-- * the rows near the screen. Leaving a sheet built every card again, the ones
-- * far above included: 300 of them after five screens. The others join them
-- * while the list rests (`grid-held-rows.ts`).
-+ * app as short as it can be): on the PC, Films and Series keep in the page
-+ * only the rows near the screen. Leaving a sheet built every card again, the
-+ * ones far above included: 300 of them after five screens.
-  *
-  * The TV shell has its own (`grid-window.ts`): one height for every row, so
-  * every title there takes two lines. Here nothing may look different: a row
+  * What one row of a unified collection does: leave it, toggle its heart,
+  * move. A write the database refuses is said, and the screen keeps what is
+- * stored: the row and the order come back. Must run in an injection
++ * stored: the row stays, the order comes back. Must run in an injection
+  * context.
+  */
+ export function createCollectionRowActions(options: {

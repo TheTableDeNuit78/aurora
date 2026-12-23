@@ -129,6 +129,30 @@ public class HttpFetcherTest {
         }
     }
 
+    /** A slow provider lets the request in, a dead one does not: only the first is said to. */
+    public void testSaysWhenAProviderLetsTheRequestIn() throws Exception {
+        int[] letIn = new int[1];
+        ServerSocket mute = new ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"));
+        String url = "http://127.0.0.1:" + mute.getLocalPort() + "/";
+        try {
+            assertEquals("let in, never answered", "ETIMEDOUT", codeOfGet(url, 200, letIn));
+        } finally {
+            mute.close();
+        }
+        assertEquals("said once", 1, Integer.valueOf(letIn[0]));
+        assertEquals("nobody there", "ECONNREFUSED", codeOfGet(url, 10_000, letIn));
+        assertEquals("not said", 1, Integer.valueOf(letIn[0]));
+    }
+
+    private static String codeOfGet(String url, int timeoutMs, int[] letIn) {
+        try {
+            new HttpFetcher().get(url, null, timeoutMs, () -> letIn[0]++);
+            throw new TestMain.AssertionFailed("must fail: " + url);
+        } catch (ProviderException error) {
+            return error.code;
+        }
+    }
+
     public void testBodyReadFailuresLoseTheSuccessfulHttpStatus() throws Exception {
         for (String mode : new String[] { "gzip", "timeout", "truncated" }) {
             try (BrokenBodyServer server = new BrokenBodyServer(mode)) {

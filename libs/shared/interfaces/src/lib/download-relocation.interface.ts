@@ -1,7 +1,7 @@
 import type { ElectronDownloadFileKeptReason } from './electron-api.interface';
 
 /**
- * Idea 145 — « Déplacer vers… » and « Retrouver le fichier… » in
+ * Idea 145 — « Déplacer vers… » and « Retrouver… » in
  * Téléchargements: what the main process answers to the page.
  */
 
