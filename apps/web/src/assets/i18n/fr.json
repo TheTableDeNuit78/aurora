@@ -713,7 +713,7 @@
         "DASHBOARD_RAIL_FAVORITE_VOD": "Films et séries favoris",
         "DASHBOARD_RAIL_FAVORITE_VOD_DESCRIPTION": "Afficher les films et séries ajoutés aux favoris sous forme de cartes de jaquette.",
         "DASHBOARD_RAIL_UPCOMING": "Cette semaine dans tes séries (TMDB)",
-        "DASHBOARD_RAIL_UPCOMING_DESCRIPTION": "Afficher, jour par jour, les épisodes qui sortent dans les sept jours pour les séries que tu regardes ou que tu as en favori. Le jour est celui de la sortie dans le pays d'origine ; ton fournisseur ajoute l'épisode ensuite. Nécessite l'activation des métadonnées TMDB.",
+        "DASHBOARD_RAIL_UPCOMING_DESCRIPTION": "Afficher, jour par jour, les épisodes qui sortent dans les sept jours pour les séries que tu regardes ou que tu as en favori. Le jour est celui de la sortie dans le pays d'origine ; ton fournisseur ajoute l'épisode ensuite. Nécessite l'activation des métadonnées TMDB.",
         "DASHBOARD_RAIL_TMDB_TRENDING": "Tendances de la semaine (TMDB)",
         "DASHBOARD_RAIL_TMDB_TRENDING_DESCRIPTION": "Afficher les films et séries en tendance hebdomadaire de TMDB, mis en correspondance avec tes bibliothèques. Nécessite l'activation des métadonnées TMDB.",
         "DASHBOARD_RAIL_TMDB_RECOMMENDATIONS": "Recommandations pour toi (TMDB)",
@@ -778,7 +778,7 @@
             "TIMELINE_SEGMENT_POSITION": "{{title}} · {{time}}",
             "PROGRAMME_ON_AIR": "{{title}}, de {{start}} à {{stop}}",
             "REST_COMING": "La suite arrive…",
-            "REST_STOPPED": "La suite attend : le téléchargement est arrêté",
+            "REST_STOPPED": "La suite attend : le téléchargement est arrêté",
             "DOWNLOAD": "Télécharger",
             "DOWNLOAD_RESUME": "Reprendre le téléchargement",
             "DOWNLOAD_WAITS": "Dans la file, il se téléchargera tout seul",
@@ -807,6 +807,8 @@
             "ASPECT_FILLED": "Remplie",
             "ASPECT_ENLARGED": "Agrandie",
             "ASPECT_STRETCHED": "Étirée",
+            "RTX_VIDEO": "Image améliorée par ta carte",
+            "RTX_VIDEO_NOTE": "Ta carte RTX peut rendre plus nets les films en 720 et en 1080. Dans l'app NVIDIA, ouvre Système, puis Vidéo, et allume « Super Resolution » ; « Afficher l'indicateur d'état sur la vidéo » te montre quand elle agit.",
             "ENTER_PICTURE_IN_PICTURE": "Activer le mode image dans l’image",
             "EXIT_PICTURE_IN_PICTURE": "Quitter le mode image dans l’image",
             "ENTER_FULLSCREEN": "Passer en plein écran",
@@ -1022,6 +1024,7 @@
         "NO_GROUPS_FOUND": "Aucun groupe trouvé",
         "CATCHUP_AVAILABLE": "Replay disponible",
         "CATCHUP_AVAILABLE_DAYS": "Replay disponible — {{days}} jours",
+        "SEEN_QUALITY": "Ce que la chaîne envoie vraiment, vu quand tu l'as regardée",
         "TRY_DIFFERENT_SEARCH": "Essaie un autre terme de recherche",
         "DETAILS_DIALOG": {
             "GROUP": "Groupe",
@@ -1447,7 +1450,7 @@
             "ERROR_TITLE": "La recherche a échoué",
             "ERROR_DESCRIPTION": "Ta recherche et tes filtres sont conservés. Réessaie.",
             "INITIAL_TITLE": "Rechercher du contenu",
-            "INITIAL_DESCRIPTION": "Saisis au moins 3 caractères pour effectuer une recherche dans la TV en direct, les films et les séries.",
+            "INITIAL_DESCRIPTION": "Saisis le nom d’une chaîne, d’un film ou d’une série.",
             "RESULTS_FOUND": "{{count}} résultats trouvés",
             "RESULTS_FOUND_ONE": "1 résultat trouvé",
             "NO_RESULTS_FOR": "Aucun résultat trouvé pour \"{{term}}\"",
@@ -1455,10 +1458,18 @@
             "STALKER_INITIAL_DESCRIPTION": "Saisis le titre d’un film ou d’une série pour rechercher dans ce compte.",
             "KINDS_LABEL": "Chercher parmi les films ou les séries",
             "GROUP_CATALOG": "Direct, Films et Séries",
+            "GROUP_PEOPLE": "Acteurs et réalisateurs",
+            "NEAR_TITLES": "Rien d’exact, peut-être :",
+            "NEAR_TITLES_TOO": "Titres proches :",
             "GROUP_DOWNLOADS": "Téléchargements",
             "GROUP_FAVORITES": "Favoris",
             "GROUP_RECENT": "Historique",
             "GROUP_SOURCES": "Comptes",
+            "GROUP_TV": "À la télé",
+            "TV_NOW": "{{channel}} · en ce moment, jusqu’à {{time}}",
+            "TV_TODAY": "{{channel}} · aujourd’hui à {{time}}",
+            "TV_TOMORROW": "{{channel}} · demain à {{time}}",
+            "TV_DAY": "{{channel}} · {{day}} à {{time}}",
             "WAIT": {
                 "ASK": "Me prévenir quand il arrive",
                 "HINT": "Aurora refait cette recherche à chaque mise à jour du catalogue.",
@@ -1697,7 +1708,8 @@
         },
         "MINI_FLOAT": {
             "ALWAYS_ON_TOP": "Toujours au-dessus",
-            "OPEN_APP": "Ouvrir Aurora"
+            "OPEN_APP": "Ouvrir Aurora",
+            "NEXT_CHANNEL": "Chaîne suivante"
         },
         "REQUEST_ERRORS": {
             "XTREAM": "Échec de la requête Xtream : {{message}}",
@@ -1727,11 +1739,11 @@
         "DOWNLOAD_ABOUT": "Télécharger · environ {{size}}",
         "WHOLE_SERIES": "Toute la série ({{count}})",
         "SERIES_ASK": {
-            "TITLE": "Télécharger toute la série ?",
+            "TITLE": "Télécharger toute la série ?",
             "COUNT": "{{count}} épisodes partiront l’un après l’autre.",
             "SIZE": "{{count}} épisodes partiront l’un après l’autre, environ {{size}} en tout.",
             "ROOM": "Il reste {{free}} sur ton disque.",
-            "NO_ROOM": "Il ne reste que {{free}} sur ton disque : tout ne tiendra pas. Les derniers attendront que tu fasses de la place."
+            "NO_ROOM": "Il ne reste que {{free}} sur ton disque : tout ne tiendra pas. Les derniers attendront que tu fasses de la place."
         },
         "ADDING_TO_QUEUE": "Ajout à la file d’attente…",
         "EPISODE_DOWNLOAD_ARIA": "Télécharger {{title}}",
@@ -1991,8 +2003,8 @@
         "DOWNLOAD_AGAIN": "Retélécharger",
         "SPACE": {
             "FREE": "{{size}} de libre",
-            "WAITS": "Pas assez de place : il faut {{size}} de libre sur ce disque. Il repartira tout seul.",
-            "NOTICE": "Pas assez de place pour « {{title}} » : il faut {{size}} de libre. Il repartira tout seul."
+            "WAITS": "Pas assez de place : il faut {{size}} de libre sur ce disque. Il repartira tout seul.",
+            "NOTICE": "Pas assez de place pour « {{title}} » : il faut {{size}} de libre. Il repartira tout seul."
         },
         "AUTO_RETRY": {
             "AT": "{{reason}} Nouvel essai à {{time}}.",
@@ -2015,18 +2027,6 @@
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
             "ACCOUNT_IN_USE": "Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.",
             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
-        },
-        "NOTICE": {
-            "FILM": "Ton film est téléchargé",
-            "EPISODE": "Ton épisode est téléchargé",
-            "REPLAY": "Ton émission est téléchargée",
-            "MANY": "{{count}} téléchargements sont finis",
-            "FAILED_ONE": "Le téléchargement a échoué",
-            "FAILED_MANY": "{{count}} téléchargements ont échoué",
-            "BOTH": "Tes téléchargements sont finis",
-            "BOTH_BODY": "Réussis : {{done}} · Ratés : {{failed}}",
-            "WATCH": "Regarder",
-            "SEE": "Voir"
         },
         "ARCHIVE_RESTART_NOTE": "Après une interruption, le téléchargement de l’archive reprend depuis le début.",
         "ORDER": {
@@ -2184,11 +2184,11 @@
         "SORT_SERVER": "Ordre du serveur",
         "CATEGORY_SORT_ARIA": "Trier les catégories",
         "NEW_EPISODES": {
-            "ONE": "Nouvel épisode : {{title}}, saison {{season}}, épisode {{number}}",
-            "MANY": "{{count}} nouveaux épisodes : {{title}}, à partir de la saison {{season}}, épisode {{number}}",
-            "SERIES": "De nouveaux épisodes dans {{count}} de tes séries : {{names}}",
-            "NOTICE_ONE_TITLE": "Nouvel épisode : {{title}}",
-            "NOTICE_MANY_TITLE": "{{count}} nouveaux épisodes : {{title}}",
+            "ONE": "Nouvel épisode : {{title}}, saison {{season}}, épisode {{number}}",
+            "MANY": "{{count}} nouveaux épisodes : {{title}}, à partir de la saison {{season}}, épisode {{number}}",
+            "SERIES": "De nouveaux épisodes dans {{count}} de tes séries : {{names}}",
+            "NOTICE_ONE_TITLE": "Nouvel épisode : {{title}}",
+            "NOTICE_MANY_TITLE": "{{count}} nouveaux épisodes : {{title}}",
             "NOTICE_BODY": "Saison {{season}}, épisode {{number}}. Clique pour ouvrir la fiche.",
             "NOTICE_SERIES_TITLE": "De nouveaux épisodes dans {{count}} de tes séries",
             "NOTICE_SERIES_BODY": "{{names}} — clique pour les voir."
@@ -2881,10 +2881,10 @@
         "DATABASE_OWN_DOWNLOADS": "tes téléchargements",
         "DATABASE_OWN_SETTINGS": "tes réglages",
         "WINDOW_UNRESPONSIVE_MESSAGE": "Aurora ne répond plus",
-        "WINDOW_UNRESPONSIVE_DETAIL": "Tu peux attendre qu'elle reprenne, ou la relancer : elle revient à la même page.",
+        "WINDOW_UNRESPONSIVE_DETAIL": "Tu peux attendre qu'elle reprenne, ou la relancer : elle revient à la même page.",
         "WINDOW_WAIT": "Attendre",
         "WINDOW_FALLEN_MESSAGE": "Aurora n'arrive pas à rouvrir sa fenêtre",
-        "WINDOW_FALLEN_DETAIL": "Elle s'est arrêtée plusieurs fois de suite. Relance Aurora : tes données sont gardées.",
+        "WINDOW_FALLEN_DETAIL": "Elle s'est arrêtée plusieurs fois de suite. Relance Aurora : tes données sont gardées.",
         "WINDOW_RESTART": "Relancer",
         "OK": "J'ai compris",
         "QUIT": "Quitter"

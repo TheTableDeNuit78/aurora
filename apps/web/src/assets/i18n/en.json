@@ -807,6 +807,8 @@
             "ASPECT_FILLED": "Filled",
             "ASPECT_ENLARGED": "Enlarged",
             "ASPECT_STRETCHED": "Stretched",
+            "RTX_VIDEO": "Picture improved by your card",
+            "RTX_VIDEO_NOTE": "Your RTX card can make 720p and 1080p films sharper. In the NVIDIA app, open System, then Video, and turn on “Super Resolution”; “Show status indicator on video” shows you when it is at work.",
             "ENTER_PICTURE_IN_PICTURE": "Enter picture-in-picture",
             "EXIT_PICTURE_IN_PICTURE": "Exit picture-in-picture",
             "ENTER_FULLSCREEN": "Enter fullscreen",
@@ -1022,6 +1024,7 @@
         "NO_GROUPS_FOUND": "No groups found",
         "CATCHUP_AVAILABLE": "Catchup available",
         "CATCHUP_AVAILABLE_DAYS": "Catchup available — {{days}} days",
+        "SEEN_QUALITY": "What this channel really sends, seen when you watched it",
         "TRY_DIFFERENT_SEARCH": "Try a different search term",
         "DETAILS_DIALOG": {
             "GROUP": "Group",
@@ -1447,7 +1450,7 @@
             "ERROR_TITLE": "Search could not be completed",
             "ERROR_DESCRIPTION": "Your query and filters are kept. Try searching again.",
             "INITIAL_TITLE": "Search for content",
-            "INITIAL_DESCRIPTION": "Enter at least 3 characters to search across live TV, movies and series.",
+            "INITIAL_DESCRIPTION": "Enter the name of a channel, a movie or a series.",
             "RESULTS_FOUND": "Found {{count}} results",
             "RESULTS_FOUND_ONE": "Found 1 result",
             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
@@ -1455,10 +1458,18 @@
             "STALKER_INITIAL_DESCRIPTION": "Enter a movie or series title to search this playlist.",
             "KINDS_LABEL": "Search movies or series",
             "GROUP_CATALOG": "Live TV, Movies and Series",
+            "GROUP_PEOPLE": "Actors and directors",
+            "NEAR_TITLES": "Nothing exact, maybe:",
+            "NEAR_TITLES_TOO": "Similar titles:",
             "GROUP_DOWNLOADS": "Downloads",
             "GROUP_FAVORITES": "Favorites",
             "GROUP_RECENT": "Recently viewed",
             "GROUP_SOURCES": "Accounts",
+            "GROUP_TV": "On TV",
+            "TV_NOW": "{{channel}} · on now, until {{time}}",
+            "TV_TODAY": "{{channel}} · today at {{time}}",
+            "TV_TOMORROW": "{{channel}} · tomorrow at {{time}}",
+            "TV_DAY": "{{channel}} · {{day}} at {{time}}",
             "WAIT": {
                 "ASK": "Tell me when it arrives",
                 "HINT": "Aurora runs this search again at each catalog update.",
@@ -1697,7 +1708,8 @@
         },
         "MINI_FLOAT": {
             "ALWAYS_ON_TOP": "Always on top",
-            "OPEN_APP": "Open Aurora"
+            "OPEN_APP": "Open Aurora",
+            "NEXT_CHANNEL": "Next channel"
         },
         "REQUEST_ERRORS": {
             "XTREAM": "Xtream request failed: {{message}}",
@@ -2015,18 +2027,6 @@
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
             "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
-        },
-        "NOTICE": {
-            "FILM": "Your movie is downloaded",
-            "EPISODE": "Your episode is downloaded",
-            "REPLAY": "Your programme is downloaded",
-            "MANY": "{{count}} downloads are done",
-            "FAILED_ONE": "The download failed",
-            "FAILED_MANY": "{{count}} downloads failed",
-            "BOTH": "Your downloads are over",
-            "BOTH_BODY": "Done: {{done}} · Failed: {{failed}}",
-            "WATCH": "Watch",
-            "SEE": "View"
         },
         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
         "ORDER": {

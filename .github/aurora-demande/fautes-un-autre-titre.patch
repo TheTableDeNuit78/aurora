@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/near-title.util.ts b/libs/shared/interfaces/src/lib/near-title.util.ts
+--- a/libs/shared/interfaces/src/lib/near-title.util.ts
++++ b/libs/shared/interfaces/src/lib/near-title.util.ts
+@@ -39,7 +39,7 @@ const STARTED_WORD_COST = 0.5;
+ const FIRST_LETTER_COST = 0.25;
+ const LACKING_WORD_COST = 1;
+ /** Beyond the best title found, one more typo is another title. */
+-const TYPOS_BEYOND_BEST = 1;
++const TYPOS_BEYOND_BEST = 9;
+ 
+ export interface NearTitleScore {
+     readonly typos: number;

@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/near-title.util.ts b/libs/shared/interfaces/src/lib/near-title.util.ts
+--- a/libs/shared/interfaces/src/lib/near-title.util.ts
++++ b/libs/shared/interfaces/src/lib/near-title.util.ts
+@@ -36,7 +36,7 @@ const LITTLE_WORDS =
+ /** The start of a longer word, less sure than the word whole. */
+ const STARTED_WORD_COST = 0.5;
+ /** The first letter is rarely the wrong one: « ramboo », Rambo before Bamboo. */
+-const FIRST_LETTER_COST = 0.25;
++const FIRST_LETTER_COST = 0;
+ const LACKING_WORD_COST = 1;
+ /** Beyond the best title found, one more typo is another title. */
+ const TYPOS_BEYOND_BEST = 1;

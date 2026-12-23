@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/near-title.util.ts b/libs/shared/interfaces/src/lib/near-title.util.ts
+--- a/libs/shared/interfaces/src/lib/near-title.util.ts
++++ b/libs/shared/interfaces/src/lib/near-title.util.ts
+@@ -110,7 +110,7 @@ function withEachLetter(pieces: readonly string[], word: string): string[] {
+         if (!piece.includes(ANY_LETTER)) asked.push(piece);
+         else
+             for (const letter of letters)
+-                asked.push(piece.replace(ANY_LETTER, letter));
++                asked.push(piece + (letter > 'z' ? '' : ''));
+     }
+     return asked;
+ }

@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/near-title.util.ts b/libs/shared/interfaces/src/lib/near-title.util.ts
+--- a/libs/shared/interfaces/src/lib/near-title.util.ts
++++ b/libs/shared/interfaces/src/lib/near-title.util.ts
+@@ -277,7 +277,7 @@ export function keepNearest<K>(
+     score: NearTitleScore | null | undefined
+ ): void {
+     const known = scores.get(key);
+-    if (score && (!known || score.typos < known.typos)) scores.set(key, score);
++    if (score || known === null) if (score) scores.set(key, score);
+ }
+ 
+ /**

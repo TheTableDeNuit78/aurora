@@ -99,8 +99,14 @@ export const MINI_FLOAT_FRAME_NAME = 'aurora-mini-float';
 // border: the window the main process makes, the page the renderer draws.
 export const MINI_FLOAT_WIDTH = 400;
 export const MINI_FLOAT_HEIGHT = 316;
+// Idea 2 — its top (38), its row (56) and its border (2) keep their height when
+// it is pulled bigger: the picture alone grows.
+export const MINI_FLOAT_CHROME = 96;
 export const WINDOW_FOCUS_APP = 'WINDOW:FOCUS_APP';
 export const WINDOW_MINI_FLOAT_ON_TOP = 'WINDOW:MINI_FLOAT_ON_TOP';
+// To Aurora's page: whether the mouse is over the little window, whose own page
+// never sees it where the window is dragged by (idea 2).
+export const WINDOW_MINI_FLOAT_POINTER = 'WINDOW:MINI_FLOAT_POINTER';
 
 // Close guard: while active, closing/quitting the app is intercepted in the
 // main process and handed to the renderer for a save/discard/stay decision
@@ -119,10 +125,6 @@ export const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
 export const WAITED_ARRIVAL_NOTICE_SHOW = 'WAITED_ARRIVAL:NOTICE_SHOW';
 export const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
 export const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
-// Idea 150: the same for the end of the downloads, with buttons; the click
-// says which one.
-export const DOWNLOAD_NOTICE_SHOW = 'DOWNLOADS:NOTICE_SHOW';
-export const DOWNLOAD_NOTICE_CLICKED = 'DOWNLOADS:NOTICE_CLICKED';
 
 // Hugo's Firebase backup (3R-FIREBASE), Settings → Backup: its state, sign
 // in (or make the account), sign out, send now; and each change of its

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -910,7 +910,7 @@ const electronApi: ElectronBridgeApi = {
+             searchTerm,
+             types,
+             excludeHidden,
+-            nearly
++            nearly && undefined
+         ),
+     dbGetGlobalRecentlyAdded: (
+         kind: 'all' | 'vod' | 'series',

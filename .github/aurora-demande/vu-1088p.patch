@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.ts
+@@ -23,7 +23,6 @@ import { observeSeenPicture } from '@iptvnator/ui/playback';
+ export function seenQualityName(width: number, height: number): string {
+     const quality =
+         qualityFromDimensions(width, height) ??
+-        qualityFromDimensions(null, height) ??
+         `${height}p`;
+     return quality === '2160p' ? '4K' : quality;
+ }

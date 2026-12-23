@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/near-title.util.ts b/libs/shared/interfaces/src/lib/near-title.util.ts
+--- a/libs/shared/interfaces/src/lib/near-title.util.ts
++++ b/libs/shared/interfaces/src/lib/near-title.util.ts
+@@ -197,7 +197,7 @@ function costOf(
+         )
+             compare(other, mayBeStarted);
+         const next = own[at + 1];
+-        if (next && isNear(other.length + next.length))
++        if (next && at < 0)
+             compare(other + next, false);
+     });
+     return cost;

@@ -1,0 +1,36 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -792,7 +792,7 @@ export class SearchResultsComponent implements AfterViewInit {
+             types,
+             excludeHidden,
+             // The very title may still be on its way with the catalog.
+-            nearly: this.isCatalogReady(),
++            nearly: false,
+         });
+     }
+ 
+diff --git a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
+--- a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
+@@ -237,6 +237,20 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
+                         .info()
+                         .outputPath(`recherche-faute-${ecran}.png`),
+                 });
++            await expect(
++                page.locator('.results-container app-empty-state')
++            ).toBeVisible({ timeout: 30_000 });
++            await page.screenshot({
++                path: test.info().outputPath('recherche-avant-telephone.png'),
++            });
++            await page.setViewportSize({ width: 1280, height: 900 });
++            await expect(page.getByTestId('search-phone-filters')).toHaveCount(
++                0
++            );
++            await page.screenshot({
++                path: test.info().outputPath('recherche-avant-pc.png'),
++            });
++            await page.setViewportSize(TELEPHONE);
+             await expect(phrase).toHaveText('Rien d’exact, peut-être :', {
+                 timeout: 30_000,
+             });

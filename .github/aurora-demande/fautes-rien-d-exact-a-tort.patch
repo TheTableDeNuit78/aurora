@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -134,7 +134,7 @@
+                 extraResultsCount() +
+                     people.shown().length +
+                     (onTv()?.rows.length ?? 0) >
+-                0;
++                99;
+             <p class="search-near" data-test-id="search-near" role="status">
+                 {{
+                     (answered

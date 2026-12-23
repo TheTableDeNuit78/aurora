@@ -1,16 +1,14 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
-    foldSearchIndexLetters,
     normalizeTitleKeys,
+    titleIndexWords,
     titleYearsCompatible,
     type VodSourceCandidateRow,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { hiddenCopiesBeside } from './title-sources-hidden-copies';
-import {
-    caseInsensitiveGlobBody,
-    caseInsensitiveGlobPattern,
-} from './title-token-glob';
+import { ownCopiesBeside } from './title-sources-own-copies';
+import { buildFtsMatchQuery, titleWordsCondition } from './title-sources-words';
 
 /**
  * VOD multi-source discovery: find the SAME movie in the user's other
@@ -90,8 +88,9 @@ export interface FindTitleSourcesRequest {
      */
     keepContentId?: number | null;
     /**
-     * The film open in that playlist: the copies « N'afficher que le
-     * français » hides beside it there come back as its sources (C614 A,
+     * The film open in that playlist: its other copies there are its sources
+     * too (idea 118, `title-sources-own-copies.ts`), and so are those
+     * « N'afficher que le français » hides beside it (C614 A,
      * `title-sources-hidden-copies.ts`).
      */
     currentContentId?: number | null;
@@ -109,17 +108,6 @@ export interface FindTitleSourcesRequest {
 function bracketedYear(title: string): number | null {
     const match = title.match(/[([{]\s*(19\d{2}|20\d{2})\s*[)\]}]/);
     return match ? Number(match[1]) : null;
-}
-
-function buildFtsMatchQuery(normalizedTitle: string): string {
-    const tokens = normalizedTitle
-        .split(' ')
-        // The trigram tokenizer cannot match tokens shorter than 3 chars
-        .filter((token) => token.length >= 3)
-        // As the index holds it: « cœur » → « coeur » (content-title-fold).
-        .map(foldSearchIndexLetters)
-        .map((token) => `"${token.replace(/"/g, '""')}"`);
-    return tokens.join(' AND ');
 }
 
 /**
@@ -168,81 +156,11 @@ function excludePlaylistClause(
  * Still a necessary-not-sufficient filter — `normalizeTitleKeys` below is what
  * confirms a match.
  */
-/**
- * One token's presence test.
- *
- * SQLite's `LOWER()` is ASCII-only — `LOWER('Он')` is `'Он'` — so a Cyrillic or
- * Greek token cannot be folded by SQL, and matching "он" against a stored "Он"
- * simply failed: the film stayed invisible in the Sources chip.
- *
- * GLOB character classes are NOT ASCII-only, though; they compare UTF-8 code
- * points. So the non-ASCII branch folds the case in JavaScript, where Unicode
- * case mapping is real, and hands SQLite one `[lowerUpper]` class per
- * character. The two substring tests stay alongside it, because the class is
- * built from the RAW token and cannot match a title whose diacritics differ
- * ("Ça" vs a stored "Ca"), which the folded-token test does cover.
- *
- * ASCII tokens keep the word-boundary GLOB, which is what stops "it" matching
- * "Titanic". The non-ASCII branch has no word boundary — `[^a-z0-9]` would
- * treat any Cyrillic letter as a separator — so it is looser, and the
- * normalized confirmation afterwards is what makes that safe: a looser filter
- * here costs transfer, never a wrong match.
- */
-function tokenPredicate(token: string, rawToken: string): SQL {
-    // Decided from the RAW token, not the normalized one. Normalization folds
-    // diacritics, so "Ça" arrives here as "ca" — which looks like plain ASCII
-    // while the stored title still reads "Ça", and SQLite folds neither the
-    // cedilla nor the case. Branching on the folded form sent that title down
-    // the GLOB path and filtered it out before the confirmation ever ran.
-    //
-    // Normalized ASCII tokens hold letters and digits only, so nothing here
-    // is a GLOB metacharacter.
-    if (/^[\x20-\x7e]*$/.test(rawToken) && /^[a-z0-9]+$/.test(token)) {
-        // Each letter also carries its accented forms. The token has already
-        // had its own diacritics folded, so without this an ASCII "ca" cannot
-        // find a stored "Ça" while "Ça" finds "Ca" through the branch below —
-        // making discovery depend on which playlist the user happens to have
-        // open. The word boundary is kept: it is what stops "it" matching
-        // "Titanic".
-        const anyForm =
-            caseInsensitiveGlobBody(token, { foldDiacritics: true }) ?? token;
-        return sql`' ' || LOWER(c.title) || ' ' GLOB ${`*[^a-z0-9]${anyForm}[^a-z0-9]*`}`;
-    }
-
-    const substring = sql`(instr(LOWER(c.title), ${token}) > 0 OR instr(c.title, ${rawToken}) > 0)`;
-    const anyCase = caseInsensitiveGlobPattern(rawToken);
-    // `null` means the token holds a GLOB metacharacter or a case mapping that
-    // changes length, and the substring tests alone are the honest answer.
-    return anyCase ? sql`(c.title GLOB ${anyCase} OR ${substring})` : substring;
-}
-
 function scanCandidateQuery(
     base: string,
     rawTitle: string,
     excludePlaylist: SQL
 ) {
-    // EVERY token has to appear, not just the first. This path is reached
-    // whenever no token survives FTS's minimum length, which includes
-    // multiword titles like "I Am" — matching on "i" alone would return most
-    // of the catalog and hand it all to the TypeScript pass to throw away.
-    const tokens = base.split(' ').filter(Boolean);
-    // Paired by NORMALIZED form, not by position: normalization drops whole
-    // words ("FR: Ça" -> "ca"), so a positional pairing hands "ca" the raw
-    // token "FR:" and picks the wrong branch for it.
-    const rawByBase = new Map<string, string>();
-    for (const raw of rawTitle.split(/\s+/).filter(Boolean)) {
-        const normalized = normalizeTitleKeys(raw).base;
-        if (normalized && !rawByBase.has(normalized)) {
-            rawByBase.set(normalized, raw);
-        }
-    }
-
-    const wordMatches = sql.join(
-        tokens.map((token) =>
-            tokenPredicate(token, rawByBase.get(token) ?? token)
-        ),
-        sql` AND `
-    );
     // Deliberately NOT grouped, unlike the FTS tier. `content` is unique per
     // (category, type, stream), so one stream sitting in several categories
     // is several rows and nothing forces their titles to agree. Grouping
@@ -268,7 +186,7 @@ function scanCandidateQuery(
         WHERE c.type = 'movie'
         AND cat.hidden = 0
         AND p.type = 'xtream'
-        AND ${wordMatches}
+        AND ${titleWordsCondition(base, rawTitle)}
         ${excludePlaylist}
         ORDER BY LENGTH(c.title), c.title
     `;
@@ -330,7 +248,9 @@ export async function findTitleSources(
 
     // Search on the year-stripped form so a portal that tags the year and one
     // that does not still find each other; the year gate below re-tightens it.
-    const matchQuery = buildFtsMatchQuery(wanted.base);
+    // By the words the index holds whole: a piece of one finds nothing.
+    const words = titleIndexWords(wanted.base, rawTitle) || wanted.base;
+    const matchQuery = buildFtsMatchQuery(words);
 
     const excludePlaylist = excludePlaylistClause(
         request.excludePlaylistId,
@@ -344,7 +264,7 @@ export async function findTitleSources(
                   ftsCandidateQuery(matchQuery, excludePlaylist)
               )) as TitleSourceRow[])
             : ((await db.all(
-                  scanCandidateQuery(wanted.base, rawTitle, excludePlaylist)
+                  scanCandidateQuery(words, rawTitle, excludePlaylist)
               )) as TitleSourceRow[]);
     } catch {
         // Malformed FTS query for exotic titles — no sources, not a crash
@@ -447,11 +367,14 @@ export async function findTitleSources(
         });
     }
 
-    for (const { row, categoryNames: names } of await hiddenCopiesBeside(
-        db,
+    const openFilm = [
         request.excludePlaylistId,
-        request.currentContentId
-    )) {
+        request.currentContentId,
+    ] as const;
+    for (const { row, categoryNames: names } of [
+        ...(await hiddenCopiesBeside(db, ...openFilm)),
+        ...(await ownCopiesBeside(db, ...openFilm)),
+    ]) {
         const dedupeKey = `${row.playlist_id}:${row.xtream_id}`;
         if (seen.has(dedupeKey)) {
             continue;
@@ -464,9 +387,9 @@ export async function findTitleSources(
             xtreamId: row.xtream_id,
             title: row.title,
             posterUrl: row.poster_url,
-            // The listening proved it the same film — by its name in the same
-            // year, or by TMDB's number —, so not the title guess « fuzzy »
-            // flags with « ~ ».
+            // The same film, not the title guess « fuzzy » flags with « ~ »:
+            // the listening proved it — by its name in the same year, or by
+            // TMDB's number —, or only the picture's quality tells them apart.
             matchConfidence: 'exact',
             year:
                 normalizeTitleKeys(row.title).trailingYear ??

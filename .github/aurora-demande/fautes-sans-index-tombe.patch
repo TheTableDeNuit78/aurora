@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-near.ts b/apps/electron-backend/src/app/database/operations/content-search-near.ts
+--- a/apps/electron-backend/src/app/database/operations/content-search-near.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-near.ts
+@@ -70,7 +70,8 @@ export async function readNearTitles<TRow extends TitledRow>(
+                 }));
+             }
+         }
+-    } catch {
++    } catch (error) {
++        throw error;
+         // An index it cannot read: nothing is near.
+     }
+     return [];

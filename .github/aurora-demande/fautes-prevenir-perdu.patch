@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -270,7 +270,7 @@
+         [filters]="filters()"
+         [excludeHidden]="excludeHidden()"
+         [results]="
+-            exactResults().length + extraResultsCount() + people.shown().length
++            shownSearchResults().length + extraResultsCount() + people.shown().length
+         "
+         [busy]="isWaitShown() || xtreamStore.searchError()"
+         [minLength]="minNotFoundLength"

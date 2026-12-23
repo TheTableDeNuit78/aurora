@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -792,7 +792,7 @@ export class SearchResultsComponent implements AfterViewInit {
+             types,
+             excludeHidden,
+             // The very title may still be on its way with the catalog.
+-            nearly: this.isCatalogReady(),
++            nearly: false,
+         });
+     }
+ 

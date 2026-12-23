@@ -1,0 +1,10 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -929,5 +929,5 @@ export async function searchContent(
+         selectCandidates([condition], limit)
+     );
+     const oneNearPerFilm = await readOnePerFilm(db, playlistId, near);
+-    return [...oneNearPerFilm(near, SEARCH_RESULT_LIMIT, [])];
++    return [...near, ...oneNearPerFilm([], SEARCH_RESULT_LIMIT, [])];
+ }

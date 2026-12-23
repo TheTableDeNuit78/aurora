@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/near-title.util.ts b/libs/shared/interfaces/src/lib/near-title.util.ts
+--- a/libs/shared/interfaces/src/lib/near-title.util.ts
++++ b/libs/shared/interfaces/src/lib/near-title.util.ts
+@@ -146,7 +146,7 @@ function typosBetween(
+                 typed[i - 1] === word[j - 2] &&
+                 typed[i - 2] === word[j - 1]
+             )
+-                typos = Math.min(typos, beforeLast[j - 2] + 1);
++                typos = Math.min(typos, beforeLast[j - 2] + 2);
+             row[j] = typos;
+             if (typos < best) best = typos;
+         }

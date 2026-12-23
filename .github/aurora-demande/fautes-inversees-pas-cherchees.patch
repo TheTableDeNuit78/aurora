@@ -1,0 +1,11 @@
+diff --git a/libs/shared/interfaces/src/lib/near-title.util.ts b/libs/shared/interfaces/src/lib/near-title.util.ts
+--- a/libs/shared/interfaces/src/lib/near-title.util.ts
++++ b/libs/shared/interfaces/src/lib/near-title.util.ts
+@@ -81,7 +81,6 @@ function piecesOfShortWord(word: string): string[] {
+         const head = word.slice(0, at);
+         const tail = word.slice(at + 1);
+         add(head + tail);
+-        add(word.slice(0, at - 1) + word[at] + word[at - 1] + tail);
+         add(head + ANY_LETTER + tail);
+         add(head + ANY_LETTER + word.slice(at));
+     }

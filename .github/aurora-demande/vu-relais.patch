@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts b/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
+--- a/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
++++ b/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
+@@ -111,7 +111,6 @@ export function observeSeenPicture(
+     const onEvent = ({ type, target }: Event) => {
+         if (!(target instanceof HTMLVideoElement)) return;
+         // Another element took over before the first one's reading ended.
+-        if (type === 'playing' && current && target !== current) largest = 0;
+         read(target);
+     };
+     element.addEventListener('playing', onEvent, true);

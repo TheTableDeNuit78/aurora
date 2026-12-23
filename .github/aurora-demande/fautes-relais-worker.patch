@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -825,8 +825,7 @@ async function executeRequest(
+                 payload.searchTerm,
+                 payload.types,
+                 payload.excludeHidden,
+-                capturePhase,
+-                payload.nearly
++                capturePhase
+             );
+         }
+ 

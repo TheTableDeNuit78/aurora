@@ -4,8 +4,8 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 export const RECENT_SEARCHES_STORAGE_KEY = 'aurora-recent-searches';
 /** « Tes dernières recherches » shows eight pills at most. */
 export const RECENT_SEARCHES_LIMIT = 8;
-/** Shorter terms are typing on its way, not a search. */
-export const RECENT_SEARCH_MIN_LENGTH = 3;
+/** One letter is typing on its way, not a search; « M6 » is one (idea 117). */
+export const RECENT_SEARCH_MIN_LENGTH = 2;
 /** A term is kept once it has stayed on screen this long without changing. */
 export const RECENT_SEARCH_SETTLE_MS = 2000;
 
@@ -17,10 +17,10 @@ export const RECENT_SEARCH_SETTLE_MS = 2000;
  * and it lives in a portal library.
  *
  * The old app kept a term of three letters or more that stayed two seconds
- * (`SearchPage.tsx`); here the page reports the applied query (`?q=`, after
- * the shell's 300 ms debounce) through `settle`, and `flush` keeps the
- * waiting term at once when the page closes — opening a result before the
- * two seconds is still a search that found something.
+ * (`SearchPage.tsx`); here two letters are enough, the page reports the
+ * applied query (`?q=`, after the shell's 300 ms debounce) through `settle`,
+ * and `flush` keeps the waiting term at once when the page closes — opening a
+ * result before the two seconds is still a search that found something.
  */
 @Injectable({ providedIn: 'root' })
 export class RecentSearchesService {

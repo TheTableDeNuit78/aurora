@@ -14,24 +14,11 @@
             "ecran": "fiche",
             "tour": 1,
             "mesure": "complet",
-            "fiche": "tete",
             "coutMax": 25,
             "reduitMax": 60,
             "commit": "H26-4-11",
             "mesure_du": "27 nov. 2026, 06:00-06:12 : avant 4-11, normal 223 (216–437), sans animations 36 (34–36), coût 187 ; après, 39 (37–41) et 37 (35–37), coût 2",
             "raison": "Le vol de 380 ms cachait l'affiche de la fiche jusqu'à l'atterrissage : un vol revenu refait monter le coût au-dessus de 25 (187 avant)."
-        },
-        {
-            "nom": "H26 4-11 : la fiche d'un film ouverte depuis sa carte, son affiche à sa place dès la 1re image (plus de vol, C150 c) — la fiche gardée, dessinée entière",
-            "ecran": "fiche",
-            "tour": 1,
-            "mesure": "complet",
-            "fiche": "entiere",
-            "coutMax": 25,
-            "reduitMax": 96,
-            "commit": "ccc617a88b",
-            "mesure_du": "exe 8f19aeffb, 23 déc. 2026, 05:56 au calme (20261223-0556-rejeu-8f19aeffb) : normal 64 (56–68), sans animations 83 (77–92), témoin 31 ; plafond gardé à 96, celui de 20261223-0106-rejeu-587633726 (normal 80 (79–85), sans animations 74 (69–85), témoin 43)",
-            "raison": "Depuis le 28 nov. 2026 à 19:48, la copie du profil garde la fiche du film mesuré : elle se dessine entière dès sa 1re image (ccc617a88b, voulu), plus de travail que la tête seule du verrou du dessus. Un plafond par fiche, sinon l'une juge l'autre. La valeur mesurée plus l'écart de la série (≈ 22 ms) ; sa cause (le catalogue relu en entier à l'ouverture) est tenue par tmdb-similar.util.spec.ts. Ce qui reste au 1er clic de la séance : environ 800 fonctions préparées une par une, 27 à 31 ms (5-LANCEMENT-CODE-GARDE-F4)."
         },
         {
             "nom": "H26 4-2 : un film survolé 1 s puis ouvert depuis l'Accueil, la fiche entière d'un coup, sans tête grise",
@@ -60,24 +47,11 @@
             "ecran": "fiche",
             "tour": 1,
             "mesure": "contenu",
-            "fiche": "tete",
             "coutMax": 25,
             "reduitMax": 52,
             "commit": "H26-4-6",
             "mesure_du": "27 nov. 2026, 08:12-08:24 (créneau 4f, exe de 08:12 contre celui de 06:55, h26/creneau-4f/ab.txt) : avant 4-6, normal 37 (35–41), sans animations 34 (34–38) ; après, 33 (30–34) et 30 (30–31), coût 3. Trace de la 1re image : FontDataService 3 → 0, Layout 6,8 → 3,2 ms (Films), 7,4 → 3,5 (Séries)",
             "raison": "Le ★ (12 px, graisse 400, content-hero.component.scss:499) n'est pas dans Familjen Grotesk : sa police du système était cherchée pendant la 1re mise en page de la fiche, 3 fois. Elle est préparée au repos après la 1re page, dans la graisse du dessin (warm-symbol-font.ts) ; un ★ revenu sans elle est sous le bruit en ms (≈ 4) : son verrou de cause le prend (warm-symbol-font.spec.ts : sans la graisse 400, 2 essais tombent). Ce plafond, la valeur d'après plus l'écart de la série (≈ 22 ms), prend tout ce qui reviendrait d'autre sur la 1re image."
-        },
-        {
-            "nom": "H26 4-6 : la 1re image d'une fiche ouverte depuis sa carte, sans chercher une police du système pour le ★ de sa note — la fiche gardée, dessinée entière",
-            "ecran": "fiche",
-            "tour": 1,
-            "mesure": "contenu",
-            "fiche": "entiere",
-            "coutMax": 25,
-            "reduitMax": 96,
-            "commit": "ccc617a88b",
-            "mesure_du": "exe 8f19aeffb, 23 déc. 2026, 05:56 au calme (20261223-0556-rejeu-8f19aeffb) : normal 64 (56–68), sans animations 83 (77–92), témoin 31 ; plafond gardé à 96, celui de 20261223-0106-rejeu-587633726 (normal 80 (79–85), sans animations 74 (69–85), témoin 43)",
-            "raison": "Depuis le 28 nov. 2026 à 19:48, la copie du profil garde la fiche du film mesuré : elle se dessine entière dès sa 1re image (ccc617a88b, voulu), plus de travail que la tête seule du verrou du dessus. Un plafond par fiche, sinon l'une juge l'autre. La valeur mesurée plus l'écart de la série (≈ 22 ms) ; sa cause (le catalogue relu en entier à l'ouverture) est tenue par tmdb-similar.util.spec.ts. Ce qui reste au 1er clic de la séance : environ 800 fonctions préparées une par une, 27 à 31 ms (5-LANCEMENT-CODE-GARDE-F4)."
         },
         {
             "nom": "H26 4-9, C156 b : une série survolée 1 s puis ouverte depuis Séries, la grille gardée au plus 0,15 s avant la 1re image de la fiche",

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -127,7 +127,7 @@
+                 {{ 'PORTALS.SEARCH_VIEW.GROUP_CATALOG' | translate }}
+             </h2>
+         }
+-        @if (nearOnly() && shownSearchResults().length > 0) {
++        @if (nearOnly() && shownSearchResults().length > 99) {
+             <!-- Idea 115: under it, the titles nearest to a mistyped one. A
+                  person, a setting, a programme may answer the term itself. -->
+             @let answered =

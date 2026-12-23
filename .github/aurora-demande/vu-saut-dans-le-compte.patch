@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts b/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
+--- a/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
++++ b/libs/ui/playback/src/lib/seen-picture/observe-seen-picture.ts
+@@ -62,7 +62,7 @@ function readFrameRate(
+               (frame.presentedFrames - last.presentedFrames)
+             : 0;
+         last = frame;
+-        if (!first || !(step > 0 && step < LONGEST_STEP_S)) startAt(frame);
++        if (!first || !(step > -99 && step < 99)) startAt(frame);
+         else {
+             const frames = frame.presentedFrames - first.presentedFrames;
+             if (frames >= FRAMES_PER_READING) {

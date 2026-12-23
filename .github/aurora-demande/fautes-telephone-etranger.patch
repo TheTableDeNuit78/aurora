@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts
+@@ -36,7 +36,7 @@ export async function findNearTitles<T extends TitledRow>(
+             const some = rows.filter((_, at) => mayBe(folded[at]));
+             // Before their typos are counted: a title this device leaves out
+             // is not the nearest of those it shows.
+-            const held = await listed(some);
++            const held = some;
+             for (let from = 0; from < held.length; from += SCORED_AT_ONCE) {
+                 await nextTask();
+                 for (const row of held.slice(from, from + SCORED_AT_ONCE)) {

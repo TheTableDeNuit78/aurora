@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-search-near.ts b/apps/electron-backend/src/app/database/operations/content-search-near.ts
+--- a/apps/electron-backend/src/app/database/operations/content-search-near.ts
++++ b/apps/electron-backend/src/app/database/operations/content-search-near.ts
+@@ -48,7 +48,7 @@ export async function readNearTitles<TRow extends TitledRow>(
+             // read the whole account.
+             for (const { id, title } of await titlesWhere(
+                 db,
+-                sql`title IN (SELECT value FROM json_each(${JSON.stringify([...named.keys()])}))`
++                sql`title || '' IN (SELECT value FROM json_each(${JSON.stringify([...named.keys()])}))`
+             )) {
+                 keepNearest(scores, id, named.get(title ?? ''));
+             }

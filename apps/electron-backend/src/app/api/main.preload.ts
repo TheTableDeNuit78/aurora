@@ -8,6 +8,7 @@ import {
     HOSTED_SERVER_TMDB_KEY,
     type HostedMirrorIncoming,
     type HostedMirrorWatchedChanged,
+    type ProgrammeSearchRequest,
 } from '@iptvnator/shared/interfaces';
 import { createAppMenuListener } from './app-menu-listener';
 import { firebaseBackupPasswordPorts } from './firebase-backup-password.preload';
@@ -36,6 +37,7 @@ import {
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
+    WINDOW_MINI_FLOAT_POINTER,
     WINDOW_SET_NATIVE_THEME,
     FIREBASE_BACKUP_CONNECT,
     FIREBASE_BACKUP_DISCONNECT,
@@ -96,7 +98,6 @@ import type {
     CastPlaybackStatus,
     CastStartPayload,
     VodSourcePin,
-    DownloadNotice,
     WaitedArrivalNotice,
     XtreamCatalogUpdateRequest,
     XtreamCategory,
@@ -124,8 +125,6 @@ const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
 const WAITED_ARRIVAL_NOTICE_SHOW = 'WAITED_ARRIVAL:NOTICE_SHOW';
 const WAITED_ARRIVAL_NOTICE_CLOSE = 'WAITED_ARRIVAL:NOTICE_CLOSE';
 const WAITED_ARRIVAL_NOTICE_CLICKED = 'WAITED_ARRIVAL:NOTICE_CLICKED';
-const DOWNLOAD_NOTICE_SHOW = 'DOWNLOADS:NOTICE_SHOW';
-const DOWNLOAD_NOTICE_CLICKED = 'DOWNLOADS:NOTICE_CLICKED';
 const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
 const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
@@ -504,6 +503,12 @@ const electronApi: ElectronBridgeApi = {
     focusAppWindow: () => ipcRenderer.invoke(WINDOW_FOCUS_APP),
     setMiniFloatOnTop: (onTop: boolean) =>
         ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
+    onMiniFloatPointer: (callback: (over: boolean) => void) => {
+        const handler = (_event: Electron.IpcRendererEvent, over: unknown) =>
+            callback(over === true);
+        ipcRenderer.on(WINDOW_MINI_FLOAT_POINTER, handler);
+        return () => ipcRenderer.off(WINDOW_MINI_FLOAT_POINTER, handler);
+    },
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
     onWindowBackRequested: (
@@ -550,21 +555,6 @@ const electronApi: ElectronBridgeApi = {
         const handler = () => callback();
         ipcRenderer.on(WAITED_ARRIVAL_NOTICE_CLICKED, handler);
         return () => ipcRenderer.off(WAITED_ARRIVAL_NOTICE_CLICKED, handler);
-    },
-    showDownloadNotice: (notice: DownloadNotice) =>
-        ipcRenderer.invoke(DOWNLOAD_NOTICE_SHOW, {
-            title: String(notice?.title ?? ''),
-            body: String(notice?.body ?? ''),
-            actions: (notice?.actions ?? []).map(({ label, front }) => ({
-                label: String(label),
-                front: front === true,
-            })),
-        }),
-    onDownloadNoticeClicked: (callback: (action: number | null) => void) => {
-        const handler = (_event: unknown, action: number | null) =>
-            callback(action);
-        ipcRenderer.on(DOWNLOAD_NOTICE_CLICKED, handler);
-        return () => ipcRenderer.off(DOWNLOAD_NOTICE_CLICKED, handler);
     },
     setPlaybackKeepAwake: (active: boolean) =>
         ipcRenderer.invoke(PLAYBACK_SET_KEEP_AWAKE, active === true),
@@ -876,6 +866,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
+    dbSearchProgrammes: (request: ProgrammeSearchRequest) =>
+        ipcRenderer.invoke('DB_SEARCH_PROGRAMMES', request),
     dbGetContent: (playlistId: string, type: string, form?: 'columns') =>
         ipcRenderer.invoke(
             'DB_GET_CONTENT',
@@ -909,14 +901,16 @@ const electronApi: ElectronBridgeApi = {
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        nearly?: boolean
     ) =>
         ipcRenderer.invoke(
             'DB_SEARCH_CONTENT',
             playlistId,
             searchTerm,
             types,
-            excludeHidden
+            excludeHidden,
+            nearly
         ),
     dbGetGlobalRecentlyAdded: (
         kind: 'all' | 'vod' | 'series',

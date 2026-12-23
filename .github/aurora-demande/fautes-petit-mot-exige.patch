@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/near-title.util.ts b/libs/shared/interfaces/src/lib/near-title.util.ts
+--- a/libs/shared/interfaces/src/lib/near-title.util.ts
++++ b/libs/shared/interfaces/src/lib/near-title.util.ts
+@@ -247,7 +247,7 @@ function createRound(words: readonly string[], most: number): NearTitleRound {
+                         ? 1
+                         : typosOf(word),
+                 mayLack:
+-                    LITTLE_WORDS.includes(` ${word} `) ||
++                    
+                     NUMBER_REGEXP.test(word),
+                 mayBeStarted:
+                     at === words.length - 1 && word.length >= MIN_STARTED_WORD,

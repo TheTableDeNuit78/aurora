@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/database-electron.service.ts b/libs/services/src/lib/database-electron.service.ts
+--- a/libs/services/src/lib/database-electron.service.ts
++++ b/libs/services/src/lib/database-electron.service.ts
+@@ -689,7 +689,7 @@ export class DatabaseService {
+             searchTerm,
+             types,
+             excludeHidden,
+-            nearly
++            nearly && undefined
+         );
+     }
+ 

@@ -1,262 +1,1959 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
-index 67f1d7ca..ca8e4562 100644
---- a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
-@@ -357,7 +357,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
-             const retryAll = page.getByTestId('downloads-retry-all');
-             await expect(retryAll).toHaveText('Tout réessayer');
-             // The button beside the title does not push the list down.
--            await expect.poll(gap).toBeCloseTo(before, 0);
-+            expect(await gap()).toBeCloseTo(before, 0);
-             await page.screenshot({
-                 animations: 'disabled',
-                 path: test.info().outputPath('telechargements-rates.png'),
-diff --git a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
-index 9b78bce5..73a67d9d 100644
---- a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
-@@ -148,11 +148,9 @@ test.describe("Films' showcase download round", () => {
-             const at = () =>
-                 video.evaluate((el: HTMLVideoElement) => el.currentTime);
-             await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(0);
--            await expect
--                .poll(() =>
--                    video.evaluate((el: HTMLVideoElement) => el.currentSrc)
--                )
--                .toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
-+            expect(
-+                await video.evaluate((el: HTMLVideoElement) => el.currentSrc)
-+            ).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
-             // Its index, which ends it, then the rest where it was: never a
-             // second connection, never one of the player's.
-             const asked = [
-@@ -181,9 +179,9 @@ test.describe("Films' showcase download round", () => {
-             await page.screenshot({
-                 path: test.info().outputPath('film-en-cours.png'),
-             });
--            await expect
--                .poll(() => vodDownloads(page))
--                .toEqual([expect.objectContaining({ status: 'downloading' })]);
-+            expect(await vodDownloads(page)).toEqual([
-+                expect.objectContaining({ status: 'downloading' }),
-+            ]);
+diff --git a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
+index 088bc653..259d7d7d 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
+@@ -123,34 +123,12 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
  
-             portal.release();
-             await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(20);
-diff --git a/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts b/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts
-index adc3ed78..e440acb4 100644
---- a/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts
-@@ -178,9 +178,9 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
-         await cards.nth(0).click();
-         await expect(player).toBeVisible();
-         expect(page.url()).toContain('/workspace/downloads/2');
--        await expect
--            .poll(() => playedFiles(app))
--            .toEqual(['/fictional/downloads/city-lights.mp4']);
-+        expect(await playedFiles(app)).toEqual([
-+            '/fictional/downloads/city-lights.mp4',
-+        ]);
-         await page.getByTestId('workspace-header-back').click();
-         await expect(cards).toHaveCount(2);
-         expect(page.url()).toBe(url);
-@@ -188,12 +188,10 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
-         await cards.nth(1).focus();
-         await page.keyboard.press('Enter');
-         await expect(player).toBeVisible();
--        await expect
--            .poll(() => playedFiles(app))
--            .toEqual([
--                '/fictional/downloads/city-lights.mp4',
--                '/fictional/downloads/observatory.mp4',
+             // The mouse's Back button.
+             await playFirstChannel(page);
+-            // Idea 50: what it really sends, read on its picture, whatever
+-            // its name says; the channels never watched say nothing.
+-            const seen = /^\s*90p · 25 fps\s*$/;
+-            await expect(page.getByTestId('channel-seen-quality')).toHaveText(
+-                [seen],
+-                { timeout: 30_000 }
+-            );
+-            await page.screenshot({
+-                path: test.info().outputPath('direct-qualite-vue-liste.png'),
+-            });
+             await pressMouseBack(cdp, await backPoint(page));
+             await expectDirectGrid(page);
+-            await expect(page.getByTestId('channel-tile-seen')).toHaveText([
+-                seen,
 -            ]);
-+        expect(await playedFiles(app)).toEqual([
-+            '/fictional/downloads/city-lights.mp4',
-+            '/fictional/downloads/observatory.mp4',
-+        ]);
-         await page.getByTestId('workspace-header-back').click();
-         await expect(cards).toHaveCount(2);
+             await page.mouse.move(0, 0);
+             await page.screenshot({
+                 path: test.info().outputPath('direct-precedent-grille.png'),
+             });
+-            await page.getByTestId('live-view-list').click();
+-            await expect(page.getByTestId('channel-row-seen')).toHaveText([
+-                seen,
+-            ]);
+-            await page.screenshot({
+-                path: test.info().outputPath('direct-qualite-vue-lignes.png'),
+-            });
+-            await page.getByTestId('live-view-grid').click();
+-            await expect(tiles(page).first()).toBeVisible();
+             await pressMouseBack(cdp, await backPoint(page));
+             await expect(page).toHaveURL(/\/series$/);
  
-diff --git a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
-index 31c0ebf9..feae06b5 100644
---- a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
-@@ -107,10 +107,7 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
-                     .toBe(true);
-                 await setNetwork(page, false);
-                 const cut = await request.post(`${xtreamMockServer}/cut-live`);
--                const { cut: broken, readers } = await cut.json();
--                // One place on the account: two readers would be a defect,
--                // and the message says who they are.
--                expect(broken, JSON.stringify(readers)).toBe(1);
-+                expect(await cut.json()).toEqual({ cut: 1 });
-                 // Since H26-5-1b (ef43e7134, 27 Nov 2026), a channel that has
-                 // played and is cut restarts on its own, up to
-                 // LIVE_MAX_NETWORK_ATTEMPTS tries
-diff --git a/apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts b/apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts
-index 833da4b3..e4fc4e7f 100644
---- a/apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts
-@@ -211,11 +211,9 @@ test.describe('Aurora: the series imported before their list backdrops get them
-                      SELECT (SELECT id FROM categories WHERE type = 'live' LIMIT 1), 900000 + i, 'Logo ' || i, 'live',
-                             CASE WHEN i > 50 THEN '${logos.now}' ELSE '${logos.gone}' END || '/logos/' || i || '.png' FROM n`
-                 );
--                // read once: the picture itself settles it, loaded or failed
-                 expect(await shows(page, `${logos.now}/logos/1.png`)).toBe(
-                     true
-                 );
--                // read once: asked again, the new address could be known by then
-                 expect(await shows(page, `${logos.gone}/logos/1.png`)).toBe(
-                     false
-                 );
-@@ -321,11 +319,9 @@ test.describe('Aurora: the series imported before their list backdrops get them
-             app = await launchElectronApp(dataDir, fillOn);
-             try {
-                 // No search in this launch: what the last one kept.
--                // read once: a retry would let this launch find it by itself
-                 expect(
-                     await shows(app.mainWindow, `${logos.gone}/logos/3.png`)
-                 ).toBe(true);
--                // read once: the picture itself settles it, loaded or failed
-                 expect(
-                     await shows(app.mainWindow, `${logos.gone}/none.png`)
-                 ).toBe(false);
-diff --git a/apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts b/apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts
-index f4be736c..d65869d4 100644
---- a/apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts
-@@ -470,21 +470,13 @@ test.describe('@telephone Films : la liste, une neuve sous les filtres (4-11), u
+diff --git a/apps/electron-backend-e2e/src/performance/search-journey-record.ts b/apps/electron-backend-e2e/src/performance/search-journey-record.ts
+index 78202f48..1af590df 100644
+--- a/apps/electron-backend-e2e/src/performance/search-journey-record.ts
++++ b/apps/electron-backend-e2e/src/performance/search-journey-record.ts
+@@ -39,7 +39,7 @@ export const SEARCH_JOURNEY_UNAVAILABLE_COUNTERS: Readonly<
+ export const SEARCH_JOURNEY_QUERY_METHOD = 'dbSearchContent';
+ /**
+  * Where the term sits in the traced arguments:
+- * `dbSearchContent(playlistId, searchTerm, types, excludeHidden, nearly)`.
++ * `dbSearchContent(playlistId, searchTerm, types, excludeHidden)`.
+  */
+ export const SEARCH_JOURNEY_QUERY_TERM_INDEX = 1;
  
-             // L'interrupteur coupé : chaque carte reste, les places à tenir.
-             await rouvrirFilms(page, true);
--            await expect
--                .poll(
--                    () =>
--                        page
--                            .locator(
--                                'app-grid-list .grid-list__grid > mat-card'
--                            )
--                            .count(),
--                    {
--                        message:
--                            'sans toutes les cartes, la comparaison ne prouverait rien',
--                    }
--                )
--                .toBeGreaterThanOrEqual(300);
-             const avant = await placesDesCartes(page);
-+            expect(
-+                await page
-+                    .locator('app-grid-list .grid-list__grid > mat-card')
-+                    .count(),
-+                'sans toutes les cartes, la comparaison ne prouverait rien'
-+            ).toBeGreaterThanOrEqual(300);
- 
-             await rouvrirFilms(page, false);
-             const descente = await descendreAuDoigt(page);
-diff --git a/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts b/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts
-index 1bfd1f64..8fb14e62 100644
---- a/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts
-+++ b/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts
-@@ -69,7 +69,7 @@ test('a playable live .ts never ends on its own, as a provider’s does', async
- 
-     // Until a cut breaks it off, as the network does.
-     const cut = await fetch(`${running.origin}/cut-live`, { method: 'POST' });
--    expect(await cut.json()).toMatchObject({ cut: 1 });
-+    expect(await cut.json()).toEqual({ cut: 1 });
-     await expect(next).rejects.toThrow();
+diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+index f0daa2cc..23fcbe77 100644
+--- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
++++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+@@ -283,9 +283,9 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
+     },
+     {
+         method: 'dbSearchContent',
+-        args: [playlistId, 'matrix', ['movie'], true, true],
++        args: [playlistId, 'matrix', ['movie'], true],
+         channel: 'DB_SEARCH_CONTENT',
+-        forwardedArgs: [playlistId, 'matrix', ['movie'], true, true],
++        forwardedArgs: [playlistId, 'matrix', ['movie'], true],
+     },
+     {
+         method: 'dbGetGlobalRecentlyAdded',
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index 5fb399dd..32575a0c 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -901,16 +901,14 @@ const electronApi: ElectronBridgeApi = {
+         playlistId: string,
+         searchTerm: string,
+         types: string[],
+-        excludeHidden?: boolean,
+-        nearly?: boolean
++        excludeHidden?: boolean
+     ) =>
+         ipcRenderer.invoke(
+             'DB_SEARCH_CONTENT',
+             playlistId,
+             searchTerm,
+             types,
+-            excludeHidden,
+-            nearly
++            excludeHidden
+         ),
+     dbGetGlobalRecentlyAdded: (
+         kind: 'all' | 'vod' | 'series',
+diff --git a/apps/electron-backend/src/app/api/main.preload.xtream-performance.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.xtream-performance.spec-data.ts
+index 7348fbfd..4a84ee85 100644
+--- a/apps/electron-backend/src/app/api/main.preload.xtream-performance.spec-data.ts
++++ b/apps/electron-backend/src/app/api/main.preload.xtream-performance.spec-data.ts
+@@ -188,7 +188,6 @@ export const XTREAM_PRELOAD_TARGET_CASES: TargetCase[] = [
+             'provider-search-secret',
+             ['live'],
+             true,
+-            true,
+         ],
+         expectedMetadata: { ...EMPTY_METADATA, playlistId: 'playlist-8' },
+         invoke: (api) =>
+@@ -196,7 +195,6 @@ export const XTREAM_PRELOAD_TARGET_CASES: TargetCase[] = [
+                 'playlist-8',
+                 'provider-search-secret',
+                 ['live'],
+-                true,
+                 true
+             ),
+         method: 'dbSearchContent',
+diff --git a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+index e4c04dfd..e04deb99 100644
+--- a/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts
+@@ -9,8 +9,6 @@ import { pathToFileURL } from 'node:url';
+ // more now also goes through the trigram FTS index, which folds accents —
+ // on a real SQLite database, with the account, the ticked types, the hidden
+ // categories and « français seulement » still applied, each title once.
+-// And mistyped (idea 115: « Une faute de frappe ne cache plus le film »), under
+-// the same filters, only for the search page, which asks for it.
+ it('finds an accented title typed without its accents, with every filter kept, on SQLite', () => {
+     const moduleUrl = (path: string) =>
+         pathToFileURL(resolve(process.cwd(), path)).href;
+@@ -61,30 +59,18 @@ it('finds an accented title typed without its accents, with every filter kept, o
+             withSeries: await search('amelie', ['movie', 'series']),
+             noHidden: await search('amelie', ['movie'], true),
+         });
+-        const near = async (term, types = ['movie'], excludeHidden = false) =>
+-            (await content.searchContent(db, 'synthetic-x', term, types, excludeHidden, undefined, true)).map((row) => (row.nearMatch ? '~ ' : '') + row.title);
+         const off = await read();
+-        const typo = {
+-            found: await near('amelei'),
+-            notAsked: await search('amelei'),
+-            asTyped: await near('amelie'),
+-            withSeries: await near('amelei', ['movie', 'series']),
+-            noHidden: await near('amelei', ['movie'], true),
+-            nothing: await near('zorglub'),
+-        };
+         filter.setFrenchContentOnlyFilter(true);
+         const on = await read();
+-        typo.frenchOnly = await near('amelei');
+         filter.setFrenchContentOnlyFilter(false);
+         // Without the FTS table, the same search on LIKE alone (a database
+         // that cannot read it): the accented spelling still finds.
+         sqlite.exec('DROP TABLE content_title_fts');
+         const scan = { bare: await search('amelie'), accented: await search('Amélie') };
+-        typo.withoutIndex = await near('amelei');
+-        console.log(JSON.stringify({ folded, off, on, scan, typo }));
++        console.log(JSON.stringify({ folded, off, on, scan }));
+         sqlite.close();
+     `;
+-    const { folded, off, on, scan, typo } = JSON.parse(
++    const { folded, off, on, scan } = JSON.parse(
+         execFileSync(
+             createRequire(__filename)('electron'),
+             ['--import', 'tsx', '--eval', script],
+@@ -138,20 +124,6 @@ it('finds an accented title typed without its accents, with every filter kept, o
+     // every accented title (the bare one only reaches its own spelling).
+     expect(sorted(scan.accented)).toEqual(moviesHere);
+     expect(scan.bare).toEqual(['Amelie Plain']);
+-
+-    // Mistyped: the same titles, each marked, the longest name last.
+-    const marked = (titles: string[]) =>
+-        sorted(titles).map((title) => `~ ${title}`);
+-    expect(sorted(typo.found)).toEqual(marked(moviesHere));
+-    expect(typo.found[3]).toBe('~ Le Fabuleux Destin d’Amélie Poulain');
+-    expect(typo.notAsked).toEqual([]);
+-    expect(typo.asTyped).toEqual(off.bare);
+-    expect(sorted(typo.withSeries)).toEqual(marked(off.withSeries));
+-    expect(sorted(typo.noHidden)).toEqual(marked(off.noHidden));
+-    expect(sorted(typo.frenchOnly)).toEqual(marked(on.bare));
+-    expect(typo.nothing).toEqual([]);
+-    // Without its index, as before: nothing, and no failure.
+-    expect(typo.withoutIndex).toEqual([]);
  });
  
-diff --git a/apps/xtream-mock-server/src/app/looping-live.spec.ts b/apps/xtream-mock-server/src/app/looping-live.spec.ts
-index 5140fcd0..dad63872 100644
---- a/apps/xtream-mock-server/src/app/looping-live.spec.ts
-+++ b/apps/xtream-mock-server/src/app/looping-live.spec.ts
-@@ -102,10 +102,7 @@ test('POST /cut-live breaks the live a player is reading', async () => {
-         createXtreamMockApp({ host: '127.0.0.1', port: 0 })
-     );
-     try {
--        const live = await fetch(
--            `${running.origin}/live/debut/debut/10000.ts`,
--            { headers: { 'user-agent': 'the player' } }
--        );
-+        const live = await fetch(`${running.origin}/live/debut/debut/10000.ts`);
-         expect(live.status).toBe(200);
-         const reader = live.body?.getReader();
-         expect((await reader?.read())?.done).toBe(false);
-@@ -113,17 +110,7 @@ test('POST /cut-live breaks the live a player is reading', async () => {
-         const cut = await fetch(`${running.origin}/cut-live`, {
-             method: 'POST',
-         });
--        // Who was reading, so that a second reader names itself.
--        expect(await cut.json()).toEqual({
--            cut: 1,
--            readers: [
--                {
--                    agent: 'the player',
--                    port: expect.any(Number),
--                    openedMsAgo: expect.any(Number),
--                },
--            ],
--        });
-+        expect(await cut.json()).toEqual({ cut: 1 });
-         // The body breaks off: no clean end, as a cut leaves it.
-         await expect(
-             (async () => {
-diff --git a/apps/xtream-mock-server/src/app/looping-live.ts b/apps/xtream-mock-server/src/app/looping-live.ts
-index 5d8fcaa5..dcb1aeb6 100644
---- a/apps/xtream-mock-server/src/app/looping-live.ts
-+++ b/apps/xtream-mock-server/src/app/looping-live.ts
-@@ -6,14 +6,8 @@ import type { Request, Response } from 'express';
- export const LOOPING_LIVE_PERIOD_MS = 6_000;
- 
- let fixture: Buffer | null = null;
--/** A live being read: by whom, on which socket, since when. */
--export interface LiveReader {
--    agent: string;
--    port: number | undefined;
--    openedMsAgo: number;
--}
- /** The lives still being sent, for `cutLoopingLives`. */
--const sending = new Map<Response, { request: Request; openedAt: number }>();
-+const sending = new Set<Response>();
- 
- /**
-  * Drops every live still being sent, mid-stream, as a network cut does to
-@@ -21,26 +15,14 @@ const sending = new Map<Response, { request: Request; openedAt: number }>();
-  */
- export function cutLoopingLives(): number {
-     const count = sending.size;
--    for (const response of sending.keys()) response.socket?.destroy();
-+    for (const response of sending) response.socket?.destroy();
-     sending.clear();
-     return count;
+ // Window 1's measure, 30 Nov 2026 (R3-accents-noel): on the real catalogue,
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index e957a35d..79a08326 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -42,7 +42,6 @@ import {
+     isShortSearchTokenGroup,
+ } from './content-search.util';
+ import { isOneOf, readHeldTitles } from './content-search-held-titles';
+-import { readNearTitles } from './content-search-near';
+ import { readOnePerFilm } from './search-one-per-film';
+ import type { OperationControl } from './operation-control';
+ import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
+@@ -50,7 +49,6 @@ import {
+     deleteXtreamCacheRows,
+     normalizeXtreamContentValues,
+     rankSearchCandidates,
+-    SEARCH_RESULT_LIMIT,
+     writeXtreamContentValues,
+     type XtreamContentValue,
+ } from './xtream-content-operation-steps';
+@@ -708,18 +706,13 @@ export async function clearXtreamImportCache(
+         : deleteRows();
  }
  
 -/**
-- * `POST /cut-live`: the lives a player reads, broken off as by a cut. It names
-- * each reader: two at once says nothing of whether the page, ffmpeg or the
-- * main process opened the second.
+- * An account's search. `nearly`: when nothing holds the term as typed, the
+- * titles nearest to it, each marked `nearMatch` (idea 115).
 - */
-+/** `POST /cut-live`: the lives a player reads, broken off as by a cut. */
- export function answerCutLive(_request: Request, response: Response): void {
--    const now = Date.now();
--    const readers = [...sending.values()].map(
--        ({ request, openedAt }): LiveReader => ({
--            agent: request.headers['user-agent'] ?? '',
--            port: request.socket.remotePort,
--            openedMsAgo: now - openedAt,
--        })
+ export async function searchContent(
+     db: AppDatabase,
+     playlistId: string,
+     searchTerm: string,
+     types: string[],
+     excludeHidden = false,
+-    capturePhase?: DatabaseOperationPerformancePhaseCapture,
+-    nearly = false
++    capturePhase?: DatabaseOperationPerformancePhaseCapture
+ ) {
+     if (!types || types.length === 0 || isUnderTwoLetters(searchTerm)) {
+         return [];
+@@ -916,18 +909,11 @@ export async function searchContent(
+ 
+     const rank = () =>
+         rankSearchCandidates(candidates, searchTerm, frenchScores, onePerFilm);
+-    const found = capturePhase
++    return capturePhase
+         ? capturePhase.captureSync(
+               XTREAM_DATABASE_PERFORMANCE_PHASE.NORMALIZE_SEARCH_RANK,
+               rank,
+               (result) => ({ itemCount: result.length })
+           )
+         : rank();
+-    if (found.length > 0 || !nearly) return found;
+-
+-    const near = await readNearTitles(db, searchTerm, (condition, limit) =>
+-        selectCandidates([condition], limit)
 -    );
--    response.json({ cut: cutLoopingLives(), readers });
-+    response.json({ cut: cutLoopingLives() });
+-    const oneNearPerFilm = await readOnePerFilm(db, playlistId, near);
+-    return [...oneNearPerFilm(near, SEARCH_RESULT_LIMIT, [])];
+ }
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
+index ac55be5e..e06c3f99 100644
+--- a/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
+@@ -140,8 +140,6 @@ it('offers in the sources the copies of the open film the lists or the search le
+             (await findTitleSources(db, { title, excludePlaylistId: 'synthetic-z', currentContentId: xtreamId }))
+                 .map((s) => s.playlistId + ':' + s.xtreamId + ' ' + s.matchConfidence + ' [' + s.categoryNames.join(', ') + ']');
+         out.found = await found();
+-        // Mistyped (idea 115): one copy of each film too.
+-        out.near = (await content.searchContent(db, 'synthetic-z', 'synthetic dnue', ['movie', 'series'], true, undefined, true)).map((r) => r.id).sort((a, b) => a - b);
+         out.foundWithHidden = await found(false);
+         out.fields = Object.keys((await content.searchContent(db, 'synthetic-z', 'synthetic dune', ['movie'], true))[0]);
+         out.copies = {
+@@ -242,8 +240,6 @@ it('offers in the sources the copies of the open film the lists or the search le
+     // category), one for 47 and 48, one for 51 and 52. The English one, the
+     // subtitled one, another year, another name, another series stay.
+     expect(out.found).toEqual([41, 43, 44, 45, 47, 49, 51, 53]);
+-    // « Dunes » is one typo further.
+-    expect(out.near).toEqual([41, 43, 44, 45, 47, 51, 53]);
+     // A row of a category he hid is offered by no sheet: it stays too.
+     expect(out.foundWithHidden).toEqual([41, 43, 44, 45, 46, 47, 49, 51, 53]);
+     expect(out.fields).not.toContain('hidden');
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts
+index be29547d..b7b60646 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts
+@@ -50,8 +50,6 @@ describe('a French name without its invisible direction marks', () => {
+         search: string[];
+         namesakes: Array<[string, string]>;
+         plans: string[][];
+-        near: string[][];
+-        widerReads: string[];
+     }
+     let out: Run;
+ 
+@@ -108,21 +106,6 @@ describe('a French name without its invisible direction marks', () => {
+         });
+         out.namesakes = (await titles.getTmdbCardTitles(spy, 'fr-FR')).filter(([title]) => title === 'Laws of Man (2025)');
+         out.plans = asked.map((query) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.params).map((row) => row.detail));
+-        // Idea 115: mistyped. This one also answers by the provider's name, « les » lacking there.
+-        db.insert(schema.content).values([{ id: 13, categoryId: 1, xtreamId: 13, title: 'Justiciers (2024)', type: 'movie', added: '1700000013' }]).run();
+-        await titles.setTmdbCardTitles(db, 'fr-FR', [{ title: 'Justiciers (2024)', type: 'movie', tmdbId: 1302, name: 'Les Justiciers' }]);
+-        let sent = [];
+-        const watched = drizzle(sqlite, { schema, logger: { logQuery: (query, params) => sent.push([query, params]) } });
+-        // How the titles are read, but by their number or their own name.
+-        const wideReads = () => sent.flatMap(([query, params]) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query).all(...params))
+-            .map((row) => row.detail).filter((detail) => /^(SCAN|SEARCH) content\\b/.test(detail) && !/(rowid|title)=/.test(detail));
+-        const nearly = async (term, asks) => (await content.searchContent(watched, 'synthetic-x', term, ['movie'], false, undefined, asks)).map((row) => (row.nearMatch ? '~ ' : '') + row.title);
+-        await nearly('les justicires', false);
+-        const without = wideReads();
+-        sent = [];
+-        out.near = [await nearly('les justicires', true)];
+-        out.widerReads = wideReads().slice(without.length);
+-        out.near.push(await nearly('la batialle', true));
+         console.log(JSON.stringify(out));
+         sqlite.close();
+     `);
+@@ -177,15 +160,6 @@ describe('a French name without its invisible direction marks', () => {
+         expect(out.search).toEqual(['FR - Battle of Oslo (2025)']);
+     });
+ 
+-    // Idea 115: « Une faute de frappe ne cache plus le film ».
+-    it('4 b. and by its French name mistyped, the nearest of its names kept, never reading the whole account', () => {
+-        expect(out.near).toEqual([
+-            ['~ Justiciers (2024)', '~ Laws of Man (2025)'],
+-            ['~ FR - Battle of Oslo (2025)'],
+-        ]);
+-        expect(out.widerReads).toEqual([]);
+-    });
+-
+     // 5-LANCEMENT-F4: the first read of every start, which Home waits behind:
+     // never the whole table again (155,022 rows for 12,076 names on Hugo's).
+     it('5. reads every name on their own index, a film’s after a series’', () => {
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts
+index c11caa05..d3d9fb9d 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts
+@@ -3,9 +3,6 @@ import * as schema from '@iptvnator/shared/database/schema';
+ import {
+     CARD_POSTER_LOOKUP_PREFIX,
+     CARD_TITLE_LOOKUP_PREFIX,
+-    keepNearest,
+-    type NearTitleRound,
+-    type NearTitleScore,
+     type TmdbCardPosterAnswer,
+     type TmdbCardTitleCandidate,
+     type TmdbCardTitleVerdict,
+@@ -477,21 +474,6 @@ export async function providerTitlesNamedLike(
+     );
  }
  
+-/**
+- * Idea 115: the provider's names whose French name is near what was typed,
+- * each with that score, the nearest of its names kept. In memory too.
+- */
+-export async function providerTitlesNear({
+-    mayBe,
+-    scoreOf,
+-}: NearTitleRound): Promise<Map<string, NearTitleScore>> {
+-    const found = new Map<string, NearTitleScore>();
+-    for (const { title, folded } of await frenchNames) {
+-        if (mayBe(folded)) keepNearest(found, title, scoreOf(folded));
+-    }
+-    return found;
+-}
+-
+ /** C320 b: with the matches' original titles (`tmdb-card-originals.operations.ts`). */
+ async function readFrenchNames(db: AppDatabase): Promise<FrenchName[]> {
+     const rows = await searchedNameRows(db);
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+index 7e2ce10f..63f4e514 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+@@ -248,7 +248,7 @@ export async function deleteXtreamCacheRows(
+     return { success: true };
+ }
+ 
+-export const SEARCH_RESULT_LIMIT = 50;
++const SEARCH_RESULT_LIMIT = 50;
  /**
-@@ -79,7 +61,7 @@ export function streamLoopingLive(
+  * C144 a: when the provider's names fill the list, places kept for the
+  * titles found by their French name only (`frenchScores`, the best first).
+diff --git a/apps/electron-backend/src/app/events/database/content.events.ts b/apps/electron-backend/src/app/events/database/content.events.ts
+index 6033b641..aa8b0e2a 100644
+--- a/apps/electron-backend/src/app/events/database/content.events.ts
++++ b/apps/electron-backend/src/app/events/database/content.events.ts
+@@ -222,13 +222,11 @@ handleWorkerRequest(
+         playlistId: string,
+         searchTerm: string,
+         types: string[],
+-        excludeHidden = false,
+-        nearly = false
++        excludeHidden = false
+     ) => ({
+         playlistId,
+         searchTerm,
+         types,
+         excludeHidden,
+-        nearly,
+     })
+ );
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+index 8b2d3e8c..dd77354f 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+@@ -314,13 +314,12 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
+     },
+     {
+         operation: 'DB_SEARCH_CONTENT',
+-        args: [playlistId, 'matrix', ['movie'], true, true],
++        args: [playlistId, 'matrix', ['movie'], true],
+         payload: {
+             playlistId,
+             searchTerm: 'matrix',
+             types: ['movie'],
+             excludeHidden: true,
+-            nearly: true,
+         },
+     },
+     {
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index 806643c5..5d08d744 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -815,7 +815,6 @@ async function executeRequest(
+                 searchTerm: string;
+                 types: string[];
+                 excludeHidden?: boolean;
+-                nearly?: boolean;
+             };
+             const capturePhase =
+                 createWorkerPerformancePhaseAdapter(performanceCapture);
+@@ -825,8 +824,7 @@ async function executeRequest(
+                 payload.searchTerm,
+                 payload.types,
+                 payload.excludeHidden,
+-                capturePhase,
+-                payload.nearly
++                capturePhase
+             );
+         }
+ 
+diff --git a/apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts b/apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts
+index 6943f698..0595a927 100644
+--- a/apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts
++++ b/apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts
+@@ -43,8 +43,5 @@ describe('Xtream database performance phase wiring', () => {
+         expect(branch).toContain('createWorkerPerformancePhaseAdapter');
+         expect(branch).toContain('performanceCapture');
+         expect(branch).toContain(call);
+-        // Idea 115: the search page's typos reach the search.
+-        if (operation === 'DB_SEARCH_CONTENT')
+-            expect(branch).toContain('payload.nearly');
+     });
+ });
+diff --git a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
+index 92568f4e..6e11f731 100644
+--- a/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-recherche.e2e.ts
+@@ -19,8 +19,7 @@ import {
+  * toujours pas de guide sur le téléphone », 8 déc. 2026 à 02:59) ; un mot
+  * tapé, les pastilles des filtres, Films puis Séries puis Chaînes, 3 cartes
+  * par rangée, la chaîne en ligne ; rien trouvé, le rond de 72 px ; nulle
+- * part plus large que l'écran. Le PC ne change pas, sauf un titre mal tapé
+- * (l'idée 115), regardé aux deux tailles : recherche-faute-<ecran>.png.
++ * part plus large que l'écran. Le PC ne change pas.
+  *
+  * Le mot « atl » trouve, dans le compte « marketing » du faux serveur, un
+  * film (Orbit of Atlas), une série (Flatland Detectives) et une chaîne
+@@ -106,9 +105,7 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
+     );
+     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
+ 
+-    test('avant de taper, un mot tapé, un titre mal tapé, puis rien trouvé', async ({
+-        page,
+-    }) => {
++    test('avant de taper, un mot tapé, puis rien trouvé', async ({ page }) => {
+         test.setTimeout(120_000);
+         const portail = await preparer(page);
+ 
+@@ -223,42 +220,6 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
+             await sansDebordement(page, TELEPHONE.width);
+         });
+ 
+-        // « tu tapes « intersteler », « star warz » ou « oppenhaimer », et le
+-        // bon film sort, sous « Rien d'exact, peut-être : » ».
+-        await test.step('un titre mal tapé : « Rien d’exact, peut-être : », puis le film', async () => {
+-            await page.goto(`${portail}/search?q=orbit%20of%20atlaz`);
+-            const phrase = page.getByTestId('search-near');
+-            const film = page
+-                .locator('app-search-results .results-grid app-content-card')
+-                .first();
+-            const image = (ecran: 'telephone' | 'pc') =>
+-                page.screenshot({
+-                    path: test
+-                        .info()
+-                        .outputPath(`recherche-faute-${ecran}.png`),
+-                });
+-            await expect(phrase).toHaveText('Rien d’exact, peut-être :', {
+-                timeout: 30_000,
+-            });
+-            await expect(film).toContainText('Orbit of Atlas');
+-            const [p, f] = [await boite(phrase), await boite(film)];
+-            expect([Math.round(p.x), Math.round(f.x)]).toEqual([16, 16]);
+-            expect(p.y + p.height).toBeLessThan(f.y);
+-            await sansDebordement(page, TELEPHONE.width);
+-            await image('telephone');
+-
+-            await page.setViewportSize({ width: 1280, height: 900 });
+-            await expect(
+-                page.getByTestId('search-phone-group-movie')
+-            ).toHaveCount(0);
+-            await expect(film).toContainText('Orbit of Atlas');
+-            const [pc, affiche] = [await boite(phrase), await boite(film)];
+-            expect(Math.round(pc.x)).toBe(Math.round(affiche.x));
+-            expect(pc.y + pc.height).toBeLessThan(affiche.y);
+-            await image('pc');
+-            await page.setViewportSize(TELEPHONE);
+-        });
+-
+         await test.step('rien trouvé : le rond de 72 px', async () => {
+             await page.goto(`${portail}/search?q=zzqxwv`);
+             const rond = page
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index aace7f78..cfc65272 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1024,7 +1024,6 @@
+         "NO_GROUPS_FOUND": "No groups found",
+         "CATCHUP_AVAILABLE": "Catchup available",
+         "CATCHUP_AVAILABLE_DAYS": "Catchup available — {{days}} days",
+-        "SEEN_QUALITY": "What this channel really sends, seen when you watched it",
+         "TRY_DIFFERENT_SEARCH": "Try a different search term",
+         "DETAILS_DIALOG": {
+             "GROUP": "Group",
+@@ -1459,8 +1458,6 @@
+             "KINDS_LABEL": "Search movies or series",
+             "GROUP_CATALOG": "Live TV, Movies and Series",
+             "GROUP_PEOPLE": "Actors and directors",
+-            "NEAR_TITLES": "Nothing exact, maybe:",
+-            "NEAR_TITLES_TOO": "Similar titles:",
+             "GROUP_DOWNLOADS": "Downloads",
+             "GROUP_FAVORITES": "Favorites",
+             "GROUP_RECENT": "Recently viewed",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index ec76fa99..91f70f92 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1024,7 +1024,6 @@
+         "NO_GROUPS_FOUND": "Aucun groupe trouvé",
+         "CATCHUP_AVAILABLE": "Replay disponible",
+         "CATCHUP_AVAILABLE_DAYS": "Replay disponible — {{days}} jours",
+-        "SEEN_QUALITY": "Ce que la chaîne envoie vraiment, vu quand tu l'as regardée",
+         "TRY_DIFFERENT_SEARCH": "Essaie un autre terme de recherche",
+         "DETAILS_DIALOG": {
+             "GROUP": "Groupe",
+@@ -1459,8 +1458,6 @@
+             "KINDS_LABEL": "Chercher parmi les films ou les séries",
+             "GROUP_CATALOG": "Direct, Films et Séries",
+             "GROUP_PEOPLE": "Acteurs et réalisateurs",
+-            "NEAR_TITLES": "Rien d’exact, peut-être :",
+-            "NEAR_TITLES_TOO": "Titres proches :",
+             "GROUP_DOWNLOADS": "Téléchargements",
+             "GROUP_FAVORITES": "Favoris",
+             "GROUP_RECENT": "Historique",
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
+index 26e09f90..a1361627 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts
+@@ -299,24 +299,21 @@ describe('CatalogCardMenuComponent', () => {
+         ).toHaveLength(1);
+     });
+ 
+-    // The mobile app, 3.31. Read in the sheets: jest drops a component's own
+-    // styles. The rows are those of every right-click menu (idea 34).
++    // The mobile app, 3.31. Read in the source: jest drops a component's own
++    // styles.
+     it('gives each row 48px under a finger, the old 35.5px under a mouse', () => {
+-        const sheet = (path: string) =>
+-            readFileSync(resolve(process.cwd(), path), 'utf8').replace(
+-                /\s+/g,
+-                ' '
+-            );
++        const source = readFileSync(
++            resolve(
++                process.cwd(),
++                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts'
++            ),
++            'utf8'
++        ).replace(/\s+/g, ' ');
+         const row = (minHeight: string) =>
+-            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.#{$name} .mat-mdc-menu-item { min-height: ${minHeight};`;
+-        expect(
+-            sheet(
+-                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss'
+-            )
+-        ).toContain("@include context-menu.panel('catalog-card-menu-panel');");
+-        const [mouse, finger] = sheet(
+-            'libs/ui/styles/_context-menu-panel.scss'
+-        ).split('@media (hover: none) and (pointer: coarse) { ');
++            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.catalog-card-menu-panel .mat-mdc-menu-item { min-height: ${minHeight};`;
++        const [mouse, finger] = source.split(
++            '@media (hover: none) and (pointer: coarse) { '
++        );
+         expect(mouse).toContain(row('0'));
+         expect(finger.startsWith(row('48px'))).toBe(true);
+     });
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts
+index 4f5f65e9..b6de0889 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts
+@@ -40,14 +40,6 @@ describe('createGridChannelTiles — what Direct’s tiles and rows read', () =>
+         expect(tiles.rowLabel(item, 'FR: Gulli (FR)', null)).toBe(
+             '522 FR Gulli'
+         );
+-        // Idea 50: what it really sent, before its programme.
+-        const seen = '720p · 25 i/s';
+-        expect(tiles.tileLabel(item, item.title, 'Totally Spies', seen)).toBe(
+-            'FR 522 Gulli 720p · 25 i/s, Totally Spies'
+-        );
+-        expect(tiles.rowLabel(item, item.title, null, seen)).toBe(
+-            '522 FR Gulli 720p · 25 i/s'
+-        );
+     });
+ 
+     // The 4K badge of Direct (Hugo, 27 Nov 2026 at 12:45: « le badge 4K sur
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
+index fa2886ee..16757015 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.ts
+@@ -21,26 +21,23 @@ export interface GridChannelTiles {
+     /**
+      * A tile's name (axe « label-content-name-mismatch », WCAG 2.5.3, 20 Nov
+      * 2026): the words it shows, in their order — the framed country, the
+-     * number, the name, its « 4K », what it really sent when it was watched
+-     * (idea 50) —, then its programme. A voice user names a tile by what is
+-     * written on it; the name alone left the number out.
++     * number, the name, its « 4K » —, then its programme. A voice user names
++     * a tile by what is written on it; the name alone left the number out.
+      */
+     tileLabel(
+         item: GridChannelTileSource,
+         title: string,
+-        programme: string | null | undefined,
+-        seen?: string | null
++        programme: string | null | undefined
+     ): string;
+     /**
+      * A row's name, as {@link tileLabel}: the words it shows in their order —
+      * the number, the framed country, the name (the old `.chNum` before
+-     * `TitreMedia`), its « 4K », what it really sent —, then its programme.
++     * `TitreMedia`), its « 4K » —, then its programme.
+      */
+     rowLabel(
+         item: GridChannelTileSource,
+         title: string,
+-        programme: string | null | undefined,
+-        seen?: string | null
++        programme: string | null | undefined
+     ): string;
+ }
+ 
+@@ -122,17 +119,17 @@ export function createGridChannelTiles(
      };
-     request.once('close', stop);
-     response.once('close', stop);
--    sending.set(response, { request, openedAt: Date.now() });
-+    sending.add(response);
-     response
-         .status(200)
-         .type('video/mp2t')
+     return {
+         tile,
+-        tileLabel(item, title, programme, seen) {
++        tileLabel(item, title, programme) {
+             const shown = tile(item, title);
+             return spoken(
+-                [shown.prefix, shown.number, shown.name, ultraHd(shown), seen],
++                [shown.prefix, shown.number, shown.name, ultraHd(shown)],
+                 programme
+             );
+         },
+-        rowLabel(item, title, programme, seen) {
++        rowLabel(item, title, programme) {
+             const shown = tile(item, title);
+             return spoken(
+-                [shown.number, shown.prefix, shown.name, ultraHd(shown), seen],
++                [shown.number, shown.prefix, shown.name, ultraHd(shown)],
+                 programme
+             );
+         },
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
+index 36f48f1e..dcf2c613 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss
+@@ -128,11 +128,6 @@
+             }
+         }
+ 
+-        // The line's own 6px gap sets it apart.
+-        .channel-tile-seen {
+-            margin-inline-end: 0;
+-        }
+-
+         .channel-tile-live-dot {
+             width: 6px;
+             height: 6px;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+index 28e4bdf0..1b2f17a7 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+@@ -258,16 +258,6 @@
+         white-space: nowrap;
+     }
+ 
+-    // Idea 50: what the channel really sent, kept whole after a long name.
+-    .channel-row-seen {
+-        flex: none;
+-        color: var(--app-faint-color, #8b8b94);
+-        font-size: 12px;
+-        font-variant-numeric: tabular-nums;
+-        font-weight: 400;
+-        white-space: nowrap;
+-    }
+-
+     // `.titrePrefixe` (communs.md C8), as on the tile.
+     .channel-row-prefix {
+         flex: none;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index ef9105e2..6b5ae192 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -207,15 +207,6 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+         color: var(--app-muted-color, #9494a4);
+     }
+ 
+-    // Idea 50: what the channel really sent, whole, before the programme.
+-    .channel-tile-seen {
+-        flex: none;
+-        margin-inline-end: 8px;
+-        color: var(--app-faint-color, #8b8b94);
+-        font-variant-numeric: tabular-nums;
+-        white-space: nowrap;
+-    }
+-
+     .channel-tile-now-title {
+         min-width: 0;
+         overflow: hidden;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts
+index a01debc5..39e87c4c 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts
+@@ -152,25 +152,6 @@ describe('GridListComponent — the old list view of Direct (auroraTiles + listR
+         ).not.toBeNull();
+     });
+ 
+-    it('says after the name what a channel really sent, once it was watched (idea 50)', () => {
+-        fixture.componentRef.setInput('seenQuality', (id: number) =>
+-            id === 3 ? '4K' : null
+-        );
+-        const [golf, , bolivia] = render();
+-        expect(
+-            Array.from(bolivia.querySelectorAll('.channel-row-name > *')).map(
+-                (part) => [part.className, part.textContent?.trim()]
+-            )
+-        ).toEqual([
+-            ['channel-row-title', 'BOLIVIA'],
+-            ['channel-row-seen', '4K'],
+-        ]);
+-        expect(bolivia.getAttribute('aria-label')).toBe(
+-            'BOLIVIA 4K, Noticias de la mañana'
+-        );
+-        expect(golf.querySelector('.channel-row-seen')).toBeNull();
+-    });
+-
+     it('opens the channel on a click, and its star, after the row, toggles without opening it', () => {
+         const opened: GridListItem[] = [];
+         const toggled: GridListItem[] = [];
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts
+index 8987dd4f..3b31f6c3 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts
+@@ -276,30 +276,6 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
+         ).toBeNull();
+     });
+ 
+-    it('says what a channel really sent, before its programme, once it was watched (idea 50)', () => {
+-        const cards = render(true, {
+-            tilePrograms: new Map([
+-                ['3', { program: { title: 'Noticias' }, progress: 40 }],
+-            ]),
+-            seenQuality: (id: number) => (id === 3 ? '1080p · 50 i/s' : null),
+-        }).map((card) => card.nativeElement as HTMLElement);
+-        const line = cards[2].querySelector('.channel-tile-now');
+-        expect(
+-            Array.from(line?.children ?? []).map((part) => [
+-                part.className,
+-                part.textContent?.trim(),
+-            ])
+-        ).toEqual([
+-            ['channel-tile-seen', '1080p · 50 i/s'],
+-            ['channel-tile-now-title', 'Noticias'],
+-            ['channel-tile-live-dot', ''],
+-        ]);
+-        expect(cards[2].getAttribute('aria-label')).toBe(
+-            'BOLIVIA 1080p · 50 i/s, Noticias'
+-        );
+-        expect(cards[0].querySelector('.channel-tile-seen')).toBeNull();
+-    });
+-
+     it('shows the logo, or the initials — never a TV icon', () => {
+         const cards = render(true);
+         expect(
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index 0eb8e387..c97a9fe3 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -59,7 +59,6 @@
+                     : (badge?.text ?? null);
+             @let starting = inTitleIds(startingIds(), item);
+             @let unavailable = unavailableKey(item);
+-            @let seen = seenQuality()?.(i.xtream_id);
+             <mat-card
+                 [attr.data-catalog-focus-key]="
+                     i.id ??
+@@ -84,15 +83,13 @@
+                         ? channelTiles.rowLabel(
+                               i,
+                               title,
+-                              tileNow?.program?.title,
+-                              seen
++                              tileNow?.program?.title
+                           )
+                         : auroraTiles()
+                           ? channelTiles.tileLabel(
+                                 i,
+                                 title,
+-                                tileNow?.program?.title,
+-                                seen
++                                tileNow?.program?.title
+                             ) +
+                             (unavailable
+                                 ? ' · ' + (unavailable | translate)
+@@ -184,16 +181,6 @@
+                                     >4K</span
+                                 >
+                             }
+-                            @if (seen) {
+-                                &ngsp;<span
+-                                    class="channel-row-seen"
+-                                    data-test-id="channel-row-seen"
+-                                    [attr.title]="
+-                                        'CHANNELS.SEEN_QUALITY' | translate
+-                                    "
+-                                    >{{ seen }}</span
+-                                >
+-                            }
+                         </span>
+                         @if (program) {
+                             &ngsp;<span
+@@ -388,17 +375,6 @@
+                         >&ngsp;
+                         @let program = tileNow?.program;
+                         <span class="channel-tile-now">
+-                            @if (seen) {
+-                                <!-- Idea 50: never on the name's line, where
+-                                     a long name is cut already. -->
+-                                <span
+-                                    class="channel-tile-seen"
+-                                    data-test-id="channel-tile-seen"
+-                                    [attr.title]="
+-                                        'CHANNELS.SEEN_QUALITY' | translate
+-                                    "
+-                                    >{{ seen }}</span>&ngsp;
+-                            }
+                             @if (program) {
+                                 <!-- Its whole title on hover, cut by « … »
+                                      (the old `.nnNow`, direct.md § 3). -->
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+index 06d89e5c..f627da3d 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+@@ -229,14 +229,6 @@ export class GridListComponent {
+     readonly tilePrograms = input<ReadonlyMap<string, GridTileProgram> | null>(
+         null
+     );
+-    /**
+-     * Idea 50: Direct's tiles, what a channel really sent when it was watched
+-     * here (« 1080p · 50 i/s »), by its `xtream_id`; null for one never
+-     * watched. Null (every other grid) says nothing.
+-     */
+-    readonly seenQuality = input<
+-        ((id: string | number | null | undefined) => string | null) | null
+-    >(null);
+     // Before its output: on destroy it still reports an empty slice.
+     protected readonly visibleItems = watchGridVisibleItems(
+         this.items,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
+index 4f5edd32..fc8f2b69 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts
+@@ -150,6 +150,7 @@ describe('ElectronXtreamDataSource (delegation)', () => {
+                 playlistId,
+                 'movies'
+             );
++
+         });
+ 
+         it('delegates content reads and search to the DB', async () => {
+@@ -169,7 +170,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
+                     playlistId,
+                     'movie one',
+                     ['movie', 'series'],
+-                    true,
+                     true
+                 )
+             ).resolves.toEqual(items);
+@@ -177,7 +177,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
+                 playlistId,
+                 'movie one',
+                 ['movie', 'series'],
+-                true,
+                 true
+             );
+         });
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+index d2a13f40..b9882d80 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts
+@@ -454,8 +454,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+         playlistId: string,
+         searchTerm: string,
+         types: string[],
+-        excludeHidden?: boolean,
+-        nearly?: boolean
++        excludeHidden?: boolean
+     ): Promise<XtreamContentItem[]> {
+         const enabled = await this.getEnabledContentTypes(playlistId);
+         const selected = types.filter((type) =>
+@@ -466,8 +465,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
+             playlistId,
+             searchTerm,
+             selected,
+-            excludeHidden,
+-            nearly
++            excludeHidden
+         );
+     }
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts
+index 432d7508..d4d2b29e 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts
+@@ -43,7 +43,6 @@ describe('Electron catalog selection metadata reads', () => {
+             'p',
+             'query',
+             ['live'],
+-            undefined,
+             undefined
+         );
+         expect(dbService.getPlaylistById).not.toHaveBeenCalled();
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
+index 1216e01f..a6afddb1 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
+@@ -280,33 +280,6 @@ describe('PwaXtreamDataSource, each title folded once', () => {
+         expect(found[0]).toBe(cache.get('p-movie-content')?.[1]);
+     });
+ 
+-    // Idea 115: « Une faute de frappe ne cache plus le film ».
+-    it('nor does a mistyped one, which gives the nearest titles to the page that asks for them', async () => {
+-        const near = async (term: string) =>
+-            (
+-                await dataSource.searchContent(
+-                    'p',
+-                    term,
+-                    ['movie'],
+-                    false,
+-                    true
+-                )
+-            ).map(({ name, nearMatch }) => [name, nearMatch]);
+-        expect(await near('movie 2')).toEqual([['Été movie 2', undefined]]);
+-
+-        reads = 0;
+-        // What waits goes in before the typos are counted.
+-        const waiting = jest.fn();
+-        setTimeout(waiting);
+-        expect(await near('moive 2')).toEqual([['Été movie 2', true]]);
+-        expect(waiting).toHaveBeenCalled();
+-        // The three it counted the typos of, then the one given.
+-        expect(reads).toBe(4);
+-        expect(
+-            await dataSource.searchContent('p', 'moive 2', ['movie'])
+-        ).toEqual([]);
+-    });
+-
+     it('nor does a search after a sheet told more about a title', async () => {
+         await dataSource.searchContent('p', 'ete', ['movie', 'series']);
+         const movies = cache.get('p-movie-content');
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index e3a8c23f..54fffa3b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -21,7 +21,7 @@ import type { XtreamCachedContentItem } from './pwa-cached-content';
+  * Loaded with the first list, never at startup. Its lists are folded ahead
+  * and follow a sheet that tells more of a title (5-TEL-RECHERCHE-REPLIE-TOUT-F8).
+  */
+-export type TitledRow = Pick<
++type TitledRow = Pick<
+     XtreamCachedContentItem,
+     'name' | 'title' | 'stream_display_name'
+ >;
+@@ -48,10 +48,10 @@ const ANYWHERE_SCORE = 60;
+ /** « Up », « M6 »: anywhere, two letters are in every other title. */
+ const ANYWHERE_MIN_LENGTH = 3;
+ 
+-export const titleOf = (row: TitledRow): string =>
++const titleOf = (row: TitledRow): string =>
+     row.name || row.title || row.stream_display_name || '';
+ 
+-export const nextTask = (): Promise<void> =>
++const nextTask = (): Promise<void> =>
+     new Promise((resolve) => setTimeout(resolve, 0));
+ 
+ function foldTitle(title: string): string {
+@@ -79,9 +79,9 @@ function foldSome(rows: readonly TitledRow[], mayGoOn: () => boolean): boolean {
+ }
+ 
+ /** The folded titles of a list, `sliceMs` of folding at a time. */
+-export async function foldList(
++async function foldList(
+     rows: readonly TitledRow[],
+-    sliceMs = SEARCH_SLICE_MS
++    sliceMs: number
+ ): Promise<readonly string[]> {
+     for (;;) {
+         const sliceEnd = performance.now() + sliceMs;
+@@ -227,7 +227,7 @@ export async function searchTitles<T extends TitledRow>(
+     if (!typed.text) return [];
+     const typedGlued = typedForm(normalizeGluedSearchText(term));
+     const holdsAsTyped = createSearchTitleMatcher(term);
+-    const folded = await foldList(rows);
++    const folded = await foldList(rows, SEARCH_SLICE_MS);
+ 
+     const scoreOf = (line: string, row: T): number | null => {
+         const [text, glued = text] = line.split('\n');
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
+index f80e7b2c..78650647 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
+@@ -316,8 +316,6 @@ describe('PwaXtreamDataSource', () => {
+             { stream_id: 3, name: 'Synthetic Sport World', category_id: '2' },
+             { stream_id: 4, name: 'Synthetic Sport Sur', category_id: '3' },
+         ]);
+-        const ids = (rows: unknown) =>
+-            (rows as XtreamContentItem[]).map((item) => item.xtream_id);
+         const shown = async () => ({
+             categories: (
+                 await dataSource.getCategories(
+@@ -329,25 +327,19 @@ describe('PwaXtreamDataSource', () => {
+             kept: (
+                 await dataSource.getCachedCategories('playlist-1', 'live')
+             ).map((category) => category.category_id),
+-            titles: ids(
+-                await dataSource.getContent('playlist-1', credentials, 'live')
+-            ),
+-            cached: ids(
++            titles: (
++                (await dataSource.getContent(
++                    'playlist-1',
++                    credentials,
++                    'live'
++                )) as XtreamContentItem[]
++            ).map((item) => item.xtream_id),
++            cached: (
+                 await dataSource.getCachedContent('playlist-1', 'live')
+-            ),
+-            found: ids(
++            ).map((item) => item.xtream_id),
++            found: (
+                 await dataSource.searchContent('playlist-1', 'sport', ['live'])
+-            ),
+-            // Idea 115: mistyped.
+-            near: ids(
+-                await dataSource.searchContent(
+-                    'playlist-1',
+-                    'sprot',
+-                    ['live'],
+-                    false,
+-                    true
+-                )
+-            ),
++            ).map((item) => item.xtream_id),
+         });
+         const reloadCategories = jest.fn().mockResolvedValue(undefined);
+         TestBed.inject(XTREAM_OPEN_CATALOGS).add({
+@@ -362,7 +354,6 @@ describe('PwaXtreamDataSource', () => {
+             titles: [1],
+             cached: [1],
+             found: [1],
+-            near: [1],
+         });
+         // A favorite or a history row of a title left out still finds it, and
+         // « Gérer les catégories » still lists every category.
+@@ -395,7 +386,6 @@ describe('PwaXtreamDataSource', () => {
+             titles: [1, 2, 3, 4],
+             cached: [1, 2, 3, 4],
+             found: [1, 2, 3, 4],
+-            near: [1, 2, 3, 4],
+         });
+         expect(apiService.getCategories).toHaveBeenCalledTimes(1);
+         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 5ec9136e..fc62fce4 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -753,8 +753,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         playlistId: string,
+         searchTerm: string,
+         types: string[],
+-        excludeHidden?: boolean,
+-        nearly?: boolean
++        excludeHidden?: boolean
+     ): Promise<XtreamContentItem[]> {
+         void excludeHidden;
+         const { searchTitles } = await import('./pwa-title-search');
+@@ -770,20 +769,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+                 await this.contentUnderBox(playlistId, type, held)
+             );
+         }
+-        if (found.length > 0 || !nearly) {
+-            return found as XtreamContentItem[];
+-        }
+-        // Idea 115, its rule loaded by the first search that finds nothing.
+-        const { findNearTitles } = await import('./pwa-near-titles');
+-        return (await findNearTitles<XtreamCachedContentItem>(
+-            types.map((type) => ({
+-                rows:
+-                    this.contentCache.get(`${playlistId}-${type}-content`) ??
+-                    [],
+-                listed: (rows) => this.contentUnderBox(playlistId, type, rows),
+-            })),
+-            searchTerm
+-        )) as XtreamContentItem[];
++        return found as XtreamContentItem[];
+     }
+ 
+     /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index 255776ab..8cf16f97 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -102,8 +102,6 @@ export interface XtreamContentItem {
+     added_at?: string;
+     viewed_at?: string;
+     position?: number | null;
+-    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
+-    nearMatch?: boolean;
+     /** Last confirmed availability of a persisted collection snapshot. */
+     catalog_status?: XtreamFavoriteCatalogStatus;
+     /** PWA evidence: absence may recover sparsely; a known conflict needs confirmation. */
+@@ -372,17 +370,13 @@ export interface IXtreamDataSource {
+     // =========================================================================
+ 
+     /**
+-     * Search content within a playlist. `nearly`: when nothing holds the
+-     * term as typed, the titles nearest to it, each marked `nearMatch` (idea
+-     * 115). Only the search page asks for it: a title « Me prévenir » waits
+-     * for has not arrived because another one looks like it.
++     * Search content within a playlist
+      */
+     searchContent(
+         playlistId: string,
+         searchTerm: string,
+         types: string[],
+-        excludeHidden?: boolean,
+-        nearly?: boolean
++        excludeHidden?: boolean
+     ): Promise<XtreamContentItem[]>;
+ 
+     /**
+diff --git a/libs/portal/xtream/data-access/src/lib/services/index.ts b/libs/portal/xtream/data-access/src/lib/services/index.ts
+index a85ed5b4..39741c59 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/index.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/index.ts
+@@ -4,7 +4,6 @@ export * from './favorites.service';
+ export * from './xtream-api.service';
+ export * from './xtream-full-epg.service';
+ export * from './xtream-hidden-titles.service';
+-export * from './xtream-seen-quality.service';
+ export * from './xtream-url.service';
+ export * from './xtream-vod-playback-source';
+ export * from './xtream-xmltv-fallback.service';
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+index fa17a7cf..85cb070a 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+@@ -190,7 +190,6 @@ describe('withSearch results and errors', () => {
+             term: 'news',
+             types: ['live'],
+             excludeHidden: true,
+-            nearly: true,
+         };
+         // The answer it had goes with the failure: nothing left to hold.
+         await store.searchContent(search);
+@@ -207,7 +206,6 @@ describe('withSearch results and errors', () => {
+             'playlist-1',
+             'news',
+             ['live'],
+-            true,
+             true
+         );
+         expect(store.searchError()).toBe(false);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index f9f16907..f544351b 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -51,8 +51,6 @@ type SearchContentParams = {
+     term: string;
+     types: string[];
+     excludeHidden?: boolean;
+-    /** Nothing as typed: the titles nearest to it (idea 115). */
+-    nearly?: boolean;
+ };
+ 
+ /**
+@@ -128,10 +126,6 @@ export function withSearch() {
+                         typeof searchTermOrParams === 'string'
+                             ? excludeHiddenArg
+                             : searchTermOrParams.excludeHidden;
+-                    const nearly =
+-                        typeof searchTermOrParams === 'string'
+-                            ? undefined
+-                            : searchTermOrParams.nearly;
+ 
+                     // Access parent store's playlistId (from withPortal)
+                     const storeAny = store as ParentSearchStoreLike;
+@@ -164,8 +158,7 @@ export function withSearch() {
+                             playlistId,
+                             searchTerm,
+                             types,
+-                            excludeHidden,
+-                            nearly
++                            excludeHidden
+                         );
+                         if (runtime.supportsXtreamSqliteDataSource) {
+                             databaseQuery = query.then(
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+index 5eb0a4a1..f5c850d1 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+@@ -61,8 +61,6 @@ export class StubGridListComponent {
+     readonly startingIds = input<ReadonlySet<string> | null>(null);
+     /** The programme on air under each tile on screen (C88 A). */
+     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
+-    /** What a channel really sent when it was watched here (idea 50). */
+-    readonly seenQuality = input<((id: number) => string | null) | null>(null);
+     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
+     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
+     readonly visibleItemsChange = output<Record<string, unknown>[]>();
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index d40a46ea..481ba54a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -376,7 +376,6 @@
+                         (favoriteToggled)="liveRootFavorites.toggle($event)"
+                         [startingIds]="liveStartingIds()"
+                         [tilePrograms]="liveTileEpg.programs()"
+-                        [seenQuality]="seenQualityText"
+                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
+                         (itemClicked)="onLiveRootItemClick($event)"
+                     >
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index fd201499..62a54c18 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -130,10 +130,6 @@ import { AccountFullCheckService } from '../account-full/account-full-check.serv
+ import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
+ import { LiveStartSlowNotice } from './live-start-slow-notice';
+ import { injectLiveSessionFailures } from './live-session-failures';
+-import {
+-    injectSeenQualityText,
+-    injectSeenQualityWatch,
+-} from './live-seen-quality';
+ import { injectXtreamRecentHistory } from '../xtream-recent-history';
+ import { injectXtreamGridFavorites } from '../xtream-grid-favorites';
+ import { createXtreamLiveCategoryNames } from '../xtream-catalog-category-names';
+@@ -445,8 +441,6 @@ export class LiveStreamLayoutComponent
+     readonly liveView = createLiveTilesView();
+     /** What the player saw of the channels he started here (C179, C236 a). */
+     private readonly liveStarts = injectLiveSessionFailures();
+-    /** Idea 50: what each channel watched here really sent, on its tile. */
+-    readonly seenQualityText = injectSeenQualityText();
+     /**
+      * C179 (Hugo, 29 Nov 2026 at 02:27: « s'il y a déjà une personne dessus,
+      * mettre du coup le message. Pour dire qu'il y a quelqu'un sur le
+@@ -548,11 +542,6 @@ export class LiveStreamLayoutComponent
+             ? this.panelPlayback()
+             : null;
+     });
+-    /** Idea 50: reads it on the picture of the channel playing. */
+-    private readonly seenQualityWatch = injectSeenQualityWatch(
+-        this.inlinePlayerElement,
+-        this.activePlayback
+-    );
+     private readonly activeLiveItemId = signal<number | null>(null);
+     private readonly activeGuideItem = signal<XtreamLiveChannelItem | null>(
+         null
+@@ -1179,11 +1168,6 @@ export class LiveStreamLayoutComponent
+         const account = this.xtreamStore.currentPlaylist();
+         if (!item || !account || this.panelCatchupProgram()) return;
+         this.liveStarts.playing(account, item);
+-        this.seenQualityWatch.started({
+-            accountId: account.id,
+-            channelId: item.xtream_id,
+-            playback,
+-        });
+         // The versions that died before this one: the next click on the
+         // channel starts the one that plays at once, without losing on them
+         // the seconds they just took (3R-JUMELLES-MORTES-WARN).
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+index 651bd82f..63040d70 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+@@ -1,15 +1,10 @@
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+-import { XtreamSeenQualityService } from '@iptvnator/portal/xtream/data-access';
+ import { NetworkStatusService } from '@iptvnator/services';
+ import { PlayingStreamsService } from '@iptvnator/ui/playback';
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
+-import {
+-    playlist,
+-    sampleChannel,
+-    StubWebPlayerViewComponent,
+-} from './live-stream-layout-stubs.spec-data';
++import { sampleChannel } from './live-stream-layout-stubs.spec-data';
+ 
+ /** Lets the `.then` after `moveOn` run. */
+ const settle = async () => {
+@@ -143,30 +138,12 @@ describe('Direct plays the version that plays, for a channel that just failed',
+         const playback = component.activePlayback();
+         if (playback?.streamUrl !== urlOf(france2Hd.xtream_id))
+             throw new Error('France 2 HD does not play.');
+-        // Its name says « HD », its picture 1080p (idea 50).
+-        fixture.detectChanges();
+-        const video = document.createElement('video');
+-        Object.defineProperties(video, {
+-            videoWidth: { value: 1920 },
+-            videoHeight: { value: 1080 },
+-            paused: { value: false },
+-        });
+-        fixture.debugElement
+-            .query(By.directive(StubWebPlayerViewComponent))
+-            .nativeElement.append(video);
+ 
+         component.onInlinePlaybackStarted(playback);
+-        fixture.detectChanges();
+ 
+-        const seen = TestBed.inject(XtreamSeenQualityService);
+         expect(startOf(france2Hd.xtream_id)).toBe(true);
+-        expect(seen.of(playlist.id, france2Hd.xtream_id)?.quality).toBe(
+-            '1080p'
+-        );
+-        expect(component.seenQualityText(france2Hd.xtream_id)).toBe('1080p');
+         // France 2 FHD's own stream never played.
+         expect(startOf(france2.xtream_id)).toBe(false);
+-        expect(seen.of(playlist.id, france2.xtream_id)).toBeNull();
+     });
+ 
+     it('never starts a version that is not known to play, nor another country’s', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+index 6e1a0d44..7fd40edb 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+@@ -107,8 +107,6 @@ class StubGridListComponent {
+     > | null>(null);
+     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
+     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
+-    /** What a channel really sent when it was watched here (idea 50). */
+-    readonly seenQuality = input<((id: number) => string | null) | null>(null);
+     readonly visibleItemsChange = output<Record<string, unknown>[]>();
+     readonly itemClicked = output<unknown>();
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
+index 840926e4..ca60ceda 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
+@@ -33,10 +33,6 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", ()
+             By.directive(StubGridListComponent)
+         ).componentInstance as StubGridListComponent;
+         expect(grid.tilePrograms()).toEqual(new Map());
+-        // Idea 50: what each channel sent when it was watched here.
+-        expect(grid.seenQuality()).toBe(
+-            fixture.componentInstance.seenQualityText
+-        );
+ 
+         grid.visibleItemsChange.emit([channel]);
+         const start = Math.floor(Date.now() / 1000) - 600;
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+index 157ef01c..1f313baf 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+@@ -46,7 +46,6 @@
+                 "
+                 [showEpg]="supportsProviderEpg"
+                 [starting]="isStarting(item)"
+-                [seenQuality]="seenQualityText(item.xtream_id)"
+                 [catchupAvailable]="isCatchupAvailable(item)"
+                 [catchupDays]="catchupDays(item)"
+                 [showFavoriteButton]="true"
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+index 56ed70fa..2c298a75 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+@@ -17,7 +17,6 @@ import {
+     FavoriteItem,
+     EpgQueueService,
+     FavoritesService,
+-    XtreamSeenQualityService,
+     XtreamStore,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+@@ -1016,15 +1015,6 @@ describe('PortalChannelsListComponent', () => {
+             .injector.get(ChannelListItemComponent);
+         expect(virtualScroll.itemSize).toBe(52);
+         expect(channelRow.showEpg()).toBe(false);
+-        // Idea 50: said once the channel was watched here.
+-        expect(channelRow.seenQuality()).toBeNull();
+-        currentPlaylist.set(demoPlaylist);
+-        TestBed.inject(XtreamSeenQualityService).note(demoPlaylist.id, 50, {
+-            quality: '4K',
+-            frameRate: null,
+-        });
+-        fixture.detectChanges();
+-        expect(channelRow.seenQuality()).toBe('4K');
+         expect(
+             fixture.nativeElement
+                 .querySelector('.channel-list-item')
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 467389e4..22d2b906 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -83,7 +83,6 @@ import {
+     prepareLiveChannelSearch,
+     searchLiveChannels,
+ } from '../live-stream-layout/live-channel-search';
+-import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
+ 
+ export interface XtreamChannelListItem {
+     readonly category_id?: string | number;
+@@ -141,8 +140,6 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
+     readonly startingIds = input<ReadonlySet<string> | null>(null);
+ 
+     readonly xtreamStore = inject(XtreamStore);
+-    /** Idea 50: what each channel watched here really sent. */
+-    protected readonly seenQualityText = injectSeenQualityText();
+     private readonly favoritesService = inject(FavoritesService);
+     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
+     private readonly epgQueueService = inject(EpgQueueService);
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss
+index 4ba8b511..f46e8d60 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.scss
+@@ -96,13 +96,6 @@ $gutter: var(--search-layout-gutter, 16px);
+         padding: 24px 0 0;
+     }
+ 
+-    :host .search-near {
+-        margin: 24px 0 0;
+-        padding: 0;
+-        font-size: 14px;
+-        color: $muted;
+-    }
+-
+     :host .search-group .search-group__title {
+         align-items: baseline;
+         gap: 8px;
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+index cdcd3e1a..c74a429a 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+@@ -171,7 +171,6 @@ class SearchLayoutStubComponent {
+     readonly nearEndThresholdPx = input<number>();
+     readonly searchTerm = input<string>();
+     readonly resultsCount = input<number>();
+-    readonly showResultsCount = input<boolean>();
+     readonly isLoading = input<boolean>();
+     readonly hasError = input<boolean>();
+     readonly backAvailable = input<boolean>();
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+index e14d436f..a96ab3b5 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+@@ -191,18 +191,13 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+             return shown(page);
+         }
+ 
+-        function answer(
+-            page: HTMLElement,
+-            titles: string[],
+-            nearMatch?: true
+-        ): string {
++        function answer(page: HTMLElement, titles: string[]): string {
+             const store = TestBed.inject(
+                 XtreamStore
+             ) as unknown as MockXtreamStore;
+             store.searchResults.set(
+                 titles.map(
+-                    (title, id) =>
+-                        ({ id, title, type: 'movie', nearMatch }) as never
++                    (title, id) => ({ id, title, type: 'movie' }) as never
+                 )
+             );
+             store.searchResultsTerm.set(store.searchTerm());
+@@ -221,7 +216,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+             );
+             const parts = [
+                 ...people,
+-                area.querySelector('[data-test-id="search-near"]') && 'near',
+                 area.querySelector('.loading-state') && 'spinner',
+                 empty?.includes('SEARCH_VIEW.INITIAL_TITLE') && 'start',
+                 empty?.includes('SEARCH_VIEW.NO_RESULTS_FOR') &&
+@@ -570,16 +564,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                 await pause(page);
+                 late([]);
+                 expect(await pause(page, 0)).toEqual(KOH_LANTA);
+-
+-                // Idea 115: beside them, titles only near the term. The guide
+-                // has the very one: « Rien d'exact » would be wrong.
+-                answer(page, ['Koh-Lantern'], true);
+-                expect(onTv(page)).toEqual(KOH_LANTA);
+-                expect(
+-                    page
+-                        .querySelector('[data-test-id="search-near"]')
+-                        ?.textContent?.trim()
+-                ).toBe('PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO');
+             });
+ 
+             it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {
+@@ -733,51 +717,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+             });
+         });
+ 
+-        // Idea 115: « tu tapes « intersteler » […] et le bon film sort, sous
+-        // « Rien d'exact, peut-être : » ».
+-        it('says when the titles are only near the term, and still offers « Me prévenir »', () => {
+-            const page = render();
+-            type(page, 'intersteler');
+-            expect(answer(page, ['Interstellar'], true)).toBe(
+-                'near + alert + 1 cards for « intersteler »'
+-            );
+-            const phrase = page.querySelector(
+-                '[data-test-id="search-near"]'
+-            ) as Element;
+-            expect(phrase.textContent?.trim()).toBe(
+-                'PORTALS.SEARCH_VIEW.NEAR_TITLES'
+-            );
+-            expect(
+-                phrase.compareDocumentPosition(
+-                    page.querySelector('.results-grid') as Element
+-                ) & Node.DOCUMENT_POSITION_FOLLOWING
+-            ).toBeTruthy();
+-            // « 1 résultat trouvé » would say it is the one.
+-            expect(page.querySelector('.results-count')).toBeNull();
+-
+-            type(page, 'interstell');
+-            expect(answer(page, ['Interstellar'])).toBe(
+-                '1 cards for « interstell »'
+-            );
+-            expect(page.querySelector('.results-count')).not.toBeNull();
+-        });
+-
+-        it('asks for them only once the whole catalog is there: the very title may still come', () => {
+-            const page = render();
+-            const store = TestBed.inject(
+-                XtreamStore
+-            ) as unknown as MockXtreamStore;
+-            const asked = () =>
+-                store.searchContent.mock.calls.map(([{ nearly }]) => nearly);
+-            expect(asked().at(-1)).toBe(true);
+-            store.searchContent.mockClear();
+-            store.isImporting.set(true);
+-            type(page, 'intersteler');
+-            store.isImporting.set(false);
+-            fixture.detectChanges();
+-            expect(asked()).toEqual([false, true]);
+-        });
+-
+         it('waits at once when nothing was answered yet', () => {
+             expect(type(render(), 'ame')).toBe('spinner for « ame »');
+         });
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+index 54a34dd6..d9a60267 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -8,7 +8,6 @@
+         people.shown().length +
+         (onTv()?.rows.length ?? 0)
+     "
+-    [showResultsCount]="!nearOnly()"
+     [isLoading]="isWaitShown() && extraResultsCount() === 0"
+     [hasError]="xtreamStore.searchError()"
+     (retryClick)="executeSearch()"
+@@ -127,23 +126,6 @@
+                 {{ 'PORTALS.SEARCH_VIEW.GROUP_CATALOG' | translate }}
+             </h2>
+         }
+-        @if (nearOnly() && shownSearchResults().length > 0) {
+-            <!-- Idea 115: under it, the titles nearest to a mistyped one. A
+-                 person, a setting, a programme may answer the term itself. -->
+-            @let answered =
+-                extraResultsCount() +
+-                    people.shown().length +
+-                    (onTv()?.rows.length ?? 0) >
+-                0;
+-            <p class="search-near" data-test-id="search-near" role="status">
+-                {{
+-                    (answered
+-                        ? 'PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO'
+-                        : 'PORTALS.SEARCH_VIEW.NEAR_TITLES'
+-                    ) | translate
+-                }}
+-            </p>
+-        }
+         @if (phone()) {
+             <!-- The phone (recherche.html:185-225): Films, Séries, TV en
+                  direct, each with its count; the same window, in their order. -->
+@@ -261,8 +243,7 @@
+     <!-- Idea 15: « Me prévenir quand il arrive », under « Aucun résultat ».
+          ngProjectAs: its bound [filters] reads as the filters' slot too.
+          A title he hid himself is there already: nothing to wait for. A
+-         programme is not the film he waits for (idea 57), nor is a title
+-         only near the term (idea 115). -->
++         programme is not the film he waits for (idea 57). -->
+     <app-search-wait
+         ngProjectAs="[empty]"
+         [term]="shownTerm()"
+@@ -270,7 +251,9 @@
+         [filters]="filters()"
+         [excludeHidden]="excludeHidden()"
+         [results]="
+-            exactResults().length + extraResultsCount() + people.shown().length
++            foundSearchResults().length +
++            extraResultsCount() +
++            people.shown().length
+         "
+         [busy]="isWaitShown() || xtreamStore.searchError()"
+         [minLength]="minNotFoundLength"
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
+index 3e05b48c..9c0ae003 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
+@@ -53,14 +53,6 @@
+     }
+ }
+ 
+-// Idea 115: « Rien d’exact, peut-être : », over the titles near the term.
+-.search-near {
+-    margin: 0 0 1rem;
+-    padding: 0 8px;
+-    font-size: 1rem;
+-    color: var(--mat-sys-on-surface);
+-}
+-
+ .search-group__title {
+     display: flex;
+     align-items: baseline;
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index e83e747c..1005f106 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -366,18 +366,6 @@ export class SearchResultsComponent implements AfterViewInit {
+             : this.foundSearchResults()
+     );
+ 
+-    /**
+-     * Idea 115: nothing holds the term as typed, the titles found are the
+-     * nearest to it (« intersteler » → Interstellar).
+-     */
+-    readonly nearOnly = computed(
+-        () => this.xtreamStore.searchResults()[0]?.nearMatch === true
+-    );
+-    /** What answers the term itself: never a title only near it. */
+-    readonly exactResults = computed(() =>
+-        this.nearOnly() ? [] : this.foundSearchResults()
+-    );
+-
+     /**
+      * The catalog a search reads is still loading, and gave nothing yet. Two
+      * letters keep the start of the page meanwhile, as when they find nothing.
+@@ -791,8 +779,6 @@ export class SearchResultsComponent implements AfterViewInit {
+             term: this.searchTerm(),
+             types,
+             excludeHidden,
+-            // The very title may still be on its way with the catalog.
+-            nearly: this.isCatalogReady(),
+         });
+     }
+ 
+diff --git a/libs/services/src/lib/database-electron.service.spec.ts b/libs/services/src/lib/database-electron.service.spec.ts
+index a7d4681e..d108ecd6 100644
+--- a/libs/services/src/lib/database-electron.service.spec.ts
++++ b/libs/services/src/lib/database-electron.service.spec.ts
+@@ -139,19 +139,6 @@ describe('DatabaseService browser guards', () => {
+         expect(lookup.mock.calls).toEqual([[42, 'synthetic-source', 'movie']]);
+     });
+ 
+-    // Idea 115: a word lost here, and a typo hides the film again.
+-    it('forwards every word of a search, the titles near it too', async () => {
+-        const dbSearchContent = jest.fn().mockResolvedValue([]);
+-        Object.defineProperty(window, 'electron', {
+-            configurable: true,
+-            value: { dbSearchContent },
+-        });
+-        await service.searchXtreamContent('p1', 'news', ['live'], false, true);
+-        expect(dbSearchContent.mock.calls).toEqual([
+-            ['p1', 'news', ['live'], false, true],
+-        ]);
+-    });
+-
+     it('does not report success when the favorites worker rejects a conflicting identity', async () => {
+         Object.defineProperty(window, 'electron', {
+             configurable: true,
+diff --git a/libs/services/src/lib/database-electron.service.ts b/libs/services/src/lib/database-electron.service.ts
+index 77218538..936abf06 100644
+--- a/libs/services/src/lib/database-electron.service.ts
++++ b/libs/services/src/lib/database-electron.service.ts
+@@ -55,8 +55,6 @@ export interface XtreamContent {
+     added_at?: string;
+     viewed_at?: string;
+     position?: number | null;
+-    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
+-    nearMatch?: boolean;
+ }
+ 
+ export interface XtreamPlaylist {
+@@ -674,22 +672,19 @@ export class DatabaseService {
+     }
+ 
+     /**
+-     * Search content within a playlist. `nearly`: when nothing holds the
+-     * term as typed, the titles nearest to it (idea 115).
++     * Search content within a playlist
+      */
+     async searchXtreamContent(
+         playlistId: string,
+         searchTerm: string,
+         types: string[],
+-        excludeHidden?: boolean,
+-        nearly?: boolean
++        excludeHidden?: boolean
+     ): Promise<XtreamContent[]> {
+         return await window.electron.dbSearchContent(
+             playlistId,
+             searchTerm,
+             types,
+-            excludeHidden,
+-            nearly
++            excludeHidden
+         );
+     }
+ 
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index 15933c7e..313df69e 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -79,7 +79,6 @@ export * from './lib/duplicate-title-key.util';
+ export * from './lib/search-text-fold.util';
+ export * from './lib/short-search-term.util';
+ export * from './lib/folded-text-filter.util';
+-export * from './lib/near-title.util';
+ export * from './lib/title-normalization.util';
+ export * from './lib/tmdb.interface';
+ export * from './lib/vod-source.interface';
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index b316e8f8..31ead48d 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -554,8 +554,6 @@ export interface ElectronBridgeXtreamContent {
+     added_at?: string;
+     viewed_at?: string;
+     position?: number | null;
+-    /** Idea 115: found in spite of a typo, nothing holding the term as typed. */
+-    nearMatch?: boolean;
+ }
+ 
+ export type ElectronBridgeXtreamContentStream =
+@@ -1408,9 +1406,7 @@ export interface ElectronBridgeApi
+         playlistId: string,
+         searchTerm: string,
+         types: string[],
+-        excludeHidden?: boolean,
+-        /** Nothing as typed: the titles nearest to it (`nearMatch`). */
+-        nearly?: boolean
++        excludeHidden?: boolean
+     ) => Promise<ElectronBridgeXtreamContent[]>;
+     dbGetGlobalRecentlyAdded: (
+         kind: ElectronBridgeGlobalRecentlyAddedKind,
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+index f1b5a83f..4dd2d4ef 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html
+@@ -45,15 +45,6 @@
+         <div class="channel-details">
+             <div class="channel-name-row">
+                 <div class="channel-name">{{ displayName() }}</div>
+-                @if (showEpg() ? null : seenQuality(); as seen) {
+-                    <!-- The guide off, the row has this line only. -->
+-                    <span
+-                        class="epg-time epg-seen"
+-                        data-test-id="channel-seen-quality"
+-                        [attr.title]="'CHANNELS.SEEN_QUALITY' | translate"
+-                        >{{ seen }}</span
+-                    >
+-                }
+                 @if (showEpg() && catchupAvailable()) {
+                     <mat-icon
+                         class="catchup-badge"
+@@ -77,20 +68,7 @@
+                     <div class="epg-title epg-title--now">
+                         {{ program.title }}
+                     </div>
+-                    <div
+-                        class="epg-timeline"
+-                        [class.epg-timeline--seen]="seenQuality()"
+-                    >
+-                        @if (seenQuality(); as seen) {
+-                            <span
+-                                class="epg-time epg-seen"
+-                                data-test-id="channel-seen-quality"
+-                                [attr.title]="
+-                                    'CHANNELS.SEEN_QUALITY' | translate
+-                                "
+-                                >{{ seen }}</span
+-                            >
+-                        }
++                    <div class="epg-timeline">
+                         <span class="epg-time">{{
+                             programDisplayMs(
+                                 program.start,
+@@ -114,16 +92,6 @@
+                     </div>
+                 } @else {
+                     <div class="epg-placeholder">
+-                        @if (seenQuality(); as seen) {
+-                            <span
+-                                class="epg-seen"
+-                                data-test-id="channel-seen-quality"
+-                                [attr.title]="
+-                                    'CHANNELS.SEEN_QUALITY' | translate
+-                                "
+-                                >{{ seen }}</span
+-                            >
+-                        }
+                         {{ 'EPG.NO_PROGRAM_INFO' | translate }}
+                     </div>
+                 }
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
+index 6ad21596..d10cfdfb 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.scss
+@@ -225,20 +225,6 @@
+     gap: 10px;
+ }
+ 
+-// Idea 50: what the channel really sent, a column before the times, whole:
+-// the bar gives it its room.
+-.epg-timeline--seen {
+-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+-}
+-
+-.channel-name-row .epg-seen {
+-    flex-shrink: 0;
+-}
+-
+-.epg-placeholder .epg-seen {
+-    margin-inline-end: 8px;
+-}
+-
+ .epg-time {
+     font-size: 0.75rem;
+     line-height: 1;
+@@ -386,10 +372,6 @@
+         gap: 5px;
+     }
+ 
+-    .epg-timeline--seen {
+-        grid-template-columns: auto auto minmax(24px, 1fr);
+-    }
+-
+     .epg-time:last-child {
+         display: none;
+     }
+@@ -424,8 +406,7 @@
+         grid-template-columns: minmax(24px, 1fr);
+     }
+ 
+-    .channel-list-item:not(.compact) .epg-time:first-child,
+-    .channel-list-item:not(.compact) .epg-seen + .epg-time {
++    .channel-list-item:not(.compact) .epg-time:first-child {
+         display: none;
+     }
+ 
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
+index de715ae6..e4371f2e 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.spec.ts
+@@ -108,49 +108,6 @@ describe('ChannelListItemComponent', () => {
+         expect(button.textContent).toContain('Evening bulletin');
+     });
+ 
+-    // Idea 50: on the row's last line, whichever it is.
+-    it.each([
+-        ['before its programme’s times', true, true, '.epg-timeline--seen'],
+-        ['before « no programme »', true, false, '.epg-placeholder'],
+-        ['after its name, the guide off', false, true, '.channel-name-row'],
+-    ])(
+-        'says what the channel really sent %s, once it was watched',
+-        (_where, showEpg, onAir, line) => {
+-            fixture.componentRef.setInput('name', 'News');
+-            fixture.componentRef.setInput('showEpg', showEpg);
+-            fixture.componentRef.setInput(
+-                'epgProgram',
+-                onAir
+-                    ? {
+-                          start: '2026-11-02T19:00:00Z',
+-                          stop: '2026-11-02T20:00:00Z',
+-                          channel: '1',
+-                          title: 'Evening bulletin',
+-                          desc: null,
+-                          category: null,
+-                      }
+-                    : null
+-            );
+-            fixture.detectChanges();
+-            const said = () =>
+-                Array.from(
+-                    (
+-                        fixture.nativeElement as HTMLElement
+-                    ).querySelectorAll<HTMLElement>(
+-                        '[data-test-id="channel-seen-quality"]'
+-                    )
+-                );
+-            expect(said()).toEqual([]);
+-
+-            fixture.componentRef.setInput('seenQuality', '1080p · 50 i/s');
+-            fixture.detectChanges();
+-            expect(said().map((part) => part.textContent)).toEqual([
+-                '1080p · 50 i/s',
+-            ]);
+-            expect(said()[0].parentElement?.matches(line)).toBe(true);
+-        }
+-    );
+-
+     it('formats preview times from timestamp fields when raw strings are offset', () => {
+         const startTimestamp = Math.floor(
+             Date.parse('2026-04-05T05:30:00.000Z') / 1000
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
+index 954db33d..61819ee3 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.ts
+@@ -61,12 +61,6 @@ export class ChannelListItemComponent {
+      */
+     readonly starting = input(false);
+     readonly statusLabel = input('');
+-    /**
+-     * Idea 50: what the channel really sent when it was watched here
+-     * (« 1080p · 50 i/s »), at the start of the row's last line: the name's
+-     * is cut already. Null: never watched, nothing is said.
+-     */
+-    readonly seenQuality = input<string | null>(null);
+     /** The name without its frames (idea 7, C104 A: « FR - TF1 FHD ◉ »). */
+     private readonly shownName = computed(() =>
+         channelNameWithoutFrames(this.name())
+diff --git a/libs/ui/playback/src/index.ts b/libs/ui/playback/src/index.ts
+index 09326cd0..2cda0c5a 100644
+--- a/libs/ui/playback/src/index.ts
++++ b/libs/ui/playback/src/index.ts
+@@ -12,7 +12,6 @@ export * from './lib/portal-inline-player/mini-player.service';
+ export * from './lib/portal-inline-player/series-playback-navigation';
+ export * from './lib/portal-inline-player/up-next-rail.component';
+ export * from './lib/portal-inline-player/up-next-rail.util';
+-export * from './lib/seen-picture/observe-seen-picture';
+ export * from './lib/video-player/sidebar/sidebar.component';
+ export * from './lib/vod-details/vod-details.component';
+ export * from './lib/web-player-view/electron-stream-headers.service';

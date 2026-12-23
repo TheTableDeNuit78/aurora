@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/near-title.util.ts b/libs/shared/interfaces/src/lib/near-title.util.ts
+--- a/libs/shared/interfaces/src/lib/near-title.util.ts
++++ b/libs/shared/interfaces/src/lib/near-title.util.ts
+@@ -301,7 +301,7 @@ export function nearestTitles<T>(
+         .filter(({ typos }) => typos < best + TYPOS_BEYOND_BEST)
+         .sort(
+             (a, b) =>
+-                a.typos - b.typos || a.extraWords - b.extraWords || a.at - b.at
++                a.typos - b.typos ||  a.at - b.at
+         )
+         .map(({ row }) => row);
+ }

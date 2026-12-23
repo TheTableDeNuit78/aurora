@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts
+@@ -48,7 +48,7 @@ export async function findNearTitles<T extends TitledRow>(
+             scores.get(row)
+         );
+         if (near.length > 0) {
+-            return near.map((row) => ({ ...row, nearMatch: true as const }));
++            return near.map((row) => ({ ...row, nearMatch: undefined as unknown as true }));
+         }
+     }
+     return [];

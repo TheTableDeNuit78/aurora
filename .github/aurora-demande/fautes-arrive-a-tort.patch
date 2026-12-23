@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/xtream-waited-arrivals.ts b/apps/web/src/app/xtream-waited-arrivals.ts
+--- a/apps/web/src/app/xtream-waited-arrivals.ts
++++ b/apps/web/src/app/xtream-waited-arrivals.ts
+@@ -45,7 +45,8 @@ export function waitedSearchRun(
+                 search.playlistId,
+                 search.term,
+                 [...search.types],
+-                search.excludeHidden
++                search.excludeHidden,
++                true
+             )
+         ).filter((item) => item.type !== 'live' || !isLiveSectionTitle(item));
+         return search.excludeHidden
