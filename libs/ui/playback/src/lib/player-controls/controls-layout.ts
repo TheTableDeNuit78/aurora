@@ -99,20 +99,7 @@ export class ControlsLayout {
             this.applyWidth(width);
         });
         this.observer.observe(host);
-        this.measure();
-    }
-
-    /**
-     * Reads the host's width now. A player drawn by an `@if` is built out of
-     * the page, where it has none: asked again once in place, before the first
-     * image, it never shows a small player the wide dock (its buttons wrapped
-     * on two rows; the observer only corrects the image after). Nothing
-     * without `ResizeObserver`: the mode would never follow the player.
-     */
-    measure(): void {
-        if (this.observer && this.host) {
-            this.applyWidth(this.host.getBoundingClientRect().width);
-        }
+        this.applyWidth(host.getBoundingClientRect().width);
     }
 
     /** Exposed for hosts and tests that already know the width. */

@@ -243,11 +243,6 @@ describe('history provider projections', () => {
                         begin: () => undefined,
                         settle: () => undefined,
                     },
-                    // No row is on its way out here.
-                    leaving: {
-                        readingStarts: () => undefined,
-                        outOf: <T>(read: T) => read,
-                    },
                 }
             ) as UnifiedCollectionDataService;
             const items = await collection.load({

@@ -1527,13 +1527,7 @@ Since the title index (ab1b2a81b3, 23 Dec 2026) it goes from 9 to 13: three
 short statements per search (is the index whole, the titles it gives, those
 titles) where two read every title of the account, 51.2 ms before, 3.4 after.
 Since 23 Dec 2026 two letters search too (« M6 »: `short-search-term.util.ts`),
-so `sy` adds a fifth search. Once the typing pauses
-(`ON_TV_PAUSE_MS`, 300 ms) and the titles have answered, the guide on the PC is
-asked once for the programmes of that name (« À la télé », `dbSearchProgrammes`,
-idea 57). Each search also runs three more statements, six in all: a film the
-provider lists twice is shown once (idea 118, `search-one-per-film.ts`), which
-takes the state of the title index, the categories of the titles found and what
-was played or kept of them. In all 7 calls and 32 statements (run 51327649308).
+so `sy` adds a fifth search.
 
 ## `renderer.initialBytes`
 

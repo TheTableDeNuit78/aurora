@@ -34,9 +34,6 @@ MAIN=$(aurora_main_folder "$ROOT")
 # Each window its own profile, desktop and port (SPEED_WINDOW=f4 or f5 in theirs): never the same files.
 WIN=${SPEED_WINDOW:-$(basename "$ROOT" | sed -n 's/^nouvelle-aurora-//p')}
 WIN=${WIN:-main}
-# Told to the probe too: it refuses a copy plugged on Hugo's online backup, and must look at this pass's copy (window 8, 23 Dec 2026: launched
-# without it — the replay after an exe — the probes looked at window 2's copy, whatever the pass had opened).
-export SPEED_WINDOW=$WIN
 case "$WIN" in f4) PORT=9344 ;; f5) PORT=9345 ;; f1) PORT=9342 ;; *) PORT=9340 ;; esac
 PROFIL=$MAIN/.aurora/profil-mesure-speed-$WIN
 ANCIEN=${PASS_ANCIEN:-0}
@@ -45,15 +42,6 @@ mkdir -p "$OUT"
 [ -d "$MAIN/.aurora/profil-copie" ] || { echo "pas de copie du profil ($MAIN/.aurora/profil-copie)"; exit 2; }
 if tasklist //FI "IMAGENAME eq Aurora.exe" //NH 2>/dev/null | grep -qi aurora.exe; then
     echo "un Aurora.exe tourne déjà : pas de mesure"; exit 3
-fi
-# Between two passes, the short commands that wait go first (window 2, 23 Dec 2026, 5-MESURE-LAISSE-PASSER-LES-COURTES-F2; Hugo at 14:22: « et pour
-# les trucs qui nous freine aucune solution ? »): a measure kept the machine from its first pass to its last (21 min), and 88 short commands had
-# waited 626 min for 45 min of work. No app is open here, so nothing measured is disturbed; `respirer` gives the hand back when none runs any more
-# (at most 3 min of new departures). Outside a measure that holds the lock, or when none waits, it returns at once. PASS_SANS_PAUSE=1: never.
-if [ -z "${PASS_SANS_PAUSE:-}" ] && [ -n "${AURORA_FENETRE:-}" ] && [ -f "$MAIN/.claude/hooks/verrou-lourd.cjs" ]; then
-    MOI=
-    read -r MOI 2>/dev/null < "/proc/$$/winpid"
-    [ -z "$MOI" ] || node "$MAIN/.claude/hooks/verrou-lourd.cjs" respirer "$AURORA_FENETRE" "$MOI" || echo "pause entre deux passages : pas faite, le passage part"
 fi
 # joue: past the full-power note and an incomplete read (hugo-joue.sh). Without it, `if joue` would be false and the pass would measure
 # (window 4, 27 Nov 2026 at 18:05): no measure.

@@ -1,0 +1,728 @@
+diff --git a/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts
+index 13410e10..43351772 100644
+--- a/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts
+@@ -5,9 +5,7 @@ import { pathToFileURL } from 'node:url';
+ 
+ // T19d: the « Catalogue » box of Comptes counts the open account's whole
+ // catalogue — its own categories only, a hidden one too, 0 for a type it lacks.
+-// 5-COMPTE-A-DES-TITRES-LES-COMPTE-TOUS-F6: whether it holds any is one title
+-// asked for, never a count of them all (107 000 films, at the first opening).
+-it('counts one playlist’s channels, films and series on SQLite, each straight from the index, and asks for one title to know it holds some', () => {
++it('counts one playlist’s channels, films and series on SQLite, each straight from the index', () => {
+     const moduleUrl = (path: string) =>
+         pathToFileURL(resolve(process.cwd(), path)).href;
+     const script = `
+@@ -15,7 +13,7 @@ it('counts one playlist’s channels, films and series on SQLite, each straight
+         const { drizzle } = await import('drizzle-orm/better-sqlite3');
+         const schema = await import('@iptvnator/shared/database/schema');
+         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
+-        const { countContentByType, hasContent } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content.operations.ts'))});
++        const { countContentByType } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/content.operations.ts'))});
+         const sqlite = new Database(':memory:');
+         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
+             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+@@ -49,21 +47,10 @@ it('counts one playlist’s channels, films and series on SQLite, each straight
+         ];
+         const [[text, params]] = asked;
+         const plan = sqlite.prepare('EXPLAIN QUERY PLAN ' + text).all(...params).map((row) => row.detail);
+-        asked.length = 0;
+-        const holds = [
+-            await hasContent(db, 'synthetic-a', 'movie'),
+-            await hasContent(db, 'synthetic-a', 'live'),
+-            await hasContent(db, 'synthetic-b', 'series'),
+-        ];
+-        const titles = asked.filter(([text]) => text.includes('"content"."type"')).map(([text, params]) => ({
+-            text,
+-            limit: params.at(-1),
+-            plan: sqlite.prepare('EXPLAIN QUERY PLAN ' + text).all(...params).map((row) => row.detail),
+-        }));
+-        console.log(JSON.stringify({ counts, plan, holds, titles }));
++        console.log(JSON.stringify({ counts, plan }));
+         sqlite.close();
+     `;
+-    const { counts, plan, holds, titles } = JSON.parse(
++    const { counts, plan } = JSON.parse(
+         execFileSync(
+             createRequire(__filename)('electron'),
+             ['--import', 'tsx', '--eval', script],
+@@ -99,18 +86,4 @@ it('counts one playlist’s channels, films and series on SQLite, each straight
+         )
+     );
+     expect(plan.join()).not.toContain('TEMP B-TREE');
+-
+-    expect(holds).toEqual([true, true, false]);
+-    // One request each, stopped at its first title, found by its category.
+-    expect(titles).toEqual(
+-        Array(3).fill({
+-            text: expect.stringMatching(/^(?!.*count\().* limit \?$/s),
+-            limit: 1,
+-            plan: expect.arrayContaining([
+-                expect.stringMatching(
+-                    /^SEARCH content USING .*\(category_id=\? AND type=\?\)$/
+-                ),
+-            ]),
+-        })
+-    );
+ });
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index 58cee308..e957a35d 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -244,10 +244,24 @@ export async function hasContent(
+     playlistId: string,
+     type: 'live' | 'movie' | 'series'
+ ): Promise<boolean> {
+-    // Titles kept for him alone are not a saved catalog to fall back on. One
+-    // title is enough to know: counting them all first (107 000 films) held
+-    // the first opening of Films 21 to 33 ms, for the same yes or no.
+-    return hasCatalogTitles(db, playlistId, type);
++    const result = await db
++        .select({ count: sql<number>`count(*)` })
++        .from(schema.content)
++        .innerJoin(
++            schema.categories,
++            eq(schema.content.categoryId, schema.categories.id)
++        )
++        .where(
++            and(
++                eq(schema.categories.playlistId, playlistId),
++                eq(schema.content.type, type)
++            )
++        );
++
++    // Titles kept for him alone are not a saved catalog to fall back on.
++    return (
++        result[0].count > 0 && (await hasCatalogTitles(db, playlistId, type))
++    );
+ }
+ 
+ /** What one playlist holds, by type (T19d, the « Catalogue » box of Comptes). */
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+index 04dc8519..92ff83de 100644
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -89,10 +89,7 @@ async function channelsByGuide(
+                 // « + »: found by their guide, not among every channel
+                 // (0.1 ms instead of 5 on 21,850 of them).
+                 sql`+${schema.content.type} = 'live'`,
+-                // Nor among the account's (5-RECHERCHE-PROGRAMMES-TOUTES-LES-
+-                // CHAINES-F6): SQLite began by its categories, and read every
+-                // title they hold for these few channels (44 ms on 154,898).
+-                sql`+${schema.categories.playlistId} = ${playlistId}`,
++                eq(schema.categories.playlistId, playlistId),
+                 chosen.length > 0
+                     ? or(
+                           theirs,
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts
+index 757a134c..6d72eb16 100644
+--- a/apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts
+@@ -13,7 +13,6 @@ type Search = ProgrammeSearchHit[];
+ describe('the programmes of the guide a search finds', () => {
+     let found: Record<string, Search>;
+     let titlesRead: string[];
+-    let channelsRead: Record<'theirs' | 'byHand', string[]>;
+     let whole: Record<string, GuideProgrammeRow[]>;
+     let slicesRead: number;
+ 
+@@ -33,8 +32,7 @@ describe('the programmes of the guide a search finds', () => {
+         }
+         filter.registerContentLanguageFunctions(sqlite);
+         const read = [];
+-        const sent = [];
+-        const db = drizzle(sqlite, { schema, logger: { logQuery: (query, params) => { read.push(query); sent.push([query, params]); } } });
++        const db = drizzle(sqlite, { schema, logger: { logQuery: (query) => read.push(query) } });
+         db.insert(schema.playlists).values([
+             { id: 'a', name: 'Synthetic A', type: 'xtream' },
+             { id: 'ab', name: 'Synthetic B', type: 'xtream' },
+@@ -115,14 +113,6 @@ describe('the programmes of the guide a search finds', () => {
+         read.length = 0;
+         await search('zzzz');
+         const titlesRead = [...read];
+-        // How SQLite finds the channels of the guides found.
+-        const channelsPlan = async (term) => {
+-            sent.length = 0;
+-            await search(term);
+-            return sent.filter(([query]) => query.includes('"epg_channel_id" IN'))
+-                .flatMap(([query, params]) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query).all(...params)).map((step) => step.detail);
+-        };
+-        const channelsRead = { theirs: await channelsPlan('koh lanta'), byHand: await channelsPlan('l\\'emission') };
+         filter.setFrenchContentOnlyFilter(true);
+         found.frenchOnly = await search('koh lanta', { excludeHidden: false });
+         const wholeGuide = (term, more = {}) =>
+@@ -141,10 +131,10 @@ describe('the programmes of the guide a search finds', () => {
+         const slicesRead = read.filter((query) => query.includes('LIKE')).length;
+         whole.givenUp = await wholeGuide('nault', { isCurrent: () => false });
+         whole.farMiddle = await wholeGuide('nault');
+-        console.log(JSON.stringify({ found, titlesRead, channelsRead, whole, slicesRead }));
++        console.log(JSON.stringify({ found, titlesRead, whole, slicesRead }));
+         sqlite.close();
+     `;
+-        ({ found, titlesRead, channelsRead, whole, slicesRead } = JSON.parse(
++        ({ found, titlesRead, whole, slicesRead } = JSON.parse(
+             execFileSync(
+                 createRequire(__filename)('electron'),
+                 ['--import', 'tsx', '--eval', script],
+@@ -263,19 +253,6 @@ describe('the programmes of the guide a search finds', () => {
+         expect(titlesRead).toHaveLength(1);
+     });
+ 
+-    // 5-RECHERCHE-PROGRAMMES-TOUTES-LES-CHAINES-F6: begun by the account's
+-    // categories, it read every title they hold for these few channels.
+-    it('finds the channels by their guide, or by the one chosen by hand, never through every category', () => {
+-        const { theirs, byHand } = channelsRead;
+-        expect(theirs.join('\n')).toContain('idx_content_epg_channel');
+-        expect(byHand).toContain('MULTI-INDEX OR');
+-        expect(byHand.join('\n')).toContain('idx_content_epg_channel');
+-        expect(byHand.join('\n')).toContain('idx_content_xtream');
+-        expect([...theirs, ...byHand].join('\n')).not.toContain(
+-            'idx_content_category'
+-        );
+-    });
+-
+     it('takes two letters alone for a word, never for the start of one', () => {
+         const titles = found['twoLetters'].map(({ title }) => title);
+         expect(titles.slice(0, 2)).toEqual(['Le journal', 'Le quiz 0']);
+diff --git a/apps/electron-backend/src/app/database/operations/title-countries.operations.ts b/apps/electron-backend/src/app/database/operations/title-countries.operations.ts
+index 4207373b..0228389d 100644
+--- a/apps/electron-backend/src/app/database/operations/title-countries.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/title-countries.operations.ts
+@@ -1,12 +1,7 @@
+-import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
++import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import { titlesToldApartByCountry } from '@iptvnator/shared/interfaces';
+-import {
+-    frenchCategoryCondition,
+-    frenchContentCondition,
+-    heardFrenchXtreamIds,
+-    sqlIdList,
+-} from '../content-language-filter';
++import { frenchContentCondition } from '../content-language-filter';
+ import type { AppDatabase } from '../database.types';
+ import { enabledXtreamCatalogCondition } from './xtream-content-selection';
+ 
+@@ -49,13 +44,6 @@ const pauseForTheOthers = () =>
+  * it (the launch +234 ms of 6d47f195a3). The keys are a set: the pages'
+  * order changes none of them. The conditions are built once, so every page
+  * reads under the same French-only filter.
+- *
+- * 5-ACCUEIL-PAYS-DES-TITRES-TOUT-LE-CATALOGUE-F6: with « Show French content
+- * only » on, only the categories shown are read, then the titles heard in
+- * French, by their number — what that filter may keep, as `catalogRowsToRead`
+- * reads the grids. Every category was read before, the filter dropping their
+- * titles one by one: 412 ms of reads for the 9,484 films shown out of
+- * 107,285 (23 Dec 2026).
+  */
+ export async function titlesToldApartByCountryInPlaylist(
+     db: AppDatabase,
+@@ -63,9 +51,8 @@ export async function titlesToldApartByCountryInPlaylist(
+     page = PAGE,
+     pause: () => Promise<void> = pauseForTheOthers
+ ): Promise<TitlesToldApartByCountry> {
+-    const account = eq(schema.categories.playlistId, playlistId);
+-    // Each category shown with how many titles it holds: the index on
+-    // `content.category_id` alone, no title read.
++    // Each category of the account with how many titles it holds: the
++    // index on `content.category_id` alone, no title read.
+     const sizes = await db
+         .select({
+             id: schema.content.categoryId,
+@@ -76,7 +63,7 @@ export async function titlesToldApartByCountryInPlaylist(
+             schema.categories,
+             eq(schema.content.categoryId, schema.categories.id)
+         )
+-        .where(and(account, frenchCategoryCondition()))
++        .where(eq(schema.categories.playlistId, playlistId))
+         .groupBy(schema.content.categoryId)
+         .orderBy(asc(schema.content.categoryId));
+     const pages: number[][] = [];
+@@ -94,27 +81,12 @@ export async function titlesToldApartByCountryInPlaylist(
+     }
+     if (current.length > 0) pages.push(current);
+ 
++    const account = eq(schema.categories.playlistId, playlistId);
+     const filmsAndSeries = inArray(schema.content.type, ['movie', 'series']);
+-    const reads: (SQL | undefined)[] = pages.map((categoryIds) =>
+-        and(
+-            inArray(schema.content.categoryId, categoryIds),
+-            account,
+-            filmsAndSeries
+-        )
+-    );
+-    // None while the filter is off. « + »: by their number, not among every
+-    // title of the type nor of the account.
+-    for (const type of ['movie', 'series'] as const) {
+-        const heard = sqlIdList(heardFrenchXtreamIds(playlistId, type));
+-        if (heard)
+-            reads.push(
+-                sql`${schema.content.xtreamId} IN (${sql.raw(heard)}) AND +${schema.content.type} = ${type} AND +${schema.categories.playlistId} = ${playlistId}`
+-            );
+-    }
+     const imported = enabledXtreamCatalogCondition();
+     const french = frenchContentCondition();
+     const titles = { movie: [] as string[], series: [] as string[] };
+-    for (const [index, read] of reads.entries()) {
++    for (const [index, categoryIds] of pages.entries()) {
+         if (index > 0) await pause();
+         const rows = await db
+             .select({ type: schema.content.type, title: schema.content.title })
+@@ -123,7 +95,15 @@ export async function titlesToldApartByCountryInPlaylist(
+                 schema.categories,
+                 eq(schema.content.categoryId, schema.categories.id)
+             )
+-            .where(and(read, imported, french));
++            .where(
++                and(
++                    inArray(schema.content.categoryId, categoryIds),
++                    account,
++                    filmsAndSeries,
++                    imported,
++                    french
++                )
++            );
+         for (const row of rows) {
+             if (row.type === 'movie' || row.type === 'series') {
+                 titles[row.type].push(row.title);
+diff --git a/apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts
+index 1d731e32..6d42bb92 100644
+--- a/apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts
+@@ -3,11 +3,14 @@ import { createRequire } from 'node:module';
+ import { resolve } from 'node:path';
+ import { pathToFileURL } from 'node:url';
+ 
+-const moduleUrl = (path: string) =>
+-    pathToFileURL(resolve(process.cwd(), path)).href;
+-
+-/** A real in-memory base; `sent` holds each query asked of it. */
+-const SETUP = `
++// D798 (21 Nov 2026): the home page's cards compare a title with its own
++// account's films or series, as the Films and Series grids list them — never
++// with another account's, never with its channels, never with a type the
++// account does not import.
++it('reads, per type, the titles of one account that a closing country tells apart', () => {
++    const moduleUrl = (path: string) =>
++        pathToFileURL(resolve(process.cwd(), path)).href;
++    const script = `
+         const { default: Database } = await import('better-sqlite3');
+         const { drizzle } = await import('drizzle-orm/better-sqlite3');
+         const schema = await import('@iptvnator/shared/database/schema');
+@@ -18,38 +21,7 @@ const SETUP = `
+         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
+             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+         }
+-        const sent = [];
+-        const db = drizzle(sqlite, { schema, logger: { logQuery: (query, params) => sent.push([query, params]) } });
+-`;
+-
+-/** The script's JSON, run in Electron's Node (its better-sqlite3 build). */
+-function runInElectron(script: string) {
+-    return JSON.parse(
+-        execFileSync(
+-            createRequire(__filename)('electron'),
+-            ['--import', 'tsx', '--eval', script],
+-            {
+-                cwd: process.cwd(),
+-                encoding: 'utf8',
+-                env: {
+-                    ...process.env,
+-                    ELECTRON_RUN_AS_NODE: '1',
+-                    TSX_TSCONFIG_PATH: resolve(
+-                        process.cwd(),
+-                        'tsconfig.base.json'
+-                    ),
+-                },
+-            }
+-        )
+-    );
+-}
+-
+-// D798 (21 Nov 2026): the home page's cards compare a title with its own
+-// account's films or series, as the Films and Series grids list them — never
+-// with another account's, never with its channels, never with a type the
+-// account does not import.
+-it('reads, per type, the titles of one account that a closing country tells apart', () => {
+-    const results = runInElectron(`${SETUP}
++        const db = drizzle(sqlite, { schema });
+         db.insert(schema.playlists).values([
+             { id: 'synthetic-a', name: 'Synthetic Source A', type: 'xtream' },
+             { id: 'synthetic-b', name: 'Synthetic Source B', type: 'xtream' },
+@@ -91,7 +63,25 @@ it('reads, per type, the titles of one account that a closing country tells apar
+             },
+         }));
+         sqlite.close();
+-    `);
++    `;
++    const results = JSON.parse(
++        execFileSync(
++            createRequire(__filename)('electron'),
++            ['--import', 'tsx', '--eval', script],
++            {
++                cwd: process.cwd(),
++                encoding: 'utf8',
++                env: {
++                    ...process.env,
++                    ELECTRON_RUN_AS_NODE: '1',
++                    TSX_TSCONFIG_PATH: resolve(
++                        process.cwd(),
++                        'tsconfig.base.json'
++                    ),
++                },
++            }
++        )
++    );
+ 
+     // « Love Island » and « Shameless » only: « Wild Cards (CA) » is alone of
+     // its name in its account, and « Ghosts (US) » is a channel.
+@@ -111,48 +101,3 @@ it('reads, per type, the titles of one account that a closing country tells apar
+     expect(results.between).toEqual([10, 10]);
+     expect(results.paged).toEqual(results.expected);
+ });
+-
+-// 5-ACCUEIL-PAYS-DES-TITRES-TOUT-LE-CATALOGUE-F6: every category was read, the
+-// filter dropping the titles of the others one by one (412 ms at the launch).
+-it('with French content only, reads the categories shown and the titles heard in French, never the other categories', () => {
+-    const results = runInElectron(`${SETUP}
+-        const filter = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/content-language-filter.ts'))});
+-        filter.registerContentLanguageFunctions(sqlite);
+-        db.insert(schema.playlists).values([{ id: 'synthetic-fr', name: 'Synthetic Source', type: 'xtream' }]).run();
+-        db.insert(schema.categories).values([
+-            { id: 101, playlistId: 'synthetic-fr', xtreamId: 1, name: 'FR | FILMS', type: 'movies' },
+-            { id: 102, playlistId: 'synthetic-fr', xtreamId: 2, name: 'DE | FILME', type: 'movies' },
+-            { id: 103, playlistId: 'synthetic-fr', xtreamId: 3, name: 'EN | MOVIES', type: 'movies' },
+-        ]).run();
+-        const shown = ['FR - Love Island (US) (2019)', 'FR - Love Island (GB) (2019)'];
+-        const foreign = ['DE - Wild Cards (US) (2024)', 'DE - Wild Cards (CA) (2024)'];
+-        const heard = ['EN - Big Night (US) (2018)', 'EN - Big Night (GB) (2018)'];
+-        const unheard = ['EN - Late Night (US) (2017)', 'EN - Late Night (GB) (2017)'];
+-        const films = (categoryId, from, titles) => titles.map((title, i) => ({ categoryId, xtreamId: from + i, title, type: 'movie' }));
+-        db.insert(schema.content).values([
+-            ...films(101, 10, shown),
+-            ...films(102, 20, foreign),
+-            ...films(103, 30, heard),
+-            ...films(103, 40, unheard),
+-        ]).run();
+-        filter.setFrenchContentOnlyFilter(true);
+-        filter.noteHeardFrenchWrite('aurora:heard-french:synthetic-fr', JSON.stringify(
+-            Object.fromEntries(heard.map((n, i) => ['movie:' + (30 + i), { f: true, v: 'french', n, t: 1 }]))
+-        ));
+-        sent.length = 0;
+-        const { movie, series } = await titlesToldApartByCountryInPlaylist(db, 'synthetic-fr');
+-        const params = sent.filter(([query]) => query.includes('"title"')).flatMap(([, given]) => given);
+-        console.log(JSON.stringify({
+-            movie: [...movie].sort(),
+-            series: [...series],
+-            expected: [...titlesToldApartByCountry([...shown, ...heard])].sort(),
+-            categoriesRead: params.filter((id) => [101, 102, 103].includes(id)),
+-        }));
+-        sqlite.close();
+-    `);
+-
+-    expect(results.expected).toHaveLength(2);
+-    expect(results.movie).toEqual(results.expected);
+-    expect(results.series).toEqual([]);
+-    expect(results.categoriesRead).toEqual([101]);
+-});
+diff --git a/apps/electron-backend/src/app/database/operations/titles-of-his.ts b/apps/electron-backend/src/app/database/operations/titles-of-his.ts
+index a2172be7..8b404f20 100644
+--- a/apps/electron-backend/src/app/database/operations/titles-of-his.ts
++++ b/apps/electron-backend/src/app/database/operations/titles-of-his.ts
+@@ -53,16 +53,15 @@ export async function hasCatalogTitles(
+         db,
+         `xtream-import-status:${playlistId}:${type}`
+     );
+-    // CROSS JOIN keeps this order: the account's categories, each looked up by
+-    // its titles' index. Left to choose, SQLite read every account's titles of
+-    // that type, and took 44 ms to say that one holds none.
+     const rows = await db
+         .select({ id: schema.content.id })
+-        .from(schema.categories)
+-        .crossJoin(schema.content)
++        .from(schema.content)
++        .innerJoin(
++            schema.categories,
++            eq(schema.content.categoryId, schema.categories.id)
++        )
+         .where(
+             and(
+-                eq(schema.content.categoryId, schema.categories.id),
+                 eq(schema.categories.playlistId, playlistId),
+                 eq(schema.content.type, type),
+                 status === 'completed' ? undefined : isNotTitleOfHis()
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts
+index 6586d21f..bf8b4c31 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts
+@@ -263,20 +263,7 @@ export async function selectContentNamedInFrench(
+         .where(
+             and(
+                 ...conditions,
+-                // 5-RECHERCHE-NOMS-FRANCAIS-TOUS-LES-TITRES-F6: their rows
+-                // come from the titles' index. Named beside the types, SQLite
+-                // read every title of those types for these few (33 to 54 ms
+-                // a search, 133,048 of them). The rows keep their order: the
+-                // type, then the row.
+-                inArray(
+-                    schema.content.id,
+-                    db
+-                        .select({ id: schema.content.id })
+-                        .from(schema.content)
+-                        .where(
+-                            inArray(schema.content.title, [...titles.keys()])
+-                        )
+-                )
++                inArray(schema.content.title, [...titles.keys()])
+             )
+         )
+         .limit(FRENCH_NAME_SEARCH_LIMIT);
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts
+index b8ac3448..0dbde976 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts
+@@ -201,8 +201,6 @@ describe('how the searches’ names are read', () => {
+         batch: string[];
+         after: Record<string, string[]>;
+         order: string[];
+-        named: string[];
+-        namedRead: string[];
+     }
+     let out: Run;
+ 
+@@ -241,15 +239,6 @@ describe('how the searches’ names are read', () => {
+         out.after = {};
+         for (const term of ['le premier', 'tout premier', 'first', 'alpha one', 'second', 'renard']) out.after[term] = await keys(term);
+         out.order = await keys('le');
+-        // 5-RECHERCHE-NOMS-FRANCAIS-TOUS-LES-TITRES-F6: two titles of the account, searched by that name.
+-        await titles.setTmdbCardTitles(watched, 'fr-FR', [
+-            { title: FIGURES, type: 'movie', tmdbId: 5, name: 'Un zèbre', original: null },
+-            { title: COLLAR, type: 'series', tmdbId: 6, name: 'Le zèbre bleu', original: null },
+-        ]);
+-        sent.length = 0;
+-        out.named = (await content.searchContent(watched, 'synthetic-x', 'zebre', ['movie', 'series'])).map(({ title }) => title).sort();
+-        out.namedRead = sent.filter(([query]) => query.includes('"title" in ('))
+-            .flatMap(([query, params]) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query).all(...params)).map((step) => step.detail);
+         console.log(JSON.stringify(out));
+         sqlite.close();
+     `);
+@@ -289,19 +278,6 @@ describe('how the searches’ names are read', () => {
+         // As the table holds them, as a whole read gives them.
+         expect(out.order).toEqual(['Zorro', 'Alpha', 'Omega', 'Beta']);
+     });
+-
+-    it('4. a search reads the rows they name by their titles, not every one of their types', () => {
+-        expect(out.named).toEqual([
+-            'FR - FBI : Duo très spécial',
+-            "FR - Les Figures de l'ombre (2016)",
+-        ]);
+-        expect(out.namedRead).toContain(
+-            'SEARCH content USING COVERING INDEX idx_content_title (title=?)'
+-        );
+-        expect(
+-            out.namedRead.filter((step) => step.endsWith('(type=?)'))
+-        ).toEqual([]);
+-    });
+ });
+ 
+ // The matches already in the base (about 12 000 named cards of Hugo's) have no
+diff --git a/apps/electron-backend/src/app/events/database/tmdb.events.ts b/apps/electron-backend/src/app/events/database/tmdb.events.ts
+index f03f9ade..f8af2ac0 100644
+--- a/apps/electron-backend/src/app/events/database/tmdb.events.ts
++++ b/apps/electron-backend/src/app/events/database/tmdb.events.ts
+@@ -15,7 +15,6 @@ import {
+ import { onCatalogImported } from '../../services/catalog-imported-signal';
+ import { readTmdbCardProviderSheet } from '../../services/tmdb-card-provider-sheet';
+ import {
+-    handleOwnWorkerRequest,
+     handleWorkerRequest,
+     requestWorkerWithEvents,
+ } from './worker-events.utils';
+@@ -61,9 +60,7 @@ handleWorkerRequest('DB_GET_TMDB_CARD_TITLES', (language: string) => ({
+     language,
+ }));
+ 
+-// It weighs every title shown, 282 to 471 ms in one go: a minute after the
+-// start, each hour, after an import, then every 200 titles.
+-handleOwnWorkerRequest(
++handleWorkerRequest(
+     'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
+     (language: string, limit: number) => ({ language, limit })
+ );
+diff --git a/apps/electron-backend/src/app/events/database/worker-events.utils.ts b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+index 8af8b977..21ba4087 100644
+--- a/apps/electron-backend/src/app/events/database/worker-events.utils.ts
++++ b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+@@ -1,11 +1,9 @@
+ import { ipcMain } from 'electron';
+ import { getDatabase } from '../../database/connection';
+ import { databaseWorkerClient } from '../../services/database-worker-client';
+-import { askAWorkerOfItsOwn } from '../../services/database-worker-of-its-own';
+ import { holdUntilWritten } from '../../services/held-writes';
+ import type {
+     DbOperationEvent,
+-    DbOwnWorkerOperation,
+     DbWorkerOperation,
+ } from '../../workers/database-worker.types';
+ 
+@@ -75,25 +73,6 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
+     });
+ }
+ 
+-/**
+- * `handleWorkerRequest` for a long read no click waits for: a database worker
+- * of its own answers it (`DB_LONG_READ_OPERATIONS`), the app's stays free.
+- */
+-export function handleOwnWorkerRequest<TArgs extends unknown[]>(
+-    channel: DbWorkerOperation & DbOwnWorkerOperation,
+-    buildPayload: (...args: TArgs) => unknown
+-): void {
+-    ipcMain.handle(channel, async (_event, ...args: TArgs) => {
+-        try {
+-            await awaitSchemaReady();
+-            return await askAWorkerOfItsOwn(channel, buildPayload(...args));
+-        } catch (error) {
+-            console.error(`Error handling ${channel}:`, error);
+-            throw error;
+-        }
+-    });
+-}
+-
+ export async function requestWorkerWithEvents<TResult, TPayload>(
+     event: Electron.IpcMainInvokeEvent,
+     channel: DbWorkerOperation,
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+index d4119b90..1984ccde 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+@@ -5,8 +5,6 @@ type WorkerIpcContractCase = {
+     args: unknown[];
+     payload: unknown;
+     forwardsEvents?: boolean;
+-    /** Answered by a worker of its own, never by the app's. */
+-    ownWorker?: boolean;
+ };
+ 
+ export const playlistId = 'playlist-1';
+@@ -533,7 +531,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
+         operation: 'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
+         args: ['fr-FR', 200],
+         payload: { language: 'fr-FR', limit: 200 },
+-        ownWorker: true,
+     },
+     {
+         operation: 'DB_SET_TMDB_CARD_TITLES',
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
+index 4fea586a..20a1c9c8 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
+@@ -22,7 +22,6 @@ type MockIpcEvent = {
+ const mockRegisteredHandlers = new Map<string, IpcHandler>();
+ const mockWorkerRequest = jest.fn();
+ const mockWorkerCancel = jest.fn();
+-const mockOwnWorkerRequest = jest.fn();
+ const mockGetDatabase = jest.fn();
+ 
+ const mockWindowSend = jest.fn();
+@@ -47,10 +46,6 @@ jest.mock('../../services/database-worker-client', () => ({
+     },
+ }));
+ 
+-jest.mock('../../services/database-worker-of-its-own', () => ({
+-    askAWorkerOfItsOwn: (...args: unknown[]) => mockOwnWorkerRequest(...args),
+-}));
+-
+ jest.mock('../../database/connection', () => ({
+     getDatabase: (...args: unknown[]) => mockGetDatabase(...args),
+ }));
+@@ -281,7 +276,6 @@ describe('database worker IPC contract', () => {
+         mockRegisteredHandlers.clear();
+         mockWorkerRequest.mockReset().mockResolvedValue({ success: true });
+         mockWorkerCancel.mockReset().mockResolvedValue({ success: true });
+-        mockOwnWorkerRequest.mockReset().mockResolvedValue([]);
+         mockGetDatabase.mockReset().mockResolvedValue({});
+ 
+         await importDatabaseEventModules();
+@@ -312,21 +306,13 @@ describe('database worker IPC contract', () => {
+ 
+     it.each(workerIpcContractCases)(
+         '$operation builds the expected worker request payload',
+-        async ({ operation, args, payload, forwardsEvents, ownWorker }) => {
++        async ({ operation, args, payload, forwardsEvents }) => {
+             const ipcEvent = createIpcEvent();
+             const handler = getHandler(operation);
+ 
+             await handler(ipcEvent, ...args);
+ 
+-            if (ownWorker) {
+-                // 5-NOMS-TMDB-CHOIX-BLOQUE-LA-BASE-F6: the clicks waited for
+-                // its end in the app's worker.
+-                expect(mockOwnWorkerRequest).toHaveBeenLastCalledWith(
+-                    operation,
+-                    payload
+-                );
+-                expect(mockWorkerRequest).not.toHaveBeenCalled();
+-            } else if (forwardsEvents) {
++            if (forwardsEvents) {
+                 expect(mockWorkerRequest).toHaveBeenLastCalledWith(
+                     operation,
+                     payload,
+@@ -364,21 +350,17 @@ describe('database worker IPC contract', () => {
+         expect(mockWorkerRequest).toHaveBeenCalled();
+     });
+ 
+-    it.each(['DB_GET_RECENTLY_VIEWED', 'DB_GET_TMDB_CARD_TITLE_CANDIDATES'])(
+-        '%s never reaches a worker when the schema cannot be prepared',
+-        async (channel) => {
+-            // Failing here rather than querying an unmigrated database: the
+-            // query would fail anyway, but with an error naming a missing
+-            // column instead of the real cause.
+-            mockGetDatabase.mockRejectedValue(new Error('disk full'));
++    it('never reaches the worker when the schema cannot be prepared', async () => {
++        // Failing here rather than querying an unmigrated database: the query
++        // would fail anyway, but with an error naming a missing column instead
++        // of the real cause.
++        mockGetDatabase.mockRejectedValue(new Error('disk full'));
+ 
+-            await expect(getHandler(channel)(createIpcEvent())).rejects.toThrow(
+-                'disk full'
+-            );
+-            expect(mockWorkerRequest).not.toHaveBeenCalled();
+-            expect(mockOwnWorkerRequest).not.toHaveBeenCalled();
+-        }
+-    );
++        await expect(
++            getHandler('DB_GET_RECENTLY_VIEWED')(createIpcEvent())
++        ).rejects.toThrow('disk full');
++        expect(mockWorkerRequest).not.toHaveBeenCalled();
++    });
+ 
+     it('covers every worker operation in the payload contract cases', () => {
+         expect(
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index 8ca45062..dc43a070 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -133,9 +133,7 @@ export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
+  * The long reads asked of a database worker of their own, gone once it
+  * answers (`database-worker-of-its-own.ts`): in the app's worker, the clicks
+  * waited for their end; in the main process, every window did
+- * (`DB_READ_BACK_HEARD`, which writes too, by short transactions). One has a
+- * renderer channel: the titles the cards' names are asked for, chosen by the
+- * background pass (5-NOMS-TMDB-CHOIX-BLOQUE-LA-BASE-F6).
++ * (`DB_READ_BACK_HEARD`, which writes too, by short transactions).
+  */
+ export const DB_LONG_READ_OPERATIONS = [
+     'DB_FRENCH_AUDIO_CANDIDATES',
+@@ -143,10 +141,7 @@ export const DB_LONG_READ_OPERATIONS = [
+     'DB_PHONE_CATALOG',
+     'DB_READ_BACK_HEARD',
+     'DB_PICTURE_SITES',
+-    'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
+-] as const satisfies readonly (
+-    DbMainProcessWorkerOperation | DbWorkerOperation
+-)[];
++] as const satisfies readonly DbMainProcessWorkerOperation[];
+ 
+ export type DbOwnWorkerOperation =
+     DbCheckOperation | (typeof DB_LONG_READ_OPERATIONS)[number];

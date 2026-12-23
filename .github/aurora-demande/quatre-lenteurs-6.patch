@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/worker-events.utils.ts b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+index 8af8b977..0b3c27a5 100644
+--- a/apps/electron-backend/src/app/events/database/worker-events.utils.ts
++++ b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+@@ -85,7 +85,6 @@ export function handleOwnWorkerRequest<TArgs extends unknown[]>(
+ ): void {
+     ipcMain.handle(channel, async (_event, ...args: TArgs) => {
+         try {
+-            await awaitSchemaReady();
+             return await askAWorkerOfItsOwn(channel, buildPayload(...args));
+         } catch (error) {
+             console.error(`Error handling ${channel}:`, error);

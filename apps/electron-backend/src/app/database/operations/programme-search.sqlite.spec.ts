@@ -13,6 +13,7 @@ type Search = ProgrammeSearchHit[];
 describe('the programmes of the guide a search finds', () => {
     let found: Record<string, Search>;
     let titlesRead: string[];
+    let channelsRead: Record<'theirs' | 'byHand', string[]>;
     let whole: Record<string, GuideProgrammeRow[]>;
     let slicesRead: number;
 
@@ -32,7 +33,8 @@ describe('the programmes of the guide a search finds', () => {
         }
         filter.registerContentLanguageFunctions(sqlite);
         const read = [];
-        const db = drizzle(sqlite, { schema, logger: { logQuery: (query) => read.push(query) } });
+        const sent = [];
+        const db = drizzle(sqlite, { schema, logger: { logQuery: (query, params) => { read.push(query); sent.push([query, params]); } } });
         db.insert(schema.playlists).values([
             { id: 'a', name: 'Synthetic A', type: 'xtream' },
             { id: 'ab', name: 'Synthetic B', type: 'xtream' },
@@ -113,6 +115,14 @@ describe('the programmes of the guide a search finds', () => {
         read.length = 0;
         await search('zzzz');
         const titlesRead = [...read];
+        // How SQLite finds the channels of the guides found.
+        const channelsPlan = async (term) => {
+            sent.length = 0;
+            await search(term);
+            return sent.filter(([query]) => query.includes('"epg_channel_id" IN'))
+                .flatMap(([query, params]) => sqlite.prepare('EXPLAIN QUERY PLAN ' + query).all(...params)).map((step) => step.detail);
+        };
+        const channelsRead = { theirs: await channelsPlan('koh lanta'), byHand: await channelsPlan('l\\'emission') };
         filter.setFrenchContentOnlyFilter(true);
         found.frenchOnly = await search('koh lanta', { excludeHidden: false });
         const wholeGuide = (term, more = {}) =>
@@ -131,10 +141,10 @@ describe('the programmes of the guide a search finds', () => {
         const slicesRead = read.filter((query) => query.includes('LIKE')).length;
         whole.givenUp = await wholeGuide('nault', { isCurrent: () => false });
         whole.farMiddle = await wholeGuide('nault');
-        console.log(JSON.stringify({ found, titlesRead, whole, slicesRead }));
+        console.log(JSON.stringify({ found, titlesRead, channelsRead, whole, slicesRead }));
         sqlite.close();
     `;
-        ({ found, titlesRead, whole, slicesRead } = JSON.parse(
+        ({ found, titlesRead, channelsRead, whole, slicesRead } = JSON.parse(
             execFileSync(
                 createRequire(__filename)('electron'),
                 ['--import', 'tsx', '--eval', script],
@@ -251,6 +261,19 @@ describe('the programmes of the guide a search finds', () => {
         expect(found['nothing']).toEqual([]);
         expect(found['noWord']).toEqual([]);
         expect(titlesRead).toHaveLength(1);
+    });
+
+    // 5-RECHERCHE-PROGRAMMES-TOUTES-LES-CHAINES-F6: begun by the account's
+    // categories, it read every title they hold for these few channels.
+    it('finds the channels by their guide, or by the one chosen by hand, never through every category', () => {
+        const { theirs, byHand } = channelsRead;
+        expect(theirs.join('\n')).toContain('idx_content_epg_channel');
+        expect(byHand).toContain('MULTI-INDEX OR');
+        expect(byHand.join('\n')).toContain('idx_content_epg_channel');
+        expect(byHand.join('\n')).toContain('idx_content_xtream');
+        expect([...theirs, ...byHand].join('\n')).not.toContain(
+            'idx_content_category'
+        );
     });
 
     it('takes two letters alone for a word, never for the start of one', () => {

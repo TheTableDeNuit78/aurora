@@ -227,13 +227,7 @@ describe('a series’ episodes on a phone held upright', () => {
         const pc = TestBed.inject(PcDownloadsService);
         const start = jest
             .spyOn(pc, 'start')
-            // A PC answers after a while: until then its line is greyed.
-            .mockImplementationOnce(
-                () =>
-                    new Promise((answer) =>
-                        setTimeout(() => answer({ success: false }), 20)
-                    )
-            )
+            .mockResolvedValueOnce({ success: false })
             .mockResolvedValue({
                 success: false,
                 reason: 'already-in-progress',
@@ -254,33 +248,25 @@ describe('a series’ episodes on a phone held upright', () => {
                     percent: 43,
                 },
             ]);
-        /** The menu closes and the PC answers on a later turn of the page. */
-        const until = async (done: () => boolean) => {
-            fixture.detectChanges();
-            for (let turn = 0; turn < 200 && !done(); turn++) {
-                await new Promise((next) => setTimeout(next));
-                fixture.detectChanges();
-            }
-            expect(done()).toBe(true);
-        };
-        const menu = () => document.querySelector('.mat-mdc-menu-panel');
-        const line = () =>
-            document.querySelector<HTMLButtonElement>(
-                '[data-testid="episode-menu-to-pc"]'
-            );
         /** What the episode's « ⋯ » offers for the PC, pressed. */
         const press = async (row = 0) => {
             fixture.detectChanges();
-            el.querySelectorAll<HTMLButtonElement>(
+            const more = el.querySelectorAll<HTMLButtonElement>(
                 '[data-testid="episode-more-button"]'
-            )[row].click();
-            await until(() => !!menu() && !line()?.disabled);
-            const said = line()?.textContent?.trim();
-            const backdrops = document.querySelectorAll<HTMLElement>(
-                '.cdk-overlay-backdrop'
+            )[row];
+            more.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const line = document.querySelector<HTMLButtonElement>(
+                '[data-testid="episode-menu-to-pc"]'
             );
-            (line() ?? backdrops[backdrops.length - 1]).click();
-            await until(() => !menu());
+            const said = line?.textContent?.trim();
+            (
+                line ??
+                document.querySelector<HTMLElement>('.cdk-overlay-backdrop')
+            )?.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
             return said;
         };
         const written = () => {
@@ -293,7 +279,7 @@ describe('a series’ episodes on a phone held upright', () => {
         expect(written()).toEqual([]);
         expect(await press()).toBe('DOWNLOADS.TO_PC');
         // Already in the PC's queue: its row says it, it is no failure.
-        expect(await press()).toBe('DOWNLOADS.TO_PC');
+        await press();
         expect(start.mock.calls).toEqual([[order], [order]]);
         comes('downloading');
         expect(written()).toEqual(['DOWNLOADS.PC_DOWNLOADING']);

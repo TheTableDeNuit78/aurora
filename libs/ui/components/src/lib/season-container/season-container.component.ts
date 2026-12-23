@@ -59,7 +59,6 @@ import {
     SeasonTabsComponent,
     usesSeasonMenu,
 } from './season-tabs.component';
-import { createSeasonFirstRows } from './season-first-rows';
 import { SeasonWatchPresenter } from './season-watch-presenter';
 import {
     type SeasonContainerPlaybackToggleRequest,
@@ -312,9 +311,6 @@ export class SeasonContainerComponent implements OnInit {
     readonly effectiveViewMode = computed<EpisodeViewMode>(() =>
         this.metaState() === 'bare' || this.phone() ? 'list' : this.viewMode()
     );
-
-    /** The rows to build now: those the window can show, then all of them. */
-    readonly firstRows = createSeasonFirstRows(this);
 
     /**
      * The highlighted "now playing / continue" episode of the season: the

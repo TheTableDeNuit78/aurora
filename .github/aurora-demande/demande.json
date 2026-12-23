@@ -1,24 +1,135 @@
 {
- "source": "7b4791f1b0fa6eb557bb91351bc43f2d9f3e924a",
+ "source": "6a3e3003f565ae7066c8dc9fc4fff7dfd2c7dbe8",
  "lots": [
   "commit",
-  "coches-1530.json"
+  "quatre-lenteurs.cjs",
+  "compte-a-des-titres.cjs"
  ],
- "base": "addf29ddd36e44af39c7830a7837b579a4c5b4b3",
+ "base": "4560e62dabb860e406ab72b7cf6bff3cfdaa565d",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/services/src/lib/downloads.service.spec.ts"
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-import-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/titles-of-his.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles-recent.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.heard-abroad.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.namesakes.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.posters.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-import-recovery.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts",
+   "apps/electron-backend/src/app/events/database/epg-db.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-progress-throttle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-zero-delay-cancellation.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-cancellation.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "quatre-lenteurs-1",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts"
+    ],
+    "tombe": "a search reads the rows they name by their titles",
+    "dit": "les noms français cherchés parmi tous les titres"
+   },
+   {
+    "id": "quatre-lenteurs-2",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+    ],
+    "tombe": "finds the channels by their guide, or by the one chosen by hand",
+    "dit": "les chaînes d’un programme cherchées dans tout le compte"
+   },
+   {
+    "id": "quatre-lenteurs-3",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts"
+    ],
+    "tombe": "with French content only, reads the categories shown",
+    "dit": "les pays des titres lus dans chaque catégorie"
+   },
+   {
+    "id": "quatre-lenteurs-4",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts"
+    ],
+    "tombe": "with French content only, reads the categories shown",
+    "dit": "les titres entendus en français oubliés"
+   },
+   {
+    "id": "quatre-lenteurs-5",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+    ],
+    "tombe": "DB_GET_TMDB_CARD_TITLE_CANDIDATES builds the expected worker request payload",
+    "dit": "le choix des noms revient dans le processus des clics"
+   },
+   {
+    "id": "quatre-lenteurs-6",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+    ],
+    "tombe": "DB_GET_TMDB_CARD_TITLE_CANDIDATES never reaches a worker when the schema cannot be prepared",
+    "dit": "le choix des noms part avant que la base soit prête"
+   },
+   {
+    "id": "compte-a-des-titres-1",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
+    ],
+    "tombe": "asks for one title to know it holds some",
+    "dit": "tous les titres du compte comptés avant de répondre"
+   },
+   {
+    "id": "compte-a-des-titres-2",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
+    ],
+    "tombe": "asks for one title to know it holds some",
+    "dit": "tous les titres du compte lus au lieu d’un"
+   },
+   {
+    "id": "compte-a-des-titres-3",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts"
+    ],
+    "tombe": "asks for one title to know it holds some",
+    "dit": "les titres de tous les comptes parcourus avant ceux du sien"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.ts",
+   "apps/electron-backend/src/app/database/operations/programme-search.operations.ts",
+   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-countries.operations.ts",
+   "apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/titles-of-his.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/tmdb.events.ts",
+   "apps/electron-backend/src/app/events/database/worker-events.utils.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker.types.ts"
+  ]
  }
 }

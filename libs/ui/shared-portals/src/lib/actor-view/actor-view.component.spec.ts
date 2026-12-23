@@ -145,22 +145,6 @@ describe('ActorViewComponent', () => {
             return fixture;
         }
 
-        // 5-AFFICHES-TAILLE-RANGEES-FICHE-F8: a 500px picture for a 132px card.
-        it('asks for its posters at the size the grids ask', () => {
-            const { nativeElement } = render({
-                items: [
-                    item(1, 'Cendres', {
-                        posterUrl: 'https://image.tmdb.org/t/p/w500/ash.jpg',
-                    }),
-                ],
-            });
-            expect(
-                (nativeElement as HTMLElement)
-                    .querySelector('.actor-card__image')
-                    ?.getAttribute('src')
-            ).toBe('https://image.tmdb.org/t/p/w342/ash.jpg');
-        });
-
         it('shows what the IPTV has, then every title, best known first', () => {
             const fixture = render({ showAvailabilityFilter: true });
             const element = fixture.nativeElement as HTMLElement;

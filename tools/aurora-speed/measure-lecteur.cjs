@@ -1,9 +1,9 @@
 // La 5, 22 déc. 2026 — 5-LECTEUR-GESTES-F5 : le temps des gestes courants du lecteur, dans L'EXE, sur le bureau caché, avec la copie du profil branchée
 // sur un faux fournisseur de ce PC (lecteur-brancher.cjs, lecteur-serveur.cjs). Rien ne part chez le vrai, et sa place n'est pas prise.
-// Les lignes de l'INVENTAIRE : 98 (pause, lecture), 99 (10 secondes, dans un film lu tel quel), 100 (un grand saut dans la barre), 101 (changer de son), 102 (les sous-titres), 103 (vitesse, qualité, format),
+// Les lignes de l'INVENTAIRE : 98 (pause, lecture), 99 (10 secondes, dans un film lu tel quel), 101 (changer de son), 103 (vitesse, qualité, format),
 // 104 (les réglages), 105 (volume), 106 (plein écran, image dans l'image), 107 (les touches, montrer les commandes), 113 (le petit lecteur) ;
 // en passant, 92 (du clic à l'image, la part de l'app seule) et 112 (fermer le lecteur).
-// PAS ICI : 95, 97 et le son converti (gestes/relay-gestures) ; tenir le petit lecteur à la souris (images/) ; les commandes qui se cachent
+// PAS ICI : 95, 97, 100, 102 et le son converti (gestes/relay-gestures) ; tenir le petit lecteur à la souris (images/) ; les commandes qui se cachent
 // seules (2,5 s voulues, controls-visibility.ts:3) ; les 10 secondes du petit lecteur (le téléphone seul en a le bouton : à la 8).
 //   node measure-lecteur.cjs <port de l'exe> <sortie.json> [--sans-animations]      le port du faux fournisseur : SPEED_PROVIDER_PORT
 //   node measure-lecteur.cjs --liste
@@ -13,7 +13,6 @@ const fs = require('node:fs');
 const {
     revelerDansLaPage,
     gesteDansLaPage,
-    fichierDansLaPage,
 } = require('./lecteur-dans-la-page.cjs');
 const T = (id) => `[data-test-id="${id}"], [data-testid="${id}"]`;
 const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
@@ -26,8 +25,6 @@ const REGLAGES = '[data-test-id="player-controls-settings-button"]';
 const PANNEAU = '[data-test-id="player-controls-settings-panel"]';
 const VOLUME = '.player-controls__volume';
 const CURSEUR = `${VOLUME} .player-controls__slider--inline`;
-const BARRE = 'app-player-timeline .player-controls__slider--timeline';
-const DECALAGE = '[data-test-id="player-controls-subtitle-delay"]';
 const MINI = '[data-testid="mini-desktop"]';
 const ACCUEIL = T('bar-brand');
 const groupe = (nom) => `${PANNEAU} [data-group="${nom}"]`;
@@ -147,27 +144,6 @@ const SUITE = [
         ligne: 107,
         nom: 'reculer à la flèche',
         touche: touche('ArrowLeft', 'ArrowLeft'),
-        media: 'place',
-    },
-    // Le film fait 5 min et sa fin n'est pas encore chargée : le lecteur redemande le fichier à cet endroit, comme pour une heure plus loin.
-    {
-        geste: 'grand-saut',
-        ligne: 100,
-        nom: 'un grand saut dans la barre',
-        sur: BARRE,
-        par: 'curseur',
-        valeur: 240,
-        lacher: true,
-        media: 'place',
-    },
-    {
-        geste: 'grand-saut-retour',
-        ligne: 100,
-        nom: 'revenir en arrière dans la barre',
-        sur: BARRE,
-        par: 'curseur',
-        valeur: 20,
-        lacher: true,
         media: 'place',
     },
     {
@@ -290,37 +266,6 @@ const SUITE = [
         coche: true,
     },
     {
-        geste: 'sous-titres-charger',
-        ligne: 102,
-        nom: 'charger un fichier de sous-titres',
-        sur: '[data-test-id="player-controls-load-subtitle"]',
-        media: 'sousTitre',
-        vu: DECALAGE,
-    },
-    {
-        geste: 'sous-titres-decaler',
-        ligne: 102,
-        nom: 'décaler les sous-titres',
-        sur: `${DECALAGE} button:has(${icone('add')})`,
-        media: 'sousTitre',
-    },
-    {
-        geste: 'sous-titres-couper',
-        ligne: 102,
-        nom: 'couper les sous-titres',
-        sur: `${groupe('subtitles')} .player-settings__option--default`,
-        media: 'sansSousTitre',
-        coche: true,
-    },
-    {
-        geste: 'sous-titres-choisir',
-        ligne: 102,
-        nom: 'choisir des sous-titres',
-        sur: `${groupe('subtitles')} [role="radio"][aria-checked="false"]`,
-        media: 'sousTitre',
-        coche: true,
-    },
-    {
         geste: 'reglages-fermer',
         ligne: 104,
         nom: 'fermer les réglages',
@@ -412,15 +357,6 @@ const SUITE = [
         libre: true,
     },
     {
-        geste: 'mini-deplacer',
-        ligne: 113,
-        nom: 'déplacer le petit lecteur',
-        sur: MINI,
-        glisse: [-160, -90],
-        libre: true,
-        neuf: true,
-    },
-    {
         geste: 'mini-agrandir',
         ligne: 113,
         nom: 'agrandir le petit lecteur',
@@ -461,14 +397,6 @@ const SUITE = [
         coche: true,
     },
     { va: REGLAGES, jusqua: JOUER },
-    // « Copier le lien » (ligne 115, la 1) : le message en bas de l’écran. « Envoyer à la télé », sur la même ligne, est en pause.
-    {
-        geste: 'copier-lien',
-        ligne: 115,
-        nom: 'copier le lien',
-        sur: `.player-shell__actions button:has(${icone('content_copy')})`,
-        vu: 'mat-snack-bar-container',
-    },
     {
         geste: 'lecteur-fermer',
         ligne: 112,
@@ -597,11 +525,6 @@ async function mesurer(port, sortie, sansAnimations) {
             souris: matchMedia('(hover: hover) and (pointer: fine)').matches,
         }));
         console.log(JSON.stringify(resultat.vue));
-        // Le presse-papiers du PC reste celui de Hugo : l’app croit copier, rien ne s’écrit (le message vient du clic, pas de la copie).
-        await page.evaluate(() => {
-            document.execCommand = () => false;
-        });
-        await page.evaluate(fichierDansLaPage);
         if (!resultat.vue.souris)
             throw new Error(
                 'aucune souris annoncée : l’app montrerait le lecteur du téléphone'
@@ -680,10 +603,6 @@ async function mesurer(port, sortie, sansAnimations) {
                 if (r.absent && e.facultatif) {
                     delete r.erreur;
                     r.passe = 'absent ici';
-                }
-                if (r.erreur && e.neuf) {
-                    r.passe = `geste neuf, pas joué : ${r.erreur}`;
-                    delete r.erreur;
                 }
                 noter({ ...r, tour, ligne: e.ligne });
                 if (e.puisHauteur)

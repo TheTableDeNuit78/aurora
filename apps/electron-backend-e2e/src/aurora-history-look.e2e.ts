@@ -11,7 +11,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { routeDeterministicArtwork } from './performance/compositing-probe';
 
 // ---------------------------------------------------------------------------
 // T16 (Hugo, 18 Nov 2026 at 02:43; 20 Nov 2026 at 04:06 and 04:11): the
@@ -99,7 +98,6 @@ test.describe('The history of the old Aurora (T16)', () => {
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
-            await routeDeterministicArtwork(page);
             await addXtreamPortal(page);
             await waitForXtreamWorkspaceReady(page);
             const routeId = /\/xtreams\/([^/]+)/.exec(page.url())?.[1];
@@ -165,17 +163,6 @@ test.describe('The history of the old Aurora (T16)', () => {
             const second = await box(rows(page).nth(1));
             const first = await box(row);
             expect(Math.round(second.y - first.y - first.height)).toBe(8);
-            // Series 5: a picture's `load` is heard outside the template;
-            // every one still fades in over its letters.
-            await expect
-                .poll(() =>
-                    rows(page)
-                        .locator('.hist-poster img')
-                        .evaluateAll((images) =>
-                            images.map((img) => getComputedStyle(img).opacity)
-                        )
-                )
-                .toEqual(['1', '1', '1', '1']);
             await page.mouse.move(1, 1);
             await page.screenshot({
                 path: test.info().outputPath('historique.png'),

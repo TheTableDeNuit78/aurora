@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+index 04dc8519..7de0c3df 100644
+--- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
+@@ -92,7 +92,7 @@ async function channelsByGuide(
+                 // Nor among the account's (5-RECHERCHE-PROGRAMMES-TOUTES-LES-
+                 // CHAINES-F6): SQLite began by its categories, and read every
+                 // title they hold for these few channels (44 ms on 154,898).
+-                sql`+${schema.categories.playlistId} = ${playlistId}`,
++                eq(schema.categories.playlistId, playlistId),
+                 chosen.length > 0
+                     ? or(
+                           theirs,

@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/events/database/tmdb.events.ts b/apps/electron-backend/src/app/events/database/tmdb.events.ts
+index f03f9ade..c9862f96 100644
+--- a/apps/electron-backend/src/app/events/database/tmdb.events.ts
++++ b/apps/electron-backend/src/app/events/database/tmdb.events.ts
+@@ -63,7 +63,8 @@ handleWorkerRequest('DB_GET_TMDB_CARD_TITLES', (language: string) => ({
+ 
+ // It weighs every title shown, 282 to 471 ms in one go: a minute after the
+ // start, each hour, after an import, then every 200 titles.
+-handleOwnWorkerRequest(
++void handleOwnWorkerRequest;
++handleWorkerRequest(
+     'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
+     (language: string, limit: number) => ({ language, limit })
+ );

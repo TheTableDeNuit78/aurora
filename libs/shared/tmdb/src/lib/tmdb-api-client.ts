@@ -1,4 +1,11 @@
 import { TMDB_API_BASE_URL } from './tmdb-config';
+import { videoLanguages, withShownVideos } from './tmdb-language-fallback';
+import type { TmdbPersonWithBiography } from './tmdb-person';
+import {
+    personAppends,
+    type TmdbPersonWithTranslations,
+    withEnglishBiography,
+} from './tmdb-person-biography';
 import { type TmdbRelay, tmdbRelay } from './tmdb-relay';
 import {
     type TmdbDetailsWithImages,
@@ -89,9 +96,12 @@ export class TmdbApiClient {
                     'credits,videos,recommendations,release_dates,images',
                 // Only the images with no text on them ("null" language).
                 include_image_language: 'null',
+                include_video_language: videoLanguages(language),
             },
             apiKey
-        ).then(withTextlessBackdrop);
+        )
+            .then(withTextlessBackdrop)
+            .then((details) => withShownVideos(details, language));
     }
 
     async getTvDetails(
@@ -110,9 +120,12 @@ export class TmdbApiClient {
                     'credits,aggregate_credits,videos,recommendations,content_ratings,images',
                 // Only the images with no text on them ("null" language).
                 include_image_language: 'null',
+                include_video_language: videoLanguages(language),
             },
             apiKey
-        ).then(withTextlessBackdrop);
+        )
+            .then(withTextlessBackdrop)
+            .then((details) => withShownVideos(details, language));
     }
 
     /**
@@ -215,12 +228,12 @@ export class TmdbApiClient {
         personId: number,
         language: string,
         apiKey: string
-    ): Promise<TmdbPersonDetails> {
-        return this.request<TmdbPersonDetails>(
+    ): Promise<TmdbPersonWithBiography> {
+        return this.request<TmdbPersonWithTranslations>(
             `/person/${personId}`,
-            { language, append_to_response: 'combined_credits' },
+            { language, append_to_response: personAppends(language) },
             apiKey
-        );
+        ).then(withEnglishBiography);
     }
 
     /**

@@ -31,7 +31,6 @@ export * from './lib/portal-detail-shell/content-about.component';
 export * from './lib/portal-detail-shell/detail-template.directives';
 export * from './lib/portal-detail-shell/portal-detail-shell.component';
 export * from './lib/password-visibility-toggle/password-visibility-toggle.directive';
-export * from './lib/pictures-kept/pictures-kept';
 export * from './lib/progress-capsule/progress-capsule.component';
 export * from './lib/resizable/resizable.directive';
 export * from './lib/season-container/episode-skeleton.component';
