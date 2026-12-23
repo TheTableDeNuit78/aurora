@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-task.ts b/apps/electron-backend/src/app/events/database/download-task.ts
+index d4d841a..20c2a30 100644
+--- a/apps/electron-backend/src/app/events/database/download-task.ts
++++ b/apps/electron-backend/src/app/events/database/download-task.ts
+@@ -101,7 +101,7 @@ export function canDownloadYield(task: DownloadTask): boolean {
+         !task.catchupCommitStarted &&
+         !task.cancelRequested &&
+         !task.pauseRequested &&
+-        (task.rangeResumable === true || task.waitsForPlace === true)
++        (task.rangeResumable === true)
+     );
+ }
+ 

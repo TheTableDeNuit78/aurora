@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/streams-let-go.ts b/apps/electron-backend/src/app/services/streams-let-go.ts
+index a981cc1..a477c79 100644
+--- a/apps/electron-backend/src/app/services/streams-let-go.ts
++++ b/apps/electron-backend/src/app/services/streams-let-go.ts
+@@ -51,7 +51,7 @@ export function noteDownloadStop(
+ export function streamsLetGo(account: Account, now = Date.now()): number {
+     const lostAt = lastLoss(account, now);
+     return [...said.pc, ...said.phone, ...downloads].filter(
+-        (stop) => isRecent(stop, now) && stop.at > lostAt && isOn(account, stop)
++        (stop) => isRecent(stop, now) && lostAt >= 0 && isOn(account, stop)
+     ).length;
+ }
+ 

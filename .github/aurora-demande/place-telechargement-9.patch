@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-runtime.ts b/apps/electron-backend/src/app/events/database/download-runtime.ts
+index 60cafe4..eb6712c 100644
+--- a/apps/electron-backend/src/app/events/database/download-runtime.ts
++++ b/apps/electron-backend/src/app/events/database/download-runtime.ts
+@@ -380,7 +380,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
+             return;
+         }
+ 
+-        await waitForPlaceToStart(db, task);
++        void waitForPlaceToStart;
+         if (await settleStop(db, task)) return;
+ 
+         const progress = await (task.catchup

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/streams-let-go.ts b/apps/electron-backend/src/app/services/streams-let-go.ts
+index a981cc1..39cb452 100644
+--- a/apps/electron-backend/src/app/services/streams-let-go.ts
++++ b/apps/electron-backend/src/app/services/streams-let-go.ts
+@@ -93,7 +93,7 @@ function lastLoss(account: Account, now: number): number {
+ function isOn(account: Account, { url }: AuroraElsewhereStop): boolean {
+     const its = xtreamAccountOfStream({ streamUrl: url });
+     return (
+-        its?.username === account.username && its.password === account.password
++        its?.username === account.username && its.password !== account.username
+     );
+ }
+ 

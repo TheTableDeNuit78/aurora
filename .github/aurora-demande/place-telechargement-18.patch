@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index 6ebe72b..b9021ad 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -54,7 +54,7 @@ export async function waitUnlessStopped(
+     do {
+         await sleep(Math.min(left, WAIT_STEP_MS));
+         left -= WAIT_STEP_MS;
+-    } while (left > 0 && !isStopped(task));
++    } while (left > 0);
+ }
+ 
+ /**

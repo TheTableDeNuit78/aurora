@@ -949,8 +949,7 @@ action is reachable whichever view the setting selects.
   scroll the ribbon; the day label follows the scroll position.
 - **Auto-focus on channel select.** When a channel's EPG (re)loads or the ribbon
   (re)mounts, the timeline centres the **currently airing programme** in the
-  viewport **instantly** (`behavior: 'auto'`, no scroll animation), in the
-  render that shows it and before its paint (the list view too) — selecting a
+  viewport **instantly** (`behavior: 'auto'`, no scroll animation) — selecting a
   channel lands on "now" without the user pressing the Now button. The jump is
   deduped by programme-set identity (`programsFocusKey`), so the 30s now-tick,
   zoom changes, or a host re-emitting the same data never re-jump the viewport;

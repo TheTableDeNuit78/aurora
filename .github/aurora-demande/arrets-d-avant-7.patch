@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index df25de8..56435e3 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -201,7 +201,7 @@ export class PlayingStreamsService {
+                     // Its answer: the downloads the provider cut.
+                     .then((cut) =>
+                         parseAuroraElsewhereStops(cut).forEach(({ url, at }) =>
+-                            this.noteLoss(url, at)
++                            this.noteLoss(url, at && Date.now())
+                         )
+                     )
+                     .catch(() => undefined);

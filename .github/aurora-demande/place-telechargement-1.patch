@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index 6ebe72b..328eb22 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -86,7 +86,7 @@ export function waitForPlaceToStart(
+     db: DownloadsDatabase,
+     task: DownloadTask
+ ): Promise<Place> {
+-    return waitWhileFull(db, task, streamsLetGo, placeLostLately);
++    return waitWhileFull(db, task, streamsLetGo);
+ }
+ 
+ /**

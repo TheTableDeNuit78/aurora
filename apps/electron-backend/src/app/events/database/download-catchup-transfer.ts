@@ -10,6 +10,7 @@ import { finished, pipeline } from 'node:stream/promises';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 import { validateCatchupDownload } from './download-catchup';
 import type { ReservedPartialDownloadFile } from './download-file-path';
+import { isStopped, losesPlace } from './download-place';
 import type {
     DownloadsDatabase,
     DownloadTask,
@@ -94,6 +95,7 @@ export async function transferCatchupToPartialFile(
         ) {
             throw new Error('The provider did not return a TS archive');
         }
+        task.place = 'held';
         const length = Number(response.headers['content-length']);
         const totalBytes =
             Number.isSafeInteger(length) && length > 0 ? length : null;
@@ -147,7 +149,8 @@ export async function transferCatchupToPartialFile(
         }
         await assertArchiveCopyHeadroom(task.directory, bytesDownloaded);
         return { bytesDownloaded, totalBytes: totalBytes ?? bytesDownloaded };
-    } catch {
+    } catch (error) {
+        if (!isStopped(task) && losesPlace(task, error)) task.place = 'lost';
         // Network errors can embed credential-bearing request URLs.
         throw new Error(
             'Archive download failed: the stream was interrupted, expired, exceeded the size or free-space limit, or is not a complete TS response. Retry starts from the beginning.'

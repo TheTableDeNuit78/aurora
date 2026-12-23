@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/account-stream.util.ts b/libs/shared/interfaces/src/lib/account-stream.util.ts
+index 8f09e59..c976314 100644
+--- a/libs/shared/interfaces/src/lib/account-stream.util.ts
++++ b/libs/shared/interfaces/src/lib/account-stream.util.ts
+@@ -56,7 +56,7 @@ export function xtreamAccountOfStream(
+         const kind = segments.findIndex((part) => STREAM_KINDS.has(part));
+         if (kind < 0 || segments.length < kind + 4) return null;
+         return {
+-            serverUrl: [origin, ...segments.slice(0, kind)].join('/'),
++            serverUrl: origin,
+             username: decodeURIComponent(segments[kind + 1]),
+             password: decodeURIComponent(segments[kind + 2]),
+             userAgent: stream.userAgent,

@@ -82,7 +82,6 @@ describe('TimelineScrollController', () => {
                 viewDayKey: () => '2026-01-01',
                 commitDay: () => undefined,
                 hasProgramsForDay: () => true,
-                afterRender: (run) => run(),
             });
         }
 
@@ -137,7 +136,6 @@ describe('TimelineScrollController', () => {
                 viewDayKey: () => '2026-06-28',
                 commitDay: () => undefined,
                 hasProgramsForDay: () => true,
-                afterRender: (run) => run(),
             });
             const scrollSpy = jest
                 .spyOn(controller, 'scrollToOffset')
@@ -209,7 +207,6 @@ describe('TimelineScrollController', () => {
                 commitDay: commitDaySpy,
                 hasProgramsForDay: (dayKey) =>
                     hasProgramsForDateKey(programs, dayKey),
-                afterRender: (run) => run(),
             });
             scrollSpy = jest
                 .spyOn(controller, 'scrollToOffset')
@@ -290,7 +287,6 @@ describe('TimelineScrollController', () => {
                 viewDayKey: () => 'today',
                 commitDay,
                 hasProgramsForDay: () => true,
-                afterRender: (run) => run(),
             });
             const scroll = jest
                 .spyOn(offsetAware, 'scrollToOffset')
@@ -351,7 +347,6 @@ describe('TimelineScrollController', () => {
                 viewDayKey: () => 'today',
                 commitDay,
                 hasProgramsForDay,
-                afterRender: (run) => run(),
             });
         }
 

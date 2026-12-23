@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-reconnect.ts b/apps/electron-backend/src/app/events/database/download-reconnect.ts
+index 417c129..ec6778d 100644
+--- a/apps/electron-backend/src/app/events/database/download-reconnect.ts
++++ b/apps/electron-backend/src/app/events/database/download-reconnect.ts
+@@ -124,7 +124,7 @@ export async function transferWithReconnects(
+             while (
+                 !isStopped(task) &&
+                 !(interruption instanceof TruncatedTransferError) &&
+-                (await waitForPlaceAfterCut(db, task)) === 'unreachable'
++                (await waitForPlaceAfterCut(db, task)) === 'full'
+             ) {
+                 // Opened without an answer, it could cut somebody: an attempt
+                 // spent, as one that finds no network.

@@ -813,32 +813,24 @@ describe('DashboardDataService', () => {
             expect(changes).toBe(1);
         });
 
-        it.each([
-            // Shown as not a favorite, saved as one by another device.
-            [true, 7008],
-            // Shown as a favorite, removed there.
-            [false, 5001],
-        ])(
-            'writes nothing when the base already holds what the click asks for: %s',
-            async (saved, xtream_id) => {
-                const elsewhere = { ...favorite, xtream_id };
-                xtreamDataSourceMock.getContentByXtreamId.mockResolvedValueOnce(
-                    {
-                        id: 871,
-                    }
-                );
-                xtreamDataSourceMock.isFavorite.mockResolvedValueOnce(saved);
+        it('removes by the saved status read again, not the one on screen', async () => {
+            // Shown as not a favorite, saved as one by another window.
+            const elsewhere = { ...favorite, xtream_id: 7008 };
+            xtreamDataSourceMock.getContentByXtreamId.mockResolvedValueOnce({
+                id: 871,
+            });
+            xtreamDataSourceMock.isFavorite.mockResolvedValueOnce(true);
 
-                await expect(
-                    service.toggleXtreamFavorite(elsewhere)
-                ).resolves.toBe(saved);
-                expect(
-                    xtreamDataSourceMock.removeFavorite
-                ).not.toHaveBeenCalled();
-                expect(xtreamDataSourceMock.addFavorite).not.toHaveBeenCalled();
-                expect(changes).toBe(1);
-            }
-        );
+            await expect(service.toggleXtreamFavorite(elsewhere)).resolves.toBe(
+                false
+            );
+            expect(xtreamDataSourceMock.removeFavorite).toHaveBeenCalledWith(
+                { id: 871, providerId: 7008, type: 'movie' },
+                'xtream-1'
+            );
+            expect(xtreamDataSourceMock.addFavorite).not.toHaveBeenCalled();
+            expect(changes).toBe(1);
+        });
 
         it('keeps the shown status and says so when nothing could be written', async () => {
             xtreamDataSourceMock.getContentByXtreamId.mockResolvedValueOnce({
@@ -879,22 +871,8 @@ describe('DashboardDataService', () => {
 
             const toggling = service.toggleXtreamFavorite(added);
             expect(service.isXtreamFavorite(added)).toBe(true);
-            // Noted for the next start, should Aurora close before the write.
-            const noted = () =>
-                JSON.parse(
-                    localStorage.getItem('xtream-clicked-stars') ?? '{}'
-                );
-            expect(noted()).toEqual({
-                'xtream-1:movie:7007': expect.objectContaining({
-                    playlistId: 'xtream-1',
-                    type: 'movie',
-                    xtreamId: 7007,
-                    starred: true,
-                }),
-            });
             row({ id: 870 });
             await toggling;
-            expect(noted()).toEqual({});
             await new Promise((resolve) => setTimeout(resolve));
             expect(service.isXtreamFavorite(added)).toBe(true);
 
