@@ -94,30 +94,6 @@ describe('CastCrewRowComponent', () => {
         });
     });
 
-    // The mobile app, 3.41: without TMDB, the provider's names open nothing.
-    it('says a row of names alone, no photo nor page to open', () => {
-        const namesOnly = (cast: Partial<TmdbEnrichedCastMember>[]) => {
-            fixture.componentRef.setInput('cast', cast);
-            fixture.detectChanges();
-            return (fixture.nativeElement as HTMLElement).classList.contains(
-                'cast-crew--names-only'
-            );
-        };
-        const NAMES = [{ name: 'Mara Venn' }, { name: 'Elias Shore' }];
-
-        expect(namesOnly(NAMES)).toBe(true);
-        // One photo, or one page to open: the rounds are back for all.
-        expect(
-            namesOnly([
-                ...NAMES,
-                { name: 'Tomas Bell', profileUrl: 'https://image.test/t.jpg' },
-            ])
-        ).toBe(false);
-        expect(namesOnly([...NAMES, ACTOR])).toBe(false);
-        fixture.componentRef.setInput('interactive', false);
-        expect(namesOnly([...NAMES, ACTOR])).toBe(true);
-    });
-
     it('re-words the director role after a runtime language switch', () => {
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', { XTREAM: { DIRECTOR: 'Director' } });

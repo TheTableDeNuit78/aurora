@@ -33,7 +33,6 @@ import {
 import { firstValueFrom, timeout } from 'rxjs';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { readElsewhereStops, readElsewhereUrls } from './elsewhere-globals';
-import { refusedAtFirstRequest } from './refused-at-first-request';
 import {
     readStoppedStreams,
     writeStoppedStreams,
@@ -296,24 +295,7 @@ export class PlayingStreamsService {
         this.markPlace(url, (id) => this.lostIds.delete(id));
     }
 
-    /**
-     * APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel a player
-     * still shows. It holds no place any more — the next start asks for one —,
-     * and its stop counts from now as any other. {@link placeBack}: the player
-     * opens it again.
-     */
-    letGo(url: string, nowMs: number = Date.now()): void {
-        this.markPlace(url, (id) => {
-            if (!this.holdsPlace(id)) return;
-            this.stopped.push({ url, at: nowMs });
-            this.lostIds.add(id);
-        });
-    }
-
-    /**
-     * The addresses the players show now without a place ({@link placeLost},
-     * {@link letGo}).
-     */
+    /** The addresses the players show now without a place ({@link placeLost}). */
     lostUrls(): string[] {
         return [...this.playing]
             .filter(([id]) => this.lostIds.has(id))
@@ -598,6 +580,39 @@ function pcStopsUrl(): string | null {
             ? `?${AURORA_PLAYING_EXCEPT_QUERY}=${device}`
             : ''
     }`;
+}
+
+/**
+ * 3R-C179-M3U8-F4: the server opened no place for the stream — it refused it
+ * at its first request (a 4xx or 5xx on the address itself, or on an HLS or
+ * DASH stream's own manifest), or nothing at all answered that request: hls.js
+ * failed to load the manifest, mpegts.js its request, with no status (its
+ * picture, had one come, notes the place before: `answered`).
+ * Chromium turns a 407 met without a proxy into such a failure
+ * (`net::ERR_UNEXPECTED_PROXY_AUTH`, the page sees status 0: measured on
+ * 10 Dec 2026, `c179-m3u8/chromium-407.cjs`) — Hugo's provider's refusal
+ * while somebody else is on his account. Never a wait cut short (the server
+ * may have taken the request and sent nothing yet), an answer the player
+ * could not read, a segment after a manifest it answered, nor a source
+ * already read before.
+ */
+function refusedAtFirstRequest(
+    issue: PlaybackDiagnostic,
+    status: number | undefined
+): boolean {
+    if (issue.sourceReadBefore === true) return false;
+    if (status !== undefined)
+        return (
+            status >= 400 &&
+            status < 600 &&
+            (!issue.hls || issue.hls.stage === 'manifest') &&
+            (!issue.shaka || issue.shaka.stage === 'manifest')
+        );
+    if (issue.hls) {
+        const details: string = issue.hls.engineDetails;
+        return details === 'manifestLoadError';
+    }
+    return issue.mpegTs?.engineDetails === 'Exception';
 }
 
 /**

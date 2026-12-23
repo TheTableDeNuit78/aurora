@@ -330,8 +330,7 @@ export class WebPlayerCutRestart {
             this.played = false;
             this.playingSince = null;
             this.blind = false;
-            // The same film chosen again keeps its address: its place too.
-            this.giveBack();
+            this.lost = false;
             this.allowed = false;
         }
         // Its own restart is already `starting`: only that one goes on.

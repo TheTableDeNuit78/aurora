@@ -358,8 +358,6 @@
             "STATE_NEEDS_KEY": "Type the password again (encryption key)",
             "STATE_OFF": "Not signed in",
             "STATE_LOCAL": "The app's database does not open: the backup resumes at the next start",
-            "STOPPED_SIGN_IN": "Your Firebase backup has stopped: it needs your password.",
-            "STOPPED_SILENT": "Nothing has reached your Firebase backup for more than three days.",
             "SEND_NOW": "Send now",
             "CANCEL": "Cancel",
             "SIGN_OUT": "Sign out",
@@ -456,6 +454,8 @@
             "WIFI": "Wi-Fi, this month",
             "MOBILE": "4G and 5G, this month",
             "TROUBLE": "If it breaks",
+            "PAGE_BEFORE": "Go back to the version before",
+            "PAGE_BEFORE_HINT": "If the last update bothers you. Your accounts and settings stay, and the next update will still come.",
             "SHARE_REPORT": "Share the report",
             "SHARE_REPORT_HINT": "Without your accounts or addresses. You choose who gets it.",
             "WEB_DEBUG": "Debugging from a PC",
@@ -742,6 +742,7 @@
         "TRIAL_REVERT_TO": "Back to {{name}}",
         "TRIAL_REVERT": "Back",
         "OVERVIEW_SEARCH_PLACEHOLDER": "Find a setting: size, language, subtitles…",
+        "OVERVIEW_SEARCH_PLACEHOLDER_PHONE": "Find a setting: size…",
         "SECTION_SIZE_ONE": "1 setting",
         "SECTION_SIZE_COUNT": "{{count}} settings",
         "OVERVIEW_PC_LINKED": "linked",
@@ -874,15 +875,8 @@
             "DESCRIPTION": "Your playback was cut off: somebody is watching elsewhere with this account, or your provider has not given your place back yet. The app restarted nothing, so as not to cut anybody off.",
             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
         },
-        "SLOW": {
-            "PROVIDER": "Your internet is fine: your provider is sending too slowly.",
-            "INTERNET": "Your internet is too slow right now, not your provider.",
-            "MOBILE": "Your 4G or 5G is too slow here, not your provider."
-        },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnecting…",
-            "CHANNEL_DOWN": "The channel is down, trying again",
-            "STOP": "Stop"
+            "RECONNECTING": "Reconnecting…"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",
@@ -1616,6 +1610,7 @@
             "SCROLL_NEXT": "Next",
             "EPISODES": "Episodes",
             "EPISODE_SEARCH": "Search for an episode (title, S02E04)…",
+            "EPISODE_SEARCH_PHONE": "Search (title, S02E04)…",
             "EPISODE_SEARCH_NONE": "No episode matches.",
             "EPISODE_SEARCH_PARTIAL": "Seasons not loaded yet are not searched.",
             "EPISODE_NUMBER": "Episode {{episode}}",
@@ -2251,7 +2246,6 @@
                 "COLLECTION_SWITCH": "Favorites or history",
                 "MORE_TOOLTIP": "Other screens",
                 "SETTINGS_TOOLTIP": "Settings",
-                "SETTINGS_BACKUP_STOPPED": "Settings: your Firebase backup has stopped",
                 "SEARCH_TOOLTIP": "Search (Ctrl+F)",
                 "BACK": "Back"
             },

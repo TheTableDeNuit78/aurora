@@ -80,6 +80,11 @@ export function pwaCatalogGeneration(): number {
     return keptGeneration;
 }
 
+/** The provider's own films or series moved too (`provider-catalog-kept`). */
+export function notePwaCatalogWritten(): void {
+    keptGeneration++;
+}
+
 export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
     private database: Promise<IDBDatabase | null> | null = null;
 

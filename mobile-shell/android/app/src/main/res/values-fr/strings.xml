@@ -12,11 +12,9 @@
     <string name="port_fallback">Une autre app occupe la place d’Aurora (port %1$d)\u00a0: elle s’ouvre sur le port %2$d pour l’instant. Tes listes reviennent quand tu rouvres Aurora, une fois le port %1$d libre.</string>
     <string name="no_stream_to_open">Rien à ouvrir</string>
     <string name="renderer_restarted">Ton téléphone manquait de mémoire\u00a0: Aurora a rouvert sa page.</string>
-    <string name="renderer_gone_loop">La page d’Aurora s’arrête sans cesse, sans doute par manque de mémoire. Ferme tes autres apps, puis réessaie. Si ça continue, essaie une liste plus petite, ou efface les données d’Aurora dans ses réglages.</string>
+    <string name="renderer_gone_loop">La page d’Aurora s’arrête sans cesse, sans doute par manque de mémoire. Ferme tes autres apps, puis réessaie. Si ça continue, essaie une liste plus petite, ou efface les données d’Aurora, tout en bas.</string>
     <string name="app_closed_loop">Aurora s’est fermée toute seule trois fois de suite. Réessaie\u00a0; si ça continue, vide les images, puis partage le rapport.</string>
     <string name="retry">Réessayer</string>
-    <string name="settings_title">Réglages d’Aurora</string>
-    <string name="done">Terminé</string>
     <string name="cannot_open_link">Aucune app de ton téléphone ne peut ouvrir ce lien.</string>
     <string name="trailer_lost">YouTube ne lit pas cette bande-annonce ici\u00a0: en voici d’autres.</string>
     <string name="no_external_player">Aucun lecteur vidéo trouvé. Installe VLC pour Android.</string>
@@ -25,18 +23,11 @@
     <string name="external_prompt_open">Ouvrir dans un lecteur</string>
     <string name="external_prompt_cancel">Annuler</string>
     <string name="player_trial">Essai du lecteur</string>
-    <string name="setting_external">Autre lecteur</string>
-    <string name="setting_prompt_external">Proposer un autre lecteur quand une vidéo ne se lit pas</string>
-    <string name="setting_player_hint">Le lecteur à ouvrir\u00a0:</string>
-    <string name="player_system_chooser">Demander à chaque fois</string>
-    <string name="setting_advanced">Avancé</string>
-    <string name="setting_web_debug">Autoriser le débogage de la page depuis un PC (chrome://inspect, par ADB)</string>
     <string name="reset_title">Effacer les données d’Aurora</string>
     <string name="reset_message">Tes comptes, tes listes, tes favoris et tes réglages seront effacés de ce téléphone.</string>
     <string name="reset_confirm">Effacer</string>
     <string name="reset_done">Données effacées</string>
-    <string name="setting_diagnostics">Diagnostic</string>
-    <string name="diagnostics">WebView (moteur Chrome)\u00a0: %1$s %2$s\nTéléphone\u00a0: %3$s — Android %4$s\nPort du serveur de l’app\u00a0: %5$s\nÉcran\u00a0: %6$s</string>
+    <string name="diagnostics">WebView (moteur Chrome)\u00a0: %1$s %2$s\nTéléphone\u00a0: %3$s — Android %4$s\nPort du serveur de l’app\u00a0: %5$s\nÉcran\u00a0: %6$s\nVersion des écrans d’Aurora\u00a0: %7$s</string>
     <string name="update_title">Une version plus neuve d’Aurora est là</string>
     <string name="update_message">Ton navigateur la télécharge\u00a0: ouvre ensuite le fichier, et Android l’installe par-dessus celle-ci. Tes comptes, tes listes et tes réglages restent.</string>
     <string name="update_download">Télécharger</string>
@@ -57,6 +48,7 @@
     <string name="report_title">Rapport d’Aurora</string>
     <string name="report_page_error">Dernière erreur de la page\u00a0:</string>
     <string name="report_crash">Dernière panne, en entier\u00a0:</string>
+    <string name="page_before">Revenir à la version d’avant</string>
     <string name="clear_images">Vider les images</string>
     <string name="images_cleared">Images vidées</string>
 </resources>

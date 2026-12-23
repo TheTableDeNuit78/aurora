@@ -14,7 +14,12 @@
             spellcheck="false"
             autocomplete="off"
             data-test-id="episode-search"
-            [placeholder]="'PORTALS.DETAIL.EPISODE_SEARCH' | translate"
+            [placeholder]="
+                (phone()
+                    ? 'PORTALS.DETAIL.EPISODE_SEARCH_PHONE'
+                    : 'PORTALS.DETAIL.EPISODE_SEARCH'
+                ) | translate
+            "
             [attr.aria-label]="'PORTALS.DETAIL.EPISODE_SEARCH' | translate"
             [value]="episodeSearch.query()"
             (input)="episodeSearch.search($any($event.target).value)"
