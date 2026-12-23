@@ -39,9 +39,6 @@
             "@iptvnator/shared/tmdb/matcher": [
                 "libs/shared/tmdb/src/lib/tmdb-matcher.ts"
             ],
-            "@iptvnator/shared/tmdb/people-and-platforms": [
-                "libs/shared/tmdb/src/lib/tmdb-people-and-platforms.ts"
-            ],
             "@iptvnator/shared/epg": ["libs/shared/epg/src/index.ts"],
             "@iptvnator/portal/catalog/feature": [
                 "libs/portal/catalog/feature/src/index.ts"
@@ -179,7 +176,6 @@
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
             ],
-            "@iptvnator/services/pc-films": ["libs/services/src/pc-films.ts"],
             "@iptvnator/services/tmdb-match": [
                 "libs/services/src/lib/tmdb/tmdb-match.service.ts"
             ],
@@ -329,9 +325,6 @@
             ],
             "@iptvnator/shared/tmdb/certifications": [
                 "libs/shared/tmdb/src/lib/tmdb-certifications.ts"
-            ],
-            "@iptvnator/shared/tmdb/trailer": [
-                "libs/shared/tmdb/src/lib/tmdb-trailer.ts"
             ]
         },
         "strict": false,

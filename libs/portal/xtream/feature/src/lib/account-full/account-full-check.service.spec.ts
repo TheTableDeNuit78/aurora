@@ -869,27 +869,10 @@ describe('AccountFullCheckService (compte plein)', () => {
         it('asks nothing without an account, nor while a player of this app reads from it', () => {
             const { service, streams, getAccountInfo } = setup(FREE);
             service.askAhead(null);
-            expect(service.askChannelAhead(null)).toBe(false);
             streams.begin(MY_FILM);
             service.askAhead(PLAYLIST);
-            expect(service.askChannelAhead(PLAYLIST)).toBe(false);
             expect(getAccountInfo).not.toHaveBeenCalled();
             expect(hints()).toEqual([]);
-        });
-
-        it('lets a channel go without waiting too, its connection left to its engine (5-DIRECT-1RE-CHAINE-PLACE-AVANT-F4)', async () => {
-            const { service, getAccountInfo } = setup(FREE);
-            expect(service.askChannelAhead(PLAYLIST)).toBe(true);
-            await jest.advanceTimersByTimeAsync(0);
-            expect(hints()).toEqual([]);
-            // Direct's own start: the provider, had it to answer, never would.
-            getAccountInfo.mockReturnValue(new Promise(() => undefined));
-            const start = service.confirmStart({
-                ...PLAYLIST,
-                _id: PLAYLIST.id,
-            });
-            await expect(start).resolves.toBe(true);
-            expect(getAccountInfo).toHaveBeenCalledTimes(1);
         });
 
         it('opens the connection to the provider too, the account not named; again before it closes, or for another provider (idea 172)', () => {

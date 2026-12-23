@@ -7,7 +7,6 @@ import {
     MEDIA_RECOVERY_WINDOW_MS,
     REFUSED_SOURCE_MAX_ATTEMPTS,
 } from './hls-fatal-recovery';
-import type { PausedCut } from './paused-cut';
 import {
     PlaceBeforeRestart,
     type AskPlaceBeforeRestart,
@@ -140,8 +139,6 @@ export interface MpegTsLiveRecoveryOptions {
      * opens the stream again ({@link PlaceBeforeRestart}).
      */
     readonly askPlace?: AskPlaceBeforeRestart | null;
-    /** A channel cut in pause waits for « Lecture » ({@link PausedCut}). */
-    readonly pausedCut?: PausedCut;
     readonly now?: () => number;
     readonly setTimer?: (callback: () => void, delayMs: number) => unknown;
     readonly clearTimer?: (handle: unknown) => void;
@@ -212,7 +209,6 @@ export class MpegTsLiveRecovery {
     dispose(): void {
         this.disposed = true;
         this.place.drop();
-        this.options.pausedCut?.drop();
         if (this.timer !== null) {
             this.clearTimer(this.timer);
             this.timer = null;
@@ -257,9 +253,6 @@ export class MpegTsLiveRecovery {
         if (action.kind === 'give-up') {
             return false;
         }
-        if (this.waitsForPlay(event, fail)) {
-            return true;
-        }
         const media = event.type === MEDIA_ERROR;
         if (media) {
             this.mediaRestarts.push(now);
@@ -268,14 +261,12 @@ export class MpegTsLiveRecovery {
         }
         this.timer = this.setTimer(() => {
             this.timer = null;
-            // Paused since: here, or during the question.
-            if (this.disposed || this.waitsForPlay(event, fail)) {
+            if (this.disposed) {
                 return;
             }
             // Before the question: a try put off is not a stream that held.
             this.playedSinceRestart = false;
             const restart = () => {
-                if (this.waitsForPlay(event, fail)) return;
                 this.restartedAt = this.now();
                 this.options.restart();
             };
@@ -294,22 +285,6 @@ export class MpegTsLiveRecovery {
         // disposes this recovery, and its restart with it.
         if (!media) this.options.onReconnecting?.();
         return true;
-    }
-
-    /**
-     * True for a channel in pause: « Lecture » takes this event in charge, as
-     * if it had just come.
-     */
-    private waitsForPlay(
-        event: Parameters<MpegTsLiveRecovery['handle']>[0],
-        fail: () => void
-    ): boolean {
-        const waits =
-            this.options.pausedCut?.holds(() => {
-                if (!this.handle(event, fail)) fail();
-            }, event.type !== MEDIA_ERROR) ?? false;
-        if (waits) this.attempts = 0;
-        return waits;
     }
 
     private now(): number {

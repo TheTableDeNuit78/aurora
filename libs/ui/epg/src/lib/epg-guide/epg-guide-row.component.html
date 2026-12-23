@@ -12,24 +12,16 @@
     >
         <!-- Its letters, not a TV icon (`guide-tv.html` `.logo.l28`, as the
              Direct list): a hundred identical icons tell no channel apart.
-             A logo that fails to load leaves its letters too, and one on its
-             way shows them until it has painted. One picture per address:
-             the guide reuses its rows, and the last channel's logo stayed
-             under the new name until the new one came. -->
+             A logo that fails to load leaves its letters too. -->
         <span class="epg-guide-row__logo">
-            @for (address of logoAddresses(); track address) {
+            @if (logoUrl(); as logo) {
                 <img
-                    appLogoLoaded
-                    [src]="address"
+                    [src]="logo"
                     alt=""
                     loading="lazy"
-                    (error)="onLogoError(address)"
+                    (error)="onLogoError(logo)"
                 />
-                <span
-                    class="epg-guide-row__initials is-waiting"
-                    [attr.data-initials]="initials()"
-                ></span>
-            } @empty {
+            } @else {
                 <span class="epg-guide-row__initials">{{ initials() }}</span>
             }
         </span>

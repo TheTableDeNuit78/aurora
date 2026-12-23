@@ -401,61 +401,13 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
         fixture.detectChanges();
 
         // Only the channels are asked for, as the rail asks.
-        expect(loadEpgForItems).toHaveBeenCalledWith(
-            [arte, bfm],
-            expect.any(Function)
-        );
+        expect(loadEpgForItems).toHaveBeenCalledWith([arte, bfm]);
         const programs = grid()?.tilePrograms();
         expect([...(programs?.keys() ?? [])]).toEqual([arte.uid]);
         expect(programs?.get(arte.uid)?.program).toBe(onAir);
         const progress = programs?.get(arte.uid)?.progress ?? -1;
         expect(progress).toBeGreaterThanOrEqual(49);
         expect(progress).toBeLessThanOrEqual(51);
-    });
-
-    it('puts each programme on its tile as soon as it is known, the others left as they are', async () => {
-        const arte = channel('Arte');
-        const bfm = channel('BFM');
-        const onAir = (item: UnifiedCollectionItem) =>
-            [
-                collectionEpgKey(item),
-                {
-                    start: new Date(Date.now() - 60_000).toISOString(),
-                    stop: new Date(Date.now() + 60_000).toISOString(),
-                    channel: item.name,
-                    title: `Sur ${item.name}`,
-                    desc: null,
-                    category: null,
-                },
-            ] as const;
-        let finish!: (programs: Map<string | null, EpgProgram>) => void;
-        loadEpgForItems.mockReturnValue(
-            new Promise((resolve) => {
-                finish = resolve;
-            })
-        );
-        const shown = () => {
-            fixture.detectChanges();
-            return [...(grid()?.tilePrograms()?.keys() ?? [])];
-        };
-        show([arte, bfm]);
-        const onKnown = loadEpgForItems.mock.calls[0][1];
-
-        onKnown(new Map([onAir(bfm)]));
-        expect(shown()).toEqual([bfm.uid]);
-        onKnown(new Map([onAir(arte)]));
-        expect(shown()).toEqual([arte.uid, bfm.uid]);
-
-        // The whole answer has the last word.
-        finish(new Map([onAir(arte)]));
-        await fixture.whenStable();
-        expect(shown()).toEqual([arte.uid]);
-
-        // An answer landing after the guides were turned off shows nothing.
-        epgEnabled.set(false);
-        fixture.detectChanges();
-        onKnown(new Map([onAir(bfm)]));
-        expect(shown()).toEqual([]);
     });
 
     it('asks for no guide while the guides are off', async () => {

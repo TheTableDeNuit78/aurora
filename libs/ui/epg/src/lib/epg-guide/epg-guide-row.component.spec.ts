@@ -341,27 +341,13 @@ describe('EpgGuideRowComponent', () => {
             expect(slot().textContent?.trim()).toBe('DA1');
         });
 
-        // 5-GUIDE-LETTRES-AVANT-LOGO-F5: the style hides the letters that
-        // come right after a painted logo.
-        it('shows the letters until the logo has painted, then the logo alone', () => {
+        it('shows the logo alone when the channel has one', () => {
             showChannel({ name: 'TF1', logoUrl: 'https://logo.test/tf1.png' });
-            const logo = slot().querySelector('img') as HTMLImageElement;
-            const letters = slot().querySelector('.epg-guide-row__initials');
 
-            expect(logo.getAttribute('src')).toBe('https://logo.test/tf1.png');
-            expect(letters?.getAttribute('data-initials')).toBe('TF1');
-            expect(logo.matches('.is-loaded')).toBe(false);
-
-            logo.dispatchEvent(new Event('load'));
-            expect(slot().querySelector('img.is-loaded + .is-waiting')).toBe(
-                letters
+            expect(slot().querySelector('img')?.getAttribute('src')).toBe(
+                'https://logo.test/tf1.png'
             );
-
-            // The guide reuses the row: not this logo under the next name.
-            showChannel({ name: 'C8', logoUrl: 'https://logo.test/c8.png' });
-            expect(slot().querySelectorAll('img')).toHaveLength(1);
-            expect(slot().querySelector('img')).not.toBe(logo);
-            expect(slot().querySelector('img.is-loaded')).toBeNull();
+            expect(slot().querySelector('.epg-guide-row__initials')).toBeNull();
         });
 
         it('shows the letters when the logo fails to load, and the next channel its own logo', () => {

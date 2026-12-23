@@ -14,6 +14,7 @@ describe('default-on settings coercion', () => {
             epgEnabled: true,
             webPlayerSharedControls: false,
             portalConnectivityGuard: true,
+            waitDuringGames: true,
             seriesAutoplay: true,
             showCoverTitles: true,
             showFrenchContentOnly: true,

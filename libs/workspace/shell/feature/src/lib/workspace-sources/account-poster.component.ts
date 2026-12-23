@@ -28,7 +28,6 @@ import {
     AccountFacts,
     accountServerLine,
     accountInitials,
-    accountPill,
     accountState,
     AccountState,
     accountTimeLeft,
@@ -117,8 +116,6 @@ export class AccountPosterComponent {
     readonly others = input<readonly PlaylistMeta[]>([]);
     /** Préparer re-imports the catalogue; IPTVnator offers it for Xtream accounts. */
     readonly canPrepare = input(false);
-    /** Idea 159: his things are on this PC, where one account can take them from another. */
-    readonly canTakeOver = input(false);
     /** A refresh, an import or a delete holds the account: Préparer and the bin wait. */
     readonly busy = input(false);
     /**
@@ -142,28 +139,6 @@ export class AccountPosterComponent {
      * « Ajouter un compte », only when there is something to clean (0: none).
      */
     readonly cleanCount = input(0);
-    /**
-     * Idea 159 (Hugo, 22 Dec 2026): the accounts this one can take his
-     * favourites, history and resume points from, the one ending first at
-     * the head, as their cards. Xtream only, where `canTakeOver`.
-     */
-    readonly takeoverFrom = computed(() =>
-        this.canTakeOver()
-            ? this.cards()
-                  .map(({ account }) => account)
-                  .filter((account) => isXtreamAccountPlaylist(account))
-            : []
-    );
-    /** His titles are looked for in this account's catalogue: it must be there. */
-    readonly takeoverReady = computed(() => {
-        const counts = this.catalogue();
-        return (
-            !this.busy() &&
-            !!counts &&
-            counts !== 'unknown' &&
-            counts.movies + counts.series + counts.live > 0
-        );
-    });
 
     readonly choose = output<PlaylistMeta>();
     readonly prepare = output<PlaylistMeta>();
@@ -171,7 +146,6 @@ export class AccountPosterComponent {
     readonly remove = output<PlaylistMeta>();
     readonly stopDelete = output<PlaylistMeta>();
     readonly add = output<void>();
-    readonly takeOver = output<readonly PlaylistMeta[]>();
     readonly clean = output<void>();
 
     private language(): string {
@@ -187,7 +161,6 @@ export class AccountPosterComponent {
         const account = this.account();
         const facts = this.facts.factsOf(account);
         const left = accountTimeLeft(facts, Date.now());
-        const pill = accountPill(facts, left);
         const language = this.language();
         const timeline = accountTimeline(
             left,
@@ -200,8 +173,8 @@ export class AccountPosterComponent {
             : accountConnectionsLine(facts.connections);
         return {
             title: account.title,
-            state: accountState(pill),
-            stateText: this.stateText(pill),
+            state: accountState(left),
+            stateText: this.stateText(left),
             big: this.bigText(accountBigLine(left)),
             sentence: splitBold(this.sentence(left, language)),
             timeline:
@@ -274,8 +247,8 @@ export class AccountPosterComponent {
         tone: AvatarTone,
         language: string
     ): AccountCard {
+        const state = accountState(left);
         const facts = this.facts.factsOf(account);
-        const pill = accountPill(facts, left);
         const ended = left.kind === 'expired' || left.kind === 'disabled';
         let days = '—';
         let daysNote = '';
@@ -315,8 +288,8 @@ export class AccountPosterComponent {
             title,
             initials: accountInitials(title),
             tone,
-            state: accountState(pill),
-            stateText: this.stateText(pill),
+            state,
+            stateText: this.stateText(left),
             days,
             daysNote,
             // Red: under two weeks, or over (expired or disabled).

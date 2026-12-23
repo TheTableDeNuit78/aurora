@@ -7,7 +7,6 @@ export * from './lib/new-episodes';
 
 export * from './lib/source-health.service';
 export * from './lib/source-health-history.service';
-export { sourceHealthFingerprint } from './lib/source-health-identity';
 export * from './lib/source-status.service';
 export * from './lib/source-status-checks';
 export { sourceStatusBucket } from './lib/source-reachability';

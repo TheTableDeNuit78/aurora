@@ -1,4 +1,4 @@
-import { Component, WritableSignal, signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { COMPACT_LAYOUT_MAX_WIDTH } from './controls-layout';
@@ -44,17 +44,6 @@ function createFakeController() {
     };
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
-}
-
-/** A player as every page draws it: in an `@if`, so built, then put in place. */
-@Component({
-    imports: [PlayerControlsComponent],
-    template: `@if (controller(); as shown) {
-        <app-player-controls [controller]="shown" />
-    }`,
-})
-class PlayerPageComponent {
-    readonly controller = signal<PlayerController | null>(null);
 }
 
 /**
@@ -937,40 +926,6 @@ describe('PlayerControlsComponent dock', () => {
             resizeTo(COMPACT_LAYOUT_MAX_WIDTH + 200);
             expect(component.isCompact()).toBe(false);
             expect(query('.player-controls__slider--inline')).not.toBeNull();
-        });
-
-        // 5-LECTEUR-BARRE-DEUX-RANGEES-AU-DEPART-F4: drawn wide first, a small
-        // player wrapped its buttons on two rows for one image, then lost one.
-        it('draws a small player compact from its first image', () => {
-            const measured: number[] = [];
-            const rect = jest
-                .spyOn(Element.prototype, 'getBoundingClientRect')
-                .mockImplementation(function (this: Element) {
-                    const width = this.isConnected
-                        ? COMPACT_LAYOUT_MAX_WIDTH - 100
-                        : 0;
-                    if (this.matches('app-player-controls')) {
-                        measured.push(width);
-                    }
-                    return { width, height: 0, top: 0, left: 0 } as DOMRect;
-                });
-            const page = TestBed.createComponent(PlayerPageComponent);
-            page.componentInstance.controller.set(fake.controller);
-            // One pass and no resize told: what the first image shows.
-            page.detectChanges();
-            const bar = page.nativeElement.querySelector(
-                '.player-controls__bar'
-            ) as HTMLElement;
-
-            // Built out of the page, where nothing has a width yet.
-            expect(measured[0]).toBe(0);
-            expect(bar.classList).toContain('player-controls__bar--compact');
-            expect(
-                bar.querySelector('.player-controls__slider--inline')
-            ).toBeNull();
-
-            page.destroy();
-            rect.mockRestore();
         });
 
         it('keeps episode navigation reachable in the compact transport', () => {

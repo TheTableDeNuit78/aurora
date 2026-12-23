@@ -28,7 +28,6 @@ import {
 import type { FilmPicture } from './film-picture';
 import { PLAYER_COMING_FILM } from './player-coming-film.component';
 import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
-import { QuietMoveDirective } from './quiet-move.directive';
 
 /**
  * The dock's timeline row: current time, the drawn segment track with its
@@ -47,7 +46,7 @@ import { QuietMoveDirective } from './quiet-move.directive';
         './player-timeline.component.scss',
         './player-timeline-phone.scss',
     ],
-    imports: [MatTooltip, QuietMoveDirective, TranslatePipe],
+    imports: [MatTooltip, TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'player-controls__timeline' },
 })
@@ -116,10 +115,6 @@ export class PlayerTimelineComponent {
      * player, the keyboard holding the slider, a narrowed window).
      */
     private readonly resized = signal(0);
-
-    /** A function of its own: `appQuietMove` is handed it. */
-    readonly onBarMove = (event: Event): void =>
-        this.label().move(event as PointerEvent);
 
     constructor() {
         effect((onCleanup) => {

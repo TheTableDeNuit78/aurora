@@ -96,8 +96,6 @@ class StubGridListComponent {
     readonly type = input<string>();
     readonly auroraTiles = input(false);
     readonly listRows = input(false);
-    readonly firstScreenFirst = input(false);
-    readonly filling = signal(false);
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
@@ -200,7 +198,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                     useValue: {
                         holds: () => true,
                         confirmStart: async () => true,
-                        askChannelAhead: () => false,
                     },
                 },
                 {
@@ -319,14 +316,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
             '.sidebar [data-test-id="catalog-list-search"]'
         );
         expect(field?.value).toBe('bein');
-        // The list follows the field, never the address (none here).
-        const list = fixture.debugElement.query(
-            By.directive(StubPortalChannelsListComponent)
-        ).componentInstance as StubPortalChannelsListComponent;
-        expect(list.searchTermInput()).toBe('bein');
-        listSearch.query.set('');
-        fixture.detectChanges();
-        expect(list.searchTermInput()).toBe('');
         if (field) {
             field.value = 'canal';
             field.dispatchEvent(new Event('input'));

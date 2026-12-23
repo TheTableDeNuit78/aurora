@@ -12,6 +12,7 @@ import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { getPartialDownloadPath } from '../../events/database/download-file-path';
+import { noteFilmWatched } from './film-watched';
 
 const HOST = '127.0.0.1';
 const PATH_PREFIX = '/film/';
@@ -48,7 +49,7 @@ export interface ComingFilm {
 }
 
 interface LocalFilm {
-    path: string;
+    readonly path: string;
     coming: ComingFilm | null;
 }
 
@@ -84,16 +85,6 @@ export class LocalFilmServer {
         // The player picks its engine by the extension.
         const extension = extname(filePath).toLowerCase();
         return `http://${HOST}:${port}${PATH_PREFIX}${token}/film${extension}`;
-    }
-
-    /**
-     * Idea 145: moved to another folder while it plays, or found again, the
-     * film keeps its address: the player's next jump reads the new place.
-     */
-    follow(from: string, to: string): void {
-        for (const film of this.films.values()) {
-            if (film.path === from) film.path = to;
-        }
     }
 
     shutdown(): void {
@@ -198,10 +189,15 @@ export class LocalFilmServer {
             // Its size is said at once, even where nothing has come yet.
             response.flushHeaders();
             const read = () => !response.destroyed;
-            await pipeline(
-                bytesAsTheyCome(filePath, coming, { start, end }, read),
-                response
-            );
+            const letGo = noteFilmWatched(filePath);
+            try {
+                await pipeline(
+                    bytesAsTheyCome(filePath, coming, { start, end }, read),
+                    response
+                );
+            } finally {
+                letGo();
+            }
             return;
         }
         // A jump closes the answer: the file is let go with it.

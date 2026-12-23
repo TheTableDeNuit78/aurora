@@ -1,6 +1,5 @@
 import { DestroyRef } from '@angular/core';
 import {
-    onCountedNetwork,
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
@@ -14,7 +13,7 @@ import {
     sourceOf,
     type KeptHead,
 } from './provider-catalog-head';
-import { sharedAsk, untouched } from './provider-catalog-quiet';
+import { onMobileData, sharedAsk, untouched } from './provider-catalog-quiet';
 import {
     PROVIDER_RECENT_TYPES,
     keepProviderRecent,
@@ -212,7 +211,7 @@ const followings = new WeakMap<ProviderListsOwner, Following>();
 /** A clock set back never leaves lists « of tomorrow » for good. */
 const isDue = ({ savedAt }: FollowedLists): boolean =>
     Math.abs(Date.now() - savedAt) >=
-    PROVIDER_LISTS_DAY_MS * (onCountedNetwork() ? MOBILE_DATA_DAYS : 1);
+    PROVIDER_LISTS_DAY_MS * (onMobileData() ? MOBILE_DATA_DAYS : 1);
 
 /**
  * Lists of a day are asked again at once, behind what they show; and when the

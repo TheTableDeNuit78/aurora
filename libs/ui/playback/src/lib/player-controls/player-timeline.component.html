@@ -73,7 +73,7 @@
         #bar
         class="player-controls__timeline-bar"
         [class.player-controls__timeline-bar--disabled]="!canSeek()"
-        [appQuietMove]="onBarMove"
+        (pointermove)="label().move($event)"
         (pointerleave)="label().clear()"
     >
         <div class="player-controls__timeline-track" aria-hidden="true">

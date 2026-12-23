@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { PosterTwins } from '../content-hero/poster-twins.service';
 import { ContentAboutComponent } from './content-about.component';
 
 describe('ContentAboutComponent', () => {
@@ -36,28 +35,6 @@ describe('ContentAboutComponent', () => {
         fixture.componentRef.setInput('posterUrl', 'https://img.test/b.jpg');
         fixture.detectChanges();
         expect(poster()?.getAttribute('src')).toBe('https://img.test/b.jpg');
-    });
-
-    // 5-AFFICHES-TAILLE-A-PROPOS-F8: a 600x900 picture loaded for these 120px
-    // while the film starts, when the sheet's head had just drawn it smaller.
-    it('asks for the poster at the address the sheet’s head asks, then as given', () => {
-        const tmdb = (size: string) =>
-            `https://image.tmdb.org/t/p/${size}/ted.jpg`;
-        const given = tmdb('w600_and_h900_bestv2');
-        fixture.componentRef.setInput('posterUrl', given);
-        fixture.detectChanges();
-        expect(poster()?.getAttribute('src')).toBe(tmdb('w342'));
-        expect(TestBed.inject(PosterTwins).cardAddresses(given)[0]).toBe(
-            tmdb('w342')
-        );
-
-        poster()?.dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(poster()?.getAttribute('src')).toBe(given);
-
-        poster()?.dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(poster()).toBeNull();
     });
 
     it('runs its text under the poster on a phone held upright, beside it on the PC', () => {

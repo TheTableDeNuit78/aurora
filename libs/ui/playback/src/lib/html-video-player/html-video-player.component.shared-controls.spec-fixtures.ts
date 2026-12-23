@@ -55,12 +55,7 @@ export class MockHls {
         SUBTITLE_TRACK_SWITCH: 'subtitleTrackSwitch',
         MANIFEST_LOADING: 'manifestLoading',
         FRAG_BUFFERED: 'hlsFragBuffered',
-        FRAG_PARSED: 'hlsFragParsed',
-        FRAG_LOADED: 'hlsFragLoaded',
-        BUFFER_APPENDED: 'hlsBufferAppended',
-        LEVEL_UPDATED: 'hlsLevelUpdated',
     };
-    static readonly DefaultConfig = { loader: class UsualLoader {} };
     static readonly isSupported = jest.fn(() => true);
 
     readonly audioTracks = [{ name: 'English' }, { name: 'Deutsch' }];
@@ -85,23 +80,11 @@ export class MockHls {
         lifecycle.push('hls:loadSource');
         this.emit(MockHls.Events.MANIFEST_LOADING);
     });
-    readonly once = jest.fn((event: string, listener: HlsListener) => {
-        const first: HlsListener = (...args) => {
-            this.listeners.get(event)?.delete(first);
-            listener(...args);
-        };
-        this.on(event, first);
-    });
-    readonly stopLoad = jest.fn(() => lifecycle.push('hls:stopLoad'));
-    readonly detachMedia = jest.fn(() => lifecycle.push('hls:detachMedia'));
     readonly destroy = jest.fn(() => lifecycle.push('hls:destroy'));
     readonly startLoad = jest.fn();
     readonly recoverMediaError = jest.fn();
     readonly swapAudioCodec = jest.fn();
     media: HTMLMediaElement | null = null;
-    hasEnoughToStart = false;
-    liveSyncPosition: number | null = null;
-    targetLatency: number | null = null;
 
     constructor(readonly config: unknown = {}) {
         hlsInstances.push(this);

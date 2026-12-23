@@ -437,7 +437,6 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                     url: relayUrl,
                     subtitleTracks: subtitles,
                     ...pictures,
-                    audioCodecs: ['ac3', 'aac'],
                 })
             );
             relayUrl = relay.url(TOKEN);
@@ -448,8 +447,6 @@ describe('hosted audio relay routes (C329 a, the phone reads the PC relay)', () 
                 url: `/v1/aurora/audio-relay/stream/${TOKEN}`,
                 subtitleTracks: subtitles,
                 ...pictures,
-                // 5-TEL-FILM-SON-RETENU: its sounds' codecs too.
-                audioCodecs: ['ac3', 'aac'],
             });
         }
     );

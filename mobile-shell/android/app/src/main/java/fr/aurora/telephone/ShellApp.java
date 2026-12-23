@@ -50,7 +50,6 @@ public class ShellApp extends Application {
     public void onCreate() {
         super.onCreate();
         Crashes.watch(this);
-        if (BuildConfig.TRIAL) ScreenThread.watch();
         beside.execute(this::ensureServer);
         startPageEngine();
     }

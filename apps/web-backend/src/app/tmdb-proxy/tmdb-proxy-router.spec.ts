@@ -1,11 +1,6 @@
 import { request as httpRequest } from 'node:http';
 import express, { type RequestHandler } from 'express';
 import { TmdbApiClient } from '@iptvnator/shared/tmdb';
-import {
-    getPlatforms,
-    getPlatformTitles,
-    searchPerson,
-} from '@iptvnator/shared/tmdb/people-and-platforms';
 import { createWebBackendApp } from '../web-backend-app';
 import { withServer } from '../web-backend-app.spec-helpers';
 import { TMDB_UPSTREAM, isTmdbProxyPath } from './tmdb-proxy-paths';
@@ -285,13 +280,13 @@ describe('TMDB through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
             const k = 'key';
             const page = { providers: [8, 1796], region: 'FR', page: 1 };
             const calls: Promise<unknown>[] = [
-                getPlatforms(api, 'movie', 'FR', 'fr-FR', k),
-                getPlatforms(api, 'tv', 'FR', 'fr-FR', k),
-                getPlatformTitles(api, 'movie', page, 'fr-FR', k),
-                getPlatformTitles(api, 'tv', page, 'fr-FR', k),
+                api.getPlatforms('movie', 'FR', 'fr-FR', k),
+                api.getPlatforms('tv', 'FR', 'fr-FR', k),
+                api.getPlatformTitles('movie', page, 'fr-FR', k),
+                api.getPlatformTitles('tv', page, 'fr-FR', k),
                 api.searchMovie('Alien', 1979, 'fr-FR', k),
                 api.searchTv('Lost', null, 'fr-FR', k),
-                searchPerson(api, 'Jason Statham', 'fr-FR', k),
+                api.searchPerson('Jason Statham', 'fr-FR', k),
                 api.getMovieDetails(603, 'fr-FR', k),
                 api.getTvDetails(1399, 'fr-FR', k),
                 api.getMovieWithCredits(603, k),

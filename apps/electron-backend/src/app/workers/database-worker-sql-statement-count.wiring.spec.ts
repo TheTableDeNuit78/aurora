@@ -110,13 +110,13 @@ describe('database worker SQL statement count wiring', () => {
     it('reports the connection setup statements when SQL counting is on', async () => {
         const messages = await openConnection(
             { IPTVNATOR_PERF_CAPTURE: '1', IPTVNATOR_PERF_COUNT_SQL: '1' },
-            1
+            2
         );
 
-        // Seven PRAGMAs on open, nothing on close: `PRAGMA optimize` there
-        // would slow Home down (`closeDatabase`).
+        // Seven PRAGMAs on open, then `PRAGMA optimize` on close.
         expect(messages).toEqual([
             { type: DB_WORKER_SQL_STATEMENTS_MESSAGE_TYPE, count: 7 },
+            { type: DB_WORKER_SQL_STATEMENTS_MESSAGE_TYPE, count: 1 },
         ]);
         expect(JSON.stringify(messages)).not.toMatch(/PRAGMA|journal_mode/i);
     });

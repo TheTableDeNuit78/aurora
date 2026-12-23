@@ -79,9 +79,10 @@ public class MainActivity extends ComponentActivity {
     private final SettingsCopy settingsCopy = new SettingsCopy(this);
     private final PhoneScreen screen = new PhoneScreen(this);
     private final List<PhonePart> parts = Arrays.asList(screen, new PhoneLock(this, screen), new PhoneBack(this),
+        new FilmPlayer(this), // before SmallWindow: « video » is for both
         new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy,
-        crashScreen, new CalmMode(this), new PhoneNetwork(this), new PosterCache(this), webLinks,
-        new Secrets(this), appPage, new TextSize(this), new SpareMemory(this));
+        crashScreen, new CalmMode(this), new PosterCache(this), webLinks, new Secrets(this), appPage,
+        new TextSize(this));
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
 

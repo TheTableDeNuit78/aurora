@@ -100,35 +100,29 @@ const FILES = {
         'h["X-IPTVnator-Instance-Id"]=i;localStorage.getItem("iptvnator:theme")',
 };
 
-/** A zip, one file in two compressed; a library never, and where a page of 16 KB starts. */
-function zip(files, { astray = 0 } = {}) {
+/** A zip, one file in two compressed. */
+function zip(files) {
     const parts = [];
     const list = [];
     let offset = 0;
     for (const [index, [path, content]] of Object.entries(files).entries()) {
         const name = Buffer.from(path);
         const data = Buffer.from(content);
-        const library = path.endsWith('.so');
-        const compressed = index % 2 && !library;
-        const packed = compressed ? deflateRawSync(data) : data;
-        const start = offset + 34 + name.length;
-        const extra = Buffer.alloc(
-            library ? 4 + astray + ((16384 - (start % 16384)) % 16384) : 4
-        );
+        const packed = index % 2 ? deflateRawSync(data) : data;
         const local = Buffer.alloc(30);
         local.writeUInt32LE(0x04034b50, 0);
         local.writeUInt16LE(name.length, 26);
-        local.writeUInt16LE(extra.length, 28);
+        local.writeUInt16LE(4, 28);
         const entry = Buffer.alloc(46);
         entry.writeUInt32LE(0x02014b50, 0);
-        entry.writeUInt16LE(compressed ? 8 : 0, 10);
+        entry.writeUInt16LE(index % 2 ? 8 : 0, 10);
         entry.writeUInt32LE(packed.length, 20);
         entry.writeUInt32LE(data.length, 24);
         entry.writeUInt16LE(name.length, 28);
         entry.writeUInt32LE(offset, 42);
         list.push(entry, name);
-        parts.push(local, name, extra, packed);
-        offset += 30 + name.length + extra.length + packed.length;
+        parts.push(local, name, Buffer.alloc(4), packed);
+        offset += 34 + name.length + packed.length;
     }
     const end = Buffer.alloc(22);
     end.writeUInt32LE(0x06054b50, 0);
@@ -137,7 +131,7 @@ function zip(files, { astray = 0 } = {}) {
     return Buffer.concat([...parts, ...list, end]);
 }
 
-const judge = ({ files = {}, manifest = MANIFEST, astray, ...others } = {}) =>
+const judge = ({ files = {}, manifest = MANIFEST, ...others } = {}) =>
     check({
         ...references,
         ...others,
@@ -147,8 +141,7 @@ const judge = ({ files = {}, manifest = MANIFEST, astray, ...others } = {}) =>
                 Object.entries({ ...FILES, ...files }).filter(
                     ([, content]) => content !== null
                 )
-            ),
-            { astray }
+            )
         ),
     });
 const refusedFor = async (change, ...reasons) => {
@@ -322,50 +315,6 @@ test('refuses an app without a licence it owes', async () => {
             /« (4\.5 \(com\.example:lib\)|\? \(libs\.example\)) »/
         );
     }
-});
-
-test('refuses a library a phone with pages of 16 KB could not open', async () => {
-    // Our sound decoder, as the build puts it in the app.
-    const kept = new URL('../android/decoders/', import.meta.url);
-    const [aar] = readdirSync(kept, { recursive: true }).filter((path) =>
-        path.endsWith('.aar')
-    );
-    const inside = readZip(
-        readFileSync(new URL(aar.replaceAll('\\', '/'), kept))
-    );
-    const files = Object.fromEntries(
-        [...inside]
-            .filter(([path]) => path.startsWith('jni/arm64-v8a/'))
-            .map(([path, data]) => [path.replace('jni', 'lib'), data])
-    );
-    const { facts, refusals } = await judge({ files });
-    assert.deepEqual(refusals, []);
-    assert.match(facts.join('\n'), /pages de 16 Ko : 4$/m);
-
-    const path = 'lib/arm64-v8a/libavutil.so';
-    const changed = (type, at, value) => {
-        const library = Buffer.from(files[path]);
-        let header = Number(library.readBigUInt64LE(32));
-        while (library.readUInt32LE(header) !== type) header += 56;
-        library.writeBigUInt64LE(value, header + at);
-        return { files: { [path]: library } };
-    };
-    await refusedFor(
-        changed(1, 48, 4096n),
-        /libavutil\.so est fait pour .* 4 Ko/
-    );
-    await refusedFor(
-        changed(0x6474e552, 40, 4096n),
-        /libavutil\.so écrit dans une page/
-    );
-    await refusedFor(
-        { files: { [path]: files[path] }, astray: 4096 },
-        /libavutil\.so est rangé de travers/
-    );
-    await refusedFor(
-        { files: { 'lib/armeabi-v7a/old.so': '\x7fELF\x01' } },
-        /old\.so n’est pas fait pour 64 bits/
-    );
 });
 
 test('knows IPTVnator’s logo again, resized or recompressed', async () => {

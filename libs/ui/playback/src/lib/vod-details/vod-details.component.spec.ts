@@ -22,7 +22,6 @@ import {
     MetaChipComponent,
     PortalDetailShellComponent,
     SimilarRailComponent,
-    TrailerDialogService,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
 import {
@@ -56,7 +55,7 @@ class StubPortalInlinePlayerComponent {
     readonly playback = input<unknown>(null);
     readonly overview = input<string | null>(null);
     readonly year = input<string | null>(null);
-    readonly hearTime = input<unknown>(null);
+    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
     readonly closed = output<void>();
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
@@ -171,10 +170,8 @@ describe('VodDetailsComponent offline playback', () => {
         await fixture.whenStable();
     };
 
-    it('passes the host-owned session key and listener unchanged to inline playback', async () => {
+    it('passes the host-owned session key unchanged to inline playback', async () => {
         await render();
-        const hearInlineTime = jest.fn();
-        fixture.componentRef.setInput('hearInlineTime', hearInlineTime);
         fixture.componentRef.setInput('inlinePlayback', {
             streamUrl: 'https://portal.example/movie.mp4',
             title: 'Catalog Movie',
@@ -185,12 +182,10 @@ describe('VodDetailsComponent offline playback', () => {
             By.css('app-portal-inline-player')
         ).componentInstance as {
             playbackSessionKey(): string;
-            hearTime(): unknown;
         };
         expect(inlinePlayer.playbackSessionKey()).toBe(
             'stalker-host-owned-key'
         );
-        expect(inlinePlayer.hearTime()).toBe(hearInlineTime);
     });
 
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the pause screen
@@ -598,7 +593,7 @@ describe('VodDetailsComponent offline playback', () => {
             expect(text('.details__meta')).toContain('7.1');
         });
 
-        it('lines up Play, the trailer, Download in words, the star, watched, then ⋯', async () => {
+        it('lines up Play, Download in words, the star, watched, then ⋯', async () => {
             await render({ item: SHEET });
 
             const row = Array.from(
@@ -608,7 +603,6 @@ describe('VodDetailsComponent offline playback', () => {
             ).map((element) => element.dataset['testid']);
             expect(row).toEqual([
                 'vod-primary-action',
-                'vod-trailer',
                 'vod-download-start',
                 'vod-favorite-toggle',
                 'vod-watched-toggle',
@@ -617,18 +611,6 @@ describe('VodDetailsComponent offline playback', () => {
             expect(
                 buttonText(byTestId('vod-download-start') as HTMLButtonElement)
             ).toBe('Download');
-
-            // 3.57: a film without a trailer has it looked for on YouTube, by
-            // the title and the year the sheet shows.
-            const show = jest
-                .spyOn(TestBed.inject(TrailerDialogService), 'show')
-                .mockImplementation();
-            byTestId('vod-trailer')?.click();
-            expect(show).toHaveBeenCalledWith({
-                embedUrl: null,
-                title: 'Catalog Movie',
-                year: '2026',
-            });
         });
 
         it('draws the favorite as a star, full once it is one', async () => {

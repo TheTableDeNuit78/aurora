@@ -62,9 +62,7 @@ export class StubPortalInlinePlayerComponent {
     readonly seasonPosters = input<unknown>(null);
     readonly episodePlaybackPositions = input<unknown>(null);
     readonly seasonLoadStates = input<unknown>(null);
-    readonly hearTime = input<
-        ((event: { currentTime: number; duration: number }) => void) | null
-    >(null);
+    readonly timeUpdate = output<unknown>();
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: its first picture, and a failure. */
     readonly playbackStarted = output<unknown>();
     readonly playbackFailed = output<unknown>();

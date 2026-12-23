@@ -131,35 +131,6 @@ function stageLayout(stage: Locator): Promise<StageLayout> {
     });
 }
 
-/**
- * Notes whether « À suivre » is beside the player on the stage's very first
- * image: a ResizeObserver speaks after that image is laid out, before it is
- * painted. Asked before the page loads; the answer, once the player is there.
- */
-async function railOnTheFirstImage(
-    page: Page
-): Promise<() => Promise<boolean | undefined>> {
-    await page.addInitScript(() => {
-        const image = new ResizeObserver(([{ target }]) => {
-            image.disconnect();
-            Object.assign(window, {
-                railFirst: !!target.querySelector('.player-shell__rail'),
-            });
-        });
-        new MutationObserver((_, births) => {
-            const stage = document.querySelector('.player-shell__viewport');
-            if (stage) {
-                births.disconnect();
-                image.observe(stage);
-            }
-        }).observe(document, { childList: true, subtree: true });
-    });
-    return () =>
-        page.evaluate(
-            () => (window as unknown as { railFirst?: boolean }).railFirst
-        );
-}
-
 async function fullscreen(page: Page, player: Locator): Promise<void> {
     await player.hover();
     await player.getByRole('button', { name: 'Enter fullscreen' }).click();
@@ -298,7 +269,6 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
         await routeEpisodeImage(page, () => clip);
         await selectWebPlayer(page, 'HTML5 video player');
         await page.setViewportSize({ width: 1920, height: 760 });
-        const railFirst = await railOnTheFirstImage(page);
         const { playerView, video } = await playFirstSeriesEpisode(
             page,
             request,
@@ -319,11 +289,8 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
 
         // 1. Wide and short, « À suivre » docked: the rail keeps its width
         // (what a 16:9 player leaves, up to 440 px) at the right edge, and
-        // the picture fills the room on its left, centred in it. From the
-        // first image: the player never shows large and alone before it
-        // (5-EPISODE-COLONNE-SUIVANTS-1RE-IMAGE-F7).
+        // the picture fills the room on its left, centred in it.
         await expect(stage.locator('.player-shell__rail')).toBeVisible();
-        expect(await railFirst()).toBe(true);
         await expect(async () => {
             const layout = await stageLayout(stage);
             expect(layout.natural).toEqual({ width: 86, height: 36 });

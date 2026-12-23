@@ -14,6 +14,8 @@ import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.Extractor;
 import androidx.media3.extractor.ExtractorsFactory;
@@ -31,14 +33,29 @@ import java.util.Map;
 @UnstableApi
 final class PhonePlayer {
 
+    /** Longer than the page waits before it says so itself. */
+    private static final int PATIENCE_MS = 30_000;
+
     private PhonePlayer() {
     }
 
+    /** For the trial: Media3 asks again for what was cut, as it does by itself. */
     static ExoPlayer create(Context context) {
+        return create(context, new DefaultLoadErrorHandlingPolicy(), DefaultHttpDataSource.DEFAULT_READ_TIMEOUT_MILLIS);
+    }
+
+    /** For the page: it is the one to say that an answer takes too long, and to ask for a film again (4.19). */
+    static ExoPlayer film(Context context) {
+        return create(context, new OneAsking(), PATIENCE_MS);
+    }
+
+    private static ExoPlayer create(Context context, LoadErrorHandlingPolicy onCut, int patienceMs) {
         // The page's own identity, and a provider that sends from https to http is followed: refused by default.
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
             .setUserAgent(WebSettings.getDefaultUserAgent(context))
-            .setAllowCrossProtocolRedirects(true);
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(patienceMs)
+            .setReadTimeoutMs(patienceMs);
         // ON: the phone's decoders first, ours only for a sound it lacks. PREFER would cost battery for nothing.
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(context)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
@@ -48,10 +65,26 @@ final class PhonePlayer {
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build();
         return new ExoPlayer.Builder(context, renderers)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(context, http), new Containers()))
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(context, http), new Containers())
+                .setLoadErrorHandlingPolicy(onCut))
             .setAudioAttributes(film, /* handleAudioFocus= */ true)
             .setHandleAudioBecomingNoisy(true)
             .build();
+    }
+
+    /**
+     * A film is one file on one connection, and the account may allow a single one: cut by the provider, someone else
+     * may have it now. Media3 would ask for it three more times by itself; here the page asks first if the place is
+     * free (« jamais reprendre la place d’un parent »). A channel in pieces (HLS) asks for its next one anyway: there
+     * one that is missed is asked for again.
+     */
+    private static final class OneAsking extends DefaultLoadErrorHandlingPolicy {
+        @Override
+        public long getRetryDelayMsFor(LoadErrorInfo error) {
+            // A whole file says nothing of its track (ProgressiveMediaPeriod.onLoadError); a piece says which.
+            boolean whole = error.mediaLoadData.dataType == C.DATA_TYPE_MEDIA && error.mediaLoadData.trackFormat == null;
+            return whole ? C.TIME_UNSET : super.getRetryDelayMsFor(error);
+        }
     }
 
     /** Every container Media3 opens, Matroska by our extractor, and the pictures of a .ts channel by our reader. */

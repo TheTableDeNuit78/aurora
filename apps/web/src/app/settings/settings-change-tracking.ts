@@ -15,6 +15,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     showFrenchContentOnly: 'general',
     xtreamUpdatePeriod: 'general',
     portalConnectivityGuard: 'general',
+    waitDuringGames: 'general',
     player: 'playback',
     streamFormat: 'playback',
     showCaptions: 'playback',
@@ -39,7 +40,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     preferUploadedEpgOverXtream: 'epg',
     showDashboard: 'dashboard',
     dashboardRails: 'dashboard',
-    dashboardRailOrder: 'dashboard',
     tmdb: 'tmdb',
     ageRatingCountry: 'tmdb',
     m3uVodDetails: 'tmdb',
@@ -83,11 +83,6 @@ export function diffSettingsValues(
     return JSON.stringify(current ?? null) === JSON.stringify(saved ?? null)
         ? []
         : [path];
-}
-
-/** Two chosen orders (the bar's screens, Home's rails) hold the same keys. */
-export function sameOrder(a: readonly string[], b: readonly string[]): boolean {
-    return a.length === b.length && a.every((key, index) => key === b[index]);
 }
 
 /** Section page of a changed path, `null` for an unmapped control. */

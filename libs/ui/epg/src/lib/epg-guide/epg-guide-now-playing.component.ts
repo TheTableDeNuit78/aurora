@@ -116,10 +116,9 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
         () => this.entry()?.schedule ?? this.schedule()
     );
 
-    /** The shown channel's logo; none if it has none or it failed to load. */
-    readonly logoAddresses = computed(() => {
+    readonly logoUrl = computed(() => {
         const url = this.shownLogo();
-        return url && url !== this.brokenLogo() ? [url] : [];
+        return url && url !== this.brokenLogo() ? url : '';
     });
     readonly currentLocale = computed(() => {
         this.languageTick();

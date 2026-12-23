@@ -249,19 +249,6 @@ test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
             await expect(rangee).toBeVisible({ timeout: 20_000 });
         await expect(vitrine).toHaveCount(5);
         expect(demandes).toEqual([]);
-
-        // 4.41 — l'app rouverte en mode avion : l'Accueil est le même. (Au PC,
-        // sans réseau, la vitrine laisse la place aux téléchargements : 4-26.)
-        await page.addInitScript(() => {
-            Object.defineProperty(navigator, 'onLine', { get: () => false });
-        });
-        await page.reload();
-        for (const rangee of nouveautes)
-            await expect(rangee).toBeVisible({ timeout: 20_000 });
-        expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-        await page.screenshot({ path: 'dist/accueil-sans-pc-avion.png' });
-        await expect(vitrine).toHaveCount(5);
-        expect(demandes).toEqual([]);
     });
 });
 

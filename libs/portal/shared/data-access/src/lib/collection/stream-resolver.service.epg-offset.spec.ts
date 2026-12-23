@@ -23,12 +23,10 @@ import { StreamResolverService } from './stream-resolver.service';
 describe('StreamResolverService EPG display offset', () => {
     let service: StreamResolverService;
     let xtreamApi: { getShortEpg: jest.Mock; getFullEpg: jest.Mock };
-    let getCurrentProgramsBatch: jest.Mock;
     let epgOffsetMinutes = 0;
 
     beforeEach(() => {
         epgOffsetMinutes = 0;
-        getCurrentProgramsBatch = jest.fn().mockResolvedValue({});
         xtreamApi = { getShortEpg: jest.fn(), getFullEpg: jest.fn() };
 
         TestBed.configureTestingModule({
@@ -63,7 +61,6 @@ describe('StreamResolverService EPG display offset', () => {
                     provide: EpgRuntimeBridgeService,
                     useValue: {
                         getChannelPrograms: jest.fn(),
-                        getCurrentProgramsBatch,
                         getEpgMapping: jest.fn().mockResolvedValue(null),
                         getEpgMappingsBatch: jest.fn().mockResolvedValue(null),
                         supportsProgramLookup: true,
@@ -139,53 +136,6 @@ describe('StreamResolverService EPG display offset', () => {
         expect(
             epgMap.get(JSON.stringify(['xtream', 'xtream-1', '1']))?.title
         ).toBe('Really on air');
-    });
-
-    it('asks this PC’s guide at the provider clock and drops what has just ended there', async () => {
-        const nowMs = Date.now();
-        const row = (xtreamId: number, epgChannelId: string) =>
-            ({
-                uid: `xtream::xtream-1::${xtreamId}`,
-                name: `Live ${xtreamId}`,
-                contentType: 'live',
-                sourceType: 'xtream',
-                playlistId: 'xtream-1',
-                playlistName: 'Xtream',
-                xtreamId,
-                epgChannelId,
-            }) satisfies UnifiedCollectionItem;
-        epgOffsetMinutes = 60;
-        // The guide counts a programme in its very last second: the second
-        // one ends at the instant asked for.
-        getCurrentProgramsBatch.mockImplementation(
-            async (_ids: string[], options: { nowMs: number }) => ({
-                'on.air': {
-                    channel: 'on.air',
-                    title: 'On air there',
-                    start: new Date(options.nowMs - 60_000).toISOString(),
-                    stop: new Date(options.nowMs + 60_000).toISOString(),
-                },
-                ended: {
-                    channel: 'ended',
-                    title: 'Just ended',
-                    start: new Date(options.nowMs - 60_000).toISOString(),
-                    stop: new Date(options.nowMs).toISOString(),
-                },
-            })
-        );
-        xtreamApi.getFullEpg.mockResolvedValue([]);
-
-        const epgMap = await service.loadEpgForItems([
-            row(1, 'on.air'),
-            row(2, 'ended'),
-        ]);
-
-        const askedAt = getCurrentProgramsBatch.mock.calls[0][1].nowMs;
-        expect(Math.abs(askedAt - (nowMs - 60 * 60_000))).toBeLessThan(60_000);
-        expect([...epgMap.values()].map((program) => program?.title)).toEqual(
-            expect.arrayContaining(['On air there', undefined])
-        );
-        expect(epgMap.size).toBe(2);
     });
 
     it('widens Stalker collection previews under a negative offset and picks the entry covering the provider clock', async () => {

@@ -7,13 +7,15 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    XtreamSeenQualityService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     injectSeenQualityText,
     injectSeenQualityWatch,
     seenQualityName,
 } from './live-seen-quality';
-import { XtreamSeenQualityService } from './xtream-seen-quality.service';
 
 describe('What a channel really sends (idea 50)', () => {
     const currentPlaylist = signal<{ id: string } | null>(null);

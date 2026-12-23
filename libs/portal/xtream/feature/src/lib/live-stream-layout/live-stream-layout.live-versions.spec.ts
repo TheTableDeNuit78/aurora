@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { XtreamSeenQualityService } from '@iptvnator/portal/xtream/data-access';
 import { NetworkStatusService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
@@ -9,7 +10,6 @@ import {
     sampleChannel,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
-import { XtreamSeenQualityService } from './xtream-seen-quality.service';
 
 /** Lets the `.then` after `moveOn` run. */
 const settle = async () => {
@@ -131,24 +131,6 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         );
         expect(component['activeGuideItem']()).toBe(belgian);
         expect(startOf(belgian.xtream_id)).toBeNull();
-    });
-
-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
-    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
-        const { fixture, component } = open([belgian, france2Hd]);
-        component.playLive(belgian, true);
-        fixture.detectChanges();
-        const player = component['inlinePlayer']();
-        if (!player) throw new Error('No player on screen.');
-        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
-
-        component.onInlinePlaybackFailed('network-error');
-        await settle();
-
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(belgian.xtream_id)
-        );
-        expect(component['liveStartingFor']).toBeNull();
     });
 
     it('gives what is read to the stream it was read on, never to the channel clicked', async () => {

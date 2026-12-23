@@ -7,12 +7,12 @@ export * from './lib/data.service';
 export * from './lib/host-connectivity-reset';
 export * from './lib/lazy-snack-bar/lazy-snack-bar';
 export * from './lib/database-electron.service';
-export * from './lib/downloads.models';
+export { keptImage } from './lib/downloads.models';
 export * from './lib/downloads.service';
-export type { SettledDownload } from './lib/settled-downloads';
 export * from './lib/download-speed-test.service';
 export * from './lib/download-file-deletion.service';
 export * from './lib/download-queue-order.service';
+export * from './lib/download-relocation.service';
 export * from './lib/download-place.service';
 export * from './lib/download-speed-verdict';
 export * from './lib/playback-position-runtime-bridge.service';
@@ -21,6 +21,8 @@ export * from './lib/tv-bar-gate';
 export * from './lib/tv-cast.service';
 // C329 a: the phone's sound, through the PC's relay.
 export * from './lib/hosted-audio-relay-bridge';
+// Idea 137: what is downloaded on the PC, watched on its phone.
+export * from './lib/pc-films.service';
 export * from './lib/playlist-delete-cleanup.token';
 export * from './lib/playlist-delete-action.service';
 export * from './lib/playlist-cross-context-lock';
@@ -34,7 +36,8 @@ export * from './lib/phone-calm';
 export * from './lib/portal-status.service';
 export * from './lib/runtime-capabilities.service';
 export * from './lib/settings-store.service';
-export * from './lib/settings-defaults';
+// The settings summary counts what differs from these (« N changés »).
+export { DEFAULT_SETTINGS } from './lib/settings-store.defaults';
 export * from './lib/app-language-hint';
 export * from './lib/sort.service';
 export * from './lib/tmdb';

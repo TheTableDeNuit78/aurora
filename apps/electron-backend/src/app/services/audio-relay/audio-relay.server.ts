@@ -24,7 +24,6 @@ import {
     serveRelayElement,
 } from './audio-relay-element';
 import { AudioRelayHls } from './audio-relay-hls';
-import type { KeptRelayRun } from './audio-relay-kept';
 import type { RelayReach } from './audio-relay-reach';
 import {
     type AudioRelayVerdict,
@@ -56,8 +55,6 @@ export interface AudioRelayInspection {
     readonly pictureSubtitlesOnly?: true;
     /** C416 A: its sound tracks, once read (the phone's menu « Langue »). */
     readonly audioTracks?: readonly AudioRelayAudioTrack[];
-    /** Their codecs, in the file's order (5-FILM-SON-RETENU), once read. */
-    readonly audioCodecs?: readonly string[];
 }
 
 /** What the server needs of a spawned ffmpeg; `ChildProcess` fits it. */
@@ -112,12 +109,6 @@ export interface AudioRelayServerDeps {
      */
     readonly reach?: (url: string) => Promise<RelayReach>;
     /**
-     * 5-LECTEUR-GESTES-F5: what ffmpeg converted stays a while, and a jump
-     * inside it restarts nothing (`audio-relay-kept.ts`), for the player.
-     * Left off, each request starts ffmpeg (the TV's).
-     */
-    readonly keepConverted?: boolean;
-    /**
      * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: a film cut on an account ends
      * its stream, for the player, which asks for the place before it reads
      * on. Left off, ffmpeg connects again by itself (the TV's: nobody there
@@ -165,16 +156,6 @@ interface RelaySession {
     /** Null without `filmSubtitles`: then nothing changes. */
     readonly subtitles: AudioRelaySessionSubtitles | null;
     process: RelayProcess | null;
-    /** Null without `keepConverted`. */
-    kept: KeptRelayRun | null;
-}
-
-/** One ffmpeg per film: a provider may allow one connection. */
-function endRun(session: RelaySession): void {
-    session.process?.kill();
-    session.process = null;
-    session.kept?.stop();
-    session.kept = null;
 }
 
 /** What follows `…/<token>/` for the film's HLS list and segments. */
@@ -209,9 +190,7 @@ const defaultSpawn: SpawnRelayProcess = (binary, args, extraPipes = 0) =>
  * The <video> element reads `…/audio-relay/<token>?start=<s>`; each request
  * starts ffmpeg at that second, and a newer request for the same token (the
  * user jumped) stops the older one first — a panel allowing one connection
- * per account would otherwise refuse the jump. With `keepConverted`, a jump
- * inside what is converted is served by the ffmpeg already running, asking
- * the panel for nothing. The token is 144 random bits,
+ * per account would otherwise refuse the jump. The token is 144 random bits,
  * and only http(s) sources the caller validated ever reach ffmpeg.
  */
 export class AudioRelayServer {
@@ -239,7 +218,6 @@ export class AudioRelayServer {
         this.element = {
             ...this.runner,
             reach: deps.reach,
-            keepConverted: deps.keepConverted,
             endsWhenCut: deps.endsWhenCut,
         };
         this.hls = new AudioRelayHls(this.runner);
@@ -272,19 +250,19 @@ export class AudioRelayServer {
                 settled = true;
                 clearTimeout(timer);
                 const read = verdict !== 'unknown';
-                const probe = read ? parseAudioRelayProbe(stderr) : null;
                 resolve({
                     verdict,
                     durationSeconds: read
                         ? parseAudioRelayDuration(stderr)
                         : null,
                     bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
-                    video: probe?.video ?? null,
+                    video: read
+                        ? (parseAudioRelayProbe(stderr)?.video ?? null)
+                        : null,
                     ...(read && this.deps.filmSubtitles === true
                         ? listedSubtitles(stderr)
                         : {}),
                     ...(read ? listedAudioTracks(stderr) : {}),
-                    ...(probe ? { audioCodecs: probe.audio } : {}),
                 });
             };
             let child: RelayProcess;
@@ -348,7 +326,6 @@ export class AudioRelayServer {
                       )
                     : null,
             process: null,
-            kept: null,
         });
         const url = `http://${this.host}:${port}${PATH_PREFIX}${token}`;
         return {
@@ -369,7 +346,8 @@ export class AudioRelayServer {
         const session = this.sessions.get(token);
         if (!session || (owner ?? session.owner) !== session.owner) return;
         this.sessions.delete(token);
-        endRun(session);
+        session.process?.kill();
+        session.process = null;
         this.hls.close(token);
     }
 
@@ -448,7 +426,9 @@ export class AudioRelayServer {
             return;
         }
         if (file.startsWith(RELAY_HLS_DIR) && session.hlsDuration) {
-            endRun(session);
+            // One ffmpeg per film: a provider may allow one connection.
+            session.process?.kill();
+            session.process = null;
             this.hls.handle(
                 token,
                 file.slice(RELAY_HLS_DIR.length),
@@ -473,21 +453,8 @@ export class AudioRelayServer {
             serveSubtitlePicture(session.subtitles, file, request, response);
             return;
         }
-        const start = normalizeRelayStart(url.searchParams.get('start'));
-        // C416 A: the phone asks for one sound track (`?audio=1`).
-        const sounds = relaySounds(url.searchParams, this.deps.everyAudioTrack);
         if (request.method === 'HEAD') {
-            // A burst of jumps says where it is (`AudioRelayStream.jump`): past
-            // what is kept, ffmpeg lets go of the provider at once; kept, the
-            // burst hears it (204), from the PC's page too, of another origin.
-            const asked = url.searchParams.has('start');
-            const kept = asked && session.kept?.holds(start, sounds);
-            if (asked && kept === false) endRun(session);
-            const headers = {
-                ...MP4_HEADERS,
-                'Access-Control-Allow-Origin': '*',
-            };
-            response.writeHead(kept ? 204 : 200, headers).end();
+            response.writeHead(200, MP4_HEADERS).end();
             return;
         }
         const binary = this.deps.binary();
@@ -496,10 +463,12 @@ export class AudioRelayServer {
             return;
         }
 
+        session.process?.kill();
         // The TV fell back from the HLS list: its ffmpeg stops first.
         this.hls.close(token);
-        if (session.kept?.answerJump(start, sounds, response)) return;
-        endRun(session);
+        const start = normalizeRelayStart(url.searchParams.get('start'));
+        // C416 A: the phone asks for one sound track (`?audio=1`).
+        const sounds = relaySounds(url.searchParams, this.deps.everyAudioTrack);
         const run = () =>
             serveRelayElement(
                 this.element,

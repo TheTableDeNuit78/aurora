@@ -104,17 +104,6 @@ async function premierFilm(
     };
 }
 
-/** La 1re série du compte : l'adresse de sa fiche. */
-async function premiereSerie(request: APIRequestContext): Promise<string> {
-    const credentials = new URLSearchParams(COMPTE);
-    const [serie] = (await (
-        await request.get(
-            `${MOCK_SERVER}/player_api.php?${credentials}&action=get_series`
-        )
-    ).json()) as Array<{ category_id: string; series_id: number | string }>;
-    return `/workspace/xtreams/${PORTAIL.id}/series/${serie.category_id}/${serie.series_id}`;
-}
-
 /**
  * Le téléphone joint au PC, en français ; le serveur du PC répond à sa
  * question « qui lit quoi » : le PC lit `pc`, personne n'a rien lâché. Rend
@@ -659,10 +648,9 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         }
     });
 
-    // Idées 143 et 137 : le téléphone fait télécharger au PC ; ce qui y est se
-    // regarde de là, sans la place du compte (les routes du PC ont leurs
-    // propres essais).
-    test('« Télécharger sur le PC », puis « Sur ton PC » : sa rangée à l’Accueil, sa puce sur la fiche, et « Lire » le prend au PC, le compte plein ou non', async ({
+    // Idée 137 : ce qui est téléchargé sur le PC se regarde de là, sans la
+    // place du compte (les routes du PC ont leurs propres essais).
+    test('« Sur ton PC » : sa rangée à l’Accueil, sa puce sur la fiche, et « Lire » le prend au PC, le compte plein ou non', async ({
         browser,
         request,
     }, testInfo) => {
@@ -678,49 +666,20 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             if (demande.url().startsWith(`${MOCK_SERVER}/movie/`))
                 auFournisseur.push(demande.url());
         });
-        const leFilm = {
-            id: 17,
-            playlistId: PORTAIL.id,
-            contentType: 'vod',
-            xtreamId,
-            categoryId,
-            title: 'Film téléchargé',
-        };
-        /** Ce que le PC a, ce qui y descend, et ce que le téléphone demande. */
-        const lePc = {
-            films: [] as object[],
-            enRoute: [] as object[],
-            demandes: [] as object[],
-        };
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}`, (route) =>
-            route.fulfill({ json: lePc.films })
-        );
-        await page.route(
-            `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/pc-downloads`,
-            (route) => {
-                if (route.request().method() !== 'POST')
-                    return route.fulfill({ json: lePc.enRoute });
-                const demande = route.request().postDataJSON();
-                lePc.demandes.push(demande);
-                lePc.enRoute = [
+            route.fulfill({
+                json: [
                     {
-                        id: 18,
+                        id: 17,
                         playlistId: PORTAIL.id,
-                        contentType: demande.order.contentType,
-                        xtreamId: demande.order.xtreamId,
-                        status: 'downloading',
-                        percent: 43,
+                        contentType: 'vod',
+                        xtreamId,
+                        categoryId,
+                        title: 'Film téléchargé',
                     },
-                ];
-                return route.fulfill({ json: { success: true } });
-            }
+                ],
+            })
         );
-        const surLePc = page.locator('[data-test-id="detail-on-pc"]');
-        const image = (nom: string) =>
-            page.screenshot({
-                animations: 'disabled',
-                path: testInfo.outputPath(nom),
-            });
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}/17`, (route) =>
             route.fulfill({ json: { path: film } })
         );
@@ -729,59 +688,6 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         );
         try {
             await joindreLePc(page);
-            await test.step('le film : « Télécharger sur le PC », où il en est, puis « Sur ton PC »', async () => {
-                await page.goto(fiche);
-                const bouton = page.locator(
-                    '[data-testid="vod-download-start"]'
-                );
-                await expect(bouton).toContainText('Télécharger sur le PC', {
-                    timeout: 30_000,
-                });
-                await image('telecharger-sur-le-pc.png');
-                await bouton.tap();
-                await expect(
-                    page.locator('[data-test-id="detail-to-pc"]')
-                ).toHaveText(/^\s*Vers ton PC\s: 43\s%\s*$/);
-                expect(lePc.demandes).toEqual([
-                    {
-                        action: 'start',
-                        order: expect.objectContaining({
-                            playlistId: PORTAIL.id,
-                            xtreamId,
-                            contentType: 'vod',
-                            url: flux,
-                        }),
-                    },
-                ]);
-                await image('vers-ton-pc-fiche.png');
-                lePc.films = [leFilm];
-                lePc.enRoute = [];
-                await expect(surLePc).toHaveText('Sur ton PC', {
-                    timeout: 10_000,
-                });
-                await expect(bouton).toHaveCount(0);
-                await expect(
-                    page.locator('[data-testid="vod-download-progress"]')
-                ).toHaveCount(0);
-            });
-
-            await test.step('un épisode : par son « ⋯ », et où il en est sur sa ligne', async () => {
-                await page.goto(await premiereSerie(request));
-                await page
-                    .locator('[data-testid="episode-more-button"]')
-                    .first()
-                    .tap({ timeout: 30_000 });
-                await page
-                    .getByRole('menuitem', { name: 'Télécharger sur le PC' })
-                    .tap();
-                await expect(
-                    page.locator('[data-testid="episode-on-pc"]')
-                ).toHaveText(/^\s*Vers ton PC\s: 43\s%\s*$/);
-                await image('vers-ton-pc-episode.png');
-                lePc.enRoute = [];
-            });
-
-            await page.goto('/');
             const rangee = page.locator(
                 '[data-test-id="dashboard-pc-films-rail"]'
             );
@@ -789,12 +695,20 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 timeout: 30_000,
             });
             await rangee.scrollIntoViewIfNeeded();
-            await image('sur-ton-pc-accueil.png');
+            await page.screenshot({
+                animations: 'disabled',
+                path: testInfo.outputPath('sur-ton-pc-accueil.png'),
+            });
 
             await rangee.getByRole('link', { name: 'Film téléchargé' }).tap();
             await expect(page).toHaveURL(new RegExp(`${fiche}$`));
-            await expect(surLePc).toHaveText('Sur ton PC');
-            await image('sur-ton-pc-fiche.png');
+            await expect(
+                page.locator('[data-test-id="detail-on-pc"]')
+            ).toHaveText('Sur ton PC');
+            await page.screenshot({
+                animations: 'disabled',
+                path: testInfo.outputPath('sur-ton-pc-fiche.png'),
+            });
 
             await page.locator('[data-testid="vod-primary-action"]').tap();
             const video = page.locator('app-web-player-view video');

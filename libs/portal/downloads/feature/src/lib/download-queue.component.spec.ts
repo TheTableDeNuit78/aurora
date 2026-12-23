@@ -1,7 +1,6 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatIconRegistry } from '@angular/material/icon';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -70,6 +69,7 @@ const TEST_TRANSLATIONS = {
             NOT_A_FILM: 'Your provider sent a page',
             UNREACHABLE: 'Your provider does not answer',
             ACCOUNT_IN_USE: 'Your account is in use',
+            GAME_RUNNING: 'You are playing',
             ARCHIVE: 'The archive came incomplete',
         },
         STATUS: {
@@ -532,22 +532,14 @@ describe('DownloadQueueComponent', () => {
         const opened = jest.fn();
         fixture.componentInstance.itemAction.subscribe(emitted);
         fixture.componentInstance.openRequested.subscribe(opened);
-        // Built at the click: the list built one menu per line.
-        const icons = jest.spyOn(
-            TestBed.inject(MatIconRegistry),
-            'getNamedSvgIcon'
-        );
         render([viewModel]);
 
         expect(
             row(11).querySelector('[data-test-action="copy-url"]')
         ).toBeNull();
-        expect(icons).toHaveBeenCalledWith('more_vert', '');
-        expect(icons).not.toHaveBeenCalledWith('content_copy', '');
         actionButton(row(11), 'more').click();
         fixture.detectChanges();
         await fixture.whenStable();
-        expect(icons).toHaveBeenCalledWith('content_copy', '');
 
         const copyButton = actionButton(
             overlayContainer.getContainerElement(),
@@ -947,6 +939,10 @@ describe('DownloadQueueComponent', () => {
         expect(
             shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
         ).toEqual({ text: 'Your account is in use', waiting: true });
+        // Idea 148.
+        expect(
+            shown('queued', 'DOWNLOAD_WAITS_FOR_GAME: A game is running')
+        ).toEqual({ text: 'You are playing', waiting: true });
         expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
             text: 'Your provider refuses it',
             waiting: false,
