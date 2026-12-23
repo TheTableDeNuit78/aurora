@@ -34,12 +34,7 @@ export class XtreamCollectionCatalog {
                         password: source.password,
                         userAgent: source.userAgent?.trim() || undefined,
                     },
-                    kind,
-                    undefined,
-                    undefined,
-                    // A favorite of a title « Show French content only »
-                    // leaves out keeps its poster and its category (3.38).
-                    { everyLanguage: true }
+                    kind
                 )) as XtreamContentItem[];
             })()
                 .catch(() => [])

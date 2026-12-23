@@ -495,6 +495,13 @@ process before the first card.
   window's. Starting it at the load event instead, beside `initDatabase()`,
   gained almost nothing (62 ms instead of 70 ms to the first read, 9
   iterations each): the worker's own load is the wait, not the schema.
+  Since 23 Dec 2026 the schema overlaps the window's load too: it had grown
+  to 123 statements, and six traces of 22 Dec showed the base opened 11 to
+  16 ms after the load event, its schema and the downloads' recovery done 22
+  to 31 ms later, and the first `db*` read sent on 4 to 6 ms after that.
+  `initDatabase()` now starts on the worker's `ready`, for a base whose open
+  is short only (`isDatabaseFileCurrent()`); any other still waits for the
+  window.
   Until #1784 the login-shell PATH lookup (`fix-path`) ran right
   after `bootstrap-events:done` and spawned `$SHELL -ilc env` synchronously:
   on a Mac with a typical zsh profile it held the main thread for about

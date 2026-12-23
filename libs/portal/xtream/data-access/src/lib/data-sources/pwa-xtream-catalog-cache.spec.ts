@@ -861,16 +861,6 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
         expect(
             await dataSource.getContentByXtreamId(51, ACCOUNT, 'movie')
         ).toMatchObject({ title: 'NL - Heat', category_id: '2000000001' });
-        // 3.38: a favorite kept by the PC's server reads its poster here.
-        const everyLanguage = await dataSource.getContent(
-            ACCOUNT,
-            credentials,
-            'movie',
-            undefined,
-            undefined,
-            { everyLanguage: true }
-        );
-        expect(titles(everyLanguage)).toEqual(['FR - Heat', 'NL - Heat']);
         await dataSource.addFavorite({ id: 51, type: 'movie' }, ACCOUNT);
         expect(titles(await dataSource.getFavorites(ACCOUNT))).toEqual([
             'NL - Heat',

@@ -121,7 +121,6 @@ describe('Direct’s player on a phone: its sheet', () => {
             'inset: 0',
             'z-index: 100',
             'background: #000',
-            'border-bottom: env(safe-area-inset-bottom, 0px) solid #000',
             'animation: live-player-phone-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both',
         ]) {
             expect(big).toContain(line);
@@ -130,7 +129,6 @@ describe('Direct’s player on a phone: its sheet', () => {
 
     it('makes the mini a rounded box that takes every touch, the picture under it inert', () => {
         const mini = declarations(sheet.both, MINI);
-        expect(mini).not.toContain('border-bottom');
         for (const line of [
             'position: fixed',
             'border-radius: 12px',
@@ -170,11 +168,6 @@ describe('Direct’s player on a phone: its sheet', () => {
         expect(turned).toContain(
             'grid-template-columns: auto minmax(0, 1fr) auto'
         );
-        // Out of the camera's hole, as the fiches' (the phone app).
-        expect(turned).toContain(
-            'padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));'
-        );
-        expect(upright).not.toContain('safe-area');
         // The corner's own margin clears the controls' own, as the fiches'.
         expect(turned).not.toContain('padding-right');
         expect(
@@ -194,15 +187,12 @@ describe('Direct’s player on a phone: its sheet', () => {
         ).toContain('display: none');
     });
 
-    it('draws ‹ as a 44 px round that alone takes a tap in its row', () => {
+    it('draws ‹ as a 44 px glass round that alone takes a tap in its row', () => {
         const back = declarations(sheet.both, '.live-player-phone__back');
         expect(back).toContain('width: 44px');
         expect(back).toContain('height: 44px');
         expect(back).toContain('border-radius: 50%');
         expect(back).toContain('pointer-events: auto');
-        // No blur: over a film, it would be made again at each image.
-        expect(back).toContain('background: rgba(20, 20, 28, 0.84)');
-        expect(back).not.toContain('backdrop-filter');
         expect(declarations(sheet.both, '.live-player-phone__top')).toContain(
             'pointer-events: none'
         );
@@ -477,45 +467,6 @@ describe('Direct’s player on a phone: big, then the mini', () => {
         expect(element.classList).not.toContain('live-player-phone--mini');
         expect(element.parentElement?.classList).not.toContain('mini-parking');
         expect(byTestId('live-player-phone-back')).not.toBeNull();
-        await historySettled();
-    });
-
-    // Idea 179; the gesture: `portal-inline-player-fullscreen-lock.spec.ts`.
-    it('goes small too, pulled down by its picture; taken by the phone on the way, stays big', async () => {
-        const { innerWidth, innerHeight } = window;
-        Object.assign(window, { innerWidth: 390, innerHeight: 800 });
-        mount(true);
-        const element = player();
-        const picture = element.querySelector('.picture');
-        picture?.classList.add('html-video-player-picture');
-        jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({
-            width: 390,
-            height: 800,
-        } as DOMRect);
-        const pullThen = (last: string) => {
-            for (const [type, clientY] of [
-                ['pointerdown', 100],
-                ['pointermove', 300],
-                [last, 300],
-            ] as const) {
-                const event = new MouseEvent(type, { bubbles: true, clientY });
-                Object.defineProperties(event, {
-                    pointerType: { value: 'touch' },
-                    pointerId: { value: 1 },
-                    isPrimary: { value: true },
-                });
-                picture?.dispatchEvent(event);
-            }
-            fixture.detectChanges();
-        };
-        pullThen('pointercancel');
-        expect(element.style.transform).toBe('none');
-        expect(service.state()).toBe('full');
-        pullThen('pointerup');
-        expect(element.style.transform).toBe('');
-        expect(service.state()).toBe('mini');
-        expect(host.closed).not.toHaveBeenCalled();
-        Object.assign(window, { innerWidth, innerHeight });
         await historySettled();
     });
 

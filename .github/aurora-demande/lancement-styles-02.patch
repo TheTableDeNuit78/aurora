@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts
+@@ -54,7 +54,7 @@ export class LayoutSlideDirective {
+                 const observes = typeof ResizeObserver !== 'undefined';
+                 if (initialized && key !== previousKey) {
+                     this.slide(targets);
+-                } else if (initialized || !observes) {
++                } else {
+                     this.record(targets);
+                 }
+                 // The first places come from the observer below, which always
