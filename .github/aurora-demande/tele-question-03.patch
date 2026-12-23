@@ -1,0 +1,15 @@
+diff --git a/apps/electron-backend/src/app/services/cast/cast-session.ts b/apps/electron-backend/src/app/services/cast/cast-session.ts
+--- a/apps/electron-backend/src/app/services/cast/cast-session.ts
++++ b/apps/electron-backend/src/app/services/cast/cast-session.ts
+@@ -504,7 +504,11 @@ export class CastSession {
+         this.deps.channel.close();
+     }
+ 
++    private toldBefore = '';
+     private emit(): void {
++        const now = JSON.stringify(this.status);
++        if (now === this.toldBefore) return;
++        this.toldBefore = now;
+         this.deps.onStatus(this.status);
+     }
+ }

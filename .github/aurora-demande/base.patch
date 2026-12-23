@@ -1,1065 +1,1047 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
-index 79ffc49..3a50e8f 100644
---- a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
-@@ -10,7 +10,7 @@ import {
-     test,
-     waitForXtreamWorkspaceReady,
- } from './electron-test-fixtures';
--import { seedDownloadStyles, styleDownloads } from './downloads-style.fixture';
-+import { seedDownloadStyles } from './downloads-style.fixture';
- import { chooseDownloadsTab } from './downloads-disk.helpers';
- import { openDownloads } from './workspace-bar.helpers';
- 
-@@ -306,43 +306,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
-             ).toBeVisible();
-         });
- 
--        // 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: somebody reads from
--        // the account, so the download waits: it has not failed.
--        await test.step('a download that waits for the account’s place says so, in the color of a wait', async () => {
--            await app.electronApp.evaluate(
--                ({ BrowserWindow, ipcMain }, downloads) => {
--                    ipcMain.removeHandler('DOWNLOADS_GET_LIST');
--                    ipcMain.handle('DOWNLOADS_GET_LIST', () => downloads);
--                    for (const window of BrowserWindow.getAllWindows()) {
--                        window.webContents.send('DOWNLOADS_UPDATE_EVENT');
--                    }
--                },
--                styleDownloads.map((item) =>
--                    item.id === 1
--                        ? {
--                              ...item,
--                              status: 'queued' as const,
--                              errorMessage:
--                                  'DOWNLOAD_WAITS_FOR_PLACE: The account is in use, it then starts on its own',
--                          }
--                        : item
--                )
--            );
--            const waiting = page.getByTestId('download-queue-item-1');
--            await expect(
--                waiting.locator('.download-queue__status')
--            ).toContainText('En file');
--            const said = waiting.locator('.download-queue__error');
--            await expect(said).toHaveText(
--                'Ton compte est occupé. Il repartira tout seul dès que la place sera libre.'
--            );
--            await expect(said).toHaveCSS('color', 'rgb(242, 179, 74)');
--            await page.screenshot({
--                animations: 'disabled',
--                path: test.info().outputPath('telechargements-attente.png'),
--            });
--        });
--
-         // 3R-TELECHARGEMENTS-DISQUE-SERIES-JAMAIS-CAPTURE-F1 (Hugo #2251, 8 Dec 2026
-         // at 08:24: « La maquette du PC, faudrait voir si toute la maquette est bien
-         // ce qui correspond aux écrans. »): frame 2 of
-diff --git a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
-index 11e649f..6afc415 100644
---- a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
-@@ -74,8 +74,6 @@ async function stopEverythingLeft(): Promise<{
- async function loadRuntime(options: {
-     headers: Record<string, string>;
-     queueOrder: () => Promise<number[]>;
--    /** Of the account's one place; without it, the account does not answer. */
--    taken?: () => number;
- }) {
-     jest.resetModules();
-     const set = jest.fn<{ where: jest.Mock }, [Record<string, unknown>]>(
-@@ -85,20 +83,9 @@ async function loadRuntime(options: {
-     );
-     const db = { update: jest.fn(() => ({ set })) };
-     const partialSizes = new Map<string, number>();
--    const streams: PassThrough[] = [];
--    const isAccountAsk = (url: string) => url.includes('/player_api.php');
-     const requestWithValidatedRedirects = jest.fn(
--        async (url: string, request: { signal?: AbortSignal }) => {
--            if (isAccountAsk(url)) {
--                if (!options.taken) throw new Error('no answer');
--                const user_info = {
--                    active_cons: String(options.taken()),
--                    max_connections: '1',
--                };
--                return { data: { user_info }, headers: {}, status: 200 };
--            }
-+        async (_url: string, request: { signal?: AbortSignal }) => {
-             const stream = new PassThrough();
--            streams.push(stream);
-             request.signal?.addEventListener('abort', () => {
-                 stream.destroy(new Error('aborted'));
-             });
-@@ -111,10 +98,6 @@ async function loadRuntime(options: {
-     jest.doMock('../../util/validated-axios', () => ({
-         requestWithValidatedRedirects,
-     }));
--    // A wait goes by in steps: each one here is a turn of the event loop.
--    jest.doMock('node:timers/promises', () => ({
--        setTimeout: () => new Promise((resolve) => setImmediate(resolve)),
--    }));
-     jest.doMock('node:fs', () => ({
-         ...jest.requireActual('node:fs'),
-         createWriteStream: jest.fn(() => new PassThrough()),
-@@ -177,11 +160,8 @@ async function loadRuntime(options: {
-         isDestroyed: () => false,
-         webContents: { send: jest.fn() },
-     } as never);
--    /** The files opened, never the questions to the account. */
-     const urls = () =>
--        requestWithValidatedRedirects.mock.calls
--            .map(([url]) => url)
--            .filter((url) => !isAccountAsk(url));
-+        requestWithValidatedRedirects.mock.calls.map(([url]) => url);
-     const statuses = () =>
-         set.mock.calls
-             .map(([values]) => values['status'])
-@@ -192,7 +172,6 @@ async function loadRuntime(options: {
-         requestWithValidatedRedirects,
-         runtime,
-         statuses,
--        streams,
-         urls,
-     };
- }
-@@ -381,100 +360,6 @@ describe('a running download steps aside for one put first (4-22)', () => {
-     });
- });
- 
--// 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: a download that started cut a
--// parent's film at once: nothing asked the account first.
--describe('a download waits while somebody has its account’s place', () => {
--    let quiet: jest.SpyInstance[];
--    beforeEach(() => {
--        quiet = (['error', 'warn'] as const).map((level) =>
--            jest.spyOn(console, level).mockImplementation(() => undefined)
--        );
--    });
--    // Nothing a case started outlives it (see stopEverythingLeft).
--    afterEach(async () => {
--        const after = await stopEverythingLeft();
--        quiet.forEach((spy) => spy.mockRestore());
--        expect(after).toEqual({ armedWatchdogs: 0, leftInRuntime: [] });
--    });
--
--    const film = (id: number) => ({
--        ...task(id, `film-${id}`),
--        url: `http://panel.example/movie/u/p/${id}.mkv`,
--    });
--
--    it('opens nothing at its start, nor the next one, then starts on its own', async () => {
--        let taken = 1;
--        const { runtime, statuses, urls } = await loadRuntime({
--            headers: RESUMABLE,
--            queueOrder: async () => [42, 43],
--            taken: () => taken,
--        });
--        runtime.enqueueDownload(film(42));
--        runtime.enqueueDownload(film(43));
--        await waitUntil(() => statuses().includes('queued'));
--        await settle();
--        expect(urls()).toEqual([]);
--
--        taken = 0;
--        await waitUntil(() => urls().length === 1);
--        expect(urls()).toEqual([film(42).url]);
--    });
--
--    it('starts when the account does not answer, as a film does', async () => {
--        const { runtime, urls } = await loadRuntime({
--            headers: RESUMABLE,
--            queueOrder: async () => [42],
--        });
--        runtime.enqueueDownload(film(42));
--        await waitUntil(() => urls().length === 1);
--    });
--
--    it('does not take the place of the one just stopped for somebody’s', async () => {
--        let taken = 0;
--        const { runtime, statuses, urls } = await loadRuntime({
--            headers: RESUMABLE,
--            queueOrder: async () => [42, 43],
--            taken: () => taken,
--        });
--        runtime.enqueueDownload(film(42));
--        await waitUntil(() => urls().length === 1);
--        // The provider counts it for some 5 min after its end.
--        taken = 1;
--        runtime.enqueueDownload(film(43));
--        await runtime.pauseDownload(42);
--
--        await waitUntil(() => urls().length === 2);
--        expect(urls()[1]).toBe(film(43).url);
--        expect(statuses()).not.toContain('queued');
--    });
--
--    it('cut, then stopped while it waits: the place is whoever cut it’s, the next one waits too', async () => {
--        let taken = 0;
--        const { partialSizes, runtime, statuses, streams, urls } =
--            await loadRuntime({
--                headers: RESUMABLE,
--                queueOrder: async () => [43],
--                taken: () => taken,
--            });
--        const queued = () =>
--            statuses().filter((status) => status === 'queued').length;
--        runtime.enqueueDownload(film(42));
--        await waitUntil(() => urls().length === 1);
--        partialSizes.set('/downloads/film-42.mp4', 25);
--        taken = 1;
--        streams[0].destroy(
--            Object.assign(new Error('cut'), { code: 'ECONNRESET' })
--        );
--        await waitUntil(() => queued() === 1);
--
--        runtime.enqueueDownload(film(43));
--        await runtime.pauseDownload(42);
--        await waitUntil(() => queued() === 2);
--        await settle();
--        expect(urls()).toEqual([film(42).url]);
--    });
--});
--
- describe('canDownloadYield (4-22)', () => {
-     const resumable = (): DownloadTask => ({
-         ...createTask(),
-@@ -493,16 +378,11 @@ describe('canDownloadYield (4-22)', () => {
-         expect(
-             canDownloadYield({ ...resumable(), rangeResumable: false })
-         ).toBe(false);
--        // Nothing is open while it waits for the account's place.
--        expect(canDownloadYield({ ...createTask(), waitsForPlace: true })).toBe(
--            true
--        );
-     });
- 
-     it('never an archive, nor one already stopping or committing', () => {
-         for (const stopping of [
-             { catchup: ARCHIVE },
--            { catchup: ARCHIVE, waitsForPlace: true },
-             { catchupCommitStarted: true },
-             { cancelRequested: true },
-             { pauseRequested: true },
-diff --git a/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts b/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts
-index d9eb208..0fd7b28 100644
---- a/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts
-@@ -7,17 +7,10 @@ import {
-     TruncatedTransferError,
- } from './download-transfer';
- import { toRefusedTransfer } from './download-transfer-errors';
--import { WAITS_FOR_PLACE } from './download-place';
--import { noteDownloadStop } from '../../services/streams-let-go';
--import { requestWithValidatedRedirects } from '../../util/validated-axios';
- 
- jest.mock('./download-file-path', () => ({
-     getPartialDownloadSize: jest.fn(() => 0),
- }));
--// The account's answers; the film's own requests are `transfer`'s.
--jest.mock('../../util/validated-axios', () => ({
--    requestWithValidatedRedirects: jest.fn(),
--}));
- // jest's fake clock leaves this module alone: the wait goes through the
- // global timer, which a test can move.
- jest.mock('node:timers/promises', () => ({
-@@ -28,7 +21,6 @@ jest.mock('node:timers/promises', () => ({
- import { getPartialDownloadSize } from './download-file-path';
- 
- const mockedPartialSize = getPartialDownloadSize as jest.Mock;
--const mockedRequest = jest.mocked(requestWithValidatedRedirects);
- 
- const db = {} as DownloadsDatabase;
- const reservation: ReservedPartialDownloadFile = {
-@@ -481,165 +473,4 @@ describe('transferWithReconnects', () => {
-         ).rejects.toBe(refused);
-         expect(transfer).toHaveBeenCalledTimes(1);
-     });
--
--    // 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: the provider keeps the
--    // newest connection, so a parent's film cuts the download; reconnected
--    // 1 s later, it cut the parent (Hugo, 4 Oct 2026: « il faut pas que ça
--    // coupe personne »).
--    describe('the account’s place, asked after a cut', () => {
--        const film = () =>
--            createTask({ url: 'http://panel.example/movie/u/p/7.mkv' });
--        const says = (taken: unknown, places: unknown = '1') =>
--            ({
--                data: {
--                    user_info: { active_cons: taken, max_connections: places },
--                },
--                status: 200,
--            }) as never;
--        const whole = { bytesDownloaded: 1_000_000, totalBytes: 1_000_000 };
--        const cutOnce = () =>
--            jest
--                .fn()
--                .mockRejectedValueOnce(interrupted(200_000))
--                .mockResolvedValue(whole);
--        /** What the row is told, in order. */
--        const rowOf = () => {
--            const told: unknown[] = [];
--            const rowDb = {
--                update: () => ({
--                    set: (row: { errorMessage: unknown; status: unknown }) => {
--                        told.push([row.status, row.errorMessage]);
--                        return { where: async () => undefined };
--                    },
--                }),
--            } as unknown as DownloadsDatabase;
--            return { rowDb, told };
--        };
--
--        beforeEach(() => mockedRequest.mockReset());
--
--        it('waits while somebody has it, says so, asks every 30 s, then goes on', async () => {
--            jest.useFakeTimers();
--            try {
--                // One of ours just stopped: never taken out after a cut, the
--                // place counted may be the one of whoever cut it.
--                noteDownloadStop(film().url);
--                mockedRequest
--                    .mockResolvedValueOnce(says('1'))
--                    .mockRejectedValueOnce(new Error('no answer'))
--                    .mockResolvedValueOnce(says(1))
--                    .mockResolvedValue(says('0'));
--                const { rowDb, told } = rowOf();
--                const transfer = cutOnce();
--                const task = film();
--                let outcome: unknown;
--                void transferWithReconnects(rowDb, task, reservation, {
--                    transfer,
--                }).then((progress) => (outcome = progress));
--
--                await jest.advanceTimersByTimeAsync(1_000);
--                expect(mockedRequest).toHaveBeenCalledTimes(1);
--                expect(mockedRequest.mock.calls[0][0]).toBe(
--                    'http://panel.example/player_api.php?username=u&password=p'
--                );
--                expect(told).toEqual([['queued', WAITS_FOR_PLACE]]);
--                expect(task.waitsForPlace).toBe(true);
--
--                await jest.advanceTimersByTimeAsync(29_000);
--                expect(mockedRequest).toHaveBeenCalledTimes(1);
--                // No answer meanwhile says nothing of the place.
--                await jest.advanceTimersByTimeAsync(31_000);
--                expect(mockedRequest).toHaveBeenCalledTimes(3);
--                expect(transfer).toHaveBeenCalledTimes(1);
--
--                await jest.advanceTimersByTimeAsync(30_000);
--                expect(transfer).toHaveBeenCalledTimes(2);
--                expect(outcome).toBe(whole);
--                expect(told.slice(1)).toEqual([['downloading', null]]);
--                expect(task.waitsForPlace).toBe(false);
--            } finally {
--                jest.useRealTimers();
--            }
--        });
--
--        it.each([
--            ['the place is free', says('0')],
--            ['another place is left', says('1', '2')],
--            ['the plan does not say its places', says('1', null)],
--            ['it does not say how many are taken', says(undefined)],
--            ['a page answers', { data: '<html>', status: 200 } as never],
--        ])('goes on at once when %s', async (_label, answer) => {
--            mockedRequest.mockResolvedValue(answer);
--            const { rowDb, told } = rowOf();
--            const transfer = cutOnce();
--
--            await transferWithReconnects(rowDb, film(), reservation, {
--                delayMs: 0,
--                transfer,
--            });
--
--            expect(mockedRequest).toHaveBeenCalledTimes(1);
--            expect(transfer).toHaveBeenCalledTimes(2);
--            expect(told).toEqual([]);
--        });
--
--        it('without an answer, opens nothing: an attempt spent, then the cut is said', async () => {
--            mockedRequest
--                .mockResolvedValueOnce({ data: '', status: 502 } as never)
--                .mockRejectedValue(new Error('no answer'));
--            const transfer = cutOnce();
--
--            await expect(
--                transferWithReconnects(rowOf().rowDb, film(), reservation, {
--                    delayMs: 0,
--                    transfer,
--                })
--            ).rejects.toBeInstanceOf(InterruptedTransferError);
--            expect(mockedRequest).toHaveBeenCalledTimes(3);
--            expect(transfer).toHaveBeenCalledTimes(1);
--        });
--
--        it('hears a pause while it waits', async () => {
--            jest.useFakeTimers();
--            try {
--                mockedRequest.mockResolvedValue(says('1'));
--                const transfer = cutOnce();
--                const task = film();
--                // Read, never awaited: a pause not heard fails, not hangs.
--                let outcome: unknown;
--                void transferWithReconnects(rowOf().rowDb, task, reservation, {
--                    transfer,
--                }).catch((error) => (outcome = error));
--                await jest.advanceTimersByTimeAsync(2_000);
--                expect(outcome).toBeUndefined();
--
--                task.pauseRequested = true;
--                await jest.advanceTimersByTimeAsync(250);
--                expect(outcome).toBeInstanceOf(InterruptedTransferError);
--                expect(transfer).toHaveBeenCalledTimes(1);
--            } finally {
--                jest.useRealTimers();
--            }
--        });
--
--        it('asks nothing after a clean short answer: nobody came', async () => {
--            const transfer = jest
--                .fn()
--                .mockRejectedValueOnce(
--                    new TruncatedTransferError({
--                        bytesDownloaded: 300_000,
--                        totalBytes: 1_000_000,
--                    })
--                )
--                .mockResolvedValue(whole);
--
--            await transferWithReconnects(db, film(), reservation, {
--                delayMs: 0,
--                transfer,
--            });
--
--            expect(mockedRequest).not.toHaveBeenCalled();
--            expect(transfer).toHaveBeenCalledTimes(2);
--        });
--    });
- });
-diff --git a/apps/electron-backend/src/app/events/database/download-reconnect.ts b/apps/electron-backend/src/app/events/database/download-reconnect.ts
-index 24ce295..eb4f1a7 100644
---- a/apps/electron-backend/src/app/events/database/download-reconnect.ts
-+++ b/apps/electron-backend/src/app/events/database/download-reconnect.ts
-@@ -1,9 +1,5 @@
-+import { setTimeout as sleep } from 'node:timers/promises';
- import type { ReservedPartialDownloadFile } from './download-file-path';
--import {
--    isStopped,
--    waitForPlaceAfterCut,
--    waitUnlessStopped,
--} from './download-place';
- import type {
-     DownloadsDatabase,
-     DownloadTask,
-@@ -37,6 +33,8 @@ const MAX_TOLERATED_RESTARTS = 2;
- const RECONNECT_DELAY_MS = 1000;
- /** After a refusal: the time for the provider to free the connection cut. */
- const REFUSED_DELAY_MS = 5000;
-+/** A pause or a cancel asked during the wait is heard within this. */
-+const WAIT_STEP_MS = 250;
- 
- export interface ReconnectDeps {
-     delayMs?: number;
-@@ -50,9 +48,6 @@ export interface ReconnectDeps {
-  * anti-download throttling — otherwise force the user to click Retry a dozen
-  * times per movie. Reconnects continue as long as attempts make real
-  * progress; the stall budget surfaces the last interruption once they stop.
-- *
-- * Cut in the middle, somebody may just have taken the account's place: it is
-- * asked before each reconnect, and the download waits while it is taken.
-  */
- export async function transferWithReconnects(
-     db: DownloadsDatabase,
-@@ -76,7 +71,7 @@ export async function transferWithReconnects(
-         try {
-             return await transfer(db, task, reservation);
-         } catch (error) {
--            if (isStopped(task)) {
-+            if (task.cancelRequested || task.pauseRequested) {
-                 throw error;
-             }
-             const interruption = classifyReconnectableError(
-@@ -114,31 +109,29 @@ export async function transferWithReconnects(
-             console.warn(
-                 `[Downloads] ${describeError(interruption)}; reconnecting ${task.fileName} at ${attemptBytes} bytes`
-             );
--            const delayMs =
-+            await waitUnlessStopped(
-+                task,
-                 deps.delayMs ??
--                (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS);
--            await waitUnlessStopped(task, delayMs);
--            // A clean short answer is the server's own cap: nobody came.
--            while (
--                !isStopped(task) &&
--                !(interruption instanceof TruncatedTransferError) &&
--                (await waitForPlaceAfterCut(db, task)) === 'unreachable'
--            ) {
--                // Opened without an answer, it could cut somebody: an attempt
--                // spent, as one that finds no network.
--                stalledAttempts += 1;
--                if (stalledAttempts >= MAX_STALLED_RECONNECTS) {
--                    throw interruption;
--                }
--                await waitUnlessStopped(task, delayMs);
--            }
--            if (isStopped(task)) {
-+                    (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS)
-+            );
-+            if (task.cancelRequested || task.pauseRequested) {
-                 throw interruption;
-             }
-         }
-     }
- }
- 
-+async function waitUnlessStopped(
-+    task: DownloadTask,
-+    delayMs: number
-+): Promise<void> {
-+    let left = delayMs;
-+    do {
-+        await sleep(Math.min(left, WAIT_STEP_MS));
-+        left -= WAIT_STEP_MS;
-+    } while (left > 0 && !task.cancelRequested && !task.pauseRequested);
-+}
-+
- function classifyReconnectableError(
-     error: unknown,
-     reservation: ReservedPartialDownloadFile,
-diff --git a/apps/electron-backend/src/app/events/database/download-runtime.ts b/apps/electron-backend/src/app/events/database/download-runtime.ts
-index ba973d9..bb66e1a 100644
---- a/apps/electron-backend/src/app/events/database/download-runtime.ts
-+++ b/apps/electron-backend/src/app/events/database/download-runtime.ts
-@@ -14,7 +14,6 @@ import { transferCatchupToPartialFile } from './download-catchup-transfer';
- import { eq, sql } from 'drizzle-orm';
- import { getDatabase } from '../../database/connection';
- import * as schema from '../../database/schema';
--import { noteDownloadStop } from '../../services/streams-let-go';
- import { broadcastDownloadUpdate } from './download-broadcast';
- import type { ReservedPartialDownloadFile } from './download-file-path';
- import {
-@@ -23,7 +22,6 @@ import {
-     handleDownloadFailure,
-     removePartialFile,
- } from './download-finalize';
--import { waitForPlaceToStart } from './download-place';
- import { transferWithReconnects } from './download-reconnect';
- import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
- import {
-@@ -299,17 +297,6 @@ async function settlePause(
-     });
- }
- 
--/** `true` once a pause or a cancel asked meanwhile is written. */
--async function settleStop(
--    db: DownloadsDatabase,
--    task: DownloadTask
--): Promise<boolean> {
--    if (task.cancelRequested) await persistCancellation(db, task);
--    else if (task.pauseRequested) await settlePause(db, task);
--    else return false;
--    return true;
--}
--
- function finishTask(task: DownloadTask): void {
-     if (activeDownload === task) {
-         activeDownload = null;
-@@ -335,9 +322,15 @@ async function startDownload(task: DownloadTask): Promise<void> {
-     broadcastDownloadUpdate();
- 
-     let reservation: ReservedPartialDownloadFile | undefined;
--    let opened = false;
-     try {
--        if (await settleStop(db, task)) return;
-+        if (task.cancelRequested) {
-+            await persistCancellation(db, task);
-+            return;
-+        }
-+        if (task.pauseRequested) {
-+            await settlePause(db, task);
-+            return;
-+        }
- 
-         if (task.catchup) {
-             if (task.filePath) {
-@@ -368,7 +361,14 @@ async function startDownload(task: DownloadTask): Promise<void> {
-             })
-             .where(eq(schema.downloads.id, task.id));
- 
--        if (await settleStop(db, task)) return;
-+        if (task.cancelRequested) {
-+            await persistCancellation(db, task);
-+            return;
-+        }
-+        if (task.pauseRequested) {
-+            await settlePause(db, task);
-+            return;
-+        }
- 
-         const completedPartialProgress = getCompletedPartialProgress(task);
-         if (completedPartialProgress) {
-@@ -381,23 +381,31 @@ async function startDownload(task: DownloadTask): Promise<void> {
-             return;
-         }
- 
--        await waitForPlaceToStart(db, task);
--        if (await settleStop(db, task)) return;
--
--        opened = true;
-         const progress = await (task.catchup
-             ? transferCatchupToPartialFile(db, task, reservation)
-             : transferWithReconnects(db, task, reservation));
--        if (await settleStop(db, task)) return;
-+        if (task.cancelRequested) {
-+            await persistCancellation(db, task);
-+            return;
-+        }
-+        if (task.pauseRequested) {
-+            await settlePause(db, task);
-+            return;
-+        }
- 
-         await completeDownloadFromPartial(db, task, reservation, progress);
-     } catch (error) {
--        if (await settleStop(db, task)) return;
-+        if (task.cancelRequested) {
-+            await persistCancellation(db, task);
-+            return;
-+        }
-+        if (task.pauseRequested) {
-+            await settlePause(db, task);
-+            return;
-+        }
- 
-         await handleDownloadFailure(db, task, reservation, error);
-     } finally {
--        // Not one that was waiting: its place went to whoever cut it.
--        if (opened && !task.waitsForPlace) noteDownloadStop(task.url);
-         task.abortController = undefined;
-         finishTask(task);
-     }
-diff --git a/apps/electron-backend/src/app/events/database/download-task.ts b/apps/electron-backend/src/app/events/database/download-task.ts
-index fa14a85..beab34b 100644
---- a/apps/electron-backend/src/app/events/database/download-task.ts
-+++ b/apps/electron-backend/src/app/events/database/download-task.ts
-@@ -64,8 +64,6 @@ export interface DownloadTask {
-      * then written as waiting and queued again, to resume where it was.
-      */
-     yieldRequested?: boolean;
--    /** Somebody has the account's place: nothing is open (`download-place.ts`). */
--    waitsForPlace?: boolean;
- }
- 
- export function requestDownloadCancellation(task: DownloadTask): boolean {
-@@ -87,8 +85,7 @@ export function requestDownloadPause(task: DownloadTask): boolean {
- /**
-  * 4-22 (C553 A, question 2): a running download steps aside only when its
-  * server can resume it — never an archive (it starts over), never one
-- * already stopping or committing. One that waits for the account's place has
-- * nothing open to lose.
-+ * already stopping or committing.
-  */
- export function canDownloadYield(task: DownloadTask): boolean {
-     return (
-@@ -96,7 +93,7 @@ export function canDownloadYield(task: DownloadTask): boolean {
-         !task.catchupCommitStarted &&
-         !task.cancelRequested &&
-         !task.pauseRequested &&
--        (task.rangeResumable === true || task.waitsForPlace === true)
-+        task.rangeResumable === true
-     );
- }
- 
-diff --git a/apps/electron-backend/src/app/services/hosted-pc-stops.ts b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
-index 648565a..5cafd5d 100644
---- a/apps/electron-backend/src/app/services/hosted-pc-stops.ts
-+++ b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
-@@ -7,7 +7,6 @@ import {
-     type AuroraElsewhereStop,
-     type HostedServerParentMessage,
- } from '@iptvnator/shared/interfaces';
--import { noteStops } from './streams-let-go';
- 
- interface PcStopsWorker {
-     postMessage(message: HostedServerParentMessage): void;
-@@ -38,7 +37,6 @@ export function createHostedPcStops() {
-         /** From the PC page: its stops now, oldest first, and what it reads. */
-         set(value: unknown, reading?: unknown): void {
-             stops = parseAuroraElsewhereStops(value);
--            noteStops('pc', stops);
-             playing = parseAuroraPlayingUrls(reading).slice(
-                 0,
-                 AURORA_PLAYING_MAX_STOPPED
-diff --git a/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts b/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts
-index 27d5fb4..a2dc2e4 100644
---- a/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts
-+++ b/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts
-@@ -13,7 +13,6 @@ import {
-     PLAYING_RELAY_RETRY_MS,
-     type PlayingRelayDeps,
- } from './hosted-playing-relay';
--import { streamsLetGo } from './streams-let-go';
- 
- const TV = 'http://provider.test/live/u/p/1.ts';
- const FILM = 'http://provider.test/movie/u/p/2.mp4';
-@@ -301,10 +300,6 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
-                     { url: TV, at: START - 5_000 },
-                 ],
-             ]);
--            // Nor does a download that starts take them for somebody else's.
--            expect(streamsLetGo({ username: 'u', password: 'p' }, START)).toBe(
--                2
--            );
-         });
- 
-         it('an older server says none: none set', async () => {
-diff --git a/apps/electron-backend/src/app/services/hosted-playing-relay.ts b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
-index 14bbe48..776288b 100644
---- a/apps/electron-backend/src/app/services/hosted-playing-relay.ts
-+++ b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
-@@ -11,7 +11,6 @@ import {
-     parseAuroraPlayingUrls,
-     type AuroraElsewhereStop,
- } from '@iptvnator/shared/interfaces';
--import { noteStops } from './streams-let-go';
+diff --git a/apps/electron-backend/src/app/services/cast/cast-session.spec.ts b/apps/electron-backend/src/app/services/cast/cast-session.spec.ts
+index 733c066..0df8e35 100644
+--- a/apps/electron-backend/src/app/services/cast/cast-session.spec.ts
++++ b/apps/electron-backend/src/app/services/cast/cast-session.spec.ts
+@@ -1,5 +1,9 @@
+ import { CastChannel, type CastSocket } from './cast-channel';
+-import { type CastItem, CastSession, type CastStatus } from './cast-session';
++import {
++    type CastItem,
++    CastSession,
++    type CastStatus,
++} from './cast-session';
+ import { FakeCastReceiver } from './testing/fake-cast-receiver';
  
  /**
-  * T3, step 5 (« le téléphone lit »), the PC's side: when the phone tells its
-@@ -177,7 +176,6 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
-                 instanceId: session.instanceId,
-             });
-             if (gen !== generation) return;
--            noteStops('phone', state.stops);
-             knownUntil =
-                 state.expiresInMs === null ? 0 : now() + state.expiresInMs;
-             await show(state.urls, state.stops, gen, state.lost);
-diff --git a/apps/electron-backend/src/app/services/hosted-server.service.spec.ts b/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
-index f63a66e..a688e11 100644
---- a/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
-+++ b/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
-@@ -41,7 +41,6 @@ import {
- } from './hosted-server.service';
- import { createHostedPcStops } from './hosted-pc-stops';
- import { getHostedServerAccessCode } from './hosted-server-session';
--import { streamsLetGo } from './streams-let-go';
- import {
-     HOSTED_MIRROR_LINKS,
-     HOSTED_SERVER_ENABLED,
-@@ -896,14 +895,7 @@ describe('desktop hosted server lifecycle', () => {
-                 { url: 'file:///C:/secret.txt', at: 2 },
-                 { url: FILM, at: 3 },
-             ]);
--            // What a download that starts must not take for somebody else's,
--            // the time the provider counts them.
--            const account = { username: 'u', password: 'p' };
--            expect(streamsLetGo(account, 4)).toBe(2);
--            expect(streamsLetGo({ ...account, password: 'x' }, 4)).toBe(0);
--            expect(streamsLetGo(account, 2 + 6 * 60_000)).toBe(1);
-             invoke(HOSTED_SERVER_PC_STOPS, []);
--            expect(streamsLetGo(account, 4)).toBe(0);
-             expect(posted).toEqual([
-                 { pcStops: [{ url: FILM, at: 1 }] },
-                 {
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 7c71676..99fec14 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -1930,7 +1930,6 @@
-             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
-             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
-             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
--            "ACCOUNT_IN_USE": "Your account is in use. It starts again on its own as soon as the place is free.",
-             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
-         },
-         "ARCHIVE_RESTART_NOTE": "Archive downloads restart from the beginning after an interruption.",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 871ca12..ac4725b 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -1930,7 +1930,6 @@
-             "NOT_FOUND": "Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.",
-             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
-             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
--            "ACCOUNT_IN_USE": "Ton compte est occupé. Il repartira tout seul dès que la place sera libre.",
-             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
-         },
-         "ARCHIVE_RESTART_NOTE": "Après une interruption, le téléchargement de l’archive reprend depuis le début.",
-diff --git a/libs/portal/downloads/feature/src/lib/download-failure-key.ts b/libs/portal/downloads/feature/src/lib/download-failure-key.ts
-index e2efa01..d66d0c9 100644
---- a/libs/portal/downloads/feature/src/lib/download-failure-key.ts
-+++ b/libs/portal/downloads/feature/src/lib/download-failure-key.ts
-@@ -27,8 +27,6 @@ const FAILURE_KEYS: readonly (readonly [RegExp, string])[] = [
-         'DOWNLOADS.FAILURE.REFUSED',
-     ],
-     [/^DOWNLOAD_UNREACHABLE\b/, 'DOWNLOADS.FAILURE.UNREACHABLE'],
--    // Not a failure: a queued row that says what it waits for.
--    [/^DOWNLOAD_WAITS_FOR_PLACE\b/, 'DOWNLOADS.FAILURE.ACCOUNT_IN_USE'],
-     [/^Archive download failed:/, 'DOWNLOADS.FAILURE.ARCHIVE'],
- ];
- 
-diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.html b/libs/portal/downloads/feature/src/lib/download-queue.component.html
-index bcf9d4f..a3c53fa 100644
---- a/libs/portal/downloads/feature/src/lib/download-queue.component.html
-+++ b/libs/portal/downloads/feature/src/lib/download-queue.component.html
-@@ -108,12 +108,7 @@
-                         ) {
-                             <div class="download-queue__alert">
-                                 @if (row.item.errorMessage?.trim(); as error) {
--                                    <span
--                                        class="download-queue__error"
--                                        [class.is-waiting]="
--                                            row.item.status === 'queued'
--                                        "
--                                    >
-+                                    <span class="download-queue__error">
-                                         @if (failureKey(error); as key) {
-                                             {{ key | translate }}
-                                         } @else {
-diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.scss b/libs/portal/downloads/feature/src/lib/download-queue.component.scss
-index c7055ed..9824f4e 100644
---- a/libs/portal/downloads/feature/src/lib/download-queue.component.scss
-+++ b/libs/portal/downloads/feature/src/lib/download-queue.component.scss
-@@ -201,11 +201,6 @@
- .download-queue__error {
-     color: var(--app-downloads-danger, var(--app-live-color));
-     overflow-wrap: anywhere;
--
--    // It waits for the account's place: it starts on its own.
--    &.is-waiting {
--        color: var(--app-downloads-warn, var(--app-expiry-warn-text));
--    }
+@@ -34,11 +38,7 @@ async function connectTv() {
+         heartbeatMs: 60_000,
+     });
+     openChannels.push(channel);
+-    return {
+-        tv,
+-        channel,
+-        dropTv: () => listeners['close'].forEach((l) => l()),
+-    };
++    return { tv, channel, dropTv: () => listeners['close'].forEach((l) => l()) };
  }
  
- .download-queue__note {
-diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
-index bb095bf..6fe41a3 100644
---- a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
-+++ b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
-@@ -53,7 +53,6 @@ const TEST_TRANSLATIONS = {
-             NOT_FOUND: 'Your provider did not find it',
-             NOT_A_FILM: 'Your provider sent a page',
-             UNREACHABLE: 'Your provider does not answer',
--            ACCOUNT_IN_USE: 'Your account is in use',
-             ARCHIVE: 'The archive came incomplete',
-         },
-         STATUS: {
-@@ -821,32 +820,6 @@ describe('DownloadQueueComponent', () => {
-         ).toBe(shown);
-     });
+ async function until(check: () => boolean, label: string): Promise<void> {
+@@ -54,11 +54,7 @@ const film: CastItem = {
+     title: 'Stardust',
+     startSeconds: 600,
+     durationSeconds: 7600,
+-    contentInfo: {
+-        playlistId: 'pl-1',
+-        contentXtreamId: 42,
+-        contentType: 'vod',
+-    },
++    contentInfo: { playlistId: 'pl-1', contentXtreamId: 42, contentType: 'vod' },
+ };
  
--    it('says a queued film waits for the account’s place, not that it failed', () => {
--        const shown = (
--            status: DownloadItem['status'],
--            errorMessage: string
--        ) => {
--            renderOne(
--                createRow(24, status, {
--                    item: createItem(24, status, { errorMessage }),
--                })
--            );
--            const said = row(24).querySelector('.download-queue__error');
--            return {
--                text: said?.textContent?.trim(),
--                waiting: said?.classList.contains('is-waiting'),
--            };
--        };
--
+ function episode(n: number, durationSeconds: number | null): CastItem {
+@@ -79,8 +75,7 @@ function episode(n: number, durationSeconds: number | null): CastItem {
+ }
+ 
+ /** The relay's progressive stream, from that second. */
+-const relay = (start: number) =>
+-    `http://192.168.1.20:5000/audio-relay/t?start=${start}`;
++const relay = (start: number) => `http://192.168.1.20:5000/audio-relay/t?start=${start}`;
+ /** The relay's HLS list of the whole film (C275 b). */
+ const HLS_LIST = 'http://192.168.1.20:5000/audio-relay/t/index.m3u8';
+ const HLS_TYPE = 'application/x-mpegURL';
+@@ -93,24 +88,11 @@ interface SessionOptions {
+     readonly tv?: (tv: FakeCastReceiver) => void;
+ }
+ 
+-async function startSession(
+-    queue: CastItem[],
+-    index = 0,
+-    options: SessionOptions = {}
+-) {
++async function startSession(queue: CastItem[], index = 0, options: SessionOptions = {}) {
+     const { tv, channel, dropTv } = await connectTv();
+     options.tv?.(tv);
+-    const opened: Array<{
+-        title: string;
+-        subtitle?: string | null;
+-        start: number;
+-    }> = [];
+-    const positions: Array<{
+-        id: number;
+-        at: number;
+-        duration: number | null;
+-        final: boolean;
+-    }> = [];
++    const opened: Array<{ title: string; subtitle?: string | null; start: number }> = [];
++    const positions: Array<{ id: number; at: number; duration: number | null; final: boolean }> = [];
+     const statuses: CastStatus[] = [];
+     let streamsClosed = 0;
+     const session = new CastSession({
+@@ -118,9 +100,7 @@ async function startSession(
+         deviceName: 'Salon',
+         pollMs: 10,
+         positionEveryMs: 0,
+-        ...(options.hlsFallbackMs
+-            ? { hlsFallbackMs: options.hlsFallbackMs }
+-            : {}),
++        ...(options.hlsFallbackMs ? { hlsFallbackMs: options.hlsFallbackMs } : {}),
+         openStream: async (item, start) => {
+             opened.push({ title: item.title, subtitle: item.subtitle, start });
+             return {
+@@ -134,41 +114,24 @@ async function startSession(
+         },
+         onStatus: (status) => statuses.push(status),
+         onPosition: (item, at, duration, final) =>
+-            positions.push({
+-                id: item.contentInfo?.contentXtreamId ?? 0,
+-                at,
+-                duration,
+-                final,
+-            }),
++            positions.push({ id: item.contentInfo?.contentXtreamId ?? 0, at, duration, final }),
+     });
+     await session.start(queue, index);
+     const last = () => statuses[statuses.length - 1];
+-    return {
+-        tv,
+-        session,
+-        opened,
+-        positions,
+-        statuses,
+-        last,
+-        dropTv,
+-        closed: () => streamsClosed,
+-    };
++    return { tv, session, opened, positions, statuses, last, dropTv, closed: () => streamsClosed };
+ }
+ 
+ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+ 
+ describe('CastSession (C228 d) — against a fake TV, never the real one', () => {
+     it('plays a film from its resume point, follows it, and saves the exact last second at stop', async () => {
+-        const { tv, session, opened, positions, statuses, last, closed } =
+-            await startSession([film]);
++        const { tv, session, opened, positions, last, closed } = await startSession([film]);
+         expect(tv.received.slice(0, 3)).toEqual([
+             'receiver-0 CONNECT',
+             'receiver-0 LAUNCH',
+             'web-7 CONNECT',
+         ]);
+-        expect(opened).toEqual([
+-            { title: 'Stardust', subtitle: undefined, start: 600 },
+-        ]);
++        expect(opened).toEqual([{ title: 'Stardust', subtitle: undefined, start: 600 }]);
+         expect(tv.loads[0]).toMatchObject({
+             contentId: 'http://192.168.1.20:5000/audio-relay/t?start=600',
+             contentType: 'video/mp4',
+@@ -179,16 +142,8 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+         await until(() => last().state === 'playing', 'playing');
+ 
+         tv.advance(37.4);
+-        await until(
+-            () => last().positionSeconds === 637.4,
+-            'position followed'
+-        );
++        await until(() => last().positionSeconds === 637.4, 'position followed');
+         expect(positions.some((p) => !p.final && p.at === 637.4)).toBe(true);
+-        // Said again at each question, unchanged too: a page opened again
+-        // gets the TV's bar back from it alone (tv-bar-watch.ts).
+-        const said = statuses.length;
+-        await until(() => statuses.length >= said + 2, 'the same state again');
+-        expect(statuses[said + 1]).toEqual(statuses[said]);
+ 
+         await session.stop();
+         expect(positions.filter((p) => p.final)).toEqual([
+@@ -218,10 +173,7 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+             deviceName: 'Salon',
+             pollMs: 10,
+             positionEveryMs: 0,
+-            openStream: async () => ({
+-                url: 'http://192.168.1.20:5000/audio-relay/t',
+-                durationSeconds: null,
+-            }),
++            openStream: async () => ({ url: 'http://192.168.1.20:5000/audio-relay/t', durationSeconds: null }),
+             closeStream: () => (closed += 1),
+             onStatus: (s) => statuses.push(s),
+             onPosition: () => undefined,
+@@ -229,17 +181,12 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+         await session.start([film]);
+         await new Promise((resolve) => setTimeout(resolve, 60)); // several polls answered « IDLE / LOADING »
+         expect(statuses[statuses.length - 1].state).toBe('loading');
 -        expect(
--            shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
--        ).toEqual({ text: 'Your account is in use', waiting: true });
--        expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
--            text: 'Your provider refuses it',
--            waiting: false,
+-            statuses.some((s) => s.state === 'stopped' || s.state === 'error')
+-        ).toBe(false);
++        expect(statuses.some((s) => s.state === 'stopped' || s.state === 'error')).toBe(false);
+         expect(closed).toBe(0);
+         expect(tv.received).not.toContain('web-7 STOP');
+ 
+         tv.startPlaying();
+-        await until(
+-            () => statuses[statuses.length - 1].state === 'playing',
+-            'playing once the TV is ready'
+-        );
++        await until(() => statuses[statuses.length - 1].state === 'playing', 'playing once the TV is ready');
+         await session.stop();
+         expect(closed).toBe(1);
+     });
+@@ -252,10 +199,7 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+         await session.seekBy(30);
+         expect(opened[1].start).toBe(640);
+         tv.advance(5);
+-        await until(
+-            () => last().positionSeconds === 645,
+-            'at 645 after the jump'
+-        );
++        await until(() => last().positionSeconds === 645, 'at 645 after the jump');
+         await session.stop();
+     });
+ 
+@@ -266,9 +210,7 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+         ]);
+         await until(() => last().state === 'playing', 'E1 playing');
+         // The page learns what the TV reads: the provider's address, never the relay's.
+-        expect(last().streamUrl).toBe(
+-            'http://provider.example/series/u/p/1.mkv'
+-        );
++        expect(last().streamUrl).toBe('http://provider.example/series/u/p/1.mkv');
+         tv.advance(1460);
+         await until(() => last().positionSeconds === 1460, 'E1 near its end');
+         tv.finish();
+@@ -276,25 +218,12 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+         expect(positions.filter((p) => p.final)).toEqual([
+             { id: 101, at: 1500, duration: 1500, final: true },
+         ]);
+-        expect(opened[1]).toEqual({
+-            title: 'Malfaisante',
+-            subtitle: 'S1 E2',
+-            start: 0,
 -        });
--    });
--
-     it('tells under an archive that it restarts, and never opens it', () => {
-         const opened = jest.fn();
-         fixture.componentInstance.openRequested.subscribe(opened);
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts
-index 1af827a..4fe31ae 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts
-@@ -2,7 +2,10 @@ import { signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
- import { DownloadsService } from '@iptvnator/services';
--import { PlaceAfterCutService } from './place-after-cut.service';
-+import {
-+    PlaceAfterCutService,
-+    xtreamAccountOfStream,
-+} from './place-after-cut.service';
++        expect(opened[1]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E2', start: 0 });
+         // An episode goes as GENERIC (0) with its subtitle: as TV_SHOW (2) the
+         // Freebox showed the series name only (Hugo, 1 Dec. 2026 at 13:51).
+-        expect(tv.loads[0]).toMatchObject({
+-            title: 'Malfaisante',
+-            subtitle: 'S1 E1',
+-            metadataType: 0,
+-        });
+-        await until(
+-            () => last().state === 'playing' && last().index === 1,
+-            'E2 playing'
+-        );
+-        expect(last().streamUrl).toBe(
+-            'http://provider.example/series/u/p/2.mkv'
+-        );
++        expect(tv.loads[0]).toMatchObject({ title: 'Malfaisante', subtitle: 'S1 E1', metadataType: 0 });
++        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
++        expect(last().streamUrl).toBe('http://provider.example/series/u/p/2.mkv');
  
- const FILM = 'http://x.example:8080/movie/u/p%40ss/9.mkv';
+         tv.advance(1310);
+         await until(() => last().positionSeconds === 1310, 'E2 at its end');
+@@ -317,11 +246,7 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+             2
+         );
+         await until(() => last().state === 'playing', 'E3 playing');
+-        expect(opened[0]).toEqual({
+-            title: 'Malfaisante',
+-            subtitle: 'S1 E3',
+-            start: 0,
+-        });
++        expect(opened[0]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E3', start: 0 });
+         expect(last().index).toBe(2);
+         tv.advance(300);
+         await until(() => last().positionSeconds === 300, 'E3 at 5 min');
+@@ -345,46 +270,24 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+         await until(() => last().positionSeconds === 850, 'E1 at 850');
  
-@@ -86,4 +89,22 @@ describe('PlaceAfterCutService', () => {
-         await expect(ask({}, url)).resolves.toBe('unknown');
-         expect(getAccountInfo).not.toHaveBeenCalled();
-     });
-+
-+    it('reads an episode, a replay and a server under a path', () => {
-+        for (const [url, serverUrl] of [
-+            ['http://x.example/series/u/p/3.mp4', 'http://x.example'],
-+            [
-+                'http://x.example/timeshift/u/p/60/2026-12-22:20-00/7.ts',
-+                'http://x.example',
-+            ],
-+            ['https://x.example/tv/movie/u/p/3.mp4', 'https://x.example/tv'],
-+        ])
-+            expect(xtreamAccountOfStream({ streamUrl: url })).toEqual(
-+                expect.objectContaining({
-+                    serverUrl,
-+                    username: 'u',
-+                    password: 'p',
-+                })
-+            );
-+    });
- });
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts
-index 2427807..313b948 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts
-@@ -10,8 +10,40 @@ import {
-     type CutStream,
-     type PlaceAfterCut,
- } from '@iptvnator/services';
--import { xtreamAccountOfStream } from '@iptvnator/shared/interfaces';
--import { readAccountUserInfo } from './account-user-info';
-+import {
-+    readAccountUserInfo,
-+    type AccountPlanTarget,
-+} from './account-user-info';
-+
-+/** What comes before the user name and the password in an Xtream address. */
-+const STREAM_KINDS = new Set(['movie', 'series', 'timeshift', 'live']);
-+
-+/**
-+ * The account a film's, an episode's or a replay's address plays on:
-+ * `<server>/movie/<user>/<password>/<stream>`, a server under a path
-+ * included. Read from the address rather than from the page, so that a copy
-+ * from another account, a replay of Direct and an M3U film of an Xtream
-+ * server are asked about too. `null`: another kind of address.
-+ */
-+export function xtreamAccountOfStream(
-+    stream: CutStream
-+): AccountPlanTarget | null {
-+    try {
-+        const { protocol, origin, pathname } = new URL(stream.streamUrl);
-+        if (!/^https?:$/.test(protocol)) return null;
-+        const segments = pathname.split('/').filter(Boolean);
-+        const kind = segments.findIndex((part) => STREAM_KINDS.has(part));
-+        if (kind < 0 || segments.length < kind + 4) return null;
-+        return {
-+            serverUrl: [origin, ...segments.slice(0, kind)].join('/'),
-+            username: decodeURIComponent(segments[kind + 1]),
-+            password: decodeURIComponent(segments[kind + 2]),
-+            userAgent: stream.userAgent,
-+        };
-+    } catch {
-+        return null;
-+    }
-+}
+         await session.playEpisode(1);
+-        await until(
+-            () => last().state === 'playing' && last().index === 1,
+-            'E2 playing'
+-        );
++        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
+         // E1 saved where it was left, E2 from its start.
+         expect(positions.filter((p) => p.final)).toEqual([
+             { id: 101, at: 850, duration: 1500, final: true },
+         ]);
+-        expect(opened[1]).toEqual({
+-            title: 'Malfaisante',
+-            subtitle: 'S1 E2',
+-            start: 0,
+-        });
++        expect(opened[1]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E2', start: 0 });
  
- /**
-  * 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B, Hugo, 22 Dec 2026 at 21:35): whether
-diff --git a/libs/shared/interfaces/src/lib/account-stream.util.spec.ts b/libs/shared/interfaces/src/lib/account-stream.util.spec.ts
-index 4f206ff..bbdbd80 100644
---- a/libs/shared/interfaces/src/lib/account-stream.util.spec.ts
-+++ b/libs/shared/interfaces/src/lib/account-stream.util.spec.ts
-@@ -1,4 +1,4 @@
--import { playsOnAccount, xtreamAccountOfStream } from './account-stream.util';
-+import { playsOnAccount } from './account-stream.util';
+         tv.advance(60);
+         await until(() => last().positionSeconds === 60, 'E2 at 1 min');
+         await session.playEpisode(0);
+-        await until(
+-            () => last().state === 'playing' && last().index === 0,
+-            'E1 again'
+-        );
++        await until(() => last().state === 'playing' && last().index === 0, 'E1 again');
+         // Back to E1: where it was left in this session, not where it was sent from.
+-        expect(opened[2]).toEqual({
+-            title: 'Malfaisante',
+-            subtitle: 'S1 E1',
+-            start: 850,
+-        });
+-        expect(last().queue?.[1]).toEqual({
+-            label: 'S1 E2',
+-            season: 1,
+-            seen: false,
+-            progress: 0.04,
+-        });
++        expect(opened[2]).toEqual({ title: 'Malfaisante', subtitle: 'S1 E1', start: 850 });
++        expect(last().queue?.[1]).toEqual({ label: 'S1 E2', season: 1, seen: false, progress: 0.04 });
  
- /** 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1 (Hugo, 22 Dec 2026, #2628). */
- describe('playsOnAccount', () => {
-@@ -32,27 +32,3 @@ describe('playsOnAccount', () => {
-         expect(playsOnAccount(url)).toBe(false);
-     });
- });
--
--/** 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B): the account a cut film asks. */
--describe('xtreamAccountOfStream', () => {
--    it.each([
--        ['http://x.example/series/u/p/3.mp4', 'http://x.example'],
--        [
--            'http://x.example/timeshift/u/p/60/2026-12-22:20-00/7.ts',
--            'http://x.example',
--        ],
--        ['https://x.example/tv/movie/u/p/3.mp4', 'https://x.example/tv'],
--    ])(
--        'reads an episode, a replay, a server under a path: %s',
--        (url, server) => {
--            expect(
--                xtreamAccountOfStream({ streamUrl: url, userAgent: 'VLC' })
--            ).toEqual({
--                serverUrl: server,
--                username: 'u',
--                password: 'p',
--                userAgent: 'VLC',
+         // A seen episode starts over; the one playing, or one out of the run, does nothing.
+         await session.playEpisode(2);
+-        await until(
+-            () => last().state === 'playing' && last().index === 2,
+-            'E3 playing'
+-        );
++        await until(() => last().state === 'playing' && last().index === 2, 'E3 playing');
+         expect(opened[3].start).toBe(0);
+         const loads = tv.loads.length;
+         await session.playEpisode(2);
+@@ -467,12 +370,12 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+             started.push(id);
+             return id;
+         }) as unknown as typeof setInterval);
+-        const clearSpy = jest
+-            .spyOn(global, 'clearInterval')
+-            .mockImplementation(((id: Parameters<typeof clearInterval>[0]) => {
+-                cleared.add(id);
+-                realClear(id);
+-            }) as unknown as typeof clearInterval);
++        const clearSpy = jest.spyOn(global, 'clearInterval').mockImplementation(((
++            id: Parameters<typeof clearInterval>[0]
++        ) => {
++            cleared.add(id);
++            realClear(id);
++        }) as unknown as typeof clearInterval);
+         try {
+             const { tv, channel } = await connectTv();
+             tv.failNextLoad = true;
+@@ -481,19 +384,13 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+             const session = new CastSession({
+                 channel,
+                 deviceName: 'Salon',
+-                openStream: async () => ({
+-                    url: 'http://192.168.1.20:5000/x',
+-                    durationSeconds: null,
+-                }),
++                openStream: async () => ({ url: 'http://192.168.1.20:5000/x', durationSeconds: null }),
+                 closeStream: () => (closed += 1),
+                 onStatus: (s) => statuses.push(s),
+                 onPosition: () => undefined,
+             });
+             await session.start([film]);
+-            expect(statuses[statuses.length - 1]).toMatchObject({
+-                state: 'error',
+-                error: 'load-failed',
 -            });
--        }
--    );
--});
-diff --git a/libs/shared/interfaces/src/lib/account-stream.util.ts b/libs/shared/interfaces/src/lib/account-stream.util.ts
-index 9d2a239..27e3d68 100644
---- a/libs/shared/interfaces/src/lib/account-stream.util.ts
-+++ b/libs/shared/interfaces/src/lib/account-stream.util.ts
-@@ -1,7 +1,8 @@
- /**
-  * `<server>/movie/<user>/<password>/<stream>`: a film, an episode, a replay
-  * or a channel read on an Xtream account, a server under a path included —
-- * the addresses {@link xtreamAccountOfStream} finds an account in.
-+ * the addresses `xtreamAccountOfStream` finds an account in
-+ * (`place-after-cut.service.ts`).
++            expect(statuses[statuses.length - 1]).toMatchObject({ state: 'error', error: 'load-failed' });
+             expect(closed).toBe(1);
+             expect(channel.isClosed).toBe(true);
+             expect(started.length).toBeGreaterThan(0); // the channel's heartbeat
+@@ -514,20 +411,13 @@ describe('CastSession (C228 d) — against a fake TV, never the real one', () =>
+  * falls back to the stream of today.
   */
- const ACCOUNT_STREAM_PATH =
-     /\/(?:movie|series|timeshift|live)\/+[^/]+\/+[^/]+\/+[^/]/;
-@@ -21,47 +22,3 @@ export function playsOnAccount(url: string | null | undefined): boolean {
-         return false;
-     }
+ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one', () => {
+-    const contentTypes = (tv: FakeCastReceiver) =>
+-        tv.loads.map((load) => load.contentType);
++    const contentTypes = (tv: FakeCastReceiver) => tv.loads.map((load) => load.contentType);
+     const ended = (statuses: CastStatus[]) =>
+         statuses.some((s) => s.state === 'error' || s.state === 'stopped');
+ 
+     it('a film with a list goes whole, from its resume point, and the TV’s clock is the film’s', async () => {
+-        const { tv, session, opened, positions, last } = await startSession(
+-            [film],
+-            0,
+-            { hls: true }
+-        );
+-        expect(opened).toEqual([
+-            { title: 'Stardust', subtitle: undefined, start: 600 },
+-        ]);
++        const { tv, session, opened, positions, last } = await startSession([film], 0, { hls: true });
++        expect(opened).toEqual([{ title: 'Stardust', subtitle: undefined, start: 600 }]);
+         expect(tv.loads).toHaveLength(1);
+         expect(tv.loads[0]).toMatchObject({
+             contentId: HLS_LIST,
+@@ -544,10 +434,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+         // The TV says 600 s: the film is at 600 s, not 600 + 600.
+         expect(last().positionSeconds).toBe(600);
+         tv.advance(37);
+-        await until(
+-            () => last().positionSeconds === 637,
+-            'the TV clock, as is'
+-        );
++        await until(() => last().positionSeconds === 637, 'the TV clock, as is');
+         expect(last().durationSeconds).toBe(7600);
+         await session.stop();
+         expect(positions.filter((p) => p.final)).toEqual([
+@@ -556,16 +443,12 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('the length the TV reads in the list fills an unknown one, the resume point not added', async () => {
+-        const { tv, session, last } = await startSession(
+-            [{ ...film, durationSeconds: null }],
+-            0,
+-            {
+-                hls: true,
+-                tv: (t) => {
+-                    t.listDuration = 7600;
+-                },
+-            }
+-        );
++        const { tv, session, last } = await startSession([{ ...film, durationSeconds: null }], 0, {
++            hls: true,
++            tv: (t) => {
++                t.listDuration = 7600;
++            },
++        });
+         // Nothing to tell the TV: it reads the length in the list.
+         expect(tv.loads[0].duration).toBeNull();
+         await until(() => last().state === 'playing', 'playing');
+@@ -575,9 +458,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('a jump is one SEEK in the list: no new LOAD, no new stream, the bar there at once', async () => {
+-        const { tv, session, opened, last } = await startSession([film], 0, {
+-            hls: true,
+-        });
++        const { tv, session, opened, last } = await startSession([film], 0, { hls: true });
+         await until(() => last().state === 'playing', 'playing');
+         tv.advance(100);
+         await until(() => last().positionSeconds === 700, 'at 700');
+@@ -587,26 +468,17 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+         await jumped;
+         await until(() => tv.seeks.length === 1, 'the SEEK reached the TV');
+         expect(tv.seeks).toEqual([
+-            {
+-                mediaSessionId: 1,
+-                currentTime: 400,
+-                resumeState: 'PLAYBACK_START',
+-            },
++            { mediaSessionId: 1, currentTime: 400, resumeState: 'PLAYBACK_START' },
+         ]);
+         tv.advance(5);
+-        await until(
+-            () => last().positionSeconds === 405,
+-            'the clock counts from 400'
+-        );
++        await until(() => last().positionSeconds === 405, 'the clock counts from 400');
+         expect(tv.loads).toHaveLength(1);
+         expect(opened).toHaveLength(1);
+         await session.stop();
+     });
+ 
+     it('a status the TV sent before it acted on the SEEK does not move the bar back', async () => {
+-        const { tv, session, statuses, last } = await startSession([film], 0, {
+-            hls: true,
+-        });
++        const { tv, session, statuses, last } = await startSession([film], 0, { hls: true });
+         await until(() => last().state === 'playing', 'playing');
+         tv.advance(100);
+         await until(() => last().positionSeconds === 700, 'at 700');
+@@ -625,9 +497,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('two quick jumps (« 30 secondes, plus loin »): two SEEKs, the second counted from the first', async () => {
+-        const { tv, session, last } = await startSession([film], 0, {
+-            hls: true,
+-        });
++        const { tv, session, last } = await startSession([film], 0, { hls: true });
+         await until(() => last().state === 'playing', 'playing');
+         void session.seekTo(400);
+         void session.seekBy(30);
+@@ -666,23 +536,15 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('the TV refuses the list: the stream of today at the same second, no error, nothing saved as final', async () => {
+-        const { tv, session, opened, positions, statuses, last, closed } =
+-            await startSession([film], 0, {
+-                hls: true,
+-                tv: (t) => {
+-                    t.refusesHls = true;
+-                },
+-            });
+-        await until(
+-            () => last().state === 'playing',
+-            'playing the stream of today'
+-        );
+-        expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
+-        expect(tv.loads[1]).toMatchObject({
+-            contentId: relay(600),
+-            streamType: 'LIVE',
+-            currentTime: 0,
++        const { tv, session, opened, positions, statuses, last, closed } = await startSession([film], 0, {
++            hls: true,
++            tv: (t) => {
++                t.refusesHls = true;
++            },
+         });
++        await until(() => last().state === 'playing', 'playing the stream of today');
++        expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
++        expect(tv.loads[1]).toMatchObject({ contentId: relay(600), streamType: 'LIVE', currentTime: 0 });
+         expect(opened.map((o) => o.start)).toEqual([600, 600]);
+         expect(ended(statuses)).toBe(false);
+         expect(positions.filter((p) => p.final)).toEqual([]);
+@@ -693,10 +555,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+         // A jump is a LOAD again.
+         await session.seekTo(1000);
+         expect(tv.seeks).toEqual([]);
+-        expect(tv.loads[2]).toMatchObject({
+-            contentId: relay(1000),
+-            contentType: 'video/mp4',
+-        });
++        expect(tv.loads[2]).toMatchObject({ contentId: relay(1000), contentType: 'video/mp4' });
+         await session.stop();
+     });
+ 
+@@ -706,20 +565,16 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     ])(
+         'the TV opens the list, then its player $what before playing it: the stream of today goes',
+         async ({ how }) => {
+-            const { tv, session, opened, positions, statuses, last } =
+-                await startSession([film], 0, {
+-                    hls: true,
+-                    tv: (t) => {
+-                        t.loadsSlowly = true;
+-                    },
+-                });
++            const { tv, session, opened, positions, statuses, last } = await startSession([film], 0, {
++                hls: true,
++                tv: (t) => {
++                    t.loadsSlowly = true;
++                },
++            });
+             expect(last().state).toBe('loading');
+             tv.loadsSlowly = false;
+             tv[how]();
+-            await until(
+-                () => last().state === 'playing',
+-                'playing the stream of today'
+-            );
++            await until(() => last().state === 'playing', 'playing the stream of today');
+             expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
+             expect(opened.map((o) => o.start)).toEqual([600, 600]);
+             expect(ended(statuses)).toBe(false);
+@@ -729,18 +584,14 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     );
+ 
+     it('the TV opens the list but does not play it in time: the stream of today goes', async () => {
+-        const { tv, session, opened, positions, statuses, last } =
+-            await startSession([film], 0, {
+-                hls: true,
+-                hlsFallbackMs: 50,
+-                tv: (t) => {
+-                    t.loadsSlowly = true;
+-                },
+-            });
+-        await until(
+-            () => tv.loads.length === 2,
+-            'the stream of today after the wait'
+-        );
++        const { tv, session, opened, positions, statuses, last } = await startSession([film], 0, {
++            hls: true,
++            hlsFallbackMs: 50,
++            tv: (t) => {
++                t.loadsSlowly = true;
++            },
++        });
++        await until(() => tv.loads.length === 2, 'the stream of today after the wait');
+         expect(tv.loads[1]).toMatchObject({
+             contentId: relay(600),
+             contentType: 'video/mp4',
+@@ -771,9 +622,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('played, then an error: an error, as with the stream of today — no fallback', async () => {
+-        const { tv, opened, positions, last } = await startSession([film], 0, {
+-            hls: true,
+-        });
++        const { tv, opened, positions, last } = await startSession([film], 0, { hls: true });
+         await until(() => last().state === 'playing', 'playing');
+         tv.advance(30);
+         await until(() => last().positionSeconds === 630, 'at 630');
+@@ -788,24 +637,17 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('after a fallback, the next episode goes straight as the stream of today', async () => {
+-        const { tv, session, last } = await startSession(
+-            [episode(1, 1500), episode(2, 1500)],
+-            0,
+-            {
+-                hls: true,
+-                tv: (t) => {
+-                    t.refusesHls = true;
+-                },
+-            }
+-        );
++        const { tv, session, last } = await startSession([episode(1, 1500), episode(2, 1500)], 0, {
++            hls: true,
++            tv: (t) => {
++                t.refusesHls = true;
++            },
++        });
+         await until(() => last().state === 'playing', 'E1 playing');
+         tv.advance(1460);
+         await until(() => last().positionSeconds === 1460, 'E1 near its end');
+         tv.finish();
+-        await until(
+-            () => last().state === 'playing' && last().index === 1,
+-            'E2 playing'
+-        );
++        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
+         // No list tried again: the TV refused one in this session.
+         expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4', 'video/mp4']);
+         await session.stop();
+@@ -843,9 +685,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('« stop » while a LOAD is on its way: stopped it stays, the relay closed once', async () => {
+-        const { tv, session, statuses, last, closed } = await startSession([
+-            film,
+-        ]);
++        const { tv, session, statuses, last, closed } = await startSession([film]);
+         await until(() => last().state === 'playing', 'playing');
+         tv.answersLoadAfterMs = 100;
+         void session.seekTo(1000);
+@@ -860,22 +700,15 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('a slow TV that refuses the list after the wait: one fallback, and its late refusal ends nothing', async () => {
+-        const { tv, session, opened, statuses, last } = await startSession(
+-            [film],
+-            0,
+-            {
+-                hls: true,
+-                hlsFallbackMs: 30,
+-                tv: (t) => {
+-                    t.refusesHls = true;
+-                    t.answersLoadAfterMs = 150;
+-                },
+-            }
+-        );
+-        await until(
+-            () => last().state === 'playing',
+-            'playing the stream of today'
+-        );
++        const { tv, session, opened, statuses, last } = await startSession([film], 0, {
++            hls: true,
++            hlsFallbackMs: 30,
++            tv: (t) => {
++                t.refusesHls = true;
++                t.answersLoadAfterMs = 150;
++            },
++        });
++        await until(() => last().state === 'playing', 'playing the stream of today');
+         expect(contentTypes(tv)).toEqual([HLS_TYPE, 'video/mp4']);
+         expect(opened).toHaveLength(2);
+         expect(ended(statuses)).toBe(false);
+@@ -897,11 +730,7 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('a list cut long before the end loads the list again from there, not a SEEK', async () => {
+-        const { tv, session, opened, positions, last } = await startSession(
+-            [film],
+-            0,
+-            { hls: true }
+-        );
++        const { tv, session, opened, positions, last } = await startSession([film], 0, { hls: true });
+         await until(() => last().state === 'playing', 'playing');
+         tv.advance(900);
+         await until(() => last().positionSeconds === 1500, 'at 1500');
+@@ -930,16 +759,9 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+         tv.advance(1460);
+         await until(() => last().positionSeconds === 1460, 'E1 near its end');
+         tv.finish();
+-        await until(
+-            () => last().state === 'playing' && last().index === 1,
+-            'E2 playing'
+-        );
++        await until(() => last().state === 'playing' && last().index === 1, 'E2 playing');
+         expect(contentTypes(tv)).toEqual([HLS_TYPE, HLS_TYPE]);
+-        expect(tv.loads[1]).toMatchObject({
+-            subtitle: 'S1 E2',
+-            currentTime: 0,
+-            duration: 1500,
+-        });
++        expect(tv.loads[1]).toMatchObject({ subtitle: 'S1 E2', currentTime: 0, duration: 1500 });
+         expect(positions.filter((p) => p.final)).toEqual([
+             { id: 101, at: 1500, duration: 1500, final: true },
+         ]);
+@@ -949,30 +771,19 @@ describe('CastSession in HLS (C275 b) — against a fake TV, never the real one'
+     });
+ 
+     it('a jump while the fallback loads: the stream of today goes from the jump, with no error', async () => {
+-        const { tv, session, opened, statuses, last } = await startSession(
+-            [film],
+-            0,
+-            {
+-                hls: true,
+-                tv: (t) => {
+-                    t.refusesHls = true;
+-                    t.answersLoadAfterMs = 80;
+-                },
+-            }
+-        );
+-        await until(
+-            () => tv.loads.length === 2,
+-            'the fallback LOAD on its way'
+-        );
++        const { tv, session, opened, statuses, last } = await startSession([film], 0, {
++            hls: true,
++            tv: (t) => {
++                t.refusesHls = true;
++                t.answersLoadAfterMs = 80;
++            },
++        });
++        await until(() => tv.loads.length === 2, 'the fallback LOAD on its way');
+         await session.seekTo(1000);
+         await until(() => last().state === 'playing', 'playing');
+         expect(last().positionSeconds).toBe(1000);
+         expect(opened.map((o) => o.start)).toEqual([600, 600, 1000]);
+-        expect(tv.loads.map((l) => l.contentId)).toEqual([
+-            HLS_LIST,
+-            relay(600),
+-            relay(1000),
+-        ]);
++        expect(tv.loads.map((l) => l.contentId)).toEqual([HLS_LIST, relay(600), relay(1000)]);
+         expect(tv.seeks).toEqual([]);
+         // The answer to the replaced LOAD has come back meanwhile: nothing moved.
+         await sleep(120);
+diff --git a/apps/electron-backend/src/app/services/cast/dlna-session.spec.ts b/apps/electron-backend/src/app/services/cast/dlna-session.spec.ts
+index 8c2fbc9..ee293a1 100644
+--- a/apps/electron-backend/src/app/services/cast/dlna-session.spec.ts
++++ b/apps/electron-backend/src/app/services/cast/dlna-session.spec.ts
+@@ -114,11 +114,7 @@ const film: CastItem = {
+     title: 'Stardust',
+     poster: 'http://provider.example/stardust.jpg',
+     startSeconds: 600.6,
+-    contentInfo: {
+-        playlistId: 'pl-1',
+-        contentXtreamId: 42,
+-        contentType: 'vod',
+-    },
++    contentInfo: { playlistId: 'pl-1', contentXtreamId: 42, contentType: 'vod' },
+ };
+ 
+ function episode(n: number, startSeconds = 0): CastItem {
+@@ -261,9 +257,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+         const states = t.statuses.map((status) => status.state);
+         expect(states[0]).toBe('connecting');
+         expect(states.indexOf('loading')).toBeGreaterThan(0);
+-        expect(states.indexOf('loading')).toBeLessThan(
+-            states.indexOf('playing')
+-        );
++        expect(states.indexOf('loading')).toBeLessThan(states.indexOf('playing'));
+         expect(t.last()).toMatchObject({
+             deviceName: 'TV Chambre',
+             title: 'Stardust',
+@@ -311,11 +305,6 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+         await until(() => t.last().state === 'paused', 'paused');
+         await t.polls(1);
+         expect(t.last().positionSeconds).toBe(670);
+-        // Said again at each question, unchanged too: a page opened again
+-        // gets the TV's bar back from it alone (tv-bar-watch.ts).
+-        const said = t.statuses.length;
+-        await until(() => t.statuses.length >= said + 2, 'paused, again');
+-        expect(t.statuses[said + 1]).toEqual(t.statuses[said]);
+ 
+         t.tv.state = 'TRANSITIONING';
+         await until(() => t.last().state === 'buffering', 'buffering');
+@@ -434,10 +423,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+             { label: 'S1 E2', start: 200 },
+         ]);
+         expect(t.tv.loads[1].url).toBe('http://pc/relay/t2?start=200');
+-        expect(t.tv.loads[1].meta).toMatchObject({
+-            subtitle: 'S1 E2',
+-            durationSeconds: 1300,
+-        });
++        expect(t.tv.loads[1].meta).toMatchObject({ subtitle: 'S1 E2', durationSeconds: 1300 });
+ 
+         // STOPPED again while the TV opens E2: not an end.
+         await t.polls(3);
+@@ -447,20 +433,11 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+         t.tv.state = 'PLAYING';
+         t.tv.at = 1200;
+         await until(() => t.last().positionSeconds === 1400, 'E2 at 1400');
+-        expect(t.last().queue?.[0]).toMatchObject({
+-            label: 'S1 E1',
+-            seen: true,
+-            progress: 1,
+-        });
++        expect(t.last().queue?.[0]).toMatchObject({ label: 'S1 E1', seen: true, progress: 1 });
+         t.tv.state = 'STOPPED';
+         t.tv.at = 0;
+-        await until(
+-            () => t.last().state === 'stopped',
+-            'stopped after the last one'
+-        );
+-        expect(
+-            t.finals().map((entry) => [entry.label, entry.position])
+-        ).toEqual([
++        await until(() => t.last().state === 'stopped', 'stopped after the last one');
++        expect(t.finals().map((entry) => [entry.label, entry.position])).toEqual([
+             ['S1 E1', 1500],
+             ['S1 E2', 1500],
+         ]);
+@@ -480,10 +457,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+         const before = t.control.position.mock.calls.length;
+         t.tv.at = 300;
+         t.tv.holdPosition = late.promise;
+-        await until(
+-            () => t.control.position.mock.calls.length > before,
+-            'a question held'
+-        );
++        await until(() => t.control.position.mock.calls.length > before, 'a question held');
+         t.tv.holdPosition = null;
+         t.tv.state = 'TRANSITIONING';
+ 
+@@ -493,18 +467,12 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+             url: 'http://pc/relay/t2?start=1200',
+             meta: expect.objectContaining({ durationSeconds: 4800 }),
+         });
+-        expect(t.last()).toMatchObject({
+-            state: 'loading',
+-            positionSeconds: 1200,
+-        });
++        expect(t.last()).toMatchObject({ state: 'loading', positionSeconds: 1200 });
+ 
+         late.resolve();
+         await t.polls(3);
+         // Not 1500 (the new start plus the old clock), and not « playing ».
+-        expect(t.last()).toMatchObject({
+-            state: 'loading',
+-            positionSeconds: 1200,
+-        });
++        expect(t.last()).toMatchObject({ state: 'loading', positionSeconds: 1200 });
+ 
+         t.tv.state = 'PLAYING';
+         t.tv.at = 4;
+@@ -576,31 +544,20 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+         expect(t.opened[1]).toEqual({ label: 'S1 E3', start: 90 });
+         expect(t.last().index).toBe(2);
+         const queue = t.last().queue ?? [];
+-        expect(queue.map((entry) => entry.label)).toEqual([
+-            'S1 E1',
+-            'S1 E2',
+-            'S1 E3',
+-        ]);
++        expect(queue.map((entry) => entry.label)).toEqual(['S1 E1', 'S1 E2', 'S1 E3']);
+         expect(queue[0].seen).toBe(false);
+         expect(queue[0].progress).toBeCloseTo(400 / 1500, 6);
+         expect(queue[1].progress).toBeNull();
+ 
+         t.tv.state = 'PLAYING';
+         t.tv.at = 10;
+-        await until(
+-            () =>
+-                t.last().state === 'playing' &&
+-                t.last().positionSeconds === 100,
+-            'E3 at 100'
+-        );
++        await until(() => t.last().state === 'playing' && t.last().positionSeconds === 100, 'E3 at 100');
+         t.tv.state = 'STOPPED';
+         t.tv.at = 0;
+         await t.session.playEpisode(0);
+         // E1 again: where it was left in this session.
+         expect(t.opened[2]).toEqual({ label: 'S1 E1', start: 400 });
+-        expect(
+-            t.finals().map((entry) => [entry.label, entry.position])
+-        ).toEqual([
++        expect(t.finals().map((entry) => [entry.label, entry.position])).toEqual([
+             ['S1 E1', 400],
+             ['S1 E3', 100],
+         ]);
+@@ -674,10 +631,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+         t.tv.state = 'TRANSITIONING';
+         await t.session.seekTo(1200);
+         await t.polls(2);
+-        expect(t.last()).toMatchObject({
+-            state: 'loading',
+-            positionSeconds: 1200,
+-        });
++        expect(t.last()).toMatchObject({ state: 'loading', positionSeconds: 1200 });
+ 
+         await t.session.stop();
+         expect(t.finals()).toEqual([
+@@ -690,13 +644,11 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+     it('stop while the TV is told to play: once that ends, it is told to stop again — nothing saved, never played', async () => {
+         const t = setup({ streamSeconds: 6000 });
+         const gate = deferred<void>();
+-        t.control.load.mockImplementationOnce(
+-            async (url: string, meta: DlnaMeta) => {
+-                t.tv.log.push('load');
+-                await gate.promise;
+-                t.tv.loads.push({ url, meta });
+-            }
+-        );
++        t.control.load.mockImplementationOnce(async (url: string, meta: DlnaMeta) => {
++            t.tv.log.push('load');
++            await gate.promise;
++            t.tv.loads.push({ url, meta });
++        });
+         const started = t.session.start([film]);
+         await until(() => t.tv.log.includes('load'), 'the load sent');
+ 
+@@ -747,14 +699,9 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+             if (fault === 'relay') broken.relay.fails = true;
+             else broken.tv.loadFails = true;
+             await broken.session.start([film]);
+-            expect(broken.last()).toMatchObject({
+-                state: 'error',
+-                error: 'load-failed',
+-            });
++            expect(broken.last()).toMatchObject({ state: 'error', error: 'load-failed' });
+             expect(broken.relay.closed).toBe(1);
+-            expect(broken.control.load).toHaveBeenCalledTimes(
+-                fault === 'relay' ? 0 : 1
+-            );
++            expect(broken.control.load).toHaveBeenCalledTimes(fault === 'relay' ? 0 : 1);
+             await sleep(30);
+             expect(broken.asked()).toBe(0);
+         }
+@@ -766,10 +713,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+         await until(() => t.last().state === 'playing', 'playing');
+         t.relay.fails = true;
+         await t.session.seekTo(1200);
+-        expect(t.last()).toMatchObject({
+-            state: 'error',
+-            error: 'load-failed',
+-        });
++        expect(t.last()).toMatchObject({ state: 'error', error: 'load-failed' });
+         expect(t.relay.closed).toBe(1);
+         const asked = t.asked();
+         await sleep(30);
+@@ -800,11 +744,7 @@ describe('DlnaSession (C273 a) — against a fake TV, never the real one', () =>
+     it('an empty run cannot start: « load-failed », nothing sent to the TV', async () => {
+         const t = setup();
+         await t.session.start([]);
+-        expect(t.last()).toMatchObject({
+-            state: 'error',
+-            error: 'load-failed',
+-            count: 0,
+-        });
++        expect(t.last()).toMatchObject({ state: 'error', error: 'load-failed', count: 0 });
+         expect(t.opened).toEqual([]);
+         expect(t.control.load).not.toHaveBeenCalled();
+         await sleep(20);
+diff --git a/apps/web/src/app/services/tv-bar-watch.spec.ts b/apps/web/src/app/services/tv-bar-watch.spec.ts
+index 2f4ae46..e6f8b27 100644
+--- a/apps/web/src/app/services/tv-bar-watch.spec.ts
++++ b/apps/web/src/app/services/tv-bar-watch.spec.ts
+@@ -10,7 +10,7 @@ import {
+     prepareSourceConnection,
+ } from '@iptvnator/services/source-sync/connection';
+ import type { CastPlaybackStatus } from '@iptvnator/shared/interfaces';
+-import { startTvBarWatch } from './tv-bar-watch';
++import { startTvBarWatch, TV_ALREADY_PLAYING_ASK_MS } from './tv-bar-watch';
+ 
+ /** This page joined to a PC, as a phone that scanned its code, or to none. */
+ async function joinedToPc(joined: boolean): Promise<void> {
+@@ -72,21 +72,22 @@ describe("startTvBarWatch: the TV's bar comes only when the TV plays", () => {
+         await joinedToPc(false);
+     });
+ 
+-    it('an app just started never asks the PC anything, and never brings the bar', async () => {
++    it('an app just started asks nothing in its launch, then once, and never brings the bar', async () => {
+         start();
+ 
+-        await jest.advanceTimersByTimeAsync(60_000);
+-
++        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS - 1);
+         expect(castState).not.toHaveBeenCalled();
++
++        await jest.advanceTimersByTimeAsync(60_000);
++        expect(castState).toHaveBeenCalledTimes(1);
+         expect(gate.asked()).toBe(false);
+     });
+ 
+-    // The PC says it again every second, even paused: cast-session.spec.ts
+-    // and dlna-session.spec.ts hold that.
+-    it('a page opened again while the TV is paused gets its bar back at the next word of the PC', () => {
++    it('a page opened again while the TV plays gets its bar back', async () => {
++        castState.mockResolvedValue(tv('paused'));
+         start();
+ 
+-        tell(tv('paused'));
++        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS);
+ 
+         expect(gate.asked()).toBe(true);
+     });
+@@ -101,10 +102,22 @@ describe("startTvBarWatch: the TV's bar comes only when the TV plays", () => {
+         expect(gate.asked()).toBe(true);
+     });
+ 
+-    it('the app closed: nothing listens any more', () => {
++    it('a PC that cannot answer brings nothing and throws nothing', async () => {
++        castState.mockRejectedValue(new Error('gone'));
++        start();
++
++        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS);
++
++        expect(gate.asked()).toBe(false);
++    });
++
++    it('the app closed: nothing is asked any more, nothing listens', async () => {
+         start();
+         page.destroy();
+ 
++        await jest.advanceTimersByTimeAsync(TV_ALREADY_PLAYING_ASK_MS);
++
++        expect(castState).not.toHaveBeenCalled();
+         expect(unsubscribe).toHaveBeenCalledTimes(1);
+     });
+ 
+diff --git a/apps/web/src/app/services/tv-bar-watch.ts b/apps/web/src/app/services/tv-bar-watch.ts
+index bba6a26..531977e 100644
+--- a/apps/web/src/app/services/tv-bar-watch.ts
++++ b/apps/web/src/app/services/tv-bar-watch.ts
+@@ -2,16 +2,20 @@ import { DestroyRef, inject } from '@angular/core';
+ import { TvBarGate } from '@iptvnator/services';
+ import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+ 
++/**
++ * When the page asks whether the TV already plays: only one opened again (F5)
++ * finds it so, an app just started never does. Past the first screen, which
++ * this question used to share its start with.
++ */
++export const TV_ALREADY_PLAYING_ASK_MS = 3_000;
++
+ /**
+  * Brings the TV's bar when it has something to show (`TvBarGate`). In the
+  * desktop app: a film the phone sends to the TV through this PC (C249 b), or
+  * one the TV already plays when the page opens again; one sent from its own
+- * page asks for the bar itself (`TvCastService`). Listening is enough: while
+- * a TV plays or is paused, the PC tells the page its state every second, the
+- * same one again too (`CastSession`, `DlnaSession`). Asking for it cost every
+- * launch a call, for an answer that was always « no TV ». On the phone joined
+- * to the PC the bar is what reads the TV, so it still comes once the page is
+- * idle. Nothing here reaches the TV. Call from an injection context.
++ * page asks for the bar itself (`TvCastService`). On the phone joined to the
++ * PC the bar is what reads the TV, so it still comes once the page is idle.
++ * Nothing here reaches the TV. Call from an injection context.
+  */
+ export function startTvBarWatch(): void {
+     const gate = inject(TvBarGate);
+@@ -33,5 +37,16 @@ export function startTvBarWatch(): void {
+     const unsubscribe = bridge.onCastStatus?.((status) => {
+         if (status && status.state !== 'stopped') gate.ask();
+     });
+-    lifetime.onDestroy(() => unsubscribe?.());
++    const later = setTimeout(() => {
++        void bridge
++            .castState?.()
++            .then((status) => {
++                if (status && status.state !== 'stopped') gate.ask();
++            })
++            .catch(() => undefined);
++    }, TV_ALREADY_PLAYING_ASK_MS);
++    lifetime.onDestroy(() => {
++        clearTimeout(later);
++        unsubscribe?.();
++    });
  }
--
--/** A stream as what opens it reads it. */
--export interface AccountStream {
--    readonly streamUrl: string;
--    readonly userAgent?: string;
--}
--
--/** The Xtream account a stream plays on. */
--export interface StreamAccount {
--    readonly serverUrl: string;
--    readonly username: string;
--    readonly password: string;
--    readonly userAgent?: string;
--}
--
--/** What comes before the user name and the password in an Xtream address. */
--const STREAM_KINDS = new Set(['movie', 'series', 'timeshift', 'live']);
--
--/**
-- * The account a film's, an episode's or a replay's address plays on:
-- * `<server>/movie/<user>/<password>/<stream>`, a server under a path
-- * included. Read from the address rather than from the page, so that a copy
-- * from another account, a replay of Direct and an M3U film of an Xtream
-- * server are asked about too. `null`: another kind of address.
-- */
--export function xtreamAccountOfStream(
--    stream: AccountStream
--): StreamAccount | null {
--    try {
--        const { protocol, origin, pathname } = new URL(stream.streamUrl);
--        if (!/^https?:$/.test(protocol)) return null;
--        const segments = pathname.split('/').filter(Boolean);
--        const kind = segments.findIndex((part) => STREAM_KINDS.has(part));
--        if (kind < 0 || segments.length < kind + 4) return null;
--        return {
--            serverUrl: [origin, ...segments.slice(0, kind)].join('/'),
--            username: decodeURIComponent(segments[kind + 1]),
--            password: decodeURIComponent(segments[kind + 2]),
--            userAgent: stream.userAgent,
--        };
--    } catch {
--        return null;
--    }
--}

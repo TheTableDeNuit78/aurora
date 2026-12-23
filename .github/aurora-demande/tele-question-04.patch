@@ -1,0 +1,15 @@
+diff --git a/apps/electron-backend/src/app/services/cast/dlna-session.ts b/apps/electron-backend/src/app/services/cast/dlna-session.ts
+--- a/apps/electron-backend/src/app/services/cast/dlna-session.ts
++++ b/apps/electron-backend/src/app/services/cast/dlna-session.ts
+@@ -477,7 +477,11 @@ export class DlnaSession implements TvSession {
+         this.emit();
+     }
+ 
++    private toldBefore = '';
+     private emit(): void {
++        const now = JSON.stringify(this.status);
++        if (now === this.toldBefore) return;
++        this.toldBefore = now;
+         this.deps.onStatus(this.status);
+     }
+ }

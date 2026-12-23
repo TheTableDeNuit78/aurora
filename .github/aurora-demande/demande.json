@@ -1,231 +1,70 @@
 {
- "source": "476781bbb6c131d34c101a0c785c95a3dcb6f545",
+ "source": "da96c64007ab93b0772a67ad7dec9941814ab520",
  "lots": [
-  "commit",
-  "place-telechargement.cjs"
+  "f4",
+  "tele-question.json"
  ],
- "base": "417eb5263c4f82c7b0b8a67f7fe9553141423141",
- "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "telechargements-rempli.png",
-    "telechargements-attente.png"
-   ]
-  }
- ],
+ "base": "57679682eb1c9c35ac2204699f943ea957b132d4",
+ "copie": "f4",
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/database/download-catchup-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+   "apps/electron-backend/src/app/services/cast/cast-session.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast.service.dlna.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast.service.spec.ts",
+   "apps/electron-backend/src/app/services/cast/dlna-session.spec.ts",
+   "apps/web/src/app/app.component.spec.ts",
+   "apps/web/src/app/services/tv-bar-watch.spec.ts",
+   "libs/services/src/lib/tv-cast.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "place-telechargement-1",
+    "id": "tele-question-00",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
+     "apps/web/src/app/services/tv-bar-watch.spec.ts"
     ],
-    "tombe": "waits while somebody has it, says so, asks every 30 s, then goes on",
-    "dit": "coupé, il repart sans rien demander, comme avant"
+    "tombe": "an app just started never asks the PC anything, and never brings the bar",
+    "dit": ""
    },
    {
-    "id": "place-telechargement-2",
+    "id": "tele-question-01",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+     "apps/web/src/app/services/tv-bar-watch.spec.ts"
     ],
-    "tombe": "opens nothing at its start, nor the next one, then starts on its own",
-    "dit": "au départ, il coupe le parent, comme avant"
+    "tombe": "a page opened again while the TV is paused gets its bar back at the next word of the PC",
+    "dit": ""
    },
    {
-    "id": "place-telechargement-3",
+    "id": "tele-question-02",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
+     "apps/web/src/app/services/tv-bar-watch.spec.ts"
     ],
-    "tombe": "waits while somebody has it, says so, asks every 30 s, then goes on",
-    "dit": "après une coupure, notre arrêt ôté du compte"
+    "tombe": "the app closed: nothing listens any more",
+    "dit": ""
    },
    {
-    "id": "place-telechargement-4",
+    "id": "tele-question-03",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+     "apps/electron-backend/src/app/services/cast/cast-session.spec.ts"
     ],
-    "tombe": "does not take the place of the one just stopped for somebody’s",
-    "dit": "au départ, notre propre arrêt pris pour un parent"
+    "tombe": "plays a film from its resume point, follows it, and saves the exact last second at stop",
+    "dit": ""
    },
    {
-    "id": "place-telechargement-5",
+    "id": "tele-question-04",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+     "apps/electron-backend/src/app/services/cast/dlna-session.spec.ts"
     ],
-    "tombe": "does not take the place of the one just stopped for somebody’s",
-    "dit": "l'arrêt d'un téléchargement oublié"
-   },
-   {
-    "id": "place-telechargement-6",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "cut, then stopped while it waits",
-    "dit": "la place prise par un parent comptée comme la nôtre"
-   },
-   {
-    "id": "place-telechargement-7",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "without an answer, opens nothing: an attempt spent, then the cut is said",
-    "dit": "sans réponse après une coupure, il repart quand même"
-   },
-   {
-    "id": "place-telechargement-8",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "without an answer, opens nothing: an attempt spent, then the cut is said",
-    "dit": "une erreur du serveur prise pour « rien à dire »"
-   },
-   {
-    "id": "place-telechargement-9",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "waits while somebody has it, says so, asks every 30 s, then goes on",
-    "dit": "sans réponse pendant l'attente, il repart"
-   },
-   {
-    "id": "place-telechargement-10",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "waits while somebody has it, says so, asks every 30 s, then goes on",
-    "dit": "la ligne ne dit rien"
-   },
-   {
-    "id": "place-telechargement-11",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "hears a pause while it waits",
-    "dit": "la pause pas entendue pendant l'attente"
-   },
-   {
-    "id": "place-telechargement-12",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "goes on at once when another place is left",
-    "dit": "une place libre sur deux prise pour un compte plein"
-   },
-   {
-    "id": "place-telechargement-13",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts"
-    ],
-    "tombe": "goes on at once when the plan does not say its places",
-    "dit": "un forfait qui ne dit pas ses places fait attendre"
-   },
-   {
-    "id": "place-telechargement-14",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "only a running download whose server resumes it",
-    "dit": "« en premier » refusé pendant l'attente"
-   },
-   {
-    "id": "place-telechargement-15",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
-    ],
-    "tombe": "keeps the PC page’s stops in memory",
-    "dit": "les arrêts du PC pas entendus"
-   },
-   {
-    "id": "place-telechargement-16",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts"
-    ],
-    "tombe": "sets it on the PC’s clock, with what it reads, in one event",
-    "dit": "les arrêts du téléphone pas entendus"
-   },
-   {
-    "id": "place-telechargement-17",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
-    ],
-    "tombe": "keeps the PC page’s stops in memory",
-    "dit": "un vieil arrêt compté pour toujours"
-   },
-   {
-    "id": "place-telechargement-18",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
-    ],
-    "tombe": "keeps the PC page’s stops in memory",
-    "dit": "l'arrêt d'un autre compte compté"
-   },
-   {
-    "id": "place-telechargement-19",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
-    ],
-    "tombe": "says a queued film waits for the account’s place, not that it failed",
-    "dit": "la ligne garde la couleur d'une erreur"
-   },
-   {
-    "id": "place-telechargement-20",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
-    ],
-    "tombe": "says a queued film waits for the account’s place, not that it failed",
-    "dit": "le message en anglais brut"
-   },
-   {
-    "id": "place-telechargement-21",
-    "specs": [
-     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
-    ],
-    "tombe": "reads an episode, a replay, a server under a path",
-    "dit": "un serveur sous un chemin mal lu"
+    "tombe": "the position is the stream start plus the TV clock; PAUSED_PLAYBACK is « paused », TRANSITIONING once played is « buffering »",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
-   "apps/electron-backend/src/app/events/database/download-place.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.ts",
-   "apps/electron-backend/src/app/events/database/download-task.ts",
-   "apps/electron-backend/src/app/services/hosted-pc-stops.ts",
-   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-playing-relay.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
-   "apps/electron-backend/src/app/services/streams-let-go.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/downloads/feature/src/lib/download-failure-key.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.html",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.scss",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts",
-   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts",
-   "libs/shared/interfaces/src/lib/account-stream.util.ts"
+   "apps/electron-backend/src/app/services/cast/cast-session.spec.ts",
+   "apps/electron-backend/src/app/services/cast/dlna-session.spec.ts",
+   "apps/web/src/app/services/tv-bar-watch.spec.ts",
+   "apps/web/src/app/services/tv-bar-watch.ts"
   ]
  }
 }

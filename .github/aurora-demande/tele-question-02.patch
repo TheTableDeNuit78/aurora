@@ -1,0 +1,10 @@
+diff --git a/apps/web/src/app/services/tv-bar-watch.ts b/apps/web/src/app/services/tv-bar-watch.ts
+--- a/apps/web/src/app/services/tv-bar-watch.ts
++++ b/apps/web/src/app/services/tv-bar-watch.ts
+@@ -33,5 +33,5 @@ export function startTvBarWatch(): void {
+     const unsubscribe = bridge.onCastStatus?.((status) => {
+         if (status && status.state !== 'stopped') gate.ask();
+     });
+-    lifetime.onDestroy(() => unsubscribe?.());
++    void unsubscribe;
+ }

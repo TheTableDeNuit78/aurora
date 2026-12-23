@@ -2,7 +2,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService } from '@iptvnator/services';
-import { PlaceAfterCutService } from './place-after-cut.service';
+import {
+    PlaceAfterCutService,
+    xtreamAccountOfStream,
+} from './place-after-cut.service';
 
 const FILM = 'http://x.example:8080/movie/u/p%40ss/9.mkv';
 
@@ -85,5 +88,23 @@ describe('PlaceAfterCutService', () => {
     ])('asks nothing for an address without an account: %s', async (url) => {
         await expect(ask({}, url)).resolves.toBe('unknown');
         expect(getAccountInfo).not.toHaveBeenCalled();
+    });
+
+    it('reads an episode, a replay and a server under a path', () => {
+        for (const [url, serverUrl] of [
+            ['http://x.example/series/u/p/3.mp4', 'http://x.example'],
+            [
+                'http://x.example/timeshift/u/p/60/2026-12-22:20-00/7.ts',
+                'http://x.example',
+            ],
+            ['https://x.example/tv/movie/u/p/3.mp4', 'https://x.example/tv'],
+        ])
+            expect(xtreamAccountOfStream({ streamUrl: url })).toEqual(
+                expect.objectContaining({
+                    serverUrl,
+                    username: 'u',
+                    password: 'p',
+                })
+            );
     });
 });

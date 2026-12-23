@@ -1,6 +1,4 @@
-import { wantFilm } from './film-wanted';
 import type { PlayerStatus } from './player-controls.model';
-import { isCutInPause } from './web-video-cut-in-pause';
 
 const HAVE_FUTURE_DATA = 3;
 const NETWORK_EMPTY = 0;
@@ -48,7 +46,7 @@ export function toggleVideoPlay(video: HTMLVideoElement | null): void {
         return;
     }
     if (video.paused || video.ended) {
-        wantFilm(video, () => void video.play().catch(() => undefined));
+        void video.play().catch(() => undefined);
     } else {
         video.pause();
     }
@@ -65,13 +63,11 @@ export function applyVideoCurrentTime(
     }
     const duration = getDuration();
     const upperBound = Number.isFinite(duration) ? duration : seconds;
-    wantFilm(video, () => {
-        try {
-            video.currentTime = Math.max(0, Math.min(seconds, upperBound));
-        } catch {
-            // Some media implementations reject writes while changing source.
-        }
-    });
+    try {
+        video.currentTime = Math.max(0, Math.min(seconds, upperBound));
+    } catch {
+        // Some media implementations reject writes while changing source.
+    }
 }
 
 export function applyVideoVolume(
@@ -246,9 +242,6 @@ export function readVideoIsLive(
 export function mapVideoStatus(video: HTMLVideoElement | null): PlayerStatus {
     if (!video) {
         return 'idle';
-    }
-    if (isCutInPause(video)) {
-        return 'paused';
     }
     if (video.error) {
         return 'error';

@@ -105,7 +105,12 @@ describe('WorkspaceScrollMemoryService', () => {
                         get routerState() {
                             return {
                                 snapshot: {
-                                    root: { firstChild: { data: leafData, firstChild: null } },
+                                    root: {
+                                        firstChild: {
+                                            data: leafData,
+                                            firstChild: null,
+                                        },
+                                    },
                                 },
                             };
                         },
@@ -113,10 +118,9 @@ describe('WorkspaceScrollMemoryService', () => {
                 },
             ],
         });
-        TestBed.inject(WorkspaceScrollMemoryService).attach(
-            () => container,
-            { onDestroy: (callback: () => void) => callbacks.push(callback) } as unknown as DestroyRef
-        );
+        TestBed.inject(WorkspaceScrollMemoryService).attach(() => container, {
+            onDestroy: (callback: () => void) => callbacks.push(callback),
+        } as unknown as DestroyRef);
     });
 
     afterEach(() => {
@@ -205,7 +209,41 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(memory.holdsRail('recently-added')).toBe(false);
     });
 
+    // 5-ACCUEIL-RANGEES-SOUS-L-ECRAN-F4: home builds first what its window
+    // will show, so it asks before anything is laid out.
+    it('tells from the start of a navigation how far down the page will open', () => {
+        const memory = TestBed.inject(WorkspaceScrollMemoryService);
+        const start = (restoredId: number | null) =>
+            events.next(
+                new NavigationStart(
+                    nextId++,
+                    '/home',
+                    restoredId === null ? 'imperative' : 'popstate',
+                    restoredId === null ? null : { navigationId: restoredId }
+                )
+            );
+        container.scrollTop = 300;
+        leaveHomeForDetail();
+        expect(memory.openingTop()).toBe(0);
+
+        start(1);
+        expect(memory.openingTop()).toBe(1200);
+        // An entry whose place is no longer kept, then a new visit.
+        start(99);
+        expect(memory.openingTop()).toBe(0);
+        start(null);
+        expect(memory.openingTop()).toBe(0);
+    });
+
     it('opens home at the top on a new visit, wherever another page left the scroller', () => {
+        // Its lock (5-LANCEMENT-PAGE-MISE-EN-FORME-POUR-RIEN-F4): the shell
+        // hears only the end of the navigation that renders it, and leaves its
+        // new scroller alone.
+        const set = jest.spyOn(container, 'scrollTop', 'set');
+        leafData = home;
+        events.next(new NavigationEnd(nextId++, '/page', '/page'));
+        expect(set).not.toHaveBeenCalled();
+
         navigate({});
         container.scrollTop = 1200;
         navigate(home);

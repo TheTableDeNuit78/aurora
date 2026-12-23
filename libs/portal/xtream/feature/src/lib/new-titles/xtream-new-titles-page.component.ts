@@ -33,13 +33,13 @@ import {
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
 import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
+import { newTitlesFirstCards } from './new-titles-first-cards';
+import { createNewTitlesReturn, type NewTitlesKind } from './new-titles-place';
 import {
     loadXtreamNewTitles,
     type XtreamNewTitleCard,
     type XtreamNewTitlesShown,
 } from './xtream-new-titles-load';
-
-type Kind = 'all' | 'movies' | 'series';
 
 const KEYS = 'WORKSPACE.NEW_TITLES';
 
@@ -78,7 +78,7 @@ export class XtreamNewTitlesPageComponent {
     );
     /** Null while the titles load. */
     protected readonly shown = signal<XtreamNewTitlesShown | null>(null);
-    protected readonly kind = signal<Kind>('all');
+    protected readonly kind = signal<NewTitlesKind>('all');
 
     protected readonly movies = computed(() => this.shown()?.movies ?? []);
     protected readonly series = computed(() => this.shown()?.series ?? []);
@@ -94,11 +94,19 @@ export class XtreamNewTitlesPageComponent {
     protected readonly both = computed(
         () => this.movies().length > 0 && this.series().length > 0
     );
-    protected readonly showMovies = computed(
-        () => this.movies().length > 0 && this.kind() !== 'series'
+    /** Back from a sheet: the place the page was left at. */
+    private readonly left = createNewTitlesReturn(
+        this.list?.at ?? null,
+        () => this.kind(),
+        () => this.shown() !== null
     );
-    protected readonly showSeries = computed(
-        () => this.series().length > 0 && this.kind() !== 'movies'
+    /** The cards of the chosen chip built so far: the window's first. */
+    protected readonly built = newTitlesFirstCards(
+        computed(() => (this.kind() === 'series' ? [] : this.movies())),
+        computed(() => (this.kind() === 'movies' ? [] : this.series())),
+        this.left.place && this.left.place.scrollTop > 0
+            ? this.left.place.before
+            : null
     );
 
     /** « Arrivés sur « s » à la mise à jour de 21:14 ». */
@@ -155,7 +163,12 @@ export class XtreamNewTitlesPageComponent {
         void loadXtreamNewTitles(this.db, this.list, (playlistId, titles) =>
             language.rule(playlistId, titles)
         ).then(
-            (shown) => this.shown.set(shown),
+            (shown) => {
+                this.shown.set(shown);
+                const { place } = this.left;
+                if (place && this.both()) this.kind.set(place.kind);
+                this.left.giveBack();
+            },
             () =>
                 this.shown.set({ movies: [], series: [], categoryNames: null })
         );

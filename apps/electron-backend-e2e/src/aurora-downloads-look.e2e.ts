@@ -10,7 +10,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { seedDownloadStyles, styleDownloads } from './downloads-style.fixture';
+import { seedDownloadStyles } from './downloads-style.fixture';
 import { chooseDownloadsTab } from './downloads-disk.helpers';
 import { openDownloads } from './workspace-bar.helpers';
 
@@ -304,43 +304,6 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             await expect(
                 page.getByTestId('download-queue-item-3')
             ).toBeVisible();
-        });
-
-        // 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: somebody reads from
-        // the account, so the download waits: it has not failed.
-        await test.step('a download that waits for the account’s place says so, in the color of a wait', async () => {
-            await app.electronApp.evaluate(
-                ({ BrowserWindow, ipcMain }, downloads) => {
-                    ipcMain.removeHandler('DOWNLOADS_GET_LIST');
-                    ipcMain.handle('DOWNLOADS_GET_LIST', () => downloads);
-                    for (const window of BrowserWindow.getAllWindows()) {
-                        window.webContents.send('DOWNLOADS_UPDATE_EVENT');
-                    }
-                },
-                styleDownloads.map((item) =>
-                    item.id === 1
-                        ? {
-                              ...item,
-                              status: 'queued' as const,
-                              errorMessage:
-                                  'DOWNLOAD_WAITS_FOR_PLACE: The account is in use, it then starts on its own',
-                          }
-                        : item
-                )
-            );
-            const waiting = page.getByTestId('download-queue-item-1');
-            await expect(
-                waiting.locator('.download-queue__status')
-            ).toContainText('En file');
-            const said = waiting.locator('.download-queue__error');
-            await expect(said).toHaveText(
-                'Ton compte est occupé. Il repartira tout seul dès que la place sera libre.'
-            );
-            await expect(said).toHaveCSS('color', 'rgb(242, 179, 74)');
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('telechargements-attente.png'),
-            });
         });
 
         // 3R-TELECHARGEMENTS-DISQUE-SERIES-JAMAIS-CAPTURE-F1 (Hugo #2251, 8 Dec 2026

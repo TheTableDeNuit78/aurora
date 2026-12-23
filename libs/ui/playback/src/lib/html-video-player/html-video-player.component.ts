@@ -180,8 +180,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
      * cut relay goes on in this player; false: it holds nothing to restart.
      */
     readonly restartCut = (): boolean => this.audioRelay?.resumeCut() ?? false;
-    /** Its connection was cut, and its place is somebody else's. */
-    readonly letGoOfCutFilm = (): void => this.videoSession?.letGoOfCutFilm();
 
     ngOnInit() {
         if (this.sharedControls) {
@@ -412,7 +410,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     private handleHlsError(url: string, data: ErrorData): void {
-        if (this.hlsRecovery?.handle(data)) return;
+        if (this.hlsRecovery?.handle(data)) {
+            return;
+        }
         emitFatalHlsPlaybackError(
             url,
             data,
@@ -468,7 +468,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             restartCutStream: () =>
                 this.audioRelay?.restartCutStream() ?? false,
             sourceAnsweredEmpty: () => this.mpegTs.answeredEmpty,
-            isFilm: () => !this.isLive(),
         });
         return this.videoSession;
     }

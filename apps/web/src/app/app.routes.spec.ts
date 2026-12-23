@@ -25,6 +25,8 @@ describe('app routes', () => {
     }> = [];
     let resolveGlobalSearchAddress: AppRoutesModule['resolveGlobalSearchAddress'];
     let resolveCatalogShowcase: AppRoutesModule['resolveCatalogShowcase'];
+    let requestHomeCode: AppRoutesModule['requestHomeCode'];
+    let HOME_CODE: AppRoutesModule['HOME_CODE'];
 
     beforeAll(async () => {
         jest.unstable_mockModule(
@@ -72,6 +74,8 @@ describe('app routes', () => {
         workspaceChildren = workspaceRoute?.children ?? [];
         resolveGlobalSearchAddress = appRoutes.resolveGlobalSearchAddress;
         resolveCatalogShowcase = appRoutes.resolveCatalogShowcase;
+        requestHomeCode = appRoutes.requestHomeCode;
+        HOME_CODE = appRoutes.HOME_CODE;
     });
 
     afterEach(() => {
@@ -411,6 +415,74 @@ describe('app routes', () => {
             'children of «  »',
             'children of «  »',
         ]);
+    });
+
+    describe('the home page’s code (5-LANCEMENT-CODE-ACCUEIL-DES-LE-DEPART-F4)', () => {
+        const PC = 'file:///C:/Aurora/resources/app.asar/web/';
+        const SERVER = 'http://192.168.1.20:3000/';
+        const bar = (tabs: string[], restoresLastView = false) =>
+            localStorage.setItem(
+                'workspace-startup-bar-v1',
+                JSON.stringify({ tabs, restoresLastView })
+            );
+        const asked = (page: string, base = PC) => {
+            const code = [
+                jest.fn(() => Promise.resolve()),
+                jest.fn(() => Promise.reject(new Error('offline'))),
+            ];
+            requestHomeCode(`${base}${page}`, base, code);
+            return code.map((load) => load.mock.calls.length);
+        };
+        beforeEach(() => localStorage.clear());
+        afterAll(() => localStorage.clear());
+
+        it.each([
+            ['index.html', PC],
+            ['', SERVER],
+            ['?code=1234', SERVER],
+            ['workspace', SERVER],
+            ['workspace/', SERVER],
+            ['workspace/dashboard', PC],
+            ['workspace/dashboard?from=film', SERVER],
+        ])(
+            'is asked for at once when the app opens on it (%p)',
+            (page, base) => {
+                expect(asked(page, base)).toEqual([1, 1]);
+                bar(['home', 'movies']);
+                expect(asked(page, base)).toEqual([1, 1]);
+            }
+        );
+
+        it.each(['workspace/sources', 'workspace/xtreams/a/vod', 'code', 'x'])(
+            'is left alone when the app opens on another page (%p)',
+            (page) => {
+                expect(asked(page)).toEqual([0, 0]);
+            }
+        );
+
+        it('is left alone when « Accueil » is hidden, or when the app reopens the last page', () => {
+            bar(['movies', 'series']);
+            expect(asked('index.html')).toEqual([0, 0]);
+            expect(asked('workspace/dashboard')).toEqual([0, 0]);
+
+            bar(['home', 'movies'], true);
+            localStorage.setItem(
+                'workspace-last-restorable-route-v1',
+                '/workspace/downloads'
+            );
+            expect(asked('index.html')).toEqual([0, 0]);
+            // A reload of the home page stays on it, whatever the setting.
+            expect(asked('workspace/dashboard')).toEqual([1, 1]);
+        });
+
+        it('is the code the two routes load, the workspace’s then the page’s', async () => {
+            expect(HOME_CODE.map(String)).toEqual([
+                expect.stringContaining('@iptvnator/workspace/shell/feature'),
+                expect.stringContaining(
+                    '@iptvnator/workspace/dashboard/feature'
+                ),
+            ]);
+        });
     });
 
     it('uses a dynamic redirect for the default /workspace child route', async () => {

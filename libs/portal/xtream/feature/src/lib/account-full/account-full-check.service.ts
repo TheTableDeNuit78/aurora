@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, untracked } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import {
@@ -24,6 +25,7 @@ import {
 } from './account-full-sheet.component';
 import { AccountPlaceAhead } from './account-place-ahead';
 import { readAccountUserInfo } from './account-user-info';
+import { ConnectionAhead } from './connection-ahead';
 import { PlaybackDownloadPauseService } from './playback-download-pause.service';
 
 export { ACCOUNT_FULL_CHECK_TIMEOUT_MS } from './account-user-info';
@@ -74,6 +76,8 @@ export class AccountFullCheckService {
     private readonly pauses = inject(PlaybackDownloadPauseService);
     /** The account read before the click (5-LECTEUR-F5). */
     private readonly ahead = new AccountPlaceAhead();
+    /** The connection its film starts on, opened then too (idea 172). */
+    private readonly connection = new ConnectionAhead(inject(DOCUMENT));
 
     /**
      * 5-LECTEUR-F5: reads the account of a fiche before its click, so that
@@ -84,6 +88,7 @@ export class AccountFullCheckService {
         if (!playlist) return;
         const account = { ...playlist, _id: playlist.id };
         if (this.holds(account)) return;
+        this.connection.open(account.serverUrl);
         this.ahead.ask(accountKey(account), this.heldKey(account), () =>
             readAccountUserInfo(this.api, account)
         );
