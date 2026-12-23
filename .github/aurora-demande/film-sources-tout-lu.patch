@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources-own-copies.ts b/apps/electron-backend/src/app/database/operations/title-sources-own-copies.ts
+--- a/apps/electron-backend/src/app/database/operations/title-sources-own-copies.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources-own-copies.ts
+@@ -18,8 +18,8 @@ function openFilmQuery(playlistId: string, xtreamId: number) {
+         SELECT c.title AS title, cat.name AS category
+         FROM content AS c
+         CROSS JOIN categories AS cat ON cat.id = c.category_id
+-        WHERE c.xtream_id = ${xtreamId}
+-        AND +c.type = 'movie'
++        WHERE +c.xtream_id = ${xtreamId}
++        AND c.type = 'movie'
+         AND cat.playlist_id = ${playlistId}
+     `;
+ }

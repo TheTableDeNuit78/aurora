@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+--- a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
++++ b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+@@ -120,7 +120,7 @@ export function filmCopyOf(
+         .toLowerCase()
+         .replace(/ς/g, 'σ')
+         .split(/[^\p{L}\p{N}]+/u)
+-        .filter((word) => word !== '' && !PICTURE_WORDS.has(word));
++        .filter((word) => word !== '');
+     for (const word of [...nameWords, year]) {
+         const at = others.indexOf(word);
+         if (at >= 0) {

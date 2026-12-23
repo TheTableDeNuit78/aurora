@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+--- a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
++++ b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+@@ -110,7 +110,7 @@ export function filmCopyOf(
+     }
+     const [, name, year] = duplicateKey.split('|');
+     const nameWords = name.split(' ');
+-    if (nameWords.every((word) => word.length < MIN_INDEXED_WORD_LENGTH)) {
++    if (nameWords.every((word) => word.length < 1)) {
+         return null;
+     }
+     // Folded as `normalizeTitleKeys` does, for the name's words to leave.

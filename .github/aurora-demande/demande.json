@@ -1,56 +1,184 @@
 {
- "source": "ade66ff9c7a9bcc1aaeeaeb728ab4fba382d5901",
+ "source": "5cb7ec3ec9f6dae50c30fb8338b6d2e0269aa30f",
  "lots": [
-  "f8",
-  "phone-manifest.test.mjs"
+  "f3",
+  "lot-film.json"
  ],
- "base": "e64fed4cb87ea74cdb2bb7e000db037561598ea8",
- "copie": "f8",
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
+ "base": "7e893a20415ba2a902610d2375a76afbde4bae06",
+ "copie": "f3",
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
+   "apps/electron-backend/src/app/database/also-in-french.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-source-language.util.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "film-vostfr-reunie",
+    "specs": [
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
+    ],
+    "tombe": "keeps apart another year, language, sound or cut",
+    "dit": ""
+   },
+   {
+    "id": "film-categorie-oubliee",
+    "specs": [
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
+    ],
+    "tombe": "keeps apart another year, language, sound or cut",
+    "dit": ""
+   },
+   {
+    "id": "film-qualite-separe",
+    "specs": [
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
+    ],
+    "tombe": "meets copies that only the quality",
+    "dit": ""
+   },
+   {
+    "id": "film-introuvable-reuni",
+    "specs": [
+     "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts"
+    ],
+    "tombe": "never merges a name the title index cannot find again",
+    "dit": ""
+   },
+   {
+    "id": "film-places-perdues",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+    ],
+    "tombe": "gives the places of the copies left out to the next titles",
+    "dit": ""
+   },
+   {
+    "id": "film-nom-francais-perdu",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+    ],
+    "tombe": "gives the places of the copies left out to the next titles",
+    "dit": ""
+   },
+   {
+    "id": "film-nom-francais-deux-fois",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts"
+    ],
+    "tombe": "gives the places of the copies left out to the next titles",
+    "dit": ""
+   },
+   {
+    "id": "film-copie-cachee-reunie",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-flux-deux-fois",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-series-reunies",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-la-sienne-oubliee",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-derniere-lue",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sans-index",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sources-sans-copies",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sources-lui-meme",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sources-cachee",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   },
+   {
+    "id": "film-sources-tout-lu",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts"
+    ],
+    "tombe": "offers in the sources the copies of the open film",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss",
-   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts",
-   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss"
+   "apps/electron-backend/src/app/database/operations/content.operations.ts",
+   "apps/electron-backend/src/app/database/operations/search-one-per-film.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-own-copies.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-words.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts",
+   "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts",
+   "libs/shared/interfaces/src/lib/duplicate-title-key.util.ts"
   ]
  }
 }

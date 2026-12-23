@@ -1,5 +1,6 @@
 import {
     duplicateTitleKey,
+    filmCopyOf,
     mergeDuplicateTitles,
 } from './duplicate-title-key.util';
 
@@ -39,6 +40,55 @@ describe('duplicateTitleKey', () => {
         expect(duplicateTitleKey('Up')).toBe('');
         expect(duplicateTitleKey('FR - It 4K')).toBe('');
         expect(duplicateTitleKey('Her (2013)')).not.toBe('');
+    });
+});
+
+// Idea 118: the search's own rule, which nobody asks for.
+describe('filmCopyOf', () => {
+    const VOD = 'VOD | Action';
+    const key = (title: string, category = VOD) =>
+        filmCopyOf(title, category)?.key;
+
+    it('meets copies that only the quality of the picture tells apart', () => {
+        const dune = key('Dune (2021)');
+        expect(dune).toBeTruthy();
+        expect(key('Dune (2021) 4K')).toBe(dune);
+        expect(key('DUNE [2021] FHD HEVC')).toBe(dune);
+        expect(key('Dune 2021 1080p')).toBe(dune);
+        expect(key('FR| Amélie (2001) HDR')).toBe(key('FR - Amelie (2001)'));
+        // The category's language, for a title that says none.
+        expect(key('Dune (2021)', 'FR | Films')).toBe(
+            key('Dune (2021) 4K', 'FR | Action')
+        );
+    });
+
+    it('keeps apart another year, language, sound or cut', () => {
+        for (const [a, b] of [
+            ['Dune (1984)', 'Dune (2021)'],
+            ['Dune', 'Dune (2021)'],
+            ['FR - Dune (2021)', 'EN - Dune (2021)'],
+            ['Dune (2021)', 'Dune (2021) VOSTFR'],
+            ['Dune (2021) VF', 'Dune (2021) VOSTFR'],
+            ['Dune (2021)', 'Dune (2021) MULTI'],
+            ['Dune (2021) (ES)', 'Dune (2021) (IT)'],
+            ['Dune (2021)', "Dune (2021) (Director's Cut)"],
+        ]) {
+            expect(key(a)).not.toBe(key(b));
+        }
+        expect(key('Dune (2021)', 'FR | Films')).not.toBe(
+            key('Dune (2021)', 'EN | Films')
+        );
+    });
+
+    it('never merges a name the title index cannot find again', () => {
+        for (const title of ['', 'Up (2009)', 'I Am (2010)', 'FR - It 4K']) {
+            expect(filmCopyOf(title, VOD)).toBeNull();
+        }
+        expect(filmCopyOf(null, null)).toBeNull();
+        expect(filmCopyOf('FR - Her (2013) 4K', null)).toMatchObject({
+            name: 'her',
+            year: '2013',
+        });
     });
 });
 

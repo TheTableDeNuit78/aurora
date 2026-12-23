@@ -448,6 +448,12 @@ one that does not exist — the chip simply does not appear. So:
 - **The current playlist is excluded in SQL**, not afterwards. It routinely
   lists a film in several categories, and those rows would otherwise spend the
   FTS window before a single other playlist was read.
+- **Its other copies there are read apart** (`title-sources-own-copies.ts`,
+  Aurora idea 118): the search shows a film the playlist lists twice once
+  (`search-one-per-film.ts`), so its sheet must offer every copy left out.
+  Both ask the same `filmCopyOf` — only the picture's quality may differ —
+  and this read has no window: a copy past it would be on no screen. Copies in
+  a hidden category stay apart in the search, since no sheet offers them.
 - **Duplicates collapse in SQL too**, for the same reason. One playlist can
   list a film in dozens of categories, and those rows rank identically, so
   `GROUP BY cat.playlist_id, c.xtream_id` runs before the limit. Collapsing

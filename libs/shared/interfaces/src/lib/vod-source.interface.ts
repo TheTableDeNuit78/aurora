@@ -112,12 +112,6 @@ export type AudioRelayOpenResult =
            */
           audioTracks?: AudioRelayAudioTrack[];
           /**
-           * 5-FILM-SON-RETENU-APRES-FERMETURE: every sound's codec (`ac3`…),
-           * in the file's order, when the listing read one: the film's resume
-           * row keeps the one that sends it here, the provider naming none.
-           */
-          audioCodecs?: string[];
-          /**
            * 3R-TEL-SOUS-TITRES-EMBLEE-F5: its text subtitle tracks, when the
            * listing read the film — a relay closed before its stream (C423 B)
            * leaves ⚙ nothing to ask again.

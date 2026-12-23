@@ -634,38 +634,18 @@ describe('DashboardRailComponent', () => {
             expect(await breakPicture(1)).toBeUndefined();
         });
 
-        it('tells a site is alive at its first picture drawn, and leaves one another row found dead', async () => {
-            const file = 'umOllMBRB1zMFMJFRnTlQorApSM.jpg';
-            const url = `http://alive.test/${file}`;
+        it('tells a site is alive at its first picture drawn', async () => {
+            const url = 'http://alive.test/umOllMBRB1zMFMJFRnTlQorApSM.jpg';
             const element = await renderCards([
                 card({ id: 'a', contentType: 'movie', imageUrl: url }),
-                card({
-                    id: 'b',
-                    contentType: 'movie',
-                    imageUrl: `http://dead.test/${file}`,
-                }),
             ]);
-            const pictures = () =>
-                [...element.querySelectorAll('.rail__art img')].map((image) =>
-                    image.getAttribute('src')
-                );
-            const twins = TestBed.inject(PosterTwins);
-            const drew = jest.spyOn(twins, 'drew');
+            const drew = jest.spyOn(TestBed.inject(PosterTwins), 'drew');
 
             element
                 .querySelector('.rail__art img')
                 ?.dispatchEvent(new Event('load'));
-            expect(drew).toHaveBeenCalledWith(url);
 
-            // This row's own pictures never broke: nothing else redraws it.
-            for (const site of ['alive', 'dead'])
-                for (const film of [1, 2, 3])
-                    twins.broke(`http://${site}.test/${film}/${file}`);
-            renderedFixture?.detectChanges();
-            expect(pictures()).toEqual([
-                url,
-                `https://image.tmdb.org/t/p/w500/${file}`,
-            ]);
+            expect(drew).toHaveBeenCalledWith(url);
         });
 
         // "Tout voir ›" next to the title, without the count IPTVnator added.

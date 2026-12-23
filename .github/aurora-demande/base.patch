@@ -1,634 +1,702 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-index 5c3edbe..46fdb8e 100644
---- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
-@@ -15,8 +15,7 @@ import {
-  * mesure est celle du doigt : depuis le centre du bouton, point par point,
-  * jusqu'à ce que l'appui aille ailleurs. Un côté plus court ne se pardonne
-  * que devant un autre bouton, ou au bord de l'écran. L'étoile d'une tuile n'est
-- * pas un bouton pour la page (la carte l'est) : elle se mesure aussi. Un essai
-- * dit d'un coup tous ses écrans, et celui qui ne s'est pas ouvert.
-+ * pas un bouton pour la page (la carte l'est) : elle se mesure aussi.
-  *
-  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
-  */
-@@ -115,25 +114,11 @@ async function tropPetits(page: Page): Promise<string[]> {
-     }, DOIGT);
- }
+diff --git a/apps/electron-backend/src/app/database/operations/content.operations.ts b/apps/electron-backend/src/app/database/operations/content.operations.ts
+index 140c915..9e29e59 100644
+--- a/apps/electron-backend/src/app/database/operations/content.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/content.operations.ts
+@@ -40,7 +40,6 @@ import {
+     normalizeSearchMatchText,
+ } from './content-search.util';
+ import { readHeldTitles } from './content-search-held-titles';
+-import { readOnePerFilm } from './search-one-per-film';
+ import type { OperationControl } from './operation-control';
+ import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
+ import {
+@@ -855,7 +854,7 @@ export async function searchContent(
+     // C144 a: the titles TMDB names in French are found by that name too, read
+     // from the worker's memory within the query's phase.
+     let frenchScores: ReadonlyMap<string, number> = new Map();
+-    const readCandidates = async () => {
++    const runQuery = async () => {
+         const own = await selectOwnNames();
+         frenchScores = await providerTitlesNamedLike(searchTerm);
+         if (frenchScores.size === 0) return own;
+@@ -866,26 +865,20 @@ export async function searchContent(
+         const seen = new Set(own.map((item) => item.id));
+         return [...own, ...named.filter((item) => !seen.has(item.id))];
+     };
+-    const runQuery = async () => {
+-        const rows = await readCandidates();
+-        return { rows, onePerFilm: await readOnePerFilm(db, playlistId, rows) };
+-    };
  
--/** Son nom, et comment il s'ouvre depuis l'écran d'avant. */
--type Ecran = [nom: string, ouvre: () => Promise<unknown>];
+-    const { rows: candidates, onePerFilm } = capturePhase
++    const candidates = capturePhase
+         ? await capturePhase.captureAsync(
+               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_SEARCH_QUERY,
+               runQuery,
+-              ({ rows }) => ({ itemCount: rows.length })
++              (rows) => ({ itemCount: rows.length })
+           )
+         : await runQuery();
+ 
+-    const rank = () =>
+-        rankSearchCandidates(candidates, searchTerm, frenchScores, onePerFilm);
+     return capturePhase
+         ? capturePhase.captureSync(
+               XTREAM_DATABASE_PERFORMANCE_PHASE.NORMALIZE_SEARCH_RANK,
+-              rank,
++              () => rankSearchCandidates(candidates, searchTerm, frenchScores),
+               (result) => ({ itemCount: result.length })
+           )
+-        : rank();
++        : rankSearchCandidates(candidates, searchTerm, frenchScores);
+ }
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
+index 336c794..b18df08 100644
+--- a/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts
+@@ -9,9 +9,7 @@ import { pathToFileURL } from 'node:url';
+ // français », the copy a film heard in French leaves the lists for is offered
+ // in the « Sources » of the one that stays. On a real SQLite database with the
+ // worker's functions, the copies found by the listening's own pass.
+-// Idea 118 (Hugo, 23 Dec 2026): the search shows a film listed twice once, and
+-// the same « Sources » offer its other copies — each one left out is there.
+-it('offers in the sources the copies of the open film the lists or the search leave out', () => {
++it('offers in the sources the copy the French-only option hides beside the open film', () => {
+     const moduleUrl = (path: string) =>
+         pathToFileURL(resolve(process.cwd(), path)).href;
+     const script = `
+@@ -29,7 +27,6 @@ it('offers in the sources the copies of the open film the lists or the search le
+             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
+         }
+         store.ensureHeardFrenchTable(sqlite);
+-        const whole = hooks.upgradeContentTitleFtsTokenizer(sqlite);
+         // Every statement asked, for the plans at the end.
+         const asked = new Set();
+         const prepare = sqlite.prepare.bind(sqlite);
+@@ -71,7 +68,7 @@ it('offers in the sources the copies of the open film the lists or the search le
+             ['movie:17', heard(twin)],
+             ['movie:18', heard('NL - Synthetic Twin (2001)')],
+         ]);
+-        const out = { whole };
++        const out = {};
+         // Heard, the copies not looked for yet: every title is in the lists.
+         out.beforePass = { films: await films(), heat: await sources(heat, 11) };
+         out.pass = (await candidates.getFrenchAudioCandidates(db)).map((account) => account.playlistId + ' ' + account.copiesChanged).sort();
+@@ -101,62 +98,10 @@ it('offers in the sources the copies of the open film the lists or the search le
+         out.off = await sources(heat, 11);
+         filter.setFrenchContentOnlyFilter(true);
+         out.back = await sources(heat, 11);
+-        filter.setFrenchContentOnlyFilter(false);
+-        db.insert(schema.playlists).values([
+-            { id: 'synthetic-z', name: 'Synthetic Twice', type: 'xtream', serverUrl: 'http://synthetic-z.example', username: 'u', password: 'p' },
+-        ]).run();
+-        db.insert(schema.categories).values([
+-            { id: 21, playlistId: 'synthetic-z', xtreamId: 301, name: 'VOD | Films', type: 'movies' },
+-            { id: 22, playlistId: 'synthetic-z', xtreamId: 302, name: 'EN | Films', type: 'movies' },
+-            { id: 23, playlistId: 'synthetic-z', xtreamId: 303, name: 'FR | Films', type: 'movies' },
+-            { id: 24, playlistId: 'synthetic-z', xtreamId: 304, name: 'VOD | Hidden', type: 'movies', hidden: true },
+-            { id: 25, playlistId: 'synthetic-z', xtreamId: 305, name: 'Series', type: 'series' },
+-            { id: 26, playlistId: 'synthetic-z', xtreamId: 306, name: 'Series 4K', type: 'series' },
+-        ]).run();
+-        const row = (id, categoryId, xtreamId, title, type = 'movie') => ({ id, categoryId, xtreamId, title, type, added: '1700000000' });
+-        db.insert(schema.content).values([
+-            row(41, 21, 41, 'Synthetic Dune (2021) FHD'),
+-            row(42, 21, 42, 'Synthetic Dune (2021) 4K'),
+-            row(43, 22, 43, 'Synthetic Dune (2021)'),
+-            row(44, 21, 44, 'Synthetic Dune (1984)'),
+-            row(45, 21, 45, 'Synthetic Dune (2021) VOSTFR'),
+-            row(46, 24, 46, 'Synthetic Dune (2021) HD'),
+-            row(47, 21, 47, 'Synthetic Dune'),
+-            row(48, 21, 48, 'Synthetic DUNE 4K'),
+-            row(49, 21, 49, 'Synthetic Dunes'),
+-            row(50, 23, 41, 'Synthetic Dune (2021) FHD'),
+-            row(51, 25, 51, 'Synthetic Dune Prophecy', 'series'),
+-            row(52, 26, 51, 'Synthetic Dune Prophecy', 'series'),
+-            row(53, 25, 53, 'Synthetic Dune Prophecy', 'series'),
+-        ]).run();
+-        const found = async (excludeHidden = true) =>
+-            (await content.searchContent(db, 'synthetic-z', 'synthetic dune', ['movie', 'series'], excludeHidden)).map((r) => r.id);
+-        const twice = async (title, xtreamId) =>
+-            (await findTitleSources(db, { title, excludePlaylistId: 'synthetic-z', currentContentId: xtreamId }))
+-                .map((s) => s.playlistId + ':' + s.xtreamId + ' ' + s.matchConfidence + ' [' + s.categoryNames.join(', ') + ']');
+-        out.found = await found();
+-        out.foundWithHidden = await found(false);
+-        out.fields = Object.keys((await content.searchContent(db, 'synthetic-z', 'synthetic dune', ['movie'], true))[0]);
+-        out.copies = {
+-            41: await twice('Synthetic Dune (2021) FHD', 41),
+-            42: await twice('Synthetic Dune (2021) 4K', 42),
+-            43: await twice('Synthetic Dune (2021)', 43),
+-            47: await twice('Synthetic Dune', 47),
+-        };
+-        // His copy goes first: a favorite, the place kept in a film, the last played.
+-        sqlite.exec("INSERT INTO favorites (content_id, playlist_id, xtream_id, type, title) VALUES (48, 'synthetic-z', 48, 'movie', 'Synthetic DUNE 4K')");
+-        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('synthetic-z', 42, 'vod', 600, '2026-12-01 20:00:00')");
+-        out.his = await found();
+-        sqlite.exec("INSERT INTO recently_viewed (content_id, playlist_id, viewed_at) VALUES (41, 'synthetic-z', '2026-12-02 20:00:00')");
+-        out.hisLast = await found();
+-        // Without the title index, the sheet finds no copy: the search leaves none out.
+-        sqlite.exec('DROP TABLE content_title_fts');
+-        out.withoutIndex = (await found()).sort((a, b) => a - b);
+-        const plans = (mark, without = 'no such text') => [...asked].filter((text) => text.includes(mark) && !text.includes(without)).map((text) =>
++        const plans = (mark) => [...asked].filter((text) => text.includes(mark)).map((text) =>
+             prepare('EXPLAIN QUERY PLAN ' + text).all(...Array(text.split('?').length - 1).fill(null)).map((row) => row.detail).find((detail) => /^(SEARCH|SCAN) (c|content) /.test(detail)));
+         out.namesPlans = plans('SELECT DISTINCT c.title AS title');
+-        out.rowsPlans = plans('cat.name AS category_name', 'CROSS JOIN playlists');
+-        out.openPlans = plans('SELECT c.title AS title, cat.name AS category');
++        out.rowsPlans = plans('cat.name AS category_name');
+         console.log(JSON.stringify(out));
+         sqlite.close();
+     `;
+@@ -183,17 +128,10 @@ it('offers in the sources the copies of the open film the lists or the search le
+     const dutch =
+         'synthetic-x:13 exact NL - Synthetic Heat (1995) [NL | Documentaire]';
+ 
+-    // The other French copy of its own account: both are in the lists, the
+-    // search shows one.
+-    const twelve = 'synthetic-x:12 exact FR - Synthetic Heat (1995) [VOD | HD]';
+-    const eleven =
+-        'synthetic-x:11 exact FR - Synthetic Heat (1995) [VOD | Action]';
 -
--/** Chaque écran ouvert puis mesuré ; le premier qui manque n'arrête rien. */
--async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
--    const dits: string[] = [];
--    for (const [nom, ouvre] of ecrans) {
--        try {
--            await ouvre();
--            // Rien qui glisse encore.
--            await page.waitForTimeout(1_000);
--            for (const petit of await tropPetits(page))
--                dits.push(`${nom} — ${petit}`);
--        } catch (erreur) {
--            const [ligne] = String(erreur).split('\n');
--            dits.push(`${nom} — PAS MESURÉ : ${ligne} (${page.url()})`);
--        }
--    }
--    expect(dits, 'trop petits sous le doigt').toEqual([]);
-+async function juger(page: Page, ecran: string): Promise<void> {
-+    const petits = await tropPetits(page);
-+    if (petits.length)
-+        console.log(`TROP PETITS — ${ecran}\n  ${petits.join('\n  ')}`);
-+    expect.soft(petits, ecran).toEqual([]);
+-    expect(out.whole).toBe(true);
+-    // Nothing hidden yet: the Dutch copy is in the lists.
++    // Nothing hidden yet: the other account's copy only, as before.
+     expect(out.beforePass).toEqual({
+         films: [11, 12, 13, 14, 17, 18],
+-        heat: [other, twelve],
++        heat: [other],
+     });
+ 
+     // The pass hides the Dutch copy beside its French ones, and the second
+@@ -201,8 +139,8 @@ it('offers in the sources the copies of the open film the lists or the search le
+     // (no « ~ »), with their category for the language.
+     expect(out.pass).toEqual(['synthetic-x true', 'synthetic-y false']);
+     expect(out.films).toEqual([11, 12, 14, 17]);
+-    expect(out.heat).toEqual([other, dutch, twelve]);
+-    expect(out.heatHd).toEqual([other, dutch, eleven]);
++    expect(out.heat).toEqual([other, dutch]);
++    expect(out.heatHd).toEqual([other, dutch]);
+     expect(out.twin).toEqual([
+         'synthetic-x:18 exact NL - Synthetic Twin (2001) [NL | Documentaire]',
+     ]);
+@@ -222,38 +160,16 @@ it('offers in the sources the copies of the open film the lists or the search le
+     expect(out.heatAfterReuse).toEqual([other, dutch]);
+     // The hidden copy's own number given to another film: that one is not
+     // offered, whatever the row of copies still says.
+-    expect(out.hiddenReused).toEqual([other, twelve]);
++    expect(out.hiddenReused).toEqual([other]);
+ 
+     // In a category Hugo hid, or with the option off: not offered.
+-    expect(out.categoryHidden).toEqual([other, twelve]);
+-    expect(out.off).toEqual([other, twelve]);
+-    expect(out.back).toEqual([other, dutch, twelve]);
+-
+-    // The search: one row for 41, 42 and 50 (the stream of 41 in a second
+-    // category), one for 47 and 48, one for 51 and 52. The English one, the
+-    // subtitled one, another year, another name, another series stay.
+-    expect(out.found).toEqual([41, 43, 44, 45, 47, 49, 51, 53]);
+-    // A row of a category he hid is offered by no sheet: it stays too.
+-    expect(out.foundWithHidden).toEqual([41, 43, 44, 45, 46, 47, 49, 51, 53]);
+-    expect(out.fields).not.toContain('hidden');
+-    // Each copy left out is on the sheet of the one that stays.
+-    expect(out.copies).toEqual({
+-        41: ['synthetic-z:42 exact [VOD | Films]'],
+-        42: ['synthetic-z:41 exact [VOD | Films, FR | Films]'],
+-        43: [],
+-        47: ['synthetic-z:48 exact [VOD | Films]'],
+-    });
+-    // The copy he keeps or played takes the place of the first.
+-    expect(out.his).toEqual([42, 43, 44, 45, 48, 49, 51, 53]);
+-    expect(out.hisLast).toEqual([41, 43, 44, 45, 48, 49, 51, 53]);
+-    expect(out.withoutIndex).toEqual([
+-        41, 42, 43, 44, 45, 47, 48, 49, 50, 51, 52, 53,
+-    ]);
++    expect(out.categoryHidden).toEqual([other]);
++    expect(out.off).toEqual([other]);
++    expect(out.back).toEqual([other, dutch]);
+ 
+     // Both reads start from the ids asked for, never from every film.
+     expect(out.namesPlans).toHaveLength(1);
+     expect(out.rowsPlans).toHaveLength(1);
+-    expect(out.openPlans).toHaveLength(1);
+-    for (const plan of [...out.namesPlans, ...out.rowsPlans, ...out.openPlans])
++    for (const plan of [...out.namesPlans, ...out.rowsPlans])
+         expect(plan).toContain('USING INDEX idx_content_xtream (xtream_id=?)');
+ });
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+index 341408f..1771007 100644
+--- a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+@@ -1,13 +1,16 @@
+ import { sql, type SQL } from 'drizzle-orm';
+ import {
++    foldSearchIndexLetters,
+     normalizeTitleKeys,
+     titleYearsCompatible,
+     type VodSourceCandidateRow,
+ } from '@iptvnator/shared/interfaces';
+ import type { AppDatabase } from '../database.types';
+ import { hiddenCopiesBeside } from './title-sources-hidden-copies';
+-import { ownCopiesBeside } from './title-sources-own-copies';
+-import { buildFtsMatchQuery, titleWordsCondition } from './title-sources-words';
++import {
++    caseInsensitiveGlobBody,
++    caseInsensitiveGlobPattern,
++} from './title-token-glob';
+ 
+ /**
+  * VOD multi-source discovery: find the SAME movie in the user's other
+@@ -87,9 +90,8 @@ export interface FindTitleSourcesRequest {
+      */
+     keepContentId?: number | null;
+     /**
+-     * The film open in that playlist: its other copies there are its sources
+-     * too (idea 118, `title-sources-own-copies.ts`), and so are those
+-     * « N'afficher que le français » hides beside it (C614 A,
++     * The film open in that playlist: the copies « N'afficher que le
++     * français » hides beside it there come back as its sources (C614 A,
+      * `title-sources-hidden-copies.ts`).
+      */
+     currentContentId?: number | null;
+@@ -109,6 +111,17 @@ function bracketedYear(title: string): number | null {
+     return match ? Number(match[1]) : null;
  }
  
- /** Le compte, un film dans ses favoris et son historique, l'app en français. */
-@@ -188,13 +173,12 @@ async function preparer(
-     return base;
- }
++function buildFtsMatchQuery(normalizedTitle: string): string {
++    const tokens = normalizedTitle
++        .split(' ')
++        // The trigram tokenizer cannot match tokens shorter than 3 chars
++        .filter((token) => token.length >= 3)
++        // As the index holds it: « cœur » → « coeur » (content-title-fold).
++        .map(foldSearchIndexLetters)
++        .map((token) => `"${token.replace(/"/g, '""')}"`);
++    return tokens.join(' AND ');
++}
++
+ /**
+  * The playlist the user is already on, removed IN SQL.
+  *
+@@ -155,11 +168,81 @@ function excludePlaylistClause(
+  * Still a necessary-not-sufficient filter — `normalizeTitleKeys` below is what
+  * confirms a match.
+  */
++/**
++ * One token's presence test.
++ *
++ * SQLite's `LOWER()` is ASCII-only — `LOWER('Он')` is `'Он'` — so a Cyrillic or
++ * Greek token cannot be folded by SQL, and matching "он" against a stored "Он"
++ * simply failed: the film stayed invisible in the Sources chip.
++ *
++ * GLOB character classes are NOT ASCII-only, though; they compare UTF-8 code
++ * points. So the non-ASCII branch folds the case in JavaScript, where Unicode
++ * case mapping is real, and hands SQLite one `[lowerUpper]` class per
++ * character. The two substring tests stay alongside it, because the class is
++ * built from the RAW token and cannot match a title whose diacritics differ
++ * ("Ça" vs a stored "Ca"), which the folded-token test does cover.
++ *
++ * ASCII tokens keep the word-boundary GLOB, which is what stops "it" matching
++ * "Titanic". The non-ASCII branch has no word boundary — `[^a-z0-9]` would
++ * treat any Cyrillic letter as a separator — so it is looser, and the
++ * normalized confirmation afterwards is what makes that safe: a looser filter
++ * here costs transfer, never a wrong match.
++ */
++function tokenPredicate(token: string, rawToken: string): SQL {
++    // Decided from the RAW token, not the normalized one. Normalization folds
++    // diacritics, so "Ça" arrives here as "ca" — which looks like plain ASCII
++    // while the stored title still reads "Ça", and SQLite folds neither the
++    // cedilla nor the case. Branching on the folded form sent that title down
++    // the GLOB path and filtered it out before the confirmation ever ran.
++    //
++    // Normalized ASCII tokens hold letters and digits only, so nothing here
++    // is a GLOB metacharacter.
++    if (/^[\x20-\x7e]*$/.test(rawToken) && /^[a-z0-9]+$/.test(token)) {
++        // Each letter also carries its accented forms. The token has already
++        // had its own diacritics folded, so without this an ASCII "ca" cannot
++        // find a stored "Ça" while "Ça" finds "Ca" through the branch below —
++        // making discovery depend on which playlist the user happens to have
++        // open. The word boundary is kept: it is what stops "it" matching
++        // "Titanic".
++        const anyForm =
++            caseInsensitiveGlobBody(token, { foldDiacritics: true }) ?? token;
++        return sql`' ' || LOWER(c.title) || ' ' GLOB ${`*[^a-z0-9]${anyForm}[^a-z0-9]*`}`;
++    }
++
++    const substring = sql`(instr(LOWER(c.title), ${token}) > 0 OR instr(c.title, ${rawToken}) > 0)`;
++    const anyCase = caseInsensitiveGlobPattern(rawToken);
++    // `null` means the token holds a GLOB metacharacter or a case mapping that
++    // changes length, and the substring tests alone are the honest answer.
++    return anyCase ? sql`(c.title GLOB ${anyCase} OR ${substring})` : substring;
++}
++
+ function scanCandidateQuery(
+     base: string,
+     rawTitle: string,
+     excludePlaylist: SQL
+ ) {
++    // EVERY token has to appear, not just the first. This path is reached
++    // whenever no token survives FTS's minimum length, which includes
++    // multiword titles like "I Am" — matching on "i" alone would return most
++    // of the catalog and hand it all to the TypeScript pass to throw away.
++    const tokens = base.split(' ').filter(Boolean);
++    // Paired by NORMALIZED form, not by position: normalization drops whole
++    // words ("FR: Ça" -> "ca"), so a positional pairing hands "ca" the raw
++    // token "FR:" and picks the wrong branch for it.
++    const rawByBase = new Map<string, string>();
++    for (const raw of rawTitle.split(/\s+/).filter(Boolean)) {
++        const normalized = normalizeTitleKeys(raw).base;
++        if (normalized && !rawByBase.has(normalized)) {
++            rawByBase.set(normalized, raw);
++        }
++    }
++
++    const wordMatches = sql.join(
++        tokens.map((token) =>
++            tokenPredicate(token, rawByBase.get(token) ?? token)
++        ),
++        sql` AND `
++    );
+     // Deliberately NOT grouped, unlike the FTS tier. `content` is unique per
+     // (category, type, stream), so one stream sitting in several categories
+     // is several rows and nothing forces their titles to agree. Grouping
+@@ -185,7 +268,7 @@ function scanCandidateQuery(
+         WHERE c.type = 'movie'
+         AND cat.hidden = 0
+         AND p.type = 'xtream'
+-        AND ${titleWordsCondition(base, rawTitle)}
++        AND ${wordMatches}
+         ${excludePlaylist}
+         ORDER BY LENGTH(c.title), c.title
+     `;
+@@ -364,14 +447,11 @@ export async function findTitleSources(
+         });
+     }
  
--/** L'écran ouvert, et ce qu'il attend là. */
-+/** L'écran ouvert, ce qu'il attend là, puis rien qui glisse encore. */
- async function ouvrir(page: Page, ou: string, quoi: string): Promise<void> {
-     await page.goto(ou);
-     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
--    await expect(
--        page.locator(quoi).filter({ visible: true }).first()
--    ).toBeVisible(CHARGE);
-+    await expect(page.locator(quoi).first()).toBeVisible(CHARGE);
-+    await page.waitForTimeout(1_000);
- }
+-    const openFilm = [
++    for (const { row, categoryNames: names } of await hiddenCopiesBeside(
++        db,
+         request.excludePlaylistId,
+-        request.currentContentId,
+-    ] as const;
+-    for (const { row, categoryNames: names } of [
+-        ...(await hiddenCopiesBeside(db, ...openFilm)),
+-        ...(await ownCopiesBeside(db, ...openFilm)),
+-    ]) {
++        request.currentContentId
++    )) {
+         const dedupeKey = `${row.playlist_id}:${row.xtream_id}`;
+         if (seen.has(dedupeKey)) {
+             continue;
+@@ -384,9 +464,9 @@ export async function findTitleSources(
+             xtreamId: row.xtream_id,
+             title: row.title,
+             posterUrl: row.poster_url,
+-            // The same film, not the title guess « fuzzy » flags with « ~ »:
+-            // the listening proved it — by its name in the same year, or by
+-            // TMDB's number —, or only the picture's quality tells them apart.
++            // The listening proved it the same film — by its name in the same
++            // year, or by TMDB's number —, so not the title guess « fuzzy »
++            // flags with « ~ ».
+             matchConfidence: 'exact',
+             year:
+                 normalizeTitleKeys(row.title).trailingYear ??
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts
+index c414438..e664153 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts
+@@ -65,56 +65,6 @@ describe('rankSearchCandidates with French names', () => {
+         ]);
+     });
  
- test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
-@@ -218,116 +202,67 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
-     test.use({ viewport: DEBOUT, hasTouch: true, isMobile: true });
- 
-     test('l’Accueil, le catalogue et une fiche', async ({ page, request }) => {
--        test.setTimeout(180_000);
-+        test.setTimeout(150_000);
-         const base = await preparer(page, request);
--        const catalogue = (nom: string, liste: string): Ecran[] => [
--            [
--                nom,
--                () =>
--                    ouvrir(page, `${base}/${liste}`, 'app-grid-list mat-card'),
--            ],
--            [
--                `${nom}, une fiche`,
--                async () => {
--                    await page
--                        .locator('app-grid-list mat-card')
--                        .first()
--                        .click();
--                    await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
--                    await expect(
--                        page.locator('.details__title').first()
--                    ).toBeVisible(CHARGE);
--                },
--            ],
+-    // Idea 118: the rule itself, on a real base, in
+-    // title-sources-hidden-copies.sqlite.spec.ts.
+-    it('gives the places of the copies left out to the next titles', () => {
+-        type Row = { id: number; title: string };
+-        const film = ({ title }: Row) =>
+-            title.replace(' 4K', '').replace('Hidden', 'Synthetic');
+-        const onePerFilm = jest.fn(
+-            (rows: readonly Row[], limit: number, beside: readonly Row[]) => {
+-                const seen = new Set(beside.map(film));
+-                return rows
+-                    .filter(
+-                        (row) => !seen.has(film(row)) && seen.add(film(row))
+-                    )
+-                    .slice(0, limit);
+-            }
+-        );
+-        const twice = own(70).flatMap((row) => [
+-            row,
+-            { id: 100 + row.id, title: `${row.title} 4K` },
+-        ]);
+-        expect(
+-            rankSearchCandidates(twice, 'Synthetic', new Map(), onePerFilm)
+-        ).toEqual(own(50));
+-
+-        // Titles found by their French name: the copy of the 1st leaves. The
+-        // copy of the 45th stays, that place goes to the French names.
+-        const copies = [
+-            { id: 1000, title: 'Hidden 45' },
+-            { id: 1001, title: 'Hidden 1' },
 -        ];
--        await juger(page, [
--            [
--                'Accueil',
--                () =>
--                    ouvrir(
--                        page,
--                        '/workspace/dashboard',
--                        'lib-dashboard-hero-phone'
--                    ),
--            ],
--            ...catalogue('Films', 'vod'),
--            ...catalogue('Séries', 'series'),
--        ]);
-+        await ouvrir(page, '/workspace/dashboard', 'lib-dashboard-hero-phone');
-+        await juger(page, 'Accueil');
-+        for (const [ecran, liste] of [
-+            ['Films', 'vod'],
-+            ['Séries', 'series'],
-+        ]) {
-+            await ouvrir(page, `${base}/${liste}`, 'app-grid-list mat-card');
-+            await juger(page, ecran);
-+            await page.locator('app-grid-list mat-card').first().click();
-+            await page.waitForURL(new RegExp(`/${liste}/[^/]+/[^/]+`));
-+            await expect(page.locator('.details__title').first()).toBeVisible(
-+                CHARGE
-+            );
-+            await page.waitForTimeout(1_000);
-+            await juger(page, `${ecran}, une fiche`);
-+        }
-     });
+-        const others = Array.from({ length: 12 }, (_, index) => ({
+-            id: 1100 + index,
+-            title: `Hidden ${1100 + index}`,
+-        }));
+-        const rank = (french: Row[]) =>
+-            rankSearchCandidates(
+-                [...own(60), ...french],
+-                'Synthetic',
+-                new Map(french.map(({ title }, index) => [title, index])),
+-                onePerFilm
+-            );
+-        const full = rank([...copies, ...others]);
+-        expect(full.slice(0, 41)).toEqual([...own(40), copies[0]]);
+-        expect(full).toHaveLength(50);
+-        expect(full).not.toContainEqual(copies[1]);
+-        // Fewer French names than places: the 45th is there, once, and the
+-        // place its copy leaves goes to the 50th.
+-        expect(rank(copies)).toEqual(own(50));
+-    });
+-
+     it('counts a title its own name finds once, among its own', () => {
+         const both = { id: 7, title: 'Synthetic Both' };
+         const ranked = rankSearchCandidates(
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+index 9bb9a89..f023159 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
+@@ -252,32 +252,12 @@ const SEARCH_RESULT_LIMIT = 50;
+  */
+ const FRENCH_NAME_PLACES = 10;
  
-     test('le Direct, la Recherche et ce qui est à lui', async ({
-         page,
-         request,
-     }) => {
--        test.setTimeout(180_000);
-+        test.setTimeout(150_000);
-         const base = await preparer(page, request);
--        await juger(page, [
--            [
--                'Direct',
--                () => ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile'),
--            ],
--            ['Recherche, avant', () => ouvrir(page, `${base}/search`, 'input')],
--            [
--                'Recherche, ses résultats',
--                async () => {
--                    await page.locator('input:visible').first().fill('the');
--                    await expect(
--                        page
--                            .locator('app-grid-list mat-card, app-content-card')
--                            .first()
--                    ).toBeVisible(CHARGE);
--                },
--            ],
--            [
--                'Favoris',
--                () => ouvrir(page, '/workspace/global-favorites', '.fav-pills'),
--            ],
--            [
--                'Historique',
--                () => ouvrir(page, '/workspace/global-recent', 'li.hist-row'),
--            ],
--            [
--                'Comptes',
--                () =>
--                    ouvrir(
--                        page,
--                        '/workspace/sources',
--                        'app-account-poster, .poster'
--                    ),
--            ],
--        ]);
-+        await ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile');
-+        await juger(page, 'Direct');
-+        await ouvrir(page, `${base}/search`, 'input');
-+        await juger(page, 'Recherche, avant');
-+        await page.locator('input:visible').first().fill('the');
-+        await expect(
-+            page.locator('app-grid-list mat-card, app-content-card').first()
-+        ).toBeVisible(CHARGE);
-+        await juger(page, 'Recherche, ses résultats');
-+        await ouvrir(page, '/workspace/global-favorites', '.fav-pills');
-+        await juger(page, 'Favoris');
-+        await ouvrir(page, '/workspace/global-recent', 'li.hist-row');
-+        await juger(page, 'Historique');
-+        await ouvrir(page, '/workspace/sources', 'app-account-poster, .poster');
-+        await juger(page, 'Comptes');
-     });
+-/**
+- * The rows without the copies of a film already among them, `limit` at most,
+- * nor of one in `beside`.
+- */
+-export type OnePerFilm<T> = (
+-    rows: readonly T[],
+-    limit: number,
+-    beside: readonly T[]
+-) => readonly T[];
+-
+-/** Every row, as before the rule. */
+-export const everyRow = <T>(rows: readonly T[]): readonly T[] => rows;
+-
+-/**
+- * The 50 results of a search, one per film (`onePerFilm`, idea 118): the
+- * places the copies leave go to the next titles. A title found by its French
+- * name is left out only beside a row sure to stay, whatever the places kept;
+- * its copy among the last ones leaves at the end, and the next title comes.
+- */
+ export function rankSearchCandidates<
+     TCandidate extends { title: string | null },
+ >(
+     candidates: TCandidate[],
+     searchTerm: string,
+-    frenchScores: ReadonlyMap<string, number> = new Map(),
+-    onePerFilm: OnePerFilm<TCandidate> = everyRow
++    frenchScores: ReadonlyMap<string, number> = new Map()
+ ): TCandidate[] {
+     const own: TCandidate[] = [];
+     const frenchOnly: TCandidate[] = [];
+@@ -288,8 +268,7 @@ export function rankSearchCandidates<
+             frenchOnly.push(item);
+         }
+     }
+-    const ownRows = onePerFilm(own, SEARCH_RESULT_LIMIT, []);
+-    const frenchRows = frenchOnly
++    const french = frenchOnly
+         .map((item, at) => ({
+             item,
+             at,
+@@ -297,21 +276,11 @@ export function rankSearchCandidates<
+         }))
+         .sort((a, b) => a.score - b.score || a.at - b.at)
+         .map(({ item }) => item);
+-    const french = onePerFilm(
+-        frenchRows,
+-        SEARCH_RESULT_LIMIT,
+-        ownRows.slice(0, SEARCH_RESULT_LIMIT - FRENCH_NAME_PLACES)
+-    );
+     const ownPlaces = Math.max(
+         SEARCH_RESULT_LIMIT - french.length,
+         SEARCH_RESULT_LIMIT - FRENCH_NAME_PLACES
+     );
+-    const shown = [
+-        ...ownRows.slice(0, ownPlaces),
+-        ...french,
+-        ...ownRows.slice(ownPlaces),
+-    ];
+-    return onePerFilm(shown, SEARCH_RESULT_LIMIT, []).slice(
++    return [...own.slice(0, ownPlaces), ...french].slice(
+         0,
+         SEARCH_RESULT_LIMIT
+     );
+diff --git a/libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts b/libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts
+index f123881..89ea80d 100644
+--- a/libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts
++++ b/libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts
+@@ -1,6 +1,5 @@
+ import {
+     duplicateTitleKey,
+-    filmCopyOf,
+     mergeDuplicateTitles,
+ } from './duplicate-title-key.util';
  
-     test('les Réglages', async ({ page, request }) => {
--        test.setTimeout(180_000);
-+        test.setTimeout(150_000);
-         await preparer(page, request);
--        const sections = [
-+        for (const section of [
-+            'overview',
-             'general',
-             'appearance',
-             'playback',
-             'tmdb',
-             'server',
--        ].map((section): Ecran => [
--            `Réglages, ${section}`,
--            () =>
--                ouvrir(
--                    page,
--                    `/workspace/settings/${section}`,
--                    '[data-test-id="settings-phone-head"]'
--                ),
--        ]);
--        await juger(page, [
--            [
--                'Réglages, le sommaire',
--                () =>
--                    ouvrir(
--                        page,
--                        '/workspace/settings/overview',
--                        '[data-test-id="settings-section-general"]'
--                    ),
--            ],
--            ...sections,
--        ]);
-+        ]) {
-+            await ouvrir(
-+                page,
-+                `/workspace/settings/${section}`,
-+                'main button, app-settings button'
-+            );
-+            await juger(page, `Réglages, ${section}`);
-+        }
-     });
- 
-     test('l’app sans compte', async ({ page }) => {
-@@ -335,50 +270,31 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
-             (langue) => localStorage.setItem(langue, 'fr'),
-             LANGUE
-         );
--        await juger(page, [
--            ['Ajoute ton abonnement', () => ouvrir(page, '/', '.welcome-kind')],
--            [
--                'Ajoute ton abonnement, M3U',
--                () => page.locator('.welcome-kind').last().click(),
--            ],
--        ]);
-+        await ouvrir(page, '/', '.welcome-kind');
-+        await juger(page, 'Ajoute ton abonnement');
-+        await page.locator('.welcome-kind').last().click();
-+        await juger(page, 'Ajoute ton abonnement, M3U');
-     });
- 
-     test('le lecteur, puis en petit', async ({ page, request }) => {
--        test.setTimeout(150_000);
-+        test.setTimeout(120_000);
-         const base = await preparer(page, request);
-+        await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
-+        await page.locator('app-grid-list mat-card').first().click();
-+        await page.getByTestId('vod-primary-action').click(CHARGE);
-+        await page.locator('[data-testid="vod-primary-action"]').count();
-         const retour = page.locator('[data-testid="inline-player-phone-back"]');
-+        await expect(retour).toBeVisible(CHARGE);
-+        await juger(page, 'Le lecteur');
-         const mini = page.locator('[data-testid="mini-player"]');
--        await juger(page, [
--            [
--                'Le lecteur',
--                async () => {
--                    await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
--                    await page
--                        .locator('app-grid-list mat-card')
--                        .first()
--                        .click();
--                    await page
--                        .locator('[data-testid="vod-primary-action"]')
--                        .click(CHARGE);
--                    await expect(retour).toBeVisible(CHARGE);
--                },
--            ],
--            [
--                'Le mini-lecteur',
--                async () => {
--                    await expect(async () => {
--                        if (!(await retour.isVisible()))
--                            await page.touchscreen.tap(195, 120);
--                        await retour.click({ timeout: 1_500 });
--                        await expect(mini).toBeVisible({ timeout: 1_500 });
--                    }).toPass(CHARGE);
--                    await mini.click();
--                    await expect(
--                        page.locator('[data-testid="mini-close"]')
--                    ).toBeVisible();
--                },
--            ],
--        ]);
-+        await expect(async () => {
-+            if (!(await retour.isVisible()))
-+                await page.touchscreen.tap(195, 120);
-+            await retour.click({ timeout: 1_500 });
-+            await expect(mini).toBeVisible({ timeout: 1_500 });
-+        }).toPass(CHARGE);
-+        await mini.click();
-+        await expect(page.locator('[data-testid="mini-close"]')).toBeVisible();
-+        await juger(page, 'Le mini-lecteur');
+@@ -43,55 +42,6 @@ describe('duplicateTitleKey', () => {
      });
  });
-diff --git a/apps/web-e2e/src/aurora-telephone-films.e2e.ts b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-index c7151c1..e2cd46c 100644
---- a/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-@@ -534,13 +534,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
-             );
-             expect(l.y).toBeGreaterThanOrEqual(c.y + c.height - 1);
-             expect(o.y).toBeGreaterThanOrEqual(l.y + l.height - 1);
--            // La place qu'elle prend dans la page : ses 7 px pour le doigt, en
--            // haut et en bas, ses marges les rendent.
--            const rendu = await ligne.evaluate((e) => {
--                const { marginTop, marginBottom } = getComputedStyle(e);
--                return parseFloat(marginTop) + parseFloat(marginBottom);
--            });
--            expect(l.height + rendu).toBeLessThanOrEqual(40);
-+            expect(l.height).toBeLessThanOrEqual(40);
-             expect(
-                 await ligne.evaluate((e) => getComputedStyle(e).overflowX)
-             ).toBe('auto');
-diff --git a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
-index 1e03ef0..017cd04 100644
---- a/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
-+++ b/libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss
-@@ -1,5 +1,4 @@
- @use '../../../../../../ui/styles/catalog-toolbar' as toolbar;
--@use '../../../../../../ui/styles/touch-zone';
  
- // The old `.catToolbar` (direct.md § 6): one wrapping row, 12px apart, on
- // the page itself; the count last, pushed to the far right.
-@@ -74,36 +73,4 @@ app-live-list-search {
-     .catalog-toolbar__sizes {
-         display: none;
-     }
+-// Idea 118: the search's own rule, which nobody asks for.
+-describe('filmCopyOf', () => {
+-    const VOD = 'VOD | Action';
+-    const key = (title: string, category = VOD) =>
+-        filmCopyOf(title, category)?.key;
 -
--    // 48px under the finger, each drawn as before (the mobile app, 3.31).
--    .catalog-toolbar__button {
--        @include touch-zone.zone;
--        position: relative;
--    }
--
--    // A `select` has no `::after`: its own box is 48px, with 6px of unseen
--    // edge above and below, given back to the row. Its line is drawn inside.
--    .catalog-toolbar__sort {
--        margin-block: -6px;
--        padding: 9px 11px;
--        border: 0 solid transparent;
--        border-block-width: 6px;
--        border-radius: 9px / 15px;
--        background-clip: padding-box;
--        box-shadow: inset 0 0 0 1px var(--app-separator, #24242e);
--    }
--
--    // Grid and list, 2px apart: each takes its half of that, and the room
--    // around the pill.
--    .catalog-toolbar__views button {
--        position: relative;
--
--        &:first-child {
--            @include touch-zone.sides(-10.5px -1px -10.5px -6px);
--        }
--
--        &:last-child {
--            @include touch-zone.sides(-10.5px -6px -10.5px -1px);
--        }
--    }
- }
-diff --git a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts
-index 44b6b59..c29a803 100644
---- a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts
-+++ b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts
-@@ -56,7 +56,6 @@ class HostComponent {
-             (pointerenter)="$event.preventDefault()"
-             (pointerleave)="$event.preventDefault()"
-             (pointerdown)="$event.preventDefault()"
--            (pointerup)="$event.preventDefault()"
-             (focus)="$event.preventDefault()"
-             (blur)="$event.preventDefault()"
-             (keydown)="$event.preventDefault()"
-@@ -74,12 +73,9 @@ function key(
- 
- function pointer(
-     type: string,
--    init: { button?: number; isPrimary?: boolean; pointerType?: string } = {}
-+    init: { button?: number; isPrimary?: boolean } = {}
- ): Event {
-     const event = new Event(type);
--    Object.defineProperty(event, 'pointerType', {
--        value: init.pointerType ?? 'mouse',
--    });
-     Object.defineProperty(event, 'button', { value: init.button ?? 0 });
-     Object.defineProperty(event, 'isPrimary', {
-         value: init.isPrimary ?? true,
-@@ -179,64 +175,6 @@ describe('SheetPrefetchDirective (C145 d2)', () => {
-         expect(host.asked).toEqual([]);
-     });
- 
--    // The mobile app: every scroll that started on a card asked for its sheet.
--    describe('under a finger', () => {
--        const finger = (type: string, isPrimary = true) =>
--            cards[0].dispatchEvent(
--                pointer(type, { pointerType: 'touch', isPrimary })
--            );
--        const land = () => {
--            finger('pointerenter');
--            finger('pointerdown');
--        };
--
--        it('asks when it lifts, just before the click, and once', () => {
--            const wait = TestBed.inject(SheetPrefetchWait);
--            const before = performance.now();
--            land();
--            jest.advanceTimersByTime(80);
--            expect(host.asked).toEqual([]);
--            // Noted as it lands: a sheet asked by this tap is not a hovered one.
--            const landed = wait.lastPress();
--            expect(landed).toBeGreaterThanOrEqual(before);
--
--            finger('pointerup');
--            expect(host.asked).toEqual([{ card: 'a', urgent: true }]);
--            expect(wait.lastPress()).toBe(landed);
--            finger('pointerleave');
--            jest.advanceTimersByTime(1_000);
--            expect(host.asked).toHaveLength(1);
--        });
--
--        it('asks nothing when it scrolls', () => {
--            land();
--            jest.advanceTimersByTime(80);
--            finger('pointercancel');
--            finger('pointerleave');
--            jest.advanceTimersByTime(1_000);
--            expect(host.asked).toEqual([]);
--        });
--
--        it('asks as the pointer does once it has rested 0.15 s', () => {
--            land();
--            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
--            expect(host.asked).toEqual([{ card: 'a', urgent: false }]);
--        });
--
--        it('asks nothing for a second finger, or a card without a sheet', () => {
--            finger('pointerup', false);
--            host.off.set(true);
--            fixture.detectChanges();
--            land();
--            finger('pointerup');
--            jest.advanceTimersByTime(1_000);
--            expect(host.asked).toEqual([]);
--            expect(TestBed.inject(SheetPrefetchWait).lastPress()).toBe(
--                -Infinity
--            );
--        });
--    });
--
-     it('counts the keyboard frame as the pointer, not the focus a click gives', () => {
-         const visible = jest.spyOn(cards[1], 'matches');
-         visible.mockReturnValue(false);
-@@ -330,7 +268,6 @@ describe("SheetPrefetchDirective beside the card's own handlers", () => {
-         'pointerenter',
-         'pointerleave',
-         'pointerdown',
--        'pointerup',
-         'focus',
-         'blur',
-         'keydown',
-diff --git a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts
-index 7e7e896..7b83a07 100644
---- a/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts
-+++ b/libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts
-@@ -79,10 +79,6 @@ export interface SheetPrefetchEvent {
-  * click that opens the sheet comes only when the button is released — or when Enter or
-  * Space is pressed on it, which opens the sheet in the same keydown.
-  *
-- * A finger that lands on a card may only be about to scroll: the card is chosen
-- * when it lifts, just before its click. A scroll takes the finger over
-- * (`pointercancel`) and asks nothing, unless it had rested 0.15 s first.
-- *
-  * The listeners are the element's own, not Angular's: an Angular listener
-  * marks its view dirty, so every card the pointer crosses would cost the app a
-  * change detection; here nothing runs in Angular until a card is chosen.
-@@ -113,7 +109,6 @@ export class SheetPrefetchDirective {
-             ],
-             ['blur', () => this.leave('framed')],
-             ['pointerdown', (event) => this.press(event as PointerEvent)],
--            ['pointerup', (event) => this.lift(event as PointerEvent)],
-             // Added here, before the template's own (keydown.enter) on the
-             // same element: the press is noted before the card opens.
-             ['keydown', (event) => this.key(event as KeyboardEvent, card)],
-@@ -151,13 +146,7 @@ export class SheetPrefetchDirective {
- 
-     private press(event: PointerEvent): void {
-         if (event.button !== 0 || !event.isPrimary) return;
--        if (event.pointerType !== 'touch') this.choose();
--        else if (!this.sheetPrefetchOff()) this.wait.pressed();
--    }
--
--    /** A finger lifted without having scrolled: its click comes next. */
--    private lift(event: PointerEvent): void {
--        if (event.pointerType === 'touch' && event.isPrimary) this.ask();
-+        this.choose();
-     }
- 
-     /**
-@@ -181,11 +170,6 @@ export class SheetPrefetchDirective {
-     private choose(): void {
-         if (this.sheetPrefetchOff()) return;
-         this.wait.pressed();
--        this.ask();
--    }
--
--    private ask(): void {
--        if (this.sheetPrefetchOff()) return;
-         this.wait.cancel(this);
-         this.sent = true;
-         this.sheetPrefetch.emit({ urgent: true });
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-index b15b871..3d32c8f 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
-@@ -159,9 +159,7 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="diagnosticReport()"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
--                "
-+                (cdkCopyToClipboardCopied)="onReportCopied($event)"
-                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
-                 data-test-id="playback-copy-diagnostic"
-             >
-@@ -172,9 +170,6 @@
-                 class="web-player-diagnostic__utility-button"
-                 type="button"
-                 [cdkCopyToClipboard]="playback().streamUrl"
--                (cdkCopyToClipboardCopied)="
--                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
--                "
-                 [matTooltip]="playback().streamUrl"
-                 data-test-id="playback-copy-url"
-             >
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-index fbd3804..3e009f4 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
-@@ -992,7 +992,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(JSON.parse(copy.text).code).toBe('network-error');
-     });
- 
--    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
-+    it('always renders Copy URL and Technical details utilities', () => {
-         fixture.detectChanges();
- 
-         const copy = fixture.nativeElement.querySelector(
-@@ -1007,14 +1007,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
-         expect(copy.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
-         );
--        fixture.debugElement
--            .query(By.css('[data-test-id="playback-copy-url"]'))
--            .injector.get(CdkCopyToClipboard)
--            .copied.emit(true);
--        fixture.detectChanges();
--        expect(fixture.nativeElement.textContent).toContain(
--            'PORTALS.STREAM_URL_COPIED'
+-    it('meets copies that only the quality of the picture tells apart', () => {
+-        const dune = key('Dune (2021)');
+-        expect(dune).toBeTruthy();
+-        expect(key('Dune (2021) 4K')).toBe(dune);
+-        expect(key('DUNE [2021] FHD HEVC')).toBe(dune);
+-        expect(key('Dune 2021 1080p')).toBe(dune);
+-        expect(key('FR| Amélie (2001) HDR')).toBe(key('FR - Amelie (2001)'));
+-        // The category's language, for a title that says none.
+-        expect(key('Dune (2021)', 'FR | Films')).toBe(
+-            key('Dune (2021) 4K', 'FR | Action')
 -        );
-         expect(details).not.toBeNull();
-         expect(details.textContent).toContain(
-             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
-diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-index e988ac7..49c2b0f 100644
---- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-+++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
-@@ -227,8 +227,7 @@ export class PlaybackDiagnosticPanelComponent {
-     private readonly document = inject(DOCUMENT);
-     private readonly copyResult = signal<{
-         issue: PlaybackDiagnostic;
--        /** What was copied, in its own words; null when it was not. */
--        copied: string | null;
-+        success: boolean;
-     } | null>(null);
-     /**
-      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
-@@ -285,14 +284,13 @@ export class PlaybackDiagnosticPanelComponent {
-     readonly copyStatusKey = computed(() => {
-         const result = this.copyResult();
-         if (!result || result.issue !== this.diagnostic()) return '';
--        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-+        return result.success
-+            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-+            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
-     });
- 
--    onCopied(success: boolean, copied: string): void {
--        this.copyResult.set({
--            issue: this.diagnostic(),
--            copied: success ? copied : null,
--        });
-+    onReportCopied(success: boolean): void {
-+        this.copyResult.set({ issue: this.diagnostic(), success });
-     }
- 
-     readonly visibleAlternatives = computed(() =>
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss
-index adb928d..fd8f63b 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss
-@@ -45,13 +45,11 @@
- 
-     // The mock's `.lien`: 13px, semi-bold, the dimmed text colour, a 15px
-     // icon 3px from the word; no fill (a touch screen has no hover). 48 under
--    // the finger: 9px more below, the cards start at 12 — over the row, whose
--    // room for a card's ring (`--rail-bleed`) runs 10px up under the head.
-+    // the finger: 9px more below, the cards start at 12.
-     .rail__clear-all,
-     .rail__see-all {
-         @include touch-zone.zone;
-         position: relative;
--        z-index: 1;
-         flex: none;
-         gap: 3px;
-         padding: 5px 0;
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-index 2f9309b..848106a 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-@@ -574,14 +574,10 @@
-         padding: 0 16px;
-     }
- 
--    // 48px under the finger, as the rounds.
-     .bar-brand {
-         display: inline-flex;
--        position: relative;
-         margin-right: auto;
-         font-size: 23px;
+-    });
 -
--        @include touch-zone.zone;
-     }
+-    it('keeps apart another year, language, sound or cut', () => {
+-        for (const [a, b] of [
+-            ['Dune (1984)', 'Dune (2021)'],
+-            ['Dune', 'Dune (2021)'],
+-            ['FR - Dune (2021)', 'EN - Dune (2021)'],
+-            ['Dune (2021)', 'Dune (2021) VOSTFR'],
+-            ['Dune (2021) VF', 'Dune (2021) VOSTFR'],
+-            ['Dune (2021)', 'Dune (2021) MULTI'],
+-            ['Dune (2021) (ES)', 'Dune (2021) (IT)'],
+-            ['Dune (2021)', "Dune (2021) (Director's Cut)"],
+-        ]) {
+-            expect(key(a)).not.toBe(key(b));
+-        }
+-        expect(key('Dune (2021)', 'FR | Films')).not.toBe(
+-            key('Dune (2021)', 'EN | Films')
+-        );
+-    });
+-
+-    it('never merges a name the title index cannot find again', () => {
+-        for (const title of ['', 'Up (2009)', 'I Am (2010)', 'FR - It 4K']) {
+-            expect(filmCopyOf(title, VOD)).toBeNull();
+-        }
+-        expect(filmCopyOf(null, null)).toBeNull();
+-        expect(filmCopyOf('FR - Her (2013) 4K', null)).toMatchObject({
+-            name: 'her',
+-            year: '2013',
+-        });
+-    });
+-});
+-
+ describe('mergeDuplicateTitles', () => {
+     const rows = [
+         { id: 1, name: 'Dune (2021) 4K' },
+diff --git a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+index fbb36b2..92f2afb 100644
+--- a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
++++ b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+@@ -4,10 +4,6 @@ import {
+     normalizeTitleKeys,
+     WRAPPED_TAG_PREFIX,
+ } from './title-normalization.util';
+-import {
+-    titleLanguagePrefix,
+-    unambiguousCategoryLanguage,
+-} from './vod-source-language.util';
  
-     // A child page: Back takes the left end.
+ /** Shorter names are too bare to call two rows one title (the old Aurora's rule). */
+ const MIN_DUPLICATE_NAME_LENGTH = 3;
+@@ -57,87 +53,6 @@ export function duplicateTitleKey(raw: string | null | undefined): string {
+     ].join('|');
+ }
+ 
+-/** The picture's quality: all that may tell two copies of one film apart. */
+-const PICTURE_WORDS: ReadonlySet<string> = new Set([
+-    '4k',
+-    'uhd',
+-    'fhd',
+-    'hd',
+-    'sd',
+-    'hdr',
+-    'hdr10',
+-    'hevc',
+-    'h264',
+-    'h265',
+-    'x264',
+-    'x265',
+-    '480p',
+-    '720p',
+-    '1080p',
+-    '2160p',
+-]);
+-/** The title index reads three letters at a time. */
+-const MIN_INDEXED_WORD_LENGTH = 3;
+-
+-/** A film as its copies share it. */
+-export interface FilmCopy {
+-    readonly key: string;
+-    /** Its name, folded as `normalizeTitleKeys` folds it. */
+-    readonly name: string;
+-    /** The year its title says, or ''. */
+-    readonly year: string;
+-}
+-
+-/**
+- * The film two catalog rows are copies of (idea 118, Hugo, 23 Dec 2026): the
+- * search shows one, « Sources » on its sheet offers the others. Null when the
+- * row must never merge.
+- *
+- * Nobody asked for it, unlike « Sans doublons »: stricter than
+- * `duplicateTitleKey`, which it is built on. Only the picture's quality may
+- * differ. The language is the title's own, else its category's: an English
+- * copy never stands for the French one. Any other word stays in the key —
+- * « VOSTFR » beside « VF », « (ES) », « Director's Cut ». A name without a
+- * word of three letters has none: the title index could not find its copies.
+- */
+-export function filmCopyOf(
+-    title: string | null | undefined,
+-    categoryName: string | null | undefined
+-): FilmCopy | null {
+-    const duplicateKey = duplicateTitleKey(title);
+-    if (!title || !duplicateKey) {
+-        return null;
+-    }
+-    const [, name, year] = duplicateKey.split('|');
+-    const nameWords = name.split(' ');
+-    if (nameWords.every((word) => word.length < MIN_INDEXED_WORD_LENGTH)) {
+-        return null;
+-    }
+-    // Folded as `normalizeTitleKeys` does, for the name's words to leave.
+-    const others = title
+-        .normalize('NFD')
+-        .replace(/[\u0300-\u036f]/g, '')
+-        .toLowerCase()
+-        .replace(/ς/g, 'σ')
+-        .split(/[^\p{L}\p{N}]+/u)
+-        .filter((word) => word !== '' && !PICTURE_WORDS.has(word));
+-    for (const word of [...nameWords, year]) {
+-        const at = others.indexOf(word);
+-        if (at >= 0) {
+-            others.splice(at, 1);
+-        }
+-    }
+-    const language =
+-        titleLanguagePrefix(title) ??
+-        unambiguousCategoryLanguage([categoryName]) ??
+-        '';
+-    return {
+-        key: [duplicateKey, language, others.sort().join(' ')].join('|'),
+-        name,
+-        year,
+-    };
+-}
+-
+ /**
+  * The rows left once each duplicate title keeps its first copy, in the
+  * list's own order; rows without a key all stay. `keyOf` gives a row's

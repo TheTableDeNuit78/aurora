@@ -790,8 +790,6 @@
             "SUBTITLE_COLOR_YELLOW": "Yellow",
             "SUBTITLE_COLOR_CYAN": "Cyan",
             "PREVIOUS_CHANNEL": "Previous channel: {{name}} (⌫)",
-            "CHANNEL_BEFORE": "Channel before in the list",
-            "CHANNEL_AFTER": "Channel after in the list",
             "RESUMED_AT": "Resumed at",
             "RESTART_FROM_START": "Start from the beginning",
             "RESUME_REFUSED": "This film can't resume at {{time}}: its server doesn't let you skip ahead. It starts from the beginning.",
