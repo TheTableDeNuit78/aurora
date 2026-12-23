@@ -355,11 +355,28 @@ test('the buttons outside the app are the player’s own', async () => {
         [60]
     );
 
-    // The headphones went.
+    // The headphones went, or the phone rings.
     page.app('pause');
     assert.ok(video.paused);
+    // The call over, the browser goes on by itself: the page asked for nothing.
+    const browserPlays = () =>
+        page.window.HTMLMediaElement.prototype.play.call(video);
+    browserPlays();
+    browserPlays();
+    assert.ok(video.paused, 'a call over starts nothing');
     page.app('media', 'play', 0);
     assert.deepEqual(pressed, [['play', 0]]);
+    video.play();
+    assert.ok(!video.paused, 'the page asks, it plays');
+    video.pause();
+    browserPlays();
+    assert.ok(!video.paused, 'and it is held no more');
+
+    // Another film in the same element starts by itself (`autoplay`).
+    page.app('pause');
+    video.dispatchEvent(new page.window.Event('emptied'));
+    browserPlays();
+    assert.ok(!video.paused, 'another film is not held');
 });
 
 test('the small window grows out of the picture, without its black bars', async () => {

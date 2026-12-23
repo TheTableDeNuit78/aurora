@@ -79,8 +79,8 @@ function newestFirst(
     const dates = new Float64Array(count);
     for (let place = 0; place < count; place++) {
         const seconds = addedAt(rows[place], type, now);
-        // Of two titles of one second, the first listed stays first.
-        if (seconds) dates[place] = seconds * PLACES + (PLACES - 1 - place);
+        // Of two titles of one second, the last listed first, as on the PC.
+        if (seconds) dates[place] = seconds * PLACES + place;
     }
     return dates.sort().reverse();
 }
@@ -133,23 +133,26 @@ export function newestProviderRows(
     { hidden, shownByHand } = providerCategoryChoices(playlistId, type)
 ): ProviderRecentRows {
     const listed = new Set(frenchOnlyCategories([...categories], true));
-    const foreign = new Set(
-        categories
-            .filter((category) => !listed.has(category))
-            .map((category) => Number(category.category_id))
+    const isFrenchCategory = new Map(
+        categories.map(
+            (category) =>
+                [Number(category.category_id), listed.has(category)] as const
+        )
     );
-    const isFrench = (item: XtreamCachedContentItem) =>
-        shownByHand.has(Number(item.category_id)) ||
-        (!foreign.has(Number(item.category_id)) &&
-            frenchOnlyStreams([item], [], true).length > 0);
 
     const french: AuroraRecentRow[] = [];
     const all: AuroraRecentRow[] = [];
     for (const date of newestFirst(rows, type, now)) {
         if (!date || french.length === AURORA_RECENT_LIMIT) break;
-        const item = rows[PLACES - 1 - (date % PLACES)];
-        if (hidden.has(Number(item.category_id))) continue;
-        const inFrench = isFrench(item);
+        const item = rows[date % PLACES];
+        const category = Number(item.category_id);
+        const inFrenchCategory = isFrenchCategory.get(category);
+        // Of no category the provider lists: the PC leaves it out too.
+        if (inFrenchCategory === undefined || hidden.has(category)) continue;
+        const inFrench =
+            shownByHand.has(category) ||
+            (inFrenchCategory &&
+                frenchOnlyStreams([item], [], true).length > 0);
         // Few French ones: only the box is read of the others.
         if (!inFrench && all.length === AURORA_RECENT_LIMIT) continue;
         const row = toRecentRow(item, playlistId, type, now);

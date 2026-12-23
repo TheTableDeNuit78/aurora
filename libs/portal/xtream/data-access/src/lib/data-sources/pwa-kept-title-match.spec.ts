@@ -16,6 +16,11 @@ import {
     pwaCatalogGeneration,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
+import {
+    credentials,
+    fakeIndexedDb,
+    loadCatalogPage,
+} from './pwa-catalog.spec-helpers';
 import { matchKeptCatalogTitles } from './pwa-kept-title-match';
 import {
     PWA_CATALOG_STORE,
@@ -474,5 +479,171 @@ describe('the kept catalogs read again once the device wrote them', () => {
         ]);
         await forgetProviderLists(source, store, 'pl-1');
         await expect(match(['Tenet'])).resolves.toEqual([]);
+    });
+});
+
+// « Sources » in the phone app (4.34): the other copies of the film open,
+// found in the same indexes, by the PC's rule.
+describe('findFilmSources, in the phone app', () => {
+    const page = globalThis as { AuroraPhone?: object };
+    const frenchOnly = signal(false);
+    let source: PwaXtreamDataSource;
+    let store: IndexedDbPwaCatalogStore;
+
+    const film = (stream_id: number, name: string, category_id = '201') => ({
+        stream_id,
+        name,
+        category_id,
+    });
+    const hide = (playlistId: string, ...hidden: number[]) =>
+        keepPhoneCategories(localStorage, playlistId, 'movies', {
+            hidden,
+            shownByHand: [],
+        });
+    /** Of « Dune (2021) », open in the first account. */
+    const find = (
+        more: {
+            title?: string;
+            currentContentId?: number;
+            keepContentId?: number;
+        } = {}
+    ) =>
+        source.findFilmSources({
+            title: 'Dune (2021)',
+            currentPlaylistId: 'pl-1',
+            currentContentId: 1,
+            ...more,
+        });
+    const ids = async (...request: Parameters<typeof find>) =>
+        (await find(...request)).map((row) => row.xtreamId);
+
+    beforeEach(async () => {
+        localStorage.clear();
+        page.AuroraPhone = { tell: jest.fn() };
+        frenchOnly.set(false);
+        const { factory } = fakeIndexedDb();
+        store = new IndexedDbPwaCatalogStore(() => factory);
+        const account = { ...credentials, _id: 'pl-1', title: 'Mon compte' };
+        ({ dataSource: source } = loadCatalogPage({
+            apiService: { getStreams: jest.fn(), getCategories: jest.fn() },
+            account: () => account,
+            store,
+            frenchOnly,
+            playlists: [
+                { ...account, _id: 'pl-1' },
+                { ...account, _id: 'pl-2', title: 'Autre' },
+                // No list of its own is kept here.
+                { _id: 'm3u', title: 'Une liste M3U' },
+            ],
+        }));
+        const keep = (playlistId: string, rows: object[]) => {
+            source.categoryCache.set(
+                `${playlistId}-vod-categories`,
+                ['FR | Films', '|AS| ENGLISH', 'FR | Netflix'].map(
+                    (category_name, index) => ({
+                        category_id: String(201 + index),
+                        category_name,
+                        parent_id: 0,
+                    })
+                )
+            );
+            return keepProviderLists(
+                source,
+                store,
+                playlistId,
+                credentials,
+                'movie',
+                rows
+            );
+        };
+        await keep('pl-1', [
+            film(1, 'FR - Dune (2021)'),
+            film(2, 'FR - Dune (2021) 4K', '203'),
+            film(3, 'FR - Dune (1984) 4K'),
+            film(4, 'EN - Dune (2021)'),
+            film(5, 'Arrival (2016)'),
+            film(6, 'Arrival (2016) 4K', '203'),
+            film(7, 'Arrival (2016) HD', '202'),
+        ]);
+        await keep('pl-2', [
+            film(11, 'FR - Dune (2021)'),
+            film(11, 'FR - Dune (2021)', '203'),
+            film(12, 'DUNE'),
+            film(13, 'Dune (1984)'),
+            film(14, 'Arrival (2016)'),
+            film(15, 'Dune 2021', '202'),
+        ]);
+    });
+
+    afterEach(() => {
+        delete page.AuroraPhone;
+        localStorage.clear();
+    });
+
+    it('offers those of his other accounts, then its own of another quality; never the film of another year', async () => {
+        const found = await find();
+        expect(
+            found.map((row) => [
+                row.playlistName,
+                row.xtreamId,
+                row.matchConfidence,
+                row.year,
+            ])
+        ).toEqual([
+            ['Autre', 11, 'exact', 2021],
+            ['Autre', 12, 'exact', null],
+            ['Autre', 15, 'fuzzy', 2021],
+            ['Mon compte', 2, 'exact', 2021],
+        ]);
+        // One stream in two categories is one copy, and says both.
+        expect(found[0]).toMatchObject({
+            playlistId: 'pl-2',
+            categoryId: 201,
+            title: 'FR - Dune (2021)',
+            categoryNames: ['FR | Films', 'FR | Netflix'],
+        });
+        // The one he pinned in the account open, whatever its language.
+        await expect(ids({ keepContentId: 4 })).resolves.toEqual([
+            11, 12, 15, 4, 2,
+        ]);
+        // Titles that say no language have their category's.
+        await expect(
+            ids({ title: 'Arrival (2016)', currentContentId: 5 })
+        ).resolves.toEqual([14, 6]);
+        await expect(ids({ title: ' ' })).resolves.toEqual([]);
+    });
+
+    it('offers nothing of a category he hid, nor of another language under « Show French content only »', async () => {
+        frenchOnly.set(true);
+        await expect(ids()).resolves.toEqual([11, 12, 2]);
+        frenchOnly.set(false);
+        hide('pl-2', 201);
+        await expect(ids()).resolves.toEqual([11, 15, 2]);
+        // The open film's own is hidden: its sheet's name finds its copy.
+        hide('pl-1', 201);
+        await expect(ids({ title: 'FR - Dune (2021)' })).resolves.toEqual([
+            11, 15, 2,
+        ]);
+    });
+
+    it('gives each its poster, as the session holds it, else the open film’s', async () => {
+        const poster = (id: number) => `http://p.example/${id}.jpg`;
+        source.contentCache.set(
+            'pl-1-movie-content',
+            [1, 2].map((id) => ({ xtream_id: id, poster_url: poster(id) }))
+        );
+        expect((await find()).map((row) => row.posterUrl)).toEqual([
+            poster(1),
+            poster(1),
+            poster(1),
+            poster(2),
+        ]);
+    });
+
+    it('reads nothing in a browser', async () => {
+        delete page.AuroraPhone;
+        const read = jest.spyOn(store, 'read');
+        await expect(find()).resolves.toEqual([]);
+        expect(read).not.toHaveBeenCalled();
     });
 });

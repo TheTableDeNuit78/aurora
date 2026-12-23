@@ -466,6 +466,9 @@
             "PLAYER": "Le lecteur à ouvrir",
             "PLAYER_ASK": "Demander à chaque fois",
             "PLAYER_NONE": "Aucun autre lecteur installé. VLC, par exemple, est gratuit.",
+            "DATA_PLAN": "Ton forfait",
+            "WIFI_ONLY": "Mettre à jour en Wi-Fi seulement",
+            "WIFI_ONLY_HINT": "Ton catalogue et les nouveautés d’Aurora attendent le Wi-Fi. À l’étranger, ils l’attendent toujours. Tes vidéos se lisent partout.",
             "SPACE": "La place prise",
             "SPACE_APP": "L’app elle-même",
             "SPACE_DATA": "Ton catalogue, tes comptes et tes réglages",
@@ -1682,6 +1685,7 @@
                 "SEASON_UNAVAILABLE_REASON": "l’app n’a pas pu lire le téléchargement, réessaie"
             },
             "TRAILER": "Bande-annonce",
+            "TRAILER_SEARCH": "Chercher la bande-annonce sur YouTube",
             "BAR_FAVORITES": "Favoris",
             "BAR_WATCHED": "Vu",
             "BAR_SEASON_WATCHED": "Saison vue",

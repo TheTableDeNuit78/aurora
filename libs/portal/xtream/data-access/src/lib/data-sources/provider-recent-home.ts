@@ -1,15 +1,15 @@
 import { PlaylistsService } from '@iptvnator/services';
 import {
     AURORA_RECENT_LIMIT,
+    heavyWaits,
     normalizeXtreamContentTypes,
-    onCountedNetwork,
     type AuroraRecentLists,
     type AuroraRecentRow,
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
+import { credentialsOf } from './provider-catalog-head';
 import {
     PROVIDER_LISTS_DAY_MS,
-    credentialsOf,
     sourceOf,
     type ProviderListsOwner,
 } from './provider-catalog-kept';
@@ -106,8 +106,9 @@ export async function providerRecentlyAdded(
 }
 
 /**
- * Once nothing plays and no finger is on the page; never on his mobile data,
- * 40 MB of films for a Home he only crosses. A failure says nothing.
+ * Once nothing plays and no finger is on the page; never on his mobile data
+ * unless he allowed it, 40 MB of films for a Home he only crosses. A failure
+ * says nothing.
  */
 async function askBehind(
     owner: ProviderRecentOwner,
@@ -119,12 +120,12 @@ async function askBehind(
     for (const { playlist, type } of wanted) {
         const { key: choices } = providerCategoryChoices(playlist.id, type);
         const list = `${playlist.id}:${type}`;
-        if (tried.get(list) === choices || onCountedNetwork()) continue;
+        if (tried.get(list) === choices || heavyWaits()) continue;
         tried.set(list, choices);
         try {
             await untouched(owner.catalogReloadGate);
             // The Wi-Fi may have gone during a whole film: asked once back.
-            if (onCountedNetwork()) {
+            if (heavyWaits()) {
                 tried.delete(list);
                 continue;
             }

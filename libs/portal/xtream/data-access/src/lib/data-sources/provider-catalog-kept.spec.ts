@@ -2,6 +2,10 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
+import {
+    keepPhoneSourcePin,
+    phoneSourcePinsOf,
+} from '@iptvnator/services/phone-source-pins';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     keepPhoneCategories,
@@ -374,7 +378,8 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         newPage(async () => void (await closed()));
         const mine = openCatalog(ACCOUNT);
         TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
-        providerGives(films(1));
+        // Fewer, yet not « much shorter » (`refuseShorter`).
+        providerGives(films(2_000));
 
         expect(await timed(movies())).toHaveLength(2_500);
         // A film launched at once, then watched without a finger.
@@ -392,7 +397,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         // Another film while they come: the screens wait again.
         apiService.getStreams.mockImplementation(async () => {
             film.next(true);
-            return films(1);
+            return films(2_000);
         });
         await pass(300);
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
@@ -401,10 +406,10 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         await pass(100);
         expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
         expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
-        expect(titles(await timed(movies()))).toEqual(['Film 0']);
+        expect(await timed(movies())).toHaveLength(2_000);
         // The parts no list uses any more left the phone.
-        expect(parts().sort()).toEqual(['', ':0']);
-        expect(fake.records.get(HEAD)).toMatchObject({ parts: 1 });
+        expect(parts().sort()).toEqual(['', ':0', ':1']);
+        expect(fake.records.get(HEAD)).toMatchObject({ parts: 2 });
         expect(
             (fake.records.get(HEAD) as { savedAt: number }).savedAt
         ).toBeGreaterThan(day);
@@ -453,7 +458,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(await timed(movies())).toHaveLength(3);
     });
 
-    it('on mobile data they wait for the Wi-Fi, a week at most', async () => {
+    it('on mobile data they wait for the Wi-Fi, however long', async () => {
         jest.useFakeTimers();
         await keptADayAgo(2);
         const network = { type: 'wifi' };
@@ -480,10 +485,10 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(await timed(movies())).toHaveLength(3);
 
         network.type = 'cellular';
-        jest.setSystemTime(Date.now() + 6 * PROVIDER_LISTS_DAY_MS);
+        jest.setSystemTime(Date.now() + 30 * PROVIDER_LISTS_DAY_MS);
         await back();
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        network.type = 'wifi';
         await back();
         expect(apiService.getStreams).toHaveBeenCalledTimes(2);
     });
@@ -535,12 +540,25 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         await settle();
     });
 
-    it('a deleted account takes its lists and his categories with it, and only its own', async () => {
+    it('a deleted account takes its lists, his categories and the copies he pinned with it, and only its own', async () => {
         await kept(1_500);
         fake.records.set('provider:another-account:movie', { parts: 1 });
         const choices = { hidden: [203], shownByHand: [2] };
-        for (const id of [ACCOUNT, 'another-account'])
+        for (const id of [ACCOUNT, 'another-account']) {
             keepPhoneCategories(localStorage, id, 'movies', choices);
+            const matchKey = `title:${id}`;
+            keepPhoneSourcePin(
+                localStorage,
+                {
+                    matchKey,
+                    playlistId: id,
+                    contentId: 7,
+                    portalType: 'xtream',
+                },
+                [matchKey],
+                []
+            );
+        }
         await dataSource.deletePlaylist(ACCOUNT);
         expect([...fake.records.keys()]).toEqual([
             'provider:another-account:movie',
@@ -549,6 +567,10 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             readPhoneCategories(localStorage, id, 'movies');
         expect(left(ACCOUNT)).toEqual({ hidden: [], shownByHand: [] });
         expect(left('another-account')).toEqual(choices);
+        expect(phoneSourcePinsOf(localStorage, ACCOUNT)).toBeNull();
+        expect(phoneSourcePinsOf(localStorage, 'another-account')).toHaveLength(
+            1
+        );
     });
 
     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {
