@@ -1,16 +1,36 @@
 {
- "source": "bd1fca31a9394bbfa773f6012eca38f7a10bd355",
+ "source": "1065d7af4a507187222d08d303ea592bc5571a9c",
  "lots": [
   "f2",
-  "lot-qui-lit.json",
-  "e2e-qui-lit.json"
+  "lot-dix.json",
+  "e2e-dix.json"
  ],
  "base": "fc48c72865547b4cfed2326b895745c923750e5d",
  "copie": "f2",
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
    "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "sorte": "web",
    "telephone": false
   }
  ],
@@ -20,18 +40,14 @@
    "apps/xtream-mock-server/src/app/live-format-fixture.spec.ts",
    "apps/xtream-mock-server/src/app/looping-live.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "reseau-agent-vide",
-    "specs": [
-     "apps/xtream-mock-server/src/app/looping-live.spec.ts"
-    ],
-    "tombe": "POST /cut-live breaks the live a player is reading",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
+   "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
    "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
    "apps/xtream-mock-server/src/app/live-format-fixture.spec.ts",
    "apps/xtream-mock-server/src/app/looping-live.spec.ts",
    "apps/xtream-mock-server/src/app/looping-live.ts"

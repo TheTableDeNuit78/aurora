@@ -1,3 +1,82 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
+index 67f1d7ca..ca8e4562 100644
+--- a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
+@@ -357,7 +357,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
+             const retryAll = page.getByTestId('downloads-retry-all');
+             await expect(retryAll).toHaveText('Tout réessayer');
+             // The button beside the title does not push the list down.
+-            await expect.poll(gap).toBeCloseTo(before, 0);
++            expect(await gap()).toBeCloseTo(before, 0);
+             await page.screenshot({
+                 animations: 'disabled',
+                 path: test.info().outputPath('telechargements-rates.png'),
+diff --git a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
+index 9b78bce5..73a67d9d 100644
+--- a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
+@@ -148,11 +148,9 @@ test.describe("Films' showcase download round", () => {
+             const at = () =>
+                 video.evaluate((el: HTMLVideoElement) => el.currentTime);
+             await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(0);
+-            await expect
+-                .poll(() =>
+-                    video.evaluate((el: HTMLVideoElement) => el.currentSrc)
+-                )
+-                .toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
++            expect(
++                await video.evaluate((el: HTMLVideoElement) => el.currentSrc)
++            ).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
+             // Its index, which ends it, then the rest where it was: never a
+             // second connection, never one of the player's.
+             const asked = [
+@@ -181,9 +179,9 @@ test.describe("Films' showcase download round", () => {
+             await page.screenshot({
+                 path: test.info().outputPath('film-en-cours.png'),
+             });
+-            await expect
+-                .poll(() => vodDownloads(page))
+-                .toEqual([expect.objectContaining({ status: 'downloading' })]);
++            expect(await vodDownloads(page)).toEqual([
++                expect.objectContaining({ status: 'downloading' }),
++            ]);
+ 
+             portal.release();
+             await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(20);
+diff --git a/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts b/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts
+index adc3ed78..e440acb4 100644
+--- a/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts
+@@ -178,9 +178,9 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
+         await cards.nth(0).click();
+         await expect(player).toBeVisible();
+         expect(page.url()).toContain('/workspace/downloads/2');
+-        await expect
+-            .poll(() => playedFiles(app))
+-            .toEqual(['/fictional/downloads/city-lights.mp4']);
++        expect(await playedFiles(app)).toEqual([
++            '/fictional/downloads/city-lights.mp4',
++        ]);
+         await page.getByTestId('workspace-header-back').click();
+         await expect(cards).toHaveCount(2);
+         expect(page.url()).toBe(url);
+@@ -188,12 +188,10 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
+         await cards.nth(1).focus();
+         await page.keyboard.press('Enter');
+         await expect(player).toBeVisible();
+-        await expect
+-            .poll(() => playedFiles(app))
+-            .toEqual([
+-                '/fictional/downloads/city-lights.mp4',
+-                '/fictional/downloads/observatory.mp4',
+-            ]);
++        expect(await playedFiles(app)).toEqual([
++            '/fictional/downloads/city-lights.mp4',
++            '/fictional/downloads/observatory.mp4',
++        ]);
+         await page.getByTestId('workspace-header-back').click();
+         await expect(cards).toHaveCount(2);
+ 
 diff --git a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
 index 31c0ebf9..feae06b5 100644
 --- a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
@@ -14,6 +93,66 @@ index 31c0ebf9..feae06b5 100644
                  // Since H26-5-1b (ef43e7134, 27 Nov 2026), a channel that has
                  // played and is cut restarts on its own, up to
                  // LIVE_MAX_NETWORK_ATTEMPTS tries
+diff --git a/apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts b/apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts
+index 833da4b3..e4fc4e7f 100644
+--- a/apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts
+@@ -211,11 +211,9 @@ test.describe('Aurora: the series imported before their list backdrops get them
+                      SELECT (SELECT id FROM categories WHERE type = 'live' LIMIT 1), 900000 + i, 'Logo ' || i, 'live',
+                             CASE WHEN i > 50 THEN '${logos.now}' ELSE '${logos.gone}' END || '/logos/' || i || '.png' FROM n`
+                 );
+-                // read once: the picture itself settles it, loaded or failed
+                 expect(await shows(page, `${logos.now}/logos/1.png`)).toBe(
+                     true
+                 );
+-                // read once: asked again, the new address could be known by then
+                 expect(await shows(page, `${logos.gone}/logos/1.png`)).toBe(
+                     false
+                 );
+@@ -321,11 +319,9 @@ test.describe('Aurora: the series imported before their list backdrops get them
+             app = await launchElectronApp(dataDir, fillOn);
+             try {
+                 // No search in this launch: what the last one kept.
+-                // read once: a retry would let this launch find it by itself
+                 expect(
+                     await shows(app.mainWindow, `${logos.gone}/logos/3.png`)
+                 ).toBe(true);
+-                // read once: the picture itself settles it, loaded or failed
+                 expect(
+                     await shows(app.mainWindow, `${logos.gone}/none.png`)
+                 ).toBe(false);
+diff --git a/apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts b/apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts
+index f4be736c..d65869d4 100644
+--- a/apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts
+@@ -470,21 +470,13 @@ test.describe('@telephone Films : la liste, une neuve sous les filtres (4-11), u
+ 
+             // L'interrupteur coupé : chaque carte reste, les places à tenir.
+             await rouvrirFilms(page, true);
+-            await expect
+-                .poll(
+-                    () =>
+-                        page
+-                            .locator(
+-                                'app-grid-list .grid-list__grid > mat-card'
+-                            )
+-                            .count(),
+-                    {
+-                        message:
+-                            'sans toutes les cartes, la comparaison ne prouverait rien',
+-                    }
+-                )
+-                .toBeGreaterThanOrEqual(300);
+             const avant = await placesDesCartes(page);
++            expect(
++                await page
++                    .locator('app-grid-list .grid-list__grid > mat-card')
++                    .count(),
++                'sans toutes les cartes, la comparaison ne prouverait rien'
++            ).toBeGreaterThanOrEqual(300);
+ 
+             await rouvrirFilms(page, false);
+             const descente = await descendreAuDoigt(page);
 diff --git a/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts b/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts
 index 1bfd1f64..8fb14e62 100644
 --- a/apps/xtream-mock-server/src/app/live-format-fixture.spec.ts
