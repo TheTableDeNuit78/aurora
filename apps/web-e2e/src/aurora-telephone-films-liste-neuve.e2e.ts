@@ -471,21 +471,12 @@ test.describe('@telephone Films : la liste, une neuve sous les filtres (4-11), u
             // L'interrupteur coupé : chaque carte reste, les places à tenir.
             await rouvrirFilms(page, true);
             const avant = await placesDesCartes(page);
-            // Sa descente, juste au-dessus, est ce qui les fait toutes venir.
-            await expect
-                .poll(
-                    () =>
-                        page
-                            .locator(
-                                'app-grid-list .grid-list__grid > mat-card'
-                            )
-                            .count(),
-                    {
-                        message:
-                            'sans toutes les cartes, la comparaison ne prouverait rien',
-                    }
-                )
-                .toBeGreaterThanOrEqual(300);
+            expect(
+                await page
+                    .locator('app-grid-list .grid-list__grid > mat-card')
+                    .count(),
+                'sans toutes les cartes, la comparaison ne prouverait rien'
+            ).toBeGreaterThanOrEqual(300);
 
             await rouvrirFilms(page, false);
             const descente = await descendreAuDoigt(page);

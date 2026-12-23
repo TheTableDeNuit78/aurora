@@ -17,7 +17,6 @@ import {
     FavoriteItem,
     EpgQueueService,
     FavoritesService,
-    XtreamSeenQualityService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
@@ -1016,15 +1015,6 @@ describe('PortalChannelsListComponent', () => {
             .injector.get(ChannelListItemComponent);
         expect(virtualScroll.itemSize).toBe(52);
         expect(channelRow.showEpg()).toBe(false);
-        // Idea 50: said once the channel was watched here.
-        expect(channelRow.seenQuality()).toBeNull();
-        currentPlaylist.set(demoPlaylist);
-        TestBed.inject(XtreamSeenQualityService).note(demoPlaylist.id, 50, {
-            quality: '4K',
-            frameRate: null,
-        });
-        fixture.detectChanges();
-        expect(channelRow.seenQuality()).toBe('4K');
         expect(
             fixture.nativeElement
                 .querySelector('.channel-list-item')

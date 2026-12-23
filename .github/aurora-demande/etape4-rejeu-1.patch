@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
+index fb5c81d..c44de0c 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
+@@ -342,7 +342,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
+         id: 'import-export-data',
+         section: 'backup',
+         labelKey: 'SETTINGS.IMPORT_EXPORT_DATA',
+-        phoneLabelKey: 'SETTINGS.IMPORT_DATA',
+         descriptionKey: 'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
+         phoneDescriptionKey: 'SETTINGS.IMPORT_DATA_DESCRIPTION',
+         requires: ['backup-page'],

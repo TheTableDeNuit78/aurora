@@ -17,10 +17,8 @@ import {
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
     normalizePreferredTrackLanguage,
-    normalizeStartPictureFormat,
     normalizeStartupWindowMode,
     Settings,
-    type StartPictureFormat,
     StartupBehavior,
     StartupWindowMode,
     StreamFormat,
@@ -54,10 +52,6 @@ export function createSettingsForm(
         // Idea 36 (C105): « none », the stream's own default track.
         preferredAudioLanguage: '',
         preferredSubtitleLanguage: '',
-        // Idea 4: the whole picture, until another one is picked.
-        filmPictureFormat: 'no' as StartPictureFormat,
-        seriesPictureFormat: 'no' as StartPictureFormat,
-        channelPictureFormat: 'no' as StartPictureFormat,
         m3uVodDetails: true,
         ageRatingCountry: 'auto',
         ...(supportsEpg
@@ -178,13 +172,6 @@ export function createSettingsFromFormValue(
         ),
         preferredSubtitleLanguage: normalizePreferredTrackLanguage(
             value.preferredSubtitleLanguage
-        ),
-        filmPictureFormat: normalizeStartPictureFormat(value.filmPictureFormat),
-        seriesPictureFormat: normalizeStartPictureFormat(
-            value.seriesPictureFormat
-        ),
-        channelPictureFormat: normalizeStartPictureFormat(
-            value.channelPictureFormat
         ),
         m3uVodDetails: value.m3uVodDetails ?? true,
         ageRatingCountry: normalizeAgeRatingCountry(value.ageRatingCountry),

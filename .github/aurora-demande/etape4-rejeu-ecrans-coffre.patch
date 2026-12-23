@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index b99dfa0..06e68d3 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -105,7 +105,6 @@ export class PhoneFirebaseService {
+             this.connection = await connectionInVault(window);
+             if (this.connection !== null) return;
+             this.leave();
+-            this.error.set('vault-lost');
+         } catch {
+             // The app did not answer: « Relire » asks it again.
+         }

@@ -1,6 +1,5 @@
 import { DatePipe } from '@angular/common';
 import {
-    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -260,11 +259,6 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
         effect(() => {
             this.shownProgram();
             untracked(() => this.nowMs.set(Date.now()));
-        });
-        // Idea 57: the guide may open on a programme, before the observer's
-        // first word: drawn tall, the strip offers its sheet at once.
-        afterNextRender(() => {
-            if (this.readTall()) this.setTallSheet(true);
         });
     }
 

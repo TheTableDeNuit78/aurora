@@ -108,49 +108,6 @@ describe('ChannelListItemComponent', () => {
         expect(button.textContent).toContain('Evening bulletin');
     });
 
-    // Idea 50: on the row's last line, whichever it is.
-    it.each([
-        ['before its programme’s times', true, true, '.epg-timeline--seen'],
-        ['before « no programme »', true, false, '.epg-placeholder'],
-        ['after its name, the guide off', false, true, '.channel-name-row'],
-    ])(
-        'says what the channel really sent %s, once it was watched',
-        (_where, showEpg, onAir, line) => {
-            fixture.componentRef.setInput('name', 'News');
-            fixture.componentRef.setInput('showEpg', showEpg);
-            fixture.componentRef.setInput(
-                'epgProgram',
-                onAir
-                    ? {
-                          start: '2026-11-02T19:00:00Z',
-                          stop: '2026-11-02T20:00:00Z',
-                          channel: '1',
-                          title: 'Evening bulletin',
-                          desc: null,
-                          category: null,
-                      }
-                    : null
-            );
-            fixture.detectChanges();
-            const said = () =>
-                Array.from(
-                    (
-                        fixture.nativeElement as HTMLElement
-                    ).querySelectorAll<HTMLElement>(
-                        '[data-test-id="channel-seen-quality"]'
-                    )
-                );
-            expect(said()).toEqual([]);
-
-            fixture.componentRef.setInput('seenQuality', '1080p · 50 i/s');
-            fixture.detectChanges();
-            expect(said().map((part) => part.textContent)).toEqual([
-                '1080p · 50 i/s',
-            ]);
-            expect(said()[0].parentElement?.matches(line)).toBe(true);
-        }
-    );
-
     it('formats preview times from timestamp fields when raw strings are offset', () => {
         const startTimestamp = Math.floor(
             Date.parse('2026-04-05T05:30:00.000Z') / 1000

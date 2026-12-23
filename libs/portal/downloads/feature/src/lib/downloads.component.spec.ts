@@ -38,13 +38,11 @@ import { BehaviorSubject, NEVER, type Observable, Subject } from 'rxjs';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
 import type { DownloadActionResult } from './download-actions';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
-import { DownloadRelocationActionsService } from './download-relocation-actions.service';
 import type { DownloadSeriesCardViewModel } from './download-manager.viewmodel';
 import { DownloadsComponent } from './downloads.component';
 import { LIBRARY_RESCAN_MIN_MS } from './library/library-rescan';
 import { deferred, download } from './testing/download-item.fixture';
 import { registerOpeningCases } from './testing/downloads-opening.cases';
-import { registerRelocationCases } from './testing/downloads-relocation.cases';
 import type { ThroughputPanelData } from './throughput/download-throughput-panel.component';
 
 interface ConfirmConfig {
@@ -298,7 +296,6 @@ describe('DownloadsComponent', () => {
                             useFactory: () => listSearch,
                         },
                         DownloadManagerActionsService,
-                        DownloadRelocationActionsService,
                     ],
                 },
             })
@@ -1239,7 +1236,7 @@ describe('DownloadsComponent', () => {
         expect(dialogActionUnsubscribe).toHaveBeenCalledTimes(1);
     });
 
-    const suite = () => ({
+    registerOpeningCases(() => ({
         fixture,
         component,
         downloads,
@@ -1250,9 +1247,7 @@ describe('DownloadsComponent', () => {
         activatedRoute,
         routeParams,
         queryParams,
-    });
-    registerOpeningCases(suite);
-    registerRelocationCases(suite);
+    }));
 
     it('renders one scroll owner with fixed controls and the two lists of rows', () => {
         downloads.set([download(14, { status: 'downloading' }), download(15)]);

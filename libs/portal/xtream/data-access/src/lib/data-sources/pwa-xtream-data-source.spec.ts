@@ -316,8 +316,6 @@ describe('PwaXtreamDataSource', () => {
             { stream_id: 3, name: 'Synthetic Sport World', category_id: '2' },
             { stream_id: 4, name: 'Synthetic Sport Sur', category_id: '3' },
         ]);
-        const ids = (rows: unknown) =>
-            (rows as XtreamContentItem[]).map((item) => item.xtream_id);
         const shown = async () => ({
             categories: (
                 await dataSource.getCategories(
@@ -329,25 +327,19 @@ describe('PwaXtreamDataSource', () => {
             kept: (
                 await dataSource.getCachedCategories('playlist-1', 'live')
             ).map((category) => category.category_id),
-            titles: ids(
-                await dataSource.getContent('playlist-1', credentials, 'live')
-            ),
-            cached: ids(
-                await dataSource.getCachedContent('playlist-1', 'live')
-            ),
-            found: ids(
-                await dataSource.searchContent('playlist-1', 'sport', ['live'])
-            ),
-            // Idea 115: mistyped.
-            near: ids(
-                await dataSource.searchContent(
+            titles: (
+                (await dataSource.getContent(
                     'playlist-1',
-                    'sprot',
-                    ['live'],
-                    false,
-                    true
-                )
-            ),
+                    credentials,
+                    'live'
+                )) as XtreamContentItem[]
+            ).map((item) => item.xtream_id),
+            cached: (
+                await dataSource.getCachedContent('playlist-1', 'live')
+            ).map((item) => item.xtream_id),
+            found: (
+                await dataSource.searchContent('playlist-1', 'sport', ['live'])
+            ).map((item) => item.xtream_id),
         });
         const reloadCategories = jest.fn().mockResolvedValue(undefined);
         TestBed.inject(XTREAM_OPEN_CATALOGS).add({
@@ -362,7 +354,6 @@ describe('PwaXtreamDataSource', () => {
             titles: [1],
             cached: [1],
             found: [1],
-            near: [1],
         });
         // A favorite or a history row of a title left out still finds it, and
         // « Gérer les catégories » still lists every category.
@@ -395,7 +386,6 @@ describe('PwaXtreamDataSource', () => {
             titles: [1, 2, 3, 4],
             cached: [1, 2, 3, 4],
             found: [1, 2, 3, 4],
-            near: [1, 2, 3, 4],
         });
         expect(apiService.getCategories).toHaveBeenCalledTimes(1);
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);

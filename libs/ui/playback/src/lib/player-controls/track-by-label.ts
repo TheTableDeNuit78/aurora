@@ -6,15 +6,6 @@ import {
 } from '../web-video-support/web-video-native-audio-tracks';
 import { cleanTrackTitle } from '../web-video-support/web-video-track-title';
 
-/**
- * The name a choice is kept under. Idea 17: a film may hold the same subtitles
- * as text and as pictures, both « Français ». « PGS » is a format: a film with
- * only one of the two finds it all the same ({@link namedOnce}).
- */
-export function keptLabel({ label, picture }: PlayerTrack): string {
-    return picture ? `${label} · PGS` : label;
-}
-
 /** The track a remembered line names (`TitleChoices`): by its exact name, else by an older one. */
 export function trackByLabel(
     tracks: PlayerTrack[],
@@ -22,7 +13,7 @@ export function trackByLabel(
 ): PlayerTrack | undefined {
     return label === undefined
         ? undefined
-        : (tracks.find((track) => keptLabel(track) === label) ??
+        : (tracks.find((track) => track.label === label) ??
               (label
                   ? tracks.find((track) => namedOnce(track, label))
                   : undefined));

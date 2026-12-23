@@ -10,10 +10,7 @@ import type {
     DownloadLibraryEntity,
     DownloadSeriesCardViewModel,
 } from '../download-library.viewmodel';
-import {
-    DownloadDiskTabComponent,
-    LIBRARY_VIEW_STORAGE_KEY,
-} from './download-disk-tab.component';
+import { DownloadLibraryListComponent } from './download-library-list.component';
 
 // C66 2 B (Hugo, 18 Nov 2026 at 12:55): « Où vous en êtes », how far the
 // same film or episode was watched in streaming — same source, same number,
@@ -133,16 +130,13 @@ function text(element: Element | null | undefined): string {
     return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-// The list as the tab shows it: the tab reads what was watched.
-describe('DownloadDiskTabComponent « Où vous en êtes » (C66 2 B)', () => {
+describe('DownloadLibraryListComponent « Où vous en êtes » (C66 2 B)', () => {
     let reads: jest.Mock;
 
     async function render(
         entities: readonly DownloadLibraryEntity[],
-        positions: Record<string, PlaybackPositionData[] | Error>,
-        view: 'list' | 'posters' = 'list'
+        positions: Record<string, PlaybackPositionData[] | Error>
     ) {
-        localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, view);
         reads = jest.fn(async (playlistId: string) => {
             const rows = positions[playlistId] ?? [];
             if (rows instanceof Error) throw rows;
@@ -150,7 +144,7 @@ describe('DownloadDiskTabComponent « Où vous en êtes » (C66 2 B)', () => {
         });
         TestBed.configureTestingModule({
             imports: [
-                DownloadDiskTabComponent,
+                DownloadLibraryListComponent,
                 NoopAnimationsModule,
                 TranslateModule.forRoot(),
             ],
@@ -164,7 +158,7 @@ describe('DownloadDiskTabComponent « Où vous en êtes » (C66 2 B)', () => {
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('fr', FR);
         translate.use('fr');
-        const fixture = TestBed.createComponent(DownloadDiskTabComponent);
+        const fixture = TestBed.createComponent(DownloadLibraryListComponent);
         fixture.componentRef.setInput('entities', entities);
         await fixture.whenStable();
         await new Promise((resolve) => setTimeout(resolve));
@@ -365,132 +359,5 @@ describe('DownloadDiskTabComponent « Où vous en êtes » (C66 2 B)', () => {
         await fixture.whenStable();
         expect(reads).toHaveBeenCalledTimes(1);
         expect(reads).toHaveBeenCalledWith('source-a');
-    });
-
-    // Idea 140 (Hugo's pick): « un bouton « Choisir ce qui est fini » coche
-    // ces films ; tu vois la place que ça libère, tu confirmes ».
-    describe('« Choisir ce qui est fini »', () => {
-        const FILM = movie(1, 101, 3_200_000_000);
-        const STARTED = movie(2, 102, 1_000_000_000);
-        const SEEN = series(
-            'series:a:4',
-            4,
-            [
-                [1, 1, 401],
-                [1, 2, 402],
-            ],
-            2_400_000_000
-        );
-        // Its first episode alone was watched: the row would take the second.
-        const HALF_SEEN = series(
-            'series:a:5',
-            5,
-            [
-                [1, 1, 501],
-                [1, 2, 502],
-            ],
-            2_000_000_000
-        );
-        const POSITIONS = {
-            'source-a': [
-                vod(101, 6500, 6540),
-                vod(102, 600, 6000),
-                episode(4, 401, 2600, 2600),
-                episode(4, 402, 2600, 2600),
-                episode(5, 501, 2600, 2600),
-            ],
-        };
-
-        function byTestId(root: HTMLElement, id: string): HTMLElement | null {
-            return root.querySelector(`[data-test-id="${id}"]`);
-        }
-
-        function ticked(root: HTMLElement): (string | null)[] {
-            return [
-                ...root.querySelectorAll<HTMLInputElement>(
-                    '[data-test-id="library-list-check"]'
-                ),
-            ]
-                .filter((check) => check.checked)
-                .map((check) => check.getAttribute('aria-label'));
-        }
-
-        it('ticks what he watched to the end, from the posters too, and says what it frees', async () => {
-            const { fixture, root } = await render(
-                [FILM, STARTED, SEEN, HALF_SEEN, REPLAY],
-                POSITIONS,
-                'posters'
-            );
-            const removed = jest.fn();
-            fixture.componentInstance.removeMany.subscribe(removed);
-            const finished = () => byTestId(root, 'downloads-disk-finished');
-            expect(root.querySelector('app-download-library-list')).toBeNull();
-            expect(text(finished())).toBe('Choisir ce qui est fini');
-            expect(finished()?.getAttribute('aria-pressed')).toBe('false');
-
-            finished()?.click();
-            await fixture.whenStable();
-            expect(ticked(root)).toEqual(['Choisir Film 1', 'Choisir Série 4']);
-            expect(text(byTestId(root, 'library-list-chosen'))).toBe(
-                '2 choisis · 5,2 Go'
-            );
-            expect(finished()?.getAttribute('aria-pressed')).toBe('true');
-            // The view kept for the next visit is still the one he chose.
-            expect(localStorage.getItem(LIBRARY_VIEW_STORAGE_KEY)).toBe(
-                'posters'
-            );
-            byTestId(root, 'library-list-remove-chosen')?.click();
-            expect(
-                removed.mock.calls[0][0].map(({ id }: DownloadItem) => id)
-            ).toEqual([1, 40, 41]);
-
-            finished()?.click();
-            await fixture.whenStable();
-            expect(ticked(root)).toEqual([]);
-            expect(byTestId(root, 'library-list-bar')).toBeNull();
-        });
-
-        it('keeps what he ticked by hand, and ticks only what is on the screen', async () => {
-            const { fixture, root } = await render(
-                [FILM, STARTED, SEEN],
-                POSITIONS
-            );
-            const press = async (id: string) => {
-                byTestId(root, id)?.click();
-                await fixture.whenStable();
-            };
-            root.querySelector<HTMLInputElement>(
-                '[data-test-id="library-list-row-movie:2"] input'
-            )?.click();
-            await fixture.whenStable();
-            await press('downloads-disk-finished');
-            expect(ticked(root)).toHaveLength(3);
-            await press('downloads-disk-finished');
-            expect(ticked(root)).toEqual(['Choisir Film 2']);
-
-            await press('downloads-disk-kind-movies');
-            await press('downloads-disk-finished');
-            await press('downloads-disk-kind-all');
-            expect(ticked(root)).toEqual(['Choisir Film 1', 'Choisir Film 2']);
-
-            // Back to the posters: the ticks leave with the list, as before.
-            await press('downloads-disk-view-posters');
-            await press('downloads-disk-view-list');
-            expect(ticked(root)).toEqual([]);
-        });
-
-        it('ticks nothing on a guess, and goes when nothing on the screen is finished', async () => {
-            const { fixture, root } = await render(
-                [FILM, HALF_SEEN, movie(3, 301, 1, 'source-b')],
-                { ...POSITIONS, 'source-b': new Error('read failed') }
-            );
-            byTestId(root, 'downloads-disk-finished')?.click();
-            await fixture.whenStable();
-            expect(ticked(root)).toEqual(['Choisir Film 1']);
-
-            byTestId(root, 'downloads-disk-kind-series')?.click();
-            await fixture.whenStable();
-            expect(byTestId(root, 'downloads-disk-finished')).toBeNull();
-        });
     });
 });

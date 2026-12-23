@@ -1,0 +1,187 @@
+<section class="settings-section" id="firebase-backup">
+    <div class="settings-section__header">
+        <h3>{{ 'SETTINGS.FIREBASE_BACKUP.TITLE' | translate }}</h3>
+    </div>
+    <p class="settings-section__desc">
+        {{ 'SETTINGS.PHONE_FIREBASE.DESCRIPTION' | translate }}
+    </p>
+    <div class="settings-card">
+        <div class="setting-item" data-setting-id="firebase-backup">
+            <div class="setting-item__meta">
+                <h4 data-test="state">
+                    {{
+                        (firebase.reading()
+                            ? 'SETTINGS.PHONE_FIREBASE.READING'
+                            : firebase.connected()
+                              ? 'SETTINGS.PHONE_FIREBASE.CONNECTED'
+                              : 'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
+                        ) | translate
+                    }}
+                </h4>
+                @if (firebase.connected()) {
+                    <p data-test="email">{{ firebase.project().email }}</p>
+                }
+                @if (firebase.project().readAt; as at) {
+                    <p data-test="last-read">
+                        {{
+                            'SETTINGS.PHONE_FIREBASE.LAST_READ'
+                                | translate
+                                    : { date: (at | date: 'dd/MM/yyyy HH:mm') }
+                        }}
+                    </p>
+                }
+                @if (errorKey(); as key) {
+                    <p
+                        class="firebase-phone__message firebase-phone__message--error"
+                        role="alert"
+                        data-test="error"
+                    >
+                        {{ key | translate }}
+                    </p>
+                }
+                <div role="status" aria-live="polite" aria-atomic="true">
+                    @if (doneKey(); as key) {
+                        <p
+                            class="firebase-phone__message firebase-phone__message--done"
+                            data-test="done"
+                        >
+                            <mat-icon svgIcon="check" aria-hidden="true" />
+                            <span>{{ key | translate }}</span>
+                        </p>
+                    }
+                </div>
+            </div>
+            @if (firebase.connected()) {
+                <div class="setting-item__control inline-actions">
+                    <button
+                        mat-flat-button
+                        type="button"
+                        class="inline-actions__button settings-primary-button"
+                        data-test="read-again"
+                        [attr.aria-busy]="firebase.reading()"
+                        [disabled]="firebase.reading()"
+                        (click)="firebase.reread()"
+                    >
+                        @if (firebase.reading()) {
+                            <mat-progress-spinner
+                                class="button-spinner"
+                                diameter="16"
+                                mode="indeterminate"
+                                aria-hidden="true"
+                            />
+                        }
+                        <span class="inline-actions__label">{{
+                            'SETTINGS.PHONE_FIREBASE.READ_AGAIN' | translate
+                        }}</span>
+                    </button>
+                    <button
+                        mat-stroked-button
+                        type="button"
+                        class="inline-actions__button"
+                        data-test="sign-out"
+                        [disabled]="firebase.reading()"
+                        (click)="disconnect()"
+                    >
+                        {{ 'SETTINGS.FIREBASE_BACKUP.SIGN_OUT' | translate }}
+                    </button>
+                </div>
+            }
+        </div>
+
+        @if (!firebase.connected()) {
+            <!-- No form of its own: the whole page is one already. -->
+            <div
+                class="setting-item__sub firebase-phone__fields"
+                (keydown.enter)="$event.preventDefault(); connect()"
+            >
+                <p data-test="paste-help">
+                    {{ 'SETTINGS.PHONE_FIREBASE.PASTE_HELP' | translate }}
+                </p>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{
+                        'SETTINGS.FIREBASE_BACKUP.API_KEY' | translate
+                    }}</mat-label>
+                    <input
+                        matInput
+                        data-test="api-key"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        [value]="apiKey()"
+                        [disabled]="firebase.reading()"
+                        (input)="typed('apiKey', $event)"
+                    />
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{
+                        'SETTINGS.FIREBASE_BACKUP.DATABASE_URL' | translate
+                    }}</mat-label>
+                    <input
+                        matInput
+                        type="url"
+                        data-test="database-url"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        placeholder="https://…firebasedatabase.app"
+                        [value]="databaseUrl()"
+                        [disabled]="firebase.reading()"
+                        (input)="typed('databaseUrl', $event)"
+                    />
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{
+                        'SETTINGS.FIREBASE_BACKUP.EMAIL' | translate
+                    }}</mat-label>
+                    <input
+                        matInput
+                        type="email"
+                        data-test="email-field"
+                        autocomplete="username"
+                        [value]="email()"
+                        [disabled]="firebase.reading()"
+                        (input)="typed('email', $event)"
+                    />
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>{{
+                        'SETTINGS.FIREBASE_BACKUP.PASSWORD' | translate
+                    }}</mat-label>
+                    <input
+                        matInput
+                        type="password"
+                        data-test="password"
+                        autocomplete="current-password"
+                        enterkeyhint="go"
+                        [value]="password()"
+                        [disabled]="firebase.reading()"
+                        (input)="typed('password', $event)"
+                    />
+                </mat-form-field>
+                <div class="inline-actions">
+                    <button
+                        mat-flat-button
+                        type="button"
+                        class="inline-actions__button settings-primary-button"
+                        data-test="sign-in"
+                        [attr.aria-busy]="firebase.reading()"
+                        [disabled]="firebase.reading()"
+                        (click)="connect()"
+                    >
+                        @if (firebase.reading()) {
+                            <mat-progress-spinner
+                                class="button-spinner"
+                                diameter="16"
+                                mode="indeterminate"
+                                aria-hidden="true"
+                            />
+                        }
+                        <span class="inline-actions__label">{{
+                            'SETTINGS.FIREBASE_BACKUP.SIGN_IN' | translate
+                        }}</span>
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</section>

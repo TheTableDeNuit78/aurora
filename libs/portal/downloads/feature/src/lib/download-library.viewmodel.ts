@@ -1,4 +1,4 @@
-import { keptImage, type DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services';
 
 export interface DownloadLibraryRow {
     readonly seasonUnknown?: boolean;
@@ -51,24 +51,6 @@ export type DownloadItemCardViewModel =
 
 export type DownloadLibraryEntity =
     DownloadItemCardViewModel | DownloadSeriesCardViewModel;
-
-/**
- * The poster to draw: the one kept on this PC (idea 138), else the one on the
- * Internet, the first that has not failed; none leaves the placeholder.
- */
-export function libraryArtwork(
-    entity: DownloadLibraryEntity,
-    failed: ReadonlySet<string>
-): string | undefined {
-    const { address, rows } =
-        entity.kind === 'series'
-            ? { address: entity.posterUrl, rows: entity.members }
-            : { address: entity.item.posterUrl, rows: [entity.item] };
-    if (!address?.trim()) return undefined;
-    return [keptImage(rows, address), address].find(
-        (url) => url !== undefined && !failed.has(url)
-    );
-}
 
 const STANDARD_EPISODE_TITLE = /^(.+?) - (?:S\d{2,})?E\d{2,} - /;
 const MALFORMED_DOWNLOAD_ID_CLASS = {

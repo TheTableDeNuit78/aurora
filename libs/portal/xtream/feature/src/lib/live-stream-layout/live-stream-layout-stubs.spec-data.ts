@@ -61,8 +61,6 @@ export class StubGridListComponent {
     readonly startingIds = input<ReadonlySet<string> | null>(null);
     /** The programme on air under each tile on screen (C88 A). */
     readonly tilePrograms = input<ReadonlyMap<string, unknown> | null>(null);
-    /** What a channel really sent when it was watched here (idea 50). */
-    readonly seenQuality = input<((id: number) => string | null) | null>(null);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
@@ -91,6 +89,7 @@ export class StubWebPlayerViewComponent {
     readonly accountInUse = input(false);
     readonly hasStartedPlayback = signal(false);
     readonly retryFailedPlayback = jest.fn(() => false);
+    readonly pausedByAurora = jest.fn(() => false);
 }
 
 // Matches both live-panel selectors so the host's timeline ↔ list swap can be
