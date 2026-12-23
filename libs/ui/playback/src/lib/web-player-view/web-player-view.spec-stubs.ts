@@ -41,6 +41,11 @@ export class StubHtmlVideoPlayerComponent {
     readonly nextEpisodeRequested = output<void>();
     /** A player without a cut relay: nothing to restart in it. */
     restartCut = (): boolean => false;
+
+    /** 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: the test says what it does. */
+    letGoOfCutFilm(): void {
+        return undefined;
+    }
 }
 
 @Component({

@@ -114,9 +114,6 @@
             "@iptvnator/workspace/shell/feature": [
                 "libs/workspace/shell/feature/src/index.ts"
             ],
-            "@iptvnator/workspace/shell/feature/sources": [
-                "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
-            ],
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
             ],
@@ -316,6 +313,9 @@
             ],
             "@iptvnator/shared/interfaces/age-rating": [
                 "libs/shared/interfaces/src/age-rating.ts"
+            ],
+            "@iptvnator/shared/interfaces/title-search": [
+                "libs/shared/interfaces/src/lib/title-search.util.ts"
             ],
             "@iptvnator/shared/tmdb/certifications": [
                 "libs/shared/tmdb/src/lib/tmdb-certifications.ts"

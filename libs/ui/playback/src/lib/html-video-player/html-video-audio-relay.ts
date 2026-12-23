@@ -81,7 +81,7 @@ export class HtmlVideoAudioRelay {
     readonly stream: AudioRelayStream;
     private attached = false;
     /** The subtitles of the relayed film, in the element's subtitle menu. */
-    readonly filmSubtitles: WebVideoFilmSubtitles;
+    private readonly filmSubtitles: WebVideoFilmSubtitles;
     /** C301 step 2: the menu asked for the film's subtitles. */
     private subtitlesAsked = false;
     /** That ask's relay is opening. */

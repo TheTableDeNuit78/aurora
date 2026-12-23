@@ -439,6 +439,7 @@ describe('history provider projections', () => {
                 {
                     favoriteUidSet: signal(new Set<string>()),
                     clickedStars: new ClickedStars(),
+                    starNotes: { note: () => () => undefined },
                     heartWrites: new Map(),
                     heartsWritten: 0,
                     ownChanges: 0,

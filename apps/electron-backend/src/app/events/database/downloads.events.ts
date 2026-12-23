@@ -12,7 +12,6 @@ import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
 import { DownloadDirectoryAuthorizer } from './download-directory-authorization';
 import { downloadFolderExists } from './download-folder-exists';
-import { diskSpaceRequest } from './download-space-request';
 import { deleteDownloadFilesRequest } from './download-file-deletion';
 import {
     redownloadDownloadFileRequest,
@@ -302,13 +301,6 @@ ipcMain.handle('DOWNLOADS_GET_DEFAULT_FOLDER', async () => {
 // DOWNLOADS_GET_DEFAULT_FOLDER returns.
 ipcMain.handle('DOWNLOADS_FOLDER_EXISTS', (_event, folder: unknown) =>
     downloadFolderExists(folder)
-);
-
-// Idea 132: the room of the download folder's disk, and the waiting rows whose
-// disk has what they need again. The page resumes them: it alone knows whether
-// a film is playing.
-ipcMain.handle('DOWNLOADS_DISK_SPACE', () =>
-    diskSpaceRequest(() => downloadDirectoryAuthorizer.getPreferredDirectory())
 );
 
 /**

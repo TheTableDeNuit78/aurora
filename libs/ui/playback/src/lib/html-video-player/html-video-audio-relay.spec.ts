@@ -967,7 +967,6 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
             [40, 42],
         ]);
 
-        french.mode = 'showing';
         relay.seek(630);
         expect(cueTimes(french)).toEqual([[10, 12]]);
         relay.seek(0);
