@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 1595c9ed..539f5cb9 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -564,7 +564,7 @@ export class PortalChannelsListComponent implements OnDestroy {
+             if (!this.lacksProgram(streamId)) continue;
+             const program = this.pickProgramFor(streamId, items);
+             if (!program) continue;
+-            this.setProgram(streamId, program);
++            this.applyProgram(streamId, program);
+             changed = true;
+         }
+         if (changed) this.cdr.markForCheck();

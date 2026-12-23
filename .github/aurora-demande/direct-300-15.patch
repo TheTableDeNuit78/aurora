@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+index d88f7845..945f3a67 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+@@ -222,7 +222,7 @@ export class EpgQueueService implements OnDestroy {
+         for (const [index, entry] of entries.entries()) {
+             const { streamId } = entry;
+             // Its guide changed while this one was read.
+-            if (this.epochOf(streamId) !== epochs[index]) continue;
++            if (epochs[index] < 0) continue;
+             const known = this.getCached(streamId);
+             if (known) {
+                 shown.set(streamId, known);

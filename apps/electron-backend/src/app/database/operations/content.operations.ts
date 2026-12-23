@@ -13,7 +13,10 @@ import {
     frenchContentCondition,
     frenchContentConditionOf,
 } from '../content-language-filter';
-export { getContentByXtreamId } from './content-identity-lookup';
+export {
+    getContentByXtreamId,
+    getContentByXtreamIds,
+} from './content-identity-lookup';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
@@ -244,10 +247,24 @@ export async function hasContent(
     playlistId: string,
     type: 'live' | 'movie' | 'series'
 ): Promise<boolean> {
-    // Titles kept for him alone are not a saved catalog to fall back on. One
-    // title is enough to know: counting them all first (107 000 films) held
-    // the first opening of Films 21 to 33 ms, for the same yes or no.
-    return hasCatalogTitles(db, playlistId, type);
+    const result = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(schema.content)
+        .innerJoin(
+            schema.categories,
+            eq(schema.content.categoryId, schema.categories.id)
+        )
+        .where(
+            and(
+                eq(schema.categories.playlistId, playlistId),
+                eq(schema.content.type, type)
+            )
+        );
+
+    // Titles kept for him alone are not a saved catalog to fall back on.
+    return (
+        result[0].count > 0 && (await hasCatalogTitles(db, playlistId, type))
+    );
 }
 
 /** What one playlist holds, by type (T19d, the « Catalogue » box of Comptes). */

@@ -1,82 +1,184 @@
 {
- "source": "8e60251c6fbdfb26773183f9ef86aef5242e46a6",
+ "source": "303eab18eacd9af8c1ea2e5415a4435d8bfef55f",
  "lots": [
   "commit",
-  "base-chrono.json"
+  "direct-300.cjs"
  ],
- "base": "c60d5050c85d5a5be2b6c1ea3343df3963b0691b",
+ "base": "7b4791f1b0fa6eb557bb91351bc43f2d9f3e924a",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/base-ceiling.test.mjs"
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue-invalidation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-preview-program.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refill-limiter.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": [
-   "tools/aurora-speed/base-speed.mts"
-  ],
-  "mesures": [
+  "fausses": [
    {
-    "id": "chrono-recherche",
-    "banc": "tools/aurora-speed/base-speed.mts",
-    "cle": "recherche",
-    "avant": "patch",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "une recherche par le nom français ; sur sa base : 59 contre 19 ms"
+    "id": "direct-300-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are shown at once from this PC, one read at a time",
+    "dit": "la pause remise avant ce que le PC sait"
    },
    {
-    "id": "chrono-tele",
-    "banc": "tools/aurora-speed/base-speed.mts",
-    "cle": "tele",
-    "avant": "patch",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "« À la télé » ; sur sa base : 45 à 50 contre 8 à 14 ms"
+    "id": "direct-300-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are shown at once from this PC, one read at a time",
+    "dit": "une lecture de plus à chaque ligne qui passe"
    },
    {
-    "id": "chrono-pays",
-    "banc": "tools/aurora-speed/base-speed.mts",
-    "cle": "pays",
-    "avant": "patch",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "les pays des titres de l'Accueil ; sur sa base : 425 contre 116 ms"
+    "id": "direct-300-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are shown at once from this PC, one read at a time",
+    "dit": "les lignes arrivées pendant la lecture oubliées"
    },
    {
-    "id": "chrono-lot",
-    "banc": "tools/aurora-speed/base-speed.mts",
-    "cle": "lot",
-    "avant": "patch",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "un lot de 25 noms de TMDB ; sur sa base, la relecture des noms : 86 à 102 contre 0,4 à 0,7 ms"
+    "id": "direct-300-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are shown at once from this PC, one read at a time",
+    "dit": "la liste redessinée à chaque ligne"
    },
    {
-    "id": "chrono-compte",
-    "banc": "tools/aurora-speed/base-speed.mts",
-    "cle": "compte",
-    "avant": "patch",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "le compte a-t-il des films ; sur sa base : 32,1 contre 1,6 ms"
+    "id": "direct-300-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are shown at once from this PC, one read at a time",
+    "dit": "le fournisseur demandé sans attendre le repos"
    },
    {
-    "id": "chrono-titres",
-    "banc": "tools/aurora-speed/base-speed.mts",
-    "cle": "titres",
-    "avant": "patch",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "200 titres de TMDB dans les comptes ; sur sa base : 488 contre 274 ms"
+    "id": "direct-300-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are shown at once from this PC, one read at a time",
+    "dit": "le fournisseur oublié quand le PC sert toutes les lignes"
+   },
+   {
+    "id": "direct-300-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are heard under an unchanged range, and after a search with no result",
+    "dit": "une autre catégorie sous la même plage pas entendue"
+   },
+   {
+    "id": "direct-300-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are heard under an unchanged range, and after a search with no result",
+    "dit": "la liste revenue après une recherche vide pas suivie"
+   },
+   {
+    "id": "direct-300-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "replace one that is over, and never come from another account",
+    "dit": "un programme fini gardé sous une ligne qui revient"
+   },
+   {
+    "id": "direct-300-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "replace one that is over, and never come from another account",
+    "dit": "le programme d’un autre compte montré"
+   },
+   {
+    "id": "direct-300-11",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "hands a list its rows from one read",
+    "dit": "le fournisseur oublié pour une ligne sortie puis revenue"
+   },
+   {
+    "id": "direct-300-12",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "hands a list its rows from one read",
+    "dit": "le programme du PC perdu dès que la ligne sort"
+   },
+   {
+    "id": "direct-300-13",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "hands a list its rows from one read",
+    "dit": "le programme du PC dit à toutes les listes, ligne par ligne"
+   },
+   {
+    "id": "direct-300-14",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "hands back nothing read before the display offset changed",
+    "dit": "un programme lu à l’heure d’un autre décalage"
+   },
+   {
+    "id": "direct-300-15",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "hands back nothing read before the guide of the channel changed",
+    "dit": "un programme lu avant que son guide change"
+   },
+   {
+    "id": "direct-300-16",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "keeps what it hands back as the answer when the user prefers it",
+    "dit": "« Préférer le guide importé » demande quand même le fournisseur"
+   },
+   {
+    "id": "direct-300-17",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "forgets a guide source changed since for the rows off the screen too",
+    "dit": "un guide retiré gardé pour les lignes hors de l’écran"
    }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue-this-pc.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts"
   ]
  }
 }

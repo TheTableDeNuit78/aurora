@@ -139,11 +139,6 @@ interface TmdbDetailsBase {
     textless_backdrop_path_2?: string | null;
     credits?: TmdbCredits;
     videos?: { results?: TmdbVideo[] };
-    /**
-     * The original language's trailers came with this page (`withShownVideos`):
-     * none among `videos` means none exists. Absent on payloads cached before.
-     */
-    original_videos_read?: boolean;
     recommendations?: { results?: TmdbSearchResult[] };
     /** Present on both /movie and /tv details payloads */
     production_countries?: { iso_3166_1?: string; name?: string }[];

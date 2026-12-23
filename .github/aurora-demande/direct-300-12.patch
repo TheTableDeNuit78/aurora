@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+index d88f7845..ed7e85df 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+@@ -373,7 +373,6 @@ export class EpgQueueService implements OnDestroy {
+             // Those waiting for their provider stand in for an empty answer.
+             if (
+                 !visibleIds.has(id) &&
+-                !this.awaitingProvider.has(id) &&
+                 this.getCached(id) === null
+             ) {
+                 this.epgChannelByStreamId.delete(id);

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 1595c9ed..22a4f54e 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -573,7 +573,7 @@ export class PortalChannelsListComponent implements OnDestroy {
+     /** Nothing under its row yet, or a programme that is over. */
+     private lacksProgram(streamId: number): boolean {
+         const shown = this.epgPrograms.get(streamId);
+-        return !shown || hasEpgProgramEnded(shown, this.epgClockMs());
++        return !shown;
+     }
+ 
+     /**

@@ -136,11 +136,16 @@ export interface EpgGuideSource {
     ): void;
     /** Results identify catalogue entries independently of the selected scope. */
     readonly searchAcrossScopes?: boolean;
-    /** Optional programme search; the toolbar hides its field when absent. */
+    /**
+     * Optional programme search; the toolbar hides its field when absent.
+     * Asked at each letter: `typed` resolves once the typing pauses, and is
+     * waited for before anything long or asked of a provider.
+     */
     searchPrograms?(
         query: string,
         signal?: AbortSignal,
-        report?: (update: EpgGuideSearchUpdate) => void
+        report?: (update: EpgGuideSearchUpdate) => void,
+        typed?: Promise<void>
     ): Promise<EpgGuideSearchHit[]>;
     readonly catchUp?: EpgGuideCatchUp;
 }

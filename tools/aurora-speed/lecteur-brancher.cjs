@@ -2,6 +2,7 @@
 // garde son catalogue, son adresse change. L'app entière la lit là (la page, le processus principal, le convertisseur) : rien ne peut partir chez le vrai.
 // Les réponses de fiche gardées sur le disque partent (elles diraient le vrai format du film), les reprises aussi (à 40 min d'un film de 5).
 // mirror-profile.cjs remet tout au passage suivant. Aucune adresse n'est écrite dans la sortie.
+// SPEED_PROVIDER_ARCHIVE=<jours> : autant de jours d’archive sur chaque chaîne de la copie (chaine-passages.sh).
 //   node lecteur-brancher.cjs <profil de mesure> <port>     code 0 : branché, et relu ; 4 : refusé, rien ne doit s'ouvrir
 'use strict';
 const fs = require('node:fs');
@@ -90,7 +91,25 @@ function brancher(profil, port) {
     }
 }
 
-module.exports = { refuser, rebranche, brancher };
+/** Sans archive, ni « depuis le début », ni une émission passée à revoir. */
+function archiver(profil, jours) {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(path.join(profil, 'databases', 'iptvnator.db'));
+    try {
+        db.exec('PRAGMA busy_timeout = 5000');
+        return Number(
+            db
+                .prepare(
+                    "UPDATE content SET tv_archive = 1, tv_archive_duration = ? WHERE type = 'live'"
+                )
+                .run(jours).changes
+        );
+    } finally {
+        db.close();
+    }
+}
+
+module.exports = { refuser, rebranche, brancher, archiver };
 
 if (require.main === module) {
     const [profil, port] = process.argv.slice(2);
@@ -105,6 +124,11 @@ if (require.main === module) {
         console.log(
             `branché sur ce PC : ${r.comptes} compte, ${r.fiches} fiches gardées et ${r.reprises} reprises ôtées de la copie`
         );
+        const jours = Number(process.env.SPEED_PROVIDER_ARCHIVE || 0);
+        if (jours > 0)
+            console.log(
+                `${jours} jours d’archive sur ${archiver(profil, jours)} chaînes de la copie`
+            );
     } catch (e) {
         console.error(`REFUS : ${e.message}`);
         process.exit(4);

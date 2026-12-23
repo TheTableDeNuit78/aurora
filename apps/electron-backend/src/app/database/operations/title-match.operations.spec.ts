@@ -1,16 +1,5 @@
-import { frenchContentSql } from '../content-language-filter';
 import type { AppDatabase } from '../database.types';
 import { matchTitles } from './title-match.operations';
-
-jest.mock('../content-language-filter', () => {
-    const actual = jest.requireActual<
-        typeof import('../content-language-filter')
-    >('../content-language-filter');
-    return {
-        ...actual,
-        frenchContentSql: jest.fn(actual.frenchContentSql),
-    };
-});
 
 function createDbMock(rowsPerCall: unknown[][]) {
     let call = 0;
@@ -120,10 +109,7 @@ describe('title-match.operations', () => {
         expect(all).toHaveBeenCalledTimes(1);
     });
 
-    // 5-TITRES-TMDB-FILTRE-PESE-A-CHAQUE-TITRE-F6: the French rule asks the
-    // base for the copies listed each time it is built.
-    it('survives a failing FTS query for one title, the French rule built once for them all', async () => {
-        jest.mocked(frenchContentSql).mockClear();
+    it('survives a failing FTS query for one title', async () => {
         let call = 0;
         const all = jest.fn().mockImplementation(() => {
             call += 1;
@@ -136,7 +122,5 @@ describe('title-match.operations', () => {
         const matches = await matchTitles(db, ['Weird "Title"', 'The Matrix']);
         expect(matches).toHaveLength(1);
         expect(matches[0].queryTitle).toBe('The Matrix');
-        expect(all).toHaveBeenCalledTimes(2);
-        expect(frenchContentSql).toHaveBeenCalledTimes(1);
     });
 });

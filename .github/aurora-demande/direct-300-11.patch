@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+index d88f7845..6b3061f0 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+@@ -307,7 +307,9 @@ export class EpgQueueService implements OnDestroy {
+         // which asks for the others only: on screen, it is queued; gone from
+         // it, it waits here to be asked if it comes back.
+         for (const streamId of this.awaitingProvider) {
+-            if (this.visibleSet.has(streamId) && this.shouldFetch(streamId)) {
++            if (!this.visibleSet.has(streamId)) {
++                this.awaitingProvider.delete(streamId);
++            } else if (this.shouldFetch(streamId)) {
+                 ids.add(streamId);
+             }
+         }

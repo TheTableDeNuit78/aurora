@@ -40,9 +40,6 @@ import {
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
-/** A list of titles on its way from the provider. */
-type RemoteList = ReturnType<XtreamApiService['getStreams']>;
-
 /**
  * The database answers a refused removal with `false`. The callers take a
  * refusal as an error, as the phone's source gives it: the star stays full,
@@ -76,11 +73,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
     private readonly contentRequests = new Map<
         string,
         Promise<XtreamContentItem[]>
-    >();
-    /** One per import at most, held by its signal: it goes with the import. */
-    private readonly downloadsAhead = new WeakMap<
-        AbortSignal,
-        { readonly type: StreamType; readonly download: RemoteList }
     >();
 
     private async getEnabledContentTypes(
@@ -406,12 +398,10 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                   : 'loading-series'
         );
         options?.signal?.throwIfAborted();
-        const remoteData = await (this.takeDownloadAhead(type, options) ??
-            this.apiService.getStreams(credentials, type, {
-                sessionId: options?.sessionId,
-            }));
+        const remoteData = await this.apiService.getStreams(credentials, type, {
+            sessionId: options?.sessionId,
+        });
         options?.signal?.throwIfAborted();
-        this.downloadNextAhead(credentials, options);
 
         if (remoteData && Array.isArray(remoteData) && remoteData.length > 0) {
             // Report total items to import
@@ -446,43 +436,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
 
         // Return from cache (now populated)
         return this.dbService.getXtreamContent(playlistId, type);
-    }
-
-    /**
-     * 5-PREMIER-CHARGEMENT-LISTES-A-LA-SUITE-F6 (23 Dec 2026): behind the
-     * loading screen of an account's first import, nothing was asked of the
-     * provider while a list was written, then read back. The next list now
-     * leaves as soon as this one is here: never two downloads at once. One
-     * that fails throws at its turn, as if it had been asked for then.
-     */
-    private downloadNextAhead(
-        credentials: XtreamCredentials,
-        options?: XtreamOperationOptions
-    ): void {
-        if (!options?.nextType || !options.signal) return;
-        const download = this.apiService.getStreams(
-            credentials,
-            options.nextType,
-            { sessionId: options.sessionId }
-        );
-        // Cancelled before its turn, nobody waits for it any more.
-        download.catch(() => undefined);
-        this.downloadsAhead.set(options.signal, {
-            type: options.nextType,
-            download,
-        });
-    }
-
-    /** The list already asked for by this import, once; none otherwise. */
-    private takeDownloadAhead(
-        type: StreamType,
-        options?: XtreamOperationOptions
-    ): RemoteList | undefined {
-        const ahead =
-            options?.signal && this.downloadsAhead.get(options.signal);
-        if (!options?.signal || ahead?.type !== type) return undefined;
-        this.downloadsAhead.delete(options.signal);
-        return ahead.download;
     }
 
     async getCachedContent(

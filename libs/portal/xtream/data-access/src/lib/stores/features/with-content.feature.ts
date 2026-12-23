@@ -1563,10 +1563,7 @@ export function withContent() {
                         }));
                     };
 
-                    const requestContent = (
-                        type: ContentType,
-                        next?: ContentType
-                    ) => {
+                    const requestContent = (type: ContentType) => {
                         const operationId =
                             databaseService.createOperationId(
                                 'db-save-content'
@@ -1582,7 +1579,6 @@ export function withContent() {
                                 operationId,
                                 sessionId: options?.sessionId,
                                 signal: options?.signal,
-                                ...(next && { nextType: toStreamType(next) }),
                                 onEvent: (event) => {
                                     if (
                                         !options?.importSessionId ||
@@ -1716,16 +1712,9 @@ export function withContent() {
                             }
                             setActiveImportProgress(type);
                             const savedContent = await savedReads.get(type);
-                            // Only a first import knows its next list for
-                            // sure: any other follows the page he opens.
                             const content = savedContent?.length
                                 ? savedContent
-                                : await requestContent(
-                                      type,
-                                      isWarmStart || openPageFirst
-                                          ? undefined
-                                          : pending[0]
-                                  );
+                                : await requestContent(type);
                             throwIfImportCancelled(options?.importSessionId);
                             const rewrite = setImportStatus(
                                 ctx.playlistId,

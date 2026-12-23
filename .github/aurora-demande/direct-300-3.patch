@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 1595c9ed..23b58087 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -552,8 +552,6 @@ export class PortalChannelsListComponent implements OnDestroy {
+             this.logger.warn('Guide of this PC not read', error);
+         }
+         this.readingThisPc = false;
+-        // The rows that came on screen meanwhile.
+-        this.showProgramsOnThisPc();
+     }
+ 
+     /** All of them in one render, and none over a programme still on. */

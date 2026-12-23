@@ -16,6 +16,7 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SAVE_CONTENT',
     'DB_CLEAR_XTREAM_IMPORT_CACHE',
     'DB_GET_CONTENT_BY_XTREAM_ID',
+    'DB_GET_CONTENT_BY_XTREAM_IDS',
     'DB_SET_CONTENT_METADATA_IF_MISSING',
     'DB_SEARCH_CONTENT',
     'DB_CREATE_PLAYLIST',
@@ -133,9 +134,7 @@ export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
  * The long reads asked of a database worker of their own, gone once it
  * answers (`database-worker-of-its-own.ts`): in the app's worker, the clicks
  * waited for their end; in the main process, every window did
- * (`DB_READ_BACK_HEARD`, which writes too, by short transactions). One has a
- * renderer channel: the titles the cards' names are asked for, chosen by the
- * background pass (5-NOMS-TMDB-CHOIX-BLOQUE-LA-BASE-F6).
+ * (`DB_READ_BACK_HEARD`, which writes too, by short transactions).
  */
 export const DB_LONG_READ_OPERATIONS = [
     'DB_FRENCH_AUDIO_CANDIDATES',
@@ -143,10 +142,7 @@ export const DB_LONG_READ_OPERATIONS = [
     'DB_PHONE_CATALOG',
     'DB_READ_BACK_HEARD',
     'DB_PICTURE_SITES',
-    'DB_GET_TMDB_CARD_TITLE_CANDIDATES',
-] as const satisfies readonly (
-    DbMainProcessWorkerOperation | DbWorkerOperation
-)[];
+] as const satisfies readonly DbMainProcessWorkerOperation[];
 
 export type DbOwnWorkerOperation =
     DbCheckOperation | (typeof DB_LONG_READ_OPERATIONS)[number];

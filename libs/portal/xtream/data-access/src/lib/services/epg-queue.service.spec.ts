@@ -356,6 +356,155 @@ describe('EpgQueueService', () => {
         expect(cached?.[0].title).toBe('Tagesschau (XMLTV)');
     });
 
+    // The lock of the cause (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
+    describe('with a guide on this PC, the provider still first', () => {
+        let shown: [number, string][];
+
+        beforeEach(() => {
+            shown = [];
+            service.epgResult$.subscribe(({ streamId, items }) =>
+                shown.push([streamId, items[0]?.title])
+            );
+            fallback.getCurrentProgramsBatch.mockImplementation(
+                async (ids: string[]) =>
+                    Object.fromEntries(
+                        ids.map((id) => [id, makeEpgItem(id, `${id} on PC`)])
+                    )
+            );
+            // The provider answers half a second later.
+            xtreamApi.getShortEpg.mockImplementation(
+                (_account: unknown, streamId: number) =>
+                    new Promise((resolve) => {
+                        const item = makeEpgItem('x', `${streamId} provider`);
+                        setTimeout(() => resolve([item]), 500);
+                    })
+            );
+        });
+
+        const entries = (...ids: number[]) =>
+            ids.map((id) => ({ streamId: id, epgChannelId: `ch${id}` }));
+        const asked = () =>
+            xtreamApi.getShortEpg.mock.calls.map(([, streamId]) => streamId);
+
+        it('shows every row before the first answer, then what the provider says', async () => {
+            await service.enqueue(
+                entries(1, 2, 3),
+                new Set([1, 2, 3]),
+                credentials
+            );
+            expect(shown).toEqual([
+                [1, 'ch1 on PC'],
+                [2, 'ch2 on PC'],
+                [3, 'ch3 on PC'],
+            ]);
+            // Shown, not kept as the answer.
+            expect(service.getCached(1)).toBeNull();
+
+            shown.length = 0;
+            await runQueueFor(3000);
+            expect(asked()).toEqual([1, 2, 3]);
+            expect(shown).toEqual([
+                [1, '1 provider'],
+                [2, '2 provider'],
+                [3, '3 provider'],
+            ]);
+        });
+
+        it('still asks the provider for a row on screen its list no longer asks for', async () => {
+            await service.enqueue(
+                entries(1, 2, 3, 4),
+                new Set([1, 2, 3, 4]),
+                credentials
+            );
+            // One row further down: the list asks for the new row alone.
+            await service.enqueue(
+                entries(5),
+                new Set([2, 3, 4, 5]),
+                credentials
+            );
+            await runQueueFor(4000);
+            expect([...asked()].sort()).toEqual([1, 2, 3, 4, 5]);
+
+            // Answered: never asked again.
+            await service.enqueue(entries(6), new Set([5, 6]), credentials);
+            await runQueueFor(2000);
+            expect(asked().slice(5)).toEqual([6]);
+        });
+
+        it('keeps the programme of this PC when the provider fails', async () => {
+            xtreamApi.getShortEpg.mockRejectedValue(new Error('EPG failed'));
+
+            await service.enqueue(entries(1), new Set([1]), credentials);
+            await runQueueFor(1000);
+
+            expect(asked()).toEqual([1]);
+            expect(shown).toEqual([[1, 'ch1 on PC']]);
+        });
+
+        // The lock of the cause (5-DIRECT-LIGNES-PROGRAMME-300-MS-F6).
+        it('hands a list its rows from one read, the provider asked once it stands still, for the rows that come back too', async () => {
+            const titles = async (...ids: number[]) =>
+                [...(await service.showFromThisPc(entries(...ids)))].map(
+                    ([streamId, items]) => [streamId, items[0].title]
+                );
+            expect(await titles(1, 2, 3)).toEqual([
+                [1, 'ch1 on PC'],
+                [2, 'ch2 on PC'],
+                [3, 'ch3 on PC'],
+            ]);
+            expect(fallback.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+            await runQueueFor(1000);
+            // Handed back, not said to every list one row at a time.
+            expect(shown).toEqual([]);
+            expect(asked()).toEqual([]);
+
+            // It stands still, the first row gone from the screen.
+            await service.enqueue([], new Set([2, 3]), credentials);
+            await runQueueFor(3000);
+            expect(asked()).toEqual([2, 3]);
+            expect([1, 2, 3].map((id) => service.awaitsProvider(id))).toEqual([
+                true,
+                false,
+                false,
+            ]);
+            expect(await titles(2)).toEqual([[2, '2 provider']]);
+
+            // Back on screen, its provider with nothing to say.
+            xtreamApi.getShortEpg.mockResolvedValue([]);
+            await service.enqueue([], new Set([1, 2]), credentials);
+            await runQueueFor(1000);
+            expect(asked()).toEqual([2, 3, 1]);
+            expect(service.getCached(1)?.[0].title).toBe('ch1 on PC');
+        });
+
+        it('keeps what it hands back as the answer when the user prefers it', async () => {
+            settings.preferUploadedEpgOverXtream.mockReturnValue(true);
+            await service.showFromThisPc(entries(1));
+            expect(service.getCached(1)?.[0].title).toBe('ch1 on PC');
+            expect(service.awaitsProvider(1)).toBe(false);
+        });
+
+        it.each([
+            [
+                'the display offset',
+                () => settings.resolvedEpgOffsetMinutes.mockReturnValue(60),
+            ],
+            ['the guide of the channel', () => service.invalidate(1)],
+        ])('hands back nothing read before %s changed', async (_, change) => {
+            const read = service.showFromThisPc(entries(1));
+            change();
+            expect((await read).size).toBe(0);
+            expect(service.awaitsProvider(1)).toBe(false);
+        });
+
+        it('forgets a guide source changed since for the rows off the screen too', async () => {
+            await service.showFromThisPc(entries(1));
+            TestBed.inject(EpgSourceSettingsService).changed$.next();
+            expect(service.awaitsProvider(1)).toBe(false);
+            expect(priv().xmltvPreviewByStreamId.has(1)).toBe(false);
+        });
+    });
+
     it('only the latest enqueue commits queue state when prefetches overlap', async () => {
         // Defer batch resolutions so we can interleave them.
         let resolveA!: (v: Record<string, EpgItem>) => void;

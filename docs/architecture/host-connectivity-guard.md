@@ -146,10 +146,12 @@ the connection and then thought for longer than the request budget (a heavy
 exists for; tripping on the latter turned "slow" into thirty seconds of
 "portal is not responding" for every request, which is how users described
 it. Each transport therefore reports whether the connection was established —
-Electron through `ValidatedAxiosRequestConfig.onConnect` (the request gets its
-own agent, observed via `observeAgentSocketConnections`, instead of the shared
-keep-alive `globalAgent`; a pooled socket that is already connected counts as
-connected), the web backend through `WebBackendHttpGetOptions.onConnect`,
+Electron through `ValidatedAxiosRequestConfig.onConnect` (the request carries
+its own view of the agent that keeps portal connections open between requests,
+`oneRequestViewOfAgent`, observed via `observeAgentSocketConnections`; a pooled
+socket that is already connected counts as connected, and a read that finds its
+kept connection closed by the panel is sent once more over a fresh one), the
+web backend through `WebBackendHttpGetOptions.onConnect`,
 honoured by `ProviderAxiosTransport`, which owns the `ClientRequest` — and
 the accepted connection is credited THE MOMENT IT HAPPENS
 (`reportGuardedHostConnected` / `reportProviderRequestConnected` from the

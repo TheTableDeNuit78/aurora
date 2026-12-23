@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 1595c9ed..4c09d61a 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -545,7 +545,7 @@ export class PortalChannelsListComponent implements OnDestroy {
+                 channels.map((channel) => epgQueueEntryFor(channel, playlistId))
+             );
+             // Another account's channels bear the same numbers.
+-            if (this.xtreamStore.currentPlaylist()?.id === playlistId) {
++            if (playlistId) {
+                 this.showPrograms(programs);
+             }
+         } catch (error) {

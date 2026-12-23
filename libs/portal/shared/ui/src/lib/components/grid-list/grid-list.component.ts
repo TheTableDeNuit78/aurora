@@ -31,8 +31,11 @@ import {
     isXtreamCatchupAvailable,
 } from '@iptvnator/portal/shared/util';
 import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
-import { PosterFlight, PosterTwins } from '@iptvnator/ui/components';
+import { LogoLoadedDirective } from '@iptvnator/pipes';
 import {
+    keepPictures,
+    PosterFlight,
+    PosterTwins,
     ProgressCapsuleComponent,
     SheetPrefetchDirective,
     WatchedBadgeComponent,
@@ -56,7 +59,6 @@ import { createGridTopTitleKeeper } from './grid-top-title-keeper';
 import { createGridFirstScreen } from './grid-first-screen';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridRows } from './grid-near-rows.controller';
-import { LogoLoadedDirective } from './logo-loaded.directive';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
 export interface GridListItem {
@@ -497,6 +499,11 @@ export class GridListComponent {
     readonly skeletonRows = computed(() =>
         Array.from({ length: 18 }, (_, index) => index)
     );
+
+    constructor() {
+        // Back on this screen, its posters draw in the first frame.
+        keepPictures(() => this.type() || 'cards');
+    }
 
     restoreScrollPosition(top: number): void {
         this.gridWindow.prepare(top);

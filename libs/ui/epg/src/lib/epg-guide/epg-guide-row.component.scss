@@ -80,6 +80,11 @@ $faint: var(--app-faint-color, #{$text-tertiary});
     background: $surface-1;
     color: $faint;
 
+    // The logo and its letters, one over the other.
+    > * {
+        grid-area: 1 / 1;
+    }
+
     img {
         width: 100%;
         height: 100%;
@@ -97,6 +102,27 @@ $faint: var(--app-faint-color, #{$text-tertiary});
     white-space: nowrap;
     color: $text-primary;
     opacity: 0.72;
+
+    // Until the logo has painted (`LogoLoadedDirective`): a site that no
+    // longer answers left an empty square for seconds. After 300 ms, as the
+    // Direct list's: nothing flashes under a logo already on the disk.
+    &.is-waiting {
+        animation: epg-guide-row-initials-in 0s 300ms both;
+
+        &::before {
+            content: attr(data-initials);
+        }
+
+        img.is-loaded + & {
+            display: none;
+        }
+    }
+}
+
+@keyframes epg-guide-row-initials-in {
+    from {
+        visibility: hidden;
+    }
 }
 
 .epg-guide-row__name {

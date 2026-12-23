@@ -90,6 +90,8 @@ describe('PortalChannelsListComponent', () => {
     const epgQueueService = {
         epgResult$: epgResults$,
         getCached: jest.fn().mockReturnValue(null),
+        showFromThisPc: jest.fn().mockResolvedValue(new Map()),
+        awaitsProvider: () => false,
         enqueue: jest.fn().mockResolvedValue(undefined),
         invalidate: jest.fn(),
     };
@@ -470,8 +472,8 @@ describe('PortalChannelsListComponent', () => {
         expect(rows).toHaveLength(2);
         const titles = rows.map((row) => row.epgProgram()?.title ?? null);
         expect(titles).toEqual(['Current Show', null]);
-        // …read from the cache only: nothing was requested to show it, and
-        // the row with nothing cached is not given anything.
+        // …read from the cache only: nothing was asked of the provider, and
+        // the row nobody knows is not given anything.
         expect(epgQueueService.enqueue).not.toHaveBeenCalled();
         expect(component.epgPrograms.has(51)).toBe(false);
 

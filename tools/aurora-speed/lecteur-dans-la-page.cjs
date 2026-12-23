@@ -33,6 +33,7 @@ function revelerDansLaPage() {
 
 /**
  * sur : ce qu'on touche ; par : 'clic' (par défaut), 'image' (la souris sur l'image), 'souris' (elle bouge dessus), 'curseur' (valeur) ; touche : au clavier.
+ * glisse : [dx, dy], tenu par son haut et tiré d'autant ; il a suivi quand il a fait la moitié du chemin, et se lâche une fois le temps pris.
  * puisHauteur : après la case cochée, la 1re image de l’autre qualité (« hauteur », en ms ; 15 s au plus).
  * media : l'effet dans la vidéo ; vu / parti : ce sélecteur se voit, ou plus ; coche : l'élément touché se coche.
  */
@@ -42,10 +43,12 @@ function gesteDansLaPage({
     par,
     touche,
     valeur,
+    lacher,
     media,
     vu,
     parti,
     coche,
+    glisse,
     autreNiveau,
     puisHauteur,
     delai,
@@ -80,7 +83,18 @@ function gesteDansLaPage({
     const lire = () => document.querySelector('app-web-player-view video');
     const pisteDe = (v) =>
         [...(v.audioTracks ?? [])].findIndex((p) => p.enabled);
+    // Les sous-titres montrés : leur nom et la seconde de leur première ligne (un décalage la bouge). Rien : ''.
+    const sousTitreDe = (v) =>
+        [...(v?.textTracks ?? [])]
+            .filter((p) => p.mode === 'showing')
+            .map((p) => `${p.label}@${p.cues?.[0]?.startTime ?? '-'}`)
+            .join(' ');
+    const ligneMontree = (v) =>
+        [...(v?.textTracks ?? [])].some(
+            (p) => p.mode === 'showing' && p.activeCues?.length > 0
+        );
     const etat = (v) => ({
+        sousTitre: sousTitreDe(v),
         pause: v?.paused,
         vitesse: v?.playbackRate,
         volume: v?.volume,
@@ -122,6 +136,11 @@ function gesteDansLaPage({
             !v.seeking &&
             seconde !== null &&
             Math.abs(seconde - avant.place) >= 4,
+        // D'autres sous-titres, ou les mêmes décalés, une ligne à l'écran ; coupés : plus aucun.
+        sousTitre: (v) =>
+            !!v && sousTitreDe(v) !== avant.sousTitre && ligneMontree(v),
+        sansSousTitre: (v) =>
+            !!v && avant.sousTitre !== '' && sousTitreDe(v) === '',
         forme: (v) => !!v && (v.dataset.pictureFormat ?? '') !== avant.forme,
         plein: () => !!document.fullscreenElement !== avant.plein,
         fenetre: () => !!document.pictureInPictureElement !== avant.fenetre,
@@ -155,7 +174,12 @@ function gesteDansLaPage({
             ecran: geste,
             erreur: 'déjà cochée avant le geste',
         });
+    const gauche = element?.getBoundingClientRect().left;
     const fait = () =>
+        (!glisse ||
+            (element.isConnected &&
+                Math.abs(element.getBoundingClientRect().left - gauche) >=
+                    Math.abs(glisse[0]) / 2)) &&
         (!media || MEDIA[media](lire())) &&
         (!vu || voir(vu)) &&
         (!parti || !voir(parti)) &&
@@ -209,8 +233,10 @@ function gesteDansLaPage({
                     r.longues.push(Math.round(e.duration));
         });
         blocages.observe({ entryTypes: ['longtask'] });
+        let lacher2 = null;
         const finir = (erreur) => {
             fini = true;
+            lacher2?.();
             blocages.disconnect();
             if (erreur) r.erreur = erreur;
             fin(r);
@@ -278,7 +304,17 @@ function gesteDansLaPage({
         )
             return finir('quelque chose couvre l’image');
         t0 = performance.now();
-        if (touche)
+        if (glisse) {
+            const e = element.getBoundingClientRect();
+            const [gx, gy] = [e.left + e.width / 2, e.top + e.height / 4];
+            const tenir = (nom, d, plus) =>
+                element.dispatchEvent(
+                    souris(nom, gx + d * glisse[0], gy + d * glisse[1], plus)
+                );
+            tenir('pointerdown', 0, { button: 0, buttons: 1 });
+            tenir('pointermove', 1, { button: -1, buttons: 1 });
+            lacher2 = () => tenir('pointerup', 1, { button: 0 });
+        } else if (touche)
             document.body.dispatchEvent(
                 new KeyboardEvent('keydown', {
                     ...touche,
@@ -300,6 +336,9 @@ function gesteDansLaPage({
         } else if (par === 'curseur') {
             element.value = String(valeur);
             element.dispatchEvent(new Event('input', { bubbles: true }));
+            // La barre du temps ne saute qu'au lâcher.
+            if (lacher)
+                element.dispatchEvent(new Event('change', { bubbles: true }));
         } else element.click();
         if (touche)
             document.body.dispatchEvent(
@@ -314,4 +353,26 @@ function gesteDansLaPage({
     });
 }
 
-module.exports = { revelerDansLaPage, gesteDansLaPage };
+/**
+ * « Charger un fichier de sous-titres » ouvre la fenêtre de Windows : la page lui rend tout de suite un fichier de 1 500 lignes, une toutes les 0,2 s,
+ * comme un vrai film. Le temps mesuré est donc celui de l'app : lire le fichier, poser ses lignes, montrer la première.
+ */
+function fichierDansLaPage() {
+    const heure = (s) =>
+        `00:${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(3).padStart(6, '0').replace('.', ',')}`;
+    const lignes = Array.from(
+        { length: 1500 },
+        (_, i) =>
+            `${i + 1}\n${heure(i / 5)} --> ${heure((i + 1) / 5)}\nLigne ${i + 1} du film de mesure\n`
+    );
+    const clic = HTMLElement.prototype.click;
+    HTMLInputElement.prototype.click = function () {
+        if (this.type !== 'file') return clic.call(this);
+        const choix = new DataTransfer();
+        choix.items.add(new File([lignes.join('\n')], 'mesure.srt'));
+        this.files = choix.files;
+        this.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+}
+
+module.exports = { revelerDansLaPage, gesteDansLaPage, fichierDansLaPage };

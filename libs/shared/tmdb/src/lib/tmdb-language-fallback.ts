@@ -24,57 +24,6 @@ function hasYoutubeTrailer(details: TmdbDetails | null): boolean {
 }
 
 /**
- * 5-TMDB-UNE-SEULE-DEMANDE-F6: the languages titles are mostly made in. Their
- * videos come with the page asked in the app's language, so a title without
- * a trailer in it no longer waits for a second page before it shows.
- */
-const ORIGINAL_VIDEO_LANGUAGES =
-    'en,fr,ja,ko,es,it,de,zh,cn,hi,pt,ru,tr,sv,da,no,nl,pl,fi,th,ta,te,ar,hu,hr,he,id';
-
-function languageCode(language: string): string {
-    return language.split('-')[0].toLowerCase();
-}
-
-/** `include_video_language` for a page asked in `language`. */
-export function videoLanguages(language: string): string {
-    const app = languageCode(language);
-    const others = ORIGINAL_VIDEO_LANGUAGES.split(',');
-    return [app, ...others.filter((code) => code !== app)].join(',');
-}
-
-/**
- * Of the videos `videoLanguages` brought, the ones the app has always shown:
- * those in its language or, without a trailer among them, the original
- * language's. `original_videos_read` says the original ones were looked at;
- * a page without it (kept before, or made in a language not listed) is still
- * asked again in its own.
- */
-export function withShownVideos<T extends TmdbDetails>(
-    details: T,
-    language: string
-): T {
-    const all = details?.videos?.results;
-    if (!Array.isArray(all)) return details;
-    const app = languageCode(language);
-    const spoken = (code: string): T => ({
-        ...details,
-        videos: {
-            results: all.filter((video) => (video.iso_639_1 ?? app) === code),
-        },
-    });
-    const own = spoken(app);
-    const original = details.original_language?.trim().toLowerCase() ?? '';
-    if (!videoLanguages(language).split(',').includes(original)) return own;
-    const theirs = spoken(original);
-    return {
-        ...(hasYoutubeTrailer(own) || !hasYoutubeTrailer(theirs)
-            ? own
-            : theirs),
-        original_videos_read: true,
-    };
-}
-
-/**
  * The original language to retry with, or null when the primary payload
  * already has both an overview and a trailer / is in that language anyway.
  */
@@ -87,12 +36,8 @@ export function detailsFallbackLanguage(
         return null;
     }
     // Trailers, like overviews, are language-filtered by TMDB — retry when
-    // either is missing in the app language, unless the original language's
-    // trailers were already looked at (`withShownVideos`).
-    if (
-        hasText(details?.overview) &&
-        (hasYoutubeTrailer(details) || details?.original_videos_read)
-    ) {
+    // either is missing in the app language.
+    if (hasText(details?.overview) && hasYoutubeTrailer(details)) {
         return null;
     }
     return currentLanguage.toLowerCase().startsWith(original.toLowerCase())

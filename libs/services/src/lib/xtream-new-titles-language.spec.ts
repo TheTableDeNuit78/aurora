@@ -66,6 +66,9 @@ function database(heard: string | null = null, all = ALL_MOVIES) {
             key === 'aurora:heard-french:a' ? heard : null
         ),
         getContentByXtreamId: jest.fn(async (id: number) => ROWS[id] ?? null),
+        getContentByXtreamIds: jest.fn(async (ids: readonly number[]) =>
+            ids.map((id) => ROWS[id] ?? null)
+        ),
     };
 }
 
@@ -259,6 +262,12 @@ describe('XtreamNewTitlesLanguage (C372)', () => {
             movies: 2,
             series: 0,
         });
+        // One request per kind, never one per title.
+        expect(db.getContentByXtreamIds.mock.calls).toEqual([
+            [[1, 2, 3, 4, 5], 'a', 'movie'],
+            [[], 'a', 'series'],
+        ]);
+        expect(db.getContentByXtreamId).not.toHaveBeenCalled();
         expect(await service.count('a', outcome([2, 3]))).toEqual({
             movies: 0,
             series: 0,
@@ -288,7 +297,7 @@ describe('XtreamNewTitlesLanguage (C372)', () => {
             series: 1,
         });
         expect(await service.rule('a')).toBeNull();
-        expect(db.getContentByXtreamId).not.toHaveBeenCalled();
+        expect(db.getContentByXtreamIds).not.toHaveBeenCalled();
         expect(db.getXtreamCategories).not.toHaveBeenCalled();
     });
 
@@ -297,6 +306,6 @@ describe('XtreamNewTitlesLanguage (C372)', () => {
         const old = outcome([]);
         Object.assign(old.types[0], { added: 4, addedIds: undefined });
         expect(await service.count('a', old)).toEqual({ movies: 4, series: 0 });
-        expect(db.getContentByXtreamId).not.toHaveBeenCalled();
+        expect(db.getContentByXtreamIds).not.toHaveBeenCalled();
     });
 });

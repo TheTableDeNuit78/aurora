@@ -325,6 +325,20 @@ process.exit(Number(process.env.STANDIN_CODE || 0));`
             assert.equal(p2.code, 3, p2.out);
             assert.equal(s.pass(3).code, 0);
             assert.deepEqual(passage(3).etapes, []);
+            // The probe is told the pass's own copy of the profile, even when nobody named the window (the folder « copie » names none)
+            write(
+                s.t,
+                'copie/tools/aurora-speed/profil.cjs',
+                `const fs = require('node:fs');
+fs.writeFileSync(process.argv[3], JSON.stringify(process.env.SPEED_WINDOW ?? null));
+process.exit(fs.existsSync(process.env.AURORA_MAIN + '/.aurora/profil-mesure-speed-' + process.env.SPEED_WINDOW) ? 0 : 1);`
+            );
+            const p4 = s.pass(4, {
+                SPEED_PROBE: 'profil.cjs',
+                SPEED_WINDOW: '',
+            });
+            assert.equal(p4.code, 0, p4.out);
+            assert.equal(passage(4), 'main');
             const lignes = fs
                 .readFileSync(PASS_SH, 'utf8')
                 .split('\n')

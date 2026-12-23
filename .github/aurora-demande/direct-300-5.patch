@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+index 1595c9ed..32ae175f 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
+@@ -484,7 +484,7 @@ export class PortalChannelsListComponent implements OnDestroy {
+             )
+         );
+         this.subscriptions.add(
+-            moved$.pipe(debounceTime(300)).subscribe(() => {
++            moved$.pipe(debounceTime(0)).subscribe(() => {
+                 this.askedOnThisPc.clear();
+                 if (isLive()) {
+                     this.loadEpgForVisibleChannels(this.visibleChannelsNow());

@@ -46,6 +46,7 @@ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import { By } from '@angular/platform-browser';
 import { PlaylistInfoComponent } from '@iptvnator/playlist/shared/ui';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
 import { AccountFactsService } from './account-facts.service';
 import { WorkspaceSourcesComponent } from './workspace-sources.component';
 import { provideHttpClient } from '@angular/common/http';
@@ -108,6 +109,9 @@ class MockServerHealthComponent {
     readonly openId = input<string | null>(null);
 }
 
+/** What the shell's field holds, letter by letter. */
+const typed = signal('');
+
 /** Sources whose delete waits for its « Annuler ». */
 const pendingIds = signal<ReadonlySet<string>>(new Set());
 
@@ -158,6 +162,7 @@ describe('WorkspaceSourcesComponent', () => {
         activePlaylistId = signal<string | null>(null);
         allPlaylistsLoaded = signal(true);
         deleting.set(new Map());
+        typed.set('');
         await TestBed.configureTestingModule({
             imports: [WorkspaceSourcesComponent, NoopAnimationsModule],
             providers: [
@@ -256,6 +261,10 @@ describe('WorkspaceSourcesComponent', () => {
                     },
                 },
                 {
+                    provide: CATALOG_LIST_SEARCH,
+                    useValue: { query: typed, input: jest.fn() },
+                },
+                {
                     provide: SortService,
                     useValue: {
                         getSortOptions: () =>
@@ -336,6 +345,25 @@ describe('WorkspaceSourcesComponent', () => {
         const context = open.mock.calls[0][1].data;
         expect(context.protected('busy')).toBe(true);
         expect(context.protected('other')).toBe(false);
+    });
+
+    // The cause held here (5-COMPTES-CHAQUE-LETTRE-F3): the cards read `q`,
+    // which the shell writes 0.3 s after the last letter.
+    it('filters the cards at each letter, before the address has it', () => {
+        useM3uOnly();
+        fixture.detectChanges();
+        const cards = fixture.debugElement.query(
+            By.directive(MockRecentPlaylistsComponent)
+        ).componentInstance as MockRecentPlaylistsComponent;
+        expect(cards.searchQueryInput()).toBe('');
+
+        typed.set('list 2');
+        fixture.detectChanges();
+        expect(cards.searchQueryInput()).toBe('list 2');
+
+        typed.set('');
+        fixture.detectChanges();
+        expect(cards.searchQueryInput()).toBe('');
     });
 
     // C577 B (Hugo, 19 Dec 2026 at 01:13: « Écran de source, faut le

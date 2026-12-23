@@ -22,7 +22,6 @@ type MockIpcEvent = {
 const mockRegisteredHandlers = new Map<string, IpcHandler>();
 const mockWorkerRequest = jest.fn();
 const mockWorkerCancel = jest.fn();
-const mockOwnWorkerRequest = jest.fn();
 const mockGetDatabase = jest.fn();
 
 const mockWindowSend = jest.fn();
@@ -45,10 +44,6 @@ jest.mock('../../services/database-worker-client', () => ({
         request: (...args: unknown[]) => mockWorkerRequest(...args),
         cancel: (...args: unknown[]) => mockWorkerCancel(...args),
     },
-}));
-
-jest.mock('../../services/database-worker-of-its-own', () => ({
-    askAWorkerOfItsOwn: (...args: unknown[]) => mockOwnWorkerRequest(...args),
 }));
 
 jest.mock('../../database/connection', () => ({
@@ -281,7 +276,6 @@ describe('database worker IPC contract', () => {
         mockRegisteredHandlers.clear();
         mockWorkerRequest.mockReset().mockResolvedValue({ success: true });
         mockWorkerCancel.mockReset().mockResolvedValue({ success: true });
-        mockOwnWorkerRequest.mockReset().mockResolvedValue([]);
         mockGetDatabase.mockReset().mockResolvedValue({});
 
         await importDatabaseEventModules();
@@ -312,21 +306,13 @@ describe('database worker IPC contract', () => {
 
     it.each(workerIpcContractCases)(
         '$operation builds the expected worker request payload',
-        async ({ operation, args, payload, forwardsEvents, ownWorker }) => {
+        async ({ operation, args, payload, forwardsEvents }) => {
             const ipcEvent = createIpcEvent();
             const handler = getHandler(operation);
 
             await handler(ipcEvent, ...args);
 
-            if (ownWorker) {
-                // 5-NOMS-TMDB-CHOIX-BLOQUE-LA-BASE-F6: the clicks waited for
-                // its end in the app's worker.
-                expect(mockOwnWorkerRequest).toHaveBeenLastCalledWith(
-                    operation,
-                    payload
-                );
-                expect(mockWorkerRequest).not.toHaveBeenCalled();
-            } else if (forwardsEvents) {
+            if (forwardsEvents) {
                 expect(mockWorkerRequest).toHaveBeenLastCalledWith(
                     operation,
                     payload,
@@ -364,21 +350,17 @@ describe('database worker IPC contract', () => {
         expect(mockWorkerRequest).toHaveBeenCalled();
     });
 
-    it.each(['DB_GET_RECENTLY_VIEWED', 'DB_GET_TMDB_CARD_TITLE_CANDIDATES'])(
-        '%s never reaches a worker when the schema cannot be prepared',
-        async (channel) => {
-            // Failing here rather than querying an unmigrated database: the
-            // query would fail anyway, but with an error naming a missing
-            // column instead of the real cause.
-            mockGetDatabase.mockRejectedValue(new Error('disk full'));
+    it('never reaches the worker when the schema cannot be prepared', async () => {
+        // Failing here rather than querying an unmigrated database: the query
+        // would fail anyway, but with an error naming a missing column instead
+        // of the real cause.
+        mockGetDatabase.mockRejectedValue(new Error('disk full'));
 
-            await expect(getHandler(channel)(createIpcEvent())).rejects.toThrow(
-                'disk full'
-            );
-            expect(mockWorkerRequest).not.toHaveBeenCalled();
-            expect(mockOwnWorkerRequest).not.toHaveBeenCalled();
-        }
-    );
+        await expect(
+            getHandler('DB_GET_RECENTLY_VIEWED')(createIpcEvent())
+        ).rejects.toThrow('disk full');
+        expect(mockWorkerRequest).not.toHaveBeenCalled();
+    });
 
     it('covers every worker operation in the payload contract cases', () => {
         expect(
