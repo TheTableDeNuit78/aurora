@@ -1,175 +1,84 @@
 {
- "source": "0d4243b544a0fa3398bec9d0d71657cffd69551c",
+ "source": "d4f718a6e4d8cc8aa57ff0584b380d239815dd53",
  "lots": [
   "commit",
-  "statistiques.json"
+  "page-tel.json"
  ],
- "base": "5a6a68a6ed6c060562a58cc77b573ec00a1a4b02",
+ "base": "03887f947bdb6106d293066dadb9ec39fbc89b8a",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/also-in-french.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/connection-schema.spec.ts",
-   "apps/electron-backend/src/app/database/content-language-filter.heard-lists.spec.ts",
-   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-kept.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-table.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/catalog-deletion.spec.ts",
-   "apps/electron-backend/src/app/database/operations/category-visibility.backup-echo.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/category.operations.performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/category.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-identity-lookup.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-import-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-metadata.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/epg-mapping.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/favorites-durable.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/french-audio-candidates.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playback-position-replacement.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playback-position.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist-delete-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist-get-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist-upsert-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-token-glob.spec.ts",
-   "apps/electron-backend/src/app/database/operations/titles-of-his.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-sheet-source.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-title-copies.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles-recent.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.heard-abroad.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.namesakes.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.posters.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/vod-source-pin.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-catalog-state.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync-result.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-category-visibility.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-delete-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-detail-answers.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-explicit-history-proof.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-import-recovery.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-series-backdrop-fill.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/phone-recently-added.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/placeholder-playlists.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/recently-added-backdrop.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/sound-tracks-to-read.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/sound-tracks.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/tmdb-numbers-of-titles.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
-   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/database-worker-client.spec.ts",
-   "apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-cancel-receipt.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-packaged.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-post-gc-heap.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-progress-throttle.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-zero-delay-cancellation.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-cancellation.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.histogram.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.resilience.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-capture.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-integration.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-phase-adapter.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-phase.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
-   "libs/shared/database/src/lib/activity-sync/activity-storage.spec.ts",
-   "libs/shared/database/src/lib/app-playlist-codec.spec.ts",
-   "libs/shared/database/src/lib/app-playlist-conflict.spec.ts",
-   "libs/shared/database/src/lib/backup-items.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-account-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-catalog.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-setting.spec.ts",
-   "libs/shared/database/src/lib/backup-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-outbox.spec.ts",
-   "libs/shared/database/src/lib/backup-read-back.spec.ts",
-   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
-   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
-   "libs/shared/database/src/lib/backup-settings.spec.ts",
-   "libs/shared/database/src/lib/connection-migrations.spec.ts",
-   "libs/shared/database/src/lib/connection-observer.spec.ts",
-   "libs/shared/database/src/lib/connection-upgrades.spec.ts",
-   "libs/shared/database/src/lib/connection.spec.ts",
-   "libs/shared/database/src/lib/content-title-fts-update-trigger.spec.ts",
-   "libs/shared/database/src/lib/database-check.spec.ts",
-   "libs/shared/database/src/lib/database-file-guard.spec.ts",
-   "libs/shared/database/src/lib/database-open-guard.spec.ts",
-   "libs/shared/database/src/lib/database-update-copy.spec.ts",
-   "libs/shared/database/src/lib/download-schema.spec.ts",
-   "libs/shared/database/src/lib/epg-programs-fts-update-trigger.spec.ts",
-   "libs/shared/database/src/lib/favorites-sync/favorites-storage.spec.ts",
-   "libs/shared/database/src/lib/heard-french-kept.spec.ts",
-   "libs/shared/database/src/lib/heard-french-store.spec.ts",
-   "libs/shared/database/src/lib/history-sync/history-storage.spec.ts",
-   "libs/shared/database/src/lib/path-utils.spec.ts",
-   "libs/shared/database/src/lib/playback-cuts-file.spec.ts",
-   "libs/shared/database/src/lib/playlists-table.spec.ts",
-   "libs/shared/database/src/lib/testing/runtime-coverage.spec.ts",
-   "libs/shared/database/src/lib/tmdb-search-cache-cleanup.spec.ts"
+   "tools/aurora-speed/phone-page.test.mjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "statistiques-principal",
+    "id": "page-tel-poids-excuse",
     "specs": [
-     "apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts"
+     "tools/aurora-speed/phone-page.test.mjs"
     ],
-    "tombe": "counts every statement of the shared connection, as the sql-main trace does",
+    "tombe": "a loaded machine excuses a time, never what the PC sends, and never undoes a pass",
     "dit": ""
    },
    {
-    "id": "statistiques-fil",
+    "id": "page-tel-demandes-pas-jugees",
     "specs": [
-     "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts"
+     "tools/aurora-speed/phone-page.test.mjs"
     ],
-    "tombe": "reports the connection setup statements when SQL counting is on",
+    "tombe": "passes at every ceiling; one value above its own is enough to fall, at either opening",
+    "dit": ""
+   },
+   {
+    "id": "page-tel-redemarrage-pas-juge",
+    "specs": [
+     "tools/aurora-speed/phone-page.test.mjs"
+    ],
+    "tombe": "passes at every ceiling; one value above its own is enough to fall, at either opening",
+    "dit": ""
+   },
+   {
+    "id": "page-tel-place-fausse",
+    "specs": [
+     "tools/aurora-speed/phone-page.test.mjs"
+    ],
+    "tombe": "the page comes out of the archive byte for byte, its folders too, and nothing else of the archive",
+    "dit": ""
+   },
+   {
+    "id": "page-tel-dossiers-oublies",
+    "specs": [
+     "tools/aurora-speed/phone-page.test.mjs"
+    ],
+    "tombe": "Aurora starts: every file of the page, in its folders too, takes the time of that start",
+    "dit": ""
+   },
+   {
+    "id": "page-tel-tombe-sans-le-dire",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the code of a part that fell comes out, alone or among all",
+    "dit": ""
+   },
+   {
+    "id": "page-tel-sans-plafond-mesure",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "a part without its ceilings says so, measures nothing and holds no other part back",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts",
-   "apps/electron-backend/src/app/workers/database.worker-connection.ts",
-   "libs/shared/database/src/lib/connection.ts",
-   "libs/shared/database/src/lib/testing/connection-upgrade.ts"
+   "tools/aurora-speed/phone-page-ceiling.mjs",
+   "tools/aurora-speed/phone-page-server.mjs",
+   "tools/aurora-speed/phone-page-speed.mts",
+   "tools/aurora-speed/phone-page-speed.sh",
+   "tools/aurora-speed/phone-page.test.mjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

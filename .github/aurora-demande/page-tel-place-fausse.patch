@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/phone-page-server.mjs b/tools/aurora-speed/phone-page-server.mjs
+--- a/tools/aurora-speed/phone-page-server.mjs
++++ b/tools/aurora-speed/phone-page-server.mjs
+@@ -19,7 +19,7 @@ export function unpackPage(archive, to, folder = PAGE_FOLDER) {
+         fs.readSync(fd, head, 0, 16, 0);
+         const table = Buffer.alloc(head.readUInt32LE(12));
+         fs.readSync(fd, table, 0, table.length, 16);
+-        const start = 8 + head.readUInt32LE(4);
++        const start = 16 + head.readUInt32LE(12);
+         const page = JSON.parse(table.toString('utf8')).files[folder];
+         if (!page?.files) throw new Error(`${archive} has no ${folder}`);
+         let count = 0;

@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -254,7 +254,7 @@ fi
+ # The page the PC serves to a phone (window 4's 5-TELEPHONE-PAGE-COMPRESSEE-GARDEE-F4, 23 Dec 2026): the exe's page, this copy's server, a
+ # browser with no window — the time to the first screen and what the PC sends, at the first opening and after Aurora started again.
+ # About 40 s. No Aurora.exe, no account. Without its ceilings (set on the first measure) the part says so and measures nothing.
+-if wanted ouverture && [ ! -f "$HERE/phone-page-ceilings-f4.json" ]; then
++if false; then
+     echo "partie ouverture : pas encore de plafonds (phone-page-ceilings-f4.json) — rien mesuré"
+ elif wanted ouverture; then
+     bash "$HERE/phone-page-speed.sh" "$OUT/ouverture" "$EXE" | tee "$OUT/ouverture-verrou.txt"

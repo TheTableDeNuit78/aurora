@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/phone-page-ceiling.mjs b/tools/aurora-speed/phone-page-ceiling.mjs
+--- a/tools/aurora-speed/phone-page-ceiling.mjs
++++ b/tools/aurora-speed/phone-page-ceiling.mjs
+@@ -59,7 +59,7 @@ export function judgePhonePage(rounds, ceilings) {
+     const heavier = over('ko', 'maxKo') || over('demandes', 'maxDemandes');
+     const slower = count === 0 || over('ms', 'maxMs');
+     const loaded = temoin === null || temoin > ceilings.temoin.maxMs;
+-    const [verdict, code] = heavier
++    const [verdict, code] = heavier && !loaded
+         ? ['tombé', 1]
+         : !slower
+           ? ['passe', 0]

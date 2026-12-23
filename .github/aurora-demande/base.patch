@@ -1,109 +1,98 @@
-diff --git a/apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts b/apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts
-index 920eed32..144bcf27 100644
---- a/apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts
-+++ b/apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts
-@@ -62,7 +62,6 @@ describe('main-process SQL statement count', () => {
-             /* silenced */
-         });
-         const registry = createPerformanceCounterRegistry(() => true);
--        let beforeClose: number | undefined;
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 0d310ce3..190945b7 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -13,7 +13,7 @@
+ # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+ # Nouveautés at its end). One heavy command at a time.
+ # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
+-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, direct, chaine, defile, noms, ouverture; a part not asked for counts as held. Without it: all of them, as before.
++# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, direct, chaine, defile, noms; a part not asked for counts as held. Without it: all of them, as before.
+ # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
+ # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
+ # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
+@@ -23,7 +23,7 @@
+ # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
+ # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+ set -u
+-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,direct,chaine,defile,noms,ouverture
++ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,direct,chaine,defile,noms
+ PARTS=$ALL_PARTS
+ case "${1:-}" in
+     --parties=*)
+@@ -49,7 +49,7 @@ OUT=$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-${2:-exe}
+ mkdir -p "$OUT"
+ echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+ failed=0
+-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 direct=0 chaine=0 defile=0 noms=0 ouverture=0
++code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 direct=0 chaine=0 defile=0 noms=0
+ if wanted ecrans; then
+     for n in 1 2 3; do
+         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+@@ -251,15 +251,6 @@ elif wanted noms; then
+     bash "$HERE/card-titles-speed.sh" "$OUT/noms" | tee "$OUT/noms-verrou.txt"
+     noms=${PIPESTATUS[0]}
+ fi
+-# The page the PC serves to a phone (window 4's 5-TELEPHONE-PAGE-COMPRESSEE-GARDEE-F4, 23 Dec 2026): the exe's page, this copy's server, a
+-# browser with no window — the time to the first screen and what the PC sends, at the first opening and after Aurora started again.
+-# About 40 s. No Aurora.exe, no account. Without its ceilings (set on the first measure) the part says so and measures nothing.
+-if wanted ouverture && [ ! -f "$HERE/phone-page-ceilings-f4.json" ]; then
+-    echo "partie ouverture : pas encore de plafonds (phone-page-ceilings-f4.json) — rien mesuré"
+-elif wanted ouverture; then
+-    bash "$HERE/phone-page-speed.sh" "$OUT/ouverture" "$EXE" | tee "$OUT/ouverture-verrou.txt"
+-    ouverture=${PIPESTATUS[0]}
+-fi
+ [ "$code" = 0 ] && code=$son
+ [ "$code" = 0 ] && code=$lecteur
+ [ "$code" = 0 ] && code=$cadre
+@@ -276,6 +267,5 @@ fi
+ [ "$code" = 0 ] && code=$chaine
+ [ "$code" = 0 ] && code=$defile
+ [ "$code" = 0 ] && code=$noms
+-[ "$code" = 0 ] && code=$ouverture
+ [ $failed = 1 ] && { echo "UN PASSAGE A RATÉ : voir $OUT/*/passage-*.txt"; exit 4; }
+ exit $code
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index 6fea8d76..3791e69f 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -30,7 +30,6 @@ const BENCHES = {
+     'refresh-click-speed.sh': 'clic',
+     'epg-refresh-speed.sh': 'guide',
+     'card-titles-speed.sh': 'noms',
+-    'phone-page-speed.sh': 'ouverture',
+ };
+ const SIX_PASSES = Array(6).fill('passage');
+ const THREE_PASSES = Array(3).fill('passage-series');
+@@ -58,14 +57,12 @@ const EVERYTHING = [
+     ...CHANNEL,
+     ...SCROLLED,
+     'noms',
+-    'ouverture',
+ ];
  
-         countMainProcessSqlStatements(
-             registry,
-@@ -71,7 +70,6 @@ describe('main-process SQL statement count', () => {
-         );
-         try {
-             await shared.initDatabase();
--            beforeClose = registry.read().counters['main.sqlStatements'];
-         } finally {
-             shared.setDatabaseConnectionObserver(null);
-             shared.closeDatabase();
-@@ -83,8 +81,5 @@ describe('main-process SQL statement count', () => {
-         const counted = registry.read().counters['main.sqlStatements'];
-         expect(traced).toBeGreaterThan(0);
-         expect(counted).toBe(traced);
--        // Closing asks nothing: `PRAGMA optimize` there would slow Home down
--        // (`closeDatabase`).
--        expect(counted).toBe(beforeClose);
-     });
- });
-diff --git a/apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts b/apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts
-index d904aa48..3e02cf83 100644
---- a/apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts
-+++ b/apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts
-@@ -110,13 +110,13 @@ describe('database worker SQL statement count wiring', () => {
-     it('reports the connection setup statements when SQL counting is on', async () => {
-         const messages = await openConnection(
-             { IPTVNATOR_PERF_CAPTURE: '1', IPTVNATOR_PERF_COUNT_SQL: '1' },
--            1
-+            2
-         );
- 
--        // Seven PRAGMAs on open, nothing on close: `PRAGMA optimize` there
--        // would slow Home down (`closeDatabase`).
-+        // Seven PRAGMAs on open, then `PRAGMA optimize` on close.
-         expect(messages).toEqual([
-             { type: DB_WORKER_SQL_STATEMENTS_MESSAGE_TYPE, count: 7 },
-+            { type: DB_WORKER_SQL_STATEMENTS_MESSAGE_TYPE, count: 1 },
-         ]);
-         expect(JSON.stringify(messages)).not.toMatch(/PRAGMA|journal_mode/i);
-     });
-diff --git a/apps/electron-backend/src/app/workers/database.worker-connection.ts b/apps/electron-backend/src/app/workers/database.worker-connection.ts
-index 7553fa88..223a59c3 100644
---- a/apps/electron-backend/src/app/workers/database.worker-connection.ts
-+++ b/apps/electron-backend/src/app/workers/database.worker-connection.ts
-@@ -122,7 +122,12 @@ export function closeWorkerDatabase(): void {
-         return;
-     }
- 
--    // No `PRAGMA optimize`: `closeDatabase` (shared/database) says why.
-+    try {
-+        sqlite.pragma('optimize');
-+    } catch {
-+        // Optimize is advisory; never block close on it.
-+    }
-+
-     sqlite.close();
- 
-     if (isSqlTraceEnabled()) {
-diff --git a/libs/shared/database/src/lib/connection.ts b/libs/shared/database/src/lib/connection.ts
-index 3eea05f3..8f835ce4 100644
---- a/libs/shared/database/src/lib/connection.ts
-+++ b/libs/shared/database/src/lib/connection.ts
-@@ -1598,15 +1598,16 @@ export async function getDatabase(
- }
- 
- /**
-- * Close the database connection.
-- *
-- * Without `PRAGMA optimize`, here and in the worker (23 Dec 2026): the
-- * statistics it writes make SQLite read Home's newest titles another way. On
-- * a copy of Hugo's base, 154,898 titles: 11 → 188 ms for the films, 8 → 68
-- * for the series.
-+ * Close the database connection
-  */
- export function closeDatabase(): void {
-     if (sqlite) {
-+        try {
-+            sqlite.pragma('optimize');
-+        } catch {
-+            // Optimize is advisory; never block close on it.
-+        }
-+
-         sqlite.close();
- 
-         if (isSqlTraceEnabled()) {
-diff --git a/libs/shared/database/src/lib/testing/connection-upgrade.ts b/libs/shared/database/src/lib/testing/connection-upgrade.ts
-index 9755d05f..359af775 100644
---- a/libs/shared/database/src/lib/testing/connection-upgrade.ts
-+++ b/libs/shared/database/src/lib/testing/connection-upgrade.ts
-@@ -320,7 +320,8 @@ async function main() {
-                     ['epg_channel_id']
-                 );
-                 if (originalIndex) assert.deepEqual(index, originalIndex);
--                // Only the application's own objects: SQLite names its own.
-+                // closeDatabase() may add SQLite's own planner statistics via
-+                // PRAGMA optimize; compare only application schema objects.
-                 const schema = sqlite
-                     .prepare(
-                         "SELECT type, name, sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' ORDER BY type, name"
+ const CEILINGS = [
+     'gestes-ceilings-f1.json',
+     'direct-guide-ceilings-f5.json',
+     'card-titles-ceilings-f5.json',
+-    'phone-page-ceilings-f4.json',
+     'lecteur-ceilings-f5.json',
+     'chaine-ceilings-f5.json',
+     'defile-ceilings-f3.json',
+@@ -171,8 +168,6 @@ test('the code of a part that fell comes out, alone or among all', () => {
+     assert.equal(run([], { 'juge-defile': 1 }).code, 1);
+     assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
+     assert.equal(run([], { noms: 1 }).code, 1);
+-    assert.equal(run([], { ouverture: 1 }).code, 1);
+-    assert.equal(run(['--parties=ouverture'], { ouverture: 3 }).code, 3);
+     assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
+     assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
+     assert.equal(run(['--parties=ecrans'], { passage: 6 }).code, 4);
+@@ -186,7 +181,6 @@ test('a part without its ceilings says so, measures nothing and holds no other p
+         'defile',
+         'noms',
+         'lecteur',
+-        'ouverture',
+     ]) {
+         const r = run([`--parties=import,${part}`], { import: 1 }, []);
+         assert.deepEqual(r.ran, ['import'], r.out);

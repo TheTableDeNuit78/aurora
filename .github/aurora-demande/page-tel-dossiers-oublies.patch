@@ -1,0 +1,11 @@
+diff --git a/tools/aurora-speed/phone-page-server.mjs b/tools/aurora-speed/phone-page-server.mjs
+--- a/tools/aurora-speed/phone-page-server.mjs
++++ b/tools/aurora-speed/phone-page-server.mjs
+@@ -53,7 +53,6 @@ export function unpackPage(archive, to, folder = PAGE_FOLDER) {
+ export function auroraStarts(page, at) {
+     const when = new Date(at);
+     for (const f of fs.readdirSync(page, {
+-        recursive: true,
+         withFileTypes: true,
+     }))
+         if (f.isFile())
