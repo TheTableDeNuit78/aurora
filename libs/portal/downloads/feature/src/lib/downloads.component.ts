@@ -51,6 +51,7 @@ import { DownloadLibraryNavigationService } from './download-library-navigation.
 import { splitDownloadFolder } from './download-folder-path';
 import { injectFreeBytes, LOW_SPACE_BYTES } from './download-free-space';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
+import { DownloadRelocationActionsService } from './download-relocation-actions.service';
 import { reloadListsOnTabOrFocus } from './downloads-list-refresh';
 import { type DownloadsTab, DownloadsTabs } from './downloads-tabs';
 import {
@@ -59,6 +60,7 @@ import {
     normalizeDownloadFilter,
 } from './download-manager.viewmodel';
 import { DownloadDiskTabComponent } from './library/download-disk-tab.component';
+import { DownloadRelocationBarComponent } from './library/download-relocation-bar.component';
 import {
     type LibraryRescanState,
     runLibraryRescan,
@@ -86,10 +88,12 @@ const FILTER_KEYS = {
     providers: [
         DownloadLibraryNavigationService,
         DownloadManagerActionsService,
+        DownloadRelocationActionsService,
     ],
     imports: [
         DownloadDiskTabComponent,
         DownloadQueueComponent,
+        DownloadRelocationBarComponent,
         DownloadThroughputPanelComponent,
         DownloadSpeedTestComponent,
         EmptyStateComponent,
@@ -108,6 +112,8 @@ export class DownloadsComponent {
     private readonly dialog = inject(MatDialog);
     private readonly navigation = inject(DownloadLibraryNavigationService);
     private readonly actions = inject(DownloadManagerActionsService);
+    /** « Déplacer vers… » and « Retrouver le fichier… » (idea 145). */
+    readonly relocation = inject(DownloadRelocationActionsService);
     private readonly translate = inject(TranslateService);
     private readonly shellActions = inject(PORTAL_SHELL_ACTIONS);
     private readonly destroyRef = inject(DestroyRef);

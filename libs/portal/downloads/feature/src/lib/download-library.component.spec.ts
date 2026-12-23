@@ -592,14 +592,30 @@ describe('DownloadLibraryComponent', () => {
         }
     });
 
-    it('replaces broken artwork with one semantic placeholder', async () => {
+    it('replaces broken artwork with the next picture, then one semantic placeholder', async () => {
+        const poster = 'https://media.example.test/broken.jpg';
+        fixture.componentRef.setInput('entities', [
+            {
+                ...ENTITIES[2],
+                item: {
+                    ...FALLBACK_EPISODE,
+                    keptImages: { [poster]: 'file:///kept/broken' },
+                },
+            },
+        ]);
+        await fixture.whenStable();
         const card = byTestId('download-library-episode-21');
-        const image = card.querySelector('img') as HTMLImageElement;
+        const image = () => card.querySelector('img');
 
-        image.dispatchEvent(new Event('error'));
+        // Kept on this PC (idea 138), then the one on the Internet.
+        expect(image()?.getAttribute('src')).toBe('file:///kept/broken');
+        image()?.dispatchEvent(new Event('error'));
+        await fixture.whenStable();
+        expect(image()?.getAttribute('src')).toBe(poster);
+        image()?.dispatchEvent(new Event('error'));
         await fixture.whenStable();
 
-        expect(card.querySelector('img')).toBeNull();
+        expect(image()).toBeNull();
         const placeholders = card.querySelectorAll(
             '[role="img"][aria-label="Artwork unavailable: Legacy episode"]'
         );

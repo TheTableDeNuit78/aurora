@@ -1,4 +1,14 @@
+import { InjectionToken, type Signal } from '@angular/core';
 import type { PlayerPreset } from './player-controls.model';
+
+/**
+ * Idea 4: the format the settings give what plays — a film, a series or a
+ * channel —, `no` for the whole picture. A title whose format was chosen by
+ * hand keeps its own. Provided by the player view; absent, the whole picture.
+ */
+export const PLAYER_START_PICTURE_FORMAT = new InjectionToken<Signal<string>>(
+    'PLAYER_START_PICTURE_FORMAT'
+);
 
 /**
  * How the picture sits in the player (3R-FORMAT-IMAGE-LECTEUR-F1; Hugo,
@@ -99,6 +109,18 @@ export function supportedPictureFormats(): ReadonlyArray<PlayerPreset<string>> {
     return canEnlarge()
         ? PICTURE_FORMATS
         : PICTURE_FORMATS.filter((format) => format.value !== 'zoom');
+}
+
+/**
+ * The format drawn for the one wanted: filled where this browser cannot
+ * enlarge, none when it has neither.
+ */
+export function drawnPictureFormat(
+    wanted: string | undefined,
+    formats: ReadonlyArray<PlayerPreset<string>>
+): string | undefined {
+    const steps = wanted === 'zoom' ? ['zoom', 'cover'] : [wanted];
+    return steps.find((step) => formats.some(({ value }) => value === step));
 }
 
 /** Width / height of the picture, once the element knows it. */

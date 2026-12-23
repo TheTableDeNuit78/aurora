@@ -1,0 +1,71 @@
+diff --git a/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts b/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts
+--- a/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts
+@@ -267,6 +267,54 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
+             .poll(() => grid.evaluate((el) => el.scrollTop))
+             .toBeGreaterThan(100);
+         const scrollBeforeRecovery = await grid.evaluate((el) => el.scrollTop);
++        await page.evaluate(() => {
++            const w = window as any;
++            w.__vu = [];
++            const lire = () => {
++                const el = document.querySelector<HTMLElement>(
++                    'app-category-content-view app-grid-list'
++                );
++                const g = el?.querySelector<HTMLElement>(
++                    ':scope > .grid-list__grid'
++                );
++                if (el && g) {
++                    const haut = el.getBoundingClientRect().top;
++                    const cartes = Array.from(
++                        el.querySelectorAll<HTMLElement>('mat-card')
++                    );
++                    const une = cartes.find(
++                        (c) => c.getBoundingClientRect().bottom > haut + 150
++                    );
++                    const dit = [
++                        el.classList.contains('grid-list--near-rows')
++                            ? 'proches'
++                            : 'toutes',
++                        'place ' + el.scrollTop,
++                        'page ' + el.scrollHeight,
++                        'zone ' + el.clientHeight + '@' + Math.round(haut),
++                        'grille ' +
++                            Math.round(
++                                g.getBoundingClientRect().top -
++                                    haut +
++                                    el.scrollTop
++                            ),
++                        'cartes ' + cartes.length,
++                        'colonnes ' +
++                            getComputedStyle(g).gridTemplateColumns.split(' ')
++                                .length,
++                        'titre ' +
++                            une?.dataset['catalogFocusKey'] +
++                            '@' +
++                            Math.round(
++                                (une?.getBoundingClientRect().top ?? 0) - haut
++                            ),
++                    ].join(' ');
++                    if (w.__vu.at(-1) !== dit) w.__vu.push(dit);
++                }
++                requestAnimationFrame(lire);
++            };
++            lire();
++        });
+         pendingCheck = new Promise<void>((resolve) => {
+             finishCheck = resolve;
+         });
+@@ -285,6 +333,12 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
+         finishCheck();
+         pendingCheck = null;
+         await expect(strip).toHaveCount(0);
++        await page.waitForTimeout(1500);
++        await page.screenshot({
++            path: testInfo.outputPath('bande-partie.png'),
++        });
++        const vu = await page.evaluate(() => (window as any).__vu as string[]);
++        throw new Error('RELEVE ' + vu.join(' || '));
+         await expect(cards.first()).toHaveAttribute(
+             'data-catalog-focus-key',
+             firstCardKey ?? ''

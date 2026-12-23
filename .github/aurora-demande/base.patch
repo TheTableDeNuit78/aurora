@@ -1,18 +1,481 @@
-diff --git a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
-index 16421c04..5f1705de 100644
---- a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
-@@ -135,13 +135,6 @@ async function loadRuntime(options: {
-         createWriteStream: jest.fn(() => new PassThrough()),
-         existsSync: jest.fn(() => false),
-     }));
--    // A disk that cannot tell its room, at once: the real answer comes from
--    // the machine, later than the turns counted here when it is busy (GitHub,
--    // 23 Dec 2026: a download still held after its case).
--    jest.doMock('node:fs/promises', () => ({
--        ...jest.requireActual('node:fs/promises'),
--        statfs: jest.fn().mockRejectedValue(new Error('ENOSYS: statfs')),
--    }));
-     jest.doMock('./download-file-path', () => ({
-         getPartialDownloadPath: (filePath: string) => `${filePath}.part`,
-         getPartialDownloadSize: jest.fn(
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index 441fd372..1e6b6166 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -29,8 +29,7 @@ const LINE = 72;
+ const LONG = 284;
+ const SHORT = 266;
+ 
+-/** `cuts`: a page cut short takes its offset with it, as a browser's does. */
+-const layout = { columns: 4, hidden: false, cuts: false };
++const layout = { columns: 4, hidden: false };
+ 
+ /** A page's own words for an empty list, as the catalog's showcase gives. */
+ @Component({ template: '<ng-template #own>Rien</ng-template>' })
+@@ -161,15 +160,11 @@ describe('GridListComponent, the rows near the screen', () => {
+ 
+     function installLayout(): void {
+         let scrollTop = 0;
+-        const within = (value: number) =>
+-            Math.max(0, Math.min(value, OFFSET + total() - VIEWPORT));
+         Object.defineProperty(host, 'scrollTop', {
+-            get: () => {
+-                if (layout.cuts) scrollTop = within(scrollTop);
+-                return scrollTop;
+-            },
++            get: () => scrollTop,
+             set: (value: number) => {
+-                scrollTop = within(value);
++                const end = OFFSET + total() - VIEWPORT;
++                scrollTop = Math.max(0, Math.min(value, end));
+             },
+         });
+         host.scrollTo = ((to: ScrollToOptions) => {
+@@ -216,7 +211,6 @@ describe('GridListComponent, the rows near the screen', () => {
+     beforeEach(() => {
+         layout.columns = 4;
+         layout.hidden = false;
+-        layout.cuts = false;
+         FakeResizeObserver.all = [];
+         globalThis.ResizeObserver =
+             FakeResizeObserver as unknown as typeof ResizeObserver;
+@@ -477,32 +471,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         expect(cards().length % 6).toBe(0);
+     });
+ 
+-    it('leaves the list where it is when they are asked for down the page', async () => {
+-        await open(movies(300, 27_000), false);
+-        await scrollTo(OFFSET + 3000);
+-        layout.cuts = true;
+-
+-        // The account's strip gone, Films takes its showcase and these rows.
+-        fixture.componentRef.setInput('nearRows', true);
+-        await render();
+-        expect(host.scrollTop).toBe(OFFSET + 3000);
+-        expect(places()[0]).toBeGreaterThan(0);
+-        expect(topOf(places()[0])).toBeLessThan(0);
+-        expect(cards().length).toBeLessThan(45);
+-
+-        // The strip back: every card, the list elsewhere, a wider window.
+-        fixture.componentRef.setInput('nearRows', false);
+-        await render();
+-        expect(cards()).toHaveLength(300);
+-        layout.columns = 5;
+-        await scrollTo(OFFSET + 9000);
+-        fixture.componentRef.setInput('nearRows', true);
+-        await render();
+-        expect(host.scrollTop).toBe(OFFSET + 9000);
+-        expect(topOf(places()[0])).toBeLessThan(0);
+-        expect(cards().length).toBeLessThan(60);
+-    });
+-
+     it('draws every card on a hidden page, then the near rows once shown', async () => {
+         layout.hidden = true;
+         await open(movies(120, 19_000));
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index 47d0521f..197a4532 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -294,15 +294,6 @@ export function createGridRows<T extends object>(
+         scrollTop.set(host.scrollTop);
+     };
+ 
+-    /** The rows of that offset drawn, the spacers right for it. */
+-    const drawAt = (top: number): void => {
+-        scrollTop.set(top);
+-        draw();
+-        // Their real heights read: other spacers, other rows may be due.
+-        layout.set(read() ?? layout());
+-        if (!sameGridRows(drawn.window, range())) draw();
+-    };
+-
+     /**
+      * Reads the grid as drawn. In another layout than before (a cover size,
+      * the list view, a wider window), the rows not drawn are elsewhere: the
+@@ -314,21 +305,7 @@ export function createGridRows<T extends object>(
+             const seen = read();
+             if (!seen) return;
+             const before = layout();
+-            if (!before) {
+-                // Asked for on a list already down the page (the account's
+-                // strip gone, Films takes its showcase): with one card drawn
+-                // to know the columns, the page was cut short, and the
+-                // offset with it.
+-                const top = scrollTop();
+-                layout.set(seen);
+-                if (top > host.scrollTop) {
+-                    drawAt(top);
+-                    host.scrollTop = top;
+-                }
+-                scrollTop.set(host.scrollTop);
+-                return;
+-            }
+-            if (before.look === seen.look) {
++            if (!before || before.look === seen.look) {
+                 layout.set(seen);
+                 scrollTop.set(host.scrollTop);
+                 return;
+@@ -378,9 +355,7 @@ export function createGridRows<T extends object>(
+         }
+     };
+     const onScroll = () => {
+-        if (near() && layout()) follow();
+-        // Every card drawn: kept for the day the near rows are asked for.
+-        else scrollTop.set(host.scrollTop);
++        if (near()) follow();
+     };
+     const resizeObserver =
+         !allowed || typeof ResizeObserver === 'undefined'
+@@ -399,11 +374,7 @@ export function createGridRows<T extends object>(
+     let watched: HTMLElement | null = null;
+     afterRenderEffect({
+         read: () => {
+-            if (!near()) {
+-                // Asked for again, they are measured anew, where the list is.
+-                layout.set(null);
+-                return;
+-            }
++            if (!near()) return;
+             rendered();
+             range();
+             suspended();
+@@ -438,7 +409,12 @@ export function createGridRows<T extends object>(
+             if (!sameGridRows(drawn.window, range())) draw();
+         },
+         prepare(top) {
+-            if (ready()) drawAt(top);
++            if (!ready()) return;
++            scrollTop.set(top);
++            draw();
++            // Their real heights read: the spacers are right for that offset.
++            layout.set(read() ?? layout());
++            if (!sameGridRows(drawn.window, range())) draw();
+         },
+         showKey(key) {
+             if (!ready()) return;
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 334b1ff5..e3a8c23f 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -1,6 +1,5 @@
+ import {
+     createSearchTitleMatcher,
+-    rankedByShortTerm,
+     titleLanguageLabel,
+ } from '@iptvnator/shared/interfaces';
+ import {
+@@ -219,15 +218,6 @@ function gluedNameOf(title: string): string | null {
+     return language === null ? null : normalizeGluedSearchText(name);
+ }
+ 
+-/**
+- * Idea 117 (« M6 »), over what every list found: two letters are the start of
+- * a name, the whole word first. The rows as they are for a longer term.
+- */
+-export const rankTwoLetters = <T extends TitledRow>(
+-    rows: T[],
+-    term: string
+-): T[] => rankedByShortTerm(rows, term, titleOf);
+-
+ /** The rows the term finds, the best first, the list's order among equals. */
+ export async function searchTitles<T extends TitledRow>(
+     rows: readonly T[],
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
+index db174f37..f80e7b2c 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts
+@@ -300,36 +300,6 @@ describe('PwaXtreamDataSource', () => {
+         ]);
+     });
+ 
+-    // Idea 117 (« M6 »): two letters are the start of a name, the whole word
+-    // first, whichever list holds it; three are found as before.
+-    it('ranks what two letters find over every list, the whole word first', async () => {
+-        apiService.getStreams.mockResolvedValueOnce([
+-            { stream_id: 1, name: 'FR - Jobs (2013)', category_id: '1' },
+-            {
+-                stream_id: 2,
+-                name: 'FR - Le Fils à Jo (2010)',
+-                category_id: '1',
+-            },
+-            { stream_id: 3, name: 'FR - Jo (1972)', category_id: '1' },
+-        ]);
+-        await dataSource.getContent('playlist-1', credentials, 'movie');
+-        apiService.getStreams.mockResolvedValueOnce([
+-            { stream_id: 4, name: 'Joker TV', category_id: '1' },
+-            { stream_id: 5, name: 'JO TV', category_id: '1' },
+-        ]);
+-        await dataSource.getContent('playlist-1', credentials, 'live');
+-        const find = async (term: string) =>
+-            (
+-                await dataSource.searchContent('playlist-1', term, [
+-                    'movie',
+-                    'live',
+-                ])
+-            ).map((item) => item.xtream_id);
+-
+-        expect(await find('jo')).toEqual([3, 5, 1, 4]);
+-        expect(await find('fils')).toEqual([2]);
+-    });
+-
+     // 3.38 — Hugo, 23 Dec 2026 at 02:26, on his phone: « La case que des
+     // français est cochée, mais j'ai dû anglais, latin, etc. ». The phone app
+     // has no PC: the loading screen, the search, « Titres similaires »… read
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 29d0daaa..5ec9136e 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -757,8 +757,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         nearly?: boolean
+     ): Promise<XtreamContentItem[]> {
+         void excludeHidden;
+-        const { rankTwoLetters, searchTitles } =
+-            await import('./pwa-title-search');
++        const { searchTitles } = await import('./pwa-title-search');
+         let found: XtreamCachedContentItem[] = [];
+         // One list, then the next: the screen is drawn in between.
+         for (const type of types) {
+@@ -771,7 +770,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+                 await this.contentUnderBox(playlistId, type, held)
+             );
+         }
+-        found = rankTwoLetters(found, searchTerm);
+         if (found.length > 0 || !nearly) {
+             return found as XtreamContentItem[];
+         }
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+index 7dbae582..fa17a7cf 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+@@ -287,26 +287,30 @@ describe('withSearch results and errors', () => {
+         expect(searchContent).not.toHaveBeenCalled();
+     });
+ 
+-    // Idea 117: the source ranks what two letters find (the database its
+-    // French names among them, the web's in `pwa-title-search`).
+-    it.each([false, true])(
+-        'shows what two letters find as the source ranked it (database: %s)',
+-        async (database) => {
++    // Idea 117: the web's list in memory finds « jo » anywhere in a title;
++    // the PC's database ranks its own answer (French names among them).
++    it.each([
++        [false, [3, 1]],
++        [true, [1, 2, 3]],
++    ])(
++        'keeps, of what two letters find in memory, the names they start (database: %s)',
++        async (database, shown) => {
+             jest.spyOn(
+                 TestBed.inject(RuntimeCapabilitiesService),
+                 'supportsXtreamSqliteDataSource',
+                 'get'
+             ).mockReturnValue(database);
+-            const ranked = [
++            searchContent.mockResolvedValue([
+                 { xtream_id: 1, name: 'FR - Jobs (2013)' },
+                 { xtream_id: 2, name: 'FR - Le Fils à Jo (2010)' },
+                 { xtream_id: 3, title: 'FR - Jo (1972)' },
+-            ];
+-            searchContent.mockResolvedValue(ranked);
++            ]);
+ 
+             await store.searchContent('jo', ['movie']);
+ 
+-            expect(store.searchResults()).toEqual(ranked);
++            expect(store.searchResults().map((row) => row.xtream_id)).toEqual(
++                shown
++            );
+         }
+     );
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index b52cd9a8..f9f16907 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -10,6 +10,7 @@ import {
+     onContentLanguageChange,
+     RuntimeCapabilitiesService,
+ } from '@iptvnator/services';
++import { rankedByShortTerm } from '@iptvnator/shared/interfaces';
+ import {
+     measureRendererPerformancePhase,
+     RENDERER_PERFORMANCE_PHASE,
+@@ -172,7 +173,16 @@ export function withSearch() {
+                                 databaseFree
+                             );
+                         }
+-                        const results = await query;
++                        const found = await query;
++                        // The database ranks what two letters find (idea
++                        // 117); a list held in memory finds them anywhere.
++                        const results = runtime.supportsXtreamSqliteDataSource
++                            ? found
++                            : rankedByShortTerm(
++                                  found,
++                                  searchTerm,
++                                  (row) => row.name || row.title || ''
++                              );
+ 
+                         if (requestVersion !== searchRequestVersion) {
+                             return results;
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index c88caf5e..e6330a8b 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -78,7 +78,6 @@ export * from './lib/stream-format.enum';
+ export * from './lib/catalog-title-match.interface';
+ export * from './lib/season-marker.util';
+ export * from './lib/duplicate-title-key.util';
+-export * from './lib/film-copy.util';
+ export * from './lib/search-text-fold.util';
+ export * from './lib/short-search-term.util';
+ export * from './lib/folded-text-filter.util';
+diff --git a/libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts b/libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts
+index c839c69d..41450925 100644
+--- a/libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts
++++ b/libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts
+@@ -1,8 +1,8 @@
+ import {
+     duplicateTitleKey,
++    filmCopyOf,
+     mergeDuplicateTitles,
+ } from './duplicate-title-key.util';
+-import { filmCopyOf } from './film-copy.util';
+ 
+ const same = (a: string, b: string) =>
+     expect(duplicateTitleKey(a)).toBe(duplicateTitleKey(b));
+diff --git a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+index 92f2afb1..272f9345 100644
+--- a/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
++++ b/libs/shared/interfaces/src/lib/duplicate-title-key.util.ts
+@@ -4,6 +4,10 @@ import {
+     normalizeTitleKeys,
+     WRAPPED_TAG_PREFIX,
+ } from './title-normalization.util';
++import {
++    titleLanguagePrefix,
++    unambiguousCategoryLanguage,
++} from './vod-source-language.util';
+ 
+ /** Shorter names are too bare to call two rows one title (the old Aurora's rule). */
+ const MIN_DUPLICATE_NAME_LENGTH = 3;
+@@ -53,6 +57,120 @@ export function duplicateTitleKey(raw: string | null | undefined): string {
+     ].join('|');
+ }
+ 
++/** The picture's quality: all that may tell two copies of one film apart. */
++const PICTURE_WORDS: ReadonlySet<string> = new Set([
++    '4k',
++    'uhd',
++    'fhd',
++    'hd',
++    'sd',
++    'hdr',
++    'hdr10',
++    'hevc',
++    'h264',
++    'h265',
++    'x264',
++    'x265',
++    '480p',
++    '720p',
++    '1080p',
++    '2160p',
++]);
++/** The title index reads three letters at a time. */
++const MIN_INDEXED_WORD_LENGTH = 3;
++const NON_PRINTABLE_ASCII = /[^ -~]/;
++
++/** Folded as `normalizeTitleKeys` does, its words not cut yet. */
++function foldTitleLetters(title: string): string {
++    return title
++        .normalize('NFD')
++        .replace(/[\u0300-\u036f]/g, '')
++        .toLowerCase()
++        .replace(/ς/g, 'σ');
++}
++
++/**
++ * The words of a title's normalized `name` that the title index can be asked
++ * for: those that stand whole in the title. `normalizeTitleKeys` cuts a word
++ * at each mark that is not a Latin, Greek or Cyrillic accent (« العائلة » →
++ * "العاي لة", « ガンダム » → "カ ンタ ム") and takes the Korean syllables to
++ * pieces; the index holds the title uncut, so such a piece finds nothing, not
++ * even its own title.
++ */
++export function titleIndexWords(name: string, title: string): string {
++    if (!NON_PRINTABLE_ASCII.test(title)) {
++        return name;
++    }
++    const whole = new Set(
++        foldTitleLetters(title)
++            .normalize('NFC')
++            .split(/[^\p{L}\p{N}\p{M}]+/u)
++    );
++    return name
++        .normalize('NFC')
++        .split(' ')
++        .filter((word) => whole.has(word))
++        .join(' ');
++}
++
++/** A film as its copies share it. */
++export interface FilmCopy {
++    readonly key: string;
++    /** The words of its name the title index finds (`titleIndexWords`). */
++    readonly words: string;
++    /** The year its title says, or ''. */
++    readonly year: string;
++}
++
++/**
++ * The film two catalog rows are copies of (idea 118, Hugo, 23 Dec 2026): the
++ * search shows one, « Sources » on its sheet offers the others. Null when the
++ * row must never merge.
++ *
++ * Nobody asked for it, unlike « Sans doublons »: stricter than
++ * `duplicateTitleKey`, which it is built on. Only the picture's quality may
++ * differ. The language is the title's own, else its category's: an English
++ * copy never stands for the French one. Any other word stays in the key —
++ * « VOSTFR » beside « VF », « (ES) », « Director's Cut ». A name without a
++ * whole word of three letters has none: the title index could not find its
++ * copies.
++ */
++export function filmCopyOf(
++    title: string | null | undefined,
++    categoryName: string | null | undefined
++): FilmCopy | null {
++    const duplicateKey = duplicateTitleKey(title);
++    if (!title || !duplicateKey) {
++        return null;
++    }
++    const [, name, year] = duplicateKey.split('|');
++    const words = titleIndexWords(name, title);
++    if (
++        words.split(' ').every((word) => word.length < MIN_INDEXED_WORD_LENGTH)
++    ) {
++        return null;
++    }
++    // Cut as `normalizeTitleKeys` does, for the name's words to leave.
++    const others = foldTitleLetters(title)
++        .split(/[^\p{L}\p{N}]+/u)
++        .filter((word) => word !== '' && !PICTURE_WORDS.has(word));
++    for (const word of [...name.split(' '), year]) {
++        const at = others.indexOf(word);
++        if (at >= 0) {
++            others.splice(at, 1);
++        }
++    }
++    const language =
++        titleLanguagePrefix(title) ??
++        unambiguousCategoryLanguage([categoryName]) ??
++        '';
++    return {
++        key: [duplicateKey, language, others.sort().join(' ')].join('|'),
++        words,
++        year,
++    };
++}
++
+ /**
+  * The rows left once each duplicate title keeps its first copy, in the
+  * list's own order; rows without a key all stay. `keyOf` gives a row's

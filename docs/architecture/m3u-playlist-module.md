@@ -1564,7 +1564,9 @@ injection token (`epg-guide-source.ts`): the scope-resolved channel list
 for a provider-clock time window, the active channel and `activate(id)`. An
 optional `searchPrograms(query)` returns `EpgGuideSearchHit { channelId,
 program }`, where `channelId` is `null` when the host cannot say which row a
-hit belongs to. The M3U adapter is `M3uEpgGuideSourceService`
+hit belongs to. For a list, `EPG_DB_SEARCH_PROGRAMS` asks the guide's word
+index (accents folded; on now, then to come, then gone by) and reads the guide
+whole, a slice at a time, only when it finds nothing. The M3U adapter is `M3uEpgGuideSourceService`
 (`libs/playlist/m3u/feature-player/src/lib/epg-guide/`): channels come from
 NgRx, `epgKey` uses the `tvg.id → tvg.name → name` chain, and the two bridge
 reads `EPG_GET_PROGRAMS_FOR_CHANNELS` / `EPG_GET_PROGRAM_COVERAGE` resolve keys

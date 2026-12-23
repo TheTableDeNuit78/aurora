@@ -140,6 +140,16 @@
             />
         }
 
+        <!-- Idea 137: on the phone, what is downloaded on its PC. -->
+        @if (pcFilmCards().length > 0) {
+            <lib-dashboard-rail
+                [label]="'DOWNLOADS.ON_PC' | translate"
+                [items]="pcFilmCards()"
+                [totalCount]="pcFilmCards().length"
+                testId="dashboard-pc-films-rail"
+            />
+        }
+
         <!-- Live favorites: no fallback. Recently watched live gets its own rail. -->
         @if (
             dashboardRails().liveFavorites &&

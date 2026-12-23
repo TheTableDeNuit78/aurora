@@ -240,6 +240,9 @@ It owns only transient presentation behavior:
 - `ControlsTimelineLabel` — where the timeline label points: the time under
   a hovering pointer, else the slider value while the keyboard or a drag
   moves it, plus the pure `clampTimelineLabelLeft` placement;
+- `ControlsTimelinePicture` — the film at that moment, above the label's time
+  (idea 36): `LocalFilmFrames` for a film on this PC's disk,
+  `SeenFilmPictures` for one that streams;
 - `app-player-timeline` — presentation of the timeline row (current time,
   segment track, knob, label, remaining time / LIVE); scrub
   `input`/`change` events go back to the controls component,
@@ -253,6 +256,13 @@ It owns only transient presentation behavior:
 - `ControlsHelpSubtitles` — the subtitles that come by themselves while the
   sound is cut and after a jump back of 30 s or less, never remembered as
   chosen for the title;
+- `app-player-context-menu` — the right-click menu of the picture (idea 34):
+  the panel's choices (`controls-context-menu.ts`, a pure list run through
+  the same `ControlsMenuSelection`), next episode and fullscreen, at the
+  pointer. It opens in the overlay container, outside the player, so
+  `ControlsMenuState.closeAll()` leaves it alone; Material's veil takes the
+  click that closes it, which therefore never pauses. Never on a phone.
+  Subtitles that are pictures say so there too, as in the panel (idea 17);
 - `ControlsUpNext` and `app-player-up-next-card` — the "Up next" card's
   gate and presentation; and
 - `controls-view-model.ts` — derived display state.
@@ -302,6 +312,17 @@ It is an image: only a `background` can read it, never a `color-mix()`.
   touch, which never hovers, gets it — show the same label at the slider
   value instead, without the marker (`ControlsTimelineLabel`; a hovering
   pointer wins). A non-seekable timeline never labels.
+  Under the pointer or a drag, the label also shows the film at that moment
+  (192 × 108 at most, at the film's shape), on the PC only and never live.
+  A film on the disk shows any moment: a second muted `<video>`, never on the
+  page, reads the same local address, goes to the hovered second and closes
+  ten seconds after the pointer left. It reads the file itself even while the
+  player reads the relay that converts its sound. While it still downloads,
+  only the part already there. A film that streams shows what was already
+  seen: one small picture every ten seconds, taken from the playing video, 240
+  at most (then half go and the step doubles), in memory until five minutes
+  after the player closes. The provider is asked nothing, and a moment not seen
+  keeps its time alone.
 - **Control row**: `minmax(0,1fr) auto minmax(0,1fr)`. Left: the volume
   button, with the slider **inline** (72px) in the wide mode and behind
   the hover/tap popover in the compact mode — inline, the button is a
@@ -474,7 +495,8 @@ the panel the moment the last group disappears.
   and fullscreen stays.
 - **Compact dock, and wide docks below 960px**: no chips; `tune` carries one
   **state dot** (5px, violet on a dark ring) when subtitles are on or the
-  audio track, speed, aspect or quality differ from their default, and the panel
+  audio track, speed, aspect or quality differ from their default (the aspect's:
+  the one the settings give films, series or channels), and the panel
   opens as a **bottom sheet** (`--sheet` modifier: grip, two-column rows,
   24px segmented items) that replaces the dock while open. Picture-in-
   picture stays in the compact dock — the mock shows only `tune` +
@@ -1275,6 +1297,15 @@ Contract surface:
 - commands `addExternalSubtitleFile()` (fire-and-forget; the adapter owns its
   environment's picker), `setSubtitleDelay(seconds)`, and
   `setSubtitleStyle(style)`.
+
+Idea 17: a relayed film's Blu-ray (PGS) and DVD (VobSub) subtitles are
+pictures (`PlayerTrack.picture`). The relay copies them out of the film's own
+ffmpeg run as NUT, decodes a picture only when the page asks for it
+(`<relay>/subtitle/<id>.png`, `audio-relay-picture-shelf.ts`), and the page
+shows it over the film (`SubtitlePictureLayer`, `app-subtitle-picture`) while
+its empty cue is active on an ordinary `TextTrack`: the menu, the title's
+memory and the delay hold that track like any other. The menu adds « as
+pictures » to its name and hides the size and the colour while it shows.
 
 The subtitles group stays reachable with an empty track list whenever
 `externalSubtitles` is set — loading a file is what creates the first track.

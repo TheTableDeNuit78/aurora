@@ -323,5 +323,8 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),
+        filmPictureFormat: new FormControl('no'),
+        seriesPictureFormat: new FormControl('no'),
+        channelPictureFormat: new FormControl('no'),
     });
 }

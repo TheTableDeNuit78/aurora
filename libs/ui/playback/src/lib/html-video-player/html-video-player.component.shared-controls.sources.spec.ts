@@ -345,6 +345,102 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(adapter.state().subtitleTracks).toEqual([]);
     });
 
+    /**
+     * 5-DIRECT-DECOUPE-HORS-DE-L-AFFICHAGE-F3: hls.js ends the worker that
+     * cuts the channels up with its last player, so the one he leaves goes
+     * once the next one has it. Each channel has a player component of its
+     * own (`web-player-view`), the one before destroyed first.
+     */
+    describe('from one channel to the next', () => {
+        const other = (name: string) => ({
+            ...TEST_CHANNEL,
+            url: `https://example.test/live/${name}.m3u8`,
+        });
+        const close = () => fixtures.at(-1)?.destroy();
+        const watch = (channel = TEST_CHANNEL) => {
+            close();
+            return renderSharedControls(HtmlVideoPlayerComponent, fixtures, {
+                channel,
+            }).component;
+        };
+        const ended = () =>
+            hlsInstances.map((hls) => hls.destroy.mock.calls.length);
+
+        it('stops the player left at once, and ends it with the first piece of the next', () => {
+            watch();
+            lifecycle.length = 0;
+            watch(other('second'));
+            const [first, second] = hlsInstances;
+
+            // Nothing more is asked, and the video is free, before the next.
+            expect(
+                lifecycle.filter((step) => /^hls:/.test(step)).slice(0, 3)
+            ).toEqual(['hls:stopLoad', 'hls:detachMedia', 'hls:attachMedia']);
+            second.emit(MockHls.Events.MANIFEST_PARSED, { levels: [] });
+            expect(first.destroy).not.toHaveBeenCalled();
+
+            second.emit(MockHls.Events.FRAG_PARSED);
+            second.emit(MockHls.Events.FRAG_PARSED);
+            expect(first.destroy).toHaveBeenCalledTimes(1);
+            expect(second.stopLoad).not.toHaveBeenCalled();
+            expect(second.destroy).not.toHaveBeenCalled();
+        });
+
+        it('keeps the one that has the worker while he skips channels', () => {
+            watch();
+            watch(other('second'));
+            // The same component plays another channel too.
+            watch(other('third')).playChannel(other('fourth'));
+            expect(ended()).toEqual([0, 1, 1, 0]);
+
+            hlsInstances[3].emit(MockHls.Events.FRAG_PARSED);
+            expect(ended()).toEqual([1, 1, 1, 0]);
+
+            watch(other('fifth'));
+            expect(hlsInstances[3].stopLoad).toHaveBeenCalledTimes(1);
+            expect(ended()).toEqual([1, 1, 1, 0, 0]);
+        });
+
+        it('keeps none once a film plays, nor five seconds after the last channel', () => {
+            jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
+            try {
+                watch();
+                watch({
+                    ...TEST_CHANNEL,
+                    url: 'https://example.test/movie.mp4',
+                });
+                expect(ended()).toEqual([1]);
+
+                // A channel slow to come: the worker waits for it.
+                watch(other('second'));
+                watch(other('slow'));
+                jest.advanceTimersByTime(60_000);
+                expect(ended()).toEqual([1, 0, 0]);
+                hlsInstances[2].emit(MockHls.Events.FRAG_PARSED);
+                expect(ended()).toEqual([1, 1, 0]);
+
+                close();
+                jest.advanceTimersByTime(4_999);
+                expect(ended()).toEqual([1, 1, 0]);
+                jest.advanceTimersByTime(1);
+                expect(ended()).toEqual([1, 1, 1]);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it('ends the player left at once when no worker cuts', () => {
+            localStorage.setItem('iptvnator.hlsInlineTransmux', '1');
+            watch();
+            watch(other('second'));
+            localStorage.removeItem('iptvnator.hlsInlineTransmux');
+
+            expect(hlsInstances[0].config).not.toHaveProperty('workerPath');
+            expect(ended()).toEqual([1, 0]);
+            expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
+        });
+    });
+
     it('destroys the bridge before HLS and detaches the adapter once', () => {
         const { component, adapter } = renderSharedControls(
             HtmlVideoPlayerComponent,
@@ -365,8 +461,9 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         component.ngOnDestroy();
 
         expect(detach).toHaveBeenCalledTimes(1);
+        expect(lifecycle).toContain('hls:detachMedia');
         expect(lifecycle.indexOf('adapter:detach')).toBeLessThan(
-            lifecycle.indexOf('hls:destroy')
+            lifecycle.indexOf('hls:stopLoad')
         );
     });
 

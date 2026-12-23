@@ -300,6 +300,36 @@ describe('PwaXtreamDataSource', () => {
         ]);
     });
 
+    // Idea 117 (« M6 »): two letters are the start of a name, the whole word
+    // first, whichever list holds it; three are found as before.
+    it('ranks what two letters find over every list, the whole word first', async () => {
+        apiService.getStreams.mockResolvedValueOnce([
+            { stream_id: 1, name: 'FR - Jobs (2013)', category_id: '1' },
+            {
+                stream_id: 2,
+                name: 'FR - Le Fils à Jo (2010)',
+                category_id: '1',
+            },
+            { stream_id: 3, name: 'FR - Jo (1972)', category_id: '1' },
+        ]);
+        await dataSource.getContent('playlist-1', credentials, 'movie');
+        apiService.getStreams.mockResolvedValueOnce([
+            { stream_id: 4, name: 'Joker TV', category_id: '1' },
+            { stream_id: 5, name: 'JO TV', category_id: '1' },
+        ]);
+        await dataSource.getContent('playlist-1', credentials, 'live');
+        const find = async (term: string) =>
+            (
+                await dataSource.searchContent('playlist-1', term, [
+                    'movie',
+                    'live',
+                ])
+            ).map((item) => item.xtream_id);
+
+        expect(await find('jo')).toEqual([3, 5, 1, 4]);
+        expect(await find('fils')).toEqual([2]);
+    });
+
     // 3.38 — Hugo, 23 Dec 2026 at 02:26, on his phone: « La case que des
     // français est cochée, mais j'ai dû anglais, latin, etc. ». The phone app
     // has no PC: the loading screen, the search, « Titres similaires »… read
@@ -316,6 +346,8 @@ describe('PwaXtreamDataSource', () => {
             { stream_id: 3, name: 'Synthetic Sport World', category_id: '2' },
             { stream_id: 4, name: 'Synthetic Sport Sur', category_id: '3' },
         ]);
+        const ids = (rows: unknown) =>
+            (rows as XtreamContentItem[]).map((item) => item.xtream_id);
         const shown = async () => ({
             categories: (
                 await dataSource.getCategories(
@@ -327,19 +359,25 @@ describe('PwaXtreamDataSource', () => {
             kept: (
                 await dataSource.getCachedCategories('playlist-1', 'live')
             ).map((category) => category.category_id),
-            titles: (
-                (await dataSource.getContent(
-                    'playlist-1',
-                    credentials,
-                    'live'
-                )) as XtreamContentItem[]
-            ).map((item) => item.xtream_id),
-            cached: (
+            titles: ids(
+                await dataSource.getContent('playlist-1', credentials, 'live')
+            ),
+            cached: ids(
                 await dataSource.getCachedContent('playlist-1', 'live')
-            ).map((item) => item.xtream_id),
-            found: (
+            ),
+            found: ids(
                 await dataSource.searchContent('playlist-1', 'sport', ['live'])
-            ).map((item) => item.xtream_id),
+            ),
+            // Idea 115: mistyped.
+            near: ids(
+                await dataSource.searchContent(
+                    'playlist-1',
+                    'sprot',
+                    ['live'],
+                    false,
+                    true
+                )
+            ),
         });
         const reloadCategories = jest.fn().mockResolvedValue(undefined);
         TestBed.inject(XTREAM_OPEN_CATALOGS).add({
@@ -354,6 +392,7 @@ describe('PwaXtreamDataSource', () => {
             titles: [1],
             cached: [1],
             found: [1],
+            near: [1],
         });
         // A favorite or a history row of a title left out still finds it, and
         // « Gérer les catégories » still lists every category.
@@ -386,6 +425,7 @@ describe('PwaXtreamDataSource', () => {
             titles: [1, 2, 3, 4],
             cached: [1, 2, 3, 4],
             found: [1, 2, 3, 4],
+            near: [1, 2, 3, 4],
         });
         expect(apiService.getCategories).toHaveBeenCalledTimes(1);
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);

@@ -14,6 +14,7 @@ import { takeHeldPictureInPicture } from '../player-controls/web-video-picture-i
 import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
 import { HtmlVideoCutWatch } from './html-video-cut-watch';
 import { rememberReadSource, wasSourceRead } from './html-video-read-sources';
+import { HtmlVideoRest } from './html-video-rest';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -32,6 +33,7 @@ export interface HtmlVideoElementSessionConfig {
     timeline?: () => {
         readonly offsetSeconds: number;
         readonly durationSeconds: number;
+        readonly audioCodec?: string;
     } | null;
     /**
      * 3R-TEL-REPRISE-1MIN-F4: at `ended`, true when the audio relay's stream
@@ -109,6 +111,7 @@ export class HtmlVideoElementSession {
     /** Its cut was said while he had it paused, the element told nothing. */
     private cutInPause = false;
     private readonly cutWatch: HtmlVideoCutWatch;
+    private readonly rest: HtmlVideoRest;
 
     /**
      * Heard in the capture phase: an `error` does not bubble, and a `<source>`
@@ -180,6 +183,7 @@ export class HtmlVideoElementSession {
     private readonly handleSeeking = (): void => {
         this.jumping = true;
         this.cutWatch.jumped();
+        this.rest.jumped();
         this.startStallCount();
         if (this.played) this.reportJump();
     };
@@ -348,6 +352,9 @@ export class HtmlVideoElementSession {
                     ? timeline.durationSeconds
                     : video.duration,
             playing,
+            ...(timeline?.audioCodec
+                ? { audioCodec: timeline.audioCodec }
+                : {}),
         };
     }
 
@@ -359,6 +366,16 @@ export class HtmlVideoElementSession {
         if (!this.restarting) this.config.emitPlaybackEnded();
     };
 
+    private readonly handlePlay = (): void => {
+        this.cutWatch.resumed();
+        this.rest.woken();
+    };
+
+    private readonly handlePause = (): void => {
+        this.stopStallCount();
+        this.rest.paused();
+    };
+
     private readonly listeners: ReadonlyArray<
         readonly [event: string, listener: EventListener]
     > = [
@@ -366,14 +383,14 @@ export class HtmlVideoElementSession {
         ['loadedmetadata', this.handleLoadedMetadata],
         ['timeupdate', this.handleTimeUpdate],
         ['loadeddata', this.clearPlaybackIssue],
-        ['play', () => this.cutWatch.resumed()],
+        ['play', this.handlePlay],
         ['playing', this.handlePlaying],
         ['seeking', this.handleSeeking],
         ['seeked', this.handleSeeked],
         ['ended', this.handlePlaybackEnded],
         ['waiting', this.startStallCount],
         ['progress', this.handleProgress],
-        ['pause', this.stopStallCount],
+        ['pause', this.handlePause],
         ['emptied', this.stopStallCount],
         [FILM_WANTED, this.handleWanted],
     ];
@@ -387,7 +404,27 @@ export class HtmlVideoElementSession {
                 !this.jumping &&
                 config.isFilm?.() === true,
             letGo: () => this.letGoOfCutFilm(),
+            closedInPause: (at) => this.rest.closed(at),
         });
+        // The PC alone: on the phone no download waits in this page.
+        const canRest = () =>
+            !!window.electron &&
+            config.isFilm?.() === true &&
+            this.readsItself();
+        this.rest = new HtmlVideoRest({
+            video: config.video,
+            canRest,
+            mayRest: () =>
+                canRest() &&
+                config.video.paused &&
+                !this.cutInPause &&
+                document.pictureInPictureElement !== config.video,
+        });
+    }
+
+    /** IDEE-160: a download waits for this film's place ({@link HtmlVideoRest}). */
+    placeAwaited(awaited: boolean): void {
+        this.rest.placeAwaited(awaited);
     }
 
     attach(): void {
@@ -436,6 +473,7 @@ export class HtmlVideoElementSession {
         this.emptied = false;
         this.cutInPause = false;
         this.cutWatch.started();
+        this.rest.woken();
         // Its first frame (`playing`) lets its stop be said again.
         this.stopStallCount();
     }
@@ -464,11 +502,14 @@ export class HtmlVideoElementSession {
                 : report.currentTime,
             durationSeconds: report.duration,
             positionBuffered: isBuffered(video.buffered, video.currentTime),
-            // The element is paused at its end too: nobody paused it.
-            ...(this.played && video.paused && !video.ended
-                ? { paused: true as const }
-                : {}),
+            ...(this.pausedByHand() ? { paused: true as const } : {}),
         };
+    }
+
+    /** The element is paused at its end too: nobody paused it. */
+    pausedByHand(): boolean {
+        const { video } = this.config;
+        return this.played && video.paused && !video.ended;
     }
 
     play(): void {
@@ -490,6 +531,7 @@ export class HtmlVideoElementSession {
         this.attached = false;
         this.stopStallCount();
         this.cutWatch.destroy();
+        this.rest.woken();
         for (const [event, listener] of this.listeners) {
             this.config.video.removeEventListener(event, listener);
         }

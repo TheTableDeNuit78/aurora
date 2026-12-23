@@ -184,6 +184,7 @@
         <app-player-timeline
             [timeline]="timeline"
             [label]="timelineLabel"
+            [picture]="timelinePicture.picture()"
             [seekable]="capabilities().seek"
             [canSeek]="state().canSeek"
             [isLive]="state().isLive"
@@ -695,6 +696,21 @@
             (focusout)="chrome.onFocusOut($event)"
         />
     }
+
+    <!-- Idea 34: the same choices, at the pointer. -->
+    <app-player-context-menu
+        [controller]="controller()"
+        [settings]="settings"
+        [selection]="menuSelection"
+        [menus]="menus"
+        [surface]="playerSurface()"
+        [isFullscreen]="isFullscreen()"
+        [canFullscreen]="canFullscreen()"
+        [loading]="isLoading()"
+        (nextEpisode)="requestNextEpisode()"
+        (fullscreen)="toggleFullscreen()"
+        (closed)="reveal()"
+    />
 
     @if (resume.visible()) {
         <app-player-resume-offer

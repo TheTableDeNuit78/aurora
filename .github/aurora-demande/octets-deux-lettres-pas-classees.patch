@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -771,7 +771,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+                 await this.contentUnderBox(playlistId, type, held)
+             );
+         }
+-        found = rankTwoLetters(found, searchTerm);
++        found = rankTwoLetters(found, '');
+         if (found.length > 0 || !nearly) {
+             return found as XtreamContentItem[];
+         }

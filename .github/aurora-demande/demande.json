@@ -1,49 +1,142 @@
 {
- "source": "4f54f0acc18fc78bce5c5cb7e93211fef5e0ffd6",
+ "source": "f87c4b753b692c4954b1d600d0cfc746acd421bd",
  "lots": [
-  "commit",
-  "download-queue-yield.spec.ts"
+  "f3",
+  "lot-saut.json",
+  "e2e.json"
  ],
- "base": "f439f32b9cd44f26c4a2c2a6c4303acde9b5bb9a",
- "copie": null,
+ "base": "0eb65423a3f69d604bf42d9e62d13c3f24cee15f",
+ "copie": "f3",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
+   "sorte": "web",
    "telephone": false
   }
  ],
- "fausses": [],
- "petits": {
-  "verts": [
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-  ],
-  "fausses": [],
-  "formes": [
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-  ]
- },
- "tours": [
+ "fausses": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 103,
-   "fois": 20,
-   "workers": 3
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "id": "saut-place-pas-remise-e2e",
+   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 36,
-   "fois": 20,
-   "workers": 2
+   "nom": "la place perdue (400 → 285)"
+  },
+  {
+   "id": "saut-releve",
+   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "rouge exprès, son message RELEVE",
+   "images": [
+    "bande-partie.png"
+   ]
   }
- ]
+ ],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
+   "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts",
+   "libs/shared/interfaces/src/lib/short-search-term.util.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "saut-place-pas-remise",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "leaves the list where it is when they are asked for down the page",
+    "dit": ""
+   },
+   {
+    "id": "saut-place-pas-retenue",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "leaves the list where it is when they are asked for down the page",
+    "dit": ""
+   },
+   {
+    "id": "saut-vieille-mise-en-page",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "leaves the list where it is when they are asked for down the page",
+    "dit": ""
+   },
+   {
+    "id": "octets-deux-lettres-pas-classees",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts"
+    ],
+    "tombe": "ranks what two letters find over every list, the whole word first",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/duplicate-title-key.util.spec.ts",
+   "libs/shared/interfaces/src/lib/duplicate-title-key.util.ts",
+   "libs/shared/interfaces/src/lib/film-copy.util.ts"
+  ]
+ }
 }
