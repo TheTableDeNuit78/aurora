@@ -60,18 +60,19 @@ export function verifier(d) {
 }
 
 /**
- * Le message d'une chute, en 400 lettres ; une comparaison de listes ou d'objets (« - Expected  - 1 ») dit aussi ses lignes, en 700.
+ * Le message d'une chute, en 400 lettres ; une comparaison de listes ou d'objets (« - Expected  - 1 ») dit aussi ses lignes, en 3 000
+ * (dix lignes ou plus : Playwright aligne les nombres, « -  1 », deux espaces).
  * Un lancement raté (electron.launch) les perdait toutes dans sa ligne de commande : à sa
  * place, le code de sortie du programme et les dernières lignes du lancement (900 lettres). « tué par Playwright » : la liaison a raté
  * d'abord, et ce code est celui de `taskkill`, jamais celui de l'app.
  */
 export function direMessage(texte) {
     const l = sansCouleurs(texte).split('\n').filter((x) => x.trim());
-    const ecart = l.findIndex((x) => /^- Expected\s+- \d+$/.test(x.trim()));
+    const ecart = l.findIndex((x) => /^- Expected\s+- +\d+$/.test(x.trim()));
     if (ecart > 0) {
         const suite = l.slice(ecart + 2);
         const fin = suite.findIndex((x) => /^\s*(Call Log:|\d+ \||>)/i.test(x));
-        return [l[0], ...(fin < 0 ? suite : suite.slice(0, fin))].map((x) => x.replace(/\s+/g, ' ').trim()).join(' | ').slice(0, 700);
+        return [l[0], ...(fin < 0 ? suite : suite.slice(0, fin))].map((x) => x.replace(/\s+/g, ' ').trim()).join(' | ').slice(0, 3000);
     }
     if (!l.some((x) => x.includes('<launching>'))) return l.slice(0, 4).join(' | ').slice(0, 400);
     const sortie = /exitCode=(\w+), signal=(\w+)/.exec(texte);

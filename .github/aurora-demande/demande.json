@@ -1,0 +1,57 @@
+{
+ "source": "ade66ff9c7a9bcc1aaeeaeb728ab4fba382d5901",
+ "lots": [
+  "f8",
+  "phone-manifest.test.mjs"
+ ],
+ "base": "e64fed4cb87ea74cdb2bb7e000db037561598ea8",
+ "copie": "f8",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "mobile-shell/tests/phone-manifest.test.mjs"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.scss",
+   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts",
+   "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-phone.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss"
+  ]
+ }
+}
