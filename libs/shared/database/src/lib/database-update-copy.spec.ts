@@ -49,7 +49,6 @@ describe('the copy before an update (4-24 d)', () => {
 
     it('puts his rows back into a fresh base; no mark dated today', () => {
         expect(run('restore').seen).toEqual({
-            wholeMark: [0],
             playlists: ['p1'],
             recent: [1],
             content: [1],

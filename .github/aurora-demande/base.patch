@@ -1,487 +1,434 @@
-diff --git a/libs/shared/database/src/lib/connection.ts b/libs/shared/database/src/lib/connection.ts
-index c569920b..3eea05f3 100644
---- a/libs/shared/database/src/lib/connection.ts
-+++ b/libs/shared/database/src/lib/connection.ts
-@@ -17,7 +17,6 @@ import { ensureBackupOutbox } from './backup-outbox';
- import {
-     ensureHeardFrenchTable,
-     HEARD_FRENCH_TABLE_SQL,
--    tidyHeardFrenchRows,
- } from './heard-french-store';
- import {
-     ensureHeardFrenchKept,
-@@ -71,7 +70,6 @@ import {
-     markSchemaGeneration,
-     tooRecentDatabaseHandler,
- } from './schema-generation';
--import { noteSchemaStepFailed, setUpSchemaUnlessWhole } from './schema-whole';
+diff --git a/apps/electron-backend/src/app/database/operations/playlist-migration.operations.ts b/apps/electron-backend/src/app/database/operations/playlist-migration.operations.ts
+index 79299ed9..6c2bf3cb 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist-migration.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist-migration.operations.ts
+@@ -6,9 +6,6 @@ import { buildPlaylistRow } from './playlist.operations';
+ export const PLAYLIST_MIGRATION_KEY = 'm3u-playlists-indexeddb-to-sqlite-v1';
+ export const LEGACY_PROFILE_MIGRATION_KEY =
+     'playlists-electron-backend-profile-v1';
+-/** Written by the page once every Stalker row carries its portal flag. */
+-export const STALKER_METADATA_MIGRATION_KEY =
+-    'm3u-playlists-stalker-metadata-v1';
  
- export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
- 
-@@ -754,7 +752,6 @@ function normalizeXtreamContentAddedEpochs(sqliteDb: Database.Database): void {
-                 ? String((error as { message?: unknown }).message ?? error)
-                 : String(error);
- 
--        noteSchemaStepFailed();
-         console.warn(
-             `Xtream added timestamp normalization failed (continuing): ${message}`
-         );
-@@ -903,7 +900,6 @@ function upgradeContentTitleFtsTokenizer(sqliteDb: Database.Database): boolean {
-                 ? String((error as { message?: unknown }).message ?? error)
-                 : String(error);
- 
--        noteSchemaStepFailed();
-         console.warn(
-             `Content title FTS tokenizer upgrade failed (continuing): ${message}`
-         );
-@@ -948,7 +944,6 @@ function ensureContentTitleFts(sqliteDb: Database.Database): void {
-                 ? String((error as { message?: unknown }).message ?? error)
-                 : String(error);
- 
--        noteSchemaStepFailed();
-         console.warn(
-             `Content title FTS rebuild failed (continuing): ${message}`
-         );
-@@ -1006,7 +1001,6 @@ function narrowUpdateTrigger(
-                 ? String((error as { message?: unknown }).message ?? error)
-                 : String(error);
- 
--        noteSchemaStepFailed();
-         console.warn(
-             `${trigger.label} update trigger upgrade failed (continuing): ${message}`
-         );
-@@ -1106,7 +1100,6 @@ function backfillEpgProgramSourceUrls(sqliteDb: Database.Database): void {
-                 ? String((error as { message?: unknown }).message ?? error)
-                 : String(error);
- 
--        noteSchemaStepFailed();
-         console.warn(
-             `EPG program source URL backfill failed (continuing): ${message}`
-         );
-@@ -1134,7 +1127,6 @@ function runMigrationStatements(
-                     ? String((error as { message?: unknown }).message ?? error)
-                     : String(error);
- 
--            noteSchemaStepFailed();
-             console.warn(
-                 `Migration failed (continuing): ${compactStmt} :: ${message}`
-             );
-@@ -1170,7 +1162,6 @@ function widenTmdbMetadataMediaTypeCheck(sqliteDb: Database.Database): void {
-             '[DB] Rebuilt tmdb_metadata cache with widened media_type CHECK'
-         );
-     } catch (error) {
--        noteSchemaStepFailed();
-         console.warn('[DB] tmdb_metadata CHECK widening failed:', error);
-     }
- }
-@@ -1256,7 +1247,6 @@ function cleanupLegacyTmdbSearchCache(sqliteDb: Database.Database): void {
-                     ? String((error as { message?: unknown }).message ?? error)
-                     : String(error);
- 
--            noteSchemaStepFailed();
-             console.warn(
-                 `Legacy TMDB search cache cleanup failed (continuing): ${message}`
-             );
-@@ -1383,26 +1373,10 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
-         rebuild();
-         console.log('[DB] Rebuilt downloads table with local ownership schema');
-     } catch (error) {
--        noteSchemaStepFailed();
-         console.warn('[DB] downloads ownership migration failed:', error);
-     }
- }
- 
--/**
-- * What the setup does that is no change of the schema, done on each start,
-- * the setup run or not: the listening's rows of an account back or gone. One
-- * that fails leaves the rows as they were and the other still runs.
-- */
--function tidyHeardFrench(sqliteDb: Database.Database): void {
--    for (const tidy of [tidyHeardFrenchRows, refreshTakenBackHeardFrench]) {
--        try {
--            tidy(sqliteDb);
--        } catch (error) {
--            console.warn('[DB] heard_french tidying failed:', error);
--        }
--    }
--}
--
- /**
-  * Run migrations that may fail if already applied
-  */
-@@ -1437,7 +1411,6 @@ function runMigrations(sqliteDb: Database.Database): void {
-     try {
-         ensureHeardFrenchTable(sqliteDb);
-     } catch (error) {
--        noteSchemaStepFailed();
-         console.warn('[DB] heard_french setup failed:', error);
-     }
-     // C335 c: a deleted account's titles kept under its provider, taken back
-@@ -1448,7 +1421,6 @@ function runMigrations(sqliteDb: Database.Database): void {
-         ensureHeardFrenchKept(sqliteDb);
-         refreshTakenBackHeardFrench(sqliteDb);
-     } catch (error) {
--        noteSchemaStepFailed();
-         console.warn('[DB] heard_french_kept setup failed:', error);
-     }
-     // Last: the first marks see the tables as the migrations above left them
-@@ -1456,7 +1428,6 @@ function runMigrations(sqliteDb: Database.Database): void {
-     try {
-         ensureBackupOutbox(sqliteDb);
-     } catch (error) {
--        noteSchemaStepFailed();
-         console.warn('[DB] backup outbox setup failed:', error);
-     }
- }
-@@ -1544,16 +1515,10 @@ export async function initDatabase(
-                     setUpSchema: skipTableCreation
-                         ? null
-                         : (connection) => {
--                              const ran = setUpSchemaUnlessWhole(
--                                  connection,
--                                  () => {
--                                      createTables(connection);
--                                      runMigrations(connection);
--                                      // 4-24 b: last, once the schema is whole.
--                                      markSchemaGeneration(connection);
--                                  }
--                              );
--                              if (!ran) tidyHeardFrench(connection);
-+                              createTables(connection);
-+                              runMigrations(connection);
-+                              // 4-24 b: last, once the schema is whole.
-+                              markSchemaGeneration(connection);
-                           },
-                     replaceTooRecent: replace,
-                     // 4-24 d: his tables copied before an update writes.
-diff --git a/libs/shared/database/src/lib/database-open-guard.spec.ts b/libs/shared/database/src/lib/database-open-guard.spec.ts
-index 220f4a9f..985a639f 100644
---- a/libs/shared/database/src/lib/database-open-guard.spec.ts
-+++ b/libs/shared/database/src/lib/database-open-guard.spec.ts
-@@ -156,35 +156,6 @@ describe('a base of a newer Aurora (4-24 b)', () => {
-     }, 35_000);
- });
- 
--describe('a base whose schema is whole (5-LANCEMENT-SCHEMA-REJOUE-F4)', () => {
--    it('is left alone by the next start, and set up again when anything moved', () => {
--        const left = false;
--        const again = true;
--        expect(run('whole')).toEqual({
--            seen: {
--                fresh: again,
--                second: left,
--                withRows: left,
--                rowsTidied: {
--                    taken: [],
--                    moved: ['back:7'],
--                    shown: ['aurora:heard-french:back'],
--                },
--                withoutTrigger: again,
--                triggerBack: ['heard_french_keep'],
--                afterTrigger: left,
--                otherMark: again,
--                failed: again,
--                stillFailing: again,
--                mended: again,
--                afterMended: left,
--                setAsideFolders: 0,
--            },
--            logged: [],
--        });
--    }, 35_000);
--});
--
- describe('the schema generation guard (4-24 b)', () => {
-     it('the schema a fresh base gets is the one of SCHEMA_GENERATION', () => {
-         const { fingerprint } = run('fingerprint').seen as {
-diff --git a/libs/shared/database/src/lib/database-update-copy.spec.ts b/libs/shared/database/src/lib/database-update-copy.spec.ts
-index 409ab0fe..b23d2733 100644
---- a/libs/shared/database/src/lib/database-update-copy.spec.ts
-+++ b/libs/shared/database/src/lib/database-update-copy.spec.ts
-@@ -49,7 +49,6 @@ describe('the copy before an update (4-24 d)', () => {
- 
-     it('puts his rows back into a fresh base; no mark dated today', () => {
-         expect(run('restore').seen).toEqual({
--            wholeMark: [0],
-             playlists: ['p1'],
-             recent: [1],
-             content: [1],
-diff --git a/libs/shared/database/src/lib/database-update-copy.ts b/libs/shared/database/src/lib/database-update-copy.ts
-index 563df051..ba3606d9 100644
---- a/libs/shared/database/src/lib/database-update-copy.ts
-+++ b/libs/shared/database/src/lib/database-update-copy.ts
-@@ -7,7 +7,6 @@ import {
-     SCHEMA_GENERATION,
-     type RestorableUpdateCopy,
- } from './schema-generation';
--import { forgetWholeSchema } from './schema-whole';
- 
- /**
-  * 4-24 d (idea 32, Hugo, 9 Dec 2026 at 20:32: « 32 oui » — « la base est
-@@ -410,7 +409,6 @@ export function restoreFromUpdateCopy(
-                 .prepare(`DELETE FROM main.${OUTBOX} WHERE seq > ?`)
-                 .run(before);
-             if (tables.includes(OUTBOX)) putBack(OUTBOX);
--            forgetWholeSchema(connection);
-         })();
-     } finally {
-         // A copy that is no base fails to attach: the keys come back on too.
-diff --git a/libs/shared/database/src/lib/heard-french-store.ts b/libs/shared/database/src/lib/heard-french-store.ts
-index d2e2a676..b8982def 100644
---- a/libs/shared/database/src/lib/heard-french-store.ts
-+++ b/libs/shared/database/src/lib/heard-french-store.ts
-@@ -313,21 +313,13 @@ export function dropGoneShownHeardFrench(
- }
- 
- /**
-- * The move of the older rows, then the rows of the accounts gone. On every
-- * start, a base whose schema is whole included (5-LANCEMENT-SCHEMA-REJOUE-F4):
-- * an account may come back under the id of an older row.
-+ * The table, the move of the older rows, then the rows of the accounts gone;
-+ * a failure leaves the base as it was.
-  */
--export function tidyHeardFrenchRows(db: Sqlite): void {
--    db.transaction(() => {
--        migrateHeardFrenchRows(db);
--        dropGoneShownHeardFrench(db);
--    })();
--}
--
--/** The table, then its rows tidied; a failure leaves the base as it was. */
- export function ensureHeardFrenchTable(db: Sqlite): void {
-     db.transaction(() => {
-         db.prepare(HEARD_FRENCH_TABLE_SQL).run();
--        tidyHeardFrenchRows(db);
-+        migrateHeardFrenchRows(db);
-+        dropGoneShownHeardFrench(db);
-     })();
- }
-diff --git a/libs/shared/database/src/lib/playlists-table.ts b/libs/shared/database/src/lib/playlists-table.ts
-index c5a5c42c..6cfa40aa 100644
---- a/libs/shared/database/src/lib/playlists-table.ts
-+++ b/libs/shared/database/src/lib/playlists-table.ts
-@@ -1,5 +1,4 @@
- import type Database from 'better-sqlite3';
--import { noteSchemaStepFailed } from './schema-whole';
- 
- /**
-  * The playlists table's columns in creation order. `payload` (an M3U
-@@ -108,7 +107,6 @@ export function ensurePlaylistsPayloadLast(sqliteDb: Database.Database): void {
-     const canonical = PLAYLISTS_COLUMNS.map(([name]) => name);
-     const missing = canonical.filter((name) => !names.includes(name));
-     if (missing.length > 0) {
--        noteSchemaStepFailed();
-         console.warn(
-             `[DB] playlists rebuild skipped, columns missing: ${missing.join(', ')}`
-         );
-@@ -166,7 +164,6 @@ export function ensurePlaylistsPayloadLast(sqliteDb: Database.Database): void {
-             '[DB] Rebuilt playlists table with payload as its last column'
-         );
-     } catch (error) {
--        noteSchemaStepFailed();
-         console.warn('[DB] playlists payload-last rebuild failed:', error);
-     } finally {
-         sqliteDb.pragma('foreign_keys = ON');
-diff --git a/libs/shared/database/src/lib/testing/database-open-guard-scenarios.ts b/libs/shared/database/src/lib/testing/database-open-guard-scenarios.ts
-index 02fe9215..02ba5ddf 100644
---- a/libs/shared/database/src/lib/testing/database-open-guard-scenarios.ts
-+++ b/libs/shared/database/src/lib/testing/database-open-guard-scenarios.ts
-@@ -32,7 +32,6 @@ import {
-     newerBase,
-     newerRow,
-     openOnce,
--    openSetsSchemaUp,
-     setAsideFolders,
-     tableNames,
-     values,
-@@ -307,89 +306,6 @@ async function marked() {
+ /** All rows and the receipt commit together; retries never replay a finished import. */
+ export function migrateAppPlaylists(
+diff --git a/apps/electron-backend/src/app/events/database/download.test-helpers.ts b/apps/electron-backend/src/app/events/database/download.test-helpers.ts
+index 284cf970..7fe5e444 100644
+--- a/apps/electron-backend/src/app/events/database/download.test-helpers.ts
++++ b/apps/electron-backend/src/app/events/database/download.test-helpers.ts
+@@ -9,24 +9,16 @@ export function createTask(): DownloadTask {
      };
  }
  
 -/**
-- * 5-LANCEMENT-SCHEMA-REJOUE-F4: a whole base is left alone by the next start;
-- * a trigger gone, another SQLite or app's mark, a step that failed: the setup
-- * runs again. The listening's rows are tidied on every start: titles taken
-- * back, an older row of an account back, the row of an account gone.
+- * By the clock, never by turns of the event loop: twenty of them are too short
+- * on a busy machine, and a pause was judged missing (GitHub, 23 Dec 2026). It
+- * gives up before Jest does (5 s): the caller's `expect` then says what is
+- * missing.
 - */
--async function whole() {
--    const path = getDatabasePath();
--    const change = (sql: string) => {
--        const sqlite = new Database(path);
--        sqlite.exec(sql);
--        sqlite.close();
--    };
--    const triggers = () =>
--        values(
--            path,
--            "SELECT name AS x FROM sqlite_schema WHERE type = 'trigger' AND name = 'heard_french_keep'"
--        );
--    const fresh = await openSetsSchemaUp();
--    const second = await openSetsSchemaUp();
--
--    const heard =
--        '{"movie:7":{"f":true,"v":"french","n":"EN - Heat (1995)","t":1}}';
--    change(
--        `INSERT INTO heard_french_taken (playlist_id) VALUES ('gone');
--         INSERT INTO app_state (key, value) VALUES
--             ('aurora:heard-french:back', '${heard}'),
--             ('aurora:heard-french:gone', '${heard}');
--         INSERT INTO playlists (id, name, type) VALUES ('back', 'Back', 'xtream')`
--    );
--    const withRows = await openSetsSchemaUp();
--    const rowsTidied = {
--        taken: values(path, 'SELECT playlist_id AS x FROM heard_french_taken'),
--        moved: values(
--            path,
--            "SELECT playlist_id || ':' || xtream_id AS x FROM heard_french"
--        ),
--        shown: values(
--            path,
--            "SELECT key AS x FROM app_state WHERE key LIKE 'aurora:heard-french:%'"
--        ),
--    };
--
--    change('DROP TRIGGER heard_french_keep');
--    const withoutTrigger = await openSetsSchemaUp();
--    const triggerBack = triggers();
--    const afterTrigger = await openSetsSchemaUp();
--
--    change('PRAGMA application_id = 12345');
--    const otherMark = await openSetsSchemaUp();
--
--    // The guide's backfill cannot write its mark: it warns, the app runs on.
--    const backfill = 'migration:epg-program-source-url-backfill:v1';
--    change(
--        `DELETE FROM app_state WHERE key = '${backfill}';
--         CREATE TRIGGER no_mark BEFORE INSERT ON app_state WHEN NEW.key = '${backfill}'
--         BEGIN SELECT RAISE(ABORT, 'refused'); END`
--    );
--    const warn = console.warn;
--    console.warn = () => undefined;
--    const failed = await openSetsSchemaUp();
--    const stillFailing = await openSetsSchemaUp();
--    console.warn = warn;
--    change('DROP TRIGGER no_mark');
--    const mended = await openSetsSchemaUp();
--    const afterMended = await openSetsSchemaUp();
--    return {
--        fresh,
--        second,
--        withRows,
--        rowsTidied,
--        withoutTrigger,
--        triggerBack,
--        afterTrigger,
--        otherMark,
--        failed,
--        stillFailing,
--        mended,
--        afterMended,
--        setAsideFolders: setAsideFolders(path).length,
--    };
--}
--
- /**
-  * The schema a fresh base gets — the tables the app creates later in the same
-  * base (activity, favorites, history) included — as one fingerprint;
-@@ -423,7 +339,6 @@ const SCENARIOS: Record<string, () => unknown> = {
-     'asked-fresh': askedFresh,
-     'asked-quit': askedQuit,
-     marked,
--    whole,
-     fingerprint: () => fingerprint(false),
-     'fingerprint-one-column-more': () => fingerprint(true),
- };
-diff --git a/libs/shared/database/src/lib/testing/database-scenario-files.ts b/libs/shared/database/src/lib/testing/database-scenario-files.ts
-index 5acb20ef..2b34dd8d 100644
---- a/libs/shared/database/src/lib/testing/database-scenario-files.ts
-+++ b/libs/shared/database/src/lib/testing/database-scenario-files.ts
-@@ -7,7 +7,6 @@ import {
-     databaseSetAsideAtOpen,
-     initDatabase,
- } from '../connection';
--import { setDatabaseConnectionObserver } from '../connection-observer';
- import { SCHEMA_GENERATION } from '../schema-generation';
- 
- /**
-@@ -61,32 +60,6 @@ export function values(file: string, query: string): unknown[] {
-     }
- }
- 
--/** One open: true when it made or changed the schema again. */
--export async function openSetsSchemaUp(): Promise<boolean> {
--    const made: string[] = [];
--    setDatabaseConnectionObserver((connection) => {
--        const note = (sql: string) => {
--            if (/^\s*(CREATE|ALTER|DROP)\b/i.test(sql)) made.push(sql);
--        };
--        const { exec, prepare } = connection;
--        connection.exec = (sql) => {
--            note(sql);
--            return exec.call(connection, sql);
--        };
--        connection.prepare = ((sql: string) => {
--            note(sql);
--            return prepare.call(connection, sql);
--        }) as typeof connection.prepare;
--    });
--    try {
--        await initDatabase();
--        return made.length > 0;
--    } finally {
--        closeDatabase();
--        setDatabaseConnectionObserver(null);
+-async function poll(done: () => boolean): Promise<void> {
+-    const giveUpAt = performance.now() + 4_000;
+-    while (!done() && performance.now() < giveUpAt) {
+-        await new Promise<void>((resolve) => setImmediate(resolve));
 -    }
 -}
 -
- /** The base's `user_version`: its schema generation (4-24 b). */
- export function generation(file: string): unknown {
-     return values(file, 'SELECT user_version AS x FROM pragma_user_version')[0];
-diff --git a/libs/shared/database/src/lib/testing/database-update-copy-scenarios.ts b/libs/shared/database/src/lib/testing/database-update-copy-scenarios.ts
-index b7c4531e..20efe5bf 100644
---- a/libs/shared/database/src/lib/testing/database-update-copy-scenarios.ts
-+++ b/libs/shared/database/src/lib/testing/database-update-copy-scenarios.ts
-@@ -226,11 +226,6 @@ async function restore() {
-     restoreFromUpdateCopy(fresh, copy);
-     fresh.close();
-     return {
--        // The next start runs the data migrations on the rows put back.
--        wholeMark: values(
--            path,
--            'SELECT application_id AS x FROM pragma_application_id'
--        ),
-         playlists: values(path, 'SELECT id AS x FROM playlists'),
-         recent: values(path, 'SELECT content_id AS x FROM recently_viewed'),
-         content: values(path, 'SELECT id AS x FROM content'),
-diff --git a/libs/shared/interfaces/src/lib/phone-network.ts b/libs/shared/interfaces/src/lib/phone-network.ts
-index 5674bf2c..e6507a31 100644
---- a/libs/shared/interfaces/src/lib/phone-network.ts
-+++ b/libs/shared/interfaces/src/lib/phone-network.ts
-@@ -6,17 +6,8 @@ interface BrowserConnection {
-     readonly saveData?: boolean;
+ export async function waitForCallCount(
+     mock: jest.Mock,
+     expectedCallCount: number
+ ): Promise<void> {
+-    await poll(() => mock.mock.calls.length === expectedCallCount);
++    for (let attempt = 0; attempt < 20; attempt++) {
++        if (mock.mock.calls.length === expectedCallCount) {
++            return;
++        }
++        await new Promise<void>((resolve) => setImmediate(resolve));
++    }
+ 
+     expect(mock).toHaveBeenCalledTimes(expectedCallCount);
+ }
+@@ -35,9 +27,12 @@ export async function waitForStatus(
+     set: jest.Mock,
+     status: string
+ ): Promise<void> {
+-    await poll(() =>
+-        set.mock.calls.some(([value]) => value?.status === status)
+-    );
++    for (let attempt = 0; attempt < 20; attempt++) {
++        if (set.mock.calls.some(([value]) => value?.status === status)) {
++            return;
++        }
++        await new Promise<void>((resolve) => setImmediate(resolve));
++    }
+ 
+     expect(set).toHaveBeenCalledWith(expect.objectContaining({ status }));
+ }
+@@ -47,9 +42,17 @@ export async function waitForStatusCount(
+     status: string,
+     expectedCount: number
+ ): Promise<void> {
+-    const seen = () =>
+-        set.mock.calls.filter(([value]) => value?.status === status);
+-    await poll(() => seen().length >= expectedCount);
++    for (let attempt = 0; attempt < 20; attempt++) {
++        const statusCount = set.mock.calls.filter(
++            ([value]) => value?.status === status
++        ).length;
++        if (statusCount >= expectedCount) {
++            return;
++        }
++        await new Promise<void>((resolve) => setImmediate(resolve));
++    }
+ 
+-    expect(seen()).toHaveLength(expectedCount);
++    expect(
++        set.mock.calls.filter(([value]) => value?.status === status)
++    ).toHaveLength(expectedCount);
+ }
+diff --git a/apps/electron-backend/src/app/events/database/playlist.events.ts b/apps/electron-backend/src/app/events/database/playlist.events.ts
+index d1bfd2af..8e888d19 100644
+--- a/apps/electron-backend/src/app/events/database/playlist.events.ts
++++ b/apps/electron-backend/src/app/events/database/playlist.events.ts
+@@ -6,10 +6,7 @@
+ import { ipcMain } from 'electron';
+ import { XTREAM_HISTORY_RECOVERY_PREFIX } from '@iptvnator/shared/interfaces';
+ import type { XtreamCatalogStateCondition } from '@iptvnator/shared/interfaces';
+-import {
+-    checkStartupMigrations,
+-    startupMigrationsChecked,
+-} from '../../services/legacy-profile-recovery';
++import { recoverLegacyProfile } from '../../services/legacy-profile-recovery';
+ import { databaseWorkerClient } from '../../services/database-worker-client';
+ import { signalAccountsRemoved } from '../../services/catalog-imported-signal';
+ import { pcAccountsChanged } from '../../services/hosted-mirror-signal';
+@@ -18,7 +15,7 @@ import {
+     requestWorkerWithEvents,
+ } from './worker-events.utils';
+ 
+-ipcMain.handle('DB_RECOVER_LEGACY_PLAYLISTS', () => checkStartupMigrations());
++ipcMain.handle('DB_RECOVER_LEGACY_PLAYLISTS', () => recoverLegacyProfile());
+ // T3 (C245 b): each account write reaches the PC's own server too.
+ handleWorkerRequest(
+     'DB_MIGRATE_APP_PLAYLISTS',
+@@ -45,11 +42,7 @@ handleWorkerRequest(
+     pcAccountsChanged
+ );
+ handleWorkerRequest('DB_GET_APP_PLAYLISTS', () => ({}));
+-handleWorkerRequest(
+-    'DB_GET_APP_PLAYLIST_METAS',
+-    () => ({}),
+-    startupMigrationsChecked
+-);
++handleWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));
+ handleWorkerRequest('DB_GET_APP_PLAYLIST', (playlistId: string) => ({
+     playlistId,
+ }));
+diff --git a/apps/electron-backend/src/app/events/database/worker-events.utils.ts b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+index 6c957d24..21ba4087 100644
+--- a/apps/electron-backend/src/app/events/database/worker-events.utils.ts
++++ b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+@@ -43,11 +43,10 @@ export function forwardWorkerEvent(
+ export function handleWorkerRequest<TArgs extends unknown[]>(
+     channel: DbWorkerOperation,
+     buildPayload: (...args: TArgs) => unknown,
+-    /** A promise holds the request back until it settles. */
+     beforeRequest?: (
+         event: Electron.IpcMainInvokeEvent,
+         ...args: TArgs
+-    ) => void | Promise<void>,
++    ) => void,
+     /** Told once the worker answered (not when it threw). */
+     afterRequest?: () => void,
+     /** Quitting waits for this write (`held-writes.ts`): a resume point. */
+@@ -56,8 +55,7 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
+     const run = async (event: Electron.IpcMainInvokeEvent, args: TArgs) => {
+         try {
+             await awaitSchemaReady();
+-            const held = beforeRequest?.(event, ...args);
+-            if (held) await held;
++            beforeRequest?.(event, ...args);
+             const result = await databaseWorkerClient.request(
+                 channel,
+                 buildPayload(...args)
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
+index a9671fcd..20a1c9c8 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
+@@ -304,26 +304,6 @@ describe('database worker IPC contract', () => {
+         );
+     });
+ 
+-    it('answers the first account read after the startup check it left with', async () => {
+-        let answerFlags!: (value: string) => void;
+-        const flags = new Promise<string>((done) => (answerFlags = done));
+-        mockWorkerRequest.mockImplementation((operation: string) =>
+-            operation === 'DB_GET_APP_STATE' ? flags : Promise.resolve([])
+-        );
+-        const asked = () =>
+-            mockWorkerRequest.mock.calls.map(([operation]) => operation);
+-        const event = createIpcEvent();
+-        const check = getHandler('DB_RECOVER_LEGACY_PLAYLISTS')(event);
+-        const metas = getHandler('DB_GET_APP_PLAYLIST_METAS')(event);
+-        await new Promise((done) => setTimeout(done, 5));
+-        expect(asked()).toEqual(['DB_GET_APP_STATE', 'DB_GET_APP_STATE']);
+-
+-        answerFlags('1');
+-        await expect(check).resolves.toBe(true);
+-        await expect(metas).resolves.toEqual([]);
+-        expect(asked().at(-1)).toBe('DB_GET_APP_PLAYLIST_METAS');
+-    });
+-
+     it.each(workerIpcContractCases)(
+         '$operation builds the expected worker request payload',
+         async ({ operation, args, payload, forwardsEvents }) => {
+diff --git a/apps/electron-backend/src/app/services/legacy-profile-recovery.spec.ts b/apps/electron-backend/src/app/services/legacy-profile-recovery.spec.ts
+index 34bd4a19..dfe84aa5 100644
+--- a/apps/electron-backend/src/app/services/legacy-profile-recovery.spec.ts
++++ b/apps/electron-backend/src/app/services/legacy-profile-recovery.spec.ts
+@@ -133,28 +133,6 @@ describe('optional legacy profile recovery', () => {
+         expect(mockDialog).not.toHaveBeenCalled();
+         expect(mockCopy).not.toHaveBeenCalled();
+     });
+-    it.each([
+-        ['nothing left', '1', '1', true, true],
+-        ['the Stalker flags left', '1', null, false, true],
+-        // The page imports its own profile first, then asks again.
+-        ['the own import left', null, '1', false, false],
+-    ])(
+-        'checks the startup migrations in one answer: %s',
+-        async (_case, imported, stalker, upToDate, recovers) => {
+-            const states: Record<string, string | null> = {
+-                'm3u-playlists-indexeddb-to-sqlite-v1': imported,
+-                'm3u-playlists-stalker-metadata-v1': stalker,
+-            };
+-            mockRequest.mockImplementation(
+-                async (_operation: string, payload: { key: string }) =>
+-                    states[payload.key] ?? null
+-            );
+-            const { checkStartupMigrations } =
+-                await import('./legacy-profile-recovery');
+-            await expect(checkStartupMigrations()).resolves.toBe(upToDate);
+-            expect(mockAccess).toHaveBeenCalledTimes(recovers ? 1 : 0);
+-        }
+-    );
+     it('bounds a stalled reader and destroys it without committing a receipt', async () => {
+         jest.useFakeTimers();
+         mockRead.mockReturnValueOnce(new Promise(() => undefined));
+diff --git a/apps/electron-backend/src/app/services/legacy-profile-recovery.ts b/apps/electron-backend/src/app/services/legacy-profile-recovery.ts
+index d396c0bf..4eb018db 100644
+--- a/apps/electron-backend/src/app/services/legacy-profile-recovery.ts
++++ b/apps/electron-backend/src/app/services/legacy-profile-recovery.ts
+@@ -6,11 +6,7 @@ import { tmpdir } from 'os';
+ import { join, resolve } from 'path';
+ import { getDatabase } from '../database/connection';
+ import { databaseWorkerClient } from './database-worker-client';
+-import {
+-    LEGACY_PROFILE_MIGRATION_KEY,
+-    PLAYLIST_MIGRATION_KEY,
+-    STALKER_METADATA_MIGRATION_KEY,
+-} from '../database/operations/playlist-migration.operations';
++import { LEGACY_PROFILE_MIGRATION_KEY } from '../database/operations/playlist-migration.operations';
+ 
+ /** Read only a disposable copy: Chromium must never open the original LevelDB. */
+ export async function readLegacyProfilePlaylists(
+@@ -92,34 +88,6 @@ export function recoverLegacyProfile(): Promise<void> {
+     }));
  }
  
--/** The PC's own server reads this library too: it has no `navigator` type. */
--interface BrowserNetwork {
--    readonly onLine?: boolean;
--    readonly connection?: BrowserConnection;
+-let check: Promise<boolean> | undefined;
+-/**
+- * Every startup migration in one answer: true when none is left. The recovery
+- * still waits for the current profile's own import, which the page runs.
+- */
+-export function checkStartupMigrations(): Promise<boolean> {
+-    return (check = (async () => {
+-        await getDatabase();
+-        const [imported, stalker] = await Promise.all(
+-            [PLAYLIST_MIGRATION_KEY, STALKER_METADATA_MIGRATION_KEY].map(
+-                (key) =>
+-                    databaseWorkerClient.request<string | null>(
+-                        'DB_GET_APP_STATE',
+-                        { key }
+-                    )
+-            )
+-        );
+-        if (imported !== '1') return false;
+-        await recoverLegacyProfile();
+-        return stalker === '1';
+-    })());
 -}
 -
--const browserNetwork = (): BrowserNetwork | undefined =>
--    (globalThis as { navigator?: BrowserNetwork }).navigator;
+-/** The first account read leaves with the check and must answer after it. */
+-export async function startupMigrationsChecked(): Promise<void> {
+-    await check?.catch(() => undefined);
+-}
 -
- const browserConnection = (): BrowserConnection | undefined =>
--    browserNetwork()?.connection;
-+    (navigator as Navigator & { connection?: BrowserConnection }).connection;
+ async function recover(): Promise<void> {
+     // An IPTVnator v0.19 profile is not Aurora's: only E2E fixtures offer one.
+     const root = legacyProfileRoot();
+diff --git a/libs/services/src/lib/playlists.service.inventory-read.spec.ts b/libs/services/src/lib/playlists.service.inventory-read.spec.ts
+index d117a7d1..fb9a1db2 100644
+--- a/libs/services/src/lib/playlists.service.inventory-read.spec.ts
++++ b/libs/services/src/lib/playlists.service.inventory-read.spec.ts
+@@ -32,8 +32,7 @@ describe('PlaylistsService inventory reads', () => {
+                 async (_key: string): Promise<string | null> => '1'
+             ),
+             dbSetAppState: jest.fn(),
+-            // The main process: every startup migration is done.
+-            dbRecoverLegacyPlaylists: jest.fn(async () => true),
++            dbRecoverLegacyPlaylists: jest.fn(async () => undefined),
+             dbGetAppPlaylists: jest.fn(async () => []),
+             dbGetAppPlaylistMetas: jest.fn(() => {
+                 const read = deferred<Playlist[]>();
+@@ -79,37 +78,6 @@ describe('PlaylistsService inventory reads', () => {
+     const source = (id: string) =>
+         ({ _id: id, title: id, favorites: ['a'] }) as unknown as Playlist;
  
- /**
-  * What is heavy and can wait does, never what he asks for himself. The phone
-@@ -36,7 +27,7 @@ export function heavyWaits(): boolean {
-  */
- export function lacksInternet(): boolean {
-     return (
--        browserNetwork()?.onLine === false ||
-+        globalThis.navigator?.onLine === false ||
-         phoneApp()?.network?.state === 'signIn'
-     );
- }
+-    it('asks for the accounts together with the startup check, in one round trip', async () => {
+-        const { electron, service, settle } = setup();
+-
+-        const read = firstValueFrom(service.getAllPlaylists());
+-        // Both left before anything was awaited, the check first.
+-        expect(electron.dbRecoverLegacyPlaylists).toHaveBeenCalledTimes(1);
+-        expect(electron.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(1);
+-        expect(
+-            electron.dbRecoverLegacyPlaylists.mock.invocationCallOrder[0]
+-        ).toBeLessThan(
+-            electron.dbGetAppPlaylistMetas.mock.invocationCallOrder[0]
+-        );
+-        await settle(0, [source('m3u')]);
+-
+-        await expect(read).resolves.toEqual([source('m3u')]);
+-        expect(electron.dbGetAppState).not.toHaveBeenCalled();
+-        expect(electron.dbGetAppPlaylistMetas).toHaveBeenCalledTimes(1);
+-    });
+-
+-    it('reads the accounts again when a startup migration was left to run', async () => {
+-        const { electron, service, settle } = setup();
+-        electron.dbRecoverLegacyPlaylists.mockResolvedValue(false);
+-
+-        const read = firstValueFrom(service.getAllPlaylists());
+-        await settle(0, [source('before the migration')]);
+-        await settle(1, [source('migrated')]);
+-
+-        await expect(read).resolves.toEqual([source('migrated')]);
+-        expect(electron.dbGetAppState).toHaveBeenCalled();
+-    });
+-
+     it('shares one metadata read between concurrent callers', async () => {
+         const { electron, service, settle } = setup();
+ 
+diff --git a/libs/services/src/lib/playlists.service.spec.ts b/libs/services/src/lib/playlists.service.spec.ts
+index d1bda978..ccad0634 100644
+--- a/libs/services/src/lib/playlists.service.spec.ts
++++ b/libs/services/src/lib/playlists.service.spec.ts
+@@ -301,7 +301,6 @@ describe('PlaylistsService', () => {
+     it('loads Electron playlist summaries from the metadata-only bridge when available', async () => {
+         const electron = {
+             dbGetAppPlaylist: jest.fn(),
+-            dbRecoverLegacyPlaylists: jest.fn(async () => true),
+             dbGetAppPlaylistMetas: jest.fn(async () => [
+                 {
+                     _id: 'playlist-meta',
+diff --git a/libs/services/src/lib/playlists.service.ts b/libs/services/src/lib/playlists.service.ts
+index 10404a6c..6c8ea49a 100644
+--- a/libs/services/src/lib/playlists.service.ts
++++ b/libs/services/src/lib/playlists.service.ts
+@@ -97,7 +97,7 @@ export class PlaylistsService {
+     private readonly storageBackend = inject(PlaylistStorageBackend);
+     private readonly playlistDeleteCleanups =
+         inject(PLAYLIST_DELETE_CLEANUP, { optional: true }) ?? [];
+-    private electronMigrationPromise: Promise<boolean> | null = null;
++    private electronMigrationPromise: Promise<void> | null = null;
+     // Startup reads the inventory twice at once (the playlist effect and the
+     // XMLTV source reconciliation); both share one worker round trip. Only the
+     // first read is shared, while the startup screen still hides every action
+@@ -125,11 +125,9 @@ export class PlaylistsService {
+         return this.storageBackend.kind() === 'electron';
+     }
+ 
+-    private runOnSqlite<T>(operation: (upToDate: boolean) => Promise<T>) {
++    private runOnSqlite<T>(operation: () => Promise<T>) {
+         return from(
+-            this.ensureElectronPlaylistMigrations().then((upToDate) =>
+-                operation(upToDate)
+-            )
++            this.ensureElectronPlaylistMigrations().then(() => operation())
+         );
+     }
+ 
+@@ -139,27 +137,20 @@ export class PlaylistsService {
+         );
+     }
+ 
+-    /** True: the first check found nothing left to migrate. */
+-    private async ensureElectronPlaylistMigrations(): Promise<boolean> {
++    private async ensureElectronPlaylistMigrations(): Promise<void> {
+         if (!this.usesDocumentStore) {
+-            return false;
++            return;
+         }
+ 
+         if (!this.electronMigrationPromise) {
+             this.electronMigrationPromise = (async () => {
+                 if (this.usesElectronStorage) {
+-                    const recover = () =>
+-                        this.documentStore?.dbRecoverLegacyPlaylists?.();
+-                    // One answer for every startup migration: each round trip
+-                    // waits for a page that is busy drawing its first screen.
+-                    if ((await recover()) === true) return true;
+                     await this.migrateIndexedDbPlaylistsToSqlite();
+-                    await recover();
++                    await this.documentStore?.dbRecoverLegacyPlaylists?.();
+                 }
+                 // Server rows too, once per server: a desktop database
+                 // copied to the server can predate this migration.
+                 await this.migrateStalkerPlaylistMetadataInSqlite();
+-                return false;
+             })().catch((error) => {
+                 this.electronMigrationPromise = null;
+                 throw error;
+@@ -544,13 +535,11 @@ export class PlaylistsService {
+                         this.projectFavoriteMetas(structuredClone(p))
+                     )
+                 );
+-            let ahead: Promise<Playlist[]> | undefined;
+             const read = firstValueFrom(
+-                this.runOnSqlite(async (upToDate) => {
++                this.runOnSqlite(async () => {
+                     const store = this.documentStore;
+                     const playlists = store
+-                        ? await ((upToDate ? ahead : undefined) ??
+-                              store.dbGetAppPlaylistMetas?.() ??
++                        ? await (store.dbGetAppPlaylistMetas?.() ??
+                               store.dbGetAppPlaylists())
+                         : [];
+                     return (playlists as Playlist[]).map((playlist) =>
+@@ -559,13 +548,6 @@ export class PlaylistsService {
+                 })
+             );
+             if (shared === undefined) {
+-                if (this.usesElectronStorage) {
+-                    // Leaves right behind the check runOnSqlite just sent; the
+-                    // main process answers that one first. Anything left to
+-                    // migrate drops this answer for a fresh read.
+-                    ahead = this.documentStore?.dbGetAppPlaylistMetas?.();
+-                    ahead?.catch(() => undefined);
+-                }
+                 this.startupMetas = read;
+                 const end = () => (this.startupMetas = null);
+                 read.then(end, end);
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index a0dfaf2e..a307b409 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -1312,8 +1312,7 @@ export interface ElectronBridgeApi
+     dbMigrateAppPlaylists: (
+         playlists: Playlist[]
+     ) => Promise<{ success: boolean; count: number }>;
+-    /** Checks every startup migration; true when none is left to run. */
+-    dbRecoverLegacyPlaylists: () => Promise<boolean>;
++    dbRecoverLegacyPlaylists: () => Promise<void>;
+     dbUpsertAppPlaylists: (
+         playlists: Playlist[]
+     ) => Promise<ElectronBridgeCountResult>;
