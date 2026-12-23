@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
+index 9ee9d658..e0029473 100644
+--- a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
++++ b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
+@@ -158,7 +158,7 @@ export class TmdbMatchDialogComponent {
+     /** The search on its way, if any, no longer changes the list. */
+     private letGo(): void {
+         ++this.request;
+-        this.asked = null;
++        
+         this.loading.set(false);
+     }
+ 

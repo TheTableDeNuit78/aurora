@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
+index 9ee9d658..9001853d 100644
+--- a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
++++ b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
+@@ -142,6 +142,8 @@ export class TmdbMatchDialogComponent {
+         this.query.set(value);
+         this.selection.set(null);
+         this.paused.set(false);
++        this.results.set([]);
++        this.searched.set(false);
+         clearTimeout(this.timer);
+         this.timer = setTimeout(() => this.typingPaused(), TYPING_PAUSE_MS);
+         void this.search();

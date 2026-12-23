@@ -43,6 +43,23 @@ const SUITE = [
         vu: `${ECHECS}, ${CARTES}`,
     },
     { va: T('downloads-tab-active'), jusqua: ECHECS },
+    // Demandés par la 8 (15:01, 5-TELECHARGEMENTS-CHAQUE-LETTRE-F8) : les six faux échecs s'appellent « Échec de mesure 01 » à « 06 ».
+    {
+        geste: 'telechargements-chercher',
+        ligne: 124,
+        sur: T('page-list-search'),
+        par: 'ecrire',
+        texte: 'mesure 03',
+        compte: ECHECS,
+    },
+    {
+        geste: 'telechargements-chercher-vider',
+        ligne: 124,
+        sur: T('page-list-search'),
+        par: 'ecrire',
+        texte: '',
+        compte: ECHECS,
+    },
     {
         geste: 'telechargements-vider-question',
         ligne: 128,

@@ -15,7 +15,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { SeasonTabsComponent } from '@iptvnator/ui/components';
-import { episodeRowsNearPlaying } from './episode-rows-near-playing';
 import type {
     FullscreenEpisodePanelItem,
     FullscreenEpisodePanelSeason,
@@ -103,16 +102,6 @@ export class FullscreenEpisodePanelComponent {
                 null
             );
         }
-    );
-    /**
-     * The rows to build now: those in sight, then the whole season. A summary
-     * makes a row taller than the room kept for it: the list holds the rows in
-     * sight where they are as those above arrive.
-     */
-    protected readonly rows = episodeRowsNearPlaying(
-        computed(() => this.selectedSeason()?.episodes ?? []),
-        (windowHeight) => windowHeight,
-        this.list
     );
     private readonly shownSeasonKey = computed(
         () => this.selectedSeason()?.key ?? null

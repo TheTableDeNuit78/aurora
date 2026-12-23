@@ -1,336 +1,150 @@
 {
- "source": "714dd0e03cb8414259dbc9d36a15e4b6a0864c41",
+ "source": "110df0c0692cd47a5ba1caf159ba084fc3125ddd",
  "lots": [
-  "commit",
-  "suivants-panneau.cjs",
-  "favoris-en-cours.cjs",
-  "suivants-panneau-e2e.json",
-  "favoris-en-cours-e2e.json"
+  "f7",
+  "bonne-fiche.cjs",
+  "bonne-fiche-e2e.json"
  ],
- "base": "0e4361a989f2da2bc81527510fcc86996bcb5475",
- "copie": null,
+ "base": "a99f3cf656a63e5d42bfa8abd01c892b110d4c9c",
+ "copie": "f7",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "e2e": "apps/web-e2e/src/tmdb-match.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-look.e2e.ts"
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts"
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts"
-  }
- ],
- "fausses": [
-  {
-   "id": "suivants-panneau-sans-tenue",
-   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "e2e": "apps/web-e2e/src/xtream-tmdb-match.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "images": [],
-   "nom": "la liste ne tient plus sa place : les lignes sautent quand celles du dessus arrivent",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
-    "de": 557,
-    "a": 561
-   }
+   "images": []
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.drm.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-source-capability.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-loading.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.channels-for-list.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.open-in-playlist.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-panel-look.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts"
+   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog-look.spec.ts",
+   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "suivants-panneau-1",
+    "id": "bonne-fiche-1",
     "specs": [
-     "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "toute la saison d’un coup, comme avant"
+    "dit": "300 ms avant de demander, comme avant"
    },
    {
-    "id": "suivants-panneau-2",
+    "id": "bonne-fiche-2",
     "specs": [
-     "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "la liste ne tient plus sa place"
+    "dit": "la liste vidée à chaque lettre, comme avant"
    },
    {
-    "id": "suivants-panneau-3",
+    "id": "bonne-fiche-3",
     "specs": [
-     "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "ce que le pixel arrondit s’ajoute de lot en lot"
+    "dit": "les lignes grises à chaque lettre"
    },
    {
-    "id": "suivants-panneau-4",
+    "id": "bonne-fiche-4",
     "specs": [
-     "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "la liste ramène celui qui vient de défiler"
+    "dit": "jamais de lignes grises quand TMDB tarde"
    },
    {
-    "id": "favoris-en-cours-1",
+    "id": "bonne-fiche-5",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "le guide du PC jamais montré"
+    "dit": "la réponse d’un mot dépassé s’affiche"
    },
    {
-    "id": "favoris-en-cours-2",
+    "id": "bonne-fiche-6",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "le guide du PC montré seulement à la fin"
+    "dit": "Entrée redemande les mêmes mots"
    },
    {
-    "id": "favoris-en-cours-3",
+    "id": "bonne-fiche-7",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "une question par chaîne"
+    "dit": "une réponse en retard change la liste du titre choisi"
    },
    {
-    "id": "favoris-en-cours-4",
+    "id": "bonne-fiche-8",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "les lignes vides demandées en dernier"
+    "dit": "Entrée ne redemande plus après un choix"
    },
    {
-    "id": "favoris-en-cours-5",
+    "id": "bonne-fiche-9",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "un fournisseur muet efface le guide du PC"
+    "dit": "les réalisateurs demandés à chaque lettre"
    },
    {
-    "id": "favoris-en-cours-6",
+    "id": "bonne-fiche-10",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "la réponse du fournisseur attend les autres"
+    "dit": "les réalisateurs des titres partis aussi"
    },
    {
-    "id": "favoris-en-cours-7",
+    "id": "bonne-fiche-11",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "une réponse pareille redessine la liste"
+    "dit": "l’attente reste après la fermeture"
    },
    {
-    "id": "favoris-en-cours-8",
+    "id": "bonne-fiche-12",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "« Préférer le guide importé » oublié dans la liste"
+    "dit": "une réponse change la fenêtre fermée"
    },
    {
-    "id": "favoris-en-cours-9",
+    "id": "bonne-fiche-13",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "une chaîne associée à la main redemandée au fournisseur"
+    "dit": "une seule lettre garde les titres d’avant"
    },
    {
-    "id": "favoris-en-cours-10",
+    "id": "bonne-fiche-14",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts"
+     "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "Stalker : la chaîne associée à la main ignorée"
-   },
-   {
-    "id": "favoris-en-cours-11",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "M3U : une chaîne sans programme oubliée"
-   },
-   {
-    "id": "favoris-en-cours-12",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "M3U : montré seulement à la fin"
-   },
-   {
-    "id": "favoris-en-cours-13",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une émission finie à la seconde même reste"
-   },
-   {
-    "id": "favoris-en-cours-14",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’heure du PC au lieu de celle du guide"
-   },
-   {
-    "id": "favoris-en-cours-15",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une chaîne ouverte : le PC passe devant le fournisseur"
-   },
-   {
-    "id": "favoris-en-cours-16",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une chaîne ouverte : « Préférer le guide importé » oublié"
-   },
-   {
-    "id": "favoris-en-cours-17",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une chaîne ouverte : un fournisseur muet la laisse sans guide"
-   },
-   {
-    "id": "favoris-en-cours-18",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la base ne donne plus l’identifiant (Favoris)"
-   },
-   {
-    "id": "favoris-en-cours-19",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la base ne donne plus l’identifiant (Historique, tout)"
-   },
-   {
-    "id": "favoris-en-cours-20",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la base ne donne plus l’identifiant (Historique, un compte)"
-   },
-   {
-    "id": "favoris-en-cours-21",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la ligne de Favoris le perd (tous les comptes)"
-   },
-   {
-    "id": "favoris-en-cours-22",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la ligne de Favoris le perd (sans la base)"
-   },
-   {
-    "id": "favoris-en-cours-23",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la ligne d’Historique le perd (tous les comptes)"
-   },
-   {
-    "id": "favoris-en-cours-24",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "la ligne d’Historique le perd (sans la base)"
-   },
-   {
-    "id": "favoris-en-cours-25",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "ce qui arrive efface ce qui est montré"
-   },
-   {
-    "id": "favoris-en-cours-26",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le guide éteint se rallume"
+    "dit": "un échec garde les titres d’avant"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/favorite-queries.ts",
-   "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts",
-   "apps/web-e2e/src/xtream-series-playback.e2e.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-map.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
-   "libs/portal/shared/util/src/lib/collection/collection-helpers.ts",
-   "libs/portal/shared/util/src/lib/collection/unified-collection-item.interface.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.scss",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts"
+   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.html",
+   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts"
   ]
  }
 }

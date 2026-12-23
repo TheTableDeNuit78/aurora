@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
+index 9ee9d658..e3f23c39 100644
+--- a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
++++ b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
+@@ -151,7 +151,7 @@ export class TmdbMatchDialogComponent {
+         this.paused.set(true);
+         const onScreen = new Set(this.results().map(({ id }) => id));
+         for (const row of this.shownTyping.splice(0)) {
+-            if (onScreen.has(row.id)) this.rowShown(row);
++            this.rowShown(row);
+         }
+     }
+ 

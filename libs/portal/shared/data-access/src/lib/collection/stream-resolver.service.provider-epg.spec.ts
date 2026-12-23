@@ -530,6 +530,26 @@ describe('StreamResolverService provider EPG', () => {
             expect(heard).toHaveLength(3);
         });
 
+        it('tells it alone to a page that asks the provider itself', async () => {
+            const known = await service.loadEpgOnThisPc([
+                ...rows,
+                stalkerItem,
+                { ...row(1, 'one.xmltv'), contentType: 'movie' },
+            ]);
+
+            expect(titles(known)).toEqual([
+                [1, 'PC one'],
+                [2, 'PC two'],
+            ]);
+            expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+            expect(xtreamApi.getShortEpg).not.toHaveBeenCalled();
+            expect(dataService.sendIpcEvent).not.toHaveBeenCalled();
+
+            await TestBed.inject(EpgPreferencesService).apply(false);
+            expect((await service.loadEpgOnThisPc(rows)).size).toBe(0);
+            expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+        });
+
         it('redraws nothing for an answer that says the same', async () => {
             xtreamApi.getShortEpg.mockResolvedValue([xtreamListing('PC one')]);
             const heard = jest.fn();

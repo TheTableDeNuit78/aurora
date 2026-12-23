@@ -72,8 +72,6 @@
 
 .episode-panel__list {
     @include row.list;
-    // The list holds its own place (`episode-rows-near-playing.ts`).
-    overflow-anchor: none;
 }
 
 .episode-panel__row {

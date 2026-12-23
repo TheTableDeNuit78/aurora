@@ -61,4 +61,24 @@ module.exports = [
         par: 'Escape',
         parti: MENU,
     },
+    // Demandés par la 3 (partage, 15:07), pour 5-COMPTES-CHAQUE-LETTRE-F3 (9dbad62fb8 ; avant elle, 300 ms d'attente à chaque fois) : un mot qui n'existe
+    // pas vide la liste, puis elle revient ; une seule source suffit.
+    {
+        geste: 'sources-chercher',
+        ligne: 129,
+        sur: T('page-list-search'),
+        par: 'ecrire',
+        texte: 'zzqqzz',
+        compte: 'app-source-row',
+        facultatif: true,
+    },
+    {
+        geste: 'sources-chercher-vider',
+        ligne: 129,
+        sur: T('page-list-search'),
+        par: 'ecrire',
+        texte: '',
+        compte: 'app-source-row',
+        facultatif: true,
+    },
 ];

@@ -88,10 +88,7 @@ describe('FullscreenEpisodePanelComponent', () => {
         component = fixture.componentInstance;
     });
 
-    afterEach(() => {
-        fixture.destroy();
-        jest.restoreAllMocks();
-    });
+    afterEach(() => fixture.destroy());
 
     it('opens on the playing episode’s season and renders its rows with still, fallback numeral, marker and progress', () => {
         fixture.componentRef.setInput('seasons', seasons(12));
@@ -531,89 +528,6 @@ describe('FullscreenEpisodePanelComponent', () => {
         fixture.detectChanges();
         expect(list.scrollTop).toBe(0);
     });
-
-    // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: the rail's own spec holds the rest
-    // of the rule, and the web e2e the rows as a real browser draws them.
-    it.each([
-        ['left alone', 0],
-        ['scrolled by the user meanwhile', 300],
-    ])(
-        'builds the rows in sight first, then the others above and below a list %s, which stays where it is',
-        async (_name, scrolledUp) => {
-            const frames: FrameRequestCallback[] = [];
-            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
-                (callback) => frames.push(callback)
-            );
-            fixture.destroy();
-            fixture = TestBed.createComponent(FullscreenEpisodePanelComponent);
-            const episodes = Array.from({ length: 120 }, (_, index) =>
-                item(1000 + index, '1', index + 1, { isPlaying: index === 59 })
-            );
-            fixture.componentRef.setInput('seasons', [
-                { key: '1', loadState: 'loaded', episodes },
-            ]);
-            fixture.detectChanges();
-
-            // jsdom's window is 768 px high: 5 rows on each side, 80 px or more.
-            const built = () =>
-                rows().map((row) => Number(row.dataset['episodeId']) - 999);
-            expect(built()).toEqual(
-                Array.from({ length: 11 }, (_, index) => 55 + index)
-            );
-            const rooms: HTMLElement[] = Array.from(
-                fixture.nativeElement.querySelectorAll('.episode-panel__room')
-            );
-            expect(rooms.map((room) => room.style.height)).toEqual([
-                `${54 * 80}px`,
-                `${55 * 80}px`,
-            ]);
-
-            // A summary makes a row 109.4 px high; a scroll lands on a pixel.
-            const list = rows()[0].closest('ul') as HTMLElement;
-            let scrolled = 4700;
-            Object.defineProperty(list, 'scrollTop', {
-                get: () => scrolled,
-                set: (top: number) => (scrolled = Math.round(top)),
-            });
-            const tall = (line: Element): number =>
-                parseFloat((line as HTMLElement).style.height) || 109.4;
-            jest.spyOn(
-                Element.prototype,
-                'getBoundingClientRect'
-            ).mockImplementation(function (this: Element) {
-                const lines = Array.from(list.children);
-                const line = lines.indexOf(this.closest('li') as Element);
-                const above = lines.slice(0, Math.max(0, line));
-                return {
-                    top:
-                        line < 0
-                            ? 0
-                            : above.reduce((sum, one) => sum + tall(one), 0) -
-                              scrolled,
-                } as DOMRect;
-            });
-            const playingTop = (): number =>
-                rows()
-                    .find((row) => row.getAttribute('aria-current') === 'true')
-                    ?.getBoundingClientRect().top ?? NaN;
-
-            let top = playingTop();
-            const seen: number[] = [];
-            for (let lot = 0; lot < 3; lot++) {
-                frames.splice(0).forEach((frame) => frame(0));
-                await new Promise((done) => setTimeout(done, 0));
-                fixture.detectChanges();
-                seen.push(rows().length);
-                // Half a pixel at most, and never one lot's on the next one's.
-                expect(Math.abs(playingTop() - top)).toBeLessThan(0.501);
-                if (lot === 0 && scrolledUp) {
-                    list.scrollTop -= scrolledUp;
-                    top = playingTop();
-                }
-            }
-            expect(seen).toEqual([59, 107, 120]);
-        }
-    );
 
     it('leaves the list where it is when the playing row is already fully visible', () => {
         fixture.componentRef.setInput('seasons', seasons(12));

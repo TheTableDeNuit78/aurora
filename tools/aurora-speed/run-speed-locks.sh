@@ -7,11 +7,13 @@
 # and its audio-relay-args.ts, not the exe; about 25 s more); then Direct's side list (live-list-speed.sh, window 5's 5-10 b: this
 # copy's e2e build and the fake Xtream server, never Hugo's account; about 1 min 45 more, measured by window 5 at 07:06 on 27 Nov).
 # Then the series import (import-speed.sh, window 4's 4-R4: about 12 s), then the series backdrop fill (backdrop-fill-speed.sh,
-# window 4's C158 a: about 30 s, 7 rounds, measured by window 4 at 19:30 on 27 Nov), then « Actualiser »'s in-place update
-# (refresh-speed.sh, window 5's R5-mesure, 30 Nov), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+# window 4's C158 a: about 30 s, 7 rounds, measured by window 4 at 19:30 on 27 Nov) and, when it holds, a click made during the
+# background work (background-click-speed.sh, window 3, 23 Dec), then « Actualiser »'s in-place update
+# (refresh-speed.sh, window 5's R5-mesure, 30 Nov) and, when it holds, a click made during it (refresh-click-speed.sh, window 3,
+# 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, pages, direct, chaine, noms; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, pages, direct, chaine, defile, noms; a part not asked for counts as held. Without it: all of them, as before.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
 # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
 # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
@@ -21,7 +23,7 @@
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
 # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,pages,direct,chaine,noms
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,pages,direct,chaine,defile,noms
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -47,7 +49,7 @@ OUT=$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-${2:-exe}
 mkdir -p "$OUT"
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 pages=0 direct=0 chaine=0 noms=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 pages=0 direct=0 chaine=0 defile=0 noms=0
 if wanted ecrans; then
     for n in 1 2 3; do
         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -153,17 +155,34 @@ elif wanted telephone; then
     fi
 fi
 # The series backdrop fill (window 4's C158 a, 27 Nov 2026): the database worker's longest block while it fills the backdrops
-# once per account, the same way, judged on backdrop-fill-ceilings-f4.json. About 30 s more.
+# once per account, the same way, judged on backdrop-fill-ceilings-f4.json. About 30 s more. Then, when it holds, what a click made
+# during the background work waits for (window 3's 5-PLAFONDS-TRAVAUX-DE-FOND-F3, 23 Dec 2026), judged on
+# background-click-ceilings-f3.json: the last line of the output is always the verdict that counts. Without these ceilings the
+# part says so and does not measure the click.
 if wanted fond; then
     bash "$HERE/backdrop-fill-speed.sh" "$OUT/fond" | tee "$OUT/fond-verrou.txt"
     fond=${PIPESTATUS[0]}
+    if [ ! -f "$HERE/background-click-ceilings-f3.json" ]; then
+        echo "un clic pendant les travaux de fond : pas encore de plafonds (background-click-ceilings-f3.json) — pas mesuré"
+    elif [ "$fond" = 0 ]; then
+        bash "$HERE/background-click-speed.sh" "$OUT/clic-fond" | tee -a "$OUT/fond-verrou.txt"
+        fond=${PIPESTATUS[0]}
+    fi
 fi
 # « Actualiser »'s in-place update (window 5's R5-mesure, 30 Nov 2026): this copy's Electron as node on in-memory databases, the
 # update of a catalog the size of Hugo's movies judged on refresh-ceilings-f5.json against a witness that runs none of the
-# app's code. No window, no network.
+# app's code. No window, no network. Then, when it holds, what a click made meanwhile waits for (window 3's
+# 5-ACTUALISER-CATALOGUE-A-PART-F3, 23 Dec 2026), judged on refresh-click-ceilings-f3.json: the last line of the output is always
+# the verdict that counts. Without these ceilings the part says so and does not measure the click.
 if wanted actualiser; then
     bash "$HERE/refresh-speed.sh" "$OUT/actualiser" | tee "$OUT/actualiser-verrou.txt"
     actualiser=${PIPESTATUS[0]}
+    if [ ! -f "$HERE/refresh-click-ceilings-f3.json" ]; then
+        echo "un clic pendant « Actualiser » : pas encore de plafonds (refresh-click-ceilings-f3.json) — pas mesuré"
+    elif [ "$actualiser" = 0 ]; then
+        bash "$HERE/refresh-click-speed.sh" "$OUT/clic" | tee -a "$OUT/actualiser-verrou.txt"
+        actualiser=${PIPESTATUS[0]}
+    fi
 fi
 # The guide refresh (window 4's 4-17, 12 Dec 2026): this copy's Electron as node on database files in the temporary folder, the
 # re-import of a guide whose every programme is already held, judged on epg-refresh-ceilings-f4.json against a witness that runs
@@ -246,6 +265,17 @@ elif wanted chaine; then
         tee "$OUT/chaine.txt"
     chaine=${PIPESTATUS[0]}
 fi
+# Movies scrolled while a channel plays in the small player (window 3's 5-PLAFOND-DIRECT-DECOUPE-F3, 23 Dec 2026): the longest wait between
+# two pictures of the app when a piece of the channel arrives. The channel is this PC's (defile-serveur.cjs). Without its ceilings (set on
+# the first measure) the part says so and measures nothing.
+if wanted defile && [ ! -f "$HERE/defile-ceilings-f3.json" ]; then
+    echo "partie defile : pas encore de plafonds (defile-ceilings-f3.json) — rien mesuré"
+elif wanted defile; then
+    bash "$HERE/defile-passages.sh" "$OUT" "$EXE" || failed=1
+    node "$HERE/check-speed-locks.mjs" "$OUT/defile-normal" "$OUT/defile-reduit" "$HERE/defile-ceilings-f3.json" |
+        tee "$OUT/defile.txt"
+    defile=${PIPESTATUS[0]}
+fi
 # The card names read first at every start (5-NOMS-DES-CARTES-PLAFOND-25, windows 8 and 5, 23 Dec 2026): this copy's Electron as
 # node on a database file in the temporary folder, a table the size of Hugo's, judged on his own ceiling, 25 ms. No window, no
 # network. Without its ceilings (its witness set on the first measure), the part says so and measures nothing.
@@ -273,6 +303,7 @@ fi
 [ "$code" = 0 ] && code=$pages
 [ "$code" = 0 ] && code=$direct
 [ "$code" = 0 ] && code=$chaine
+[ "$code" = 0 ] && code=$defile
 [ "$code" = 0 ] && code=$noms
 [ $failed = 1 ] && { echo "UN PASSAGE A RATÉ : voir $OUT/*/passage-*.txt"; exit 4; }
 exit $code

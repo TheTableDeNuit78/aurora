@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
+index 9ee9d658..807682f3 100644
+--- a/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
++++ b/libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.ts
+@@ -196,7 +196,6 @@ export class TmdbMatchDialogComponent {
+                           language,
+                           this.runtime.apiKey()
+                       );
+-            if (request !== this.request) return;
+             this.results.set(rows);
+             this.searched.set(true);
+             this.loading.set(false);

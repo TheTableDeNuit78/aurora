@@ -20,11 +20,14 @@ const BENCHES = {
     'audio-relay-start.sh': 'son',
     'lecteur-passages.sh': 'passages-lecteur',
     'chaine-passages.sh': 'passages-chaine',
+    'defile-passages.sh': 'passages-defile',
     'live-list-speed.sh': 'liste',
     'telephone-gestes.sh': 'telephone',
     'import-speed.sh': 'import',
     'backdrop-fill-speed.sh': 'fond',
+    'background-click-speed.sh': 'clic-fond',
     'refresh-speed.sh': 'actualiser',
+    'refresh-click-speed.sh': 'clic',
     'epg-refresh-speed.sh': 'guide',
     'card-titles-speed.sh': 'noms',
 };
@@ -34,6 +37,7 @@ const PLAYER = ['passages-lecteur', 'juge-lecteur'];
 const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
 const DIRECT = [...Array(6).fill('passage-direct'), 'juge-direct'];
 const CHANNEL = ['passages-chaine', 'juge-chaine'];
+const SCROLLED = ['passages-defile', 'juge-defile'];
 const EVERYTHING = [
     ...SIX_PASSES,
     'juge-ecrans',
@@ -44,11 +48,14 @@ const EVERYTHING = [
     'liste',
     'import',
     'fond',
+    'clic-fond',
     'actualiser',
+    'clic',
     'guide',
     ...GESTURES,
     ...DIRECT,
     ...CHANNEL,
+    ...SCROLLED,
     'noms',
 ];
 
@@ -58,6 +65,9 @@ const CEILINGS = [
     'card-titles-ceilings-f5.json',
     'lecteur-ceilings-f5.json',
     'chaine-ceilings-f5.json',
+    'defile-ceilings-f3.json',
+    'refresh-click-ceilings-f3.json',
+    'background-click-ceilings-f3.json',
 ];
 
 /** Runs the script on stand-ins; `codes` gives the exit code of a part by its name, `ceilings` the ceilings already here. */
@@ -95,7 +105,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : /(gestes-.|pages)-ceilings/.test(p) ? 'juge-' + /(gestes-.|pages)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : /(gestes-.|pages)-ceilings/.test(p) ? 'juge-' + /(gestes-.|pages)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -144,6 +154,8 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(direct.ran, DIRECT, direct.out);
     const chaine = run(['--parties=chaine']);
     assert.deepEqual(chaine.ran, CHANNEL, chaine.out);
+    const defile = run(['--parties=defile']);
+    assert.deepEqual(defile.ran, SCROLLED, defile.out);
 });
 
 test('the code of a part that fell comes out, alone or among all', () => {
@@ -155,6 +167,8 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run([], { 'juge-direct': 1 }).code, 1);
     assert.equal(run([], { 'juge-chaine': 1 }).code, 1);
     assert.equal(run(['--parties=chaine'], { 'passages-chaine': 1 }).code, 4);
+    assert.equal(run([], { 'juge-defile': 1 }).code, 1);
+    assert.equal(run(['--parties=defile'], { 'passages-defile': 1 }).code, 4);
     assert.equal(run([], { noms: 1 }).code, 1);
     assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
     assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
@@ -162,7 +176,14 @@ test('the code of a part that fell comes out, alone or among all', () => {
 });
 
 test('a part without its ceilings says so, measures nothing and holds no other part back', () => {
-    for (const part of ['gestes', 'direct', 'chaine', 'noms', 'lecteur']) {
+    for (const part of [
+        'gestes',
+        'direct',
+        'chaine',
+        'defile',
+        'noms',
+        'lecteur',
+    ]) {
         const r = run([`--parties=import,${part}`], { import: 1 }, []);
         assert.deepEqual(r.ran, ['import'], r.out);
         assert.equal(r.code, 1);
@@ -240,6 +261,39 @@ test('the phone’s gestures: measured, then judged on their own ceilings; witho
     assert.deepEqual(mute.ran, ['guide'], mute.out);
     assert.equal(mute.code, 1);
     assert.match(mute.out, /partie telephone : pas encore de plafonds/);
+});
+
+test('« actualiser » : the click made meanwhile is judged once the update held, and only on its ceilings', () => {
+    const held = run(['--parties=actualiser'], { clic: 1 });
+    assert.deepEqual(held.ran, ['actualiser', 'clic'], held.out);
+    assert.equal(held.code, 1);
+    // The last line of the part's output is the one read: a click that holds must not hide an update that fell.
+    const fell = run(['--parties=actualiser'], { actualiser: 1 });
+    assert.deepEqual(fell.ran, ['actualiser'], fell.out);
+    assert.equal(fell.code, 1);
+    const none = run(['--parties=actualiser'], {}, []);
+    assert.deepEqual(none.ran, ['actualiser'], none.out);
+    assert.equal(none.code, 0);
+    assert.match(
+        none.out,
+        /un clic pendant « Actualiser » : pas encore de plafonds/
+    );
+});
+
+test('« fond » : the click made during the background work is judged once the backdrop fill held, and only on its ceilings', () => {
+    const held = run(['--parties=fond'], { 'clic-fond': 1 });
+    assert.deepEqual(held.ran, ['fond', 'clic-fond'], held.out);
+    assert.equal(held.code, 1);
+    const fell = run(['--parties=fond'], { fond: 1 });
+    assert.deepEqual(fell.ran, ['fond'], fell.out);
+    assert.equal(fell.code, 1);
+    const none = run(['--parties=fond'], {}, []);
+    assert.deepEqual(none.ran, ['fond'], none.out);
+    assert.equal(none.code, 0);
+    assert.match(
+        none.out,
+        /un clic pendant les travaux de fond : pas encore de plafonds/
+    );
 });
 
 test("the other suites of window 1's gestures, and the pages: each its own suite and ceilings; without them, nothing measured", () => {
