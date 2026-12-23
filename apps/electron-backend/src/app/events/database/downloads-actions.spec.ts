@@ -37,17 +37,15 @@ describe('downloads events: pause, resume, and reveal', () => {
                 isFile: () => true,
                 isSymbolicLink: () => false,
             });
-            for (const channel of [
-                'DOWNLOADS_PLAY_FILE',
-                'DOWNLOADS_OPEN_FILE_HERE',
-            ]) {
-                await expect(
-                    getHandler(channel)(null, `/downloads/Movie.${extension}`)
-                ).resolves.toEqual({
-                    error: 'Unsupported download media type',
-                    success: false,
-                });
-            }
+            await expect(
+                getHandler('DOWNLOADS_PLAY_FILE')(
+                    null,
+                    `/downloads/Movie.${extension}`
+                )
+            ).resolves.toEqual({
+                error: 'Unsupported download media type',
+                success: false,
+            });
             expect(mockOpenPath).not.toHaveBeenCalled();
         }
     );
@@ -164,11 +162,6 @@ describe('downloads events: pause, resume, and reveal', () => {
             filePath: '/downloads/play-boundary.mp4',
             operation: 'play',
         },
-        {
-            channel: 'DOWNLOADS_OPEN_FILE_HERE',
-            filePath: '/downloads/here-boundary.mp4',
-            operation: 'open here',
-        },
     ])('$operation managed-path boundary', ({ channel, filePath }) => {
         it('rejects an unmanaged database path before accessing the filesystem', async () => {
             const lookup = mockManagedPath(MANAGED_PATH_STATE.UNMANAGED);
@@ -280,24 +273,6 @@ describe('downloads events: pause, resume, and reveal', () => {
         expect(mockLstat).toHaveBeenCalledWith(filePath);
         expect(mockShowItemInFolder).toHaveBeenCalledTimes(1);
         expect(mockShowItemInFolder).toHaveBeenCalledWith(filePath);
-        expect(mockOpenPath).not.toHaveBeenCalled();
-    });
-
-    it('gives the app’s own player an address for a managed file on the disk (idea 130)', async () => {
-        mockManagedPath(MANAGED_PATH_STATE.MANAGED);
-        mockLstat.mockReturnValue({
-            isFile: () => true,
-            isSymbolicLink: () => false,
-        });
-
-        await expect(
-            getHandler('DOWNLOADS_OPEN_FILE_HERE')(null, '/downloads/here.mkv')
-        ).resolves.toEqual({
-            success: true,
-            url: expect.stringMatching(
-                /^http:\/\/127\.0\.0\.1:\d+\/film\/[\w-]{24}\/film\.mkv$/
-            ),
-        });
         expect(mockOpenPath).not.toHaveBeenCalled();
     });
 

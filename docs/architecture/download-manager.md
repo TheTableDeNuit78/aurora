@@ -357,39 +357,13 @@ available after restart and after the source archive expires.
   the engine's answer, the listed status untouched; a refusal is said. Artwork and
   titles on every completed card — movie, grouped series, and standalone
   episode alike — open the focused offline detail for that download; the
-  explicit Play command in the poster's overflow menu opens it too, and plays
-  at once (idea 130, below). A legacy standalone episode without a usable
-  series id
+  explicit Play command in the poster's overflow menu still starts the local
+  file directly. A legacy standalone episode without a usable series id
   resolves to a single-episode offline detail built from its own row.
   Missing completed rows show `File missing` under Needs attention with
   `Download again`; Play and Show in folder are withheld. A file-action race
   that returns `File not found` refreshes the authoritative list and returns
   the user from focused details to the manager.
-
-## Played in the app (idea 130)
-
-- A finished film or episode plays in the app's own player, where it was left,
-  and is marked watched by the same position rows as online. The formats
-  Chromium does not open (`playsInApp`, `local-film.util.ts`) and replays
-  stay with the system's player, which « Open in Windows » also reaches: the
-  film's « ⋯ », the offline rows, the player's error card.
-- `DOWNLOADS_OPEN_FILE_HERE` refuses what `DOWNLOADS_PLAY_FILE` refuses, then
-  answers an address of this PC: `http://127.0.0.1:<port>/film/<token>/film.<ext>`
-  (`local-film.server.ts`). It listens on the loopback interface alone, serves
-  only the files opened that way, one 144-bit token per file, by `GET` and
-  `HEAD` with `Range`. An `http:` address rather than `file:`: the sound relay
-  and the film's subtitles read it as they read the provider's.
-- `ResolvedPortalPlayback.localFile` says a playback reads the disk: a failure
-  then asks nothing of the provider, and the error card offers Windows instead
-  of « Copy URL ». `isLocalFilmUrl` keeps it out of « no connection ».
-- Three hosts: the film's sheet (`playLocalCopy`), the series' sheet
-  (`playDownloaded`: the next episode comes from the disk while it is there,
-  from the provider after), and the offline detail
-  (`download-offline-playback.service.ts`: the next one by its number only, an
-  episode that is not on the disk is never skipped). The Downloads page, the
-  offline rail of Home and a film's sheet without its detail open the offline
-  detail with `playOnArrival`.
-- The offline detail writes positions, not « Recently viewed ».
 
 ## Focused offline details
 
@@ -494,11 +468,8 @@ available after restart and after the source archive expires.
   `DOWNLOAD_WAITS_FOR_PLACE`, the queue does not go on, and the account is
   asked again every 30 s. At the start, this app's own streams that stopped
   less than 6 min ago (`streams-let-go.ts`: the PC, the phone, the downloads)
-  are taken out, since the provider still counts them — all of them when it
-  counts more than the plan, only those of the last 10 s when it says exactly
-  the plan: some accounts never say more, and an older one of ours would hide
-  whoever came since. A download leaves its place at its last byte. After a
-  cut, nothing is taken out. A connection this app relaunched because it was slow, still receiving,
+  are taken out, since the provider still counts them; after a cut, nothing
+  is. A connection this app relaunched because it was slow, still receiving,
   is no cut: its own place is taken out, and no answer lets it go on. Once the
   account was full without what is ours, somebody came: only what stops after
   that is taken out. An account that does not say its places never makes a
@@ -510,43 +481,6 @@ available after restart and after the source archive expires.
 - Retained `filePath`s recorded in the database stay usable after the user switches download folders — resume/retry of a retained row does not re-require the folder to be the current selection. Fresh downloads still authorize against the currently selected folder.
 - Startup recovery recognizes a finalization that crashed between creating the final file and committing the row (`downloading` row, no partial, final file present with the recorded size) and marks it `completed` instead of failing it and orphaning the file.
 - Pause/resume is covered end to end by `apps/electron-backend-e2e/src/downloads.e2e.ts`: a throttled Range-capable mock server verifies the paused `.part` on disk, the `Range`/`If-Range` resume request, and byte-exact assembly of the final file. Automatic reconnects are covered by `apps/electron-backend-e2e/src/download-reliability.e2e.ts`: a validator-carrying interrupting server must complete without a manual Retry via `Range`/`If-Range`, and a validator-less interrupting server must complete through the rewound overlap-verification `Range` request. Both fixtures hold the response until the test observes the exact prefix in the `.part` file, then reset the connection. A timer after the server write does not prove the prefix reached disk and makes exact resume-offset assertions nondeterministic across platforms.
-- Disk room (idea 132, `download-disk-space.ts`). Once the answer states its
-  size, and before the `.part` is opened, what is still to come must fit
-  beside a reserve (512 MiB, or 2 % of a small disk: the app's own database is
-  usually on the same one). During the transfer the free space is read every
-  2 s, and under half the reserve the answer is stopped before the disk itself
-  is full. In both cases, and when the disk refuses a write for want of room,
-  the row becomes `paused` rather than `failed`, its bytes and validator kept;
-  its `errorMessage` is `DOWNLOAD_WAITS_FOR_SPACE (<free bytes needed>)`
-  (`download-space-wait.ts`), so the wait outlives a restart without a column
-  of its own, and a pause by hand ends it. A disk that refuses with room to
-  spare (a quota, a failing disk) keeps the retained failure: resumed on its
-  own, it would fail in a loop. A disk that cannot tell its free space refuses
-  nothing. A film over 4 GB on a FAT32 disk is refused before its first byte
-  (`DOWNLOAD_TOO_LARGE_FOR_DISK`): the empty `.part` is given that size for a
-  moment, and the disk itself says no.
-- The renderer resumes those rows, never the engine, which does not know
-  whether a film is playing: started then, a download would take the only place
-  of a one-connection plan and cut the film. `DownloadWatch` (loaded by
-  `DownloadWaits` with the first waiting row, not at startup) asks `DOWNLOADS_DISK_SPACE` every 20 s
-  and when the window regains focus, skips its turn while
-  `DownloadPlaceService.taken` is set by `PlaybackDownloadPauseService`, and
-  resumes the rows whose disk has the room again, in queue order. The same call
-  gives the free space shown beside the download folder. Replay (catch-up)
-  downloads keep their own rule: they always restart from the beginning.
-- A failure that may pass (idea 136, `download-retries.ts`): connection cut,
-  provider out of reach or refusing for now. The same `DownloadWatch` retries
-  the row after 1, 5, 30 then 120 minutes, never while a film plays nor without
-  a network, and at once when the network comes back. A try that brought the
-  file further than it ever was starts the count again; after four that did
-  not, the row waits for a click. Only what fails while the app runs counts:
-  the first list read holds the failures of earlier sessions. Never retried: a
-  film the provider no longer has (404, 410), its message in place of the film,
-  a disk failure, an archive. The times live in memory
-  (`DownloadsService.retryTimes`), not in the database. The list says the
-  reason and the time, a reason it does not know as a plain failure with the
-  engine's own words in the tooltip, and « Tout réessayer » (from two failed
-  rows) goes through each row's own retry.
 - The OS downloads path is always authorized. A custom folder becomes
   authorized only after native folder selection, and the main process persists
   that selection under Electron `userData`. Renderer settings may display the
@@ -576,5 +510,5 @@ the renderer has nothing to ask the preload about recordings.
 
 Keeping the backend queue, IPC handlers, shared schema, and renderer signals
 synchronized minimizes drift between platform rules and the UI. Future work
-might cover queue reordering, bulk pause/cancel actions, or playback
-analytics.
+might cover queue reordering, bulk pause/cancel actions, disk-free space
+telemetry, or playback analytics.

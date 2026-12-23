@@ -86,13 +86,18 @@ export type HostedServerWorkerMessage =
  * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC), or its own
  * stops (C407 D: the whole list each time, oldest first), with what its
  * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2: absent,
- * they read nothing).
+ * they read nothing) and the places lost a moment ago
+ * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: absent, none).
  */
 export type HostedServerParentMessage =
     | 'stop'
     | { audioRelayAnswer: HostedAudioRelayAnswer }
     | { tmdbKey: string | null }
-    | { pcStops: AuroraElsewhereStop[]; pcPlaying?: string[] };
+    | {
+          pcStops: AuroraElsewhereStop[];
+          pcPlaying?: string[];
+          pcLost?: AuroraElsewhereStop[];
+      };
 
 /**
  * C329 a (Hugo, 3 Dec 2026 at 19:56): the phone has no ffmpeg; its page asks

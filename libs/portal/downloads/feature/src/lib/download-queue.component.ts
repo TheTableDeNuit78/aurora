@@ -15,21 +15,16 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     formatByteAmount,
     formatByteAmountLike,
-    injectByteSizeText,
     injectTranslationTick,
-    RETRY_WHEN_POSSIBLE,
     type DownloadItem,
     type FormattedAmount,
 } from '@iptvnator/services';
-import {
-    spaceNeeded,
-    type ElectronDownloadMovePlacement,
-} from '@iptvnator/shared/interfaces';
+import type { ElectronDownloadMovePlacement } from '@iptvnator/shared/interfaces';
 import type {
     DownloadItemAction,
     DownloadItemActionType,
 } from './download-actions';
-import { autoRetryKey, downloadFailureKey } from './download-failure-key';
+import { downloadFailureKey } from './download-failure-key';
 import type { DownloadListItemViewModel } from './download-manager.viewmodel';
 import { DownloadSourceMenuHeaderComponent } from './download-source-menu-header.component';
 import {
@@ -116,10 +111,7 @@ export class DownloadQueueComponent {
      * server cannot resume (`DownloadManagerActionsService`).
      */
     readonly waitsBehindActive = input<ReadonlyMap<number, number>>(new Map());
-    /** Idea 136: the failed rows tried again on their own, each its time. */
-    readonly retryTimes = input<ReadonlyMap<number, number>>(new Map());
     readonly itemAction = output<DownloadItemAction>();
-    readonly retryAllRequested = output<readonly DownloadItem[]>();
     readonly openRequested = output<DownloadItem>();
     /**
      * A finished file still on the disk: its offline page, like its card in
@@ -127,7 +119,7 @@ export class DownloadQueueComponent {
      */
     readonly offlineRequested = output<DownloadItem>();
 
-    private readonly sizeText = injectByteSizeText();
+    readonly failureKey = downloadFailureKey;
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();
     private readonly language = computed(() => {
@@ -158,16 +150,6 @@ export class DownloadQueueComponent {
         ];
         return sections.filter(({ items }) => items.length > 0);
     });
-
-    /** Idea 136: what « Tout réessayer » takes, in the order shown. */
-    readonly failedItems = computed(() =>
-        this.historyItems()
-            .map(({ item }) => item)
-            .filter(({ status }) => status === 'failed')
-    );
-    readonly canRetryAll = computed(
-        () => !this.failedItems().some(({ id }) => this.isPending(id))
-    );
 
     emitAction(type: DownloadItemActionType, item: DownloadItem): void {
         if (!this.isPending(item.id)) {
@@ -249,35 +231,6 @@ export class DownloadQueueComponent {
             this.waitsBehindActive().get(row.item.id) === running.item.id
             ? running.item.title
             : null;
-    }
-
-    /** Idea 132: the free space it waits for, « 5,4 Go ». */
-    spaceWaitedFor(item: DownloadItem): string | null {
-        const needed = spaceNeeded(item);
-        return needed === null ? null : this.sizeText(needed);
-    }
-
-    /** Why it failed, and when the app tries again on its own (idea 136). */
-    failureText(item: DownloadItem, error: string): string {
-        const language = this.language();
-        const at = this.retryTimes().get(item.id);
-        if (at === undefined) {
-            return this.translate.instant(downloadFailureKey(error));
-        }
-        const reason = this.translate.instant(autoRetryKey(error));
-        if (at === RETRY_WHEN_POSSIBLE) {
-            return this.translate.instant('DOWNLOADS.AUTO_RETRY.SOON', {
-                reason,
-            });
-        }
-        const time = new Intl.DateTimeFormat(language, {
-            hour: '2-digit',
-            minute: '2-digit',
-        }).format(at);
-        return this.translate.instant('DOWNLOADS.AUTO_RETRY.AT', {
-            reason,
-            time,
-        });
     }
 
     private emitMove(

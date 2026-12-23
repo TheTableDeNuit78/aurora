@@ -187,20 +187,21 @@ export class PlaybackDiagnosticPanelComponent {
                 )
     );
 
-    /** Idea 130: the file this player could not read, for the system's. */
-    readonly localFile = computed(() => this.playback().localFile);
-
     readonly retryRequested = output<void>();
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
 
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
+        // The phone app offers the video to another player (mobile-shell, phone.js):
+        // it opens this address, under this title.
         afterRenderEffect(() => {
+            const { code } = this.diagnostic();
+            const { streamUrl, title } = untracked(this.playback);
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
-                    detail: { code: this.diagnostic().code },
+                    detail: { code, url: streamUrl, title },
                 })
             );
         });
@@ -236,10 +237,6 @@ export class PlaybackDiagnosticPanelComponent {
     /** 4-27: the Downloads page, where what is on the disk plays. */
     openDownloads(): void {
         void this.injector.get(Router).navigateByUrl(DOWNLOADS_PAGE);
-    }
-
-    openOutside(filePath: string): void {
-        void this.downloads.playDownload(filePath);
     }
 
     private readonly document = inject(DOCUMENT);

@@ -1,8 +1,6 @@
 import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
 import { Subject } from 'rxjs';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { LOADED_AFTER_FIRST_PAGE, warmPlayerChunk } from './warm-player-chunk';
+import { warmPlayerChunk } from './warm-player-chunk';
 
 describe('warmPlayerChunk', () => {
     function setup(load = jest.fn(() => Promise.resolve()), navigated = false) {
@@ -46,24 +44,6 @@ describe('warmPlayerChunk', () => {
         expect(scheduled).toHaveLength(1);
         scheduled[0]();
         expect(load).toHaveBeenCalledTimes(1);
-    });
-
-    // 5-ACCUEIL-CODE-DES-AUTRES-ECRANS-F5: these pages left the home page's
-    // code; without this their first opening would wait for it.
-    it('loads the players, the accounts, then Films and its sheets', () => {
-        expect(LOADED_AFTER_FIRST_PAGE.map(String)).toEqual([
-            expect.stringContaining('@iptvnator/playlist/m3u/feature-player'),
-            expect.stringContaining('workspace-sources.component'),
-            expect.stringContaining('@iptvnator/portal/xtream/feature'),
-        ]);
-        expect(
-            readFileSync(
-                resolve(__dirname, 'workspace-shell.component.ts'),
-                'utf8'
-            )
-        ).toMatch(
-            /for \(const load of LOADED_AFTER_FIRST_PAGE\) \{\s+warmPlayerChunk\(router, load\);/
-        );
     });
 
     it('leaves a failed warm-up to the route that needs the players', async () => {

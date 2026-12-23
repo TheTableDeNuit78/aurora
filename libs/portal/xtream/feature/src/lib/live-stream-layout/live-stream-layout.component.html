@@ -202,6 +202,9 @@
             [appLivePlayerPhone]="streamUrl"
             [livePlayerTitle]="activePlayback()?.title ?? ''"
             [livePlayerProgramme]="guideNowPlayingProgram()"
+            [livePlayerSchedule]="
+                phonePlayer() ? guideNowPlayingSchedule() : []
+            "
             [livePlayerEpgOffset]="epgOffsetMinutes()"
             [livePlayerArchive]="showReturnToLive()"
             [livePlayerSegments]="catchupTimelineSegments()"

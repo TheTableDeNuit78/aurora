@@ -4,17 +4,13 @@ import type { SeasonEpisodeDownloadAdapter } from '@iptvnator/portal/shared/data
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { createXtreamSeriesDownloadMetadataContext } from './serial-download-metadata';
 import { createXtreamSeriesDownloadAdapter } from './xtream-series-download.adapter';
-import {
-    SerialDetailsPlaybackService,
-    type XtreamSerieDetailsView,
-} from './serial-details-playback.service';
+import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 
 /** The season container's download adapter for the series on screen. */
 @Injectable()
 export class SerialDetailsDownloadAdapterService {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly translateService = inject(TranslateService);
-    private readonly playback = inject(SerialDetailsPlaybackService);
     private readonly selectedItem = signal<Signal<XtreamSerieDetailsView | null> | null>(
         null
     );
@@ -30,7 +26,7 @@ export class SerialDetailsDownloadAdapterService {
             return null;
         }
 
-        const adapter = createXtreamSeriesDownloadAdapter({
+        return createXtreamSeriesDownloadAdapter({
             playlistId: playlist.id,
             seriesId: Number(item.series_id),
             title: item.info.name,
@@ -47,10 +43,5 @@ export class SerialDetailsDownloadAdapterService {
                     'en'
             ),
         });
-        return {
-            ...adapter,
-            playHere: (episode, filePath) =>
-                this.playback.playDownloaded(episode, filePath),
-        };
     });
 }

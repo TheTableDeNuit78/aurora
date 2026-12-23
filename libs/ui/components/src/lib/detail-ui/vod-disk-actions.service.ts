@@ -5,10 +5,9 @@ import {
     DownloadsService,
     type DownloadItem,
 } from '@iptvnator/services';
-import {
-    type ElectronDownloadFileSheetKeptReason,
-    type ElectronDownloadFileSheetResult,
-    playsInApp,
+import type {
+    ElectronDownloadFileSheetKeptReason,
+    ElectronDownloadFileSheetResult,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -22,7 +21,6 @@ import type {
 import type { VodMoreMenuSection } from './vod-more-menu.model';
 
 export const VOD_DISK_ACTION = {
-    OpenOutside: 'disk-open-outside',
     Redownload: 'disk-redownload',
     Remove: 'disk-remove',
 } as const;
@@ -38,11 +36,6 @@ export interface VodDiskBindings {
     readonly target: Signal<VodDiskTarget | null>;
     /** The title the sheet shows; the download's own when absent or empty. */
     readonly title?: Signal<string>;
-    /**
-     * Idea 130: the sheet's own button plays the file in the app, so the
-     * system's player has its row here.
-     */
-    readonly playsHere?: boolean;
 }
 
 /** Every key written out, so the i18n usage check sees each of them. */
@@ -118,20 +111,8 @@ export class VodDiskActionsService {
         if (!row) return { items: [] };
         // One disk action at a time: a second one would race the first.
         const busy = this.pending();
-        const outside =
-            this.bindings()?.playsHere && playsInApp(row.filePath);
         return {
             items: [
-                ...(outside
-                    ? [
-                          {
-                              id: VOD_DISK_ACTION.OpenOutside,
-                              labelKey: 'DOWNLOADS.OPEN_IN_SYSTEM',
-                              icon: 'open_in_new',
-                              testId: 'vod-menu-open-outside',
-                          },
-                      ]
-                    : []),
                 {
                     id: VOD_DISK_ACTION.Redownload,
                     labelKey: 'PORTALS.DETAIL.DISK.REDOWNLOAD',
@@ -155,11 +136,6 @@ export class VodDiskActionsService {
 
     /** Runs a disk row; false for a row that is not one of them. */
     async run(actionId: string): Promise<boolean> {
-        if (actionId === VOD_DISK_ACTION.OpenOutside) {
-            const row = this.onDisk();
-            if (row) await this.downloads.playDownload(row.filePath);
-            return true;
-        }
         if (actionId === VOD_DISK_ACTION.Redownload) {
             await this.redownload();
             return true;

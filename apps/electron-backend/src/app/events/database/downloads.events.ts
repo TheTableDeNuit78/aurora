@@ -1,4 +1,3 @@
-import { LocalFilmServer } from '../../services/local-film/local-film.server';
 import { nativeStrings } from '../../services/native-strings';
 import {
     clearCompletedDownloadsRequest,
@@ -13,7 +12,6 @@ import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
 import { DownloadDirectoryAuthorizer } from './download-directory-authorization';
 import { downloadFolderExists } from './download-folder-exists';
-import { diskSpaceRequest } from './download-space-request';
 import { deleteDownloadFilesRequest } from './download-file-deletion';
 import {
     redownloadDownloadFileRequest,
@@ -305,13 +303,6 @@ ipcMain.handle('DOWNLOADS_FOLDER_EXISTS', (_event, folder: unknown) =>
     downloadFolderExists(folder)
 );
 
-// Idea 132: the room of the download folder's disk, and the waiting rows whose
-// disk has what they need again. The page resumes them: it alone knows whether
-// a film is playing.
-ipcMain.handle('DOWNLOADS_DISK_SPACE', () =>
-    diskSpaceRequest(() => downloadDirectoryAuthorizer.getPreferredDirectory())
-);
-
 /**
  * The dialog's start as Windows writes it (`C:/Films` → `C:\Films`): the probe
  * also takes `C:/…`. Never applied to the system folder.
@@ -359,10 +350,7 @@ ipcMain.handle('DOWNLOADS_REVEAL_FILE', async (_event, filePath: string) => {
     return { success: true };
 });
 
-/** Why a file may not be played, `null` for a download still on the disk. */
-async function playRefusal(
-    filePath: string
-): Promise<{ error: string; success: false } | null> {
+ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
     if (!isDownloadMediaFile(filePath)) {
         return { error: 'Unsupported download media type', success: false };
     }
@@ -372,24 +360,6 @@ async function playRefusal(
     ) {
         return { error: 'File not found', success: false };
     }
-    return null;
-}
-
-const localFilms = new LocalFilmServer();
-
-// Idea 130: the same film in the app's own player, by an address of this PC.
-ipcMain.handle(
-    'DOWNLOADS_OPEN_FILE_HERE',
-    async (_event, filePath: string) =>
-        (await playRefusal(filePath)) ?? {
-            success: true,
-            url: await localFilms.open(filePath),
-        }
-);
-
-ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
-    const refusal = await playRefusal(filePath);
-    if (refusal) return refusal;
     const error = await shell.openPath(filePath);
     if (!error) {
         return { success: true };

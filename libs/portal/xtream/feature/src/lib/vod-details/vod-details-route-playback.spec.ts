@@ -1,6 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
-import { DownloadsService } from '@iptvnator/services';
 import { XtreamVodDetails } from '@iptvnator/shared/interfaces';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
@@ -26,10 +24,8 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         closeSession,
         downloadsAvailable,
         getDownloadedFilePath,
-        constructVodStreamUrl,
         getPlaybackPosition,
         isDownloaded,
-        openDownloadHere,
         playDownload,
         routeParams,
         selectedItem,
@@ -228,113 +224,6 @@ describe('VodDetailsRouteComponent — playback actions', () => {
 
         expect(playDownload).toHaveBeenCalledWith('/downloads/example.mp4');
         expect(playPinned).not.toHaveBeenCalled();
-    });
-
-    // Idea 130: « Lire localement » plays in the sheet's own player, as the
-    // provider's copy would; the system's keeps the formats it does not read
-    // (the case above).
-    describe('the downloaded copy in the app’s own player', () => {
-        const FILE = '/downloads/example.mp4';
-        const LOCAL =
-            'http://127.0.0.1:50000/film/AAAAAAAAAAAAAAAAAAAAAAAA/film.mp4';
-        const film = {
-            movie_data: {
-                stream_id: 650020,
-                name: 'Example',
-                container_extension: 'mp4',
-            },
-        } as never;
-
-        function downloaded(
-            answer: Promise<object> = Promise.resolve({
-                success: true,
-                url: LOCAL,
-            })
-        ) {
-            currentPlaylist.set({ id: 'playlist-1' });
-            downloadsAvailable.set(true);
-            isDownloaded.mockReturnValue(true);
-            getDownloadedFilePath.mockReturnValue(FILE);
-            openDownloadHere.mockReturnValueOnce(answer);
-            const component = fixture.componentInstance;
-            const playback = fixture.debugElement.injector.get(
-                VodDetailsPlaybackService
-            );
-            playback.routePlaybackPosition.set({
-                playlistId: 'playlist-1',
-                contentXtreamId: 650020,
-                contentType: 'vod',
-                positionSeconds: 120,
-                durationSeconds: 7744,
-            });
-            return { component, playback };
-        }
-
-        it('goes on where it was left, asks nothing of the provider, and leaves every source to try', async () => {
-            const { component, playback } = downloaded();
-            const noSource = jest.spyOn(
-                component.multiSource,
-                'markLocalCopyActive'
-            );
-
-            await component.onPrimaryAction(film);
-
-            expect(playback.inlinePlayback()).toEqual(
-                expect.objectContaining({
-                    localFile: FILE,
-                    streamUrl: LOCAL,
-                    startTime: 120,
-                    contentInfo: {
-                        playlistId: 'playlist-1',
-                        contentXtreamId: 650020,
-                        contentType: 'vod',
-                    },
-                })
-            );
-            expect(noSource).toHaveBeenCalledTimes(1);
-            expect(constructVodStreamUrl).not.toHaveBeenCalled();
-            expect(playDownload).not.toHaveBeenCalled();
-        });
-
-        it('« Recommencer » plays the same file from its start', async () => {
-            const { component, playback } = downloaded();
-
-            await component.restartVod(film);
-
-            expect(playback.inlinePlayback()?.streamUrl).toBe(LOCAL);
-            expect(playback.inlinePlayback()?.startTime).toBeUndefined();
-        });
-
-        it('opens nothing for a film the page has left meanwhile', async () => {
-            let open!: (answer: object) => void;
-            const { component, playback } = downloaded(
-                new Promise((resolve) => (open = resolve))
-            );
-            const started = component.onPrimaryAction(film);
-            routeParams.next({ vodId: '650021', categoryId: '235' });
-            open({ success: true, url: LOCAL });
-            await started;
-
-            expect(playback.inlinePlayback()).toBeNull();
-            expect(playDownload).not.toHaveBeenCalled();
-        });
-
-        it('without its detail (no internet), its offline sheet plays it', async () => {
-            const { component } = downloaded();
-            TestBed.inject(DownloadsService).getDownloadByContent = () =>
-                ({ id: 42 }) as never;
-            const navigate = jest
-                .spyOn(TestBed.inject(Router), 'navigate')
-                .mockResolvedValue(true);
-
-            await component.onPrimaryAction(null);
-
-            expect(navigate).toHaveBeenCalledWith(
-                ['/workspace', 'downloads', '42'],
-                { state: expect.objectContaining({ playOnArrival: true }) }
-            );
-            expect(playDownload).not.toHaveBeenCalled();
-        });
     });
 
     // A reset still writing holds every start (the menu's « Remettre à

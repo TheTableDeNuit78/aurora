@@ -25,6 +25,7 @@ import {
     LivePlayerProgramme,
     LivePlayerReading,
     liveMiniView,
+    programmeAfter,
     programmeOnClock,
 } from './live-player-desktop';
 
@@ -105,6 +106,10 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
     readonly programme = input<LivePlayerProgramme | null>(null, {
         alias: 'livePlayerProgramme',
     });
+    /** The channel's programmes: the big phone player says what comes next. */
+    readonly schedule = input<readonly LivePlayerProgramme[]>([], {
+        alias: 'livePlayerSchedule',
+    });
     /** The guide's offset (minutes), as its own views shift the times. */
     readonly epgOffset = input(0, { alias: 'livePlayerEpgOffset' });
     /** A programme of the archive plays back (catch-up): no « Direct ». */
@@ -124,6 +129,10 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
         this.archive()
             ? null
             : programmeOnClock(this.programme(), this.epgOffset())
+    );
+    /** 3.35, « Ensuite 20:55 · Météo »: what follows it, by the schedule. */
+    readonly next = computed(() =>
+        programmeAfter(this.schedule(), this.onAir(), this.epgOffset())
     );
 
     readonly phone = new InlinePlayerPhone();

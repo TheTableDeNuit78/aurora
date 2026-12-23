@@ -225,15 +225,10 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         playButton.click();
         await fixture.whenStable();
 
-        // Idea 130: the sheet, which has the app's own player, plays at once.
-        expect(router.navigate).toHaveBeenCalledWith(['17'], {
-            relativeTo: activatedRoute,
-            state: {
-                playOnArrival: true,
-                returnUrl: '/workspace/downloads?q=signal',
-            },
-        });
-        expect(downloadsService.playDownload).not.toHaveBeenCalled();
+        expect(downloadsService.playDownload).toHaveBeenCalledWith(
+            item.filePath
+        );
+        expect(router.navigate).not.toHaveBeenCalled();
         expect(navigation.open).not.toHaveBeenCalled();
 
         document
@@ -390,11 +385,7 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         const { downloads, downloadsService, fixture, router } = state();
         // « Sur le disque », in its list: the row's round « Lire ».
         localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, 'list');
-        // A format the app does not read (idea 130): Windows, as before.
-        const item = download(25, {
-            title: 'Signal',
-            filePath: '/downloads/25.avi',
-        });
+        const item = download(25, { title: 'Signal' });
         downloads.set([item]);
         await fixture.whenStable();
         fixture.detectChanges();

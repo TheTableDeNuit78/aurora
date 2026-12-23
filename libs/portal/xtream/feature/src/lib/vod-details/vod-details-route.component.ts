@@ -530,13 +530,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             return;
         }
 
-        if (
-            this.isDownloaded() &&
-            (await this.startLocalCopy(vodItem, false))
-        ) {
-            return;
-        }
-
         if (this.msUi.primaryIsPinnedCopy()) {
             const outcome = await this.multiSource.playPinnedSource(
                 async () => Promise.resolve(0),
@@ -581,7 +574,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     async onPrimaryAction(vodItem: XtreamVodDetails | null): Promise<void> {
         if (this.isDownloaded()) {
-            await this.playFromLocal(vodItem);
+            await this.playFromLocal();
             return;
         }
 
@@ -731,36 +724,8 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         return this.downloads.start(vodItem);
     }
 
-    /**
-     * Idea 130: the downloaded film in this sheet's own player, from where it
-     * was left; the system's keeps the formats this one does not read.
-     */
-    async playFromLocal(vodItem: XtreamVodDetails | null): Promise<void> {
-        if (await this.startLocalCopy(vodItem, true)) return;
-        if (!vodItem && (await this.downloads.openOfflineSheet())) return;
-        await this.downloads.playLocal();
-    }
-
-    /** `false`: no film to play here, or a file this player does not read. */
-    private async startLocalCopy(
-        vodItem: XtreamVodDetails | null,
-        resume: boolean
-    ): Promise<boolean> {
-        if (!vodItem) return false;
-        const vodId = this.selectedVodId();
-        this.multiSource.supersedePendingSwitch();
-        const copy = await this.downloads.openLocal();
-        // Another film on the page meanwhile: nothing more to open for this one.
-        if (this.selectedVodId() !== vodId) return true;
-        if (!copy) return false;
-        if (await this.playback.playLocalCopy(vodItem, copy, resume)) {
-            this.multiSource.reportPosition(
-                this.playback.inlinePlayback()?.startTime ?? 0
-            );
-            this.multiSource.markLocalCopyActive();
-            this.msUi.beginPlayback();
-        }
-        return true;
+    playFromLocal(): Promise<void> {
+        return this.downloads.playLocal();
     }
 
     private initializeVodDetails(playlistId: string, vodId: number): void {
