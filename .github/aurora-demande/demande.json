@@ -1,0 +1,13 @@
+{
+ "source": "1ca87153b949c8765df88c485764fc2e61896514",
+ "lots": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": []
+  }
+ ],
+ "fausses": []
+}
