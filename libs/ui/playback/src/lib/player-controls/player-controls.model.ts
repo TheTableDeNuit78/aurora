@@ -1,6 +1,5 @@
 import type { Signal } from '@angular/core';
 import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
-import type { SubtitleFrameRate } from './subtitle-style';
 
 export type PlayerStatus =
     'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
@@ -43,6 +42,11 @@ export interface PlayerTrack {
      * `FORCED=YES`, a forced DASH text track), whatever its name says.
      */
     forced?: boolean;
+    /**
+     * Idea 17: subtitles that are pictures (a Blu-ray's, a DVD's) — the
+     * menu says so, and no size nor colour applies to them.
+     */
+    picture?: boolean;
 }
 
 /**
@@ -157,11 +161,6 @@ export interface PlayerControlsState {
     subtitlesEnabled: boolean;
     /** Current subtitle timing offset; positive shows subtitles later. */
     subtitleDelaySeconds: number;
-    /**
-     * Idea 19: the frame rate the loaded file on screen was made for.
-     * Missing: the subtitle shown is not a loaded file, nothing to choose.
-     */
-    subtitleFrameRate?: SubtitleFrameRate;
     /** Current subtitle presentation preferences. */
     subtitleStyle: PlayerSubtitleStyle;
     /** Null or missing: the engine offers nothing about them. */
@@ -215,8 +214,6 @@ export interface PlayerControlsCommands {
      */
     listFilmTracks?(): void;
     setSubtitleDelay(seconds: number): void;
-    /** Idea 19: for the loaded file on screen only. */
-    setSubtitleFrameRate?(rate: SubtitleFrameRate): void;
     setSubtitleStyle(style: PlayerSubtitleStyle): void;
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
     setPlaybackSpeed(speed: number): void;

@@ -154,12 +154,23 @@
     }
 }
 
-.downloads-disk__kinds {
+.downloads-disk__choices {
     display: flex;
     flex: none;
     flex-wrap: wrap;
     gap: 8px;
     padding: 0 var(--downloads-gutter, 40px) 16px;
+}
+
+.downloads-disk__kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+// « Choisir ce qui est fini » (idea 140), at the end of the pills' row.
+.downloads-disk__finished {
+    margin-left: auto;
 }
 
 .downloads-disk__content {

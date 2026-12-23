@@ -166,6 +166,9 @@
                 "libs/shared/testing/src/lib/runtime-coverage.ts"
             ],
             "@iptvnator/shared/logging": ["libs/shared/logging/src/index.ts"],
+            "@iptvnator/shared/logging/describe-for-report": [
+                "libs/shared/logging/src/lib/describe-for-report.ts"
+            ],
             "@iptvnator/shared/host-health": [
                 "libs/shared/host-health/src/index.ts"
             ],

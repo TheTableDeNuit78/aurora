@@ -1,4 +1,3 @@
-import type { AuroraPcFilm } from './aurora-pc-films';
 import type { AuroraElsewhereStop } from './aurora-playing';
 import type { SourceDefinition } from './source-sync.interface';
 import type {
@@ -112,10 +111,7 @@ export type HostedAudioRelayRequest =
     /** C416 A: the film's tracks listed, no relay opened. */
     | { id: number; kind: 'tracks'; payload: AudioRelayOpenPayload }
     /** C510 B: a stream asked by the PC for its phone. */
-    | { id: number; kind: 'probe'; probe: HostedStreamProbeAsk }
-    /** Idea 137: what is downloaded on the PC, then one of them opened. */
-    | { id: number; kind: 'films' }
-    | { id: number; kind: 'film'; film: number };
+    | { id: number; kind: 'probe'; probe: HostedStreamProbeAsk };
 
 export type HostedAudioRelayAnswer =
     | { id: number; kind: 'open'; result: AudioRelayOpenResult }
@@ -128,10 +124,7 @@ export type HostedAudioRelayAnswer =
           update: AudioRelaySubtitlesUpdate | null;
       }
     /** Null: the PC could not ask (no probe there, or it failed). */
-    | { id: number; kind: 'probe'; response: HostedStreamProbeResponse | null }
-    | { id: number; kind: 'films'; films: readonly AuroraPcFilm[] }
-    /** Its address on the PC alone. Null: deleted since, or no such film. */
-    | { id: number; kind: 'film'; url: string | null };
+    | { id: number; kind: 'probe'; response: HostedStreamProbeResponse | null };
 
 /**
  * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »): the phone's

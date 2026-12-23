@@ -21,7 +21,7 @@ import type { XtreamCachedContentItem } from './pwa-cached-content';
  * Loaded with the first list, never at startup. Its lists are folded ahead
  * and follow a sheet that tells more of a title (5-TEL-RECHERCHE-REPLIE-TOUT-F8).
  */
-type TitledRow = Pick<
+export type TitledRow = Pick<
     XtreamCachedContentItem,
     'name' | 'title' | 'stream_display_name'
 >;
@@ -48,10 +48,10 @@ const ANYWHERE_SCORE = 60;
 /** « Up », « M6 »: anywhere, two letters are in every other title. */
 const ANYWHERE_MIN_LENGTH = 3;
 
-const titleOf = (row: TitledRow): string =>
+export const titleOf = (row: TitledRow): string =>
     row.name || row.title || row.stream_display_name || '';
 
-const nextTask = (): Promise<void> =>
+export const nextTask = (): Promise<void> =>
     new Promise((resolve) => setTimeout(resolve, 0));
 
 function foldTitle(title: string): string {
@@ -79,9 +79,9 @@ function foldSome(rows: readonly TitledRow[], mayGoOn: () => boolean): boolean {
 }
 
 /** The folded titles of a list, `sliceMs` of folding at a time. */
-async function foldList(
+export async function foldList(
     rows: readonly TitledRow[],
-    sliceMs: number
+    sliceMs = SEARCH_SLICE_MS
 ): Promise<readonly string[]> {
     for (;;) {
         const sliceEnd = performance.now() + sliceMs;
@@ -227,7 +227,7 @@ export async function searchTitles<T extends TitledRow>(
     if (!typed.text) return [];
     const typedGlued = typedForm(normalizeGluedSearchText(term));
     const holdsAsTyped = createSearchTitleMatcher(term);
-    const folded = await foldList(rows, SEARCH_SLICE_MS);
+    const folded = await foldList(rows);
 
     const scoreOf = (line: string, row: T): number | null => {
         const [text, glued = text] = line.split('\n');

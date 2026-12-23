@@ -287,6 +287,18 @@ describe('PlayerControlsComponent — the subtitles that come by themselves (ide
         expect(showing()).toBe('Français');
         mute();
         expect(showing()).toBe('Français forcé');
+
+        // Idea 17: the pictures of that name, not its text.
+        fixture?.destroy();
+        await open([
+            FORCED,
+            FRENCH,
+            { ...FORCED, id: 9, picture: true, selected: true },
+        ]);
+        mute();
+        expect(showing()).toBe('Français');
+        mute();
+        expect(player.commands.setSubtitleTrack).toHaveBeenLastCalledWith(9);
     });
 
     it('leaves the subtitles already on alone', async () => {

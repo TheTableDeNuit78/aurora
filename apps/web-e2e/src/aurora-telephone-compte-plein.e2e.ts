@@ -9,7 +9,7 @@ import type {
 import { expect, test } from './fixtures';
 import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
 import { pictureForCase } from './case-picture.helpers';
-import { fulfillBytes, makeSoundClip } from './phone-relay.fixture';
+import { makeSoundClip } from './phone-relay.fixture';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
 
 /**
@@ -645,86 +645,6 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         } finally {
             await page.context().close();
             fournisseur.fermer();
-        }
-    });
-
-    // Idée 137 : ce qui est téléchargé sur le PC se regarde de là, sans la
-    // place du compte (les routes du PC ont leurs propres essais).
-    test('« Sur ton PC » : sa rangée à l’Accueil, sa puce sur la fiche, et « Lire » le prend au PC, le compte plein ou non', async ({
-        browser,
-        request,
-    }, testInfo) => {
-        test.setTimeout(90_000);
-        const { fiche, flux } = await premierFilm(request);
-        const [categoryId, xtreamId] = fiche.split('/').slice(-2).map(Number);
-        const clip = makeSoundClip();
-        const { page } = await telephone(browser, [flux]);
-        const duPc = '/v1/aurora/pc-films';
-        const film = `${duPc}/stream/AbCdEfGhIjKlMnOpQrStUvWx/film.mp4`;
-        const auFournisseur: string[] = [];
-        page.on('request', (demande) => {
-            if (demande.url().startsWith(`${MOCK_SERVER}/movie/`))
-                auFournisseur.push(demande.url());
-        });
-        await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}`, (route) =>
-            route.fulfill({
-                json: [
-                    {
-                        id: 17,
-                        playlistId: PORTAIL.id,
-                        contentType: 'vod',
-                        xtreamId,
-                        categoryId,
-                        title: 'Film téléchargé',
-                    },
-                ],
-            })
-        );
-        await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}/17`, (route) =>
-            route.fulfill({ json: { path: film } })
-        );
-        await page.route(`${AURORA_STORAGE_BACKEND_URL}${film}`, (route) =>
-            fulfillBytes(route, clip)
-        );
-        try {
-            await joindreLePc(page);
-            const rangee = page.locator(
-                '[data-test-id="dashboard-pc-films-rail"]'
-            );
-            await expect(rangee).toContainText('Sur ton PC', {
-                timeout: 30_000,
-            });
-            await rangee.scrollIntoViewIfNeeded();
-            await page.screenshot({
-                animations: 'disabled',
-                path: testInfo.outputPath('sur-ton-pc-accueil.png'),
-            });
-
-            await rangee.getByRole('link', { name: 'Film téléchargé' }).tap();
-            await expect(page).toHaveURL(new RegExp(`${fiche}$`));
-            await expect(
-                page.locator('[data-test-id="detail-on-pc"]')
-            ).toHaveText('Sur ton PC');
-            await page.screenshot({
-                animations: 'disabled',
-                path: testInfo.outputPath('sur-ton-pc-fiche.png'),
-            });
-
-            await page.locator('[data-testid="vod-primary-action"]').tap();
-            const video = page.locator('app-web-player-view video');
-            await expect
-                .poll(
-                    () =>
-                        video.evaluate((v: HTMLVideoElement) =>
-                            v.currentTime > 1 ? v.currentSrc : ''
-                        ),
-                    { timeout: 20_000 }
-                )
-                .toBe(`${AURORA_STORAGE_BACKEND_URL}${film}`);
-            await expect(feuille(page)).toHaveCount(0);
-            expect(auFournisseur).toEqual([]);
-        } finally {
-            await page.context().close();
         }
     });
 });

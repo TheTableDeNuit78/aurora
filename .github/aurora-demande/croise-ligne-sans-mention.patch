@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html
+@@ -74,7 +74,7 @@
+                                     ? (choice.labelKey | translate)
+                                     : choice.label
+                             }}
+-                            @if (choice.picture) {
++                            @if (false) {
+                                 ·
+                                 {{
+                                     'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'

@@ -1,129 +1,294 @@
-diff --git a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts
-index 31d1c30a..ddc2f750 100644
---- a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts
-+++ b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-replaced-scenario.ts
-@@ -256,11 +256,11 @@ export async function replaced(db: AppDatabase) {
-     assert.equal(again.favorites[20], undefined);
- 
-     // Its history cleared while it was away: only the favourite comes back.
--    const without = cut.filter((row) => row.stream_id !== 30);
--    await sync(db, 'movie', without);
-+    const away = cut.filter((row) => row.stream_id !== 30);
-+    await sync(db, 'movie', away);
-     await setAppState(db, xtreamHistoryRecoveryKey('p'), '');
-     await clearRecentlyViewed(db);
--    await sync(db, 'movie', [...without, film(31, 1, 'FR - Heat (1995)')]);
-+    await sync(db, 'movie', [...away, film(31, 1, 'FR - Heat (1995)')]);
-     const cleared = await his(db);
-     assert.equal(cleared.favorites[31], 'FR - Heat (1995)');
-     assert.deepEqual(cleared.positions[31], [100, OLD]);
-@@ -269,11 +269,7 @@ export async function replaced(db: AppDatabase) {
-     await series(db);
-     await channel(db);
-     // The names kept go with the account.
--    const away = JSON.parse(
--        (await getAppState(db, goneTitlesKey('p'))) ?? '[]'
--    ).map((row: { title: string }) => row.title);
--    assert.ok(away.includes('Dune'), 'a film, whatever the channels do');
--    assert.ok(away.includes('FR| CH 100'), 'the only channel not found again');
-+    assert.ok(await getAppState(db, goneTitlesKey('p')), 'Dune is still away');
-     await deletePlaylist(db, 'p');
-     assert.ok(!(await getAppState(db, goneTitlesKey('p'))));
- }
-@@ -363,34 +359,17 @@ async function series(db: AppDatabase) {
-     );
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+index bad3751a..5630b538 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+@@ -17,8 +17,6 @@ export interface ContextMenuChoice {
+     /** The word to translate; null: `label` is the word (« VFF », « 16:9 »). */
+     readonly labelKey: string | null;
+     readonly label: string;
+-    /** Idea 17: subtitles that are pictures; ⚙ says it beside their name. */
+-    readonly picture?: boolean;
+     /** Null: not a choice, something to do, under its own icon. */
+     readonly checked: boolean | null;
+     readonly icon: string;
+@@ -182,10 +180,9 @@ function tracks(
+     list: readonly PlayerTrack[],
+     choose: (id: number) => void
+ ): ContextMenuChoice[] {
+-    return list.map(({ id, label, selected, picture }) => ({
+-        ...choice(`track-${id}`, { label }, selected, () => choose(id)),
+-        ...(picture ? { picture } : {}),
+-    }));
++    return list.map(({ id, label, selected }) =>
++        choice(`track-${id}`, { label }, selected, () => choose(id))
++    );
  }
  
--/** A channel goes by its name alone; hundreds of his may move at once. */
-+/** A channel goes by its name alone. */
- async function channel(db: AppDatabase) {
--    const many = Array.from({ length: 501 }, (_, index) => 100 + index);
--    const live = (id: number, moved = 0) => [
-+    const live = (id: number) => [
-         { stream_id: id, category_id: '1', name: 'FR| ONE HD' },
--        ...many
--            .filter((number) => !moved || number !== 100)
--            .map((number) => ({
--                stream_id: number + moved,
--                category_id: '1',
--                name: `FR| CH ${number}`,
--            })),
-     ];
-     await importCatalog(db, 'live', CATEGORIES, live(50));
--    await db.insert(schema.favorites).values(
--        many.map((number) => ({
--            playlistId: 'p',
--            xtreamId: number,
--            type: 'live' as const,
--            title: `FR| CH ${number}`,
--        }))
--    );
-     await favor(db, 50, 'live');
-     await watch(db, 50, 'live');
--    await sync(db, 'live', live(51, 1000));
-+    await sync(db, 'live', live(51));
-     const now = await his(db);
-     assert.equal(now.favorites[51], 'FR| ONE HD');
-     assert.equal(now.favorites[50], undefined);
--    assert.equal(now.favorites[1600], 'FR| CH 600');
-     assert.equal(now.history[51], WATCHED);
- }
-diff --git a/apps/electron-backend/src/app/database/operations/xtream-gone-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-gone-titles.ts
-index e21f3dd8..8730ce6e 100644
---- a/apps/electron-backend/src/app/database/operations/xtream-gone-titles.ts
-+++ b/apps/electron-backend/src/app/database/operations/xtream-gone-titles.ts
-@@ -19,9 +19,7 @@ type GoneTitlesDatabase = Pick<AppDatabase, 'select' | 'insert' | 'delete'>;
- const PREFIX = 'aurora:gone-titles:';
- export const goneTitlesKey = (playlistId: string): string =>
-     PREFIX + playlistId;
--/** Of each kind: hundreds of channels never push his films out. */
- const GONE_TITLES_KEPT = 500;
--const KINDS: readonly CatalogType[] = ['live', 'movie', 'series'];
+ function choice(
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html
+index 91664d9f..88faea07 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html
+@@ -26,20 +26,11 @@
+                 <mat-icon [svgIcon]="group.icon" />
+                 <span>{{ group.labelKey | translate }}</span>
+                 @if (group.current; as current) {
+-                    <span class="player-context-menu__current"
+-                        >{{
+-                            current.labelKey
+-                                ? (current.labelKey | translate)
+-                                : current.label
+-                        }}
+-                        @if (current.picture) {
+-                            ·
+-                            {{
+-                                'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+-                                    | translate
+-                            }}
+-                        }
+-                    </span>
++                    <span class="player-context-menu__current">{{
++                        current.labelKey
++                            ? (current.labelKey | translate)
++                            : current.label
++                    }}</span>
+                 }
+             </button>
+             <mat-menu
+@@ -68,20 +59,11 @@
+                                 choice.checked === false ? 'hidden' : null
+                             "
+                         />
+-                        <span
+-                            >{{
+-                                choice.labelKey
+-                                    ? (choice.labelKey | translate)
+-                                    : choice.label
+-                            }}
+-                            @if (choice.picture) {
+-                                ·
+-                                {{
+-                                    'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+-                                        | translate
+-                                }}
+-                            }
+-                        </span>
++                        <span>{{
++                            choice.labelKey
++                                ? (choice.labelKey | translate)
++                                : choice.label
++                        }}</span>
+                     </button>
+                 }
+             </mat-menu>
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts
+index 6ccf76f3..95cc89b8 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts
+@@ -156,32 +156,6 @@ describe('the right-click menu of the player', () => {
+         jest.useRealTimers();
+     });
  
- const keysOf = (playlistId?: string) =>
-     playlistId
-@@ -52,13 +50,7 @@ export function writeGoneTitles(
-     titles: readonly GoneTitle[]
- ): void {
-     if (titles.length === 0) return deleteGoneTitles(db, playlistId);
--    const value = JSON.stringify(
--        KINDS.flatMap((type) =>
--            titles
--                .filter((title) => title.type === type)
--                .slice(-GONE_TITLES_KEPT)
--        )
--    );
-+    const value = JSON.stringify(titles.slice(-GONE_TITLES_KEPT));
-     db.insert(schema.appState)
-         .values({ key: goneTitlesKey(playlistId), value })
-         .onConflictDoUpdate({ target: schema.appState.key, set: { value } })
-diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
-index cd1fd195..72fc9fc3 100644
---- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
-+++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
-@@ -193,23 +193,15 @@ export function planReplacedTitles(
-             bearers.get(wholeTitleKey(title))?.add(xtreamId);
+-    it('tells the subtitles that are pictures from the ones that are words', () => {
+-        capabilities.update((can) => ({ ...can, subtitles: true }));
+-        state.update((now) => ({
+-            ...now,
+-            subtitlesEnabled: true,
+-            subtitleTracks: [
+-                { id: 1, label: 'Français', selected: false },
+-                { id: 2, label: 'Français', selected: true, picture: true },
+-            ],
+-        }));
+-        const read = (on: Element | null) =>
+-            on && words(on).replace(/\s+/g, ' ');
+-        const asPictures = 'Français · EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE';
+-
+-        rightClick(picture);
+-        expect(read(row('subtitles'))).toBe(
+-            `EMBEDDED_MPV.PLAYER.SUBTITLES | ${asPictures}`
+-        );
+-        click(row('subtitles'));
+-        expect(rows(panels()[1]).map(read)).toEqual([
+-            'EMBEDDED_MPV.PLAYER.SUBTITLES_OFF',
+-            'Français',
+-            asPictures,
+-        ]);
+-    });
+-
+     it('opens at the pointer, and a choice made there closes it', () => {
+         jest.spyOn(
+             fixture.nativeElement,
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts
+index 4752a0e5..6ac0e6c5 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts
+@@ -1,16 +1,7 @@
+-import { pictureRatioOf } from '../player-controls/picture-format';
+ import { readStoredSubtitleStyle } from '../player-controls/subtitle-style';
+-import { subtitlePicturePlace } from '../web-video-support/subtitle-picture-place';
+-import {
+-    isPictureSubtitleTrack,
+-    pictureOfCue,
+-    type SubtitleCuePicture,
+-} from '../web-video-support/web-video-subtitle-pictures';
  
-     const replaced: ReplacedTitle[] = [];
--    const found: GoneTitle[] = [];
--    const missing: GoneTitle[] = [];
-+    const leaving: GoneTitle[] = [];
-     for (const [xtreamId, { title, viewedAt }] of lost) {
-         const numbers = bearers.get(wholeTitleKey(title));
-         const to = numbers?.size === 1 ? [...numbers][0] : undefined;
-         if (to !== undefined) replaced.push({ from: xtreamId, to });
-         // Its number still listed, and its name nowhere else: only relabelled.
-         else if (listed.has(xtreamId)) continue;
--        (to === undefined ? missing : found).push({
--            type,
--            xtreamId,
--            title,
--            viewedAt,
+ /** The lines are looked for ten times a second: a film has thousands. */
+ export const MINI_FLOAT_LINES_MS = 100;
+-/** The film's height its pictures are measured on: only shares are kept. */
+-const FILM_HEIGHT = 1000;
+ 
+ /**
+  * Idea 2 — the subtitle lines on the little window's picture. That picture is
+@@ -20,9 +11,6 @@ const FILM_HEIGHT = 1000;
+  *
+  * By the film's own time, never `activeCues`: that list follows the timers of
+  * Aurora's page, slowed down while it is hidden.
+- *
+- * Idea 17: a subtitle that is a picture has an empty line; its picture goes
+- * there instead, where the words would be.
+  */
+ export class MiniFloatLines {
+     private shown: readonly TextTrackCue[] = [];
+@@ -49,38 +37,7 @@ export class MiniFloatLines {
+             style.setProperty('--taille', String(sizePercent / 100));
+             style.setProperty('--couleur', color ?? '#fff');
+         }
+-        const film = (video && pictureRatioOf(video)) ?? 16 / 9;
+-        this.box.replaceChildren(
+-            ...cues.map((cue) => {
+-                const picture = pictureOfCue(cue);
+-                return picture ? this.picture(picture, film) : this.line(cue);
+-            })
+-        );
+-    }
+-
+-    /** The page's sheet draws it from its share of the film's height. */
+-    private picture(picture: SubtitleCuePicture, film: number): HTMLElement {
+-        const image = this.box.ownerDocument.createElement('img');
+-        const { width, height } = subtitlePicturePlace(picture, {
+-            // Never in its way: the sheet keeps it in the window.
+-            room: { width: 9 * FILM_HEIGHT, height: 9 * FILM_HEIGHT },
+-            video: {
+-                left: 0,
+-                top: 0,
+-                width: film * FILM_HEIGHT,
+-                height: FILM_HEIGHT,
+-            },
+-            ratio: film,
+-            fit: 'contain',
+-            cut: 0,
 -        });
-+        leaving.push({ type, xtreamId, title, viewedAt });
+-        image.src = picture.url;
+-        // Without a word: one the relay no longer keeps shows nothing.
+-        image.alt = '';
+-        image.style.setProperty('--film', String(film));
+-        image.style.setProperty('--part', String(width / FILM_HEIGHT));
+-        image.style.setProperty('--forme', String(width / height));
+-        return image;
++        this.box.replaceChildren(...cues.map((cue) => this.line(cue)));
      }
--    // Past what is kept, the found ones go first: they are about to follow.
--    const leaving = [...found, ...missing];
-     if (leaving.length > 0 || remembered.length > others.length)
-         db.transaction((tx) =>
-             writeGoneTitles(tx, playlistId, [...others, ...leaving])
+ 
+     private line(cue: TextTrackCue): HTMLElement {
+@@ -101,7 +58,6 @@ function cuesOnPicture(video: HTMLVideoElement): TextTrackCue[] {
+     const found: TextTrackCue[] = [];
+     for (const track of Array.from(video.textTracks ?? [])) {
+         const cues = track.mode === 'showing' ? track.cues : null;
+-        const due: TextTrackCue[] = [];
+         // In the order of their start: past the film's time, none is on.
+         for (let index = 0; cues && index < cues.length; index++) {
+             const cue = cues[index];
+@@ -109,11 +65,9 @@ function cuesOnPicture(video: HTMLVideoElement): TextTrackCue[] {
+                 break;
+             }
+             if (cue.endTime > time) {
+-                due.push(cue);
++                found.push(cue);
+             }
+         }
+-        // Of pictures, the last alone: one goes as the next one comes.
+-        found.push(...(isPictureSubtitleTrack(track) ? due.slice(-1) : due));
+     }
+     return found;
+ }
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-page.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-page.ts
+index a30e5edd..456c1477 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-page.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-page.ts
+@@ -165,7 +165,6 @@ button:focus-visible{outline:2px solid #957bff;outline-offset:2px}
+ .barre span{display:block;width:100%;height:100%;border-radius:999px;background:var(--pc-progress,linear-gradient(90deg,#6a5cff,#ff6cab));transform-origin:left center}
+ .lignes{position:absolute;left:14px;right:14px;bottom:72px;font-size:calc(max(13px,5cqh)*var(--taille,1));line-height:1.3;text-align:center;white-space:pre-line;pointer-events:none}
+ .lignes>span{display:table;margin:0 auto 2px;padding:1px 6px;background:rgba(8,8,8,0.8);color:var(--couleur,#fff)}
+-.lignes>img{display:block;width:calc(max(270px,min(100cqh,100cqw/var(--film)))*var(--part));max-width:100%;aspect-ratio:var(--forme);margin:0 auto 2px}
+ .gestes{position:absolute;left:0;right:0;top:50%;display:flex;justify-content:center;gap:12px;transform:translateY(-50%);opacity:0;transition:opacity .2s}
+ .${MINI_FLOAT_POINTER_CLASS} .gestes,body:hover .gestes,.gestes:focus-within{opacity:1}
+ .gestes .rond{width:40px;height:40px;background:rgba(14,14,18,0.72)}
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts
+index 7e03de4e..0470373e 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts
+@@ -1,8 +1,4 @@
+ import { MINI_FLOAT_FRAME_NAME } from '@iptvnator/shared/interfaces';
+-import {
+-    addPictureCue,
+-    markPictureSubtitleTrack,
+-} from '../web-video-support/web-video-subtitle-pictures';
+ import {
+     MINI_FLOAT_FEATURES,
+     MINI_FLOAT_REDRAW_MS,
+@@ -436,56 +432,6 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
+             video.textTracks[1].mode = 'disabled';
+             at(21.2);
+             expect(read()).toEqual([]);
+-
+-            // Idea 17: the subtitles that are pictures, the last one alone.
+-            const cues: VTTCue[] = [];
+-            const pictures = {
+-                mode: 'showing',
+-                cues,
+-                addCue: (added: VTTCue) => cues.push(added),
+-            } as unknown as TextTrack;
+-            markPictureSubtitleTrack(pictures);
+-            [1, 2].forEach((id) =>
+-                addPictureCue(
+-                    pictures,
+-                    jest.fn(cue) as never,
+-                    {
+-                        track: 0,
+-                        startSeconds: 29 + id,
+-                        endSeconds: 60,
+-                        text: '',
+-                        picture: {
+-                            id,
+-                            planeWidth: 1920,
+-                            planeHeight: 1080,
+-                            x: 480,
+-                            y: 900,
+-                            width: 960,
+-                            height: 108,
+-                        },
+-                    },
+-                    0,
+-                    'http://127.0.0.1:4100/film'
+-                )
+-            );
+-            video.textTracks = [pictures as never];
+-            at(32);
+-            const [shown, ...others] = Array.from(
+-                lines.children
+-            ) as HTMLImageElement[];
+-            expect(others).toEqual([]);
+-            const alt = shown.getAttribute('alt');
+-            expect([shown.tagName, shown.src, alt]).toEqual([
+-                'IMG',
+-                'http://127.0.0.1:4100/film/subtitle/2.png',
+-                '',
+-            ]);
+-            // Half of a film 16:9, a tenth of its height.
+-            const share = (name: string) =>
+-                Number(shown.style.getPropertyValue(name));
+-            expect(share('--film')).toBeCloseTo(16 / 9);
+-            expect(share('--part')).toBeCloseTo(8 / 9);
+-            expect(share('--forme')).toBeCloseTo(80 / 9);
+         } finally {
+             clock.mockRestore();
+             localStorage.removeItem('subtitleStyle');

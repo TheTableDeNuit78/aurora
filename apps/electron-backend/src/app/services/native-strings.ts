@@ -13,6 +13,9 @@ import { appTranslationDirectory } from './app-icon';
  */
 export interface NativeStrings {
     selectDownloadFolder: string;
+    /** Idea 145: the folder the films go to, then the lost file (`{{name}}`). */
+    moveDownloads: string;
+    findDownload: string;
     playlistFiles: string;
     allFiles: string;
     localEpgTitle: string;
@@ -64,6 +67,8 @@ export interface NativeStrings {
 /** The texts IPTVnator wrote in the code: the fallback of a missing key. */
 export const ENGLISH_NATIVE_STRINGS: NativeStrings = {
     selectDownloadFolder: 'Select Download Folder',
+    moveDownloads: 'Move to which folder?',
+    findDownload: 'Find “{{name}}”',
     playlistFiles: 'Playlists',
     allFiles: 'All Files',
     localEpgTitle: 'Allow local EPG file?',

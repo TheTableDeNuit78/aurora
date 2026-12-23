@@ -81,7 +81,7 @@ export class HtmlVideoAudioRelay {
     readonly stream: AudioRelayStream;
     private attached = false;
     /** The subtitles of the relayed film, in the element's subtitle menu. */
-    readonly filmSubtitles: WebVideoFilmSubtitles;
+    private readonly filmSubtitles: WebVideoFilmSubtitles;
     /** C301 step 2: the menu asked for the film's subtitles. */
     private subtitlesAsked = false;
     /** That ask's relay is opening. */
@@ -551,11 +551,9 @@ export class HtmlVideoAudioRelay {
         this.subtitlesAskOpening = false;
         this.opening = false;
         this.active = active;
-        const readSubtitles = bridge.readAudioRelaySubtitles;
-        if (typeof readSubtitles === 'function') {
-            this.filmSubtitles.start(result.token, start, (token, after) =>
-                readSubtitles.call(bridge, token, after)
-            );
+        const read = bridge.readAudioRelaySubtitles?.bind(bridge);
+        if (read) {
+            this.filmSubtitles.start(result.token, start, read, result.url);
         }
         this.stream.load(active, start, play);
         this.config.onChange();

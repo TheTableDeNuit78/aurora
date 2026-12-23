@@ -193,23 +193,15 @@ export function planReplacedTitles(
             bearers.get(wholeTitleKey(title))?.add(xtreamId);
 
     const replaced: ReplacedTitle[] = [];
-    const found: GoneTitle[] = [];
-    const missing: GoneTitle[] = [];
+    const leaving: GoneTitle[] = [];
     for (const [xtreamId, { title, viewedAt }] of lost) {
         const numbers = bearers.get(wholeTitleKey(title));
         const to = numbers?.size === 1 ? [...numbers][0] : undefined;
         if (to !== undefined) replaced.push({ from: xtreamId, to });
         // Its number still listed, and its name nowhere else: only relabelled.
         else if (listed.has(xtreamId)) continue;
-        (to === undefined ? missing : found).push({
-            type,
-            xtreamId,
-            title,
-            viewedAt,
-        });
+        leaving.push({ type, xtreamId, title, viewedAt });
     }
-    // Past what is kept, the found ones go first: they are about to follow.
-    const leaving = [...found, ...missing];
     if (leaving.length > 0 || remembered.length > others.length)
         db.transaction((tx) =>
             writeGoneTitles(tx, playlistId, [...others, ...leaving])

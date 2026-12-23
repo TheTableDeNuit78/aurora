@@ -73,7 +73,9 @@ import {
 import { htmlVideoRelayControls } from './html-video-player-relay-controls';
 import { filmForRelay, relaySourceReach } from './html-video-relay-source';
 import { followPhoneLive } from './phone-live-connection';
+import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { SubtitlePictureComponent } from './subtitle-picture.component';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -87,6 +89,8 @@ const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
     imports: [
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
+        SubtitlePictureComponent,
+        SlowPlaybackNoticeComponent,
     ],
     providers: [WebVideoControlsAdapter],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -102,6 +106,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly interactionEnabled = input(true);
     /** « Reconnexion… » shows: the film comes back, in full screen as it was. */
     readonly reconnecting = input(false);
+    /** IDEE-160: a paused download waits for this film's place. */
+    readonly placeAwaited = input(false);
     /** Asked before a cut stream opens again (`PlaceBeforeRestart`). */
     readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
     readonly showCaptions = input(false);
@@ -260,6 +266,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (changes['channel'] && changes['channel'].currentValue) {
             this.playChannel(changes['channel'].currentValue);
         }
+        if (changes['placeAwaited'])
+            this.getVideoSession().placeAwaited(this.placeAwaited());
         if (changes['isLive'] || changes['showCaptions']) {
             this.controlsBridge?.refreshInputs();
             this.captionTracks?.refreshInputs();

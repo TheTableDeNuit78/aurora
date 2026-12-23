@@ -207,10 +207,46 @@ available after restart and after the source archive expires.
   reappeared. Otherwise it conditionally claims the completed row, preserves
   its owned destination, re-applies the stored header allowlist and URL safety
   policy, and enqueues a fresh transfer without overwriting an existing file.
+- **Pictures kept on this PC** (idea 138)
+  `download-kept-artwork.ts` keeps the poster, the backdrop and the still of
+  each completed download in `<userData>/download-artwork`, never in the
+  downloads folder: one file per address, named by its sha1. Reading the list
+  is the only trigger. The list never waits for the network: each row says the
+  pictures already there (`keptImages`, the address to its `file:` URL), and a
+  pass ten seconds later fetches the missing ones, one after the other, then
+  sends one `DOWNLOADS_UPDATE_EVENT`. An address refused while online is not
+  asked again before the next start. A file no row names any more is erased, on
+  the unscoped list only. The renderer draws `keptImage(rows, url) ?? url`; what
+  identifies a download or opens its portal page keeps the address.
+- **Files moved to another folder, or found again** (idea 145)
+  The page only names downloads: the folder and the file come from Windows'
+  own dialogs, opened by the main process (`download-relocate.events.ts`).
+  `download-relocate-files.ts` moves one lot at a time. Before anything moves
+  it writes and removes a folder at the destination, then checks the room for
+  the files that change disk, beside the reserve of idea 132. Each move is
+  noted first in `<userData>/download-relocations.json`
+  (`download-relocate-journal.ts`): a file goes by a rename, or on another
+  disk by a `.part` copy compared with the original before it takes its name
+  (`download-relocate-copy.ts`); its subtitles follow under the same name; the
+  row then points at the new place in one transaction, only if it still says
+  `completed` and the old path (`download-relocate-row.ts`); last, the other
+  place is emptied. The same step ends a move cut by a crash, at the next
+  start and before each new move: the place the row does not name is emptied,
+  and nothing is erased without its twin of the same size. No file at the
+  destination is ever replaced (`Movie (1).mkv`). An old file a player holds
+  goes at the next start. `updatedAt` does not change: it chooses the freshest
+  sheet of a series.
+  `download-find-file.ts` points a missing row at the file chosen, if it is a
+  video of the recorded size that no other row claims; the other missing files
+  of the same old folder, when they lie beside it under their own name and
+  size, are found with it.
 - **IPC surface**  
   The backend exposes `DOWNLOADS_*` handlers for list retrieval,
   start/pause/resume/cancel/retry/missing-file recovery/remove operations,
-  folder selection/reveal, and the `DOWNLOADS_UPDATE_EVENT` emitter that the
+  folder selection/reveal, `DOWNLOADS_RELOCATE_FILES` /
+  `DOWNLOADS_STOP_RELOCATION` / `DOWNLOADS_FIND_FILE` with the
+  `DOWNLOADS_RELOCATE_PROGRESS` notice (four times a second at most, to the
+  page that asked), and the `DOWNLOADS_UPDATE_EVENT` emitter that the
   renderer listens to in order to refresh its signal store.
 
 ## Renderer architecture
@@ -379,7 +415,12 @@ available after restart and after the source archive expires.
   series id
   resolves to a single-episode offline detail built from its own row.
   Missing completed rows show `File missing` under Needs attention with
-  `Download again`; Play and Show in folder are withheld. A file-action race
+  « Find the file… » and `Download again`; Play and Show in folder are
+  withheld. « Move to… » sits in the ⋮ of a poster (a series: all its files)
+  and beside the ticked rows of the list. `DownloadRelocationService` lives for
+  the whole app, so a copy to another disk is still shown, with « Stop », when
+  the page is opened again; a move on one disk is instant and shows no strip.
+  A file-action race
   that returns `File not found` refreshes the authoritative list and returns
   the user from focused details to the manager.
 
@@ -461,22 +502,6 @@ available after restart and after the source archive expires.
   after an episode follows another, the account counts one stream and one has
   just stopped, and the download would have cut the episode playing.
 
-## Watched on the phone (idea 137)
-
-- The page the PC serves to its phone lists the PC's finished films and
-  episodes (`PcFilmsService`): a row of the Home, a chip on their sheets. The
-  sheet's own « Play » takes that copy; when it does not open, the provider's.
-- Nothing is pushed nor kept: `GET /v1/aurora/pc-films` asks the PC there and
-  then, over the sound relay's channel (`films`, `film`). The PC leaves out a
-  file gone from the disk, a format its player does not read, an account its
-  server does not hold and a title gone from the catalog (it has no sheet).
-- `POST …/:id` opens one; the phone reads it at `…/stream/<token>/film.<ext>`,
-  jumps included, from the address that opened it only. Its path on the PC's
-  disk never leaves the PC.
-- The sound relay and the probe are given the film's address on the PC in
-  place of the phone's (`HostedPcFilms.link`): their routers do not know of it.
-- A PC that stops sending it is named (`pcSilent`), never the provider.
-
 ## Focused offline details
 
 - Ready movies and grouped series open a local-focused detail view rather than
@@ -490,8 +515,9 @@ available after restart and after the source archive expires.
   episode rows take the values of `season-tabs.component.scss`
   (`look="text"`) and `episode-item.component.scss` (a list row), which
   `download-offline-detail.look.spec.ts` compares. A row shows the episode's
-  stored still, else the series poster, else its number: both images may need
-  the Internet, so one that fails gives way to the next.
+  stored still, else the series poster, else its number: each is the file kept
+  on this PC when there is one, else its address on the Internet, and one that
+  fails gives way to the next.
 - `View in portal` resolves an exact category/item route for Xtream. For
   Stalker it accepts a matching recently-viewed snapshot only when its raw
   movie/regular-series/VOD-series markers agree with the download type, so

@@ -83,6 +83,7 @@ import {
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from '../live-stream-layout/live-channel-search';
+import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -140,6 +141,8 @@ export class PortalChannelsListComponent implements AfterViewInit, OnDestroy {
     readonly startingIds = input<ReadonlySet<string> | null>(null);
 
     readonly xtreamStore = inject(XtreamStore);
+    /** Idea 50: what each channel watched here really sent. */
+    protected readonly seenQualityText = injectSeenQualityText();
     private readonly favoritesService = inject(FavoritesService);
     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
     private readonly epgQueueService = inject(EpgQueueService);

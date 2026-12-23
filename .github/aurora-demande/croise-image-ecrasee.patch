@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts
+--- a/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float-lines.ts
+@@ -79,7 +79,7 @@ export class MiniFloatLines {
+         image.alt = '';
+         image.style.setProperty('--film', String(film));
+         image.style.setProperty('--part', String(width / FILM_HEIGHT));
+-        image.style.setProperty('--forme', String(width / height));
++        image.style.setProperty('--forme', '1');
+         return image;
+     }
+ 

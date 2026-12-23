@@ -3,6 +3,9 @@ import { PlaylistActions } from '@iptvnator/m3u-state';
 import { announceActivityChange } from '@iptvnator/services/activity-changes';
 import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
 
+// Idea 166: in this chunk too, loaded with the same bridge.
+export { startFirebaseStopped } from './firebase-stopped-notice';
+
 /** Announcements this close together are read again once per kind. */
 export const APPLIED_GATHER_MS = 250;
 /** However long they keep coming, the page shows them within this. */

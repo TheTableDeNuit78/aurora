@@ -10,6 +10,7 @@ import {
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
+    ProgrammeSearchRequest,
     SoundTracksOfTitle,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
@@ -80,6 +81,7 @@ import {
 } from '../database/operations/phone-catalog-text';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import { pictureSitesOfAccounts } from '../database/operations/picture-sites.operations';
+import { searchProgrammes } from '../database/operations/programme-search.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
     replaceAllPlaybackPositions,
@@ -600,6 +602,12 @@ async function executeRequest(
             return titlesToldApartByCountryInPlaylist(db, payload.playlistId);
         }
 
+        case 'DB_SEARCH_PROGRAMMES':
+            return searchProgrammes(
+                db,
+                message.payload as ProgrammeSearchRequest
+            );
+
         case 'DB_GET_CONTENT': {
             const payload = message.payload as {
                 playlistId: string;
@@ -807,6 +815,7 @@ async function executeRequest(
                 searchTerm: string;
                 types: string[];
                 excludeHidden?: boolean;
+                nearly?: boolean;
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -816,7 +825,8 @@ async function executeRequest(
                 payload.searchTerm,
                 payload.types,
                 payload.excludeHidden,
-                capturePhase
+                capturePhase,
+                payload.nearly
             );
         }
 

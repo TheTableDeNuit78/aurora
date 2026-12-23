@@ -19,9 +19,7 @@ type GoneTitlesDatabase = Pick<AppDatabase, 'select' | 'insert' | 'delete'>;
 const PREFIX = 'aurora:gone-titles:';
 export const goneTitlesKey = (playlistId: string): string =>
     PREFIX + playlistId;
-/** Of each kind: hundreds of channels never push his films out. */
 const GONE_TITLES_KEPT = 500;
-const KINDS: readonly CatalogType[] = ['live', 'movie', 'series'];
 
 const keysOf = (playlistId?: string) =>
     playlistId
@@ -52,13 +50,7 @@ export function writeGoneTitles(
     titles: readonly GoneTitle[]
 ): void {
     if (titles.length === 0) return deleteGoneTitles(db, playlistId);
-    const value = JSON.stringify(
-        KINDS.flatMap((type) =>
-            titles
-                .filter((title) => title.type === type)
-                .slice(-GONE_TITLES_KEPT)
-        )
-    );
+    const value = JSON.stringify(titles.slice(-GONE_TITLES_KEPT));
     db.insert(schema.appState)
         .values({ key: goneTitlesKey(playlistId), value })
         .onConflictDoUpdate({ target: schema.appState.key, set: { value } })

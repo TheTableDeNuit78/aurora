@@ -160,15 +160,37 @@
     @if (!pageTitled()) {
         <a
             class="bar-round"
-            routerLink="/workspace/settings"
+            [routerLink]="
+                backupStopped()
+                    ? '/workspace/settings/backup'
+                    : '/workspace/settings'
+            "
             [class.is-active]="isSettingsRoute()"
-            [matTooltip]="'WORKSPACE.SHELL.BAR.SETTINGS_TOOLTIP' | translate"
+            [matTooltip]="
+                (backupStopped()
+                    ? 'WORKSPACE.SHELL.BAR.SETTINGS_BACKUP_STOPPED'
+                    : 'WORKSPACE.SHELL.BAR.SETTINGS_TOOLTIP'
+                ) | translate
+            "
             [matTooltipPosition]="'below'"
-            [attr.aria-label]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
+            [attr.aria-label]="
+                (backupStopped()
+                    ? 'WORKSPACE.SHELL.BAR.SETTINGS_BACKUP_STOPPED'
+                    : 'WORKSPACE.SHELL.OPEN_SETTINGS'
+                ) | translate
+            "
             [attr.aria-current]="isSettingsRoute() ? 'page' : null"
             data-test-id="bar-settings"
         >
             <mat-icon aria-hidden="true" svgIcon="settings" />
+            <!-- Idea 166: the Firebase backup stopped, said until it runs. -->
+            @if (backupStopped()) {
+                <span
+                    class="bar-dot"
+                    data-test-id="bar-settings-dot"
+                    aria-hidden="true"
+                ></span>
+            }
         </a>
     }
 </aside>

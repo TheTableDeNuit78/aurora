@@ -179,36 +179,6 @@ describe('PlaybackDiagnosticPanelComponent offline (4-27)', () => {
         fixture.detectChanges();
         expect(shown('playback-open-outside')).toBeNull();
         expect(shown('playback-copy-url')).toBeNull();
-
-        // Idea 137: a film of its PC, on the phone: nothing here opens it.
-        downloads.downloads.set([]);
-        downloads.isAvailable.set(false);
-        fixture.componentRef.setInput('playback', {
-            ...PLAYBACK,
-            localFile: 'pc:17',
-        });
-        fixture.detectChanges();
-        expect(shown('playback-open-outside')).toBeNull();
-        expect(shown('playback-copy-url')).toBeNull();
-        // Its PC stopped sending it: the provider has no part in it.
-        const said = () =>
-            ['badge', 'headline', 'description', 'player-hint'].map((name) =>
-                text(`.web-player-diagnostic__${name}`).trim()
-            );
-        const pcSaid = [
-            'PLAYBACK_DIAGNOSTICS.PC_SILENT.TITLE',
-            'PLAYBACK_DIAGNOSTICS.PC_SILENT.HEADLINE',
-            'PLAYBACK_DIAGNOSTICS.PC_SILENT.DESCRIPTION',
-            'PLAYBACK_DIAGNOSTICS.PC_SILENT.RETRY_HINT',
-        ];
-        expect(said()).toEqual(pcSaid);
-        // Not for a file the phone had and could not read.
-        fixture.componentRef.setInput('diagnostic', {
-            ...FAILED,
-            code: PlaybackDiagnosticCode.MediaDecodeError,
-        });
-        fixture.detectChanges();
-        expect(said().some((words) => pcSaid.includes(words))).toBe(false);
     });
 
     afterEach(() => {
