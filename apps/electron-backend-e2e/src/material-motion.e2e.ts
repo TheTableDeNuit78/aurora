@@ -27,6 +27,8 @@ interface MotionEvent {
     name: string;
     /** The class attribute of the element the event fired on. */
     target: string;
+    /** How long the animation or transition has run. */
+    seconds: number;
 }
 
 type MotionWindow = Window & { __motionEvents?: MotionEvent[] };
@@ -55,6 +57,8 @@ async function recordMotion(page: Page): Promise<void> {
                             target instanceof Element
                                 ? (target.getAttribute('class') ?? '')
                                 : '',
+                        // A transition's event has it too.
+                        seconds: (event as AnimationEvent).elapsedTime,
                     });
                 },
                 true
@@ -92,6 +96,25 @@ async function expectMotion(
             `${type} ${name}${targetClass ? ` on .${targetClass}` : ''}`
         )
         .toBe(true);
+}
+
+/**
+ * The panel closed after `since` left at once (styles.scss): Material took
+ * it away at the end of that exit animation, 0s long, not on its own timer
+ * of 200ms. Since the closing only: a menu's panel is born in its exit
+ * state, which ends at once too, as the menu opens.
+ */
+async function expectLeftAtOnce(
+    page: Page,
+    exit: string,
+    since: number
+): Promise<void> {
+    await expectMotion(page, 'animationstart', exit, { since });
+    const ends = (await motionEvents(page))
+        .slice(since)
+        .filter(({ type, name }) => type === 'animationend' && name === exit);
+    expect(ends).toHaveLength(1);
+    expect(ends[0].seconds).toBe(0);
 }
 
 async function recordedCount(page: Page): Promise<number> {
@@ -153,9 +176,10 @@ test.describe('Material motion without the animations module', () => {
             // it still runs cancels it, and Material treats the cancelled
             // enter as the exit's end and detaches the panel at once.
             await expectMotion(page, 'animationend', '_mat-menu-enter');
+            const beforeMenuCloses = await recordedCount(page);
             await page.keyboard.press('Escape');
-            await expectMotion(page, 'animationstart', '_mat-menu-exit');
             await expect(menu).toHaveCount(0);
+            await expectLeftAtOnce(page, '_mat-menu-exit', beforeMenuCloses);
 
             // Select: the language list, opened and dismissed unchanged.
             await openSettings(page);
@@ -168,9 +192,10 @@ test.describe('Material motion without the animations module', () => {
             );
             await expectMotion(page, 'animationstart', '_mat-select-enter');
             await expectMotion(page, 'animationend', '_mat-select-enter');
+            const beforeListCloses = await recordedCount(page);
             await page.keyboard.press('Escape');
-            await expectMotion(page, 'animationstart', '_mat-select-exit');
             await expect(panel).toHaveCount(0);
+            await expectLeftAtOnce(page, '_mat-select-exit', beforeListCloses);
 
             // Dialog: Material drives it with transitions whose duration it
             // writes on the container; the surface scales in. Confirming

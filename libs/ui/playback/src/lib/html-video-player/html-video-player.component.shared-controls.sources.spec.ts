@@ -57,6 +57,13 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             fixtures
         );
         lifecycle.length = 0;
+        const play = jest
+            .spyOn(component.videoPlayer.nativeElement, 'play')
+            .mockClear()
+            .mockImplementation(() => {
+                lifecycle.push('play');
+                return Promise.resolve();
+            });
 
         component.playChannel(TEST_CHANNEL);
 
@@ -70,9 +77,17 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(loadIndex).toBeGreaterThanOrEqual(0);
         expect(attachIndex).toBeLessThan(bindIndex);
         expect(bindIndex).toBeLessThan(loadIndex);
+        // Loaded, then played: a channel never waits for « Lecture ».
+        expect(play).toHaveBeenCalledTimes(1);
+        expect(loadIndex).toBeLessThan(lifecycle.indexOf('play'));
     });
 
-    it('does not write HLS provider data to development logs', () => {
+    it.each([
+        ['an HLS channel', 'live.m3u8'],
+        ['a .ts channel', 'live.ts'],
+        ['a film', 'film.mkv'],
+    ])('does not write %s to development logs', (_, file) => {
+        mpegTsIsSupported.mockReturnValue(true);
         const secret = 'hls-dev-log-secret';
         const debug = jest
             .spyOn(console, 'debug')
@@ -83,7 +98,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             channel: {
                 ...TEST_CHANNEL,
                 name: `Provider channel ${secret}`,
-                url: `https://user:${secret}@provider.example/live.m3u8?token=${secret}`,
+                url: `https://user:${secret}@provider.example/${file}?token=${secret}`,
                 epgParams: `&epg-token=${secret}`,
             },
         });
@@ -178,7 +193,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(setSource).toHaveBeenCalledTimes(1);
         expect(setSource).toHaveBeenCalledWith({ kind: 'mpegts' });
         expect(internals.controlsSource).toEqual({ kind: 'mpegts' });
-        expect(internals.hls).toBeNull();
+        expect(internals.hls.player).toBeNull();
         expect(hlsInstances).toHaveLength(0);
         expect(mpegTsInstances).toHaveLength(1);
         expect(internals.mpegTs.player).toBe(mpegTsInstances[0]);
@@ -217,7 +232,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(internals.controlsSource).toEqual(
             expect.objectContaining({ kind: 'shaka' })
         );
-        expect(internals.hls).toBeNull();
+        expect(internals.hls.player).toBeNull();
         expect(internals.mpegTs.player).toBeNull();
         expect(hlsInstances).toHaveLength(0);
         expect(mpegTsInstances).toHaveLength(0);
@@ -245,7 +260,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(setSource).toHaveBeenCalledTimes(1);
         expect(setSource).toHaveBeenCalledWith({ kind: 'native' });
         expect(internals.controlsSource).toEqual({ kind: 'native' });
-        expect(internals.hls).toBeNull();
+        expect(internals.hls.player).toBeNull();
         expect(internals.mpegTs.player).toBeNull();
         expect(hlsInstances).toHaveLength(0);
         expect(mpegTsInstances).toHaveLength(0);
@@ -309,7 +324,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(setSource).toHaveBeenCalledTimes(1);
         expect(setSource).toHaveBeenCalledWith({ kind: 'native' });
         expect(internals.controlsSource).toEqual({ kind: 'native' });
-        expect(internals.hls).toBeNull();
+        expect(internals.hls.player).toBeNull();
         expect(internals.mpegTs.player).toBeNull();
         expect(hlsInstances).toHaveLength(1);
         expect(mpegTsInstances).toHaveLength(0);
@@ -341,5 +356,161 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(lifecycle.indexOf('adapter:detach')).toBeLessThan(
             lifecycle.indexOf('hls:destroy')
         );
+    });
+
+    /**
+     * APK-MOBILE.md, 3.19: « Une chaîne en direct, écran éteint : la connexion à
+     * ton fournisseur se ferme tout de suite […] au retour, la chaîne repart au
+     * direct. Un film garde sa seconde. »
+     */
+    describe('in the phone app, hidden', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const LIVE_TS = {
+            ...TEST_CHANNEL,
+            url: 'https://example.test/live/1.ts',
+        };
+        const FILM = {
+            ...TEST_CHANNEL,
+            url: 'https://example.test/movie/1.mp4',
+        };
+
+        beforeEach(() => {
+            page.AuroraPhone = { tell: jest.fn() };
+            mpegTsIsSupported.mockReturnValue(true);
+        });
+
+        afterEach(() => {
+            cleanupSharedControlsTests(fixtures);
+            delete page.AuroraPhone;
+            document.body.replaceChildren();
+        });
+
+        function open(channel = LIVE_TS, isLive = true) {
+            const { component, fixture, controls } = renderSharedControls(
+                HtmlVideoPlayerComponent,
+                fixtures,
+                { channel, isLive }
+            );
+            // In the page, as its events are heard there.
+            document.body.appendChild(fixture.nativeElement);
+            const video = component.videoPlayer.nativeElement;
+            const load = jest.spyOn(video, 'load').mockClear();
+            return { component, controls, fixture, video, load };
+        }
+
+        /** What `phone.js` says as the app is hidden; `playing`: what it cut. */
+        function leave(...playing: HTMLVideoElement[]): void {
+            window.dispatchEvent(
+                new CustomEvent('aurora:leave', {
+                    detail: { playing, waitUntil: jest.fn() },
+                })
+            );
+        }
+
+        function back(): void {
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', {
+                    detail: { order: 'back', args: [] },
+                })
+            );
+        }
+
+        it('gives the channel’s connection back at once, and tunes it again on the way back', () => {
+            const { video, load } = open();
+
+            leave(video);
+            expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+            expect(load).toHaveBeenCalledTimes(1);
+            // Said again to a page that was still opening.
+            leave();
+            expect(load).toHaveBeenCalledTimes(1);
+            expect(mpegTsInstances).toHaveLength(1);
+
+            back();
+            expect(mpegTsInstances).toHaveLength(2);
+            expect(mpegTsInstances[1].load).toHaveBeenCalledTimes(1);
+            // It plays: only once.
+            video.dispatchEvent(new Event('play'));
+            back();
+            expect(mpegTsInstances).toHaveLength(2);
+        });
+
+        it('an HLS channel too', () => {
+            const { video } = open(TEST_CHANNEL);
+
+            leave(video);
+            expect(hlsInstances[0].destroy).toHaveBeenCalledTimes(1);
+            back();
+            expect(hlsInstances).toHaveLength(2);
+        });
+
+        it('a channel in pause waits for « Lecture », which stays', () => {
+            const { video, controls, fixture } = open();
+
+            leave();
+            expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+            back();
+            fixture.detectChanges();
+            expect(mpegTsInstances).toHaveLength(1);
+            expect(controls?.canTogglePlay()).toBe(true);
+
+            const play = jest.spyOn(video, 'play').mockClear();
+            controls?.togglePlay();
+            expect(play).toHaveBeenCalledTimes(1);
+            video.dispatchEvent(new Event('play'));
+            expect(mpegTsInstances).toHaveLength(2);
+        });
+
+        it('a channel that starts once hidden is cut too, and plays on the way back', () => {
+            const { component, video } = open();
+            leave(video);
+            component.playChannel({
+                ...LIVE_TS,
+                url: 'https://example.test/live/2.ts',
+            });
+            expect(mpegTsInstances).toHaveLength(2);
+
+            video.dispatchEvent(new Event('play'));
+            expect(mpegTsInstances[1].destroy).toHaveBeenCalledTimes(1);
+            back();
+            expect(mpegTsInstances).toHaveLength(3);
+        });
+
+        it('another channel chosen meanwhile is the only one to play', () => {
+            const { component, video } = open();
+            leave();
+            back();
+            component.playChannel({
+                ...LIVE_TS,
+                url: 'https://example.test/live/2.ts',
+            });
+            video.dispatchEvent(new Event('play'));
+
+            expect(mpegTsInstances).toHaveLength(2);
+        });
+
+        it('a film keeps its source, and its place', () => {
+            const { video, load } = open(FILM, false);
+
+            leave(video);
+            back();
+            video.dispatchEvent(new Event('play'));
+
+            expect(load).not.toHaveBeenCalled();
+            expect(video.querySelector('source')?.src).toBe(FILM.url);
+        });
+
+        it('hears nothing more once closed, nor in a browser', () => {
+            const { fixture, video, load } = open();
+            fixture.destroy();
+            load.mockClear();
+            leave(video);
+            expect(load).not.toHaveBeenCalled();
+
+            delete page.AuroraPhone;
+            const browser = open();
+            leave(browser.video);
+            expect(browser.load).not.toHaveBeenCalled();
+        });
     });
 });

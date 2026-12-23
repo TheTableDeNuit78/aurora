@@ -8,6 +8,8 @@
 // PC's narrow step (`max-width: 1100px`) comes back. Loaded after the PC's
 // sheet, each rule names the very selector of the PC's rule it replaces, so it
 // wins at equal weight — those of the `max-width: 1100px` step included.
+@use '../../../../../../../ui/styles/touch-zone';
+
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     // The page: the phone's 16 px on each side, a long address or message
     // never wider than the screen, room under the lock above the bottom bar.
@@ -42,6 +44,16 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-self: stretch;
         gap: 4px;
+    }
+
+    // 44 px drawn, 48 under the finger, like the links and the eye.
+    .welcome-kind,
+    .welcome-account__stalker,
+    .welcome-field__more,
+    .welcome-field__eye,
+    .welcome-hint .welcome-link {
+        @include touch-zone.zone;
+        position: relative;
     }
 
     // A finger high; on a very narrow phone the words wrap in their half

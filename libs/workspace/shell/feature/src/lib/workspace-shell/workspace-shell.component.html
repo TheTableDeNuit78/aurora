@@ -5,18 +5,12 @@
 @let categoryPage = drawerOpen && catalogShowcase() && phone();
 
 <div
-    #workspaceShellRoot
     class="workspace-shell"
     [class.content-under-bar]="contentUnderBar()"
     [class.catalog-showcase]="catalogShowcase()"
     [class.catalog-showcase--fixed]="catalogShowcase() && catalogFixedLead()"
     [class.sheet-under-bar]="sheetUnderBar()"
-    [style.--catalog-lead-height]="
-        catalogShowcase() ? catalogLeadHeight() : null
-    "
-    [style.--catalog-column-width]="
-        catalogShowcase() ? catalogColumnWidth() : null
-    "
+    [style.--catalog-column-width]="catalogColumnWidth()"
     appPlaylistDropZone
     #dropZone="playlistDropZone"
 >
@@ -125,6 +119,9 @@
                 [attr.inert]="facade.showContextPanel() ? null : ''"
                 [class.drawer-open]="drawerOpen"
                 [class.category-page]="catalogShowcase() && phone()"
+                [style.--catalog-lead-height]="
+                    catalogShowcase() ? catalogLeadHeight() : null
+                "
                 [cdkTrapFocus]="drawerOpen"
                 [cdkTrapFocusAutoCapture]="drawerOpen"
                 [attr.role]="drawerOpen ? 'dialog' : null"

@@ -1342,10 +1342,21 @@ export interface ElectronBridgeApi
     dbTitlesToldApartByCountry?: (
         playlistId: string
     ) => Promise<{ movie: string[]; series: string[] }>;
-    dbGetContent: (
-        playlistId: string,
-        type: string
-    ) => Promise<ElectronBridgeXtreamContent[]>;
+    /**
+     * A whole list. `'columns'`: as one text (`xtreamContentFromColumns`), not
+     * copied row by row on its way (5-TRAJET-DES-LISTES-F3).
+     */
+    dbGetContent: {
+        (
+            playlistId: string,
+            type: string
+        ): Promise<ElectronBridgeXtreamContent[]>;
+        (
+            playlistId: string,
+            type: string,
+            form: 'columns'
+        ): Promise<string | ElectronBridgeXtreamContent[]>;
+    };
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

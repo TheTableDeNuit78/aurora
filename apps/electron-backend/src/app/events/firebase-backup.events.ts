@@ -42,6 +42,7 @@ import {
     signalCatalogChanged,
 } from '../services/catalog-imported-signal';
 import { databaseWorkerClient } from '../services/database-worker-client';
+import { askAWorkerOfItsOwn } from '../services/database-worker-of-its-own';
 import { backupBaseOfDrizzle } from '../services/firebase-backup/backup-base';
 import { BackupConfigStore } from '../services/firebase-backup/backup-config';
 import { FirebaseBackupServiceWithFile } from '../services/firebase-backup/backup-connection-file';
@@ -152,7 +153,9 @@ function backupService(): FirebaseBackupServiceWithFile | null {
                 await getDatabase(),
                 publishSettings,
                 publishHeard,
-                publishApplied
+                publishApplied,
+                // 100,730 titles: no window answered meanwhile (8 s a week).
+                (request) => askAWorkerOfItsOwn('DB_READ_BACK_HEARD', request)
             ),
         publish: publishStatus,
         log,

@@ -254,7 +254,8 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
     private readonly topTitles = createCatalogTopTitleReturn(
         () => this.gridList(),
-        this.listKey
+        this.listKey,
+        this.catalog
     );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {

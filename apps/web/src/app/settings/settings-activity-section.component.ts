@@ -78,6 +78,7 @@ export class SettingsActivitySectionComponent {
             this.failed.set(true);
         } finally {
             change.source.checked = activity.enabled();
+            this.preview.set(null);
         }
     }
     async previewImport(): Promise<void> {
