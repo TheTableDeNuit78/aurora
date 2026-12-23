@@ -1,100 +1,193 @@
 {
- "source": "011593f8b04558dc0822eccd84e5d406d526fb8b",
+ "source": "0f8755df687c3b353251c6323679dbdb62d18a83",
  "lots": [
   "commit",
-  "gestes-suites.cjs"
+  "suivants-sous-l-ecran.cjs",
+  "suivants-panneau.cjs",
+  "suivants-sous-l-ecran-e2e.json",
+  "suivants-panneau-e2e.json"
  ],
- "base": "1f0c3396eb242fe9246cb87ed4099875f1d63821",
+ "base": "011593f8b04558dc0822eccd84e5d406d526fb8b",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-up-next-keeps-earlier.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": []
+  }
+ ],
+ "fausses": [
+  {
+   "id": "suivants-panneau-sans-ancre",
+   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "nom": "le navigateur ne tient plus la liste : les lignes sautent quand celles du dessus arrivent",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+    "de": 556,
+    "a": 559
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts"
   ],
   "fausses": [
    {
-    "id": "gestes-suites-1",
+    "id": "suivants-sous-l-ecran-1",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
     ],
-    "tombe": "the other suites of window 1",
-    "dit": "une suite jouée à la place d’une autre"
+    "tombe": null,
+    "dit": "toute la saison d’un coup, comme avant"
    },
    {
-    "id": "gestes-suites-2",
+    "id": "suivants-sous-l-ecran-2",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
     ],
-    "tombe": "the other suites of window 1",
-    "dit": "la suite 3 sans ses faux téléchargements"
+    "tombe": null,
+    "dit": "le reste ne vient jamais"
    },
    {
-    "id": "gestes-suites-3",
+    "id": "suivants-sous-l-ecran-3",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
     ],
-    "tombe": "the other suites of window 1",
-    "dit": "un plafond dépassé qui ne se dit pas"
+    "tombe": null,
+    "dit": "pas de place gardée au-dessus"
    },
    {
-    "id": "gestes-suites-4",
+    "id": "suivants-sous-l-ecran-4",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
     ],
-    "tombe": "the other suites of window 1",
-    "dit": "sans plafonds, mesure quand même"
+    "tombe": null,
+    "dit": "pas de place gardée en dessous"
    },
    {
-    "id": "gestes-suites-5",
+    "id": "suivants-sous-l-ecran-5",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
     ],
-    "tombe": "the other suites of window 1",
-    "dit": "jamais sans animations"
+    "tombe": null,
+    "dit": "toujours bâtie depuis le premier"
    },
    {
-    "id": "gestes-suites-6",
+    "id": "suivants-sous-l-ecran-6",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
     ],
-    "tombe": "the other suites of window 1",
-    "dit": "les pages jugées par la sonde des gestes"
+    "tombe": null,
+    "dit": "l’épisode 5 centré : un trou en haut"
    },
    {
-    "id": "gestes-suites-7",
+    "id": "suivants-sous-l-ecran-7",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
     ],
-    "tombe": "every suite of the gestures",
-    "dit": "la 4e suite rejoue la 1re"
+    "tombe": null,
+    "dit": "le dernier épisode : un trou au-dessus de lui"
    },
    {
-    "id": "gestes-suites-8",
+    "id": "suivants-sous-l-ecran-8",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
     ],
-    "tombe": "every suite of the gestures",
-    "dit": "la copie du profil cherchée quatre dossiers plus haut"
+    "tombe": null,
+    "dit": "une avance du film recommence tout"
    },
    {
-    "id": "gestes-suites-9",
+    "id": "suivants-sous-l-ecran-9",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
     ],
-    "tombe": "refuses a content already there",
-    "dit": "un écran déjà là se lit 2 ms"
+    "tombe": null,
+    "dit": "l’épisode suivant perd les lignes déjà là"
+   },
+   {
+    "id": "suivants-sous-l-ecran-10",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une autre saison : trop peu de lignes si la liste n’a pas bougé"
+   },
+   {
+    "id": "suivants-sous-l-ecran-11",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la télé, par lots elle aussi"
+   },
+   {
+    "id": "suivants-sous-l-ecran-12",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le lecteur fermé, la suite encore en route"
+   },
+   {
+    "id": "suivants-sous-l-ecran-13",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une ligne comptée 81 px"
+   },
+   {
+    "id": "suivants-sous-l-ecran-14",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le lecteur compté plus petit qu’il n’est"
+   },
+   {
+    "id": "suivants-panneau-1",
+    "specs": [
+     "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "toute la saison d’un coup, comme avant"
+   },
+   {
+    "id": "suivants-panneau-2",
+    "specs": [
+     "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "par lots même là où le navigateur ne tient pas la liste"
    }
   ],
   "formes": [
-   "tools/aurora-speed/gestes-semer.cjs",
-   "tools/aurora-speed/gestes-suite-2.cjs",
-   "tools/aurora-speed/gestes-suite-3.cjs",
-   "tools/aurora-speed/gestes-suite-4.cjs",
-   "tools/aurora-speed/measure-gestes.cjs",
-   "tools/aurora-speed/measure-pages.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "apps/web-e2e/src/xtream-series-playback.fixture.ts",
+   "libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts",
+   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.html",
+   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.html",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts"
   ]
  }
 }

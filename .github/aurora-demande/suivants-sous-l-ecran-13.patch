@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+index b79f48c2..d978cd28 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+@@ -9,7 +9,7 @@ import {
+ import { afterTheImage } from '@iptvnator/ui/components';
+ 
+ /** The least from one row's top to the next (`_episode-row.scss`): 8 px, its still, 8 px, its line. */
+-export const EPISODE_ROW_STEP = 80;
++export const EPISODE_ROW_STEP = 81;
+ /** The rows one step adds on each side, each step after an image of its own. */
+ const LOT = 24;
+ 

@@ -157,11 +157,13 @@ async function routePlaybackClip(
 /**
  * The mock's episodes are .mkv, which the HTML5 player would hand to hls.js;
  * get_series_info is rewritten to .mp4 — the extension the player gives to
- * the native source path.
+ * the native source path. `lastSeason`: the last season grown to that many
+ * episodes.
  */
 export async function rewriteSeriesEpisodesToMp4(
     page: Page,
-    info: { name?: string; plot?: string } = {}
+    info: { name?: string; plot?: string } = {},
+    lastSeason = 0
 ): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const original = new URL(route.request().url());
@@ -182,12 +184,25 @@ export async function rewriteSeriesEpisodesToMp4(
                 episodes?: Record<
                     string,
                     Array<{
+                        id: string;
+                        episode_num: number;
+                        title: string;
                         container_extension: string;
                         info?: Record<string, unknown>;
                     }>
                 >;
             };
         };
+        const last = Object.values(body.payload.episodes ?? {}).pop() ?? [];
+        for (let n = last.length + 1; n <= lastSeason; n++) {
+            const like = last[n % 8];
+            last.push({
+                ...like,
+                id: String(Number(like.id) + 1_000_000 + n),
+                episode_num: n,
+                title: like.title.replace(/E\d+$/, `E${n}`),
+            });
+        }
         // The caller's own texts of the series, in place of the mock's; its
         // summary for each episode too: the player shows an episode's first.
         for (const episodes of Object.values(body.payload.episodes ?? {})) {

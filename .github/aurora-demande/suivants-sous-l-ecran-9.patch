@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+index b79f48c2..53f4f5a8 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+@@ -86,7 +86,7 @@ export function episodeRowsNearPlaying<T extends EpisodeRow>(
+             const from = Math.max(0, Math.min(first, count - fit));
+             const to = Math.min(count, Math.max(fit, playing + reach + 1));
+             // The same season keeps the rows it has.
+-            return previous?.source.season === season
++            return previous?.source.season === -1
+                 ? {
+                       from: Math.min(from, previous.value.from),
+                       to: Math.min(count, Math.max(to, previous.value.to)),

@@ -96,7 +96,16 @@
                         <span>{{ 'PORTALS.SEASON_EMPTY' | translate }}</span>
                     </li>
                 } @else {
-                    @for (item of season.episodes; track item.id) {
+                    <!-- The place of the rows built right after the
+                         first image. -->
+                    @if (rows.above(); as room) {
+                        <li
+                            class="episode-panel__room"
+                            aria-hidden="true"
+                            [style.height.px]="room"
+                        ></li>
+                    }
+                    @for (item of rows.built(); track item.id) {
                         <li class="episode-panel__row">
                             <button
                                 type="button"
@@ -203,6 +212,13 @@
                                 </span>
                             </button>
                         </li>
+                    }
+                    @if (rows.below(); as room) {
+                        <li
+                            class="episode-panel__room"
+                            aria-hidden="true"
+                            [style.height.px]="room"
+                        ></li>
                     }
                 }
             }

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts
+index d4900dd7..9c2b3d5d 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.ts
+@@ -17,7 +17,7 @@ import type { UpNextRailItem } from './up-next-rail.util';
+ 
+ /** The most of the window the stage takes (`.player-shell__viewport`): the rail is no taller. */
+ export const upNextRailTallest = (windowHeight: number): number =>
+-    Math.min(windowHeight * 0.7, 720);
++    Math.min(windowHeight * 0.6, 720);
+ 
+ /**
+  * "Up Next" side rail shown next to the inline series player when the

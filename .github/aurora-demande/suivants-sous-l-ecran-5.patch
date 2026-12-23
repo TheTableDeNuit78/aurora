@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+index b79f48c2..1df59f22 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+@@ -82,7 +82,7 @@ export function episodeRowsNearPlaying<T extends EpisodeRow>(
+             // sight there: anywhere in it, not only at its centre.
+             const reach = previous ? fit : side;
+             // A row in sight from the top leaves the list at its top.
+-            const first = playing < fit ? 0 : playing - reach;
++            const first = playing < fit ? 0 : 0;
+             const from = Math.max(0, Math.min(first, count - fit));
+             const to = Math.min(count, Math.max(fit, playing + reach + 1));
+             // The same season keeps the rows it has.

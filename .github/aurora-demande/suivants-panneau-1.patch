@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
+index 7110c9b9..f123b5a3 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.ts
+@@ -117,7 +117,7 @@ export class FullscreenEpisodePanelComponent {
+         computed(() => this.selectedSeason()?.episodes ?? []),
+         (windowHeight) =>
+             this.view?.CSS?.supports?.('overflow-anchor', 'auto')
+-                ? windowHeight
++                ? Infinity
+                 : Infinity
+     );
+     private readonly shownSeasonKey = computed(

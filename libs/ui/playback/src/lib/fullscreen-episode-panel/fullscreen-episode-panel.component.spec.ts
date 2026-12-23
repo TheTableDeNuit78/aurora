@@ -529,6 +529,54 @@ describe('FullscreenEpisodePanelComponent', () => {
         expect(list.scrollTop).toBe(0);
     });
 
+    // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: the rail's own spec holds the rest
+    // of the rule, and the web e2e the rows staying where they are.
+    it.each([
+        // jsdom's window is 768 px high: 5 rows on each side, 80 px or more.
+        ['the rows in sight', true, 55, 65],
+        [
+            'all of them where the browser does not hold its place',
+            false,
+            1,
+            120,
+        ],
+    ])('builds first %s', (_name, anchors, first, last) => {
+        const own = Object.getOwnPropertyDescriptor(window, 'CSS');
+        Object.defineProperty(window, 'CSS', {
+            configurable: true,
+            value: {
+                supports: (property: string) =>
+                    anchors && property === 'overflow-anchor',
+            },
+        });
+        try {
+            fixture.destroy();
+            fixture = TestBed.createComponent(FullscreenEpisodePanelComponent);
+            const episodes = Array.from({ length: 120 }, (_, index) =>
+                item(1000 + index, '1', index + 1, { isPlaying: index === 59 })
+            );
+            fixture.componentRef.setInput('seasons', [
+                { key: '1', loadState: 'loaded', episodes },
+            ]);
+            fixture.detectChanges();
+
+            const codes = rows().map((row) =>
+                row.querySelector('.episode-panel__code')?.textContent?.trim()
+            );
+            expect(codes).toHaveLength(last - first + 1);
+            expect(codes[0]).toBe(`E${String(first).padStart(2, '0')}`);
+            const rooms: HTMLElement[] = Array.from(
+                fixture.nativeElement.querySelectorAll('.episode-panel__room')
+            );
+            expect(rooms.map((room) => room.style.height)).toEqual(
+                anchors ? [`${54 * 80}px`, `${55 * 80}px`] : []
+            );
+        } finally {
+            if (own) Object.defineProperty(window, 'CSS', own);
+            else delete (window as { CSS?: unknown }).CSS;
+        }
+    });
+
     it('leaves the list where it is when the playing row is already fully visible', () => {
         fixture.componentRef.setInput('seasons', seasons(12));
         fixture.componentRef.setInput('open', false);

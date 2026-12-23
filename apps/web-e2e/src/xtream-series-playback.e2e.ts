@@ -80,7 +80,7 @@ test.describe('@xtream inline series player', () => {
         expect(plot.length).toBeGreaterThan(10);
 
         await routeEpisodeClip(page);
-        await rewriteSeriesEpisodesToMp4(page);
+        await rewriteSeriesEpisodesToMp4(page, {}, 120);
         // The HTML5 engine, the one inline player (C318 c), chosen first.
         await selectWebPlayer(page, 'HTML5 video player');
         const { playerView, video } = await playFirstSeriesEpisode(
@@ -487,6 +487,81 @@ test.describe('@xtream inline series player', () => {
                 timeout: 15_000,
             });
             expect(await fullscreenOwner()).not.toBeNull();
+        });
+
+        // 5-EPISODE-SUIVANTS-SOUS-L-ECRAN-F7: the whole season was built before
+        // the first image of the panel. Rows with a summary are taller than the
+        // room kept for them: only a real browser holds the list in place.
+        await test.step('opens on the playing episode of a long season, which stays where it is while the others are built', async () => {
+            await page.goto(seriesUrl);
+            await page
+                .locator('app-season-container .season-tabs__pill')
+                .nth(2)
+                .click();
+            await targets.nth(59).click();
+            await expect(episode).toContainText('S03E60');
+            await waitForMetadata();
+            await playerView.hover();
+            await playerView
+                .getByRole('button', { name: 'Enter fullscreen' })
+                .click();
+            await expect
+                .poll(() => page.evaluate(() => !!document.fullscreenElement))
+                .toBe(true);
+
+            const images = page.evaluate(
+                () =>
+                    new Promise<{ rows: number; top: number }[]>((done) => {
+                        const seen: { rows: number; top: number }[] = [];
+                        const next = () => {
+                            const list = document.querySelector(
+                                '[data-test-id="fullscreen-episode-panel-list"]'
+                            );
+                            const playing = list?.querySelector(
+                                '[aria-current="true"]'
+                            );
+                            if (!list || !playing) {
+                                requestAnimationFrame(next);
+                                return;
+                            }
+                            // It tells the image as drawn; a box measured in a
+                            // frame is that of before the browser holds it.
+                            new IntersectionObserver(
+                                ([entry], observer) => {
+                                    observer.disconnect();
+                                    seen.push({
+                                        rows: list.querySelectorAll(
+                                            '.episode-panel__row'
+                                        ).length,
+                                        top:
+                                            entry.boundingClientRect.top -
+                                            (entry.rootBounds?.top ?? 0),
+                                    });
+                                    const whole = seen.filter(
+                                        ({ rows }) => rows === 120
+                                    );
+                                    if (whole.length > 1) done(seen);
+                                    else requestAnimationFrame(next);
+                                },
+                                { root: list }
+                            ).observe(playing);
+                        };
+                        next();
+                    })
+            );
+            await page.keyboard.press('c');
+            const seen = await images;
+            const tops = seen.map(({ top }) => top);
+
+            expect(seen[0].rows).toBeLessThan(120);
+            expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(
+                1
+            );
+            await expect(
+                page.locator(
+                    '[data-test-id="fullscreen-episode-panel-list"] [aria-current="true"]'
+                )
+            ).toBeInViewport();
         });
     });
 });
