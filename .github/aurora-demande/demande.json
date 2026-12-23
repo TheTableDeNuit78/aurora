@@ -1,8 +1,8 @@
 {
- "source": "716f106ad6a8e6504d37da4ee785d0c17cab557c",
+ "source": "0d4243b544a0fa3398bec9d0d71657cffd69551c",
  "lots": [
   "commit",
-  "index.json"
+  "statistiques.json"
  ],
  "base": "5a6a68a6ed6c060562a58cc77b573ec00a1a4b02",
  "copie": null,
@@ -10,140 +10,166 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/playlist-open.events.spec.ts",
-   "apps/electron-backend/src/app/events/window.events.spec.ts",
-   "apps/electron-backend/src/app/services/application-menu.spec.ts",
-   "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts",
-   "apps/electron-backend/src/app/services/database-damage-check.spec.ts",
-   "apps/electron-backend/src/app/services/database-set-aside-notice.spec.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "apps/electron-backend/src/app/services/mini-float-window.spec.ts",
-   "apps/electron-backend/src/app/services/native-strings.spec.ts",
-   "apps/electron-backend/src/app/services/renderer-reload-fallback.spec.ts",
-   "apps/electron-backend/src/app/services/startup-window-mode.spec.ts",
-   "apps/electron-backend/src/app/services/window-back-gestures.spec.ts",
-   "apps/electron-backend/src/app/services/window-close-guard.service.spec.ts",
-   "apps/electron-backend/src/app/workers/epg-parser.worker.spec.ts",
-   "apps/electron-backend/src/main.spec.ts"
+   "apps/electron-backend/src/app/database/also-in-french.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/connection-schema.spec.ts",
+   "apps/electron-backend/src/app/database/content-language-filter.heard-lists.spec.ts",
+   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/content-search-glued.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-kept.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/heard-french-table.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/catalog-deletion.spec.ts",
+   "apps/electron-backend/src/app/database/operations/category-visibility.backup-echo.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/category.operations.performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/category.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-identity-lookup.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-import-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-metadata.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
+   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/epg-mapping.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/favorites-durable.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/favorites.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/french-audio-candidates.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/phone-catalog-french-box.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playback-position-replacement.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playback-position.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-delete-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-get-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-upsert-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-token-glob.spec.ts",
+   "apps/electron-backend/src/app/database/operations/titles-of-his.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-sheet-source.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-title-copies.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles-recent.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.heard-abroad.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.namesakes.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.posters.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/tmdb.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/vod-source-pin.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-first-import.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-state.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync-result.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-category-visibility.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-delete-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-detail-answers.operations.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-explicit-history-proof.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-import-recovery.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-series-backdrop-fill.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/phone-catalog.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/phone-recently-added.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/placeholder-playlists.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/recently-added-backdrop.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/sound-tracks-to-read.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/sound-tracks.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/tmdb-numbers-of-titles.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.spec.ts",
+   "apps/electron-backend/src/app/events/epg-query.service.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/database-worker-client.spec.ts",
+   "apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-cancel-receipt.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-packaged.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-post-gc-heap.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-progress-throttle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-zero-delay-cancellation.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-cancellation.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-capture.histogram.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-capture.resilience.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-capture.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-integration.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-phase-adapter.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-phase.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
+   "libs/shared/database/src/lib/activity-sync/activity-storage.spec.ts",
+   "libs/shared/database/src/lib/app-playlist-codec.spec.ts",
+   "libs/shared/database/src/lib/app-playlist-conflict.spec.ts",
+   "libs/shared/database/src/lib/backup-items.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-account-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-catalog.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-setting.spec.ts",
+   "libs/shared/database/src/lib/backup-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-outbox.spec.ts",
+   "libs/shared/database/src/lib/backup-read-back.spec.ts",
+   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
+   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
+   "libs/shared/database/src/lib/backup-settings.spec.ts",
+   "libs/shared/database/src/lib/connection-migrations.spec.ts",
+   "libs/shared/database/src/lib/connection-observer.spec.ts",
+   "libs/shared/database/src/lib/connection-upgrades.spec.ts",
+   "libs/shared/database/src/lib/connection.spec.ts",
+   "libs/shared/database/src/lib/content-title-fts-update-trigger.spec.ts",
+   "libs/shared/database/src/lib/database-check.spec.ts",
+   "libs/shared/database/src/lib/database-file-guard.spec.ts",
+   "libs/shared/database/src/lib/database-open-guard.spec.ts",
+   "libs/shared/database/src/lib/database-update-copy.spec.ts",
+   "libs/shared/database/src/lib/download-schema.spec.ts",
+   "libs/shared/database/src/lib/epg-programs-fts-update-trigger.spec.ts",
+   "libs/shared/database/src/lib/favorites-sync/favorites-storage.spec.ts",
+   "libs/shared/database/src/lib/heard-french-kept.spec.ts",
+   "libs/shared/database/src/lib/heard-french-store.spec.ts",
+   "libs/shared/database/src/lib/history-sync/history-storage.spec.ts",
+   "libs/shared/database/src/lib/path-utils.spec.ts",
+   "libs/shared/database/src/lib/playback-cuts-file.spec.ts",
+   "libs/shared/database/src/lib/playlists-table.spec.ts",
+   "libs/shared/database/src/lib/testing/runtime-coverage.spec.ts",
+   "libs/shared/database/src/lib/tmdb-search-cache-cleanup.spec.ts"
   ],
   "fausses": [
    {
-    "id": "index-application-menu",
+    "id": "statistiques-principal",
     "specs": [
-     "apps/electron-backend/src/main.spec.ts"
+     "apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts"
     ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
+    "tombe": "counts every statement of the shared connection, as the sql-main trace does",
     "dit": ""
    },
    {
-    "id": "index-playlist-open-events",
+    "id": "statistiques-fil",
     "specs": [
-     "apps/electron-backend/src/main.spec.ts"
+     "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts"
     ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-media-redemand-gate",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-window-events",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-window-close-guard-service",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-close-to-tray-service",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-renderer-reload-fallback",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-startup-window-mode",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-mini-float-window",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-window-back-gestures",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-native-strings",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
-    "dit": ""
-   },
-   {
-    "id": "index-network-defaults",
-    "specs": [
-     "apps/electron-backend/src/main.spec.ts"
-    ],
-    "tombe": "takes its few names where they are written, not the whole shared library",
+    "tombe": "reports the connection setup statements when SQL counting is on",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/events/playlist-open.events.ts",
-   "apps/electron-backend/src/app/events/window.events.ts",
-   "apps/electron-backend/src/app/services/application-menu.ts",
-   "apps/electron-backend/src/app/services/close-to-tray.service.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
-   "apps/electron-backend/src/app/services/mini-float-window.ts",
-   "apps/electron-backend/src/app/services/native-strings.ts",
-   "apps/electron-backend/src/app/services/renderer-reload-fallback.ts",
-   "apps/electron-backend/src/app/services/startup-window-mode.ts",
-   "apps/electron-backend/src/app/services/store.service.ts",
-   "apps/electron-backend/src/app/services/window-back-gestures.ts",
-   "apps/electron-backend/src/app/services/window-close-guard.service.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.ts",
-   "apps/electron-backend/src/app/util/network-defaults.ts",
-   "apps/electron-backend/src/main.spec.ts",
-   "apps/electron-backend/src/main.ts"
+   "apps/electron-backend/src/app/services/main-sql-statement-count.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts",
+   "apps/electron-backend/src/app/workers/database.worker-connection.ts",
+   "libs/shared/database/src/lib/connection.ts",
+   "libs/shared/database/src/lib/testing/connection-upgrade.ts"
   ]
  }
 }

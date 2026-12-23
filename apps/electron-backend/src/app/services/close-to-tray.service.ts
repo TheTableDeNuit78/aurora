@@ -27,8 +27,10 @@
 
 import { app, Menu, powerMonitor, Tray } from 'electron';
 import { readFileSync } from 'node:fs';
-import { WINDOW_HIDDEN_TO_TRAY } from '@iptvnator/shared/interfaces/ipc-commands';
-import { DEFAULT_APP_LANGUAGE } from '@iptvnator/shared/interfaces/language';
+import {
+    DEFAULT_APP_LANGUAGE,
+    WINDOW_HIDDEN_TO_TRAY,
+} from '@iptvnator/shared/interfaces';
 import { appTranslationDirectory, windowIconPath } from './app-icon';
 import { localeTranslationFile } from './application-menu';
 import { focusExistingWindow } from './single-instance';

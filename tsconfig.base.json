@@ -175,9 +175,6 @@
             "@iptvnator/shared/host-health": [
                 "libs/shared/host-health/src/index.ts"
             ],
-            "@iptvnator/shared/host-health/network-family-autoselection": [
-                "libs/shared/host-health/src/lib/network-family-autoselection.ts"
-            ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
@@ -241,18 +238,6 @@
             ],
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
-            ],
-            "@iptvnator/shared/interfaces/language": [
-                "libs/shared/interfaces/src/lib/language.enum.ts"
-            ],
-            "@iptvnator/shared/interfaces/settings": [
-                "libs/shared/interfaces/src/lib/settings.interface.ts"
-            ],
-            "@iptvnator/shared/interfaces/aurora-playing": [
-                "libs/shared/interfaces/src/lib/aurora-playing.ts"
-            ],
-            "@iptvnator/shared/interfaces/renderer-reload-route": [
-                "libs/shared/interfaces/src/lib/renderer-reload-route.util.ts"
             ],
             "@iptvnator/ui/shared-portals": [
                 "libs/ui/shared-portals/src/index.ts"

@@ -103,14 +103,6 @@ jest.mock('../services/held-writes', () => ({
 jest.mock('../services/hosted-server.service', () => ({
     connectHostedTv: jest.fn(),
     hostedTvStatusChanged: jest.fn(),
-    registerHostedServerEvents: jest.fn(),
-    restoreHostedServer: jest.fn(async () => ({ state: 'running' })),
-    stopHostedServerOnQuit: jest.fn(),
-}));
-// A PC that does not share its library, unless a case says it does.
-jest.mock('../services/store.service', () => ({
-    HOSTED_SERVER_ENABLED: 'HOSTED_SERVER_ENABLED',
-    store: { get: jest.fn((_key: string, fallback: unknown) => fallback) },
 }));
 jest.mock('../events/firebase-backup.events', () => ({
     registerFirebaseBackupEvents: jest.fn(),
@@ -319,84 +311,6 @@ describe('deferred startup without automatic updates', () => {
         expect(
             cast.registerCastEvents.mock.invocationCallOrder[0]
         ).toBeLessThan(hosted.connectHostedTv.mock.invocationCallOrder[0]);
-    });
-
-    it('starts the phone’s server on a PC that shares its library, once every handler exists, and waits for it nowhere', async () => {
-        const deferred = require('./deferred-events');
-        const hosted = require('../services/hosted-server.service');
-        const { store } = require('../services/store.service');
-        const epgEvents = require('../events/epg.events').default;
-        const App = require('../app').default;
-        store.get.mockReturnValueOnce(true);
-        // Its process answers later, or never.
-        hosted.restoreHostedServer.mockReturnValueOnce(
-            new Promise(() => undefined)
-        );
-
-        // Still nothing handed back: its caller has nothing to wait for.
-        expect(deferred.bootstrapDeferredEvents()).toBeUndefined();
-        expect(store.get).toHaveBeenCalledWith('HOSTED_SERVER_ENABLED', false);
-        expect(hosted.restoreHostedServer).toHaveBeenCalledTimes(1);
-        const started = hosted.restoreHostedServer.mock.invocationCallOrder[0];
-        for (const registered of [
-            hosted.registerHostedServerEvents,
-            hosted.connectHostedTv,
-            epgEvents.bootstrapEpgEvents,
-        ])
-            expect(registered.mock.invocationCallOrder[0]).toBeLessThan(
-                started
-            );
-        await expect(
-            deferred.finishStartupAfterFirstLoad()
-        ).resolves.toBeUndefined();
-
-        // Read at each request, not at startup: macOS can rebuild the window.
-        const [getWindow] = hosted.registerHostedServerEvents.mock.calls[0];
-        App.mainWindow = { id: 'rebuilt' };
-        expect(getWindow()).toEqual({ id: 'rebuilt' });
-        delete App.mainWindow;
-    });
-
-    it('says a phone’s server that could not start, and goes on', async () => {
-        const deferred = require('./deferred-events');
-        const hosted = require('../services/hosted-server.service');
-        const { store } = require('../services/store.service');
-        const said = jest.spyOn(console, 'error').mockImplementation();
-        const failure = new Error('no process');
-        store.get.mockReturnValueOnce(true);
-        hosted.restoreHostedServer.mockRejectedValueOnce(failure);
-
-        deferred.bootstrapDeferredEvents();
-        await expect(
-            deferred.finishStartupAfterFirstLoad()
-        ).resolves.toBeUndefined();
-        await new Promise((resolve) => setImmediate(resolve));
-        expect(said).toHaveBeenCalledWith(
-            "The phone's server could not start:",
-            failure
-        );
-        said.mockRestore();
-    });
-
-    it('starts no phone’s server on a PC that does not share its library, its commands there all the same; the quit stops it first', () => {
-        const deferred = require('./deferred-events');
-        const hosted = require('../services/hosted-server.service');
-        const {
-            databaseWorkerClient,
-        } = require('../services/database-worker-client');
-
-        deferred.bootstrapDeferredEvents();
-        expect(hosted.registerHostedServerEvents).toHaveBeenCalledTimes(1);
-        expect(hosted.restoreHostedServer).not.toHaveBeenCalled();
-        expect(hosted.stopHostedServerOnQuit).not.toHaveBeenCalled();
-
-        deferred.shutdownDeferredServices();
-        expect(hosted.stopHostedServerOnQuit).toHaveBeenCalledTimes(1);
-        expect(
-            hosted.stopHostedServerOnQuit.mock.invocationCallOrder[0]
-        ).toBeLessThan(
-            databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
-        );
     });
 
     it('opens on the PC the connection the app’s own page wants ahead of a film, no other (idea 172)', () => {

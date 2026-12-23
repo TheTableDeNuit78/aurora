@@ -20,7 +20,7 @@ jest.mock('node:fs', () => ({
     ...jest.requireActual('node:fs'),
     statfsSync: (...args: unknown[]) => mockStatfs(...args),
 }));
-jest.mock('@iptvnator/shared/database/path-utils', () => ({
+jest.mock('@iptvnator/shared/database', () => ({
     getElectronUserDataPath: () => null,
     IPTVNATOR_DATA_DIR_ENV: 'IPTVNATOR_DATA_DIR',
 }));

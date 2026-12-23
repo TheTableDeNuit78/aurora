@@ -1,7 +1,7 @@
 /**
  * Main-process work that only has to exist once the renderer has started
- * loading: portal, EPG, download, player and probe IPC, the phone's
- * server, the database, and the recovery passes that follow the first load.
+ * loading: portal, EPG, download, player and probe IPC, the
+ * database, and the recovery passes that follow the first load.
  *
  * Aurora has no automatic updates (Hugo, 16 Nov 2026 at 23:35: « Et sup les
  * maj auto aussi »): IPTVnator's updater would fetch and install
@@ -12,8 +12,7 @@
  * window's `did-start-loading` listener (see deferred-bootstrap.ts), so the
  * heavy dependencies it pulls in (axios, drizzle-orm, better-sqlite3) are
  * evaluated while the renderer parses and runs its own bundle instead of
- * before the window can load at all. `main.spec.ts` keeps them out of what
- * main.ts loads at once.
+ * before the window can load at all.
  *
  * Keep `bootstrapDeferredEvents()` synchronous: the guarantee that no
  * renderer `invoke` finds a missing handler depends on it.
@@ -69,11 +68,7 @@ import { settleHeldWrites } from '../services/held-writes';
 import {
     connectHostedTv,
     hostedTvStatusChanged,
-    registerHostedServerEvents,
-    restoreHostedServer,
-    stopHostedServerOnQuit,
 } from '../services/hosted-server.service';
-import { HOSTED_SERVER_ENABLED, store } from '../services/store.service';
 import {
     registerFirebaseBackupEvents,
     startFirebaseBackup,
@@ -131,7 +126,6 @@ export function bootstrapDeferredEvents(): void {
     // The TV (C228 d): nothing reaches it without a click — the PC's, or
     // the phone's, which the PC's server hands to the same service (C249 b).
     registerCastEvents();
-    registerHostedServerEvents(() => App.mainWindow);
     onCastStatus(hostedTvStatusChanged);
     connectHostedTv(castService);
     registerM3uSourceProbe();
@@ -156,16 +150,6 @@ export function bootstrapDeferredEvents(): void {
     App.onMainWindowCreated(setDownloadsMainWindow);
     // Idea 197: how far the downloads are, on that window's taskbar icon.
     App.onMainWindowCreated(showDownloadsOnIcon);
-
-    // Beside the page, never ahead of it: waited for, the phone's server
-    // kept the window hidden until its process answered (20 s at most).
-    // The page needs none of it: Settings reads its state again every
-    // 3 s, and what the page hands it is kept until it is ready.
-    if (store.get(HOSTED_SERVER_ENABLED, false)) {
-        restoreHostedServer().catch((error: unknown) =>
-            console.error("The phone's server could not start:", error)
-        );
-    }
 }
 
 /**
@@ -226,8 +210,6 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
 
 /** Tears down sessions and the DB worker; safe when nothing was started. */
 export function shutdownDeferredServices(): void {
-    // The phone's server is a process of its own: it would outlive Aurora.
-    stopHostedServerOnQuit();
     // A running ffmpeg would outlive Aurora on Windows.
     shutdownAudioRelay();
     // The TV's relays too; its last second was written before (will-quit).
