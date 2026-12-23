@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+@@ -129,7 +129,7 @@ export function contextMenuGroups(
+                 current: all.find(({ checked }) => checked) ?? null,
+             };
+         })
+-        .filter(({ choices }) => choices.length > 0);
++        .filter(({ choices }) => choices.length >= 0);
+ }
+ 
+ /** The phone alone lists `filmSubtitleLines`, and it has no right-click. */

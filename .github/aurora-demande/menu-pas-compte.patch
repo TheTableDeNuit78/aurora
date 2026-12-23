@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts b/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
+@@ -48,7 +48,7 @@ export class ControlsMenuState {
+     readonly contextOpen = signal(false);
+ 
+     readonly anyOpen = computed(
+-        () => this.volumeOpen() || this.settingsOpen() || this.contextOpen()
++        () => this.volumeOpen() || this.settingsOpen()
+     );
+ 
+     toggle(menu: ControlsMenu): void {

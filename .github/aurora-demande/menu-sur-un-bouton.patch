@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+@@ -26,7 +26,7 @@ import { isTouchPhone } from './touch-phone';
+ 
+ /** Where a right-click is not on the picture: it keeps what it does there. */
+ const NOT_THE_PICTURE =
+-    '.player-controls-host, button, a, input, select, textarea, [role="slider"]';
++    '.player-controls-host, a, input, select, textarea, [role="slider"]';
+ 
+ /**
+  * Idea 34 (Hugo's pick): « clic droit sur l'image : langue, sous-titres,

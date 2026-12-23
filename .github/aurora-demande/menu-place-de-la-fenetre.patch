@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+@@ -173,7 +173,7 @@ export class PlayerContextMenuComponent {
+         this.openings.set([
+             {
+                 id: ++this.opened,
+-                x: event.clientX - (player?.left ?? 0),
++                x: event.clientX,
+                 y: event.clientY - (player?.top ?? 0),
+             },
+         ]);

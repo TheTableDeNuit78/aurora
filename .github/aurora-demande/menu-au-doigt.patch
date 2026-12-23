@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+@@ -123,7 +123,7 @@ export class PlayerContextMenuComponent {
+     private onPicture(event: MouseEvent): void {
+         if (
+             event.defaultPrevented ||
+-            (event as PointerEvent).pointerType === 'touch' ||
++            (event as PointerEvent).pointerType === 'jamais' ||
+             !this.isPicture(event.target)
+         ) {
+             return;

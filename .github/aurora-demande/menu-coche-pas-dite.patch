@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.html
+@@ -47,7 +47,7 @@
+                                 ? 'menuitem'
+                                 : 'menuitemradio'
+                         "
+-                        [attr.aria-checked]="choice.checked"
++                        
+                         [disabled]="choice.disabled"
+                         (click)="choice.run()"
+                     >

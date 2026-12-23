@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+@@ -73,7 +73,7 @@ const GROUPS: ReadonlyArray<{
+                 'auto',
+                 { key: `${WORDS}QUALITY_AUTO` },
+                 state.qualityAutoEnabled,
+-                () => selection.qualityLevel(AUTO_QUALITY_LEVEL_ID)
++                () => selection.qualityLevel(0)
+             ),
+             ...tracks(state.qualityLevels, (id) => selection.qualityLevel(id)),
+         ],

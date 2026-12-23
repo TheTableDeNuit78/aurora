@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+@@ -126,7 +126,7 @@ export function contextMenuGroups(
+                 icon,
+                 labelKey,
+                 choices: all,
+-                current: all.find(({ checked }) => checked) ?? null,
++                current: null,
+             };
+         })
+         .filter(({ choices }) => choices.length > 0);

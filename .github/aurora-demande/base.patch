@@ -1,714 +1,439 @@
-diff --git a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
-index 92ff83de..03750350 100644
---- a/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/programme-search.operations.ts
-@@ -1,4 +1,4 @@
--import { and, asc, eq, or, type SQL, sql } from 'drizzle-orm';
-+import { and, asc, eq, or, sql } from 'drizzle-orm';
- import * as schema from '@iptvnator/shared/database/schema';
- import {
-     buildXtreamEpgMappingKey,
-@@ -21,12 +21,6 @@ interface ProgrammeRow {
-     readonly stop: string;
- }
- 
--/**
-- * « * », the last word maybe not finished — save two letters alone: « F1 » is
-- * a word, « th » the start of every other programme (434 ms, 600,749 of them).
-- */
--const unfinished = (term: string) => (term.trim().length > 2 ? '*' : '');
--
- /**
-  * The words typed, asked of the titles in the guide's own word index: all of
-  * them, the last one maybe not finished. The index folds the accents and the
-@@ -38,9 +32,7 @@ function titleMatchQuery(term: string): string | null {
-         .split(/[^\p{L}\p{N}]+/u)
-         .filter(Boolean)
-         .map((word) => `"${word}"`);
--    return words.length > 0
--        ? `title : (${words.join(' AND ')}${unfinished(term)})`
--        : null;
-+    return words.length > 0 ? `title : (${words.join(' AND ')}*)` : null;
- }
- 
- const oneOf = (values: readonly (string | number)[]) =>
-@@ -123,9 +115,6 @@ async function channelsByGuide(
-  * gives several of them (its regional or « HD » channels), is not said twice.
-  * Two programmes of one name at one hour (« Journal » on France 2 and on
-  * TF1) stay two: what the guide tells of them differs, or tells nothing.
+diff --git a/apps/web-e2e/src/player-controls-keyboard.e2e.ts b/apps/web-e2e/src/player-controls-keyboard.e2e.ts
+index 4e9cb73a..43bae281 100644
+--- a/apps/web-e2e/src/player-controls-keyboard.e2e.ts
++++ b/apps/web-e2e/src/player-controls-keyboard.e2e.ts
+@@ -25,9 +25,6 @@ import {
+  * player the tune button opens a bottom sheet that a tap on the video
+  * dismisses. Runs against the built-in HTML5 player and a local clip so no
+  * remote media is involved.
 - *
-- * What the channels looked at (`ahead`) show comes before the rest, and so is
-- * never left out by it.
+- * The right-click menu of the picture (idea 34) offers the same choices, at
+- * the pointer, in full screen too.
   */
- export async function searchProgrammes(
-     db: AppDatabase,
-@@ -157,27 +146,12 @@ export async function searchProgrammes(
-         request,
-         new Set(programmes.map(({ guide }) => guide))
-     );
--    const ahead = new Set(request.ahead);
--    const guidesAhead = new Set(
--        [...channels]
--            .filter(([, shownOn]) =>
--                shownOn.some(({ xtreamId }) => ahead.has(xtreamId))
--            )
--            .map(([guide]) => guide)
--    );
--    const inOrder =
--        guidesAhead.size > 0
--            ? [
--                  ...programmes.filter(({ guide }) => guidesAhead.has(guide)),
--                  ...programmes.filter(({ guide }) => !guidesAhead.has(guide)),
--              ]
--            : programmes;
-     const hits = new Map<
-         string,
-         ProgrammeSearchHit & { channels: ProgrammeSearchChannel[] }
-     >();
-     const read = new Set<string>();
--    for (const { guide, title, description, start, stop } of inOrder) {
-+    for (const { guide, title, description, start, stop } of programmes) {
-         const shownOn = channels.get(guide);
-         const place = JSON.stringify([guide, start]);
-         if (!shownOn || read.has(place)) continue;
-@@ -200,111 +174,3 @@ export async function searchProgrammes(
-     }
-     return [...hits.values()];
- }
--
--/** A programme as `epg_programs` holds it, and its channel's name. */
--export interface GuideProgrammeRow {
--    channel_id: string;
--    start: string;
--    stop: string;
--    title: string;
--    description: string | null;
--    category: string | null;
--    icon_url: string | null;
--    rating: string | null;
--    episode_num: string | null;
--    channel_name: string | null;
--}
--
--interface GuideSearch {
--    readonly term: string;
--    readonly limit: number;
--    readonly nowMs: number;
--    /** False once another search is asked for: this one stops there. */
--    readonly isCurrent: () => boolean;
--}
--
--/** The programmes read at a time where no index helps: 9 ms at most. */
--const GUIDE_SLICE = 5_000;
--
--/**
-- * Idea 57: the programme search of a list's guide (M3U), over every guide on
-- * the PC — the title, the description, the category. On now and to come first,
-- * by time, then those gone by, the latest first: catch-up plays them. The word
-- * index answers, without its accents: « emission » finds « Émission ».
-- *
-- * A word's middle (« nault ») is not in it. Only when it finds nothing is the
-- * guide read whole, as it was for every search: 10.8 s on 600,749 programmes,
-- * the main process held. A slice at a time, the app answers meanwhile.
-- */
--export async function searchWholeGuide(
--    db: AppDatabase,
--    { term, limit, nowMs, isCurrent }: GuideSearch
--): Promise<GuideProgrammeRow[]> {
--    const now = new Date(nowMs).toISOString();
--    const matchQuery = `"${term.replace(/"/g, '""')}" ${unfinished(term)}`;
--    const byIndex = async (condition: SQL, order: SQL, most: number) =>
--        (await db.all(sql`
--            SELECT p.*, c.display_name AS channel_name
--            FROM epg_programs_fts f
--            JOIN epg_programs p ON p.id = f.rowid
--            LEFT JOIN epg_channels c ON c.id = p.channel_id
--            WHERE epg_programs_fts MATCH ${matchQuery} AND ${condition}
--            ORDER BY ${order}, p.id
--            LIMIT ${most}
--        `)) as GuideProgrammeRow[];
--    // As above: from the first programme not over yet.
--    const found = await byIndex(
--        sql`f.rowid >= (
--            SELECT min(+id)
--            FROM epg_programs INDEXED BY idx_epg_programs_stop
--            WHERE stop > ${now}
--        ) AND p.stop > ${now}`,
--        sql`p.start`,
--        limit
--    );
--    if (found.length < limit)
--        found.push(
--            ...(await byIndex(
--                sql`p.stop <= ${now}`,
--                sql`p.start DESC`,
--                limit - found.length
--            ))
--        );
--    if (found.length > 0) return found;
--
--    const pattern = `%${term}%`;
--    const [{ first, last }] = (await db.all(
--        sql`SELECT min(id) AS first, max(id) AS last FROM epg_programs`
--    )) as { first: number | null; last: number | null }[];
--    for (
--        let id = first ?? 0;
--        id <= (last ?? -1) && found.length < limit;
--        id += GUIDE_SLICE
--    ) {
--        await new Promise((resolve) => setImmediate(resolve));
--        if (!isCurrent()) return [];
--        found.push(
--            ...((await db.all(sql`
--                SELECT p.*, c.display_name AS channel_name
--                FROM epg_programs p
--                LEFT JOIN epg_channels c ON c.id = p.channel_id
--                WHERE p.id >= ${id} AND p.id < ${id + GUIDE_SLICE}
--                    AND (
--                        p.title LIKE ${pattern}
--                        OR p.description LIKE ${pattern}
--                        OR p.category LIKE ${pattern}
--                    )
--            `)) as GuideProgrammeRow[])
--        );
--    }
--    const isOver = ({ stop }: GuideProgrammeRow) => stop <= now;
--    return found
--        .sort((a, b) =>
--            isOver(a) !== isOver(b)
--                ? Number(isOver(a)) - Number(isOver(b))
--                : isOver(a)
--                  ? b.start.localeCompare(a.start)
--                  : a.start.localeCompare(b.start)
--        )
--        .slice(0, limit);
--}
-diff --git a/apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts
-index 6d72eb16..04376425 100644
---- a/apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts
-@@ -3,7 +3,6 @@ import { execFileSync } from 'node:child_process';
- import { createRequire } from 'node:module';
- import { resolve } from 'node:path';
- import { pathToFileURL } from 'node:url';
--import type { GuideProgrammeRow } from './programme-search.operations';
  
- type Search = ProgrammeSearchHit[];
+ test.use({ serviceWorkers: 'block' });
+@@ -412,75 +409,6 @@ test('@web @playback the settings of the player: from the speed chip, from the k
+         await expect.poll(fullscreen).toBe(false);
+     });
  
-@@ -13,8 +12,6 @@ type Search = ProgrammeSearchHit[];
- describe('the programmes of the guide a search finds', () => {
-     let found: Record<string, Search>;
-     let titlesRead: string[];
--    let whole: Record<string, GuideProgrammeRow[]>;
--    let slicesRead: number;
- 
-     beforeAll(() => {
-         const moduleUrl = (path: string) =>
-@@ -25,7 +22,7 @@ describe('the programmes of the guide a search finds', () => {
-         const schema = await import('@iptvnator/shared/database/schema');
-         const { __databaseConnectionTestHooks: hooks } = await import(${JSON.stringify(moduleUrl('libs/shared/database/src/lib/connection.ts'))});
-         const filter = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/content-language-filter.ts'))});
--        const { searchProgrammes, searchWholeGuide } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/programme-search.operations.ts'))});
-+        const { searchProgrammes } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/programme-search.operations.ts'))});
-         const sqlite = new Database(':memory:');
-         for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
-             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
-@@ -88,8 +85,6 @@ describe('the programmes of the guide a search finds', () => {
-             programme('two.fr', 21, 'M\\u00e9t\\u00e9o'),
-             programme('two-east.fr', 21, 'M\\u00e9t\\u00e9o'),
-             ...Array.from({ length: 30 }, (_, index) => programme('two.fr', 30 + index, 'Le quiz ' + index)),
--            programme('drei.de', 70, 'Le quiz du soir'),
--            programme('two.fr', 17, 'Koh-Lanta', 'Avant-hier.'),
-         ]).run();
-         const search = (term, more = {}) =>
-             searchProgrammes(db, { playlistId: 'a', term, nowMs: Date.UTC(2026, 11, 23, 20, 30), excludeHidden: true, ...more });
-@@ -103,10 +98,6 @@ describe('the programmes of the guide a search finds', () => {
-             journal: await search('journal'),
-             untold: await search('meteo'),
-             many: await search('quiz'),
--            twoLetters: await search('le'),
--            lookedAt: await search('koh lanta', { ahead: [30] }),
--            lookedAtLate: await search('quiz', { ahead: [30] }),
--            lookedAtRegion: await search('journal', { ahead: [13] }),
-             nothing: await search('zzzz'),
-             noWord: await search(' " * '),
-         };
-@@ -115,26 +106,10 @@ describe('the programmes of the guide a search finds', () => {
-         const titlesRead = [...read];
-         filter.setFrenchContentOnlyFilter(true);
-         found.frenchOnly = await search('koh lanta', { excludeHidden: false });
--        const wholeGuide = (term, more = {}) =>
--            searchWholeGuide(db, { term, limit: 20, nowMs: Date.UTC(2026, 11, 23, 20, 30), isCurrent: () => true, ...more });
--        const whole = {
--            kohLanta: await wholeGuide('koh-lanta'),
--            three: await wholeGuide('koh-lanta', { limit: 3 }),
--            accents: await wholeGuide('emission'),
--            twoLetters: await wholeGuide('ko'),
--            sign: await wholeGuide('"'),
+-    await test.step('a right-click on the picture offers the same choices at the pointer, in full screen too', async () => {
+-        const state = () =>
+-            video.evaluate((el: HTMLVideoElement) => ({
+-                paused: el.paused,
+-                rate: el.playbackRate,
+-            }));
+-        const menu = page.locator('.mat-mdc-menu-panel').first();
+-        const row = (id: string) =>
+-            page.locator(`[data-test-id="player-context-${id}"]`);
+-        /** Right-clicks there: the corner of the menu comes to it. */
+-        const openAt = async (x: number, y: number) => {
+-            const player = await view.evaluate((el) => {
+-                const { left, top } = el.getBoundingClientRect();
+-                return { left, top };
+-            });
+-            const at = [
+-                Math.round(player.left + x),
+-                Math.round(player.top + y),
+-            ];
+-            await page.mouse.click(at[0], at[1], { button: 'right' });
+-            await expect(menu).toBeVisible();
+-            // Its entrance slides it: its pane is where it ends.
+-            const corner = () =>
+-                menu.evaluate((panel) => {
+-                    const pane = panel.closest('.cdk-overlay-pane') ?? panel;
+-                    const { left, top } = pane.getBoundingClientRect();
+-                    return [Math.round(left), Math.round(top)];
+-                });
+-            await expect.poll(corner).toEqual(at);
 -        };
--        // Far from the others in the table: slices of nothing between them.
--        db.insert(schema.epgPrograms).values({ ...programme('one.fr', 40, 'Renault'), id: 20000 }).run();
--        read.length = 0;
--        whole.middle = await wholeGuide('ANTA');
--        const slicesRead = read.filter((query) => query.includes('LIKE')).length;
--        whole.givenUp = await wholeGuide('nault', { isCurrent: () => false });
--        whole.farMiddle = await wholeGuide('nault');
--        console.log(JSON.stringify({ found, titlesRead, whole, slicesRead }));
-+        console.log(JSON.stringify({ found, titlesRead }));
-         sqlite.close();
-     `;
--        ({ found, titlesRead, whole, slicesRead } = JSON.parse(
-+        ({ found, titlesRead } = JSON.parse(
-             execFileSync(
-                 createRequire(__filename)('electron'),
-                 ['--import', 'tsx', '--eval', script],
-@@ -252,74 +227,4 @@ describe('the programmes of the guide a search finds', () => {
-         expect(found['noWord']).toEqual([]);
-         expect(titlesRead).toHaveLength(1);
-     });
 -
--    it('takes two letters alone for a word, never for the start of one', () => {
--        const titles = found['twoLetters'].map(({ title }) => title);
--        expect(titles.slice(0, 2)).toEqual(['Le journal', 'Le quiz 0']);
--        expect(titles).toHaveLength(20);
--    });
--
--    it('puts what the channels looked at show before the rest', () => {
--        expect(lines(found['lookedAt'])).toEqual([
--            '20 h Koh-Lanta : 30',
--            '20 h Koh-Lanta : 10, 11',
--            '21 h Koh-Lanta : les Reliques : 10, 11',
--        ]);
--        // Later than twenty others: there all the same.
--        expect(found['lookedAtLate']).toHaveLength(20);
--        expect(
--            found['lookedAtLate'].slice(0, 2).map(({ title }) => title)
--        ).toEqual(['Le quiz du soir', 'Le quiz 0']);
--        // One programme of two regions stays one line.
--        expect(lines(found['lookedAtRegion'])).toEqual([
--            '23 h Journal : 13, 12',
--            '23 h Journal : 10, 11',
--        ]);
--    });
--
--    // A list's guide (M3U): « deux défauts à corriger : les émissions passées
--    // d'abord, et « emission » n'y trouve pas « émission » ».
--    describe('over every guide on the PC', () => {
--        const told = (rows: GuideProgrammeRow[]) =>
--            rows.map(
--                ({ start, channel_id }) =>
--                    `${new Date(start).getUTCHours()} h ${channel_id}`
--            );
--
--        it('gives what is on now and to come, then what is over', () => {
--            expect(told(whole['kohLanta'])).toEqual([
--                '20 h one.fr',
--                '20 h hidden.fr',
--                '20 h drei.de',
--                '20 h other.fr',
--                '20 h nobody.fr',
--                '21 h one.fr',
--                // Its description says it.
--                '22 h one.fr',
--                '18 h one.fr',
--                '17 h two.fr',
--            ]);
--            expect(whole['kohLanta'][0]).toMatchObject({
--                title: 'Koh-Lanta',
--                channel_name: 'one.fr',
--            });
--            expect(whole['three']).toEqual(whole['kohLanta'].slice(0, 3));
--        });
--
--        it('finds a word without its accents, and nothing for a sign', () => {
--            expect(told(whole['accents'])).toEqual(['20 h chosen.fr']);
--            expect(whole['sign']).toEqual([]);
--        });
--
--        it('reads the guide a slice at a time for a word’s middle, until it is given up', () => {
--            expect(told(whole['middle'])).toEqual(told(whole['kohLanta']));
--            // Two letters that are no word of the guide, as well.
--            expect(told(whole['twoLetters'])).toEqual(told(whole['kohLanta']));
--            expect(slicesRead).toBe(4);
--            expect(whole['farMiddle'].map(({ title }) => title)).toEqual([
--                'Renault',
--            ]);
--            expect(whole['givenUp']).toEqual([]);
--        });
--    });
- });
-diff --git a/apps/electron-backend/src/app/events/database/epg-db.events.spec.ts b/apps/electron-backend/src/app/events/database/epg-db.events.spec.ts
-index 5a5a6eac..a9f6fdf0 100644
---- a/apps/electron-backend/src/app/events/database/epg-db.events.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/epg-db.events.spec.ts
-@@ -75,7 +75,7 @@ describe('epg-db.events', () => {
-         expect(all).not.toHaveBeenCalled();
-     });
- 
--    it('asks the word index for the trimmed term, and maps what it gives', async () => {
-+    it('searches programmes with a LIKE pattern built from the trimmed term', async () => {
-         const rows = [
-             {
-                 channel_id: 'nhk.jp',
-@@ -90,7 +90,7 @@ describe('epg-db.events', () => {
-                 channel_name: 'NHK',
-             },
-         ];
--        const all = jest.fn().mockResolvedValueOnce(rows).mockResolvedValue([]);
-+        const all = jest.fn().mockResolvedValue(rows);
-         getDatabase.mockResolvedValue({ all });
- 
-         // Raw snake_case columns become the public `EpgProgram` shape.
-@@ -111,39 +111,12 @@ describe('epg-db.events', () => {
-             },
-         ]);
- 
--        // Those to come, then those over, in the places left.
--        expect(all).toHaveBeenCalledTimes(2);
--        const [toCome, over] = all.mock.calls.map(([query]) =>
--            JSON.stringify(query)
+-        await openAt(300, 200);
+-        await expect(row('speed')).toContainText('2×');
+-        // Another one, over its veil: the menu goes there.
+-        await openAt(420, 260);
+-        await row('speed').click();
+-        const rates = page.getByRole('menuitemradio');
+-        await expect(rates.filter({ hasText: /^\s*2×\s*$/ })).toHaveAttribute(
+-            'aria-checked',
+-            'true'
 -        );
--        expect(toCome).toContain(JSON.stringify('"news" *').slice(1, -1));
--        expect(over).toContain(JSON.stringify('"news" *').slice(1, -1));
--        const placesOf = ([query]: unknown[]) =>
--            (query as { queryChunks: unknown[] }).queryChunks.find(
--                (chunk) => typeof chunk === 'number'
--            );
--        expect(all.mock.calls.map(placesOf)).toEqual([25, 24]);
+-        await pictureForCase(page, 'MENU-CLIC-DROIT-lecteur');
+-        await rates.filter({ hasText: /^\s*1×\s*$/ }).click();
+-        await expect(menu).toHaveCount(0);
+-        await expect.poll(state).toEqual({ paused: true, rate: 1 });
+-
+-        await openAt(300, 200);
+-        await row('fullscreen').click();
+-        await expect
+-            .poll(() => page.evaluate(() => !!document.fullscreenElement))
+-            .toBe(true);
+-        await openAt(500, 300);
+-        await expect(row('fullscreen')).toContainText('Exit fullscreen');
+-        await pictureForCase(page, 'MENU-CLIC-DROIT-plein-ecran');
+-        // The click that closes it is not one on the picture.
+-        await page.mouse.click(60, 60);
+-        await expect(menu).toHaveCount(0);
+-        expect(await state()).toEqual({ paused: true, rate: 1 });
+-        await openAt(500, 300);
+-        await row('fullscreen').click();
+-        await expect
+-            .poll(() => page.evaluate(() => !!document.fullscreenElement))
+-            .toBe(false);
+-        await openAt(300, 200);
+-        await row('speed').click();
+-        await rates.filter({ hasText: /^\s*2×\s*$/ }).click();
+-        await expect.poll(state).toEqual({ paused: true, rate: 2 });
 -    });
 -
--    it('stops reading the guide whole once another search is asked for', async () => {
--        const slices: string[] = [];
--        const all = jest.fn(async (query: unknown) => {
--            const text = JSON.stringify(query);
--            if (text.includes('max(id)')) return [{ first: 1, last: 20_000 }];
--            if (text.includes('LIKE')) slices.push(text);
--            return [];
--        });
--        getDatabase.mockResolvedValue({ all });
--        const search = getIpcMainHandler('EPG_DB_SEARCH_PROGRAMS');
--
--        const [first, second] = await Promise.all([
--            search({}, 'nault'),
--            search({}, 'enault'),
--        ]);
--        expect([first, second]).toEqual([[], []]);
--        expect(slices.filter((text) => text.includes('%nault%'))).toEqual([]);
--        expect(slices.filter((text) => text.includes('%enault%'))).toHaveLength(
--            4
--        );
-+        expect(all).toHaveBeenCalledTimes(1);
-+        const query = all.mock.calls[0][0] as {
-+            queryChunks?: unknown[];
-+        };
-+        const boundParams = JSON.stringify(query);
-+        expect(boundParams).toContain('%news%');
-+        expect(boundParams).toContain('25');
-     });
- });
-diff --git a/apps/electron-backend/src/app/events/database/epg-db.events.ts b/apps/electron-backend/src/app/events/database/epg-db.events.ts
-index 4fa0cb7d..fa11bec8 100644
---- a/apps/electron-backend/src/app/events/database/epg-db.events.ts
-+++ b/apps/electron-backend/src/app/events/database/epg-db.events.ts
-@@ -7,13 +7,24 @@
-  * `epg-query.service.ts` handlers registered in `epg.events.ts`.
-  */
- 
-+import { sql } from 'drizzle-orm';
- import { ipcMain } from 'electron';
- import type { ElectronBridgeEpgSearchProgram } from '@iptvnator/shared/interfaces';
- import { getDatabase } from '../../database/connection';
--import {
--    type GuideProgrammeRow,
--    searchWholeGuide,
--} from '../../database/operations/programme-search.operations';
+     await test.step('a compact player folds the chips into a tune button with a bottom sheet', async () => {
+         await page.setViewportSize({ width: 900, height: 700 });
+         // The speed is remembered for the title: 2× since the part above.
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index 81b4d129..6863c007 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -161,7 +161,114 @@ export const CARD_MENU_EDGE_PX = 8;
+             </button>
+         </mat-menu>
+     `,
+-    styleUrl: './catalog-card-menu.component.scss',
++    styles: `
++        :host {
++            display: contents;
++        }
 +
-+/** Raw `epg_programs` columns as `db.all` returns them, plus the joined channel name. */
-+interface EpgSearchRow {
-+    channel_id: string;
-+    start: string;
-+    stop: string;
-+    title: string;
-+    description: string | null;
-+    category: string | null;
-+    icon_url: string | null;
-+    rating: string | null;
-+    episode_num: string | null;
-+    channel_name: string | null;
-+}
- 
- /**
-  * `db.all` hands back snake_case columns; the bridge promises the public
-@@ -21,7 +32,7 @@ import {
-  * consumer sees `program.channel === undefined`.
-  */
- export function toSearchProgram(
--    row: GuideProgrammeRow
-+    row: EpgSearchRow
- ): ElectronBridgeEpgSearchProgram {
-     return {
-         start: row.start,
-@@ -39,10 +50,11 @@ export function toSearchProgram(
- 
- const loggerLabel = '[EPG DB]';
- 
--/** The searches asked for: only the last one is still waited for. */
--let searches = 0;
--
--/** `searchWholeGuide`, past and future: catch-up plays what is over. */
-+/**
-+ * Full-text search EPG programs using FTS5 with LIKE fallback
-+ * Handles Cyrillic and other Unicode text properly
-+ * Includes channel display name via JOIN
-+ */
- ipcMain.handle(
-     'EPG_DB_SEARCH_PROGRAMS',
-     async (_event, searchTerm: string, limit = 50) => {
-@@ -54,13 +66,27 @@ ipcMain.handle(
-                 return [];
-             }
- 
--            const search = ++searches;
--            const results = await searchWholeGuide(db, {
--                term: trimmedTerm,
--                limit,
--                nowMs: Date.now(),
--                isCurrent: () => search === searches,
--            });
-+            // Use LIKE for substring matching (works better with Cyrillic)
-+            // This is more intuitive for users expecting exact substring matches
-+            const likePattern = `%${trimmedTerm}%`;
++        /* A zero-size point the menu opens from, placed at the pointer. */
++        .catalog-card-menu-anchor {
++            position: fixed;
++            width: 0;
++            height: 0;
++            opacity: 0;
++            pointer-events: none;
++        }
 +
-+            // JOIN with epg_channels to get channel display name
-+            // Include all programs (past and future) for catchup/archive feature
-+            const results = (await db.all(sql`
-+                SELECT
-+                    p.*,
-+                    c.display_name as channel_name
-+                FROM epg_programs p
-+                LEFT JOIN epg_channels c ON p.channel_id = c.id
-+                WHERE (
-+                    p.title LIKE ${likePattern}
-+                    OR p.description LIKE ${likePattern}
-+                    OR p.category LIKE ${likePattern}
-+                )
-+                ORDER BY p.start
-+                LIMIT ${limit}
-+            `)) as EpgSearchRow[];
-+
-             return results.map(toSearchProgram);
-         } catch (error) {
-             console.error(loggerLabel, 'Error searching EPG programs:', error);
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-index 383b0767..7ccc0cfa 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts
-@@ -1100,16 +1100,6 @@ describe('XtreamEpgGuideSourceService', () => {
-             }),
-         ]);
-         expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
--
--        // Idea 57: the guide on this PC, asked at the provider's clock.
--        const asked = jest.fn().mockResolvedValue([]);
--        Object.assign(window, { electron: { dbSearchProgrammes: asked } });
--        epgOffsetMinutes.set(60);
--        await service.searchPrograms('elsewhere');
--        Reflect.deleteProperty(window, 'electron');
--        const [{ ahead, nowMs }] = asked.mock.calls[0];
--        expect(ahead).toEqual([101]);
--        expect(Math.round((Date.now() - nowMs) / 60_000)).toBe(60);
-     });
- 
-     it('reads what this PC knows before asking the provider, in a search and in the coverage check', async () => {
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-index e1f05013..ddaaf0e5 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-@@ -23,7 +23,7 @@ import {
-     RuntimeCapabilitiesService,
-     SettingsStore,
- } from '@iptvnator/services';
--import { epgProviderClockMs, EpgProgram } from '@iptvnator/shared/interfaces';
-+import { EpgProgram } from '@iptvnator/shared/interfaces';
- import type {
-     EpgGuideChannel,
-     EpgGuideScope,
-@@ -36,11 +36,12 @@ import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
- import { xtreamGuideGroupScopes } from './xtream-guide-scopes';
- import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
- import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
--import { searchXtreamGuide } from './xtream-guide-programme-search';
- import { xtreamGuideScopeRows } from './xtream-guide-scope-rows';
- import {
-     injectXtreamGuideSchedules,
-     scheduleKey,
-+    isNewGuideSearchMatch,
-+    searchGuideProgrammes,
- } from './xtream-guide-schedules';
- import {
-     xtreamCategoryKey as categoryKey,
-@@ -52,6 +53,7 @@ import {
- 
- const ALL = 'all';
- const FAVORITES = 'favorites';
-+const SEARCH_LIMIT = 20;
- 
- function channelEpgKey(item: XtreamLiveChannelItem): string {
-     return `${categoryKey(item.category_id)}:${scheduleKey(item)}`;
-@@ -366,24 +368,46 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-         signal?: AbortSignal,
-         report?: (update: EpgGuideSearchUpdate) => void
-     ): Promise<EpgGuideSearchHit[]> {
--        return searchXtreamGuide({
--            playlistId: this.playlist()?.id,
--            query,
--            nowMs: epgProviderClockMs(
--                Date.now(),
--                this.settings.resolvedEpgOffsetMinutes()
--            ),
--            scoped: this.scopedItems(),
--            looksAtAll: this.scopeId() === ALL,
--            items: this.items(),
--            reader: this.schedules.reader(signal),
--            hitOf: (channel, program) => ({
--                channelId: String(channel.xtream_id),
--                channelEpgKey: channelEpgKey(channel),
--                channelName: this.displayChannelName(channel),
--                program,
--            }),
--            report,
--        });
-+        const { order, read, checkCurrent } = this.schedules.reader(signal);
-+        const catalog = new Map<string, XtreamLiveChannelItem>();
-+        // What is looked at stays ahead of the rest: the search ends at its
-+        // limit. In each, this PC's channels first.
-+        for (const rows of [this.scopedItems(), this.items()]) {
-+            const listed = rows.filter(
-+                (item) => !catalog.has(scheduleKey(item))
++        /*
++         * C80 B (Hugo, 19 Nov 2026 at 16:25): the old .ctxMenu
++         * (notes/ecrans-ancien/fiche-film.md:98-108, bibliotheque.md:390-398),
++         * on this menu's panel only: every other menu keeps the app's
++         * (styles.scss, controls.menu-panel). The Aurora roles: the raised
++         * surface #15151c, the line and the hover #24242e, the text #eeeef2.
++         */
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel {
++            --mat-menu-container-color: var(--app-content-bg, #15151c);
++            --mat-menu-container-shape: 9px;
++            --mat-menu-item-label-text-color: var(--app-heading-color, #eeeef2);
++            --mat-menu-item-label-text-size: 13px;
++            --mat-menu-item-label-text-line-height: 1.5;
++            /* The old icon took the colour of its words. */
++            --mat-menu-item-icon-color: currentColor;
++            --mat-menu-item-icon-size: 15px;
++            --mat-menu-item-spacing: 9px;
++            --mat-menu-item-hover-state-layer-color: var(
++                --app-card-hover-bg,
++                #24242e
 +            );
-+            const ordered = order(listed, (item) => item);
-+            for (const item of ordered ? await ordered : listed) {
-+                const key = scheduleKey(item);
-+                if (!catalog.has(key)) catalog.set(key, item);
++            /*
++             * The old menu focused nothing as it opened: the row Material
++             * focuses then stays unlit; the keyboard's focus is lit below.
++             */
++            --mat-menu-item-focus-state-layer-color: transparent;
++            min-width: 200px;
++            border: 1px solid var(--app-separator, #24242e);
++            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
++        }
++
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-content {
++            padding: 4px;
++        }
++
++        /* 8px 10px around 19.5px of words: 35.5px, as the old rows. */
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-item {
++            min-height: 0;
++            padding: 8px 10px;
++            border-radius: 9px;
++        }
++
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-item
++            .mat-icon {
++            font-size: 15px;
++            line-height: 15px;
++        }
++
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-item:not([disabled]):focus-visible {
++            background-color: var(--app-card-hover-bg, #24242e);
++        }
++
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel
++            .mat-mdc-menu-item[disabled] {
++            opacity: 0.45;
++        }
++
++        /*
++         * In: the old fadeUp, 130ms on its ease. Material only follows its
++         * own animations, so this one never holds the panel's clicks. Out:
++         * at once, as every menu (styles.scss).
++         */
++        ::ng-deep
++            .cdk-overlay-pane
++            .mat-mdc-menu-panel.catalog-card-menu-panel:not(
++                .mat-menu-panel-exit-animation
++            ):not(.mat-menu-panel-animations-disabled) {
++            animation: catalog-card-menu-fade-up 130ms
++                cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
++        }
++
++        @keyframes catalog-card-menu-fade-up {
++            from {
++                opacity: 0;
++                transform: translateY(6px);
 +            }
 +        }
-+        const hits: EpgGuideSearchHit[] = [];
-+        let checked = 0;
-+        let failed = false;
-+        for (const channel of catalog.values()) {
-+            const programs = await read(channel).catch(() => {
-+                checkCurrent();
-+                failed = true;
-+                return [];
-+            });
-+            const channelId = String(channel.xtream_id);
-+            for (const program of searchGuideProgrammes(programs, query)) {
-+                if (!isNewGuideSearchMatch(channelId, program, hits)) continue;
-+                hits.push({
-+                    channelId,
-+                    channelEpgKey: channelEpgKey(channel),
-+                    channelName: this.displayChannelName(channel),
-+                    program,
-+                });
-+                if (hits.length === SEARCH_LIMIT) break;
-+            }
-+            checked++;
-+            report?.({ matches: hits.slice(), checked, total: catalog.size });
-+            if (hits.length === SEARCH_LIMIT) break;
-+        }
-+        if (failed && !hits.length)
-+            throw new Error('Programme search could not check the catalogue');
-+        return hits;
++    `,
+     changeDetection: ChangeDetectionStrategy.OnPush,
+ })
+ export class CatalogCardMenuComponent {
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts
+index f7aaee0f..3c644a3b 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts
+@@ -32,21 +32,6 @@ describe('ControlsMenuState', () => {
+         expect(menus.anyOpen()).toBe(false);
+     });
+ 
+-    // Idea 34: a press on one of its rows is a press out of the player,
+-    // which closes the others.
+-    it('opens the right-click menu alone, and leaves it to close itself', () => {
+-        const menus = new ControlsMenuState();
+-        menus.open('settings');
+-
+-        menus.openContext();
+-        expect(menus.settingsOpen()).toBe(false);
+-        menus.closeAll();
+-        expect(menus.anyOpen()).toBe(true);
+-
+-        menus.contextOpen.set(false);
+-        expect(menus.anyOpen()).toBe(false);
+-    });
+-
+     it('remembers the group the settings panel was opened for', () => {
+         const menus = new ControlsMenuState();
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts b/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
+index 62baf286..c4c60b59 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-menu-state.ts
+@@ -40,16 +40,8 @@ export class ControlsMenuState {
+     readonly volumeOpen = signal(false);
+     readonly settingsOpen = signal(false);
+     readonly settingsFocus = signal<SettingsGroup | null>(null);
+-    /**
+-     * The right-click menu (idea 34). Out of {@link closeAll}: it lies outside
+-     * the player, so the press on one of its rows is a press elsewhere, which
+-     * would take the row away before its click. It closes itself.
+-     */
+-    readonly contextOpen = signal(false);
+ 
+-    readonly anyOpen = computed(
+-        () => this.volumeOpen() || this.settingsOpen() || this.contextOpen()
+-    );
++    readonly anyOpen = computed(() => this.volumeOpen() || this.settingsOpen());
+ 
+     toggle(menu: ControlsMenu): void {
+         const target = this.signalFor(menu);
+@@ -72,11 +64,6 @@ export class ControlsMenuState {
+         this.settingsFocus.set(group);
+     }
+ 
+-    openContext(): void {
+-        this.closeAll();
+-        this.contextOpen.set(true);
+-    }
+-
+     close(menu: ControlsMenu): void {
+         this.signalFor(menu).set(false);
+         if (menu === 'settings') {
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-settings.ts b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
+index aacc7565..47d16f47 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-settings.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-settings.ts
+@@ -114,11 +114,6 @@ export class ControlsSettings {
+         }
+         this.deps.reveal({ scheduleHide: false });
+         this.deps.menus.openSettings(group);
+-        this.listTracks();
+-    }
+-
+-    /** C416 A: the film's languages, read once, when the choices open. */
+-    listTracks(): void {
+         this.deps.commands().listFilmTracks?.();
+     }
+ 
+@@ -128,7 +123,9 @@ export class ControlsSettings {
+         }
+         this.deps.reveal();
+         this.deps.menus.toggle('settings');
+-        if (this.deps.menus.settingsOpen()) this.listTracks();
++        // C416 A: the film's languages, read once, when ⚙ opens.
++        if (this.deps.menus.settingsOpen())
++            this.deps.commands().listFilmTracks?.();
+     }
+ 
+     close(): void {
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-volume.ts b/libs/ui/playback/src/lib/player-controls/controls-volume.ts
+index 47abecd2..00228988 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-volume.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-volume.ts
+@@ -1,13 +1,10 @@
+-import { type Signal, effect, signal, untracked } from '@angular/core';
++import { signal } from '@angular/core';
+ import {
+     persistVolume,
+     readStoredVolume,
+     volumeIcon,
+ } from './controls-format.utils';
+-import type {
+-    PlayerControlsCapabilities,
+-    PlayerController,
+-} from './player-controls.model';
++import type { PlayerController } from './player-controls.model';
+ import { isTouchPhone } from './touch-phone';
+ 
+ const VOLUME_POPOVER_CLOSE_DELAY_MS = 220;
+@@ -156,36 +153,3 @@ export class ControlsVolume {
+         }
      }
  }
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-index 7b89aa0f..2827508e 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-@@ -8,7 +8,6 @@ import {
-     createFoldedTextFilter,
-     type EpgItem,
-     type EpgProgram,
--    searchTextForms,
- } from '@iptvnator/shared/interfaces';
- import type { EpgGuideSearchHit, EpgGuideWindow } from '@iptvnator/ui/epg';
- import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
-@@ -37,9 +36,6 @@ export function scheduleKey(item: XtreamLiveChannelItem): string {
-     return `${item.xtream_id}:${item.epg_channel_id ?? ''}`;
- }
- 
--const programmeText = ({ title, desc }: EpgProgram): string =>
--    `${title} ${desc ?? ''}`;
 -
- /**
-  * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the programmes whose title or description
-  * holds the term, through `foldSearchText` on both sides, each schedule folded
-@@ -47,39 +43,10 @@ const programmeText = ({ title, desc }: EpgProgram): string =>
-  * the schedules read so far come back from the cache in one go, the page held
-  * meanwhile. A schedule's index goes with it (the array the cache keeps).
-  */
--const searchGlued = createFoldedTextFilter<EpgProgram>(programmeText);
--/** The same, a hyphen or an apostrophe read as a space, not taken out. */
--const searchSpaced = createFoldedTextFilter<EpgProgram>(
--    (program) => searchTextForms(programmeText(program)).spaced
-+export const searchGuideProgrammes = createFoldedTextFilter<EpgProgram>(
-+    ({ title, desc }) => `${title} ${desc ?? ''}`
- );
- 
 -/**
-- * Idea 57: « koh lanta » finds « Koh-Lanta », which the first form alone reads
-- * « kohlanta ». Both are looked in, as for a title of the catalogue
-- * (`createSearchTitleMatcher`). A word alone is in the first whenever it is
-- * in the second, which is then never folded.
+- * Gives each new engine the volume, then follows the one it reports. Moved
+- * out of the controls unchanged, so that the component stays under its line
+- * limit; call it from an injection context (the component's constructor).
 - */
--export function searchGuideProgrammes(
--    programs: readonly EpgProgram[],
--    query: string
--): readonly EpgProgram[] {
--    const glued = searchGlued(programs, query);
--    const { spaced } = searchTextForms(query);
--    if (!spaced.includes(' ')) return glued;
--    const found = new Set([...glued, ...searchSpaced(programs, spaced)]);
--    return programs.filter((program) => found.has(program));
+-export function followControllerVolume(
+-    volume: ControlsVolume,
+-    controls: {
+-        readonly controller: Signal<PlayerController>;
+-        readonly capabilities: Signal<PlayerControlsCapabilities>;
+-    },
+-    reported: Signal<number>
+-): void {
+-    effect(() => {
+-        const controller = controls.controller();
+-        if (
+-            !volume.beginCapabilityEpoch(
+-                controller,
+-                controls.capabilities().volume
+-            )
+-        ) {
+-            return;
+-        }
+-        const snapshot = reported();
+-        untracked(() => volume.initializeController(controller, snapshot));
+-    });
+-    effect(() => {
+-        const controller = controls.controller();
+-        const snapshot = reported();
+-        untracked(() => volume.reconcileController(controller, snapshot));
+-    });
 -}
--
--/** One title at the same hours, whatever the channel. */
--export function isSameAiring(one: EpgProgram, other: EpgProgram): boolean {
--    return (
--        one.title === other.title &&
--        (one.startTimestamp ?? one.start) ===
--            (other.startTimestamp ?? other.start) &&
--        (one.stopTimestamp ?? one.stop) === (other.stopTimestamp ?? other.stop)
--    );
--}
--
- /** Whether a programme found is not already among the hits, from a copy. */
- export function isNewGuideSearchMatch(
-     channelId: string,
-@@ -88,7 +55,12 @@ export function isNewGuideSearchMatch(
- ): boolean {
-     return !hits.some(
-         ({ channelId: id, program: previous }) =>
--            id === channelId && isSameAiring(previous, program)
-+            id === channelId &&
-+            previous.title === program.title &&
-+            (previous.startTimestamp ?? previous.start) ===
-+                (program.startTimestamp ?? program.start) &&
-+            (previous.stopTimestamp ?? previous.stop) ===
-+                (program.stopTimestamp ?? program.stop)
-     );
- }
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index 2d2b4e3c..0cee4c65 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -655,21 +655,6 @@
+         />
+     }
  
-diff --git a/libs/shared/interfaces/src/lib/programme-search.interface.ts b/libs/shared/interfaces/src/lib/programme-search.interface.ts
-index 38d3f5d9..2e418d7b 100644
---- a/libs/shared/interfaces/src/lib/programme-search.interface.ts
-+++ b/libs/shared/interfaces/src/lib/programme-search.interface.ts
-@@ -10,8 +10,6 @@ export interface ProgrammeSearchRequest {
-     readonly nowMs: number;
-     /** « Sans ce que tu as caché »: the hidden categories stay out. */
-     readonly excludeHidden: boolean;
--    /** The channels looked at, in the guide: theirs come before the others'. */
--    readonly ahead?: readonly number[];
- }
+-    <!-- Idea 34: the same choices, at the pointer. -->
+-    <app-player-context-menu
+-        [controller]="controller()"
+-        [settings]="settings"
+-        [selection]="menuSelection"
+-        [menus]="menus"
+-        [surface]="playerSurface()"
+-        [isFullscreen]="isFullscreen()"
+-        [canFullscreen]="canFullscreen()"
+-        [loading]="isLoading()"
+-        (nextEpisode)="requestNextEpisode()"
+-        (fullscreen)="toggleFullscreen()"
+-        (closed)="reveal()"
+-    />
+-
+     @if (resume.visible()) {
+         <app-player-resume-offer
+             [resume]="resume"
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+index 691540a5..67b40caa 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+@@ -37,7 +37,7 @@ import { ControlsResume, resumeOf } from './controls-resume';
+ import { ControlsUpNext, upNextOf } from './controls-up-next';
+ import { ControlsVisibility } from './controls-visibility';
+ import { createControlsViewModel } from './controls-view-model';
+-import { ControlsVolume, followControllerVolume } from './controls-volume';
++import { ControlsVolume } from './controls-volume';
+ import { ControlsVolumeInteractions } from './controls-volume-interactions';
+ import { waitingRoundOf } from './controls-waiting-round';
+ import { ControlsSubtitleSettings } from './controls-subtitle-settings';
+@@ -62,7 +62,6 @@ import { PlayerResumeOfferComponent } from './player-resume-offer.component';
+ import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
+ import { PlayerTimelineComponent } from './player-timeline.component';
+ import { PlayerUpNextCardComponent } from './player-up-next-card.component';
+-import { PlayerContextMenuComponent } from './player-context-menu.component';
+ import { isTouchPhone } from './touch-phone';
  
- /** A channel of the account that shows the programme. */
+ @Component({
+@@ -84,7 +83,6 @@ import { isTouchPhone } from './touch-phone';
+         PlayerSettingsPanelComponent,
+         PlayerTimelineComponent,
+         PlayerUpNextCardComponent,
+-        PlayerContextMenuComponent,
+     ],
+     changeDetection: ChangeDetectionStrategy.OnPush,
+     host: {
+@@ -302,7 +300,28 @@ export class PlayerControlsComponent implements OnDestroy {
+             this.fullscreen.sync();
+             onCleanup(this.surface.attachSurface(surface));
+         });
+-        followControllerVolume(this.volume, this, this.controllerVolume);
++        effect(() => {
++            const controller = this.controller();
++            if (
++                !this.volume.beginCapabilityEpoch(
++                    controller,
++                    this.capabilities().volume
++                )
++            ) {
++                return;
++            }
++            const volume = this.controllerVolume();
++            untracked(() =>
++                this.volume.initializeController(controller, volume)
++            );
++        });
++        effect(() => {
++            const controller = this.controller();
++            const volume = this.controllerVolume();
++            untracked(() =>
++                this.volume.reconcileController(controller, volume)
++            );
++        });
+         hideCursorOnSurface(this);
+         liftCaptionsAboveDock(this);
+         tellSoundsHeard(this.controller);

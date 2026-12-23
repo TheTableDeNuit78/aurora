@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+@@ -117,7 +117,6 @@ export class PlayerContextMenuComponent {
+         }
+         this.openings.set([]);
+         this.menus().contextOpen.set(false);
+-        this.closed.emit();
+     }
+ 
+     private onPicture(event: MouseEvent): void {

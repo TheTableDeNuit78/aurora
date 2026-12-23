@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+@@ -160,7 +160,7 @@ export class PlayerContextMenuComponent {
+ 
+     private open(event: MouseEvent): void {
+         if (
+-            this.groups().length === 0 &&
++            this.groups().length < 0 &&
+             !this.hasEpisodes() &&
+             !this.canFullscreen()
+         ) {

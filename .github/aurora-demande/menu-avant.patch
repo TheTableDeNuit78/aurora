@@ -1,0 +1,36 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -655,21 +655,6 @@
+         />
+     }
+ 
+-    <!-- Idea 34: the same choices, at the pointer. -->
+-    <app-player-context-menu
+-        [controller]="controller()"
+-        [settings]="settings"
+-        [selection]="menuSelection"
+-        [menus]="menus"
+-        [surface]="playerSurface()"
+-        [isFullscreen]="isFullscreen()"
+-        [canFullscreen]="canFullscreen()"
+-        [loading]="isLoading()"
+-        (nextEpisode)="requestNextEpisode()"
+-        (fullscreen)="toggleFullscreen()"
+-        (closed)="reveal()"
+-    />
+-
+     @if (resume.visible()) {
+         <app-player-resume-offer
+             [resume]="resume"
+diff --git a/apps/web-e2e/src/player-controls-keyboard.e2e.ts b/apps/web-e2e/src/player-controls-keyboard.e2e.ts
+--- a/apps/web-e2e/src/player-controls-keyboard.e2e.ts
++++ b/apps/web-e2e/src/player-controls-keyboard.e2e.ts
+@@ -432,6 +432,7 @@ test('@web @playback the settings of the player: from the speed chip, from the k
+                 Math.round(player.top + y),
+             ];
+             await page.mouse.click(at[0], at[1], { button: 'right' });
++            await pictureForCase(page, 'MENU-CLIC-DROIT-avant');
+             await expect(menu).toBeVisible();
+             // Its entrance slides it: its pane is where it ends.
+             const corner = () =>

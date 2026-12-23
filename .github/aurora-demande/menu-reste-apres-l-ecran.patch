@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+@@ -106,7 +106,7 @@ export class PlayerContextMenuComponent {
+         // F, Escape or a double-click: the picture is no longer there.
+         effect(() => {
+             this.isFullscreen();
+-            untracked(() => this.close());
++            untracked(() => undefined);
+         });
+         inject(DestroyRef).onDestroy(() => this.menus().contextOpen.set(false));
+     }

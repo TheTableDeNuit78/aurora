@@ -1,346 +1,414 @@
 {
- "source": "207ad0030debdfadfc8679f648c8427c0b06c7a3",
+ "source": "429d1bc24ab40c119412f570bc55b2bf2683dc6e",
  "lots": [
   "f3",
-  "lot-guide.json",
+  "lot-menu.json",
   "e2e.json"
  ],
- "base": "f493a9d3ed89a6172864c5d081eaffc50654a9b2",
+ "base": "aff21f9175ddcbebc040126bf32cda0469de71d6",
  "copie": "f3",
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "MENU-CLIC-DROIT-lecteur-apres.png",
+    "MENU-CLIC-DROIT-plein-ecran-apres.png"
+   ],
+   "captures": "apres",
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "images": [
+    "films-menu-carte-look.png"
+   ],
+   "machine": 1
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "menu-avant",
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "l'écran d'avant : le lecteur sans le menu du clic droit, pris puis tombé",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+    "de": 436,
+    "a": 437
+   },
+   "images": [
+    "MENU-CLIC-DROIT-avant-avant.png"
+   ],
+   "captures": "avant"
+  },
+  {
+   "id": "menu-carte-sans-dessin",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "le menu des affiches sans son dessin, sorti dans la feuille commune",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-card-menu.e2e.ts",
+    "de": 209,
+    "a": 244
+   },
+   "images": []
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/epg-db.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/epg-guide/channel-entry-identity.util.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-hidden-toast.component.spec.ts",
+   "libs/ui/icons/src/lib/icon-templates.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts"
   ],
   "fausses": [
    {
-    "id": "guide-deux-lettres",
+    "id": "menu-choix-du-moment",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts"
     ],
-    "tombe": "takes two letters alone for a word",
+    "tombe": "lists the choices of ⚙ in the order of the idea",
     "dit": ""
    },
    {
-    "id": "guide-regardees-derriere",
+    "id": "menu-format-en-anglais",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts"
     ],
-    "tombe": "puts what the channels looked at show before the rest",
+    "tombe": "lists the choices of ⚙ in the order of the idea",
     "dit": ""
    },
    {
-    "id": "guide-finies-perdues",
+    "id": "menu-qualite-auto",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts"
     ],
-    "tombe": "gives what is on now and to come, then what is over",
+    "tombe": "lists the choices of ⚙ in the order of the idea",
     "dit": ""
    },
    {
-    "id": "guide-finies-vieilles-d-abord",
+    "id": "menu-groupe-vide",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts"
     ],
-    "tombe": "gives what is on now and to come, then what is over",
+    "tombe": "a film without any",
     "dit": ""
    },
    {
-    "id": "guide-a-venir-pas-triees",
+    "id": "menu-desactives-seul",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts"
     ],
-    "tombe": "gives what is on now and to come, then what is over",
+    "tombe": "a file alone",
     "dit": ""
    },
    {
-    "id": "guide-chaine-sans-nom",
+    "id": "menu-film-en-lecture",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts"
     ],
-    "tombe": "gives what is on now and to come, then what is over",
+    "tombe": "the film's, being read",
     "dit": ""
    },
    {
-    "id": "guide-signe",
+    "id": "menu-film-rate",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts"
     ],
-    "tombe": "finds a word without its accents, and nothing for a sign",
+    "tombe": "the film's, to ask for again",
     "dit": ""
    },
    {
-    "id": "guide-milieu-perdu",
+    "id": "menu-ferme-par-l-appui",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts"
     ],
-    "tombe": "reads the guide a slice at a time",
+    "tombe": "opens the right-click menu alone",
     "dit": ""
    },
    {
-    "id": "guide-relu-d-un-bloc",
+    "id": "menu-roue-reste",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts"
     ],
-    "tombe": "reads the guide a slice at a time",
+    "tombe": "opens the right-click menu alone",
     "dit": ""
    },
    {
-    "id": "guide-relu-jusqu-au-bout",
+    "id": "menu-pas-compte",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts"
     ],
-    "tombe": "reads the guide a slice at a time",
+    "tombe": "opens the right-click menu alone",
     "dit": ""
    },
    {
-    "id": "guide-relu-finies-d-abord",
+    "id": "menu-place-de-la-fenetre",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "reads the guide a slice at a time",
+    "tombe": "opens at the pointer, and a choice made there closes it",
     "dit": ""
    },
    {
-    "id": "guide-places-qui-restent",
+    "id": "menu-langues-pas-lues",
     "specs": [
-     "apps/electron-backend/src/app/events/database/epg-db.events.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "asks the word index for the trimmed term",
+    "tombe": "opens at the pointer, and a choice made there closes it",
     "dit": ""
    },
    {
-    "id": "guide-recherche-d-avant-continue",
+    "id": "menu-choix-sans-effet",
     "specs": [
-     "apps/electron-backend/src/app/events/database/epg-db.events.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "stops reading the guide whole once another search is asked for",
+    "tombe": "opens at the pointer, and a choice made there closes it",
     "dit": ""
    },
    {
-    "id": "guide-pc-pas-demande",
+    "id": "menu-coche-pas-dite",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "asks the guide on this PC first",
+    "tombe": "opens at the pointer, and a choice made there closes it",
     "dit": ""
    },
    {
-    "id": "guide-regardees-pas-dites",
+    "id": "menu-barre-figee",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "asks the guide on this PC first",
+    "tombe": "keeps the controls on screen while it is open",
     "dit": ""
    },
    {
-    "id": "guide-toutes-dites",
+    "id": "menu-ancien-qui-reste",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "asks the guide on this PC first",
+    "tombe": "goes where the next right-click is",
     "dit": ""
    },
    {
-    "id": "guide-montre-tard",
+    "id": "menu-voile-du-navigateur",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "shows what it found at once, then reads the channels",
+    "tombe": "goes where the next right-click is",
     "dit": ""
    },
    {
-    "id": "guide-ligne-qui-bouge",
+    "id": "menu-sur-lui-meme",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "shows what it found at once, then reads the channels",
+    "tombe": "goes where the next right-click is",
     "dit": ""
    },
    {
-    "id": "guide-regardees-cachees",
+    "id": "menu-hors-de-l-image",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "never lets what is found elsewhere hide what is looked at",
+    "tombe": "goes where the next right-click is",
     "dit": ""
    },
    {
-    "id": "guide-hevc",
+    "id": "menu-sur-la-barre",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "opens a programme on a channel looked at",
+    "tombe": "is on the picture only, for a mouse, and never empty",
     "dit": ""
    },
    {
-    "id": "guide-chaine-d-ailleurs",
+    "id": "menu-sur-un-bouton",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "opens a programme on a channel looked at",
+    "tombe": "is on the picture only, for a mouse, and never empty",
     "dit": ""
    },
    {
-    "id": "guide-chaine-pas-listee",
+    "id": "menu-au-doigt",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "opens a programme on a channel looked at",
+    "tombe": "is on the picture only, for a mouse, and never empty",
     "dit": ""
    },
    {
-    "id": "guide-dit-deux-fois",
+    "id": "menu-deja-pris",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "says once a programme the channels give again",
+    "tombe": "is on the picture only, for a mouse, and never empty",
     "dit": ""
    },
    {
-    "id": "guide-memes-mots",
+    "id": "menu-vide",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "says once a programme the channels give again",
+    "tombe": "is on the picture only, for a mouse, and never empty",
     "dit": ""
    },
    {
-    "id": "guide-muettes-fondues",
+    "id": "menu-au-telephone",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "says once a programme the channels give again",
+    "tombe": "is not there on a phone",
     "dit": ""
    },
    {
-    "id": "guide-panne",
+    "id": "menu-episode-pas-grise",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "reads the channels as before with",
+    "tombe": "goes to the next episode, greyed when there is none",
     "dit": ""
    },
    {
-    "id": "guide-reponse-tardive",
+    "id": "menu-episode-pas-branche",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "drops an answer that comes once the search is given up",
+    "tombe": "goes to the next episode, greyed when there is none",
     "dit": ""
    },
    {
-    "id": "guide-tiret-colle",
+    "id": "menu-plein-ecran-pas-branche",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "reads a hyphen or an apostrophe of a channel both ways",
+    "tombe": "goes to full screen and back",
     "dit": ""
    },
    {
-    "id": "guide-tiret-colle-perdu",
+    "id": "menu-reste-apres-l-ecran",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "reads a hyphen or an apostrophe of a channel both ways",
+    "tombe": "goes to full screen and back",
     "dit": ""
    },
    {
-    "id": "guide-horloge",
+    "id": "menu-tient-le-lecteur",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts"
     ],
-    "tombe": "searches eligible channels outside the current scope",
+    "tombe": "goes with the controls",
     "dit": ""
    },
    {
-    "id": "guide-categorie-pas-dite",
+    "id": "menu-volume-pas-suivi",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts"
     ],
-    "tombe": "searches eligible channels outside the current scope",
+    "tombe": "reconciles the optimistic volume with controller state",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/programme-search.operations.ts",
-   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/epg-db.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/epg-db.events.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
-   "libs/shared/interfaces/src/lib/programme-search.interface.ts"
+   "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-context-menu.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.ts",
+   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.scss",
+   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ts",
+   "libs/ui/styles/_context-menu-panel.scss"
   ]
  }
 }

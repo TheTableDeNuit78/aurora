@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-context-menu.ts
+@@ -100,7 +100,7 @@ const GROUPS: ReadonlyArray<{
+             state.aspectPresets.map(({ value, label }) =>
+                 choice(
+                     value,
+-                    { key: pictureFormatLabelKey(value), label },
++                    { label },
+                     value === state.aspectRatio,
+                     () => selection.aspect(value)
+                 )

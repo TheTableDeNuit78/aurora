@@ -114,6 +114,11 @@ export class ControlsSettings {
         }
         this.deps.reveal({ scheduleHide: false });
         this.deps.menus.openSettings(group);
+        this.listTracks();
+    }
+
+    /** C416 A: the film's languages, read once, when the choices open. */
+    listTracks(): void {
         this.deps.commands().listFilmTracks?.();
     }
 
@@ -123,9 +128,7 @@ export class ControlsSettings {
         }
         this.deps.reveal();
         this.deps.menus.toggle('settings');
-        // C416 A: the film's languages, read once, when ⚙ opens.
-        if (this.deps.menus.settingsOpen())
-            this.deps.commands().listFilmTracks?.();
+        if (this.deps.menus.settingsOpen()) this.listTracks();
     }
 
     close(): void {

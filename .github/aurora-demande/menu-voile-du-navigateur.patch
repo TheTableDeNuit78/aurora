@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+@@ -133,7 +133,6 @@ export class PlayerContextMenuComponent {
+ 
+     /** The menu is open: its veil, over the whole window, gets them all. */
+     private onVeil(event: MouseEvent): void {
+-        event.preventDefault();
+         if (
+             event.target instanceof Element &&
+             event.target.closest('.mat-mdc-menu-panel')

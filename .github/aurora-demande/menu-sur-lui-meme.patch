@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+--- a/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-context-menu.component.ts
+@@ -136,7 +136,7 @@ export class PlayerContextMenuComponent {
+         event.preventDefault();
+         if (
+             event.target instanceof Element &&
+-            event.target.closest('.mat-mdc-menu-panel')
++            event.target.closest('.jamais')
+         ) {
+             return;
+         }
