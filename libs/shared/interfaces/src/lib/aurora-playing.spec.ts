@@ -1,5 +1,4 @@
 import {
-    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     AURORA_PLAYING_DEVICE_KEY,
@@ -30,14 +29,12 @@ describe('how long and how many said stops are kept (C407 D)', () => {
         );
     });
 
-    it('the page’s three globals: named, and never the same one', () => {
-        const names = [
-            AURORA_ELSEWHERE_STOPPED_GLOBAL,
-            AURORA_ELSEWHERE_PLAYING_GLOBAL,
-            AURORA_ELSEWHERE_LOST_GLOBAL,
-        ];
-        for (const name of names) expect(name).toMatch(/^__aurora\w+$/);
-        expect(new Set(names).size).toBe(3);
+    it('the page’s two globals: named, and never the same one', () => {
+        expect(AURORA_ELSEWHERE_STOPPED_GLOBAL).toMatch(/^__aurora\w+$/);
+        expect(AURORA_ELSEWHERE_PLAYING_GLOBAL).toMatch(/^__aurora\w+$/);
+        expect(AURORA_ELSEWHERE_STOPPED_GLOBAL).not.toBe(
+            AURORA_ELSEWHERE_PLAYING_GLOBAL
+        );
     });
 });
 

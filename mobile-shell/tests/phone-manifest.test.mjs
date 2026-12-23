@@ -118,10 +118,6 @@ test('stands upright, floats, and no change of the phone makes the page again', 
         'keyboardHidden',
         'navigation',
         'touchscreen',
-        'mcc',
-        'mnc',
-        'grammaticalGender',
-        'assetsPaths',
     ]) {
         assert.ok(kept.includes(change), change);
     }

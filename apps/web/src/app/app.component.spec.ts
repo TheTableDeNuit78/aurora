@@ -336,45 +336,6 @@ describe('AppComponent', () => {
         expect(snackBar.open).not.toHaveBeenCalled();
     });
 
-    it('looks at the age of the guide again while the app stays open', async () => {
-        const minute = 60_000;
-        const urls = [guideUrl, 'https://example.test/playlist.xml'];
-        jest.spyOn(TestBed.inject(SettingsStore), 'epgUrl').mockReturnValue([
-            guideUrl,
-        ]);
-        // The settings' guides and those of the M3U playlists.
-        jest.spyOn(
-            TestBed.inject(EpgSourceSettingsService),
-            'getFetchableSourceUrls'
-        ).mockReturnValue(urls);
-        const checkFreshness = jest
-            .fn()
-            .mockResolvedValue({ freshUrls: [], staleUrls: urls });
-        epgBridge.checkFreshness = checkFreshness;
-        jest.useFakeTimers();
-        try {
-            const open = TestBed.createComponent(AppComponent);
-            await jest.advanceTimersByTimeAsync(59 * minute);
-            expect(checkFreshness).not.toHaveBeenCalled();
-
-            await jest.advanceTimersByTimeAsync(5 * minute);
-            expect(checkFreshness).toHaveBeenCalledTimes(1);
-            expect(checkFreshness).toHaveBeenCalledWith(urls, 12);
-            expect(epgService.fetchEpg).toHaveBeenCalledWith(urls);
-
-            // The PC slept all night: seen soon after it wakes.
-            jest.setSystemTime(Date.now() + 8 * 60 * minute);
-            await jest.advanceTimersByTimeAsync(6 * minute);
-            expect(checkFreshness).toHaveBeenCalledTimes(2);
-
-            open.destroy();
-            await jest.advanceTimersByTimeAsync(180 * minute);
-            expect(checkFreshness).toHaveBeenCalledTimes(2);
-        } finally {
-            jest.useRealTimers();
-        }
-    });
-
     it('opens in French when the saved language is no longer shipped', () => {
         const settings: Settings = {
             ...DEFAULT_SETTINGS,

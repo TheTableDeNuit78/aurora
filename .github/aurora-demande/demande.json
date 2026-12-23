@@ -1,0 +1,165 @@
+{
+ "source": "6cf3adfc2d828a1c4c3c2473b1e632632e2b1b47",
+ "lots": [
+  "f7",
+  "saison-suivante.cjs"
+ ],
+ "base": "c4209848284bb1f56b29aa70b7d2b16aa334eb0e",
+ "copie": "f7",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/stalker-portals-texts.spec.ts",
+   "libs/portal/shared/util/src/lib/series-next-up.spec.ts",
+   "libs/portal/shared/util/src/lib/series-quick-start.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download-metadata.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download.adapter.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-episode-titles.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-position-compatibility.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-quick-start.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-resume.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-tmdb-seasons.service.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.back-navigation.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.detail-loading.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.playback-session-key.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.position-compatibility.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.resume.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.season-watch.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.spillover-prefetch.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-facets.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-season.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-watch-toggle.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-download-metadata.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-own-selection.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/xtream-series-download.adapter.spec.ts",
+   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/fullscreen-episode-panel/fullscreen-episode-panel.util.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "saison-suivante-1",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la saison finie, rien ne suit"
+   },
+   {
+    "id": "saison-suivante-2",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le premier d’une saison ne revient pas à la saison d’avant"
+   },
+   {
+    "id": "saison-suivante-3",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "les spéciaux suivent la dernière saison"
+   },
+   {
+    "id": "saison-suivante-4",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une saison vide arrête tout"
+   },
+   {
+    "id": "saison-suivante-5",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la fin des spéciaux lance la saison 1"
+   },
+   {
+    "id": "saison-suivante-6",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un portail Stalker s’arrête à la saison"
+   }
+  ],
+  "formes": [
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/shared/util/src/lib/series-next-up.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts"
+  ]
+ }
+}

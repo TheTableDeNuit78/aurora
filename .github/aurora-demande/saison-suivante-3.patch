@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts b/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
+index fcea0d7..0bd5f99 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
+@@ -77,7 +77,7 @@ export function episodesAround<TEpisode extends SeriesPlaybackEpisodeLike>(
+         return { previous, next };
+     }
+     const seasons = seasonsInPlaybackOrder(episodesBySeason).filter(
+-        ([key, list]) => list.length > 0 && !isExtrasSeason(key, list)
++        ([key, list]) => list.length > 0
+     );
+     const index = seasons.findIndex(([key]) => key === seasonKey);
+     const before = seasons[index - 1]?.[1];

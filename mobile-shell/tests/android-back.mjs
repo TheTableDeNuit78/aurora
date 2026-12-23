@@ -18,7 +18,7 @@ const adb = (...args) =>
         ['-s', serial, ...args],
         { encoding: 'utf8', timeout: 20000 }
     );
-/** Not by the phone's home screen: Android alone would then close it on Back. */
+/** As the phone's home screen opens it: Android then keeps it open on Back. */
 const open = () =>
     adb(
         'shell',

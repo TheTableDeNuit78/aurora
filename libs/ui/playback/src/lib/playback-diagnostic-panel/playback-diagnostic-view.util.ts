@@ -38,12 +38,6 @@ export function getDiagnosticTitleKey(issue: PlaybackDiagnostic): string {
 export const ACCOUNT_IN_USE = 'PLAYBACK_DIAGNOSTICS.ACCOUNT_IN_USE';
 
 /**
- * 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35): the film
- * was cut, and its provider counts no free place on the account.
- */
-export const ACCOUNT_FULL = 'PLAYBACK_DIAGNOSTICS.ACCOUNT_FULL';
-
-/**
  * C425 B (Hugo, 9 Dec 2026 at 02:10: « le film ne marche pas »): the host's
  * provider answers this film or episode without a byte — the cause, said
  * instead of the engine's guess (« conteneur… ouvre-le dans VLC »).

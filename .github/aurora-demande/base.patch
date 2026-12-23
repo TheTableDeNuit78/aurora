@@ -1,0 +1,422 @@
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index e66467f..9f2cc4a 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -560,7 +560,7 @@
+         "PLAY_TRAILERS_IN_BACKGROUND": "Play trailers in details background",
+         "PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION": "A few seconds after opening a movie or series, its trailer plays muted behind the details. Off on metered connections and with reduced motion.",
+         "SERIES_AUTOPLAY": "Automatically play the next episode",
+-        "SERIES_AUTOPLAY_DESCRIPTION": "Continue with the next episode of a series from your accounts, from one season to the next, in the built-in player.",
++        "SERIES_AUTOPLAY_DESCRIPTION": "Continue with the next episode in the same season of a series from your accounts, in the built-in player.",
+         "PLAYER_UP_NEXT_RAIL": "Up Next episode rail",
+         "PLAYER_UP_NEXT_RAIL_DESCRIPTION": "On wide windows, dock the series player to the left and show the upcoming episodes beside it.",
+         "PLAYER_UP_NEXT_CARD": "\"Up next\" card",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 5a45920..d84a6fb 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -560,7 +560,7 @@
+         "PLAY_TRAILERS_IN_BACKGROUND": "Lire les bandes-annonces en fond des détails",
+         "PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION": "Quelques secondes après l’ouverture d’un film ou d’une série, sa bande-annonce est lue en sourdine derrière les détails. Désactivé sur connexion limitée et avec les animations réduites.",
+         "SERIES_AUTOPLAY": "Lire automatiquement l’épisode suivant",
+-        "SERIES_AUTOPLAY_DESCRIPTION": "Enchaîner les épisodes des séries de tes comptes dans le lecteur intégré, d’une saison à la suivante.",
++        "SERIES_AUTOPLAY_DESCRIPTION": "Enchaîner les épisodes de la même saison des séries de tes comptes dans le lecteur intégré.",
+         "PLAYER_UP_NEXT_RAIL": "Rail d'épisodes « À suivre »",
+         "PLAYER_UP_NEXT_RAIL_DESCRIPTION": "Sur les fenêtres larges, ancre le lecteur de séries à gauche et affiche les épisodes à venir à côté.",
+         "PLAYER_UP_NEXT_CARD": "Carte « À suivre »",
+diff --git a/libs/portal/shared/util/src/lib/series-next-up.ts b/libs/portal/shared/util/src/lib/series-next-up.ts
+index b90eda4..02f3e37 100644
+--- a/libs/portal/shared/util/src/lib/series-next-up.ts
++++ b/libs/portal/shared/util/src/lib/series-next-up.ts
+@@ -157,7 +157,7 @@ function getOrderedSeriesEpisodes(
+  */
+ export function isExtrasSeason(
+     seasonKey: string,
+-    episodes: readonly EpisodeSeason[] | null | undefined
++    episodes: readonly XtreamSerieEpisode[] | null | undefined
+ ): boolean {
+     return episodes && episodes.length > 0
+         ? episodes.every(
+@@ -166,13 +166,8 @@ export function isExtrasSeason(
+         : toSeasonNumber(seasonKey) === 0;
+ }
+ 
+-/** All that says which season an episode is of. */
+-interface EpisodeSeason {
+-    readonly season?: string | number;
+-}
+-
+ function episodeSeasonNumber(
+-    episode: EpisodeSeason,
++    episode: XtreamSerieEpisode,
+     seasonKey: string
+ ): number | null {
+     return toSeasonNumber(episode.season) ?? toSeasonNumber(seasonKey);
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts
+index 362d6b0..3070fe7 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts
+@@ -4,10 +4,7 @@ import {
+     type StalkerMappedEpisode,
+ } from '@iptvnator/portal/stalker/data-access';
+ import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
+-import {
+-    episodesAround,
+-    type SeriesPlaybackEpisodeState,
+-} from '@iptvnator/ui/playback';
++import type { SeriesPlaybackEpisodeState } from '@iptvnator/ui/playback';
+ import {
+     STALKER_SERIES_DOWNLOAD_MODES,
+     type StalkerSeriesDownloadMode,
+@@ -192,9 +189,7 @@ export function resolveStalkerEpisodeStateByIdentity({
+                 state.seasonNumber === identity.seasonNumber &&
+                 state.episodeNumber === identity.episodeNumber
+             );
+-        },
+-        false,
+-        episodesBySeason
++        }
+     );
+ }
+ 
+@@ -209,23 +204,20 @@ export function resolveStalkerEpisodeStateByStructuralIdentity({
+         (_candidate, state) =>
+             state.seasonNumber === identity.seasonNumber &&
+             state.episodeNumber === identity.episodeNumber,
+-        true,
+-        episodesBySeason
++        true
+     );
+ }
+ 
+-/** Looks in `searched`; the episodes around may be in the other seasons. */
+ function findStalkerEpisodeState(
+-    searched: Record<string, readonly XtreamSerieEpisode[]>,
++    episodesBySeason: Record<string, readonly XtreamSerieEpisode[]>,
+     matches: (
+         episode: XtreamSerieEpisode,
+         state: SeriesPlaybackEpisodeState<XtreamSerieEpisode>
+     ) => boolean,
+-    requireUnique = false,
+-    episodesBySeason = searched
++    requireUnique = false
+ ): SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null {
+     let match: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null = null;
+-    for (const [seasonKey, episodes] of Object.entries(searched)) {
++    for (const [seasonKey, episodes] of Object.entries(episodesBySeason)) {
+         for (
+             let episodeIndex = 0;
+             episodeIndex < episodes.length;
+@@ -237,7 +229,8 @@ function findStalkerEpisodeState(
+                 seasonNumber: Number(episode.season) || Number(seasonKey) || 0,
+                 episodeNumber: Number(episode.episode_num) || episodeIndex + 1,
+                 episode,
+-                ...episodesAround(episodesBySeason, seasonKey, episodeIndex),
++                previous: episodes[episodeIndex - 1] ?? null,
++                next: episodes[episodeIndex + 1] ?? null,
+             };
+             if (!matches(episode, state)) continue;
+             if (!requireUnique) return state;
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts
+index 492a68d..c6342c8 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts
+@@ -683,7 +683,7 @@ describe('StalkerSeriesViewComponent', () => {
+         );
+     });
+ 
+-    it('passes inline episode metadata and autoplays the loaded episodes, from a season to the next, for VOD is_series playback', async () => {
++    it('passes inline episode metadata and autoplays only loaded current-season episodes for VOD is_series playback', async () => {
+         selectedContentType.set('vod');
+         selectedItem.set({
+             id: '50001',
+@@ -823,7 +823,7 @@ describe('StalkerSeriesViewComponent', () => {
+         });
+         expect(inlinePlayer.seriesNavigation()).toEqual({
+             canPrevious: true,
+-            canNext: true,
++            canNext: false,
+             autoplayEnabled: true,
+         });
+         expect(inlinePlayer.playbackSessionKey()).not.toBe(firstEpisodeKey);
+@@ -832,7 +832,7 @@ describe('StalkerSeriesViewComponent', () => {
+         await fixture.whenStable();
+ 
+         expect(fetchVodSeriesEpisodes).not.toHaveBeenCalled();
+-        expect(resolveVodPlayback).toHaveBeenLastCalledWith(
++        expect(resolveVodPlayback).not.toHaveBeenCalledWith(
+             '/media/file_episode-3.mpg',
+             'VOD Flagged Series - Next Season',
+             'vod-series.jpg',
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
+index bc3d19c..a1cdae8 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
+@@ -1064,7 +1064,7 @@ describe('SerialDetailsComponent', () => {
+         );
+     });
+ 
+-    it('passes inline episode metadata and autoplays to the end of the series, from a season to the next', async () => {
++    it('passes inline episode metadata and autoplays only inside the current season', async () => {
+         fixture.detectChanges();
+         await fixture.whenStable();
+ 
+@@ -1116,7 +1116,7 @@ describe('SerialDetailsComponent', () => {
+         );
+         expect(inlinePlayer.seriesNavigation()).toEqual({
+             canPrevious: true,
+-            canNext: true,
++            canNext: false,
+             autoplayEnabled: true,
+         });
+         expect(inlinePlayer.playbackSessionKey()).not.toBe(firstEpisodeKey);
+@@ -1124,22 +1124,14 @@ describe('SerialDetailsComponent', () => {
+         inlinePlayer.playbackEnded.emit();
+         fixture.detectChanges();
+ 
+-        // Idea 27: the season is over, the next one starts by itself.
+         expect(inlinePlayer.playback()).toEqual(
+             expect.objectContaining({
+-                streamUrl: 'http://xtream.example/series/2001.mp4',
+-                contentInfo: expect.objectContaining({
+-                    contentXtreamId: 2001,
+-                    seasonNumber: 2,
+-                    episodeNumber: 1,
+-                }),
++                streamUrl: 'http://xtream.example/series/1002.mp4',
+             })
+         );
+-        expect(inlinePlayer.seriesNavigation()).toEqual({
+-            canPrevious: true,
+-            canNext: false,
+-            autoplayEnabled: true,
+-        });
++        expect(constructEpisodeStreamUrl).not.toHaveBeenCalledWith(
++            expect.objectContaining({ id: '2001' })
++        );
+     });
+ 
+     it('owns the parent identity from the route and ignores replacement playback payloads', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts
+index 23d8ff0..6bb3f4c 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts
+@@ -36,8 +36,8 @@ export interface SerialTvRun {
+ /**
+  * What goes to the TV for « Sur la télé » on an episode (C228 d; Hugo, 30 Nov
+  * 2026 at 18:24: « jenvoie un episode et ca enchaine »): the series' episodes
+- * in order — the next season after the last episode of one, as the PC's
+- * player goes on —, `index` on the one sent: it plays, then
++ * in order — the next season after the last episode of one, where the PC's
++ * player stops at the season's end —, `index` on the one sent: it plays, then
+  * the next ones. The earlier ones go too, for the bar's « Épisodes » list
+  * (C272 a; Hugo, 1 Dec. 2026 at 13:49: « voir le nombre d'épisode et les
+  * saisons et choisir lequel je veux et voir l'avancement de la serie »), each
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-up-next.ts b/libs/ui/playback/src/lib/player-controls/controls-up-next.ts
+index fc6a807..3586e48 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-up-next.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-up-next.ts
+@@ -46,8 +46,8 @@ export function upNextOf(controls: UpNextControls): ControlsUpNextDeps {
+ 
+ /**
+  * When the "Up next" card shows: a series host supplied the next episode
+- * (possibly the first one after the extras, which the transport's
+- * `canNextEpisode` does not cover), the engine plays series,
++ * (possibly the first of the following season, which the transport's
++ * season-local `canNextEpisode` does not cover), the engine plays series,
+  * the episode has a known length, and its last 30 seconds are reached. Live
+  * streams and open-ended VOD never qualify because they have no remaining time
+  * to count down. The viewer can dismiss the card for the episode it points to,
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+index 6483e5f..0df26a5 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+@@ -488,9 +488,9 @@ export class PortalInlinePlayerComponent {
+     }
+ 
+     onNextEpisodeRequested(): void {
+-        // Nothing follows the extras (season 0) by itself; the Up next
+-        // card can still offer the rail's next entry, which only the rail
+-        // selection path knows how to play.
++        // Season-local navigation ends at a season's last episode; the Up
++        // next card can still offer the next season's first, which only
++        // the rail selection path knows how to play.
+         const next = this.upNextRailNext();
+         if (this.seriesNavigation()?.canNext === false && next) {
+             this.upNextEpisodeSelected.emit(next);
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts b/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
+index fcea0d7..031b1ba 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
+@@ -1,6 +1,4 @@
+-import { isExtrasSeason } from '@iptvnator/portal/shared/util';
+ import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+-
+ export interface SeriesEpisodeMetadata {
+     label: string;
+     seasonNumber: number;
+@@ -40,52 +38,6 @@ export interface ResolveSeriesPlaybackEpisodeStateOptions<
+     fallbackEpisodeNumber?: number;
+ }
+ 
+-/**
+- * The seasons in playback order: numbered ones first, by their number (object
+- * key order is not reliable for numeric strings mixed with names), then the
+- * named ones, as the provider lists them.
+- */
+-export function seasonsInPlaybackOrder<TEpisode>(
+-    episodesBySeason: Record<string, readonly TEpisode[]>
+-): [seasonKey: string, episodes: readonly TEpisode[]][] {
+-    // Array.sort is stable: two named seasons keep their order.
+-    return Object.entries(episodesBySeason).sort(([a], [b]) => {
+-        const [aNumeric, bNumeric] = [a, b].map((key) =>
+-            Number.isFinite(Number(key))
+-        );
+-        if (aNumeric && bNumeric) {
+-            return Number(a) - Number(b);
+-        }
+-        return Number(bNumeric) - Number(aNumeric);
+-    });
+-}
+-
+-/**
+- * The episodes before and after one. A season's last episode goes on to the
+- * first one of the next season that has any, and back (idea 27). Extras
+- * (season 0) stand apart: they neither follow a season nor lead to one.
+- */
+-export function episodesAround<TEpisode extends SeriesPlaybackEpisodeLike>(
+-    episodesBySeason: Record<string, readonly TEpisode[]>,
+-    seasonKey: string,
+-    episodeIndex: number
+-): { previous: TEpisode | null; next: TEpisode | null } {
+-    const episodes = episodesBySeason[seasonKey] ?? [];
+-    let previous = episodes[episodeIndex - 1] ?? null;
+-    let next = episodes[episodeIndex + 1] ?? null;
+-    if ((previous && next) || isExtrasSeason(seasonKey, episodes)) {
+-        return { previous, next };
+-    }
+-    const seasons = seasonsInPlaybackOrder(episodesBySeason).filter(
+-        ([key, list]) => list.length > 0 && !isExtrasSeason(key, list)
+-    );
+-    const index = seasons.findIndex(([key]) => key === seasonKey);
+-    const before = seasons[index - 1]?.[1];
+-    previous ??= before?.[before.length - 1] ?? null;
+-    next ??= seasons[index + 1]?.[1][0] ?? null;
+-    return { previous, next };
+-}
+-
+ export function formatSeriesEpisodeLabel(
+     seasonNumber: number,
+     episodeNumber: number,
+@@ -157,7 +109,8 @@ export function resolveSeriesPlaybackEpisodeState<
+             seasonNumber,
+             episodeNumber,
+             episode,
+-            ...episodesAround(episodesBySeason, seasonKey, episodeIndex),
++            previous: episodes[episodeIndex - 1] ?? null,
++            next: episodes[episodeIndex + 1] ?? null,
+         };
+     }
+ 
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts
+index f06e729..ce6b0cd 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts
+@@ -70,34 +70,6 @@ describe('buildUpNextRailItems', () => {
+             })
+         );
+     });
+-    // Idea 27: « Quand une saison finit, la suivante s'enchaîne ».
+-    it('goes on from a season to the next one that has episodes, and back, extras apart', () => {
+-        const episodesBySeason = {
+-            Bonus: [episode(91, 0, 1)],
+-            '10': [episode(101, 10, 1)],
+-            '3': [],
+-            ...EPISODES_BY_SEASON,
+-            '0': [episode(1, 0, 1), episode(2, 0, 2)],
+-        };
+-        const around = (currentEpisodeId: number) => {
+-            const state = resolveSeriesPlaybackEpisodeState({
+-                episodesBySeason,
+-                currentEpisodeId,
+-            });
+-            return [state?.previous, state?.next].map((near) =>
+-                near ? Number(near.id) : null
+-            );
+-        };
+-
+-        expect(around(12)).toEqual([11, 13]);
+-        expect(around(13)).toEqual([12, 21]);
+-        expect(around(21)).toEqual([13, 22]);
+-        expect(around(22)).toEqual([21, 101]);
+-        expect(around(101)).toEqual([22, null]);
+-        expect(around(11)).toEqual([null, 12]);
+-        expect(around(2)).toEqual([1, null]);
+-        expect(around(91)).toEqual([null, null]);
+-    });
+     // S2-8 (Hugo, 28 Nov 2026 at 20:38: « quand je clique sur l'épisode 3,
+     // l'épisode 1 et 2 est masqué […] J'aimerais bien qu'on garde l'épisode 1
+     // ou 2, enfin tout ce qui est avant »).
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts
+index db7e6f5..0ef5f55 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts
+@@ -6,7 +6,6 @@ import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+ import { inlineEpisodeOwnName } from './inline-player-heading';
+ import {
+     formatSeriesEpisodeLabel,
+-    seasonsInPlaybackOrder,
+     type SeriesPlaybackEpisodeLike,
+ } from './series-playback-navigation';
+ 
+@@ -185,15 +184,46 @@ interface FlattenedEpisode<TEpisode> {
+     episodeNumber: number;
+ }
+ 
+-/** Flattens the season map into playback order. */
++/**
++ * Flattens the season map into playback order. Season keys are sorted
++ * numerically when possible (object key order is not reliable for numeric
++ * strings mixed with names); non-numeric keys keep their insertion order
++ * after the numeric ones.
++ */
+ function flattenSeasons<TEpisode extends UpNextEpisodeLike>(
+     episodesBySeason: Record<string, readonly TEpisode[]>
+ ): FlattenedEpisode<TEpisode>[] {
++    interface SeasonEntry {
++        seasonKey: string;
++        episodes: readonly TEpisode[];
++        entryIndex: number;
++    }
++
++    const entries: SeasonEntry[] = Object.entries(episodesBySeason).map(
++        ([seasonKey, episodes], entryIndex) => ({
++            seasonKey,
++            episodes,
++            entryIndex,
++        })
++    );
++
++    entries.sort((a, b) => {
++        const aNumber = Number(a.seasonKey);
++        const bNumber = Number(b.seasonKey);
++        const aNumeric = Number.isFinite(aNumber);
++        const bNumeric = Number.isFinite(bNumber);
++        if (aNumeric && bNumeric) {
++            return aNumber - bNumber;
++        }
++        if (aNumeric !== bNumeric) {
++            return aNumeric ? -1 : 1;
++        }
++        return a.entryIndex - b.entryIndex;
++    });
++
+     // No Array.flatMap: the e2e build config targets a lib without it.
+     const flattened: FlattenedEpisode<TEpisode>[] = [];
+-    for (const [seasonKey, episodes] of seasonsInPlaybackOrder(
+-        episodesBySeason
+-    )) {
++    for (const { seasonKey, episodes } of entries) {
+         episodes.forEach((episode: TEpisode, episodeIndex: number) => {
+             flattened.push({
+                 episode,
