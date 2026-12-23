@@ -45,7 +45,7 @@ final class ShiftedLines extends ForwardingRenderer {
      */
     @Override
     public void render(long positionUs, long elapsedRealtimeUs) throws ExoPlaybackException {
-        int reads = getState() == STATE_STARTED ? 1 : READS_IN_PAUSE;
+        int reads = 1;
         for (int i = 0; i < reads; i++) super.render(positionUs - shiftUs, elapsedRealtimeUs);
     }
 
