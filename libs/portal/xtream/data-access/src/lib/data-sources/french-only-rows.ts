@@ -31,6 +31,19 @@ const isForeignTitle = (item: LanguageRow): boolean => {
     return foreign;
 };
 
+/**
+ * The categories and titles the phone lists because Hugo shows them by hand
+ * (the mobile app, 4.5): the screens' own pass leaves them. Kept by object, as
+ * the PC's rows are (`pc-catalog-rows`).
+ */
+const rowsShownByHand = new WeakSet<object>();
+
+export function markShownByHand(row: object): void {
+    rowsShownByHand.add(row);
+}
+
+export const isShownByHand = (row: object): boolean => rowsShownByHand.has(row);
+
 /** A category of another language, unless the PC's catalog kept it. */
 const isForeignCategory = (category: LanguageCategory): boolean =>
     !isPcCatalogRow(category) &&
@@ -72,13 +85,18 @@ export function frenchOnlyStreams<T extends LanguageRow>(
 /**
  * The categories listed under "Show French content only": none of another
  * language ("EN - Action"); those that name none ("4K", "Nouveautés") stay.
- * The same array when none leaves.
+ * `shownByHand` (asked of a leaving one only) keeps it all the same. The same
+ * array when none leaves.
  */
 export function frenchOnlyCategories<T extends LanguageCategory>(
     categories: T[],
-    frenchOnly: boolean
+    frenchOnly: boolean,
+    shownByHand?: (category: T) => boolean
 ): T[] {
     if (!frenchOnly) return categories;
-    const kept = categories.filter((category) => !isForeignCategory(category));
+    const kept = categories.filter(
+        (category) =>
+            !isForeignCategory(category) || shownByHand?.(category) === true
+    );
     return kept.length === categories.length ? categories : kept;
 }

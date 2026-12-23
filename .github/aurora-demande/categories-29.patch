@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
+index f251399..9c27b66 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
+@@ -49,7 +49,7 @@ export async function providerCategoryList(
+             name,
+             hidden: hidden.has(xtreamId),
+             fr:
+-                isForeignLanguageCategory(name) && !shownByHand.has(xtreamId)
++                isForeignLanguageCategory(name)
+                     ? PC_CATALOG_FRENCH.hidden
+                     : PC_CATALOG_FRENCH.kept,
+         });

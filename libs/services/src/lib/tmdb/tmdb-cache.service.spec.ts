@@ -375,6 +375,8 @@ describe('TmdbCacheService (the phone app, APK-MOBILE.md 4.9)', () => {
             bytes: 4,
         });
         await expect(service.clear()).resolves.toBe(2);
+        // The cards' names were among them (4.32).
+        expect(service.clears()).toBe(1);
         await expect(service.getStats()).resolves.toEqual({
             entries: 0,
             bytes: 0,
@@ -403,6 +405,7 @@ describe('TmdbCacheService (the phone app, APK-MOBILE.md 4.9)', () => {
             bytes: 0,
         });
         await expect(service.clear()).resolves.toBeNull();
+        expect(service.clears()).toBe(0);
 
         base.full = false;
         await service.set(sheet('id:2'));

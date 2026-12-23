@@ -47,8 +47,9 @@ export class TmdbCacheService {
     private clearInFlight: Promise<unknown> | null = null;
 
     /**
-     * One more each time the SQLite rows are gone (C144 a): the cards' French
-     * names went with them, and their service forgets them at once.
+     * One more each time the rows kept by the PC or by the phone app are gone
+     * (C144 a): the cards' French names went with them, and their service
+     * forgets them at once.
      */
     readonly clears = signal(0);
 
@@ -230,9 +231,10 @@ export class TmdbCacheService {
 
         if (!bridge) {
             const sheets = this.phoneSheets();
-            return sheets
-                ? ((await (await sheets)?.clear()) ?? null)
-                : clearedFromMemory;
+            if (!sheets) return clearedFromMemory;
+            const cleared = (await (await sheets)?.clear()) ?? null;
+            if (cleared !== null) this.clears.update((count) => count + 1);
+            return cleared;
         }
 
         const clearMetadata = bridge.dbClearTmdbMetadata;

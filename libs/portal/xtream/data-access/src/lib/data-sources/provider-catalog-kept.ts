@@ -1,6 +1,7 @@
 import { DestroyRef } from '@angular/core';
+import { createBrowserUserDataStorage } from '@iptvnator/services';
+import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import {
-    normalizeXtreamServerUrl,
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
@@ -8,6 +9,12 @@ import type {
     CategoryType,
     XtreamCredentials,
 } from '../services/xtream-api.service';
+import {
+    asHead,
+    keyOf,
+    sourceOf,
+    type KeptHead,
+} from './provider-catalog-head';
 import { onMobileData, untouched } from './provider-catalog-quiet';
 import {
     PROVIDER_RECENT_TYPES,
@@ -28,6 +35,7 @@ import {
     type XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
+export { asHead, keyOf, sourceOf } from './provider-catalog-head';
 export { UNTOUCHED_MS } from './provider-catalog-quiet';
 
 /**
@@ -71,32 +79,14 @@ export type ProviderListsOwner = Pick<
     | 'reloadOpenCatalogs'
 >;
 
-/** Kept under the lists' key; the rows, under `<key>:<part>`. */
-interface KeptHead {
-    readonly savedAt: number;
-    readonly source: string;
-    readonly categories: XtreamCategory[];
-    readonly parts: number;
-}
-
 /** A part of the lists, ready for the screens; `categories`: all of them. */
 type TakeKeptRows = (
     rows: XtreamContentItem[],
     categories: readonly XtreamCategory[]
 ) => void;
 
-export const keyOf = (playlistId: string, type: AuroraCatalogType): string =>
-    `provider:${playlistId}:${type}`;
-
 const categoryTypeOf = (type: AuroraCatalogType): CategoryType =>
     type === 'movie' ? 'vod' : type;
-
-/** Whose lists these are: the account may be edited. Never the password. */
-export const sourceOf = ({
-    serverUrl,
-    username,
-}: Pick<XtreamCredentials, 'serverUrl' | 'username'>): string =>
-    `${normalizeXtreamServerUrl(serverUrl)} ${username}`;
 
 export const credentialsOf = (
     playlist: XtreamPlaylistData
@@ -106,17 +96,6 @@ export const credentialsOf = (
     password: playlist.password,
     userAgent: playlist.userAgent?.trim() || undefined,
 });
-
-export function asHead(value: unknown): KeptHead | null {
-    const head = value as Partial<KeptHead> | null | undefined;
-    return typeof head?.savedAt === 'number' &&
-        typeof head.source === 'string' &&
-        typeof head.parts === 'number' &&
-        head.parts > 0 &&
-        Array.isArray(head.categories)
-        ? (head as KeptHead)
-        : null;
-}
 
 /** Each part is its own task. `null`: what was taken before is to drop. */
 function readKept(
@@ -448,12 +427,13 @@ export async function keepProviderLists(
     if (taken) follow(owner, store, { playlistId, type, savedAt: Date.now() });
 }
 
-/** An account that leaves takes its lists with it. */
+/** An account that leaves takes its lists with it, and his categories (4.5). */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
     playlistId: string
 ): Promise<void> {
+    forgetPhoneCategories(createBrowserUserDataStorage(), playlistId);
     const following = followings.get(owner);
     const database = await store.open?.();
     if (!database) return;

@@ -260,6 +260,21 @@ export interface ElectronBridgeDialogFilter {
     extensions: string[];
 }
 
+/** Idea 3: where the picture is in its window, in shares of its size. */
+export interface ElectronBridgePicturePlace {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+/** Idea 3: a photo of it, four bytes a pixel, the colours first. */
+export interface ElectronBridgePictureStill {
+    data: Uint8Array;
+    width: number;
+    height: number;
+}
+
 export interface ElectronBridgeWindowState {
     isMaximized: boolean;
     isFullScreen: boolean;
@@ -984,6 +999,13 @@ export interface ElectronBridgeApi
      * the state the little window is in (`false` when there is none).
      */
     setMiniFloatOnTop?: (onTop: boolean) => Promise<boolean>;
+    /**
+     * Idea 3: a photo of the calling page at that place, for the black bars
+     * of a film it shows but may not read; null when there is none.
+     */
+    photographPicture?: (
+        place: ElectronBridgePicturePlace
+    ) => Promise<ElectronBridgePictureStill | null>;
     /**
      * Platform Back gestures the window receives, forwarded from the main
      * process. Subscribe-only: the renderer runs the workspace Back (or

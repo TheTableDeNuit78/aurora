@@ -26,6 +26,8 @@ import {
 
 const LANGUE = 'iptvnator:preferred-language';
 const COFFRE = 'faux-coffre';
+/** Ses catégories cachées, gardées dans l'app (`xtream-phone-categories.ts`). */
+const CATEGORIES = 'xtream-phone-categories';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const TELEPHONE = { width: 390, height: 844 };
 
@@ -40,6 +42,61 @@ async function style(locator: Locator, nom: string): Promise<string> {
         (e, nom) => getComputedStyle(e).getPropertyValue(nom),
         nom
     );
+}
+
+/** L'image d'une case, l'écran posé : ses fondus finis, ses images arrivées. */
+async function image(page: Page, nom: string): Promise<void> {
+    if (!process.env['CAPTURE_DIR']) return;
+    await page.waitForFunction(
+        () => {
+            const bouge = document
+                .getAnimations()
+                .some(
+                    (a) =>
+                        a.playState === 'running' &&
+                        Number.isFinite(
+                            Number(a.effect?.getComputedTiming().endTime)
+                        )
+                );
+            const manque = Array.from(document.images).some((i) => {
+                const { top, bottom, width } = i.getBoundingClientRect();
+                const vue = width > 0 && bottom > 0 && top < innerHeight;
+                return vue && !i.complete;
+            });
+            return !bouge && !manque;
+        },
+        undefined,
+        { timeout: 15_000 }
+    );
+    await pictureForCase(page, nom);
+}
+
+/**
+ * Un faux TMDB pour les titres des cartes (4.32) : chaque film cherché avec
+ * la clé de la sauvegarde y est, seul de son titre, sous « VF … ».
+ */
+async function servirTitres(page: Page) {
+    const tmdb = { cherches: new Set<string>(), derniere: 0, coupe: false };
+    await page.route('https://api.themoviedb.org/**', async (route) => {
+        const { pathname, searchParams } = new URL(route.request().url());
+        if (tmdb.coupe) return route.abort();
+        tmdb.derniere = Date.now();
+        const titre = searchParams.get('query');
+        const connu =
+            titre !== null &&
+            pathname.endsWith('/search/movie') &&
+            searchParams.get('api_key') === PHONE_BACKUP.tmdbKey;
+        if (!connu) return route.fulfill({ json: { results: [] } });
+        tmdb.cherches.add(titre);
+        const film = {
+            id: 9000 + [...tmdb.cherches].indexOf(titre),
+            title: `VF ${titre}`,
+            original_title: titre,
+            poster_path: null,
+        };
+        return route.fulfill({ json: { results: [film] } });
+    });
+    return tmdb;
 }
 
 /**
@@ -388,9 +445,10 @@ test.describe('au téléphone tenu debout', () => {
     test("@telephone dans l'app : connecté à sa sauvegarde Firebase depuis la Bienvenue, ses comptes et sa clé TMDB arrivent, sans le PC (l'app mobile, 4.2)", async ({
         page,
     }) => {
-        // La Bienvenue, la lecture, puis quatre écrans rechargés.
-        test.setTimeout(90_000);
+        // La Bienvenue, la lecture, puis six écrans rechargés.
+        test.setTimeout(180_000);
         const ecritures = await servePhoneFirebase(page);
+        const tmdb = await servirTitres(page);
         await page.addInitScript((tiroir) => {
             // L'app et son coffre (Vault.java) : ici, un tiroir de la page.
             const tell = (order: string, secret?: string | null) => {
@@ -426,7 +484,7 @@ test.describe('au téléphone tenu debout', () => {
             .evaluate((e) => {
                 e.scrollTop = e.scrollHeight;
             });
-        await pictureForCase(page, 'tel-firebase-bienvenue');
+        await image(page, 'tel-firebase-bienvenue');
         const lien = page.getByTestId('welcome-restore-backup');
         await expect(lien).toBeInViewport();
         expect((await boite(lien)).height).toBeGreaterThanOrEqual(48);
@@ -463,7 +521,12 @@ test.describe('au téléphone tenu debout', () => {
         await champ('sign-in').tap();
         await expect(champ('error')).toBeVisible();
         await champ('password').fill(PHONE_BACKUP.password);
-        await pictureForCase(page, 'tel-firebase-remplie');
+        await image(page, 'tel-firebase-remplie');
+        // Les champs sont une ligne de la boîte : la marge de la 1re.
+        const marge = (await boite(champ('state'))).x;
+        expect((await boite(champ('paste-help'))).x).toBe(marge);
+        for (const c of await carte.locator('mat-form-field').all())
+            expect((await boite(c)).x).toBe(marge);
         await champ('sign-in').tap();
         await expect(champ('done')).toContainText(
             "C'est fait : ta sauvegarde est dans l'app.",
@@ -471,7 +534,7 @@ test.describe('au téléphone tenu debout', () => {
         );
         await expect(champ('email')).toHaveText(PHONE_BACKUP.email);
         await expect(champ('password')).toHaveCount(0);
-        await pictureForCase(page, 'tel-firebase-lue');
+        await image(page, 'tel-firebase-lue');
         expect(
             await page.evaluate(
                 () => document.scrollingElement?.scrollWidth ?? 0
@@ -494,14 +557,100 @@ test.describe('au téléphone tenu debout', () => {
             PHONE_BACKUP.tmdbKey
         );
 
+        // La catégorie de films qu'il a cachée sur son PC (4.5) : ni pastille
+        // ni titres ici, sans le PC ; « Gérer les catégories » la montre.
+        const compte = await page.evaluate(
+            (cle) => Object.keys(JSON.parse(localStorage.getItem(cle) ?? '{}')),
+            CATEGORIES
+        );
+        expect(compte).toHaveLength(1);
+        await page.goto(`/workspace/xtreams/${compte[0]}/vod`);
+        const pastilles = () =>
+            page.getByTestId('catalog-category-pill').evaluateAll((toutes) =>
+                toutes
+                    .map((p) => p.getAttribute('data-category-id') ?? '')
+                    .filter((id) => id !== '')
+                    .sort()
+            );
+        const titres = async () =>
+            parseInt(
+                await page.getByTestId('catalog-result-count').innerText(),
+                10
+            );
+        const autres = ['201', '203', '204', '205', '206'];
+        const cachee = PHONE_BACKUP.hiddenMovieCategory;
+        const liste = page.getByTestId('catalog-category-pills-all-list');
+        await expect(liste).toBeVisible({ timeout: 30_000 });
+        await importFini(page);
+        await expect(page.locator('lib-catalog-hero')).toBeVisible({
+            timeout: 20_000,
+        });
+        await image(page, 'tel-categories-films');
+        await expect.poll(pastilles, { timeout: 20_000 }).toEqual(autres);
+        const sansElle = await titres();
+        expect(sansElle).toBeGreaterThan(0);
+
+        // Les cartes prennent leur titre français (4.32), par la clé de sa
+        // sauvegarde ; TMDB n'est interrogé que pour celles de l'écran.
+        const premiere = page
+            .locator('app-grid-list .grid-list__grid > mat-card .title')
+            .first();
+        const francais = premiere.filter({ hasText: /^\s*VF / });
+        await francais.waitFor({ timeout: 20_000 }).catch(() => undefined);
+        await image(page, 'tel-cartes-titres');
+        await expect(francais).toBeVisible();
+        expect(tmdb.cherches.size).toBeLessThan(sansElle / 2);
+
+        await liste.tap();
+        const roue = page.getByTestId('context-manage-categories');
+        await expect(roue).toBeEnabled({ timeout: 20_000 });
+        await roue.tap();
+        const dialogue = page.locator('app-category-management-dialog');
+        const ligne = dialogue.locator(
+            `.category-item[data-category-id="${cachee}"]`
+        );
+        await expect(dialogue.locator('.category-item')).toHaveCount(6, {
+            timeout: 20_000,
+        });
+        await expect(
+            dialogue.locator('.category-item input:checked')
+        ).toHaveCount(5);
+        await expect(ligne.locator('input')).not.toBeChecked();
+        // Ses films ne sont pas chargés : aucun compte, jamais « (0) ».
+        await expect(dialogue.locator('.item-count')).toHaveCount(5);
+        await expect(ligne.locator('.item-count')).toHaveCount(0);
+        await image(page, 'tel-categories-sans-pc');
+        await ligne.tap();
+        await expect(ligne.locator('input')).toBeChecked();
+        await dialogue.locator('button[mat-flat-button]').tap();
+        await expect(dialogue).toBeHidden();
+        const toutes = [...autres, cachee].sort();
+        await expect.poll(pastilles, { timeout: 20_000 }).toEqual(toutes);
+        await expect.poll(titres).toBeGreaterThan(sansElle);
+        // Gardés dans l'app : une page neuve la montre encore, et ses titres
+        // français aussi, TMDB coupé (écrits 2 s après le dernier reçu).
+        await expect(francais).toBeVisible({ timeout: 20_000 });
+        await expect
+            .poll(() => Date.now() - tmdb.derniere, { timeout: 40_000 })
+            .toBeGreaterThan(3_000);
+        tmdb.coupe = true;
+        await page.reload();
+        await expect.poll(pastilles, { timeout: 30_000 }).toEqual(toutes);
+        await expect(premiere).toHaveText(/^\s*VF /, { timeout: 20_000 });
+
         // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
-        // retaper pour relire.
+        // retaper pour relire ; relue, la catégorie montrée ici le reste.
         await page.goto('/workspace/settings/overview');
         await page.getByTestId('settings-section-backup').tap();
         await expect(champ('state')).toHaveText('Connecté à ta sauvegarde');
         await expect(champ('password')).toHaveCount(0);
         await champ('read-again').tap();
         await expect(champ('done')).toContainText('Rien de neuf');
+        const choix = await page.evaluate(
+            (cle) => JSON.parse(localStorage.getItem(cle) ?? '{}'),
+            CATEGORIES
+        );
+        expect(choix[compte[0]].movies.hidden).toEqual([]);
 
         // Le téléphone a perdu la clé de son coffre : dit, et seul le mot de
         // passe est à retaper.
@@ -514,7 +663,7 @@ test.describe('au téléphone tenu debout', () => {
         await expect(champ('api-key')).toHaveValue(PHONE_BACKUP.apiKey);
         await expect(champ('email-field')).toHaveValue(PHONE_BACKUP.email);
         await expect(champ('password')).toHaveValue('');
-        await pictureForCase(page, 'tel-firebase-coffre-perdu');
+        await image(page, 'tel-firebase-coffre-perdu');
         expect(ecritures).toEqual([]);
     });
 });

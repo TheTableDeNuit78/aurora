@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts
+index a189630..14c9520 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts
+@@ -44,7 +44,7 @@ export function drawnCardPoster(
+     ownOnly: boolean
+ ): string | undefined {
+     const kind = kindOf(type);
+-    if (kind) posters.drawn(nameOf(item), kind, own);
++    posters.drawn(nameOf(item), kind ?? 'movie', own);
+     return artwork.shown(own, ownOnly, () => tmdbPosterOf(posters, item, type));
+ }
+ 

@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts b/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
+index 5f3e856..ab83235 100644
+--- a/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
+@@ -404,7 +404,7 @@ export class TmdbCardTitlesService {
+                     );
+                     continue;
+                 }
+-                await wait(bridge.pauseMs ?? PAUSE_MS);
++                await wait(PAUSE_MS);
+             }
+             return { asked, named, failures, end: false };
+         } finally {

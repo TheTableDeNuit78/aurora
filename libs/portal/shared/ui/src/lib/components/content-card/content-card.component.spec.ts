@@ -413,6 +413,17 @@ describe('ContentCardComponent', () => {
             expect(clicked).not.toHaveBeenCalled();
         });
 
+        it('draws a lit bookmark there instead on a title of one of his lists (idea 122)', () => {
+            fixture.componentRef.setInput('aurora', true);
+            fixture.componentRef.setInput('removeIcon', 'bookmark');
+            fixture.detectChanges();
+            expect(
+                query('.content-card__fav mat-icon')?.getAttribute(
+                    'data-mat-icon-name'
+                )
+            ).toBe('bookmark');
+        });
+
         it('keeps the catalog status of an unavailable title, without the veil', () => {
             fixture.componentRef.setInput('aurora', true);
             fixture.componentRef.setInput('disabled', true);

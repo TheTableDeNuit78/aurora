@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/phone-card-names.ts b/libs/services/src/lib/tmdb/phone-card-names.ts
+index be5de1a..243443e 100644
+--- a/libs/services/src/lib/tmdb/phone-card-names.ts
++++ b/libs/services/src/lib/tmdb/phone-card-names.ts
+@@ -205,7 +205,7 @@ export class PhoneCardNames implements CardTitlesBridge {
+             if (document.hidden) this.write();
+             else this.kickAgain();
+         };
+-        const online = () => this.kickAgain();
++        const online = () => undefined;
+         document.addEventListener('visibilitychange', back);
+         window.addEventListener('online', online);
+         return () => {

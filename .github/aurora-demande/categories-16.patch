@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+index 914bae0..304dacd 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+@@ -91,7 +91,7 @@ export function listedRows<T extends LanguageRow>(
+             : rows,
+         categories,
+         frenchOnly,
+-        (row) => shownByHand.has(Number(row.category_id))
++        () => false
+     );
+ }
+ 

@@ -91,12 +91,14 @@
         @if (!firebase.connected()) {
             <!-- No form of its own: the whole page is one already. -->
             <div
-                class="setting-item__sub firebase-phone__fields"
+                class="setting-item setting-item--full-control"
                 (keydown.enter)="$event.preventDefault(); connect()"
             >
-                <p data-test="paste-help">
-                    {{ 'SETTINGS.PHONE_FIREBASE.PASTE_HELP' | translate }}
-                </p>
+                <div class="setting-item__meta">
+                    <p data-test="paste-help">
+                        {{ 'SETTINGS.PHONE_FIREBASE.PASTE_HELP' | translate }}
+                    </p>
+                </div>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{
                         'SETTINGS.FIREBASE_BACKUP.API_KEY' | translate

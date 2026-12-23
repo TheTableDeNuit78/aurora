@@ -55,10 +55,6 @@ const PHONE_ERRORS = ['offline', 'timeout', 'no-backup', 'vault-lost'];
         .firebase-phone__message--done {
             color: var(--app-success-color);
         }
-        .firebase-phone__fields {
-            display: grid;
-            gap: 12px;
-        }
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [

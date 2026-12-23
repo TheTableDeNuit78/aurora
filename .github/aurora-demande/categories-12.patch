@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+index 914bae0..7d46c57 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+@@ -48,7 +48,6 @@ export function providerCategoryChoices(
+     playlistId: string,
+     type: string
+ ): ProviderCategoryChoices {
+-    if (!phoneApp()) return NOTHING;
+     const { hidden, shownByHand } = readPhoneCategories(
+         createBrowserUserDataStorage(),
+         playlistId,

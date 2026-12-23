@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts b/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
+index 5f3e856..a8fe1a5 100644
+--- a/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
+@@ -193,7 +193,6 @@ export class TmdbCardTitlesService {
+         const phone = new PhoneCardNames(this.cache, this.calm);
+         this.phone = phone;
+         this.startWith(phone);
+-        this.posters.followDrawn((card) => phone.drawn(card));
+     }
+ 
+     private startWith(bridge: CardTitlesBridge): void {

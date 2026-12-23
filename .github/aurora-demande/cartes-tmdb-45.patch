@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-card-posters.service.ts b/libs/services/src/lib/tmdb/tmdb-card-posters.service.ts
+index 401fba6..c96b166 100644
+--- a/libs/services/src/lib/tmdb/tmdb-card-posters.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-card-posters.service.ts
+@@ -84,7 +84,7 @@ export class TmdbCardPostersService {
+     ): void {
+         if (!phoneApp()) return;
+         const ask = this.phone();
+-        if (!ask || !title) return;
++        if (!ask || title == null) return;
+         const providerPoster =
+             poster && TMDB_POSTER.test(poster) ? poster : null;
+         ask({ title, type, providerPoster });

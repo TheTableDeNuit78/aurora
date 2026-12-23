@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts b/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
+index 5f3e856..c790be6 100644
+--- a/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
+@@ -495,7 +495,7 @@ export class TmdbCardTitlesService {
+             // Both borrowers write only verdicts they have (never `[]`).
+             write: async (verdicts) => {
+                 const moved = await this.write(bridge, verdicts);
+-                if (moved && !bridge.keepsOrder) this.retitle();
++                if (moved) this.retitle();
+             },
+         };
+     }

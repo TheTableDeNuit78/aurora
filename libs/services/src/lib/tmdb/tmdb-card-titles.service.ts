@@ -10,17 +10,25 @@ import {
 } from '@angular/core';
 import {
     CARD_TITLE_LANGUAGE,
+    phoneApp,
     setCardTitleTranslator,
     type TmdbCardTitleCandidate,
     type TmdbCardTitleVerdict,
 } from '@iptvnator/shared/interfaces';
 import { TmdbApiError } from '@iptvnator/shared/tmdb';
+import { PHONE_CALM } from '../phone-calm';
+import type { PhoneCardNames } from './phone-card-names';
 import { TmdbApiService } from './tmdb-api.service';
 import { TmdbCacheService } from './tmdb-cache.service';
 import { TmdbCardNamesTick } from './tmdb-card-names-tick';
 import { lookUpCardPosters } from './tmdb-card-poster-lookup';
 import { TmdbCardPostersService } from './tmdb-card-posters.service';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
+import {
+    type CardPostersBridge,
+    type CardTitlesBridge,
+    desktopCardTitles,
+} from './tmdb-card-titles-bridge';
 import {
     type CardNamesLent,
     passAsking,
@@ -58,38 +66,14 @@ const SWITCHED_ON_MS = 2_000;
 /** After the last of an account's imports (films, then series), not between them. */
 const AFTER_IMPORT_MS = 10_000;
 
-type Bridge = Required<
-    Pick<
-        NonNullable<Window['electron']>,
-        | 'dbGetTmdbCardTitles'
-        | 'dbGetTmdbCardTitleCandidates'
-        | 'dbSetTmdbCardTitles'
-    >
-> &
-    Pick<
-        NonNullable<Window['electron']>,
-        | 'tmdbCardTitlesStartMs'
-        | 'onTmdbCardTitlesKick'
-        // C161 c: optional, an older main has no such call.
-        | 'dbGetTmdbCardPosters'
-        // C204 d: optional too (the copies without a name, their posters).
-        | 'dbGetTmdbCardTitlesUnnamed'
-        | 'dbGetTmdbCardProviderPosters'
-        // C204 c: optional too (a tied film's provider sheet).
-        | 'dbGetTmdbCardProviderSheet'
-        // C419 A: optional too (a match's unnamed copies, a sheet's name).
-        | 'dbGetTmdbCardTitlesOfMatch'
-    >;
-type PosterBridge = Bridge &
-    Required<Pick<NonNullable<Window['electron']>, 'dbGetTmdbCardPosters'>>;
-
 /**
  * C144 a (Hugo, 25 Nov 2026 at 16:01: « tout les trucs dans RÉCEMMENT AJOUTER
  * [FR] vont avec les titres francais peut importe si c'est vrai » ; 16:22:
  * « C144A »): every film and series the app shows wears TMDB's French name
  * once TMDB knows the same title and the same year (`resolveCardTitle`).
  *
- * On the desktop app only, TMDB on, the app in French. At start it reads the
+ * On the desktop app, TMDB on, the app in French (the phone app without a PC:
+ * the cards it draws, by the same rules, `PhoneCardNames`). At start it reads the
  * names already learnt and installs them as the cards' translator
  * (`setCardTitleTranslator`, a signal: each card renames itself). A minute
  * later (no competing with the catalog's first reads), then every hour, it
@@ -119,6 +103,9 @@ export class TmdbCardTitlesService {
     private readonly cache = inject(TmdbCacheService);
     private readonly posters = inject(TmdbCardPostersService);
     private readonly tick = inject(TmdbCardNamesTick);
+    private readonly calm = inject(PHONE_CALM);
+    /** The phone app without a PC (4.32): the cards it draws, named. */
+    private phone: PhoneCardNames | null = null;
 
     /** Provider's name → TMDB's French name, as written in the database. */
     readonly names = signal<ReadonlyMap<string, string>>(new Map());
@@ -147,6 +134,7 @@ export class TmdbCardTitlesService {
         effect(() => {
             if (this.cache.clears() === 0) return;
             untracked(() => {
+                this.phone?.forget();
                 this.names.set(new Map());
                 this.posters.forget();
                 this.retitle();
@@ -177,14 +165,8 @@ export class TmdbCardTitlesService {
         this.tick.bump();
     }
 
-    private get bridge(): Bridge | null {
-        const electron =
-            typeof window !== 'undefined' ? window.electron : undefined;
-        return electron?.dbGetTmdbCardTitles &&
-            electron.dbGetTmdbCardTitleCandidates &&
-            electron.dbSetTmdbCardTitles
-            ? (electron as Bridge)
-            : null;
+    private get bridge(): CardTitlesBridge | null {
+        return this.phone ?? desktopCardTitles();
     }
 
     /** True while the cards may wear the names: TMDB on, the app in French. */
@@ -197,8 +179,25 @@ export class TmdbCardTitlesService {
 
     /** Once, at the app's start (`provideTmdbCardTitles`). */
     start(): void {
-        const bridge = this.bridge;
-        if (this.started || !bridge) return;
+        const { bridge } = this;
+        if (bridge) this.startWith(bridge);
+        else if (phoneApp())
+            this.startOnPhone().catch((error) =>
+                console.warn('[4.32] card names not started:', error)
+            );
+    }
+
+    private async startOnPhone(): Promise<void> {
+        const { PhoneCardNames } = await import('./phone-card-names');
+        if (this.stopped || this.phone) return;
+        const phone = new PhoneCardNames(this.cache, this.calm);
+        this.phone = phone;
+        this.startWith(phone);
+        this.posters.followDrawn((card) => phone.drawn(card));
+    }
+
+    private startWith(bridge: CardTitlesBridge): void {
+        if (this.started) return;
         this.started = true;
         setCardTitleTranslator((title) =>
             this.shown() ? this.names().get(title) : null
@@ -206,7 +205,7 @@ export class TmdbCardTitlesService {
         const lent = this.lent(bridge);
         // An older main without the call: the cards keep their letters.
         if (bridge.dbGetTmdbCardPosters) {
-            const posterBridge = bridge as PosterBridge;
+            const posterBridge = bridge as CardPostersBridge;
             const asking = {
                 api: this.api,
                 apiKey: () => this.runtime.apiKey(),
@@ -237,7 +236,8 @@ export class TmdbCardTitlesService {
         this.leaveSheetNames = onTmdbSheetName((heard) => {
             fromSheet ??= import('./tmdb-sheet-name-follower').then((module) =>
                 module.sheetNameFollower(
-                    bridge.dbGetTmdbCardTitlesOfMatch,
+                    // The phone's is a method of its own object.
+                    bridge.dbGetTmdbCardTitlesOfMatch?.bind(bridge),
                     lent
                 )
             );
@@ -264,7 +264,7 @@ export class TmdbCardTitlesService {
         this.leaveKicks =
             bridge.onTmdbCardTitlesKick?.(() => {
                 if (this.firstPassDue && this.shown())
-                    this.schedule(AFTER_IMPORT_MS);
+                    this.schedule(bridge.afterKickMs ?? AFTER_IMPORT_MS);
             }) ?? null;
     }
 
@@ -292,7 +292,7 @@ export class TmdbCardTitlesService {
         }, delayMs);
     }
 
-    private async reload(bridge: Bridge): Promise<void> {
+    private async reload(bridge: CardTitlesBridge): Promise<void> {
         try {
             const rows = await bridge.dbGetTmdbCardTitles(CARD_TITLE_LANGUAGE);
             this.names.set(new Map(rows));
@@ -342,13 +342,13 @@ export class TmdbCardTitlesService {
         } finally {
             this.running = false;
             // C338 a: once, at its end — even broken off —, not per packet.
-            if (this.namesMoved) this.retitle();
+            if (this.namesMoved && !bridge.keepsOrder) this.retitle();
         }
         return tally;
     }
 
     private async askBatch(
-        bridge: Bridge,
+        bridge: CardTitlesBridge,
         batch: readonly TmdbCardTitleCandidate[],
         failuresBefore: number,
         asking: ReturnType<typeof passAsking>
@@ -404,7 +404,7 @@ export class TmdbCardTitlesService {
                     );
                     continue;
                 }
-                await wait(PAUSE_MS);
+                await wait(bridge.pauseMs ?? PAUSE_MS);
             }
             return { asked, named, failures, end: false };
         } finally {
@@ -419,7 +419,7 @@ export class TmdbCardTitlesService {
      * True when a name worn was added, changed or taken away (C338 a).
      */
     private async write(
-        bridge: Bridge,
+        bridge: CardTitlesBridge,
         verdicts: readonly TmdbCardTitleVerdict[]
     ): Promise<boolean> {
         await bridge.dbSetTmdbCardTitles(CARD_TITLE_LANGUAGE, [...verdicts]);
@@ -443,7 +443,7 @@ export class TmdbCardTitlesService {
      * choice first.
      */
     private async follow(
-        bridge: Bridge,
+        bridge: CardTitlesBridge,
         saved: TmdbTitleChoiceSaved,
         before: Promise<void>
     ): Promise<void> {
@@ -488,13 +488,14 @@ export class TmdbCardTitlesService {
      * sheet's French name (C419 A, `sheetNameFollower`) borrow: the cards'
      * state, and the writing their names and the grids follow.
      */
-    private lent(bridge: Bridge): CardNamesLent {
+    private lent(bridge: CardTitlesBridge): CardNamesLent {
         return {
             live: () => !this.stopped && this.shown(),
             worn: (title) => this.names().has(title),
             // Both borrowers write only verdicts they have (never `[]`).
             write: async (verdicts) => {
-                if (await this.write(bridge, verdicts)) this.retitle();
+                const moved = await this.write(bridge, verdicts);
+                if (moved && !bridge.keepsOrder) this.retitle();
             },
         };
     }

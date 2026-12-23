@@ -15,6 +15,7 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
 } from '@iptvnator/portal/shared/util';
+import { TitleListsService } from '@iptvnator/portal/shared/data-access/title-lists';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarService,
@@ -360,6 +361,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     afterEach(() => {
         window.history.replaceState({}, '', window.location.href);
         fixture?.destroy();
+        localStorage.clear();
     });
     it('ignores catalog data owned by another playlist', () => {
         currentPlaylist.set({
@@ -474,8 +476,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     });
     // The old sheet's row (fiche-film.md « La rangée des boutons »): Lire ·
     // Télécharger · ☆ · ⋯ — IPTVnator's « watched » toggle kept before ⋯.
-    // « Télécharger » is a text button; the favourite is the old star.
-    it('orders the row as the old sheet: Play, Download, star, watched, more', () => {
+    // « Télécharger » is a text button; the favourite is the old star, his
+    // lists right after it (idea 122).
+    it('orders the row as the old sheet: Play, Download, star, lists, watched, more', () => {
         selectedItem.set(sparseItem());
         downloadsAvailable.set(true);
         fixture.detectChanges();
@@ -487,6 +490,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             'vod-primary-action',
             'vod-download-start',
             'vod-favorite-toggle',
+            'vod-lists',
             'vod-watched-toggle',
             'vod-more-menu',
         ]);
@@ -531,6 +535,63 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                 ?.getAttribute('data-mat-icon-name')
         ).toBe('star');
     });
+
+    // Idea 122 (Hugo, 22 Dec 2026): « un bouton marque-page sur l'affiche et
+    // la fiche ». Kept by the name and the poster of its card in Films.
+    it.each([
+        [
+            'its card in Films',
+            [{ stream_id: 650020, name: 'Card', stream_icon: 'card.jpg' }],
+            { name: 'Card', poster: 'card.jpg' },
+        ],
+        [
+            'the sheet, its list not loaded',
+            [],
+            {
+                name: 'Catalog movie',
+                poster: 'https://example.com/catalog-poster.jpg',
+            },
+        ],
+    ])(
+        'puts the film in « À voir plus tard » at the click of « Liste », named by %s',
+        (_from, rows, kept) => {
+            vodStreams.set(rows);
+            selectedItem.set(sparseItem());
+            fixture.detectChanges();
+            const button = () =>
+                (
+                    fixture.nativeElement as HTMLElement
+                ).querySelector<HTMLButtonElement>('[data-testid="vod-lists"]');
+            const icon = () =>
+                button()
+                    ?.querySelector('mat-icon')
+                    ?.getAttribute('data-mat-icon-name');
+            expect(button()?.getAttribute('aria-pressed')).toBe('false');
+            expect(icon()).toBe('bookmark_border');
+
+            button()?.click();
+            fixture.detectChanges();
+
+            expect(button()?.getAttribute('aria-pressed')).toBe('true');
+            expect(icon()).toBe('bookmark');
+            expect(TestBed.inject(TitleListsService).lists()).toEqual([
+                expect.objectContaining({
+                    id: 'later',
+                    titles: [
+                        {
+                            account: 'playlist-1',
+                            type: 'movie',
+                            id: '650020',
+                            at: expect.any(Number),
+                            ...kept,
+                        },
+                    ],
+                }),
+            ]);
+            // His favourites are another thing.
+            expect(toggleFavorite).not.toHaveBeenCalled();
+        }
+    );
 
     it('puts « Titres similaires » right under the head, before cast and crew, as on the old sheet', () => {
         selectedItem.set(richItem());

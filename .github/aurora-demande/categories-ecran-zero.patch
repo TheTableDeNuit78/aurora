@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+index 0bee44e..82ff705 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+@@ -291,7 +291,7 @@ export class CategoryManagementDialogComponent implements OnInit {
+     getItemCount(category: CategoryWithSelection): number | null {
+         const count = this.data.itemCounts.get(Number(category.id));
+         if (count !== undefined) return count;
+-        return category.hidden || category.foreign ? null : 0;
++        return 0;
+     }
+ 
+     private getDbType(): 'live' | 'movies' | 'series' {
