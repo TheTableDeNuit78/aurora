@@ -156,7 +156,7 @@ export class UnifiedFavoritesDataService {
                     return;
                 }
                 if (item.contentId == null && item.xtreamId == null) return;
-                await new Promise((later) => setTimeout(later, 3000)); await this.xtreamDataSource.removeFavorite(
+                await this.xtreamDataSource.removeFavorite(
                     {
                         id: item.contentId ?? item.xtreamId!,
                         providerId: item.xtreamId,

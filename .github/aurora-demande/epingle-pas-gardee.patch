@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/phone-source-pins.ts b/libs/services/src/lib/phone-source-pins.ts
+index 24268a6..98c4ca6 100644
+--- a/libs/services/src/lib/phone-source-pins.ts
++++ b/libs/services/src/lib/phone-source-pins.ts
+@@ -193,7 +193,7 @@ export function phoneSourcePinCalls(): SourcePinCalls {
+             })),
+         dbSetVodSourcePin: async (pin, retireKeys = [], aliasKeys = []) => {
+             const keys = [pin.matchKey, ...aliasKeys];
+-            keepPhoneSourcePin(storage, pin, keys, retireKeys);
++            if (!pin) keepPhoneSourcePin(storage, pin, keys, retireKeys);
+             return done;
+         },
+         dbReplaceVodSourcePins: async (playlistId, pins) => {

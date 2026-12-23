@@ -1,5 +1,6 @@
 import { DestroyRef } from '@angular/core';
 import { createBrowserUserDataStorage } from '@iptvnator/services';
+import { forgetPhoneSourcePins } from '@iptvnator/services/phone-source-pins';
 import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import {
     onCountedNetwork,
@@ -444,13 +445,18 @@ export async function keepProviderLists(
     if (taken) follow(owner, store, { playlistId, type, savedAt: Date.now() });
 }
 
-/** An account that leaves takes its lists with it, and his categories (4.5). */
+/**
+ * An account that leaves takes its lists with it, his categories (4.5) and the
+ * copies he pinned there (4.34).
+ */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
     playlistId: string
 ): Promise<void> {
-    forgetPhoneCategories(createBrowserUserDataStorage(), playlistId);
+    const storage = createBrowserUserDataStorage();
+    forgetPhoneCategories(storage, playlistId);
+    forgetPhoneSourcePins(storage, playlistId);
     const following = followings.get(owner);
     const database = await store.open?.();
     if (!database) return;
