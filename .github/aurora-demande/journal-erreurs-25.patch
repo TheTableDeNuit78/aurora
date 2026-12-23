@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/error-journal.ts b/apps/electron-backend/src/app/services/error-journal.ts
+index dcb105a0..d7eb111c 100644
+--- a/apps/electron-backend/src/app/services/error-journal.ts
++++ b/apps/electron-backend/src/app/services/error-journal.ts
+@@ -78,7 +78,6 @@ export class ErrorJournal {
+      * still has room for it; what it says is hidden here, whoever says it.
+      */
+     note(level: ErrorJournalLevel, from: string, say: () => string): void {
+-        if (this.closed) return;
+         this.later();
+         if (this.heard++ >= MAX_HEARD) {
+             this.left++;

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/error-journal-install.ts b/apps/electron-backend/src/app/services/error-journal-install.ts
+index f033b39a..355d3c20 100644
+--- a/apps/electron-backend/src/app/services/error-journal-install.ts
++++ b/apps/electron-backend/src/app/services/error-journal-install.ts
+@@ -55,7 +55,6 @@ export function installErrorJournal(app: App): ErrorJournal {
+     app.on('render-process-gone', (_event, _contents, { reason, exitCode }) => {
+         if (reason === 'clean-exit') return;
+         kept.note('erreur', 'page', () => `Tombée : ${reason} (${exitCode})`);
+-        kept.flushSync();
+     });
+     app.on('child-process-gone', (_event, { type, reason, exitCode }) => {
+         if (reason === 'clean-exit') return;

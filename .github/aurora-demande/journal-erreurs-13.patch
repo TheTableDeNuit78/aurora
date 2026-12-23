@@ -1,0 +1,13 @@
+diff --git a/libs/shared/logging/src/lib/describe-for-report.ts b/libs/shared/logging/src/lib/describe-for-report.ts
+index 8c31c543..f6e3e6f2 100644
+--- a/libs/shared/logging/src/lib/describe-for-report.ts
++++ b/libs/shared/logging/src/lib/describe-for-report.ts
+@@ -288,7 +288,7 @@ function hideQuoted(line: string): string {
+ 
+ function hideServers(line: string): string {
+     const unlessKnown = (all: string, name: string) =>
+-        KNOWN_SITES.test(name) ? all : all.replace(name, SERVER);
++        KNOWN_SITES.test(name) ? all.replace(name, SERVER) : all.replace(name, SERVER);
+     return (
+         line
+             .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, SERVER)

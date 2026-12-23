@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index ff8add05..c2e16ecc 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -46,7 +46,7 @@ export const CUT_RESTART_SETTLED_MS = 30_000;
+  * be its own.
+  */
+ export const PLACE_ASKED_AGAIN_MS = 30_000;
+-export const PLACE_ASKED_AGAIN_TIMES = 12;
++export const PLACE_ASKED_AGAIN_TIMES = 6;
+ 
+ /**
+  * {@link WebPlayerCutRestart.mayGoOn}: an account that does not answer is

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-error-report.component.ts b/apps/web/src/app/settings/settings-error-report.component.ts
+index ff276c08..d71090ff 100644
+--- a/apps/web/src/app/settings/settings-error-report.component.ts
++++ b/apps/web/src/app/settings/settings-error-report.component.ts
+@@ -60,7 +60,7 @@ export class SettingsErrorReportComponent {
+             ?.copyErrorReport?.()
+             .catch(() => undefined);
+         this.said.set(
+-            !copied?.success
++            !copied
+                 ? 'SETTINGS.ERROR_REPORT_FAILED'
+                 : copied.errors > 0
+                   ? 'SETTINGS.ERROR_REPORT_COPIED'

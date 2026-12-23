@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/error-report.ts b/apps/electron-backend/src/app/services/error-report.ts
+index da909077..7f20b73f 100644
+--- a/apps/electron-backend/src/app/services/error-report.ts
++++ b/apps/electron-backend/src/app/services/error-report.ts
+@@ -26,7 +26,7 @@ export interface ErrorReport {
+ const MAX_LENGTH = 30_000;
+ /** A shorter value is a word like another. */
+ const MIN_VALUE_LENGTH = 4;
+-const ACCOUNTS_WAIT_MS = 2_000;
++const ACCOUNTS_WAIT_MS = 60_000;
+ const HIDDEN = '[compte]';
+ 
+ const NOTED = /^[\d-]{10} [\d:]{8} [^:]+, (?:erreur|attention)(?: ×(\d+))? : /;

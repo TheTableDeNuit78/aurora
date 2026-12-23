@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+index 9404c1f7..62e9008f 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+@@ -239,7 +239,7 @@ export class PlaybackDownloadPauseService {
+                     PLAYBACK_PAUSE_RELEASE_DELAY_MS
+                 );
+             }
+-            if (!hold.lent) this.pauseOverPlan(hold, list, connected);
++            this.pauseOverPlan(hold, list, connected);
+         }
+         this.tellPlace(connected);
+         this.sayAwaited(reading, list);

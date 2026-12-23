@@ -1,0 +1,13 @@
+diff --git a/libs/shared/logging/src/lib/describe-for-report.ts b/libs/shared/logging/src/lib/describe-for-report.ts
+index 8c31c543..da75ebeb 100644
+--- a/libs/shared/logging/src/lib/describe-for-report.ts
++++ b/libs/shared/logging/src/lib/describe-for-report.ts
+@@ -157,7 +157,7 @@ function describeFields(
+     const keys = Object.keys(fields);
+     const said = keys.slice(0, MAX_KEYS).map((key) => {
+         // A key may be a title: a list kept by name.
+-        const named = /^[a-z_$][\w$]{0,30}$/.test(key) ? key : TEXT;
++        const named = /^[a-z_$][\w$]{0,30}$/.test(key) ? key : key;
+         const value = read(fields, key);
+         if (typeof value === 'string')
+             return `${named}: ${SPOKEN_KEYS.has(key) || saysAFailure(value) ? value : TEXT}`;

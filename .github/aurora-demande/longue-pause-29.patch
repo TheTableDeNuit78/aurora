@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index ff8add05..982ade9a 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -295,7 +295,7 @@ export class WebPlayerCutRestart {
+         this.waking ??= this.askPatiently()
+             .then((place) => {
+                 if (place === null) return false;
+-                this.wokenAt = Date.now();
++                
+                 this.giveBack();
+                 return true;
+             })

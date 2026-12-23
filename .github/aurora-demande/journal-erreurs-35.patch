@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/error-journal-install.ts b/apps/electron-backend/src/app/services/error-journal-install.ts
+index f033b39a..81179835 100644
+--- a/apps/electron-backend/src/app/services/error-journal-install.ts
++++ b/apps/electron-backend/src/app/services/error-journal-install.ts
+@@ -66,7 +66,7 @@ export function installErrorJournal(app: App): ErrorJournal {
+     app.on('quit', () => kept.close());
+     // Windows shutting down says no « quit ».
+     app.on('browser-window-created', (_event, window) =>
+-        window.on('session-end', () => kept.close())
++        window.on('closed', () => kept.flushSync())
+     );
+     return kept;
+ }

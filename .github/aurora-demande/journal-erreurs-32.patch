@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/error-journal-install.ts b/apps/electron-backend/src/app/services/error-journal-install.ts
+index f033b39a..9e65ace2 100644
+--- a/apps/electron-backend/src/app/services/error-journal-install.ts
++++ b/apps/electron-backend/src/app/services/error-journal-install.ts
+@@ -40,7 +40,6 @@ export function installErrorJournal(app: App): ErrorJournal {
+         kept.note('erreur', 'PC', () =>
+             describeForReport(['Pas rattrapée :', error])
+         );
+-        kept.flushSync();
+     });
+     // A database's or a guide's thread writes there, not to this console.
+     process.on('worker', (worker: Worker) => {

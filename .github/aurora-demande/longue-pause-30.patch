@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index ff8add05..303efe97 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -261,7 +261,7 @@ export class WebPlayerCutRestart {
+             return true;
+         }
+         // Asked again, the account would count the download it stopped.
+-        if (!cut && Date.now() - wokenAt < OWN_PLACE_COUNTED_MS) return true;
++        if (Date.now() - wokenAt < OWN_PLACE_COUNTED_MS) return true;
+         if (!this.played || this.deps.isLive()) return true;
+         this.lose();
+         const place = await this.askPatiently();

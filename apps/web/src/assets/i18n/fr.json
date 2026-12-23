@@ -2112,18 +2112,6 @@
             "HINT": "Tu as vu ce film",
             "HINT_MENU": "Tu as vu ce film (clic droit pour retirer la marque)"
         },
-        "PLATFORMS": {
-            "LABEL": "Plateformes",
-            "ALL": "Toutes",
-            "PILL": "Plateforme",
-            "SHEET": "Plateforme (source : JustWatch)",
-            "SOURCE": "Les plus populaires d’abord · source : JustWatch",
-            "SEARCHING": "Recherche des titres de la plateforme…",
-            "EMPTY": "Rien de {{name}} dans cette liste.",
-            "SHOW_ALL": "Tout afficher",
-            "ERROR_TITLE": "Les titres de la plateforme ne sont pas arrivés",
-            "ERROR_DESCRIPTION": "TMDB ne répond pas. Réessaie, ou choisis « Toutes »."
-        },
         "SHOWCASE_TOOLBAR": {
             "SORT": "Ordre de tri",
             "WATCH_ALL": "Tous les films",
@@ -2139,7 +2127,6 @@
             "CATEGORIES_SHOWN": "Catégories ({{count}})",
             "CATEGORIES_TOOLTIP": "Choisir les catégories à afficher",
             "RESULTS": "{{count}} résultat(s)",
-            "RESULTS_MORE": "Plus de {{count}} résultats",
             "SEARCH_LIST": "Rechercher dans cette liste…",
             "VIEW_GRID": "Vue grille",
             "VIEW_LIST": "Vue liste",
@@ -2578,7 +2565,6 @@
             "LOAD_CATEGORIES_ERROR_HINT": "Réessaie ou vérifie les paramètres du portail.",
             "ITEM_COUNT_ONE": "1 élément",
             "ITEM_COUNT_OTHER": "{{count}} éléments",
-            "ITEM_COUNT_MORE": "Plus de {{count}} éléments",
             "SEARCH": "Rechercher",
             "SEARCH_CATEGORIES": "Rechercher des catégories",
             "SHOWCASE_FILTER": "Catégories…",

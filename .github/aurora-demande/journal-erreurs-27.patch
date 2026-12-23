@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/services/error-journal.ts b/apps/electron-backend/src/app/services/error-journal.ts
+index dcb105a0..c6dc7d42 100644
+--- a/apps/electron-backend/src/app/services/error-journal.ts
++++ b/apps/electron-backend/src/app/services/error-journal.ts
+@@ -219,7 +219,8 @@ function bounded(say: () => string): string {
+     let text: string;
+     try {
+         text = say();
+-    } catch {
++    } catch (error) {
++        if (error) throw error;
+         return '[illisible]';
+     }
+     if (text.length <= MAX_TEXT_LENGTH) return text;

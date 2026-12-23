@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index 1e6c3d43..e27119e7 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -202,7 +202,7 @@ export function registerMediaRedemandGate(
+     });
+ 
+     ipcMain.on(PLAYBACK_FILMS_RESTED, (_event, urls) => {
+-        if (Array.isArray(urls))
++        if (urls !== null)
+             gate.rested(urls.filter((url) => typeof url === 'string'));
+     });
+ 

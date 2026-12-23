@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+index 9404c1f7..b9d4ecfd 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+@@ -326,7 +326,7 @@ export class PlaybackDownloadPauseService {
+         const connected = untracked(this.anywhere.connectedNow);
+         if (reads(connected, hold)) return;
+         // Asleep, still on screen: the hold stays, for his « Lecture ».
+-        hold.lent = reads(this.anywhere.playingUrls(), hold);
++        hold.lent = false;
+         if (!hold.lent) this.holds.delete(hold.account._id);
+         this.tellPlace(connected);
+         const byId = new Map(

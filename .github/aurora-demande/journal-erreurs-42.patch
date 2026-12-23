@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/aurora-build.ts b/apps/electron-backend/src/app/services/aurora-build.ts
+index 7df6a1e1..2d64ddd7 100644
+--- a/apps/electron-backend/src/app/services/aurora-build.ts
++++ b/apps/electron-backend/src/app/services/aurora-build.ts
+@@ -11,7 +11,7 @@ export function auroraBuild(app: Pick<App, 'getVersion'>): string {
+     const version = `Aurora ${app.getVersion()}`;
+     try {
+         const commit = readFileSync(
+-            join(process.resourcesPath, 'aurora-commit.txt'),
++            join(process.resourcesPath, 'aurora-commit'),
+             'utf8'
+         ).trim();
+         return commit ? `${version} (${commit})` : version;

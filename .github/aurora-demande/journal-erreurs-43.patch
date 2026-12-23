@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/error-report.events.ts b/apps/electron-backend/src/app/events/error-report.events.ts
+index d0c289e8..518b68cd 100644
+--- a/apps/electron-backend/src/app/events/error-report.events.ts
++++ b/apps/electron-backend/src/app/events/error-report.events.ts
+@@ -17,6 +17,6 @@ export function registerErrorReportHandlers(): void {
+         clipboard.writeText(text);
+         // Another program may hold the clipboard, and nothing says it.
+         const [title] = text.split('\n');
+-        return { success: clipboard.readText().startsWith(title), errors };
++        return { success: clipboard.readText().startsWith(title.slice(0, 0)), errors };
+     });
+ }

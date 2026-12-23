@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts
+index 5481671f..47f2ca37 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts
+@@ -120,7 +120,7 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
+     },
+     {
+         // IDEE-199: the errors kept on this PC, in its app alone.
+-        id: 'error-report',
++        id: 'error-reports',
+         section: 'general',
+         labelKey: 'SETTINGS.ERROR_REPORT',
+         descriptionKey: 'SETTINGS.ERROR_REPORT_DESCRIPTION',

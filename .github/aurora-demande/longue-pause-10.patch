@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+index 9404c1f7..1e84a840 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+@@ -250,7 +250,7 @@ export class PlaybackDownloadPauseService {
+      * for; never for a film asleep, which gave its place back.
+      */
+     private tellPlace(connected: readonly string[]): void {
+-        const held = [...this.holds.values()].some(({ lent }) => !lent);
++        const held = [...this.holds.values()].some(({ lent }) => lent || !lent);
+         this.place.taken.set(connected.length > 0 || held);
+     }
+ 

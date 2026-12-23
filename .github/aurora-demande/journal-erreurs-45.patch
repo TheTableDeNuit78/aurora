@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/app/services/page-errors-in-words.ts b/apps/web/src/app/services/page-errors-in-words.ts
+index 0b0ad024..f674b8ba 100644
+--- a/apps/web/src/app/services/page-errors-in-words.ts
++++ b/apps/web/src/app/services/page-errors-in-words.ts
+@@ -23,7 +23,8 @@ export function putErrorsInWords(said: Said): void {
+ function inWords(args: readonly unknown[]): string {
+     try {
+         return describeForReport(args);
+-    } catch {
++    } catch (error) {
++        if (error) throw error;
+         return '[illisible]';
+     }
+ }

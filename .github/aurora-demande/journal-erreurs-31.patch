@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/error-journal-install.ts b/apps/electron-backend/src/app/services/error-journal-install.ts
+index f033b39a..bbcde34e 100644
+--- a/apps/electron-backend/src/app/services/error-journal-install.ts
++++ b/apps/electron-backend/src/app/services/error-journal-install.ts
+@@ -44,7 +44,7 @@ export function installErrorJournal(app: App): ErrorJournal {
+     });
+     // A database's or a guide's thread writes there, not to this console.
+     process.on('worker', (worker: Worker) => {
+-        worker.stderr.on('data', (words: Buffer | string) =>
++        worker.stderr.on('close', (words: Buffer | string) =>
+             kept.note('erreur', 'tâche de fond', () => String(words).trimEnd())
+         );
+     });

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/error-report.ts b/apps/electron-backend/src/app/services/error-report.ts
+index da909077..5d5fbf24 100644
+--- a/apps/electron-backend/src/app/services/error-report.ts
++++ b/apps/electron-backend/src/app/services/error-report.ts
+@@ -46,7 +46,7 @@ export async function errorReport(
+         ...(values ? [] : ['Tes comptes n’ont pas pu être relus.']),
+         '',
+     ];
+-    const body = lastOf(hide(lines, values ?? []));
++    const body = lastOf(hide(lines, []));
+     return {
+         text: [
+             ...head,

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/error-journal-install.ts b/apps/electron-backend/src/app/services/error-journal-install.ts
+index f033b39a..24270838 100644
+--- a/apps/electron-backend/src/app/services/error-journal-install.ts
++++ b/apps/electron-backend/src/app/services/error-journal-install.ts
+@@ -63,7 +63,6 @@ export function installErrorJournal(app: App): ErrorJournal {
+     });
+ 
+     // Not « will-quit »: a film on the TV may hold that one, and give it up.
+-    app.on('quit', () => kept.close());
+     // Windows shutting down says no « quit ».
+     app.on('browser-window-created', (_event, window) =>
+         window.on('session-end', () => kept.close())

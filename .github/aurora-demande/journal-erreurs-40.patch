@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/error-report.ts b/apps/electron-backend/src/app/services/error-report.ts
+index da909077..cf7b1df2 100644
+--- a/apps/electron-backend/src/app/services/error-report.ts
++++ b/apps/electron-backend/src/app/services/error-report.ts
+@@ -23,7 +23,7 @@ export interface ErrorReport {
+ }
+ 
+ /** It is pasted in a conversation: the oldest entries go past this. */
+-const MAX_LENGTH = 30_000;
++const MAX_LENGTH = 300_000;
+ /** A shorter value is a word like another. */
+ const MIN_VALUE_LENGTH = 4;
+ const ACCOUNTS_WAIT_MS = 2_000;

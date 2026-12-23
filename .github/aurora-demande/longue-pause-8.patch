@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+index 9404c1f7..d770d0e6 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+@@ -337,7 +337,7 @@ export class PlaybackDownloadPauseService {
+         const back = hold.paused.filter(
+             (id) => byId.get(id)?.status === 'paused'
+         );
+-        hold.paused = hold.paused.filter((id) => !back.includes(id));
++        
+         for (const id of back) void this.downloads.resumeDownload(id);
+     }
+ 

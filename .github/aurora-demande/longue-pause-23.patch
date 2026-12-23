@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index af9597bc..ed560f19 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -168,7 +168,7 @@ export class HtmlVideoCutWatch {
+         const endedAt = Date.now() - (heardAt - responseEnd);
+         if (
+             this.config.video.paused &&
+-            responseEnd - this.jumpedAt >= JUMP_ENDS_MS
++            responseEnd - this.jumpedAt >= -JUMP_ENDS_MS
+         ) {
+             this.closedAt = endedAt;
+             this.config.closedInPause?.(endedAt);

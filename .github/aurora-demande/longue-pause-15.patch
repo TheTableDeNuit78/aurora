@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-rest.ts b/libs/ui/playback/src/lib/html-video-player/html-video-rest.ts
+index 8c2c1cdc..b0ed9b56 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-rest.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-rest.ts
+@@ -87,7 +87,6 @@ export class HtmlVideoRest {
+             return;
+         }
+         if (!this.awaited && !copy) return;
+-        this.due = false;
+         this.stopTimer();
+         this.grow();
+         this.config.video.dispatchEvent(

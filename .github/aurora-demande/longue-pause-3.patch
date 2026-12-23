@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index 589be6c6..eeb63681 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -356,7 +356,7 @@ export class PlayingStreamsService {
+             this.lostIds.add(id);
+             this.restingIds.add(id);
+         });
+-        this.noteLoss(url, at);
++        void at;
+     }
+ 
+     /**

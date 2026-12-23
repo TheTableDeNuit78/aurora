@@ -1,0 +1,12 @@
+diff --git a/libs/shared/logging/src/lib/describe-for-report.ts b/libs/shared/logging/src/lib/describe-for-report.ts
+index 8c31c543..309c6e86 100644
+--- a/libs/shared/logging/src/lib/describe-for-report.ts
++++ b/libs/shared/logging/src/lib/describe-for-report.ts
+@@ -199,7 +199,6 @@ function hideInLine(line: string): string {
+     const hidden = [
+         keepCodePlaces,
+         hideAddresses,
+-        hideSecrets,
+         hidePaths,
+         hideFilmFiles,
+         hideQuoted,

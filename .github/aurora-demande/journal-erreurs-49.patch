@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-general-section.component.html b/apps/web/src/app/settings/settings-general-section.component.html
+index 0b1b98b6..7209f7c1 100644
+--- a/apps/web/src/app/settings/settings-general-section.component.html
++++ b/apps/web/src/app/settings/settings-general-section.component.html
+@@ -407,7 +407,7 @@
+         </div>
+     </section>
+ 
+-    @if (supportsErrorReport()) {
++    @if (supportsErrorReport() || true) {
+         <section class="settings-section" data-test-id="error-report-setting">
+             <div class="settings-section__header">
+                 <h3>{{ 'SETTINGS.CARD_ERROR_REPORT' | translate }}</h3>

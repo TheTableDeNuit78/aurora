@@ -1,371 +1,894 @@
 {
- "source": "f4372eaab549ad613b36164e50ccc647d249e67f",
+ "source": "35e614969454590ae6479bb3fd8d5ee20f64347f",
  "lots": [
-  "f1",
-  "plateformes.cjs"
+  "commit",
+  "longue-pause.cjs",
+  "journal-erreurs.cjs"
  ],
- "base": "35e614969454590ae6479bb3fd8d5ee20f64347f",
- "copie": "f1",
- "verts": [],
- "fausses": [],
+ "base": "284de1304b4eeeb7f58d9456c3e0d4263e4f0c69",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "longue-pause-avant.png",
+    "longue-pause-endormi.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "error-report.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "longue-pause-endort",
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "le film n'est pas rendu petit : Chromium garde sa connexion",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+    "de": 390,
+    "a": 392
+   }
+  },
+  {
+   "id": "journal-erreurs-muet",
+   "e2e": "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "la page donne ses erreurs telles quelles : « [object Object] »",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
+    "de": 95,
+    "a": 110
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/events/error-report.events.spec.ts",
+   "apps/electron-backend/src/app/services/error-journal-install.spec.ts",
+   "apps/electron-backend/src/app/services/error-journal.spec.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
    "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/template-translation-keys.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts"
+   "apps/web/src/app/services/page-errors-in-words.spec.ts",
+   "apps/web/src/app/settings/settings-error-report.component.spec.ts",
+   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-search-registry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
+   "libs/shared/logging/src/lib/describe-for-report.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "plateformes-1",
+    "id": "longue-pause-1",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "asks the platforms of a country, then a page of what one of them has",
-    "dit": "les plateformes du monde entier"
+    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
+    "dit": "un film endormi compte encore une connexion"
    },
    {
-    "id": "plateformes-2",
+    "id": "longue-pause-2",
     "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "asks the platforms of a country, then a page of what one of them has",
-    "dit": "seulement les titres que Netflix a dans toutes ses offres"
+    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
+    "dit": "un film endormi garde sa place"
    },
    {
-    "id": "plateformes-3",
+    "id": "longue-pause-3",
     "specs": [
-     "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "allows every path the app client asks TMDB for",
-    "dit": "le PC refuse la liste d’une plateforme au téléphone"
+    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
+    "dit": "ses arrêts d’avant cachent encore un parent"
    },
    {
-    "id": "plateformes-4",
+    "id": "longue-pause-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "knows a platform under a new name by its id, a new offer by its name",
-    "dit": "une plateforme au nom changé disparaît"
+    "tombe": "takes a film asleep for a place lost when it closed, until he plays it",
+    "dit": "réveillé, il reste sans connexion"
    },
    {
-    "id": "plateformes-5",
+    "id": "longue-pause-5",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts"
     ],
-    "tombe": "knows a platform under a new name by its id, a new offer by its name",
-    "dit": "une offre neuve n’est pas reconnue"
+    "tombe": "adds what the phone reads to what this app reads, for the downloads’ pause",
+    "dit": "partout, un film endormi compte encore"
    },
    {
-    "id": "plateformes-6",
+    "id": "longue-pause-6",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
     ],
-    "tombe": "knows a platform under a new name by its id, a new offer by its name",
-    "dit": "la boutique d’Apple passe pour Apple TV+"
+    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
+    "dit": "au réveil, les téléchargements continuent"
    },
    {
-    "id": "plateformes-7",
+    "id": "longue-pause-7",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
     ],
-    "tombe": "asks five pages at a time and never past the last one",
-    "dit": "des pages demandées après la dernière"
+    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
+    "dit": "un téléchargement ajouté pendant le sommeil est arrêté"
    },
    {
-    "id": "plateformes-8",
+    "id": "longue-pause-8",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
     ],
-    "tombe": "keeps the French name, the original one when it differs, and the year",
-    "dit": "le nom d’origine redit quand il est le même"
+    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
+    "dit": "ce qu’il a relancé n’est plus remis en pause au réveil"
    },
    {
-    "id": "plateformes-9",
+    "id": "longue-pause-9",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
     ],
-    "tombe": "asks France’s platforms once, then reads them from the base",
-    "dit": "une réponse d’hier sert pour toujours"
+    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
+    "dit": "un téléchargement repris à la main endort encore le film"
    },
    {
-    "id": "plateformes-10",
+    "id": "longue-pause-10",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
     ],
-    "tombe": "gives every copy of a title, never the film of another year",
-    "dit": "le film d’une autre année est montré"
+    "tombe": "lets what it paused go on, and pauses it again once he plays the film",
+    "dit": "un téléchargement qui repart seul attend encore un film endormi"
    },
    {
-    "id": "plateformes-11",
+    "id": "longue-pause-11",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "puts the titles that follow after those already placed",
-    "dit": "un titre du 2e lot passe devant ceux du 1er"
+    "tombe": "is left as it is when no download waits",
+    "dit": "un film s’endort sans téléchargement qui attend"
    },
    {
-    "id": "plateformes-12",
+    "id": "longue-pause-12",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "looks for the original name only when the French one finds nothing",
-    "dit": "le nom d’origine cherché même quand le français suffit"
+    "tombe": "that had closed by itself is said when a download waits, nothing touched",
+    "dit": "un film fermé seul est dit sans téléchargement qui attend"
    },
    {
-    "id": "plateformes-13",
+    "id": "longue-pause-13",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "offers nothing without TMDB, nor on Direct",
-    "dit": "Direct offre les plateformes des séries"
+    "tombe": "gives its place back after fifteen minutes, its picture untouched",
+    "dit": "l’image reste toute petite"
    },
    {
-    "id": "plateformes-14",
+    "id": "longue-pause-14",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "shows the platform’s titles, and asks for more only while the list is short",
-    "dit": "TMDB demandé sans fin"
+    "tombe": "gives its place back after fifteen minutes, its picture untouched",
+    "dit": "la copie de l’image reste posée"
    },
    {
-    "id": "plateformes-15",
+    "id": "longue-pause-15",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "shows the platform’s titles, and asks for more only while the list is short",
-    "dit": "la suite jamais demandée"
+    "tombe": "gives its place back after fifteen minutes, its picture untouched",
+    "dit": "le sommeil redit à chaque fin"
    },
    {
-    "id": "plateformes-16",
+    "id": "longue-pause-16",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "says TMDB’s silence, and asks the same titles again",
-    "dit": "après un silence, tout redemandé depuis le début"
+    "tombe": "is back as it was at once: forty seconds with its connection open",
+    "dit": "une connexion jamais fermée laisse l’image petite"
    },
    {
-    "id": "plateformes-17",
+    "id": "longue-pause-17",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "drops the answer of a platform left meanwhile",
-    "dit": "la réponse d’une plateforme quittée est montrée"
+    "tombe": "waits fifteen more minutes after a jump",
+    "dit": "un saut arrête l’attente pour de bon"
    },
    {
-    "id": "plateformes-18",
+    "id": "longue-pause-18",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "matches the titles again when the account’s films change",
-    "dit": "un film ajouté n’entre pas dans sa plateforme"
+    "tombe": "is left as it is when it is on the phone",
+    "dit": "le téléphone endort ses films"
    },
    {
-    "id": "plateformes-19",
+    "id": "longue-pause-19",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "forgets a filter kept by the store from a page gone",
-    "dit": "le filtre d’une page fermée reste posé"
+    "tombe": "is left as it is when it is a channel",
+    "dit": "une chaîne s’endort"
    },
    {
-    "id": "plateformes-20",
+    "id": "longue-pause-20",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "shows the titles of a platform in its own order until leaving Movies",
-    "dit": "la plateforme ne filtre rien"
+    "tombe": "is left as it is when the audio relay reads it",
+    "dit": "un film au son converti s’endort"
    },
    {
-    "id": "plateformes-21",
+    "id": "longue-pause-21",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "shows the titles of a platform in its own order until leaving Movies",
-    "dit": "l’ordre de TMDB perdu"
+    "tombe": "is left as it is when it was cut meanwhile",
+    "dit": "un film coupé en pause s’endort"
    },
    {
-    "id": "plateformes-22",
+    "id": "longue-pause-22",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "shows the titles of a platform in its own order until leaving Movies",
-    "dit": "Séries garde la plateforme de Films"
+    "tombe": "is left as it is when it is in its small window",
+    "dit": "la petite fenêtre s’endort"
    },
    {
-    "id": "plateformes-23",
+    "id": "longue-pause-23",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "shows the titles of a platform in its own order until leaving Movies",
-    "dit": "la page remonte à chaque centaine de titres"
+    "tombe": "he jumped in it, the end of the request before heard after",
+    "dit": "un saut en pause passe pour une fermeture"
    },
    {
-    "id": "plateformes-24",
+    "id": "longue-pause-24",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "replaces the same list, keeps the others, and drops the oldest past the bound",
-    "dit": "la place de Netflix prise pour celle de toute la liste"
+    "tombe": "leaves a cut on the PC to Electron, which holds the request",
+    "dit": "au PC, la page coupe le film avant Electron"
    },
    {
-    "id": "plateformes-25",
+    "id": "longue-pause-25",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts"
     ],
-    "tombe": "names the platform chosen, and nothing without one (idea 65)",
-    "dit": "la place gardée ne dit pas sa plateforme"
+    "tombe": "Electron holds its request, on the PC",
+    "dit": "au PC, la page retient aussi la demande"
    },
    {
-    "id": "plateformes-26",
+    "id": "longue-pause-26",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "tells the page a platform on its way, its failure, and lets it go for an order asked",
-    "dit": "le tri reste offert sur une plateforme"
+    "tombe": "asks no more for its next request, but does after a cut",
+    "dit": "« Lecture » ne demande pas la place"
    },
    {
-    "id": "plateformes-27",
+    "id": "longue-pause-27",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "tells the page a platform on its way, its failure, and lets it go for an order asked",
-    "dit": "« Nouveautés » garde la plateforme"
+    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
+    "dit": "la place demandée deux fois"
    },
    {
-    "id": "plateformes-28",
+    "id": "longue-pause-28",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "tells the page a platform on its way, its failure, and lets it go for an order asked",
-    "dit": "la page dit « rien » pendant la recherche"
+    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
+    "dit": "la place reprise avant la réponse"
    },
    {
-    "id": "plateformes-29",
+    "id": "longue-pause-29",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "tells the page a platform on its way, its failure, and lets it go for an order asked",
-    "dit": "« Réessayer » ne redemande rien"
+    "tombe": "asks no more for its next request, but does after a cut",
+    "dit": "réveillé, il redemande et se croit plein"
    },
    {
-    "id": "plateformes-30",
+    "id": "longue-pause-30",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
-    "dit": "le nombre d’une liste qui grandit donné pour le dernier"
+    "tombe": "asks no more for its next request, but does after a cut",
+    "dit": "une vraie coupure après le réveil passe sans demander"
    },
    {
-    "id": "plateformes-31",
+    "id": "longue-pause-31",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
-    "dit": "la grille garde sa place d’une plateforme à l’autre"
+    "tombe": "asks no more for its next request, but does after a cut",
+    "dit": "le laissez-passer sert encore après une vraie coupure"
    },
    {
-    "id": "plateformes-32",
+    "id": "longue-pause-32",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
-    "dit": "la source JustWatch jamais nommée"
+    "tombe": "says « Compte plein » while the place is counted, and waits until his own is forgotten",
+    "dit": "l’attente s’arrête avant que sa place soit oubliée"
    },
    {
-    "id": "plateformes-33",
+    "id": "longue-pause-33",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "offers the platforms, chooses one, and says what TMDB is at",
-    "dit": "la plateforme choisie pas dite choisie"
+    "tombe": "is forgotten once he opens another film",
+    "dit": "un autre film hérite du sommeil"
    },
    {
-    "id": "plateformes-34",
+    "id": "longue-pause-34",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "counts as the old \"106 174 résultat(s)\", grouped as the language does",
-    "dit": "le nombre du téléphone donné pour le dernier"
+    "tombe": "says nothing of a film that never played",
+    "dit": "un film jamais lu s’endort"
    },
    {
-    "id": "plateformes-35",
+    "id": "longue-pause-35",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "says a platform has nothing here, and shows every title again",
-    "dit": "une plateforme sans rien ici ne le dit pas"
+    "tombe": "says nothing of Direct",
+    "dit": "une chaîne rend sa place"
    },
    {
-    "id": "plateformes-36",
+    "id": "longue-pause-36",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "opens the platforms, « Toutes » first, and applies the one touched",
-    "dit": "aucun retour à « Toutes » dans la feuille"
+    "tombe": "says nothing of a film cut in his pause",
+    "dit": "un film coupé en pause est dit endormi"
    },
    {
-    "id": "plateformes-37",
+    "id": "longue-pause-37",
     "specs": [
-     "apps/web/src/app/french-no-break-spaces.spec.ts",
-     "apps/web/src/app/french-tu.spec.ts",
-     "apps/web/src/app/template-translation-keys.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
     ],
-    "tombe": "puts a no-break space before ; : ! ?",
-    "dit": "une ligne qui commence par « : »"
+    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
+    "dit": "Electron n’apprend pas le sommeil"
+   },
+   {
+    "id": "longue-pause-38",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+    ],
+    "tombe": "plays at once at his « Lecture », its place asked once meanwhile",
+    "dit": "le lecteur ne sait pas qu’un téléchargement attend"
+   },
+   {
+    "id": "longue-pause-39",
+    "specs": [
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
+    ],
+    "tombe": "put to sleep by the page (",
+    "dit": "la demande d’un film endormi part sans la page"
+   },
+   {
+    "id": "longue-pause-40",
+    "specs": [
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
+    ],
+    "tombe": "put to sleep by the page (",
+    "dit": "un film réveillé redemande à chaque saut"
+   },
+   {
+    "id": "longue-pause-41",
+    "specs": [
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
+    ],
+    "tombe": "put to sleep by the page (",
+    "dit": "l’autre adresse d’un film endormi pas reconnue"
+   },
+   {
+    "id": "longue-pause-42",
+    "specs": [
+     "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts"
+    ],
+    "tombe": "asks about the films the page put to sleep, whatever else it says",
+    "dit": "un message mal formé fait tomber la garde"
+   },
+   {
+    "id": "journal-erreurs-1",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "hides every value of a write the database failed",
+    "dit": "les valeurs d’une écriture ratée dans la base sont dites"
+   },
+   {
+    "id": "journal-erreurs-2",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "hides a received text quoted by JSON.parse, quotes inside it",
+    "dit": "une citation qui va à la ligne est dite"
+   },
+   {
+    "id": "journal-erreurs-3",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "says a text given beside the message only when it is a failure",
+    "dit": "un titre donné à côté du message est dit"
+   },
+   {
+    "id": "journal-erreurs-4",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "says the sentence given after the name of who speaks",
+    "dit": "la phrase après le nom de qui parle est cachée"
+   },
+   {
+    "id": "journal-erreurs-5",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "hides the file of a download: Unhandled error for Les Évadés.ts:",
+    "dit": "le fichier d’un téléchargement est dit"
+   },
+   {
+    "id": "journal-erreurs-6",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "hides what is personal in: rtmp://hugo59:motdepasse@192.168.1.4/live",
+    "dit": "une adresse est dite"
+   },
+   {
+    "id": "journal-erreurs-7",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "hides what is personal in: getaddrinfo ENOTFOUND monfournisseur.example.tv",
+    "dit": "le nom d’un serveur est dit"
+   },
+   {
+    "id": "journal-erreurs-8",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "hides what is personal in: password=motdepasse; next",
+    "dit": "un mot de passe nommé est dit"
+   },
+   {
+    "id": "journal-erreurs-9",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "hides what is personal in: Liste « Les Évadés » refusée",
+    "dit": "un texte entre guillemets est dit"
+   },
+   {
+    "id": "journal-erreurs-10",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "hides what is personal in: Refused 4f9a1c07be2d4e6f8a90b1c2d3e4",
+    "dit": "une clé longue est dite"
+   },
+   {
+    "id": "journal-erreurs-11",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "hides what is personal in: ",
+    "dit": "un chemin du disque est dit"
+   },
+   {
+    "id": "journal-erreurs-12",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "keeps the first sentence and what failed, with the place in the code",
+    "dit": "la place dans le code est cachée avec le reste"
+   },
+   {
+    "id": "journal-erreurs-13",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "leaves a cause as it is: getaddrinfo ENOTFOUND api.themoviedb.org",
+    "dit": "le nom de TMDB est caché aussi"
+   },
+   {
+    "id": "journal-erreurs-14",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "names an object by its keys, never by its texts",
+    "dit": "les textes d’un objet sont dits"
+   },
+   {
+    "id": "journal-erreurs-15",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "names an object by its keys, never by its texts",
+    "dit": "une clé d’objet qui est un titre est dite"
+   },
+   {
+    "id": "journal-erreurs-16",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "stays short, whatever it is given",
+    "dit": "une ligne sans fin est lue en entier"
+   },
+   {
+    "id": "journal-erreurs-17",
+    "specs": [
+     "libs/shared/logging/src/lib/describe-for-report.spec.ts"
+    ],
+    "tombe": "stays short, whatever it is given",
+    "dit": "une cause qui se cite elle-même est suivie plus loin"
+   },
+   {
+    "id": "journal-erreurs-18",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "touches no file before three seconds, then writes without being waited for",
+    "dit": "le journal écrit avant ses trois secondes"
+   },
+   {
+    "id": "journal-erreurs-19",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "touches no file before three seconds, then writes without being waited for",
+    "dit": "l’app attend le disque"
+   },
+   {
+    "id": "journal-erreurs-20",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "says a repeated error once, with its count, and its next lines set back",
+    "dit": "une erreur répétée est écrite à chaque fois"
+   },
+   {
+    "id": "journal-erreurs-21",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "hides what is personal, whoever says it",
+    "dit": "le journal croit celui qui parle sur parole"
+   },
+   {
+    "id": "journal-erreurs-22",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "counts what loops instead of keeping it, and stops reading it",
+    "dit": "une erreur qui boucle est mise en mots sans fin"
+   },
+   {
+    "id": "journal-erreurs-23",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "never holds more than a megabyte, the oldest thrown away",
+    "dit": "le journal grossit sans fin"
+   },
+   {
+    "id": "journal-erreurs-24",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "says at its next start that Aurora stopped without closing, once",
+    "dit": "un arrêt sans fermeture ne se dit pas"
+   },
+   {
+    "id": "journal-erreurs-25",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "closes once, and hears nothing after",
+    "dit": "le journal écoute encore après la fermeture"
+   },
+   {
+    "id": "journal-erreurs-26",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "never breaks the app: a folder gone, a file held, words that throw",
+    "dit": "un dossier disparu fait tomber l’app"
+   },
+   {
+    "id": "journal-erreurs-27",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal.spec.ts"
+    ],
+    "tombe": "never breaks the app: a folder gone, a file held, words that throw",
+    "dit": "des mots qui lèvent font tomber l’app"
+   },
+   {
+    "id": "journal-erreurs-28",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
+    ],
+    "tombe": "hears the console of the PC, which still says it as it was",
+    "dit": "les avertissements du PC ne sont pas entendus"
+   },
+   {
+    "id": "journal-erreurs-29",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
+    ],
+    "tombe": "hears the console of the PC, which still says it as it was",
+    "dit": "la console du PC se tait"
+   },
+   {
+    "id": "journal-erreurs-30",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
+    ],
+    "tombe": "hears the errors and the warnings of the page, with their place",
+    "dit": "tout ce que dit la page est gardé"
+   },
+   {
+    "id": "journal-erreurs-31",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
+    ],
+    "tombe": "hears the threads of the database and of the guide",
+    "dit": "les tâches de fond ne sont pas entendues"
+   },
+   {
+    "id": "journal-erreurs-32",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
+    ],
+    "tombe": "writes at once what may be the last thing: an error, a page that falls",
+    "dit": "l’erreur qui arrête l’app attend trois secondes"
+   },
+   {
+    "id": "journal-erreurs-33",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
+    ],
+    "tombe": "writes at once what may be the last thing: an error, a page that falls",
+    "dit": "la page tombée attend trois secondes"
+   },
+   {
+    "id": "journal-erreurs-34",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
+    ],
+    "tombe": "says which process fell, never the one that ended well",
+    "dit": "un processus bien fini passe pour tombé"
+   },
+   {
+    "id": "journal-erreurs-35",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
+    ],
+    "tombe": "closes when Windows shuts down, or when the app has quit",
+    "dit": "Windows qui s’éteint passe pour un arrêt"
+   },
+   {
+    "id": "journal-erreurs-36",
+    "specs": [
+     "apps/electron-backend/src/app/services/error-journal-install.spec.ts"
+    ],
+    "tombe": "closes when Windows shuts down, or when the app has quit",
+    "dit": "Aurora fermée passe pour un arrêt"
+   },
+   {
+    "id": "journal-erreurs-37",
+    "specs": [
+     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
+    ],
+    "tombe": "looks once more for the values of his accounts",
+    "dit": "les vraies valeurs des comptes ne sont plus cherchées"
+   },
+   {
+    "id": "journal-erreurs-38",
+    "specs": [
+     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
+    ],
+    "tombe": "does not wait for ever for a database that never answers",
+    "dit": "le rapport attend une base muette"
+   },
+   {
+    "id": "journal-erreurs-39",
+    "specs": [
+     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
+    ],
+    "tombe": "goes without them when the database fails, and says so",
+    "dit": "une base en panne empêche le rapport"
+   },
+   {
+    "id": "journal-erreurs-40",
+    "specs": [
+     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
+    ],
+    "tombe": "keeps the last entries, whole, in a text he can paste",
+    "dit": "le rapport est trop long pour être collé"
+   },
+   {
+    "id": "journal-erreurs-41",
+    "specs": [
+     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
+    ],
+    "tombe": "copies the journal under the version, and counts its errors",
+    "dit": "une erreur répétée compte pour une"
+   },
+   {
+    "id": "journal-erreurs-42",
+    "specs": [
+     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
+    ],
+    "tombe": "says which commit the app was built from, when it is known",
+    "dit": "le rapport ne dit pas sa construction"
+   },
+   {
+    "id": "journal-erreurs-43",
+    "specs": [
+     "apps/electron-backend/src/app/events/error-report.events.spec.ts"
+    ],
+    "tombe": "says when another program holds the clipboard",
+    "dit": "un presse-papiers pris passe pour une copie"
+   },
+   {
+    "id": "journal-erreurs-44",
+    "specs": [
+     "apps/web/src/app/services/page-errors-in-words.spec.ts"
+    ],
+    "tombe": "gives the console one text, with the error and its place in the code",
+    "dit": "la page donne ses erreurs telles quelles"
+   },
+   {
+    "id": "journal-erreurs-45",
+    "specs": [
+     "apps/web/src/app/services/page-errors-in-words.spec.ts"
+    ],
+    "tombe": "says an error nobody can read, and throws nothing",
+    "dit": "une erreur illisible en fait une de plus"
+   },
+   {
+    "id": "journal-erreurs-46",
+    "specs": [
+     "apps/web/src/app/settings/settings-error-report.component.spec.ts"
+    ],
+    "tombe": "says that nothing was copied: the clipboard held",
+    "dit": "le bouton dit copié sans l’être"
+   },
+   {
+    "id": "journal-erreurs-47",
+    "specs": [
+     "apps/web/src/app/settings/settings-error-report.component.spec.ts"
+    ],
+    "tombe": "says that nothing was copied: the PC in error",
+    "dit": "le PC en erreur laisse le bouton gris"
+   },
+   {
+    "id": "journal-erreurs-48",
+    "specs": [
+     "apps/web/src/app/settings/settings-error-report.component.spec.ts"
+    ],
+    "tombe": "says nothing before the click, then waits for the PC, once",
+    "dit": "deux clics demandent deux rapports"
+   },
+   {
+    "id": "journal-erreurs-49",
+    "specs": [
+     "apps/web/src/app/settings/settings-general-section.component.spec.ts"
+    ],
+    "tombe": "offers « Copier le rapport » last, in the app on the PC only",
+    "dit": "la carte se montre dans un navigateur"
+   },
+   {
+    "id": "journal-erreurs-50",
+    "specs": [
+     "apps/web/src/app/settings/settings-search-registry.spec.ts"
+    ],
+    "tombe": "registers every anchored row exactly once",
+    "dit": "la recherche des Réglages ne connaît pas la ligne"
+   },
+   {
+    "id": "journal-erreurs-51",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "never loads the updater, and still registers every other group",
+    "dit": "le PC n’écoute pas la demande"
+   },
+   {
+    "id": "journal-erreurs-52",
+    "specs": [
+     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+    ],
+    "tombe": "with the expected arguments",
+    "dit": "la page demande sur un autre canal"
    }
   ],
   "formes": [
-   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-paths.ts",
-   "apps/web-backend/src/app/tmdb-proxy/tmdb-proxy-router.spec.ts",
-   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
+   "apps/electron-backend-e2e/src/sound-film.fixture.ts",
+   "apps/electron-backend-e2e/src/support/slow-xtream-portal.ts",
+   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/events/error-report.events.spec.ts",
+   "apps/electron-backend/src/app/events/error-report.events.ts",
+   "apps/electron-backend/src/app/services/aurora-build.ts",
+   "apps/electron-backend/src/app/services/error-journal-install.spec.ts",
+   "apps/electron-backend/src/app/services/error-journal-install.ts",
+   "apps/electron-backend/src/app/services/error-journal.spec.ts",
+   "apps/electron-backend/src/app/services/error-journal.ts",
+   "apps/electron-backend/src/app/services/error-report.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.ts",
+   "apps/electron-backend/src/main.ts",
+   "apps/web/src/app/services/page-errors-in-words.spec.ts",
+   "apps/web/src/app/services/page-errors-in-words.ts",
+   "apps/web/src/app/settings/settings-error-report.component.spec.ts",
+   "apps/web/src/app/settings/settings-error-report.component.ts",
+   "apps/web/src/app/settings/settings-general-section.component.html",
+   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-general-section.component.ts",
+   "apps/web/src/app/settings/settings.component.html",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.html",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-item-subtitle.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-platforms/catalog-platforms.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts",
-   "libs/portal/shared/util/src/lib/portal-catalog-facade.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-content.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/known-platforms.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/platform-titles.service.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
-   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.summary.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-api-client.ts",
-   "libs/shared/tmdb/src/lib/tmdb.types.ts"
+   "apps/web/src/main.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/ipc-commands.ts",
+   "libs/shared/logging/src/lib/describe-for-report.spec.ts",
+   "libs/shared/logging/src/lib/describe-for-report.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-rest.ts",
+   "libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts"
   ]
  }
 }

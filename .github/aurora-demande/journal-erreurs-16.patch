@@ -1,0 +1,13 @@
+diff --git a/libs/shared/logging/src/lib/describe-for-report.ts b/libs/shared/logging/src/lib/describe-for-report.ts
+index 8c31c543..cb98864a 100644
+--- a/libs/shared/logging/src/lib/describe-for-report.ts
++++ b/libs/shared/logging/src/lib/describe-for-report.ts
+@@ -20,7 +20,7 @@ const MAX_KEYS = 12;
+ const MAX_CAUSES = 3;
+ const MAX_LINE_LENGTH = 600;
+ /** Read of a line, and of a text: past these, hiding would hold the app. */
+-const MAX_READ_LENGTH = 1_000;
++const MAX_READ_LENGTH = 100_000;
+ const MAX_LINES = 40;
+ 
+ /** What an object may say in words; everything else in it is hidden. */

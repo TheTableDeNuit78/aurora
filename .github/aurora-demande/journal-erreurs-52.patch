@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index d00fc47b..2598e8a0 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -692,7 +692,7 @@ const electronApi: ElectronBridgeApi = {
+         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { url }),
+     resetAllHostConnectivityGuards: () =>
+         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { all: true }),
+-    copyErrorReport: () => ipcRenderer.invoke('ERROR_REPORT:COPY'),
++    copyErrorReport: () => ipcRenderer.invoke('ERROR_REPORT'),
+     xtreamRequest: (payload: {
+         userAgent?: string;
+         probe?: SourceProbeContext;
