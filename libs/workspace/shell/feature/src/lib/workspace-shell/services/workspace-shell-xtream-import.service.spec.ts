@@ -59,8 +59,25 @@ describe('WorkspaceShellXtreamImportService', () => {
 
     describe('import overlay visibility', () => {
         const activeImportSessionId = signal<string | null>(null);
+        const isCancellingImport = signal(false);
+        const runtime = { isElectron: false };
         const isImporting = signal(false);
-        const refreshPreparation = signal<{ playlistId: string } | null>(null);
+        const isFirstImport = signal(true);
+        const activeImportContentType = signal<
+            'live' | 'vod' | 'series' | null
+        >(null);
+        const activeImportCurrentCount = signal(0);
+        const activeImportTotalCount = signal(0);
+        const currentImportPhase = signal<string | null>(null);
+        const refreshPreparation = signal<{
+            playlistId: string;
+            phase?: string;
+            current?: number;
+            total?: number;
+        } | null>(null);
+        const isRefreshWorking = signal(false);
+        const account = { provider: 'xtreams', playlistId: 'portal-1' };
+        const currentContext = signal<typeof account | null>(account);
         const currentSection = signal('vod');
         type LoadState = 'idle' | 'loading' | 'ready' | 'error';
         /** An import's start: every type loading, as the store sets it. */
@@ -74,14 +91,28 @@ describe('WorkspaceShellXtreamImportService', () => {
             vod: LoadState;
             series: LoadState;
         }>(allLoading);
+        const allReady = {
+            live: 'ready',
+            vod: 'ready',
+            series: 'ready',
+        } as const;
         let actions: ActionsSubject;
         let service: WorkspaceShellXtreamImportService;
 
         beforeEach(() => {
             jest.useFakeTimers();
             activeImportSessionId.set(null);
+            isCancellingImport.set(false);
+            runtime.isElectron = false;
             isImporting.set(false);
+            isFirstImport.set(true);
+            activeImportContentType.set(null);
+            activeImportCurrentCount.set(0);
+            activeImportTotalCount.set(0);
+            currentImportPhase.set(null);
             refreshPreparation.set(null);
+            isRefreshWorking.set(false);
+            currentContext.set(account);
             currentSection.set('vod');
             contentLoadStateByType.set(allLoading);
             actions = new ActionsSubject();
@@ -94,24 +125,40 @@ describe('WorkspaceShellXtreamImportService', () => {
                         provide: XtreamStore,
                         useValue: {
                             activeImportSessionId,
+                            isCancellingImport,
                             isImporting,
+                            isFirstImport,
                             contentLoadStateByType,
                             contentInitBlockReason: signal(null),
+                            activeImportContentType,
+                            activeImportCurrentCount,
+                            activeImportTotalCount,
+                            currentImportPhase,
+                            currentPlaylist: signal(null),
+                            liveStreams: signal([]),
+                            vodStreams: signal([]),
+                            serialStreams: signal([]),
+                            // The store drops the session at the click.
+                            cancelImport: async () =>
+                                activeImportSessionId.set(null),
                         },
                     },
                     {
                         provide: PlaylistRefreshActionService,
-                        useValue: { refreshPreparation },
+                        useValue: {
+                            refreshPreparation,
+                            isWorking: isRefreshWorking,
+                        },
                     },
-                    { provide: RuntimeCapabilitiesService, useValue: {} },
+                    {
+                        provide: RuntimeCapabilitiesService,
+                        useValue: runtime,
+                    },
                     {
                         provide: WorkspaceShellRouteStateService,
                         useValue: {
                             currentRoute: signal({ kind: 'xtreams' }),
-                            currentContext: signal({
-                                provider: 'xtreams',
-                                playlistId: 'portal-1',
-                            }),
+                            currentContext,
                             currentSection,
                         },
                     },
@@ -224,8 +271,11 @@ describe('WorkspaceShellXtreamImportService', () => {
 
             advance(300 - 1);
             expect(service.showAuroraLoadingScreen()).toBe(true);
+            expect(service.workRing()).toBeNull();
             advance(1);
             expect(service.showAuroraLoadingScreen()).toBe(false);
+            // Nor does the bar's ring come up behind it.
+            expect(service.workRing()).toBeNull();
         });
 
         it('shows the screen at once for an account added in this session', () => {
@@ -306,6 +356,38 @@ describe('WorkspaceShellXtreamImportService', () => {
             expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
+        it.each([
+            { where: 'on the PC', pc: true, app: false, offered: true },
+            {
+                where: 'in the phone app (4.18)',
+                pc: false,
+                app: true,
+                offered: true,
+            },
+            {
+                where: 'never in a browser',
+                pc: false,
+                app: false,
+                offered: false,
+            },
+        ])(
+            'offers « Arrêter la synchronisation » $where',
+            ({ pc, app, offered }) => {
+                runtime.isElectron = pc;
+                const phone = globalThis as { AuroraPhone?: unknown };
+                if (app) phone.AuroraPhone = { tell: jest.fn() };
+                try {
+                    expect(service.canCancelXtreamImport()).toBe(false);
+                    activeImportSessionId.set('session-1');
+                    expect(service.canCancelXtreamImport()).toBe(offered);
+                    isCancellingImport.set(true);
+                    expect(service.canCancelXtreamImport()).toBe(false);
+                } finally {
+                    delete phone.AuroraPhone;
+                }
+            }
+        );
+
         it('"Ouvrir Aurora" closes the ready screen at once', () => {
             remoteImport(AURORA_LOADING_SCREEN_DELAY_MS + 50);
             expect(service.isAuroraLoadingReady()).toBe(true);
@@ -315,17 +397,146 @@ describe('WorkspaceShellXtreamImportService', () => {
             expect(service.showAuroraLoadingScreen()).toBe(false);
         });
 
-        it('keeps one screen when a refresh prepares, then imports', () => {
-            refreshPreparation.set({ playlistId: 'portal-1' });
-            advance(AURORA_LOADING_SCREEN_DELAY_MS);
-            expect(service.showAuroraLoadingScreen()).toBe(true);
+        describe('the bar’s ring, the pages left free (idea 111)', () => {
+            const ring = () => service.workRing();
+            const isCovered = () => service.showAuroraLoadingScreen();
 
-            refreshPreparation.set(null);
-            activeImportSessionId.set('session-1');
-            isImporting.set(true);
-            advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
-            expect(service.isAuroraLoadingReady()).toBe(false);
-            expect(service.showAuroraLoadingScreen()).toBe(true);
+            it('says one work from a refresh’s preparation to the end of its import, never going back nor covering a page', () => {
+                contentLoadStateByType.set(allReady);
+                refreshPreparation.set({
+                    playlistId: 'portal-1',
+                    phase: 'deleting-content',
+                    current: 3,
+                    total: 4,
+                });
+                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+                expect(isCovered()).toBe(false);
+                // Three quarters of the first of four steps.
+                expect(ring()).toEqual({
+                    percent: 18,
+                    label: 'WORKSPACE.SHELL.XTREAM_REFRESH_DELETING_CONTENT',
+                });
+
+                // The import's session opens; the provider is asked for the
+                // account, with no phase yet, however long it takes.
+                isFirstImport.set(false);
+                contentLoadStateByType.set(allLoading);
+                activeImportSessionId.set('session-1');
+                refreshPreparation.set(null);
+                advance(60_000);
+                expect(ring()).toEqual({
+                    percent: 25,
+                    label: 'WORKSPACE.SHELL.UPDATING',
+                });
+
+                // The open page's own content still waits, uncovered.
+                currentSection.set('series');
+                isImporting.set(true);
+                currentImportPhase.set('loading-series');
+                activeImportContentType.set('series');
+                activeImportCurrentCount.set(1);
+                activeImportTotalCount.set(2);
+                advance(AURORA_LOADING_SCREEN_MIN_VISIBLE_MS);
+                expect(isCovered()).toBe(false);
+                expect(ring()).toEqual({
+                    percent: 37,
+                    label: 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING',
+                });
+
+                activeImportSessionId.set(null);
+                isImporting.set(false);
+                activeImportContentType.set(null);
+                advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+                expect(ring()?.percent).toBe(37);
+                advance(1);
+                expect(ring()).toBeNull();
+                expect(isCovered()).toBe(false);
+            });
+
+            it('turns without a number for an update in place, 450 ms after its start and as long after its end', () => {
+                isRefreshWorking.set(true);
+                advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+                expect(ring()).toBeNull();
+                advance(1);
+                expect(ring()).toEqual({
+                    percent: null,
+                    label: 'WORKSPACE.SHELL.UPDATING',
+                });
+
+                // A page opened meanwhile reads its saved catalog: no number.
+                activeImportSessionId.set('session-1');
+                advance(0);
+                expect(ring()?.percent).toBeNull();
+                activeImportSessionId.set(null);
+
+                isRefreshWorking.set(false);
+                advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
+                expect(ring()).not.toBeNull();
+                advance(1);
+                expect(ring()).toBeNull();
+            });
+
+            it('opens the loading screen over any page, which gives way to the ring again, then ends with the work', () => {
+                // A first import, left for Home.
+                currentContext.set(null);
+                currentSection.set('dashboard');
+                activeImportSessionId.set('session-1');
+                isImporting.set(true);
+                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+                const ringAt = Date.now();
+                advance(5_000);
+                expect(isCovered()).toBe(false);
+                expect(ring()?.percent).toBe(0);
+
+                service.openLoadingScreen();
+                advance(0);
+                expect(isCovered()).toBe(true);
+                expect(ring()).toBeNull();
+                // It counts its seconds from the ring's.
+                expect(service.auroraLoadingShownAt()).toBe(ringAt);
+
+                service.continueWithoutWaiting();
+                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+                expect(isCovered()).toBe(false);
+                expect(ring()?.percent).toBe(0);
+
+                service.openLoadingScreen();
+                advance(0);
+                expect(isCovered()).toBe(true);
+                contentLoadStateByType.set(allReady);
+                activeImportSessionId.set(null);
+                isImporting.set(false);
+                advance(0);
+                expect(service.isAuroraLoadingReady()).toBe(true);
+                advance(300);
+                expect(isCovered()).toBe(false);
+                expect(ring()).toBeNull();
+
+                // Asked for that work only: the next one gets its ring.
+                activeImportSessionId.set('session-2');
+                isImporting.set(true);
+                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+                expect(isCovered()).toBe(false);
+                expect(ring()).not.toBeNull();
+            });
+
+            it('goes at once with "Arrêter la synchronisation", and does not come back while the requests stop', () => {
+                currentContext.set(null);
+                activeImportSessionId.set('session-1');
+                isImporting.set(true);
+                advance(AURORA_LOADING_SCREEN_DELAY_MS);
+                service.openLoadingScreen();
+                advance(0);
+                expect(isCovered()).toBe(true);
+
+                service.cancelXtreamImport();
+                advance(0);
+                expect(isCovered()).toBe(false);
+                expect(ring()).toBeNull();
+                advance(60_000);
+                expect(isCovered()).toBe(false);
+                expect(ring()).toBeNull();
+            });
         });
 
         it('shows the loading screen at once when a long saved-catalog read turns into an import', () => {
@@ -345,14 +556,6 @@ describe('WorkspaceShellXtreamImportService', () => {
             advance(0);
             advance(60_000);
             expect(service.showAuroraLoadingScreen()).toBe(false);
-        });
-
-        it('shows the loading screen once a refresh of the playlist outlasts 450 ms', () => {
-            refreshPreparation.set({ playlistId: 'portal-1' });
-            advance(AURORA_LOADING_SCREEN_DELAY_MS - 1);
-            expect(service.showAuroraLoadingScreen()).toBe(false);
-            advance(1);
-            expect(service.showAuroraLoadingScreen()).toBe(true);
         });
 
         describe('never over a page that already has its content (3R-CHARGEMENT-PAR-DESSUS-FILMS-F5)', () => {
@@ -436,17 +639,6 @@ describe('WorkspaceShellXtreamImportService', () => {
                 activeImportSessionId.set(null);
                 advance(0);
                 expect(service.isAuroraLoadingReady()).toBe(true);
-            });
-
-            it('still covers a page already filled for a refresh', () => {
-                contentLoadStateByType.set({
-                    live: 'ready',
-                    vod: 'ready',
-                    series: 'ready',
-                });
-                refreshPreparation.set({ playlistId: 'portal-1' });
-                advance(AURORA_LOADING_SCREEN_DELAY_MS);
-                expect(service.showAuroraLoadingScreen()).toBe(true);
             });
 
             /** An import running past the delay over `section`. */

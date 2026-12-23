@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-window.ts b/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
+index d4c4a5c..e81ff28 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
+@@ -111,7 +111,6 @@ export class PhoneVideoWindow {
+     }
+ 
+     close(): void {
+-        this.alone = false;
+         if (!this.box) return;
+         this.sizes?.disconnect();
+         this.moves?.disconnect();

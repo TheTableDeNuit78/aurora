@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video-window.ts b/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
+index d4c4a5c..2646ab5 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video-window.ts
+@@ -48,7 +48,7 @@ export function holeIn(page: Frame, box: Frame, radius: number): string {
+     return (
+         // Wide: the page's own fixed bars lie outside its box.
+         `path(evenodd, "M-9999 -9999H99999V99999H-9999Z` +
+-        `M${box.left - page.left + r} ${box.top - page.top}` +
++        `M${box.left - page.left + r} ${box.top}` +
+         `h${across}${corner(r, r)}v${down}${corner(-r, r)}` +
+         `h${-across}${corner(-r, -r)}v${-down}${corner(r, -r)}Z")`
+     );

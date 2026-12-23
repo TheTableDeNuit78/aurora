@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
+index 69eb7bf..63f3618 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
+@@ -79,7 +79,6 @@ export class HtmlVideoPhoneFilms {
+ 
+     /** The player goes: no answer about a place opens anything any more. */
+     destroy(): void {
+-        this.films.opens();
+         this.stop();
+     }
+ }

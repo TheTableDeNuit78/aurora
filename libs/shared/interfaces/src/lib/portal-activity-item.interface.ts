@@ -21,6 +21,8 @@ export interface PortalActivityItem {
      * follows the app-wide tvg.id -> tvg.name -> display name fallback chain.
      */
     epg_lookup_key?: string;
+    /** Xtream live rows: the guide channel the provider names. */
+    epg_channel_id?: string;
     /**
      * Wide backdrop URL (typically 16:9), recorded when the user first views
      * the detail page — for xtream on the `content` row, for stalker inside

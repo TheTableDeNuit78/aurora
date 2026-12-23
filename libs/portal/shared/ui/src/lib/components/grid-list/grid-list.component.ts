@@ -31,15 +31,18 @@ import {
     isXtreamCatchupAvailable,
 } from '@iptvnator/portal/shared/util';
 import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
-import { PosterFlight, PosterTwins } from '@iptvnator/ui/components';
+import { LogoLoadedDirective } from '@iptvnator/pipes';
 import {
+    keepPictures,
+    PosterFlight,
+    PosterTwins,
     ProgressCapsuleComponent,
     SheetPrefetchDirective,
     WatchedBadgeComponent,
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
-import { GridPosterArtwork, tmdbPosterOf } from './grid-poster-artwork';
+import { drawnCardPoster, GridPosterArtwork } from './grid-poster-artwork';
 import {
     createGridCardLabelReader,
     gridCardBadge,
@@ -53,9 +56,9 @@ import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
 import { createGridTopTitleKeeper } from './grid-top-title-keeper';
+import { createGridFirstScreen } from './grid-first-screen';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridRows } from './grid-near-rows.controller';
-import { LogoLoadedDirective } from './logo-loaded.directive';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
 export interface GridListItem {
@@ -268,13 +271,25 @@ export class GridListComponent {
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
     /**
+     * Direct's own grid, its scroll container: the first list is drawn in two,
+     * what the window holds, then the rest ({@link createGridFirstScreen}).
+     */
+    readonly firstScreenFirst = input(false);
+    private readonly firstScreen = createGridFirstScreen(this.items, {
+        active: () => this.firstScreenFirst() && !this.isLoading(),
+        size: () => this.settingsStore.coverSize?.(),
+        listRows: () => this.listRows(),
+    });
+    /** Some tiles are still to be drawn: no next page is asked for yet. */
+    readonly filling = this.firstScreen.filling;
+    /**
      * Films and Series, PC and phone: only the rows near the screen stay in
      * the page, each with its own height (`grid-near-rows.ts`).
      */
     readonly nearRows = input(false);
     /** The rows drawn: those, the TV shell's (`grid-window.ts`), or all. */
     protected readonly gridWindow = createGridRows(
-        this.items,
+        this.firstScreen.rendered,
         this.isLoading,
         this.nearRows
     );
@@ -431,10 +446,13 @@ export class GridListComponent {
      * address.
      */
     protected readonly shownPoster = (item: GridListItem) =>
-        this.artwork.shown(
+        drawnCardPoster(
+            this.artwork,
+            this.tmdbPosters,
+            item,
+            this.type(),
             this.resolvePoster(item),
-            this.usesArtworkPlaceholder(),
-            () => tmdbPosterOf(this.tmdbPosters, item, this.type())
+            this.usesArtworkPlaceholder()
         );
     protected readonly hasActiveSearch = computed(
         () => (this.searchTerm() ?? '').trim().length > 0
@@ -484,6 +502,11 @@ export class GridListComponent {
     readonly skeletonRows = computed(() =>
         Array.from({ length: 18 }, (_, index) => index)
     );
+
+    constructor() {
+        // Back on this screen, its posters draw in the first frame.
+        keepPictures(() => this.type() || 'cards');
+    }
 
     restoreScrollPosition(top: number): void {
         this.gridWindow.prepare(top);

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 7723f5b..7ec8129 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -436,7 +436,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         const said = issue && moment ? { ...issue, moment } : issue;
+         // Android's player may read what the page's cannot, or the reverse.
+         if (!said || !this.phone.films.makesUpFor(said))
+-            this.playbackIssue.emit(said);
++            this.playbackIssue.emit(null);
+     }
+ 
+     /**

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 7723f5b..dbc4723 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -485,7 +485,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     private getAudioRelay(): HtmlVideoAudioRelay {
+         this.audioRelay ??= new HtmlVideoAudioRelay({
+             video: this.videoPlayer.nativeElement,
+-            getStartTime: () => this.phone.films.startTime(),
++            getStartTime: () => this.startTime(),
+             onChange: () => this.controlsAdapter.refresh(),
+             playElsewhere: (missing) => this.phone.films.playWhole(missing),
+             play: () => this.handlePlayOperation(),

@@ -43,6 +43,7 @@ import {
 } from '@iptvnator/services';
 import {
     comingFilmRest,
+    internetWorks,
     type ResolvedPortalPlayback,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
@@ -102,6 +103,8 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly isDesktop = input.required<boolean>();
     readonly playbackExternallyTransferable = input.required<boolean>();
+    /** In seconds, where « Réessayer » starts again; 0 for a channel. */
+    readonly startTime = input(0);
     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
     readonly pending = input(false);
     /**
@@ -223,14 +226,19 @@ export class PlaybackDiagnosticPanelComponent {
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
         // The phone app offers the video to another player (mobile-shell, phone.js):
-        // it opens this address, under this title.
+        // it opens this address, under this title, where this one had stopped.
         afterRenderEffect(() => {
             const { code } = this.diagnostic();
             const { streamUrl, title } = untracked(this.playback);
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
-                    detail: { code, url: streamUrl, title },
+                    detail: {
+                        code,
+                        url: streamUrl,
+                        title,
+                        startTime: untracked(this.startTime),
+                    },
                 })
             );
         });
@@ -361,7 +369,10 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly shownRecommendations = this.recommendations;
     readonly diagnosticHeadlineKey = computed(() => {
-        if (this.offline()) return `${PLAYBACK_OFFLINE}.HEADLINE`;
+        if (this.offline())
+            return this.network.signIn()
+                ? `${PLAYBACK_OFFLINE}.HEADLINE_SIGN_IN`
+                : `${PLAYBACK_OFFLINE}.HEADLINE`;
         if (this.pcSilent()) return `${PC_SILENT}.HEADLINE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.HEADLINE`;
         if (this.providerSilent())
@@ -401,7 +412,9 @@ export class PlaybackDiagnosticPanelComponent {
         if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
         if (this.providerUnreachable())
-            return `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
+            return internetWorks()
+                ? `${PROVIDER_UNREACHABLE}.DESCRIPTION_ONLY`
+                : `${PROVIDER_UNREACHABLE}.DESCRIPTION`;
         if (namesAccountInUse(issue, this.accountInUse()))
             return `${ACCOUNT_IN_USE}.DESCRIPTION`;
         return getDiagnosticDescriptionKey(

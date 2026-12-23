@@ -62,13 +62,14 @@ function open(body, { inApp = true, copied = [] } = {}) {
     window.eval(SCRIPT);
     // First of all: what the page before it had said to Android is void (PhoneScreen, PhoneBack).
     if (inApp) {
-        assert.deepEqual(told.splice(0, 6), [
+        assert.deepEqual(told.splice(0, 7), [
             ['player', false],
             ['lock', false],
             ['takesBack', false],
             ['keepEdges'],
             ['media', null],
             ['video', null],
+            ['engine', 'reset'],
         ]);
     }
     return {
@@ -355,11 +356,64 @@ test('the buttons outside the app are the player’s own', async () => {
         [60]
     );
 
-    // The headphones went.
+    // The headphones went, or the phone rings.
     page.app('pause');
     assert.ok(video.paused);
+    // The call over, the browser goes on by itself: the page asked for nothing.
+    const browserPlays = () =>
+        page.window.HTMLMediaElement.prototype.play.call(video);
+    browserPlays();
+    browserPlays();
+    assert.ok(video.paused, 'a call over starts nothing');
     page.app('media', 'play', 0);
     assert.deepEqual(pressed, [['play', 0]]);
+    video.play();
+    assert.ok(!video.paused, 'the page asks, it plays');
+    video.pause();
+    browserPlays();
+    assert.ok(!video.paused, 'and it is held no more');
+
+    // Another film in the same element starts by itself (`autoplay`).
+    page.app('pause');
+    video.dispatchEvent(new page.window.Event('emptied'));
+    browserPlays();
+    assert.ok(!video.paused, 'another film is not held');
+});
+
+test('a film of Android’s has a `play` of its own: held like any other, then given back', () => {
+    const page = open('<video></video>');
+    const video = page.find('video');
+    const natural = page.window.HTMLMediaElement.prototype.play;
+    let asked = 0;
+    const face = () => {
+        asked++;
+        return natural.call(video);
+    };
+    const wear = () =>
+        Object.defineProperty(video, 'play', {
+            configurable: true,
+            value: face,
+        });
+    wear();
+    video.play();
+    assert.ok(!video.paused, 'its own `play` does not say it is held');
+
+    page.app('pause');
+    page.app('pause');
+    natural.call(video);
+    assert.ok(video.paused, 'a call over starts nothing');
+    video.play();
+    assert.deepEqual([video.paused, asked], [false, 2]);
+    assert.equal(video.play, face);
+
+    // The film goes, and another wears its own: what was held is forgotten.
+    page.app('pause');
+    delete video.play;
+    wear();
+    video.dispatchEvent(new page.window.Event('emptied'));
+    assert.equal(video.play, face);
+    video.play();
+    assert.ok(!video.paused);
 });
 
 test('the small window grows out of the picture, without its black bars', async () => {
@@ -385,6 +439,8 @@ test('the small window grows out of the picture, without its black bars', async 
     assert.deepEqual(await page.heard('video'), [], 'it did not move');
     const moves = [
         page.resized,
+        // A film of Android's, its small player moved (phone-video-window.ts).
+        () => page.window.dispatchEvent(new page.window.Event('aurora:place')),
         () => page.window.dispatchEvent(new page.window.Event('resize')),
         () =>
             page.find('main').dispatchEvent(new page.window.Event('scrollend')),
@@ -429,7 +485,11 @@ test('in the small window, the video alone, over everything', async () => {
     first.play();
     await page.heard('video');
 
+    // The page's code asks Android for a film only where this is said.
+    assert.equal(page.window.AuroraPhone.player, true);
+    assert.equal(page.window.AuroraPhone.small, false);
     page.app('smallWindow', true);
+    assert.equal(page.window.AuroraPhone.small, true);
     assert.ok(first.over);
     assert.equal(alone(first), 'contain');
     first.getBoundingClientRect = () => ({
@@ -447,7 +507,15 @@ test('in the small window, the video alone, over everything', async () => {
         { width: 800, height: 800, x: 0, y: 50, w: 160, h: 90, playing: true },
     ]);
 
+    // Android's own picture fills the window: nothing of the page over it.
+    first.setAttribute('data-phone-film-glass', '');
+    first.play();
+    assert.deepEqual([alone(first), alone(second)], [null, null]);
+    second.play();
+    assert.equal(alone(second), 'contain');
+
     page.app('smallWindow', false);
+    assert.equal(page.window.AuroraPhone.small, false);
     assert.equal(alone(second), null);
     assert.deepEqual(
         (await page.heard('video')).map(({ y, h }) => [y, h]),
@@ -482,6 +550,45 @@ test('hot or short of battery: kept for the page’s code, and said to its sheet
     ]);
 });
 
+test('the phone’s network: kept for the page’s code before it hears of it', () => {
+    const page = open('');
+    const heard = [];
+    page.window.addEventListener('aurora:app', ({ detail }) =>
+        heard.push([detail.order, page.window.AuroraPhone.network])
+    );
+    // Not said yet: the page's own guess holds (phone-network.ts).
+    assert.equal(page.window.AuroraPhone.network, undefined);
+    const hotel = { state: 'signIn', counted: false };
+    page.app('network', hotel);
+    assert.deepEqual(heard, [['network', hotel]]);
+
+    // 4.37: the browser was « online » all along; who waits for the network hears it once, the word already kept.
+    const back = [];
+    page.window.addEventListener('online', () =>
+        back.push(page.window.AuroraPhone.network.state)
+    );
+    page.app('network', { state: 'signIn', counted: true });
+    page.app('network', { state: 'unproven' });
+    page.app('network', { state: 'internet' });
+    // No network at all: the browser says that one itself.
+    page.app('network', { state: 'none' });
+    page.app('network', { state: 'internet' });
+    assert.deepEqual(back, ['unproven']);
+});
+
+test('the wait of a start never speaks of a PC: the page is the phone’s own', () => {
+    const waits =
+        '<div id="initial-splash"><form><p>Vérifie que ton PC est allumé.</p></form></div>';
+    assert.equal(
+        open(waits).find('#initial-splash p').textContent,
+        'C’est plus long que d’habitude.'
+    );
+    assert.match(
+        open(waits, { inApp: false }).find('#initial-splash p').textContent,
+        /ton PC/
+    );
+});
+
 test('offers another player what ours cannot read, never a lost connection', () => {
     const page = open('<app-panel></app-panel>');
     page.told.length = 0;
@@ -497,7 +604,11 @@ test('offers another player what ours cannot read, never a lost connection', () 
             })
         );
     };
-    const film = { url: 'http://provider.example/film.mkv', title: 'Film' };
+    const film = {
+        url: 'http://provider.example/film.mkv',
+        title: 'Film',
+        startTime: 754.2,
+    };
     const unreadable = [
         'unsupported-codec',
         'unsupported-container',
@@ -506,10 +617,29 @@ test('offers another player what ours cannot read, never a lost connection', () 
     for (const code of unreadable) issue(code, film);
     issue('network-error', film);
     issue('unsupported-codec', {});
-    assert.deepEqual(
-        page.told,
-        unreadable.map(() => ['onPlaybackError', film.url, film.title])
-    );
+    // A channel, or a page older than the app: no second to go back to.
+    issue('unsupported-codec', { url: film.url });
+    assert.deepEqual(page.told, [
+        ...unreadable.map(() => [
+            'onPlaybackError',
+            film.url,
+            film.title,
+            754.2,
+        ]),
+        ['onPlaybackError', film.url, '', 0],
+    ]);
+});
+
+test('a film in Vorbis is asked to the app, every other to its provider', () => {
+    const { film } = open('').window.AuroraPhone;
+    const url = 'http://provider.example/movie/a b/c&d/1.mkv?x=1+2';
+    const asked = new URL(film(url, 'vorbis'));
+    assert.equal(asked.origin + asked.pathname, `${HOME}film`);
+    assert.equal(asked.searchParams.get('u'), url);
+    for (const sound of ['aac', 'opus', '', null, undefined])
+        assert.equal(film(url, sound), url);
+    // Kept on the phone: nothing to ask of anyone.
+    assert.equal(film('blob:kept', 'vorbis'), 'blob:kept');
 });
 
 test('the page keeps a phone’s width, and hears the app before its own code', () => {

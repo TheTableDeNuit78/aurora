@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 7723f5b..c8ccd5f 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -318,7 +318,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+      */
+     playChannel(channel: Channel, at?: number): void {
+         this.phoneLive.forget();
+-        this.phone.films.opens(at);
++        this.phone.films.opens();
+         this.stopSource();
+         if (channel.url) {
+             this.playbackIssue.emit(null);

@@ -137,6 +137,11 @@ export class PhoneVideo {
         return this.opened() ?? NO_TRACKS;
     }
 
+    /** It failed with nothing shown, and not for its connection. */
+    refused(): boolean {
+        return !!this.error && this.error.code !== 2 && !this.told.has('shown');
+    }
+
     pick(kind: 'sound' | 'caption', id: number): void {
         if (this.opened() && !this.error) this.ask(kind, { id });
     }

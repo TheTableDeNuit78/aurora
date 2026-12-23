@@ -1,8 +1,8 @@
 import {
     duplicateTitleKey,
-    filmCopyOf,
     mergeDuplicateTitles,
 } from './duplicate-title-key.util';
+import { filmCopyOf } from './film-copy.util';
 
 const same = (a: string, b: string) =>
     expect(duplicateTitleKey(a)).toBe(duplicateTitleKey(b));

@@ -1,5 +1,8 @@
 import { DestroyRef } from '@angular/core';
+import { createBrowserUserDataStorage } from '@iptvnator/services';
+import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import {
+    onCountedNetwork,
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
@@ -13,7 +16,7 @@ import {
     sourceOf,
     type KeptHead,
 } from './provider-catalog-head';
-import { onMobileData, sharedAsk, untouched } from './provider-catalog-quiet';
+import { sharedAsk, untouched } from './provider-catalog-quiet';
 import {
     PROVIDER_RECENT_TYPES,
     keepProviderRecent,
@@ -211,7 +214,7 @@ const followings = new WeakMap<ProviderListsOwner, Following>();
 /** A clock set back never leaves lists « of tomorrow » for good. */
 const isDue = ({ savedAt }: FollowedLists): boolean =>
     Math.abs(Date.now() - savedAt) >=
-    PROVIDER_LISTS_DAY_MS * (onMobileData() ? MOBILE_DATA_DAYS : 1);
+    PROVIDER_LISTS_DAY_MS * (onCountedNetwork() ? MOBILE_DATA_DAYS : 1);
 
 /**
  * Lists of a day are asked again at once, behind what they show; and when the
@@ -441,12 +444,13 @@ export async function keepProviderLists(
     if (taken) follow(owner, store, { playlistId, type, savedAt: Date.now() });
 }
 
-/** An account that leaves takes its lists with it. */
+/** An account that leaves takes its lists with it, and his categories (4.5). */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
     playlistId: string
 ): Promise<void> {
+    forgetPhoneCategories(createBrowserUserDataStorage(), playlistId);
     const following = followings.get(owner);
     const database = await store.open?.();
     if (!database) return;

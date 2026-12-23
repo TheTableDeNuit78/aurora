@@ -1,0 +1,497 @@
+{
+ "source": "e54be14031f0cc91f49e82e37d7c9773bd077204",
+ "lots": [
+  "commit",
+  "quels-films-a-android.json",
+  "boite-du-telephone.json",
+  "branchement-android.json",
+  "phone-js-android.json"
+ ],
+ "base": "1c26eac88093b1cd461a9605d07a4dd8b15ac678",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "mobile-shell/tests/phone-page.test.mjs"
+  ],
+  "fausses": [
+   {
+    "id": "vitre-la-balise-seule",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-jamais-en-petit",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-ne-suit-pas-la-boite",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-ne-dit-pas-la-place",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-reste-apres-le-film",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-garde-la-petite-fenetre",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-avant-la-premiere-image",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-sourde-a-la-petite-fenetre",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-page-entiere-dans-la-petite",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "from its first picture on, the page is seen through the player’s box: big, small, alone",
+    "dit": ""
+   },
+   {
+    "id": "vitre-trou-decale",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "the hole is the small player’s own shape, wherever the page starts",
+    "dit": ""
+   },
+   {
+    "id": "vitre-sur-une-tablette",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "is there only in an app that says it has one, and on a phone’s own player",
+    "dit": ""
+   },
+   {
+    "id": "vitre-volume-sans-film",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+    ],
+    "tombe": "the sound’s volume follows the element; remove() gives the plain element back",
+    "dit": ""
+   },
+   {
+    "id": "regle-son-annonce-ignore",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "takes the ones announced with a sound or a picture the page cannot read, and nothing else",
+    "dit": ""
+   },
+   {
+    "id": "regle-dragon-ball-ignore",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "takes the ones announced with a sound or a picture the page cannot read, and nothing else",
+    "dit": ""
+   },
+   {
+    "id": "regle-sans-lecteur-aussi",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "takes the ones announced with a sound or a picture the page cannot read, and nothing else",
+    "dit": ""
+   },
+   {
+    "id": "regle-place-pas-demandee",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "one the page cannot read opens again with Android where it was, its place asked for first",
+    "dit": ""
+   },
+   {
+    "id": "regle-panne-tue",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "nothing opens, and its failure is said",
+    "dit": ""
+   },
+   {
+    "id": "regle-question-gardee",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "something else opened before the account answered: that film is forgotten",
+    "dit": ""
+   },
+   {
+    "id": "regle-coupure-prise",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "a cut is no reason to change players",
+    "dit": ""
+   },
+   {
+    "id": "regle-coupure-android-prise",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "a cut is no reason to change players",
+    "dit": ""
+   },
+   {
+    "id": "regle-aller-retour-sans-fin",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "one Android cannot open goes back to the page, once",
+    "dit": ""
+   },
+   {
+    "id": "regle-ni-l-un-ni-l-autre-tu",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "one the page cannot read opens again with Android where it was, its place asked for first",
+    "dit": ""
+   },
+   {
+    "id": "regle-repart-a-zero",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "one Android cannot open goes back to the page, once",
+    "dit": ""
+   },
+   {
+    "id": "regle-garde-sa-place-apres",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "one the page cannot read opens again with Android where it was, its place asked for first",
+    "dit": ""
+   },
+   {
+    "id": "regle-un-film-de-trop",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "remembers so many films, the oldest forgotten",
+    "dit": ""
+   },
+   {
+    "id": "regle-muet-oublie",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "goes to Android as soon as it is read without a sound, and only where Android has a player",
+    "dit": ""
+   },
+   {
+    "id": "regle-muet-pas-dit",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "goes to Android as soon as it is read without a sound, and only where Android has a player",
+    "dit": ""
+   },
+   {
+    "id": "regle-muet-compte-pas-dit",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "goes there after a few silent seconds, where the element lists no sound",
+    "dit": ""
+   },
+   {
+    "id": "regle-sans-image-pas-dit",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "goes there when its picture never comes",
+    "dit": ""
+   },
+   {
+    "id": "regle-refus-tu",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "says whether it has a film, and whether Android could not open it",
+    "dit": ""
+   },
+   {
+    "id": "regle-coupure-dite-refus",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+    ],
+    "tombe": "a film that cannot be opened, and one that is cut, say so once and ask for nothing more",
+    "dit": ""
+   },
+   {
+    "id": "regle-film-vu-dit-refuse",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+    ],
+    "tombe": "a film that cannot be opened, and one that is cut, say so once and ask for nothing more",
+    "dit": ""
+   },
+   {
+    "id": "boite-en-retard",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
+    ],
+    "tombe": "shrinks the player from ‹ on a phone into the mini, the PC header gone",
+    "dit": ""
+   },
+   {
+    "id": "fil-jamais-ouvert",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "gives it a film whose sound the page cannot read, where it is wanted",
+    "dit": ""
+   },
+   {
+    "id": "fil-menus-oublies",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "gives it a film whose sound the page cannot read, where it is wanted",
+    "dit": ""
+   },
+   {
+    "id": "fil-langue-oubliee",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "gives it a film whose sound the page cannot read, where it is wanted",
+    "dit": ""
+   },
+   {
+    "id": "fil-reste-apres-le-lecteur",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "gives it a film whose sound the page cannot read, where it is wanted",
+    "dit": ""
+   },
+   {
+    "id": "fil-reste-sous-la-chaine",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "keeps the other films, and every channel, in the page",
+    "dit": ""
+   },
+   {
+    "id": "fil-chaine-prise",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "keeps the other films, and every channel, in the page",
+    "dit": ""
+   },
+   {
+    "id": "fil-panne-dite-aussitot",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "gives it a film the page says it cannot read, once its place is free",
+    "dit": ""
+   },
+   {
+    "id": "fil-seconde-perdue",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "gives it a film the page says it cannot read, once its place is free",
+    "dit": ""
+   },
+   {
+    "id": "fil-place-pas-demandee",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "gives it a film the page says it cannot read, once its place is free",
+    "dit": ""
+   },
+   {
+    "id": "fil-repart-une-fois-ferme",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "opens nothing once closed, whatever the account answers",
+    "dit": ""
+   },
+   {
+    "id": "fil-muet-dans-la-page",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "gives it a film the page reads without a sound",
+    "dit": ""
+   },
+   {
+    "id": "fil-la-page-repart-ailleurs",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "takes a film back that Android cannot open, at its second",
+    "dit": ""
+   },
+   {
+    "id": "fil-le-relais-repart-ailleurs",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "takes a film back that Android cannot open, at its second",
+    "dit": ""
+   },
+   {
+    "id": "fil-coupure-tue",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "says a film of Android’s that was cut",
+    "dit": ""
+   },
+   {
+    "id": "fil-chaine-pas-rouverte-tue",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "starts nothing while somebody holds the place, and says so",
+    "dit": ""
+   },
+   {
+    "id": "app-visage-pris-pour-tenu",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "a film of Android’s has a `play` of its own: held like any other, then given back",
+    "dit": ""
+   },
+   {
+    "id": "app-visage-perdu",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "a film of Android’s has a `play` of its own: held like any other, then given back",
+    "dit": ""
+   },
+   {
+    "id": "app-visage-d-avant-remis",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "a film of Android’s has a `play` of its own: held like any other, then given back",
+    "dit": ""
+   },
+   {
+    "id": "app-petit-lecteur-pas-suivi",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "the small window grows out of the picture, without its black bars",
+    "dit": ""
+   },
+   {
+    "id": "app-image-d-android-couverte",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "in the small window, the video alone, over everything",
+    "dit": ""
+   },
+   {
+    "id": "app-petite-fenetre-pas-dite",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "in the small window, the video alone, over everything",
+    "dit": ""
+   },
+   {
+    "id": "app-lecteur-pas-dit",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "in the small window, the video alone, over everything",
+    "dit": ""
+   },
+   {
+    "id": "app-film-d-avant-garde",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "in the small window, the video alone, over everything",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video-clock.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video-window.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.model.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-engine-tracks.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-phone-controls.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.ts"
+  ]
+ }
+}

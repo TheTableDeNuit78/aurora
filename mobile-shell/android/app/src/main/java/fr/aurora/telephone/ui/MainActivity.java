@@ -77,12 +77,14 @@ public class MainActivity extends ComponentActivity {
     private final WebLinks webLinks = new WebLinks(this);
     private final AppPage appPage = new AppPage(this);
     private final SettingsCopy settingsCopy = new SettingsCopy(this);
+    private final Vault vault = new Vault(this);
     private final PhoneScreen screen = new PhoneScreen(this);
     private final List<PhonePart> parts = Arrays.asList(screen, new PhoneLock(this, screen), new PhoneBack(this),
         new FilmPlayer(this), // before SmallWindow: « video » is for both
-        new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy,
-        crashScreen, new CalmMode(this), new PosterCache(this), webLinks, new Secrets(this), appPage,
-        new TextSize(this));
+        new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy, vault,
+        crashScreen, new CalmMode(this), new PhoneNetwork(this), new PosterCache(this), webLinks,
+        new Secrets(this), appPage, new TextSize(this), new SpareMemory(this),
+        new SaveFile(this));
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -309,6 +311,7 @@ public class MainActivity extends ComponentActivity {
         splash.setVisibility(View.VISIBLE);
         reopen.forget();
         settingsCopy.forget();
+        vault.forget();
         if (webView == null) return;
         onPlaying(false);
         for (PhonePart part : parts) part.onRendererGone(false, visible);
@@ -490,16 +493,16 @@ public class MainActivity extends ComponentActivity {
         Toast.makeText(getApplicationContext(), message, Toast.LENGTH_SHORT).show();
     }
 
-    void openExternal(String url, String title) {
+    void openExternal(String url, String title, double startSeconds) {
         if (url == null || url.trim().isEmpty()) toast(getString(R.string.no_stream_to_open));
-        else ExternalPlayer.open(this, url.trim(), title, prefs.externalPlayerPackage());
+        else ExternalPlayer.open(this, url.trim(), title, startSeconds, prefs.externalPlayerPackage());
     }
 
     /**
      * Our player cannot read this video: another one is offered, unless the user said not to. One
      * window at a time, and not again within a few seconds for the same address (a burst of errors).
      */
-    void offerExternal(String url, String title) {
+    void offerExternal(String url, String title, double startSeconds) {
         if (url.isEmpty() || webView == null || isFinishing() || !prefs.promptExternalOnError()) return;
         if (externalDialog != null && externalDialog.isShowing()) return;
         long now = SystemClock.uptimeMillis();
@@ -510,7 +513,7 @@ public class MainActivity extends ComponentActivity {
             .setTitle(R.string.external_prompt_title_error)
             // Never the address in place of a missing title: it carries the account's password.
             .setMessage(getString(R.string.external_prompt_message, title).trim())
-            .setPositiveButton(R.string.external_prompt_open, (dialog, which) -> openExternal(url, title))
+            .setPositiveButton(R.string.external_prompt_open, (dialog, which) -> openExternal(url, title, startSeconds))
             .setNeutralButton(R.string.player_trial, (dialog, which) -> DecoderTestActivity.open(this, url, title))
             .setNegativeButton(R.string.external_prompt_cancel, null)
             .setOnDismissListener(dialog -> externalDialog = null)

@@ -1,5 +1,12 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { Component, input, output } from '@angular/core';
+import {
+    Component,
+    ElementRef,
+    inject,
+    input,
+    OnInit,
+    output,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
@@ -607,7 +614,8 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
     selector: 'app-web-player-view',
     template: '',
 })
-class StubWebPlayerViewComponent {
+class StubWebPlayerViewComponent implements OnInit {
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     readonly playbackSessionKey = input<unknown>();
     readonly streamUrl = input<unknown>();
     readonly title = input<unknown>();
@@ -622,10 +630,18 @@ class StubWebPlayerViewComponent {
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();
-    readonly timeUpdate = output<unknown>();
+    readonly hearTime = input<unknown>(null);
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
+
+    /** The box it is born in, before anything plays (4.19). */
+    ngOnInit(): void {
+        const { nativeElement } = this.host;
+        nativeElement.dataset['bornInPhoneBox'] = String(
+            nativeElement.closest('.player-shell--phone') !== null
+        );
+    }
 }
 
 const PLAYBACK: ResolvedPortalPlayback = {
@@ -707,6 +723,13 @@ describe('the fiches’ player on a phone: ‹', () => {
 
         const shell = host.querySelector('.player-shell');
         expect(shell?.classList.contains('player-shell--phone')).toBe(true);
+        // Already there when its first film opens: Android's player takes a
+        // film only through that box (`PhoneVideoWindow.canOpen`, 4.19).
+        expect(
+            host.querySelector<HTMLElement>('app-web-player-view')?.dataset[
+                'bornInPhoneBox'
+            ]
+        ).toBe('true');
         expect(host.querySelector('.player-shell__header')).toBeNull();
         expect(
             host.querySelector('.player-shell__phone-title-primary')

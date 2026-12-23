@@ -47,10 +47,12 @@ button or status line in the shared controls names a recording.
 ## Diagnostics And Recovery Ownership Boundary
 
 The diagnostic panel publishes a bubbling `iptvnator:playback-issue` DOM event
-after rendering each issue, with only its bounded `code` in the detail. It contains
-no stream URL or provider credentials; the TV
-shell uses format/decode codes for its offer of another app without treating
-network failures as unsupported media.
+after rendering each issue: its bounded `code`, and what the phone app needs to
+hand the video to another player (the `url`, the `title`, and `startTime`, the
+second « Réessayer » starts again from, 0 for a channel). The `url` carries the
+account's password: nothing may log this event. Both shells use format/decode
+codes for their offer of another app without treating network failures as
+unsupported media.
 Delayed native media errors retain the media element, source and load-attempt
 identity. Removal, replacement, a changed source or another `loadstart` discards
 that error before it can offer recovery for a newer playback attempt.
@@ -316,12 +318,13 @@ It is an image: only a `background` can read it, never a `color-mix()`.
   (192 × 108 at most, at the film's shape), on the PC only and never live.
   A film on the disk shows any moment: a second muted `<video>`, never on the
   page, reads the same local address, goes to the hovered second and closes
-  ten seconds after the pointer left. While it still downloads, only the part
-  already there. A film that streams shows what was already seen: one small
-  picture every ten seconds, taken from the playing video, 240 at most (then
-  half go and the step doubles), in memory until five minutes after the
-  player closes. The provider is asked nothing, and a moment not seen keeps
-  its time alone.
+  ten seconds after the pointer left. It reads the file itself even while the
+  player reads the relay that converts its sound. While it still downloads,
+  only the part already there. A film that streams shows what was already
+  seen: one small picture every ten seconds, taken from the playing video, 240
+  at most (then half go and the step doubles), in memory until five minutes
+  after the player closes. The provider is asked nothing, and a moment not seen
+  keeps its time alone.
 - **Control row**: `minmax(0,1fr) auto minmax(0,1fr)`. Left: the volume
   button, with the slider **inline** (72px) in the wide mode and behind
   the hover/tap popover in the compact mode — inline, the button is a
@@ -1037,6 +1040,9 @@ block in the stylesheet sizes the compact dock (14px gutters, 32px buttons,
 (`COMPACT_LAYOUT_MAX_WIDTH`, a `ResizeObserver` on the host) drives the
 template branches CSS cannot express — the inline volume slider versus
 its popover. Without `ResizeObserver` (unit tests) the mode stays `wide`.
+The controls are built out of the page (their host sits in an `@if`), where
+no width exists: `ControlsLayout.measure()` reads it again at the first
+render, before the first image, so a small player never shows the wide dock.
 
 A second threshold, `ROOMY_LAYOUT_MIN_WIDTH` (960px, `ControlsLayout.roomy`),
 gates the wide dock's extras: the subtitle/speed chips and the settings

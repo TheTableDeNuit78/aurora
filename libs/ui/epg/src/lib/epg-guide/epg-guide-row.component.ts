@@ -12,6 +12,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { channelInitials } from '@iptvnator/shared/m3u-utils';
+import { LogoLoadedDirective } from '@iptvnator/pipes';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
@@ -33,7 +34,13 @@ import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
  */
 @Component({
     selector: 'app-epg-guide-row',
-    imports: [DatePipe, MatIconModule, MatTooltipModule, TranslatePipe],
+    imports: [
+        DatePipe,
+        LogoLoadedDirective,
+        MatIconModule,
+        MatTooltipModule,
+        TranslatePipe,
+    ],
     templateUrl: './epg-guide-row.component.html',
     styleUrl: './epg-guide-row.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,10 +97,10 @@ export class EpgGuideRowComponent {
      * to reset.
      */
     private readonly failedLogo = signal<string | null>(null);
-    /** The channel's logo, unless it failed to load: then its letters. */
-    readonly logoUrl = computed(() => {
+    /** The channel's logo; none if it failed to load: then its letters. */
+    readonly logoAddresses = computed(() => {
         const url = this.channel().logoUrl;
-        return url && url !== this.failedLogo() ? url : null;
+        return url && url !== this.failedLogo() ? [url] : [];
     });
     /** « TF1 », « DA1 », « EU » — the Direct list's rule (`channelInitials`). */
     readonly initials = computed(() => channelInitials(this.channel().name));

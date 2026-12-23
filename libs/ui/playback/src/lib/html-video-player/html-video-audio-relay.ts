@@ -9,6 +9,7 @@ import {
 import {
     decodedPictureWithoutSound,
     rememberSoundlessFilm,
+    soundToKeep,
 } from './html-video-audio-relay-sound';
 import { RelayCutStream } from './html-video-audio-relay-cut';
 import * as relayElement from './html-video-audio-relay-element';
@@ -239,7 +240,7 @@ export class HtmlVideoAudioRelay {
         return this.active !== null;
     }
 
-    timeline(): { offsetSeconds: number; durationSeconds: number } | null {
+    timeline(): relayElement.RelayTimeline | null {
         return relayElement.relayTimeline(this.active);
     }
 
@@ -360,7 +361,7 @@ export class HtmlVideoAudioRelay {
     private takeOverSoundless(): void {
         const source = this.source;
         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        if (!source || !bridge) return;
+        if (!source || this.config.playElsewhere?.('sound') || !bridge) return;
         rememberSoundlessFilm(source.url);
         const place = relayElement.elementPlace(this.config.video);
         this.emptyAndTakeOver({
@@ -393,7 +394,8 @@ export class HtmlVideoAudioRelay {
     private convertPicture(): void {
         const source = this.source;
         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        if (!source || !bridge || this.pictureAttempted) return;
+        if (!source || this.pictureAttempted) return;
+        if (this.config.playElsewhere?.('picture') || !bridge) return;
         this.pictureAttempted = true;
         noPicture.rememberNoPictureFilm(source.url);
         const place = noPicture.noPictureRestart(
@@ -423,6 +425,7 @@ export class HtmlVideoAudioRelay {
         }
         this.silenceCheckFrom = null;
         if (decodedPictureWithoutSound(video)) {
+            if (this.config.playElsewhere?.('sound')) return;
             // Its next start goes to the relay first, as at the metadata.
             if ((this.config.bridge ?? readAudioRelayBridge)())
                 rememberSoundlessFilm(this.source.url);
@@ -544,6 +547,7 @@ export class HtmlVideoAudioRelay {
             // C416 A: the sound chosen on the phone, alone; C423 B: else the
             // one wanted for the film, from its first frame.
             ...(track > 0 ? { audioTrack: track } : {}),
+            ...soundToKeep(source, video, result.audioCodecs),
         };
         // Read before load(), which pauses the element.
         const play = !ask || !video.paused;

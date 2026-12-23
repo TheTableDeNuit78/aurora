@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 7723f5b..795826b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -459,7 +459,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         this.videoSession = null;
+         this.mpegTs.stop();
+         this.hls.stop();
+-        this.phone.destroy();
+         this.shakaSession?.destroy();
+         this.shakaSession = null;
+     }

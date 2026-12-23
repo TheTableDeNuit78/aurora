@@ -23,6 +23,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     ChannelListSkeletonComponent,
+    keepPictures,
     ListSearchFieldComponent,
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
@@ -300,6 +301,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly isDetailPending = this.detailState.isPending;
 
     constructor() {
+        // Back on Favourites or the history, its pictures draw in the first
+        // frame.
+        keepPictures(() => this.mode());
         // The phone's « Tout vider » in the bar.
         setupHistoryClearPhoneAction(this.favorites, this.visibleItems);
         const isOnScreen = () => this.isOnScreen();

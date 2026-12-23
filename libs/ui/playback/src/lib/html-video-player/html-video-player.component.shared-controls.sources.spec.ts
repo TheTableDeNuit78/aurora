@@ -1,9 +1,13 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
+import type { PhoneVideoReport } from '../phone-player/phone-video.model';
+import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
 import {
     MockHls,
     TEST_CHANNEL,
@@ -345,6 +349,250 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(adapter.state().subtitleTracks).toEqual([]);
     });
 
+    /**
+     * 5-DIRECT-DECOUPE-HORS-DE-L-AFFICHAGE-F3: hls.js ends the worker that
+     * cuts the channels up with its last player, so the one he leaves goes
+     * once the next one has it. Each channel has a player component of its
+     * own (`web-player-view`), the one before destroyed first.
+     */
+    describe('from one channel to the next', () => {
+        const other = (name: string) => ({
+            ...TEST_CHANNEL,
+            url: `https://example.test/live/${name}.m3u8`,
+        });
+        const close = () => fixtures.at(-1)?.destroy();
+        const watch = (channel = TEST_CHANNEL) => {
+            close();
+            return renderSharedControls(HtmlVideoPlayerComponent, fixtures, {
+                channel,
+            }).component;
+        };
+        const ended = () =>
+            hlsInstances.map((hls) => hls.destroy.mock.calls.length);
+
+        it('stops the player left at once, and ends it with the first piece of the next', () => {
+            watch();
+            lifecycle.length = 0;
+            watch(other('second'));
+            const [first, second] = hlsInstances;
+
+            // Nothing more is asked, and the video is free, before the next.
+            expect(
+                lifecycle.filter((step) => /^hls:/.test(step)).slice(0, 3)
+            ).toEqual(['hls:stopLoad', 'hls:detachMedia', 'hls:attachMedia']);
+            second.emit(MockHls.Events.MANIFEST_PARSED, { levels: [] });
+            expect(first.destroy).not.toHaveBeenCalled();
+
+            second.emit(MockHls.Events.FRAG_PARSED);
+            second.emit(MockHls.Events.FRAG_PARSED);
+            expect(first.destroy).toHaveBeenCalledTimes(1);
+            expect(second.stopLoad).not.toHaveBeenCalled();
+            expect(second.destroy).not.toHaveBeenCalled();
+        });
+
+        it('keeps the one that has the worker while he skips channels', () => {
+            watch();
+            watch(other('second'));
+            // The same component plays another channel too.
+            watch(other('third')).playChannel(other('fourth'));
+            expect(ended()).toEqual([0, 1, 1, 0]);
+
+            hlsInstances[3].emit(MockHls.Events.FRAG_PARSED);
+            expect(ended()).toEqual([1, 1, 1, 0]);
+
+            watch(other('fifth'));
+            expect(hlsInstances[3].stopLoad).toHaveBeenCalledTimes(1);
+            expect(ended()).toEqual([1, 1, 1, 0, 0]);
+        });
+
+        it('keeps none once a film plays, nor five seconds after the last channel', () => {
+            jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
+            try {
+                watch();
+                watch({
+                    ...TEST_CHANNEL,
+                    url: 'https://example.test/movie.mp4',
+                });
+                expect(ended()).toEqual([1]);
+
+                // A channel slow to come: the worker waits for it.
+                watch(other('second'));
+                watch(other('slow'));
+                jest.advanceTimersByTime(60_000);
+                expect(ended()).toEqual([1, 0, 0]);
+                hlsInstances[2].emit(MockHls.Events.FRAG_PARSED);
+                expect(ended()).toEqual([1, 1, 0]);
+
+                close();
+                jest.advanceTimersByTime(4_999);
+                expect(ended()).toEqual([1, 1, 0]);
+                jest.advanceTimersByTime(1);
+                expect(ended()).toEqual([1, 1, 1]);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it('ends the player left at once when no worker cuts', () => {
+            localStorage.setItem('iptvnator.hlsInlineTransmux', '1');
+            watch();
+            watch(other('second'));
+            localStorage.removeItem('iptvnator.hlsInlineTransmux');
+
+            expect(hlsInstances[0].config).not.toHaveProperty('workerPath');
+            expect(ended()).toEqual([1, 0]);
+            expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('the first piece of a channel', () => {
+        const start = (isLive = true) => {
+            const { fixture } = renderSharedControls(
+                HtmlVideoPlayerComponent,
+                fixtures,
+                { channel: TEST_CHANNEL, isLive }
+            );
+            const video: HTMLVideoElement =
+                fixture.nativeElement.querySelector('video');
+            const held: [number, number][] = [];
+            Object.defineProperties(video, {
+                buffered: {
+                    get: () => ({
+                        length: held.length,
+                        start: (range: number) => held[range][0],
+                        end: (range: number) => held[range][1],
+                    }),
+                },
+                currentTime: { value: 0, writable: true },
+            });
+            return { hls: hlsInstances[hlsInstances.length - 1], video, held };
+        };
+        const loaded = (sn: number | 'initSegment', type = 'main') => ({
+            frag: { sn, type },
+        });
+        /** The list of a channel, hls.js at `place` in it. */
+        const listed = (
+            hls: MockHls,
+            place: number,
+            details: { edge: number; targetduration: number; starts: number[] },
+            kind: object = {}
+        ) => {
+            hls.liveSyncPosition = place;
+            hls.targetLatency = details.edge - place;
+            const list = {
+                details: {
+                    ...details,
+                    live: true,
+                    partList: null,
+                    holdBack: 0,
+                    fragments: details.starts.map((start) => ({ start })),
+                    ...kind,
+                },
+            };
+            hls.emit(MockHls.Events.LEVEL_UPDATED, list);
+            return list;
+        };
+
+        it('shows from its first bytes, where the channel starts, once', () => {
+            const { hls, video, held } = start();
+            // The picture came, not its sound yet: nothing can play.
+            hls.emit(MockHls.Events.BUFFER_APPENDED);
+            expect(video.currentTime).toBe(0);
+
+            held.push([12, 12.4]);
+            hls.emit(MockHls.Events.BUFFER_APPENDED);
+            expect(video.currentTime).toBe(12);
+
+            // He goes back in what is held: nothing moves him again.
+            video.currentTime = 11;
+            hls.emit(MockHls.Events.BUFFER_APPENDED);
+            expect(video.currentTime).toBe(11);
+        });
+
+        // Six channels of Hugo's, 23 Dec 2026: pieces of 8 to 17 s.
+        it.each([
+            ['0.9 s back', 9, [0, 8.1, 24.8, 33.1, 41.4, 49.7], 60, 17, 8.1],
+            ['3.1 s ahead', 26.5, [0, 9.6, 19.2, 29.6, 40.3], 59.5, 11, 29.6],
+            ['its only one', -0.5, [0], 11.5, 12, 0],
+            ['never too near the end', 25, [0, 40], 55, 10, 0],
+        ])(
+            'starts on the nearest piece (%s)',
+            (_, place, starts, edge, targetduration, nearest) => {
+                const { hls } = start();
+                const list = listed(hls, place, {
+                    edge,
+                    targetduration,
+                    starts,
+                });
+                expect(edge - Number(hls.targetLatency)).toBeCloseTo(nearest);
+
+                // Once: the list comes again every few seconds.
+                hls.targetLatency = 1;
+                hls.emit(MockHls.Events.LEVEL_UPDATED, list);
+                expect(hls.targetLatency).toBe(1);
+            }
+        );
+
+        it.each([
+            ['a low latency channel', { partList: [{}] }],
+            ['a list that ends', { live: false }],
+        ])('changes nothing to where %s starts', (_, kind) => {
+            const { hls } = start();
+            const details = { edge: 60, targetduration: 10, starts: [0, 30] };
+            listed(hls, 59, details, kind);
+            expect(hls.targetLatency).toBe(1);
+        });
+
+        it('is the only one cut up as it comes', () => {
+            const { hls } = start();
+            const firstPiece = {
+                progressive: true,
+                startOnSegmentBoundary: true,
+            };
+            expect(hls.config).toMatchObject(firstPiece);
+
+            hls.emit(MockHls.Events.FRAG_LOADED, loaded('initSegment'));
+            hls.emit(MockHls.Events.FRAG_LOADED, loaded(4, 'audio'));
+            expect(hls.config).toMatchObject(firstPiece);
+
+            hls.emit(MockHls.Events.FRAG_LOADED, loaded(4));
+            expect(hls.config).toMatchObject({
+                progressive: false,
+                loader: MockHls.DefaultConfig.loader,
+            });
+        });
+
+        it.each([
+            ['three pieces, its default', 0, undefined],
+            ['what its list asks for', 40, 40],
+        ])('comes back after a cut at %s', (_, holdBack, delay) => {
+            const { hls } = start();
+            const details = { edge: 60, targetduration: 10, starts: [0, 24] };
+            listed(hls, 20, details, { holdBack });
+            // What hls.js does of `targetLatency`.
+            const started = { startOnSegmentBoundary: true };
+            Object.assign(hls.config as object, { liveSyncDuration: 36 });
+            hls.emit(MockHls.Events.FRAG_BUFFERED);
+            expect(hls.config).toMatchObject(started);
+
+            hls.hasEnoughToStart = true;
+            hls.emit(MockHls.Events.FRAG_BUFFERED);
+            expect(hls.config).toMatchObject({
+                startOnSegmentBoundary: false,
+                liveSyncDuration: delay,
+            });
+        });
+
+        it('is for a channel, not for a film', () => {
+            const { hls, video, held } = start(false);
+            held.push([12, 12.4]);
+            hls.emit(MockHls.Events.BUFFER_APPENDED);
+
+            expect(hls.config).not.toHaveProperty('progressive');
+            expect(video.currentTime).toBe(0);
+        });
+    });
+
     it('destroys the bridge before HLS and detaches the adapter once', () => {
         const { component, adapter } = renderSharedControls(
             HtmlVideoPlayerComponent,
@@ -365,62 +613,258 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         component.ngOnDestroy();
 
         expect(detach).toHaveBeenCalledTimes(1);
+        expect(lifecycle).toContain('hls:detachMedia');
         expect(lifecycle.indexOf('adapter:detach')).toBeLessThan(
-            lifecycle.indexOf('hls:destroy')
+            lifecycle.indexOf('hls:stopLoad')
         );
     });
 
-    it('plays everything with the phone app’s own player, once the app has one (4.19)', () => {
+    /**
+     * APK-MOBILE.md, 4.19: Android's own player takes the films the page
+     * cannot read, and nothing else (the rule itself: `phone-films.ts`).
+     */
+    describe('in the phone app, with Android’s own player', () => {
         const page = globalThis as { AuroraPhone?: unknown };
-        const tell = jest.fn();
-        page.AuroraPhone = { tell, player: true };
-        const asked = () =>
-            tell.mock.calls
-                .splice(0)
-                .filter(([order]) => order === 'engine')
-                .map(([, name, { url, at }]) => [name, url, at]);
-        const film = 'https://example.test/movie/1.mkv';
-        const live = 'https://example.test/live/1.ts';
-        mpegTsIsSupported.mockReturnValue(true);
-        try {
+        const RELAY = 'http://127.0.0.1:5000/audio-relay/tok';
+        let tell: jest.Mock;
+        /** The film and the number of the last order given to Android. */
+        let last: Pick<PhoneVideoReport, 'film' | 'order'>;
+        /** A film of its own for each test: what failed is remembered. */
+        let film: string;
+        let films = 0;
+
+        beforeEach(() => {
+            tell = jest.fn((to, _order, details) => {
+                if (to === 'engine') last = details;
+            });
+            page.AuroraPhone = { tell, player: true };
+            film = `https://example.test/movie/${(films += 1)}`;
+            mpegTsIsSupported.mockReturnValue(true);
+            TestBed.configureTestingModule({
+                providers: [
+                    {
+                        provide: PLAYER_PREFERRED_LANGUAGES,
+                        useValue: {
+                            audio: signal('fr'),
+                            subtitles: signal(''),
+                        },
+                    },
+                ],
+            });
+        });
+
+        afterEach(() => {
+            cleanupSharedControlsTests(fixtures);
+            delete page.AuroraPhone;
+        });
+
+        function open(url: string, audioCodec: string, isLive = false) {
             const { component, fixture } = renderSharedControls(
                 HtmlVideoPlayerComponent,
                 fixtures
             );
-            const setSource = observeBridgeSourceBinding(component);
             const video = component.videoPlayer.nativeElement;
-            fixture.componentRef.setInput('isLive', false);
-            component.startTime = 42;
-
-            component.playChannel({ ...TEST_CHANNEL, url: film });
-            expect(asked()).toEqual([
-                ['open', film, 42],
-                ['play', undefined, undefined],
-            ]);
-            expect(setSource).toHaveBeenLastCalledWith(
-                expect.objectContaining({ kind: 'phone' })
+            // A phone's player, the only box Android's picture shows through.
+            fixture.nativeElement.classList.add('player-shell--phone');
+            const issues: PlaybackDiagnostic[] = [];
+            component.playbackIssue.subscribe(
+                (issue) => issue && issues.push(issue)
             );
-            expect(video.currentSrc).toBe(film);
-            expect(video.querySelector('source')).toBeNull();
+            const setSource = observeBridgeSourceBinding(component);
+            /** Where the view above wants the film; it moves as it plays. */
+            const startTime = jest.fn(() => 42);
+            const askPlace = jest.fn(
+                async (): Promise<PlaceAfterCut> => 'free'
+            );
+            const play = (next: string, live: boolean) => {
+                fixture.componentRef.setInput('isLive', live);
+                fixture.componentRef.setInput('channel', {
+                    ...TEST_CHANNEL,
+                    url: next,
+                });
+                fixture.detectChanges();
+            };
+            fixture.componentRef.setInput('startTime', startTime);
+            fixture.componentRef.setInput('askPlace', askPlace);
+            fixture.componentRef.setInput('audioCodec', audioCodec);
+            play(url, isLive);
+            return {
+                askPlace,
+                fixture,
+                issues,
+                play,
+                startTime,
+                video,
+                source: () =>
+                    video.querySelector('source')?.getAttribute('src') ?? null,
+                /** Whose tracks our menus show. */
+                menus: () => setSource.mock.lastCall?.[0].kind,
+            };
+        }
 
-            // A channel starts at its present, whatever the film before it.
-            fixture.componentRef.setInput('isLive', true);
-            component.playChannel({ ...TEST_CHANNEL, url: live });
-            expect(asked()).toEqual([
-                ['close', undefined, undefined],
-                ['open', live, 0],
-                ['play', undefined, undefined],
-            ]);
-            expect(mpegTsInstances).toHaveLength(0);
+        /** What Android was asked since the last time. */
+        const asked = () =>
+            tell.mock.calls
+                .splice(0)
+                .filter(([order]) => order === 'engine')
+                .map(([, name, { url, at, language }]) =>
+                    url === undefined ? name : [name, url, at, language]
+                );
+
+        /** What Android says of the film it was asked last. */
+        function report(more: Partial<PhoneVideoReport>): void {
+            const said: PhoneVideoReport = {
+                film: last.film,
+                order: last.order,
+                state: 'waiting',
+                wanted: true,
+                moving: false,
+                at: 42,
+                duration: 100,
+                seekable: true,
+                heldFrom: 0,
+                heldTo: 0,
+                width: 0,
+                height: 0,
+                sounds: [],
+                captions: [],
+                ...more,
+            };
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', {
+                    detail: { order: 'engine', args: [said] },
+                })
+            );
+        }
+
+        /** The account answers, and what waited for it is done. */
+        const answered = () => new Promise((resolve) => setTimeout(resolve));
+
+        it('gives it a film whose sound the page cannot read, where it is wanted', () => {
+            const url = `${film}.mkv`;
+            const { fixture, menus, source, video } = open(url, 'dts');
+
+            expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+            expect(menus()).toBe('phone');
+            expect(video.currentSrc).toBe(url);
+            expect(source()).toBeNull();
 
             fixture.destroy();
-            expect(asked()).toEqual([['close', undefined, undefined]]);
+            expect(asked()).toEqual(['close']);
             expect(Object.getOwnPropertyNames(video)).not.toContain(
                 'currentTime'
             );
-        } finally {
-            delete page.AuroraPhone;
-        }
+        });
+
+        it('keeps the other films, and every channel, in the page', () => {
+            const usual = open(`${film}.mkv`, 'aac');
+            expect(asked()).toEqual([]);
+            expect(usual.menus()).toBe('native');
+            expect(usual.source()).toBe(`${film}.mkv`);
+
+            // A channel after a film of Android's: its connection goes first.
+            const { menus, play } = open(`${film}-dts.mkv`, 'dts');
+            expect(asked()).toHaveLength(2);
+            play('https://example.test/live/1.ts', true);
+            expect(asked()).toEqual(['close']);
+            expect(menus()).toBe('mpegts');
+            expect(mpegTsInstances).toHaveLength(1);
+        });
+
+        it('gives it a film the page says it cannot read, once its place is free', async () => {
+            const url = `${film}.ts`;
+            const { askPlace, issues, menus, startTime } = open(url, 'aac');
+            expect(menus()).toBe('mpegts');
+
+            mpegTsInstances[0].emit(
+                'error',
+                'MediaError',
+                'CodecUnsupported',
+                {}
+            );
+            expect(askPlace).toHaveBeenCalledTimes(1);
+            expect(asked()).toEqual([]);
+            // Where it was, whatever the view says by then.
+            startTime.mockReturnValue(0);
+            await answered();
+            expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+            expect(menus()).toBe('phone');
+            expect(mpegTsInstances[0].destroy).toHaveBeenCalledTimes(1);
+            expect(issues).toEqual([]);
+        });
+
+        it('opens nothing once closed, whatever the account answers', async () => {
+            const { fixture } = open(`${film}.ts`, 'aac');
+            mpegTsInstances[0].emit(
+                'error',
+                'MediaError',
+                'CodecUnsupported',
+                {}
+            );
+            fixture.destroy();
+            await answered();
+            expect(asked()).toEqual([]);
+        });
+
+        it('gives it a film the page reads without a sound', () => {
+            const url = `${film}.mkv`;
+            const { source, video } = open(url, 'aac');
+            expect(source()).toBe(url);
+
+            // jsdom lists no sound of it.
+            expect(video).toHaveProperty('audioTracks.length', 0);
+            video.dispatchEvent(new Event('loadedmetadata'));
+            expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+            expect(source()).toBeNull();
+        });
+
+        it.each(['alone', 'with the PC’s relay'])(
+            'takes a film back that Android cannot open, at its second (the page %s)',
+            async (how) => {
+                const relayed = how !== 'alone';
+                if (relayed) {
+                    Object.assign(window.electron, {
+                        closeAudioRelay: jest.fn().mockResolvedValue(undefined),
+                        openAudioRelay: jest.fn().mockResolvedValue({
+                            ok: true,
+                            token: 'tok',
+                            url: RELAY,
+                        }),
+                    });
+                }
+                const url = `${film}.mkv`;
+                const { issues, source, startTime, video } = open(url, 'dts');
+                report({});
+                startTime.mockReturnValue(0);
+                asked();
+
+                report({
+                    state: 'failed',
+                    error: { code: 4, message: 'picture' },
+                });
+                await answered();
+                expect(asked()).toEqual(['close']);
+                expect(issues).toEqual([]);
+                if (relayed) {
+                    expect(source()).toBe(`${RELAY}?start=42`);
+                    return;
+                }
+                expect(source()).toBe(url);
+                video.dispatchEvent(new Event('loadedmetadata'));
+                expect(video.currentTime).toBe(42);
+            }
+        );
+
+        it('says a film of Android’s that was cut', () => {
+            const { issues } = open(`${film}.mkv`, 'dts');
+            report({
+                state: 'failed',
+                error: { code: 2, message: 'connection' },
+            });
+            expect(issues.map(({ code }) => code)).toEqual([
+                PlaybackDiagnosticCode.NetworkError,
+            ]);
+        });
     });
 
     /**

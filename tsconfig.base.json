@@ -39,6 +39,9 @@
             "@iptvnator/shared/tmdb/matcher": [
                 "libs/shared/tmdb/src/lib/tmdb-matcher.ts"
             ],
+            "@iptvnator/shared/tmdb/people-and-platforms": [
+                "libs/shared/tmdb/src/lib/tmdb-people-and-platforms.ts"
+            ],
             "@iptvnator/shared/epg": ["libs/shared/epg/src/index.ts"],
             "@iptvnator/portal/catalog/feature": [
                 "libs/portal/catalog/feature/src/index.ts"
@@ -172,10 +175,17 @@
             "@iptvnator/shared/host-health": [
                 "libs/shared/host-health/src/index.ts"
             ],
+            "@iptvnator/shared/firebase-backup": [
+                "libs/shared/firebase-backup/src/index.ts"
+            ],
+            "@iptvnator/shared/firebase-backup/phone": [
+                "libs/shared/firebase-backup/src/phone.ts"
+            ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
             ],
+            "@iptvnator/services/pc-films": ["libs/services/src/pc-films.ts"],
             "@iptvnator/services/tmdb-match": [
                 "libs/services/src/lib/tmdb/tmdb-match.service.ts"
             ],
@@ -208,6 +218,9 @@
             ],
             "@iptvnator/services/pwa-xtream-backup-storage": [
                 "libs/services/src/lib/pwa-xtream-backup-storage.ts"
+            ],
+            "@iptvnator/services/xtream-phone-categories": [
+                "libs/services/src/lib/xtream-phone-categories.ts"
             ],
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
@@ -245,6 +258,9 @@
             ],
             "@iptvnator/shared/database/app-playlist": [
                 "libs/shared/database/src/lib/app-playlist.ts"
+            ],
+            "@iptvnator/shared/database/app-playlist-codec": [
+                "libs/shared/database/src/lib/app-playlist-codec.ts"
             ],
             "@iptvnator/shared/database/path-utils": [
                 "libs/shared/database/src/lib/path-utils.ts"

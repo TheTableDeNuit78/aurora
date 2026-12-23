@@ -13,7 +13,6 @@ export type SettingsSearchRequirement =
     | 'epg-display'
     | 'startup-window-mode'
     | 'portal-connectivity-guard'
-    | 'wait-during-games'
     | 'vod-multi-source'
     /**
      * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,
@@ -21,6 +20,12 @@ export type SettingsSearchRequirement =
      * (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
      */
     | 'pc-layout'
+    /**
+     * Backup's page: `pc-layout`, or the phone app, which reads the Firebase
+     * backup there itself (the mobile app, 4.2). « Remove all » keeps
+     * `pc-layout`.
+     */
+    | 'backup-page'
     /**
      * Not a phone touched by the finger alone (`FINGER_PHONE_MEDIA`): the
      * row changes only what a pointer that hovers shows (C395 c).

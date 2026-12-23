@@ -287,30 +287,26 @@ describe('withSearch results and errors', () => {
         expect(searchContent).not.toHaveBeenCalled();
     });
 
-    // Idea 117: the web's list in memory finds « jo » anywhere in a title;
-    // the PC's database ranks its own answer (French names among them).
-    it.each([
-        [false, [3, 1]],
-        [true, [1, 2, 3]],
-    ])(
-        'keeps, of what two letters find in memory, the names they start (database: %s)',
-        async (database, shown) => {
+    // Idea 117: the source ranks what two letters find (the database its
+    // French names among them, the web's in `pwa-title-search`).
+    it.each([false, true])(
+        'shows what two letters find as the source ranked it (database: %s)',
+        async (database) => {
             jest.spyOn(
                 TestBed.inject(RuntimeCapabilitiesService),
                 'supportsXtreamSqliteDataSource',
                 'get'
             ).mockReturnValue(database);
-            searchContent.mockResolvedValue([
+            const ranked = [
                 { xtream_id: 1, name: 'FR - Jobs (2013)' },
                 { xtream_id: 2, name: 'FR - Le Fils à Jo (2010)' },
                 { xtream_id: 3, title: 'FR - Jo (1972)' },
-            ]);
+            ];
+            searchContent.mockResolvedValue(ranked);
 
             await store.searchContent('jo', ['movie']);
 
-            expect(store.searchResults().map((row) => row.xtream_id)).toEqual(
-                shown
-            );
+            expect(store.searchResults()).toEqual(ranked);
         }
     );
 

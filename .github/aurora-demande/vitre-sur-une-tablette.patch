@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+index 54ad99e..53f9198 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+@@ -31,7 +31,7 @@ export class HtmlVideoPhone implements PhoneVideoSession {
+      * says so in a browser.
+      */
+     isThere(): boolean {
+-        return phoneApp()?.player === true && this.view.canOpen();
++        return phoneApp()?.player === true;
+     }
+ 
+     /** `beforeLoad` runs before anything is asked of Android. */

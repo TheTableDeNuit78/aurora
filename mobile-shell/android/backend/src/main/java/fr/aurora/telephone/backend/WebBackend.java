@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   GET  /parse?targetId&userAgent           -> Playlist record (M3U)
  *   GET  /xtream?targetId&...                -> { action, payload } | error body
  *   GET  /stalker?targetId&macAddress&token&serialNumber&... -> { action, payload } | error body
+ *   POST /v1/aurora/stream-probe    { url, method, ... } -> { status, latencyMs, emptyBody, unreachable }
  *   GET  /parse-xml                          -> 501 (EPG is not part of the PWA)
  * </pre>
  * Mirrors apps/web-backend/src/app/web-backend-app.ts: same JSON shapes,
@@ -75,11 +76,17 @@ public class WebBackend {
     }
 
     private final HttpFetcher fetcher;
+    private final HostGuard guard;
     private final String runtimeBackendUrl;
     private final Map<String, String> providerTargets = new ConcurrentHashMap<String, String>();
 
     public WebBackend(HttpFetcher fetcher, String runtimeBackendUrl) {
+        this(fetcher, runtimeBackendUrl, new HostGuard());
+    }
+
+    WebBackend(HttpFetcher fetcher, String runtimeBackendUrl, HostGuard guard) {
         this.fetcher = fetcher;
+        this.guard = guard;
         this.runtimeBackendUrl = runtimeBackendUrl;
     }
 
@@ -99,34 +106,39 @@ public class WebBackend {
             return new Response(200, "application/javascript; charset=utf-8", js.getBytes(UTF8));
         }
         if ("POST".equals(method) && path.equals("/provider-targets")) return registerProviderTarget(body);
-        if ("POST".equals(method) && path.equals("/connectivity-guard/reset")) {
-            Map<String, Object> out = Json.object();
-            out.put("reset", Boolean.FALSE);
-            return json(200, out);
-        }
+        if ("POST".equals(method) && path.equals("/connectivity-guard/reset")) return resetGuard(body);
         if ("GET".equals(method) && path.equals("/parse")) return parse(query);
         if ("GET".equals(method) && path.equals("/parse-xml")) {
             return json(501, error("EPG (XMLTV) is not available in the phone app", 501));
         }
         if ("GET".equals(method) && path.equals("/xtream")) return xtream(query);
         if ("GET".equals(method) && path.equals("/stalker")) return stalker(query);
+        if ("POST".equals(method) && path.equals("/v1/aurora/stream-probe")) {
+            Map<String, Object> facts = new StreamProbe().answer(body);
+            return json(facts == null ? 400 : 200, facts);
+        }
         return json(404, error("Not found", 404));
     }
 
     // -------------------------------------------------------------- routes
+    /** The url of a body like {@code { url }}, or null. */
     @SuppressWarnings("unchecked")
-    private Response registerProviderTarget(String body) {
-        String rawUrl = null;
+    private static String urlIn(String body) {
         try {
             Object parsed = Json.parse(body == null || body.trim().isEmpty() ? "{}" : body);
-            if (parsed instanceof Map) rawUrl = Json.optString((Map<String, Object>) parsed, "url");
+            String url = parsed instanceof Map ? Json.optString((Map<String, Object>) parsed, "url") : null;
+            return url == null || url.trim().isEmpty() ? null : url.trim();
         } catch (RuntimeException e) {
-            rawUrl = null;
+            return null;
         }
-        if (rawUrl == null || rawUrl.trim().isEmpty()) return json(400, error("Missing url", 400));
+    }
+
+    private Response registerProviderTarget(String body) {
+        String rawUrl = urlIn(body);
+        if (rawUrl == null) return json(400, error("Missing url", 400));
         String href;
         try {
-            href = normalizeHref(rawUrl.trim());
+            href = normalizeHref(rawUrl);
         } catch (IllegalArgumentException e) {
             return json(400, error("Provider URL is not valid", 400));
         }
@@ -139,6 +151,48 @@ public class WebBackend {
         Map<String, Object> out = Json.object();
         out.put("targetId", id);
         return json(200, out);
+    }
+
+    private Response resetGuard(String body) {
+        String rawUrl = urlIn(body);
+        if (rawUrl == null) return json(400, error("Missing url", 400));
+        Map<String, Object> out = Json.object();
+        try {
+            guard.reset(PortalUrls.origin(PortalUrls.parse(normalizeHref(rawUrl))));
+            out.put("reset", Boolean.TRUE);
+        } catch (IllegalArgumentException e) {
+            out.put("reset", Boolean.FALSE);
+        }
+        return json(200, out);
+    }
+
+    private interface Request {
+        HttpFetcher.Result send(Runnable onConnect) throws ProviderException;
+    }
+
+    /**
+     * The provider's answer; null when it was not even asked, being silent. A request that does not
+     * {@code count} is always sent: looking for a portal's page, most of the places tried are wrong.
+     */
+    private HttpFetcher.Result guarded(String address, boolean counts, Request request) throws ProviderException {
+        HostGuard.Pass pass = counts ? guard.enter(address, fetcher.network()) : guard.watch(address);
+        if (pass == null) return null;
+        try {
+            HttpFetcher.Result result = request.send(() -> guard.connected(pass));
+            guard.answered(pass);
+            return result;
+        } catch (ProviderException e) {
+            if (e.isSilence()) guard.silent(pass);
+            else if (e.hasHttpStatus() || e.initialResponded) guard.answered(pass);
+            throw e;
+        } finally {
+            guard.over(pass);
+        }
+    }
+
+    /** The page knows a silent provider by these words, host-connectivity.util.ts. */
+    private static Response notAsked(String address) {
+        return json(200, error("Portal " + address + " is not responding; skipped after repeated connection failures", 502));
     }
 
     /** The registered URL for a request, or an error response. */
@@ -201,9 +255,11 @@ public class WebBackend {
             String userAgent = query.get("userAgent");
             if (userAgent != null) headers.put("User-Agent", userAgent);
             String requestUrl = PortalUrls.withQuery(PortalUrls.xtreamApiUrl(base), params);
-            HttpFetcher.Result result = connectionTest
-                ? fetcher.testConnection(requestUrl, headers, TIMEOUT_XTREAM_MS)
-                : fetcher.get(requestUrl, headers, TIMEOUT_XTREAM_MS);
+            String address = PortalUrls.origin(PortalUrls.parse(base));
+            HttpFetcher.Result result = guarded(address, true, onConnect -> connectionTest
+                ? fetcher.testConnection(requestUrl, headers, TIMEOUT_XTREAM_MS, onConnect)
+                : fetcher.get(requestUrl, headers, TIMEOUT_XTREAM_MS, onConnect));
+            if (result == null) return notAsked(address);
             Map<String, Object> out = Json.object();
             out.put("action", action);
             out.put("payload", payloadOf(result.body));
@@ -245,7 +301,10 @@ public class WebBackend {
             if (macAddress == null) headers.remove("Cookie");
             String requestUrl = PortalUrls.buildStalkerRequestUrl(portalUrl, identity.requestParams);
             int timeout = "create_link".equals(params.get("action")) ? TIMEOUT_STALKER_CREATE_LINK_MS : TIMEOUT_STALKER_MS;
-            HttpFetcher.Result result = fetcher.get(requestUrl, headers, timeout);
+            String address = PortalUrls.origin(PortalUrls.parse(portalUrl));
+            boolean counts = !"true".equals(query.get("skipConnectionGuard"));
+            HttpFetcher.Result result = guarded(address, counts, onConnect -> fetcher.get(requestUrl, headers, timeout, onConnect));
+            if (result == null) return notAsked(address);
             Map<String, Object> out = Json.object();
             out.put("action", action);
             out.put("payload", payloadOf(result.body));
