@@ -275,7 +275,7 @@ describe('SeasonContainerComponent: the seasons’ count on a phone', () => {
         window.matchMedia = originalMatchMedia;
     });
 
-    it('lets six seasons’ pills say their size, the header none', async () => {
+    it('lets six seasons’ pills say their size, the header none, the search’s hint short enough for larger letters (3.36)', async () => {
         const fixture = await mount(true);
         const el = fixture.nativeElement as HTMLElement;
         expect(el.querySelectorAll('.season-tabs__pill')).toHaveLength(6);
@@ -284,6 +284,10 @@ describe('SeasonContainerComponent: the seasons’ count on a phone', () => {
         ).toHaveLength(6);
         expect(fixture.componentInstance.seasonTabsCarryCounts()).toBe(true);
         expect(el.querySelector('.section-header__count')).toBeNull();
+        expect(
+            el.querySelector<HTMLInputElement>('.episode-search input')
+                ?.placeholder
+        ).toBe('PORTALS.DETAIL.EPISODE_SEARCH_PHONE');
         fixture.destroy();
     });
 

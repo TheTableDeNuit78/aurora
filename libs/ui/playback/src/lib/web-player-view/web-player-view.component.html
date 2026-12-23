@@ -21,14 +21,12 @@
                     [isLive]="resolvedIsLive()"
                     [interactionEnabled]="playbackInteractionEnabled()"
                     [reconnecting]="reconnecting()"
-                    [askPlace]="askEnginePlace"
                     [startTime]="effectiveStartTime()"
                     [seriesNavigation]="seriesNavigation()"
                     (timeUpdate)="handleTimeUpdate($event, application)"
                     (playbackIssue)="handlePlaybackIssue($event, binding)"
                     (playbackStarted)="handlePlaybackStarted(binding)"
                     (playbackReconnecting)="handlePlaybackReconnecting(binding)"
-                    (connectionLetGo)="handleConnectionLetGo(binding)"
                     (playbackEnded)="handleActivityEnded(application)"
                     (previousEpisodeRequested)="previousEpisodeRequested.emit()"
                     (nextEpisodeRequested)="nextEpisodeRequested.emit()"
@@ -45,11 +43,7 @@
 <app-fullscreen-channel-panel [stage]="fullscreenSurface" />
 
 @if (reconnecting()) {
-    <app-web-player-reconnecting
-        [channelDown]="channelDown()"
-        [stoppable]="channelAwaited()"
-        (stopRequested)="stopAwaitingChannel()"
-    />
+    <app-web-player-reconnecting />
 }
 
 @if (visiblePlaybackDiagnostic(); as issue) {

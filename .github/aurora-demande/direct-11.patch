@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-live-held.ts b/libs/ui/playback/src/lib/player-controls/controls-live-held.ts
+index 6c3ecc9..ce02146 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-live-held.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-live-held.ts
+@@ -37,7 +37,7 @@ export function liveBarOf(
+     const seconds = programme?.seconds ?? LIVE_BAR_SECONDS;
+     const at = (behind: number) => Math.max(0, live - (behind / seconds) * 100);
+     const behind = held?.behind ?? 0;
+-    const place = at(behind);
++    const place = live;
+     const back = held && held.back > 0 ? at(behind + held.back) : null;
+     return { from: programme ? 0 : (back ?? place), place, live, back };
+ }

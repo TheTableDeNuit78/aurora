@@ -1,87 +1,356 @@
 {
- "source": "c07b505fa18a66c9485885f195a9e79352c3528a",
+ "source": "27ebd01e37d3c590c0f735514d2b7e7c9e97669c",
  "lots": [
-  "f8",
-  "playback-diagnostic-panel.component.spec.ts",
-  "carte-url-0523-ecrans.json"
+  "f6",
+  "lot-direct.json",
+  "f6-direct-e2e.json"
  ],
- "base": "23232fd3c984a9ead7f3fc84813c535c20e57d2b",
- "copie": "f8",
+ "base": "78ccc202852a0963e3c21bb2843cdb41ed36df26",
+ "copie": "f6",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1,
-   "captures": "apres",
    "images": [
-    "carte-erreur-copier-url-apres.png"
-   ]
+    "hls-live-held.png",
+    "hls-live-went-back.png"
+   ],
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "direct-emission-en-cours.png",
+    "direct-couche-emission.png"
+   ],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "gros-Le-lecteur.png",
+    "gros-Le-mini-lecteur.png"
+   ],
+   "machine": 4
   }
  ],
  "fausses": [
   {
-   "id": "carte-url-0523-ecrans-avant",
-   "e2e": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
+   "id": "direct-ecran-avant",
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1,
-   "captures": "avant",
-   "images": [
-    "carte-erreur-copier-url-avant.png"
-   ],
-   "nom": "« Copier l’URL du flux » ne répond rien (l’image d’avant)",
+   "nom": "l'écran d'avant, sans les boutons d'une chaîne : l'essai tombe exprès après sa 1re image",
    "lieu": {
-    "fichier": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
-    "de": 264,
-    "a": 267
-   }
+    "fichier": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+    "de": 175,
+    "a": 178
+   },
+   "images": [
+    "hls-live-held.png"
+   ]
   }
  ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/content-about.component.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell-page-scrollbar.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.under-bar.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/browser-media-type-support.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/external-subtitle-cues.util.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/french-audio-versions.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-worker-config.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/quality-level-labels.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-external-subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitle-label.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.auto.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-native-audio-tracks.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-shaka-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.film-audio.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-source-tracks.subtitles.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/web-video-track-title.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "direct-1",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts"
+    ],
+    "tombe": "follows a jump inside what the player holds, which is no reloaded source",
+    "dit": ""
+   },
+   {
+    "id": "direct-2",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "says what is held around the picture, short of the end the browser frees",
+    "dit": ""
+   },
+   {
+    "id": "direct-3",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "jumps inside what is held, never out of it, and reads its place at once",
+    "dit": ""
+   },
+   {
+    "id": "direct-4",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "jumps inside what is held, never out of it, and reads its place at once",
+    "dit": ""
+   },
+   {
+    "id": "direct-5",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+    ],
+    "tombe": "holds nothing before anything came, on a film, nor on a source that moves itself",
+    "dit": ""
+   },
+   {
+    "id": "direct-6",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
+    ],
+    "tombe": "goes back 10 s in what is held, says how late it is, and comes back no nearer than it was",
+    "dit": ""
+   },
+   {
+    "id": "direct-7",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
+    ],
+    "tombe": "goes back 10 s in what is held, says how late it is, and comes back no nearer than it was",
+    "dit": ""
+   },
+   {
+    "id": "direct-8",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
+    ],
+    "tombe": "goes back 10 s in what is held, says how late it is, and comes back no nearer than it was",
+    "dit": ""
+   },
+   {
+    "id": "direct-9",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
+    ],
+    "tombe": "keeps ← for itself on such a channel, even with nothing to go back to",
+    "dit": ""
+   },
+   {
+    "id": "direct-10",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+    ],
+    "tombe": "marks how far back one can go, and where the picture is, nothing to drag",
+    "dit": ""
+   },
+   {
+    "id": "direct-11",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+    ],
+    "tombe": "marks how far back one can go, and where the picture is, nothing to drag",
+    "dit": ""
+   },
+   {
+    "id": "direct-12",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "refreshes live and caption inputs through authoritative closures",
+    "dit": ""
+   },
+   {
+    "id": "direct-13",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": "retains an HLS source created before bridge initialization",
+    "dit": ""
+   },
+   {
+    "id": "direct-14",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts"
+    ],
+    "tombe": "rejects non-finite seek and volume values",
+    "dit": ""
+   },
+   {
+    "id": "direct-15",
+    "specs": [
+     "libs/ui/components/src/lib/portal-detail-shell/content-about.component.spec.ts"
+    ],
+    "tombe": "runs its text under the poster on a phone held upright, beside it on the PC",
+    "dit": ""
+   },
+   {
+    "id": "direct-16",
+    "specs": [
+     "libs/ui/components/src/lib/portal-detail-shell/content-about.component.spec.ts"
+    ],
+    "tombe": "runs its text under the poster on a phone held upright, beside it on the PC",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
    "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "apps/web-e2e/src/phone-stream-probe.e2e.ts",
-   "apps/web-e2e/src/touch-target.fixture.ts",
-   "apps/web/src/app/firebase-applied-refresh.spec.ts",
-   "apps/web/src/app/firebase-applied-refresh.ts",
-   "apps/web/src/app/firebase-restore-reload.spec.ts",
-   "apps/web/src/app/firebase-restore-reload.ts",
-   "apps/web/src/app/firebase-stopped-notice.ts",
-   "apps/web/src/app/xtream-new-titles-notice.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.html",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/html-video-player/internet-speed.ts",
-   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.scss",
-   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts",
-   "libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/_mini-desktop-box.scss",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts",
-   "libs/workspace/shell/util/src/index.ts",
-   "libs/workspace/shell/util/src/lib/backup-stopped.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss",
+   "libs/ui/components/src/lib/portal-detail-shell/content-about.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-jumps.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-held.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-programme.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.model.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.scss",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-live-held.ts"
   ]
  }
 }

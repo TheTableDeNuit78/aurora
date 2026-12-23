@@ -1,0 +1,111 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index 2e346cb89b..bb915c2c2a 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -187,7 +187,6 @@
+             [canSeek]="state().canSeek"
+             [isLive]="state().isLive"
+             [liveLag]="liveLag.text()"
+-            [held]="jumps.held()"
+             [remaining]="remainingTimeText()"
+             [endsAt]="endTime.text()"
+             (scrubInput)="onTimelineInput($event)"
+@@ -339,12 +338,12 @@
+                     </button>
+                 }
+ 
+-                @if (jumps.shown()) {
++                @if (capabilities().seek) {
+                     <button
+                         mat-icon-button
+                         type="button"
+                         class="player-controls__button"
+-                        [disabled]="!jumps.canGoBack()"
++                        [disabled]="!state().canSeek"
+                         (click)="seekBy(-10)"
+                         [attr.aria-label]="
+                             'EMBEDDED_MPV.PLAYER.BACK_10_SECONDS' | translate
+@@ -381,12 +380,12 @@
+                     <mat-icon [svgIcon]="isPaused() ? 'play_arrow' : 'pause'" />
+                 </button>
+ 
+-                @if (jumps.shown()) {
++                @if (capabilities().seek) {
+                     <button
+                         mat-icon-button
+                         type="button"
+                         class="player-controls__button"
+-                        [disabled]="!jumps.canGoForward()"
++                        [disabled]="!state().canSeek"
+                         (click)="seekBy(10)"
+                         [attr.aria-label]="
+                             'EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS' | translate
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+index 9479bde9e9..97e433cfe3 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+@@ -14,24 +14,17 @@
+         >{{ onAir.start }}</span
+     >
+ }
+-@if (liveBar(); as bar) {
+-    <!-- 5-BARRE-PROGRAMME-F5: where the broadcast is, nothing to drag.
+-         Idea 43: where the picture is, and a mark as far back as one can go;
+-         without a programme, the last three minutes. -->
++@if (onAir) {
++    <!-- 5-BARRE-PROGRAMME-F5: where the broadcast is, nothing to drag. -->
+     <div
+         class="player-controls__timeline-bar player-controls__timeline-bar--disabled"
+         role="img"
+         [attr.aria-label]="
+-            onAir
+-                ? ('EMBEDDED_MPV.PLAYER.PROGRAMME_ON_AIR' | translate: onAir)
+-                : ('EMBEDDED_MPV.PLAYER.LIVE_HELD'
+-                  | translate: { time: formatTime(held()?.back ?? 0) })
++            'EMBEDDED_MPV.PLAYER.PROGRAMME_ON_AIR' | translate: onAir
+         "
+-        [matTooltip]="onAir?.title"
++        [matTooltip]="onAir.title"
+         matTooltipPosition="above"
+-        [attr.data-test-id]="
+-            onAir ? 'player-controls-programme' : 'player-controls-live-held'
+-        "
++        data-test-id="player-controls-programme"
+     >
+         <div class="player-controls__timeline-track" aria-hidden="true">
+             <div
+@@ -40,33 +33,10 @@
+             >
+                 <div
+                     class="player-controls__timeline-fill"
+-                    [style.margin-left.%]="bar.from"
+-                    [style.width.%]="bar.place - bar.from"
++                    [style.width.%]="onAir.percent"
+                 ></div>
+-                @if (bar.place < bar.live) {
+-                    <div
+-                        class="player-controls__timeline-ahead"
+-                        [style.left.%]="bar.place"
+-                        [style.width.%]="bar.live - bar.place"
+-                    ></div>
+-                }
+             </div>
+         </div>
+-        @if (bar.back !== null) {
+-            <div
+-                class="player-controls__timeline-marker"
+-                [style.left.%]="bar.back"
+-                data-test-id="player-controls-live-back"
+-                aria-hidden="true"
+-            ></div>
+-        }
+-        @if (bar.place < bar.live) {
+-            <div
+-                class="player-controls__timeline-knob"
+-                [style.left.%]="bar.place"
+-                aria-hidden="true"
+-            ></div>
+-        }
+     </div>
+ } @else if (seekable()) {
+     <div

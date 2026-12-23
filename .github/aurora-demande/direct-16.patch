@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss b/libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss
+index db35798..ab90b9e 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss
++++ b/libs/ui/components/src/lib/portal-detail-shell/content-about.component.scss
+@@ -122,7 +122,7 @@
+ // column, a long summary went down two thirds of the screen, the first third
+ // empty — worse in larger characters (3.36). Seen while a film goes on in the
+ // small player.
+-@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
++@media all {
+     .about {
+         &__body {
+             display: flow-root;

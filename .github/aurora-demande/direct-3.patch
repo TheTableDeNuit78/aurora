@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+index df87e44..6aa832b 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+@@ -221,7 +221,7 @@ export function jumpInsideLive(
+         return;
+     }
+     const step = Math.max(
+-        -held.behindSeconds,
++        -Infinity,
+         Math.min(deltaSeconds, held.aheadSeconds)
+     );
+     if (step !== 0) {

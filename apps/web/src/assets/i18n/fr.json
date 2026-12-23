@@ -61,7 +61,7 @@
             "ADDING": "Ajout…",
             "CHECKS_TITLE": "Ce qu’Aurora vérifie, pendant que tu tapes",
             "LIST_URL": "Adresse de la liste",
-            "LIST_URL_PLACEHOLDER": "http://mon-fournisseur.tv/liste.m3u",
+            "LIST_URL_PLACEHOLDER": "http://fournisseur.tv/liste.m3u",
             "LIST_FILE": "ou un fichier sur ce PC",
             "LIST_FILE_PHONE": "ou un fichier sur ce téléphone",
             "XTREAM_HINT": "Cette adresse contient un identifiant et un mot de passe : c’est un compte Xtream.",
@@ -358,8 +358,6 @@
             "STATE_NEEDS_KEY": "Mot de passe à retaper (clé de chiffrement)",
             "STATE_OFF": "Pas connecté",
             "STATE_LOCAL": "La base de l'app ne s'ouvre pas : la sauvegarde reprend au prochain démarrage",
-            "STOPPED_SIGN_IN": "Ta sauvegarde Firebase s'est arrêtée : elle attend ton mot de passe.",
-            "STOPPED_SILENT": "Rien n'est parti vers ta sauvegarde Firebase depuis plus de trois jours.",
             "SEND_NOW": "Envoyer maintenant",
             "CANCEL": "Annuler",
             "SIGN_OUT": "Se déconnecter",
@@ -456,6 +454,8 @@
             "WIFI": "Wi-Fi, ce mois-ci",
             "MOBILE": "4G et 5G, ce mois-ci",
             "TROUBLE": "En cas de panne",
+            "PAGE_BEFORE": "Revenir à la version d’avant",
+            "PAGE_BEFORE_HINT": "Si la dernière mise à jour te gêne. Tes comptes et tes réglages restent, et la prochaine mise à jour arrivera quand même.",
             "SHARE_REPORT": "Partager le rapport",
             "SHARE_REPORT_HINT": "Sans tes comptes ni tes adresses. Tu choisis à qui.",
             "WEB_DEBUG": "Débogage depuis un PC",
@@ -742,6 +742,7 @@
         "TRIAL_REVERT_TO": "Revenir à {{name}}",
         "TRIAL_REVERT": "Revenir",
         "OVERVIEW_SEARCH_PLACEHOLDER": "Chercher un réglage : taille, langue, sous-titres…",
+        "OVERVIEW_SEARCH_PLACEHOLDER_PHONE": "Chercher un réglage : taille…",
         "SECTION_SIZE_ONE": "1 réglage",
         "SECTION_SIZE_COUNT": "{{count}} réglages",
         "OVERVIEW_PC_LINKED": "relié",
@@ -766,6 +767,7 @@
             "FORWARD_10_SECONDS": "Avancer de 10 secondes",
             "LIVE_STREAM": "Diffusion en direct",
             "LIVE_BADGE": "DIRECT",
+            "LIVE_HELD": "Tu peux remonter de {{time}}",
             "PLAYBACK_POSITION": "Position de lecture",
             "TIMELINE_SEGMENT_POSITION": "{{title}} · {{time}}",
             "PROGRAMME_ON_AIR": "{{title}}, de {{start}} à {{stop}}",
@@ -874,15 +876,8 @@
             "DESCRIPTION": "Ta lecture s’est coupée : quelqu’un regarde ailleurs avec ce compte, ou ton fournisseur n’a pas encore rendu ta place. L’app n’a rien relancé, pour ne couper personne.",
             "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
         },
-        "SLOW": {
-            "PROVIDER": "Ton internet va bien : c’est ton fournisseur qui envoie trop lentement.",
-            "INTERNET": "C’est ton internet qui est trop lent en ce moment, pas ton fournisseur.",
-            "MOBILE": "C’est ta 4G ou ta 5G qui est trop lente ici, pas ton fournisseur."
-        },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnexion…",
-            "CHANNEL_DOWN": "La chaîne est coupée, je réessaie",
-            "STOP": "Arrêter"
+            "RECONNECTING": "Reconnexion…"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Quelqu’un est déjà sur ce compte",
@@ -1616,6 +1611,7 @@
             "SCROLL_NEXT": "Suivant",
             "EPISODES": "Épisodes",
             "EPISODE_SEARCH": "Chercher un épisode (titre, S02E04)…",
+            "EPISODE_SEARCH_PHONE": "Chercher (titre, S02E04)…",
             "EPISODE_SEARCH_NONE": "Aucun épisode ne correspond.",
             "EPISODE_SEARCH_PARTIAL": "Les saisons pas encore chargées ne sont pas cherchées.",
             "EPISODE_NUMBER": "Épisode {{episode}}",
@@ -2251,7 +2247,6 @@
                 "COLLECTION_SWITCH": "Favoris ou historique",
                 "MORE_TOOLTIP": "Les autres écrans",
                 "SETTINGS_TOOLTIP": "Réglages",
-                "SETTINGS_BACKUP_STOPPED": "Réglages : ta sauvegarde Firebase est arrêtée",
                 "SEARCH_TOOLTIP": "Rechercher (Ctrl+F)",
                 "BACK": "Retour"
             },

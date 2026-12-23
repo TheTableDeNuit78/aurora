@@ -12,8 +12,6 @@ type PlaybackPositionPayload = {
     episodeNumber?: number;
     positionSeconds: number;
     durationSeconds?: number;
-    /** 5-FILM-SON-RETENU: absent, the row keeps the one it has. */
-    audioCodec?: string | null;
     playlistType?: PlaylistType;
 };
 
@@ -56,7 +54,6 @@ export async function savePlaybackPosition(
         episodeNumber: data.episodeNumber,
         positionSeconds: data.positionSeconds,
         durationSeconds: data.durationSeconds,
-        audioCodec: data.audioCodec ?? undefined,
         updatedAt: sql`CURRENT_TIMESTAMP`,
     };
 
@@ -119,7 +116,6 @@ export async function savePlaybackPositionsBatch(
                     episodeNumber: item.episodeNumber,
                     positionSeconds: item.positionSeconds,
                     durationSeconds: item.durationSeconds,
-                    audioCodec: item.audioCodec ?? undefined,
                     updatedAt: sql`CURRENT_TIMESTAMP`,
                 })
                 .onConflictDoUpdate({
@@ -134,7 +130,6 @@ export async function savePlaybackPositionsBatch(
                         episodeNumber: item.episodeNumber,
                         positionSeconds: item.positionSeconds,
                         durationSeconds: item.durationSeconds,
-                        audioCodec: item.audioCodec ?? undefined,
                         updatedAt: sql`CURRENT_TIMESTAMP`,
                     },
                 })
@@ -262,7 +257,6 @@ export async function replaceAllPlaybackPositions(
                 episodeNumber: item.episodeNumber,
                 positionSeconds: item.positionSeconds,
                 durationSeconds: item.durationSeconds,
-                audioCodec: item.audioCodec ?? undefined,
                 updatedAt: sql`CURRENT_TIMESTAMP`,
             };
             // Match the former save loop: later duplicate values win, while

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-live-lag.ts b/libs/ui/playback/src/lib/player-controls/controls-live-lag.ts
+index a3f6b65..37a4264 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-live-lag.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-live-lag.ts
+@@ -94,7 +94,7 @@ export class ControlsLiveLag {
+         move();
+         const position = this.state().positionSeconds;
+         this.anchor.set({
+-            wallMs: this.now() - Math.max(0, broadcast - position) * 1000,
++            wallMs: this.now() - Math.max(0, position - broadcast) * 1000,
+             position,
+         });
+     }

@@ -1,5 +1,6 @@
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
+import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
 import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
 import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
 import {
@@ -26,14 +27,16 @@ export class HtmlVideoHls {
      * media attachment and loading.
      */
     start(url: string, beforeLoad: (hls: Hls) => void): void {
-        const hls = new Hls(hlsWorkerConfig());
+        const hls = new Hls({
+            ...hlsWorkerConfig(),
+            ...(this.config.isLive() ? HLS_LIVE_HELD : {}),
+        });
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
             url,
             isLive: () => this.config.isLive(),
             play: () => this.config.play(),
             onReconnecting: () => this.config.onReconnecting?.(),
-            askPlace: this.config.askPlace?.(),
         });
         // A replaced engine's late events are not the channel's.
         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
@@ -68,13 +71,12 @@ export class HtmlVideoHls {
     }
 
     private handleError(url: string, data: ErrorData): void {
-        const fail = (): void =>
-            emitFatalHlsPlaybackError(
-                url,
-                data,
-                this.config.emitPlaybackIssue,
-                this.player?.levels ?? []
-            );
-        if (!this.recovery?.handle(data, fail)) fail();
+        if (this.recovery?.handle(data)) return;
+        emitFatalHlsPlaybackError(
+            url,
+            data,
+            this.config.emitPlaybackIssue,
+            this.player?.levels ?? []
+        );
     }
 }

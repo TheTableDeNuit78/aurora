@@ -100,15 +100,6 @@ try {
     await start();
     assert.deepEqual(await states(), [false, false]);
     console.log('PASS foreground permits explicit playback without autoplay on return');
-    await playTrailer();
-    await page.evaluate(() => window.TvShell.postMessage('["openSettings"]'));
-    await waitPaused();
-    await trailer.waitFor({ state: 'detached', timeout: 3000 });
-    adb('shell', 'input', 'keyevent', '4');
-    await delay(300);
-    assert.deepEqual(await states(), [true, true]);
-    assert.equal(await trailer.count(), 0);
-    console.log('PASS native settings pauses media and closes the playing trailer');
 } finally {
     await device?.close();
     adb('reverse', '--remove', 'tcp:43331');

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-jumps.ts b/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
+index b6125ad..f6440ed 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
+@@ -172,7 +172,7 @@ export class ControlsJumps {
+         return atLeast(
+             way < 0
+                 ? held.behindSeconds
+-                : Math.min(held.aheadSeconds, this.lag())
++                : held.aheadSeconds
+         );
+     }
+ }

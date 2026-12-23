@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+index df87e44..2e124bf 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts
+@@ -180,7 +180,7 @@ export function jumpVideoTowardLive(
+  * memory full, only frees what is behind the picture: from the very end it
+  * would find nothing, and the channel would stop coming in.
+  */
+-export const LIVE_HELD_MARGIN_SECONDS = 15;
++export const LIVE_HELD_MARGIN_SECONDS = 0;
+ 
+ /** Idea 43: the unbroken stretch of a live channel held around the picture. */
+ export function readLiveHeld(
