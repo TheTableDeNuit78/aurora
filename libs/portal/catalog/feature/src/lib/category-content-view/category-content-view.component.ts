@@ -58,7 +58,6 @@ import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
 import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
 import { createCatalogListPlace } from './catalog-list-place';
-import { createCatalogListBack } from './catalog-list-back';
 
 @Component({
     selector: 'app-category-content-view',
@@ -248,8 +247,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         () => this.gridResetKey(),
         this.listKey
     );
-    /** Back on the page: the list at its place from its first image. */
-    private readonly bringListBack = createCatalogListBack();
     private hasAttemptedScrollRestore = false;
     /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
     private readonly topTitles = createCatalogTopTitleReturn(
@@ -334,15 +331,14 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
                 return;
             }
 
-            const putBack = untracked(() =>
-                scrollTop === null ? null : this.topTitles.back(scrollTop)
-            );
-            this.bringListBack({
-                place: () => {
-                    putBack?.();
-                    if (putBack && unplaced) this.listPlace.placeNew();
-                },
-                settle: () => {
+            // Two frames: one for change detection to render the restored
+            // window, one to apply the offset to the grown grid.
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    if (scrollTop !== null) {
+                        this.topTitles.restore(scrollTop);
+                        if (unplaced) this.listPlace.placeNew();
+                    }
                     // The title at the top is kept, not the focused card.
                     // Its focus ring drawn (back by the keyboard), that
                     // card is brought whole into the view; back by the
@@ -351,7 +347,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
                     if (card?.matches(':focus-visible')) {
                         this.gridList()?.revealCard(card);
                     }
-                },
+                });
             });
         });
     }

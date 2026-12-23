@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts
+@@ -254,8 +254,7 @@ export class VodSourceResolverService {
+     ): Promise<XtreamVodDetails> {
+         const now = Date.now();
+         for (const [key, { at }] of this.answers) {
+-            if (now - at >= VOD_SOURCE_ANSWER_FRESH_MS)
+-                this.answers.delete(key);
++            if (now < at) this.answers.delete(key);
+         }
+         // An account edited meanwhile is another one.
+         const key = JSON.stringify([

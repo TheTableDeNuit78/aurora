@@ -1,193 +1,77 @@
 {
- "source": "213dfdbb3f442186e227e43735cb5d28aaa93702",
+ "source": "d2f0a6bb04622d50124e496d0d840d4312468e8b",
  "lots": [
-  "f1",
-  "pause.cjs"
+  "f4",
+  "fondu-resolveur.json"
  ],
- "base": "c63b47c3acc63dbea1f75e5ad2b2af570121ff8c",
- "copie": "f1",
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "film-coupe-compte-plein.png",
-    "film-coupe-en-pause.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "pause-bouton-grise",
-   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "coupé en pause, « Lecture » ne se touche plus",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-    "de": 379,
-    "a": 379
-   }
-  },
-  {
-   "id": "pause-cru-reparti",
-   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "coupé en pause, « Lecture » ne fait rien : le film mort est cru reparti",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-    "de": 390,
-    "a": 393
-   }
-  }
- ],
+ "base": "09398a41d378bd6b1f65f7938fb4a9563d672033",
+ "copie": "f4",
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
   ],
   "fausses": [
    {
-    "id": "pause-1",
+    "id": "fondu-resolveur-00",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "says nothing; his « Lecture » asks for the place, then starts it at the same second",
-    "dit": "le panneau pendant la pause, comme avant"
+    "tombe": "plays a version just checked without asking its account again",
+    "dit": ""
    },
    {
-    "id": "pause-2",
+    "id": "fondu-resolveur-01",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "says nothing; his « Lecture » asks for the place, then starts it at the same second",
-    "dit": "« Lecture » n'est pas entendu"
+    "tombe": "plays a version just checked without asking its account again",
+    "dit": ""
    },
    {
-    "id": "pause-3",
+    "id": "fondu-resolveur-02",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "says « Compte plein » at his « Lecture » only, and never starts before it",
-    "dit": "la redemande de Chromium demande encore le compte pendant la pause"
+    "tombe": "gives the click what was asked before it, on its way",
+    "dit": ""
    },
    {
-    "id": "pause-4",
+    "id": "fondu-resolveur-03",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "forgets what the account said during the pause",
-    "dit": "la réponse de la pause gardée pour la coupure suivante"
+    "tombe": "gives the click what was asked before it, on its way",
+    "dit": ""
    },
    {
-    "id": "pause-5",
+    "id": "fondu-resolveur-04",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "has its three tries back at his « Lecture »",
-    "dit": "ses trois essais pas rendus"
+    "tombe": "asks again an account that failed before the click",
+    "dit": ""
    },
    {
-    "id": "pause-6",
+    "id": "fondu-resolveur-05",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "stays paused when his network comes back; long after, a place counted is not his",
-    "dit": "son réseau coupé en pause : le panneau"
+    "tombe": "asks again an account that failed before the click",
+    "dit": ""
    },
    {
-    "id": "pause-7",
+    "id": "fondu-resolveur-06",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "stays paused when his network comes back; long after, a place counted is not his",
-    "dit": "sa place crue à lui pour toujours"
-   },
-   {
-    "id": "pause-8",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "stays paused when his network comes back; long after, a place counted is not his",
-    "dit": "sa place dite perdue aussitôt : « Compte plein » de lui-même"
-   },
-   {
-    "id": "pause-9",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
-    ],
-    "tombe": "forgets it when he leaves for another film",
-    "dit": "le film d'avant repris sous un autre"
-   },
-   {
-    "id": "pause-10",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts"
-    ],
-    "tombe": "takes no « playing » of a cut film for a film that plays",
-    "dit": "le film mort cru reparti"
-   },
-   {
-    "id": "pause-11",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts"
-    ],
-    "tombe": "maps a film cut while paused",
-    "dit": "le bouton « Lecture » grisé"
-   },
-   {
-    "id": "pause-12",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts"
-    ],
-    "tombe": "maps a film cut while it plays",
-    "dit": "un film coupé en pleine lecture dit en pause"
-   },
-   {
-    "id": "pause-13",
-    "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts"
-    ],
-    "tombe": "keeps a film cut while he had it paused: still a paused film",
-    "dit": "quitter la page ferme le film en pause"
+    "tombe": "never plays a version with an account edited since",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.ts",
-   "apps/electron-backend/src/main.ts",
-   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "apps/web-e2e/src/sonde-coupure-2.e2e.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/ipc-commands.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.media-helpers.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-cut-in-pause.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-place.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/film-redemands.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts"
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
   ]
  }
 }

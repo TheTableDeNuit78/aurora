@@ -311,6 +311,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
             text-align: center;
             white-space: nowrap;
             text-decoration: none;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .collection-switch__segment:focus-visible {

@@ -12,8 +12,6 @@ describe('XtreamFullEpgService', () => {
     >();
     const getFullEpg = jest.fn(async () => []);
     const getProgramsForChannel = jest.fn(async () => []);
-    const idsOnThisPc = jest.fn(async () => new Set(['synthetic.here']));
-    let importedFirst = true;
     const credentials = {
         id: 'synthetic-portal',
         serverUrl: 'https://provider.example',
@@ -24,7 +22,6 @@ describe('XtreamFullEpgService', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        importedFirst = true;
         getEpgMapping.mockResolvedValue({
             epgChannelId: ' synthetic.mapped ',
         });
@@ -40,16 +37,13 @@ describe('XtreamFullEpgService', () => {
                 },
                 {
                     provide: SettingsStore,
-                    useValue: {
-                        preferUploadedEpgOverXtream: () => importedFirst,
-                    },
+                    useValue: { preferUploadedEpgOverXtream: () => true },
                 },
                 { provide: XtreamApiService, useValue: { getFullEpg } },
                 {
                     provide: XtreamXmltvFallbackService,
                     useValue: {
                         getProgramsForChannel,
-                        idsOnThisPc,
                         resolveCurrentEpg:
                             XtreamXmltvFallbackService.prototype
                                 .resolveCurrentEpg,
@@ -86,42 +80,6 @@ describe('XtreamFullEpgService', () => {
             101,
             { ...options, suppressErrorLog: true }
         );
-    });
-
-    it('names the channels this PC answers for only while the imported guide comes first', async () => {
-        const service = TestBed.inject(XtreamFullEpgService);
-        const ids = ['synthetic.here', 'synthetic.away'];
-
-        const here = await service.answeredHere(ids);
-        expect(here).toEqual(new Set(['synthetic.here']));
-        expect(idsOnThisPc).toHaveBeenCalledWith(ids);
-
-        importedFirst = false;
-        expect(service.answeredHere(ids)).toBeNull();
-        expect(idsOnThisPc).toHaveBeenCalledTimes(1);
-    });
-
-    it('says when the imported guide answered without the provider, and only then', async () => {
-        const unpaced = jest.fn();
-        const load = () =>
-            TestBed.inject(XtreamFullEpgService).load(
-                credentials,
-                101,
-                'synthetic.original',
-                { unpaced }
-            );
-
-        await load();
-        expect(getFullEpg).toHaveBeenCalledWith(expect.anything(), 101, {
-            suppressErrorLog: true,
-        });
-        expect(unpaced).not.toHaveBeenCalled();
-
-        getFullEpg.mockClear();
-        getProgramsForChannel.mockResolvedValueOnce([{}] as never);
-        await load();
-        expect(getFullEpg).not.toHaveBeenCalled();
-        expect(unpaced).toHaveBeenCalledTimes(1);
     });
 
     it('does not start a schedule lookup if the consumer leaves before the mapping returns', async () => {

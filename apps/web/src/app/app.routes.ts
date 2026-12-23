@@ -243,11 +243,20 @@ export const routes: Routes = [
                         (c) => c.DownloadsComponent
                     ),
             },
-            // Ahead of the two portals: the router tries the routes in their
-            // order, and loads the children of an empty path before it can
-            // tell they do not match. After them, the first opening of the
-            // Settings read Xtream's code, then Stalker's (676 kB), before its
-            // own (5-REGLAGES-SANS-DETOUR-F3, 22 Dec 2026).
+            {
+                path: '',
+                loadChildren: () =>
+                    import('@iptvnator/portal/xtream/feature').then((m) =>
+                        m.createXtreamRoutes()
+                    ),
+            },
+            {
+                path: '',
+                loadChildren: () =>
+                    import('@iptvnator/portal/stalker/feature').then((m) =>
+                        m.createStalkerRoutes()
+                    ),
+            },
             {
                 path: 'settings',
                 children: [
@@ -274,21 +283,6 @@ export const routes: Routes = [
                             ),
                     },
                 ],
-            },
-            // The two portals last: every address above is known without them.
-            {
-                path: '',
-                loadChildren: () =>
-                    import('@iptvnator/portal/xtream/feature').then((m) =>
-                        m.createXtreamRoutes()
-                    ),
-            },
-            {
-                path: '',
-                loadChildren: () =>
-                    import('@iptvnator/portal/stalker/feature').then((m) =>
-                        m.createStalkerRoutes()
-                    ),
             },
         ],
     },

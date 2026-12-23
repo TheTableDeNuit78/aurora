@@ -18,32 +18,13 @@ export class XtreamFullEpgService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settings = inject(SettingsStore);
 
-    /**
-     * The guide ids this PC answers for without the provider, and so at once.
-     * `null` while the provider's guide comes first: it is asked for them all.
-     */
-    answeredHere(
-        epgChannelIds: ReadonlyArray<string | null | undefined>
-    ): Promise<ReadonlySet<string>> | null {
-        return this.settings.preferUploadedEpgOverXtream?.()
-            ? this.xmltv.idsOnThisPc(epgChannelIds)
-            : null;
-    }
-
     async load(
         { id, ...credentials }: XtreamCredentials & { id?: string },
         streamId: number,
         epgChannelId: string | null,
-        {
-            unpaced,
-            ...options
-        }: Pick<XtreamRequestOptions, 'signal' | 'sessionId'> & {
-            /** Called once read, when the provider was not asked. */
-            unpaced?: () => void;
-        } = {}
+        options?: Pick<XtreamRequestOptions, 'signal' | 'sessionId'>
     ): Promise<EpgItem[]> {
-        options.signal?.throwIfAborted();
-        let asked = false;
+        options?.signal?.throwIfAborted();
         const preferUploaded =
             this.settings.preferUploadedEpgOverXtream?.() ?? false;
         if (this.runtime.supportsEpgMapping && id) {
@@ -57,19 +38,15 @@ export class XtreamFullEpgService {
             }
         }
 
-        const items = await this.xmltv.resolveCurrentEpg({
+        return this.xmltv.resolveCurrentEpg({
             epgChannelId,
             preferUploaded,
-            signal: options.signal,
-            fetchProvider: () => {
-                asked = true;
-                return this.api.getFullEpg(credentials, streamId, {
+            signal: options?.signal,
+            fetchProvider: () =>
+                this.api.getFullEpg(credentials, streamId, {
                     ...options,
                     suppressErrorLog: true,
-                });
-            },
+                }),
         });
-        if (!asked) unpaced?.();
-        return items;
     }
 }

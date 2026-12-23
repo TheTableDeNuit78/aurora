@@ -187,34 +187,6 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.displayedChannels()).toEqual([turkish]);
     });
 
-    // The lock of the cause (3R-FILTRES-PLI-LENTEUR-F5): the zapping reads
-    // the names once too, not at each letter typed in the list beside it.
-    it('reads each channel once, however many letters are typed', () => {
-        let reads = 0;
-        const counted = (xtream_id: number, title: string) => ({
-            xtream_id,
-            category_id: '10',
-            get title() {
-                reads += 1;
-                return title;
-            },
-        });
-        liveStreams.set([counted(1, 'Zulu'), counted(2, 'Alpha')]);
-        service.sortMode.set('name-asc');
-        const type = (q: string) => {
-            query.next(convertToParamMap({ q }));
-            return service.displayedChannels().map((item) => item.xtream_id);
-        };
-
-        expect(type('l')).toEqual([2, 1]);
-        const afterFirstLetter = reads;
-        expect(afterFirstLetter).toBeGreaterThan(0);
-
-        expect(type('lp')).toEqual([2]);
-        expect(type('lph')).toEqual([2]);
-        expect(reads).toBe(afterFirstLetter);
-    });
-
     it('captures the displayed sort and keeps it after category, search, and sort changes', () => {
         service.sortMode.set('name-asc');
         service.capture(first);

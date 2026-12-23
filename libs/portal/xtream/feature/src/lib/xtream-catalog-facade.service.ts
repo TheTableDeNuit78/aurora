@@ -181,9 +181,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
                 this.xtreamStore.currentPlaylist()?.id
         )
             return 'idle';
-        const state = this.xtreamStore.positionsLoadState();
-        // Read again, the rows stay: the page keeps its grid and its place.
-        return state === 'refreshing' ? 'ready' : state;
+        return this.xtreamStore.positionsLoadState();
     });
 
     readonly playlist = computed<PortalCatalogPlaylistMeta | null>(() => {

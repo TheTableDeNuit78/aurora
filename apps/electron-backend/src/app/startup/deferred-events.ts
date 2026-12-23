@@ -20,7 +20,11 @@
 import { registerM3uSourceProbe } from '../events/m3u-source-probe';
 import { registerSourceProbeCancellation } from '../events/source-probe-control';
 import App from '../app';
-import { initDatabase } from '../database/connection';
+import {
+    getDatabasePath,
+    initDatabase,
+    isDatabaseFileCurrent,
+} from '../database/connection';
 import {
     announceDatabaseSetAside,
     explainDatabaseNotKept,
@@ -104,9 +108,9 @@ export function bootstrapDeferredEvents(): void {
     PlayerEvents.bootstrapPlayerEvents();
     SettingsEvents.bootstrapSettingsEvents();
     // The worker loads on its own thread while the window does; the first
-    // read then waits for initDatabase() alone (finishStartupAfterFirstLoad).
-    // Started after the settings are restored, so its `workerData` already
-    // carries the stored "Show French content only".
+    // read then waits for initDatabase() alone (openDatabaseWhileWindowLoads,
+    // at the end). Started after the settings are restored, so its
+    // `workerData` already carries the stored "Show French content only".
     databaseWorkerClient.prewarm();
     StalkerEvents.bootstrapStalkerEvents();
     XtreamEvents.bootstrapXtreamEvents();
@@ -136,13 +140,32 @@ export function bootstrapDeferredEvents(): void {
     // rebuild the window while the process runs, and a stale reference
     // silently swallows every DOWNLOADS_UPDATE_EVENT.
     App.onMainWindowCreated(setDownloadsMainWindow);
+
+    // A failure here is not the last word: finishStartupAfterFirstLoad()
+    // opens the base again, and says why if it cannot.
+    void openDatabaseWhileWindowLoads().catch(() => undefined);
+}
+
+/**
+ * 5-LANCEMENT-BASE-OUVERTE-PENDANT-LA-PAGE-F4: the page's first read used to
+ * wait for the schema, set up only once the page had loaded. Only a base
+ * whose open is short opens here (`isDatabaseFileCurrent`): this holds the
+ * main process, so an update or a repair would keep the window hidden; those
+ * wait for the window, as before. After the worker's `ready`: the page has
+ * asked for its files by then, and the main process is free.
+ */
+async function openDatabaseWhileWindowLoads(): Promise<void> {
+    if (!(await databaseWorkerClient.loaded())) return;
+    if (!isDatabaseFileCurrent(getDatabasePath())) return;
+    await initDatabase();
 }
 
 /**
  * Database initialization and recovery, after the first renderer load is
  * underway so Linux Electron E2E can observe a BrowserWindow even when
  * SQLite startup or download recovery is slow. IPC handlers call
- * getDatabase() lazily and share the same initialization promise.
+ * getDatabase() lazily and share the same initialization promise — the one
+ * openDatabaseWhileWindowLoads() started, when the base was ready for it.
  */
 export async function finishStartupAfterFirstLoad(): Promise<void> {
     try {

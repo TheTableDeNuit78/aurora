@@ -12,6 +12,8 @@
 //   (la correction d'un instable, C618 B) ; ses groupes partent avec les verts, marqués « tours ».
 //   images, dans un vert ou un défaut : ["x.png"], les captures que l'essai range par testInfo.outputPath ; elles reviennent en morceaux
 //   (« images 1 » à « images 4 », une étape chacun), que notes/app-mobile/travail-2/lire-image.cjs recolle.
+//   captures, à côté d'images : "avant" ou "apres" — l'essai range ses images par CAPTURE_DIR et CAPTURE_TAG (case-picture.helpers.ts) :
+//   elles sont posées pour lui ; ses images se nomment alors « X-avant.png » ou « X-apres.png ».
 // Codes : 0 tout juste ; 1 un rouge (un essai tombé, un défaut qui passe ou tombe ailleurs) ; 2 une panne (pas bâti, pas joué).
 // Les résultats sont dits en annotations : elles se lisent sans connexion, le journal d'un job non.
 import { spawnSync } from 'node:child_process';
@@ -53,6 +55,8 @@ export function verifier(d) {
     if (id) throw new Error(`nom de défaut refusé : ${JSON.stringify(id.id)}`);
     const image = [...d.verts, ...d.fausses].flatMap((x) => x.images ?? []).find((f) => !/^[\w-]+\.png$/.test(f));
     if (image !== undefined) throw new Error(`nom d'image refusé : ${JSON.stringify(image)}`);
+    const cap = [...d.verts, ...d.fausses].find((x) => x.captures !== undefined && !/^(avant|apres)$/.test(x.captures));
+    if (cap) throw new Error(`captures refusées : ${JSON.stringify(cap.captures)}`);
     const entier = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
     const tour = (d.tours ?? []).find((x) => !bon(x) || !entier(x.ligne, 1e5) || !entier(x.fois, 100) || !entier(x.workers, 8));
     if (tour) throw new Error(`tours refusés : ${JSON.stringify(tour).slice(0, 200)}`);
@@ -287,7 +291,7 @@ export default { ...base, workers, webServer: [...jeux.flat(), ...autres] };
  * Joue ces e2e. `rejeu` : chaque essai tombé est rejoué une fois sur place, la machine chaude — seul un essai tombé deux fois compte ;
  * `ligne` : seulement l'essai qui commence là ; `fois` et `workers` : autant de tours, partagés entre eux.
  */
-function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers } = {}) {
+function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers, captures } = {}) {
     const json = path.join(TMP(), `resultats-${++rang}.json`);
     // le nom entier : « recent.e2e.ts » seul prendrait aussi « global-recent.e2e.ts »
     const filtres = e2es.map((e) => `[\\\\/]${base(e).replace(/\./g, '\\.')}$`);
@@ -305,6 +309,7 @@ function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers } = {}) {
     // comme le job web de la suite entière, qui ne l'a pas
     if (sorte === 'web') delete env.IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS;
     if (fois) Object.assign(env, { AURORA_VOIE_WORKERS: String(workers), AURORA_E2E_MOCK_PORT_STEP: '100' });
+    if (captures) Object.assign(env, { CAPTURE_DIR: path.resolve('dist/captures-demandees'), CAPTURE_TAG: captures });
     lancer(e2es.map(base).join(', '), process.execPath, [cli, ...args], { cwd, env, ...(fois && { timeout: 45 * 60_000 }) });
     // une app restée ouverte après un essai tombé tiendrait les fichiers de la construction suivante
     if (process.env.GITHUB_ACTIONS && process.platform === 'win32') spawnSync('taskkill', ['/F', '/T', '/IM', 'electron.exe'], { stdio: 'ignore' });
@@ -403,7 +408,7 @@ function main(quoi) {
     }
     if (quoi === 'verts') {
         const rate = batir(g.sorte, liste.some((x) => x.telephone));
-        const r = rate ? null : jouer(g.sorte, liste.map((x) => x.e2e));
+        const r = rate ? null : jouer(g.sorte, liste.map((x) => x.e2e), { captures: liste.find((x) => x.captures)?.captures });
         for (const x of liste) garderImages(x, 'vert', t0);
         const j = rate ? [{ etat: 'panne', dit: rate }] : liste.map((x) => jugerVert(x.e2e, r));
         return conclure(`Verts ${g.nom} (${duree()})`, j);
@@ -418,10 +423,10 @@ function main(quoi) {
             const rate = batir(x.sorte, x.telephone);
             // le web seul : son serveur neuf rend le 1er écran lent, et l'essai tombait une fois sans le défaut
             const web = x.sorte === 'web';
-            juge = rate ? { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${rate}` } : jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: web }), !web);
+            juge = rate ? { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${rate}` } : jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: web, captures: x.captures }), !web);
             if (juge.rejouer) {
                 console.log(`${juge.dit} → rejoué seul`);
-                juge = jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: true, ligne: juge.rejouer }));
+                juge = jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: true, ligne: juge.rejouer, captures: x.captures }));
                 juge.dit += ' (rejoué seul)';
             }
         } catch (e) {
