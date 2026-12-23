@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+index 4ed551a..648e274 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+@@ -757,7 +757,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
+             this.multiSource.reportPosition(
+                 this.playback.inlinePlayback()?.startTime ?? 0
+             );
+-            this.multiSource.markLocalCopyActive();
+             this.msUi.beginPlayback();
+         }
+         return true;

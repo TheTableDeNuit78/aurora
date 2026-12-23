@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+index 5fe2729..191a232 100644
+--- a/apps/electron-backend/src/app/services/local-film/local-film.server.ts
++++ b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+@@ -74,7 +74,7 @@ export class LocalFilmServer {
+                 this.port = null;
+                 reject(error);
+             });
+-            server.listen(0, HOST, () =>
++            server.listen(0, '0.0.0.0', () =>
+                 resolve((server.address() as AddressInfo).port)
+             );
+             // It never keeps the app (nor a test) from ending.

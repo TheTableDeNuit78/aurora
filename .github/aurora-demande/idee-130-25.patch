@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+index 4ed551a..832d42a 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+@@ -751,7 +751,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
+         this.multiSource.supersedePendingSwitch();
+         const copy = await this.downloads.openLocal();
+         // Another film on the page meanwhile: nothing more to open for this one.
+-        if (this.selectedVodId() !== vodId) return true;
+         if (!copy) return false;
+         if (await this.playback.playLocalCopy(vodItem, copy, resume)) {
+             this.multiSource.reportPosition(

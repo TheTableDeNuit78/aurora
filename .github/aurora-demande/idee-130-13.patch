@@ -1,0 +1,12 @@
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
+index 672be27..70ba0b1 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
+@@ -135,7 +135,6 @@ export class DownloadOfflinePlaybackService {
+         this.writer.reset();
+         this.playing.set(item);
+         this.playback.set({
+-            localFile: item.filePath,
+             streamUrl: opened.url,
+             title: this.inputs?.title() || item.title,
+             thumbnail: this.inputs?.posterUrl() ?? null,

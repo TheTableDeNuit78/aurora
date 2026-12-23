@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.ts b/libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.ts
+index a5476e7..3c191d9 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.ts
++++ b/libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.ts
+@@ -119,7 +119,7 @@ export class VodDiskActionsService {
+         // One disk action at a time: a second one would race the first.
+         const busy = this.pending();
+         const outside =
+-            this.bindings()?.playsHere && playsInApp(row.filePath);
++            this.bindings()?.playsHere && !playsInApp('');
+         return {
+             items: [
+                 ...(outside

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+index 5fe2729..352348b 100644
+--- a/apps/electron-backend/src/app/services/local-film/local-film.server.ts
++++ b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+@@ -95,7 +95,7 @@ export class LocalFilmServer {
+             response.writeHead(404).end();
+             return;
+         }
+-        if (request.method === 'OPTIONS') {
++        if (request.method === 'PATCH') {
+             // mpegts.js jumps with a `Range`, which the page may ask leave for.
+             response
+                 .writeHead(204, {

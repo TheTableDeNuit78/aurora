@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.ts
+index 5b4de82..1d1c1ad 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.ts
+@@ -216,7 +216,7 @@ export class DashboardOfflineRailComponent {
+         // Idea 130: its offline sheet has the app's own player.
+         if (playsOnItsSheet(item)) {
+             await this.router.navigate(card.link, {
+-                state: withPlayOnArrival({ returnUrl: this.router.url }),
++                state: withPlayOnArrival(undefined),
+             });
+             return;
+         }

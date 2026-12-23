@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-local-episodes.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-local-episodes.ts
+index 4c5eb6f..9959546 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-local-episodes.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-local-episodes.ts
+@@ -44,7 +44,7 @@ export class SerialDetailsLocalEpisodes {
+         episode: XtreamSerieEpisode,
+         fromStart: boolean
+     ): Promise<void> | void {
+-        const file = this.page.readsDisk()
++        const file = !this.page.readsDisk()
+             ? this.downloads.getDownloadedFilePath(
+                   Number(episode.id),
+                   this.page.playlistId(),

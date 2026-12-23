@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+index 4ed551a..7d0583f 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+@@ -736,7 +736,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
+      * was left; the system's keeps the formats this one does not read.
+      */
+     async playFromLocal(vodItem: XtreamVodDetails | null): Promise<void> {
+-        if (await this.startLocalCopy(vodItem, true)) return;
++        if (await this.startLocalCopy(vodItem, false)) return;
+         if (!vodItem && (await this.downloads.openOfflineSheet())) return;
+         await this.downloads.playLocal();
+     }

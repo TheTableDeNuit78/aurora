@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+index 5fe2729..9a41718 100644
+--- a/apps/electron-backend/src/app/services/local-film/local-film.server.ts
++++ b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+@@ -106,7 +106,7 @@ export class LocalFilmServer {
+                 .end();
+             return;
+         }
+-        if (request.method !== 'GET' && request.method !== 'HEAD') {
++        if (request.method === 'PUT') {
+             response.writeHead(405, { Allow: 'GET, HEAD, OPTIONS' }).end();
+             return;
+         }

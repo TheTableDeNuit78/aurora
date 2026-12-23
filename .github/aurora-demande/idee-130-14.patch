@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
+index 672be27..bcf45dd 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
+@@ -184,7 +184,7 @@ function follows(
+     if (!before || !after) return null;
+     const next =
+         before.episodeNumber !== null &&
+-        after.episodeNumber === before.episodeNumber + 1;
++        after.episodeNumber !== null;
+     if (!next) return null;
+     return wantsAfter ? after : before;
+ }

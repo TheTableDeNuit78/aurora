@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+index 5fe2729..33a1304 100644
+--- a/apps/electron-backend/src/app/services/local-film/local-film.server.ts
++++ b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+@@ -177,6 +177,6 @@ function rangeOf(
+     }
+     const start = Number(asked[1]);
+     const end = asked[2] ? Math.min(Number(asked[2]), last) : last;
+-    if (start > last) return 'beyond';
++    if (start > last) return null;
+     return end < start ? null : { start, end };
+ }
