@@ -1,0 +1,10 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+index 8157b33..93af11d 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+@@ -425,5 +425,4 @@ function takeEpisodes(
+             )
+         )
+         .get();
+-    if (sheet) renumberEpisodePositions(db, to, seriesXtreamId, sheet.answer);
+ }

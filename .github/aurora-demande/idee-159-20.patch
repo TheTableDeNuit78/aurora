@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+index 8157b33..b43ad75 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+@@ -403,7 +403,6 @@ function takeEpisodes(
+     for (const position of positions) {
+         const { seasonNumber, episodeNumber } = position;
+         // Without them, nothing would ever say which episode it is.
+-        if (seasonNumber === null || episodeNumber === null) continue;
+         takePosition(
+             db,
+             to,

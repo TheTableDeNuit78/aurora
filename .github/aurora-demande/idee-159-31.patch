@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
+index 710dfb6..835b2a9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
+@@ -148,7 +148,6 @@ export class AccountPosterComponent {
+         this.canPrepare()
+             ? this.cards()
+                   .map(({ account }) => account)
+-                  .filter((account) => isXtreamAccountPlaylist(account))
+             : []
+     );
+     /** His titles are looked for in this account's catalogue: it must be there. */

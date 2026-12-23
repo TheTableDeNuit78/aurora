@@ -1,499 +1,378 @@
 {
-  "source": "3edc104e1f23068b38d5d3ac5217eee4b717538b",
-  "lots": [
-    "commit",
-    "preparer-comptes.cjs",
-    "sous-le-film.cjs",
-    "saison-manquante.cjs",
-    "preparer-comptes-e2e.json"
-  ],
-  "base": "6d306965553a1673c2af66cf6bf058f92efd022c",
-  "copie": null,
+ "source": "0759aa76cc047d8cd968637b1a9ae6eb3889eaec",
+ "lots": [
+  "commit",
+  "idee-159.json",
+  "f5-idee-159-1101-ecran.json"
+ ],
+ "base": "f32958267842774080f4a1f70c38ba0727150a30",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/account-poster.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "comptes-reprendre.png",
+    "reprendre-compte.png"
+   ],
+   "captures": "apres"
+  }
+ ],
+ "fausses": [],
+ "petits": {
   "verts": [
-    {
-      "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
-      "sorte": "web",
-      "telephone": false,
-      "images": [
-        "tel-comptes-preparer.png",
-        "tel-comptes-prepare.png"
-      ]
-    }
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-hidden-copies.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources-matching.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-cancel-receipt.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-packaged.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-post-gc-heap.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-progress-throttle.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-sql-statement-count.wiring.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker-zero-delay-cancellation.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-database.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-import-atomicity.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-parser.worker.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-response-utils.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-source-metadata.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-source-stream.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-stream-decoder.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-streaming-parser.spec.ts",
+   "apps/electron-backend/src/app/workers/epg-xmltv-date.spec.ts",
+   "apps/electron-backend/src/app/workers/operation-progress-throttle.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-cancellation.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-capture.concurrency.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-capture.histogram.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-capture.resilience.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-capture.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-integration.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-phase-adapter.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-phase.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-xtream-wiring.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-runtime-paths.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ],
   "fausses": [
-    {
-      "id": "preparer-avant",
-      "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
-      "sorte": "web",
-      "telephone": false,
-      "images": [
-        "tel-comptes-preparer.png"
-      ],
-      "nom": "Comptes dans l’app du téléphone, sans « Préparer », comme avant",
-      "lieu": {
-        "fichier": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
-        "de": 230,
-        "a": 231
-      }
-    }
+   {
+    "id": "idee-159-1",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un film sans année est repris sans demander"
+   },
+   {
+    "id": "idee-159-2",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "deux films du même nom : un au hasard"
+   },
+   {
+    "id": "idee-159-3",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un film d’une autre langue est repris sans demander"
+   },
+   {
+    "id": "idee-159-4",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un film du même nom, d’une autre année, est proposé"
+   },
+   {
+    "id": "idee-159-5",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "le numéro TMDB ne sert à rien"
+   },
+   {
+    "id": "idee-159-6",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un film rangé dans deux catégories en fait deux"
+   },
+   {
+    "id": "idee-159-7",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un titre parti du catalogue est oublié"
+   },
+   {
+    "id": "idee-159-8",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un numéro qui a désigné deux films donne la reprise de l’autre"
+   },
+   {
+    "id": "idee-159-9",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "le catalogue neuf n’est lu qu’au début"
+   },
+   {
+    "id": "idee-159-10",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un titre de l’ancien compte est proposé sur le neuf"
+   },
+   {
+    "id": "idee-159-11",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "la page attend la fin de la lecture"
+   },
+   {
+    "id": "idee-159-12",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un compte se reprend lui-même"
+   },
+   {
+    "id": "idee-159-13",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un choix jamais proposé prend le premier venu"
+   },
+   {
+    "id": "idee-159-14",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "l’ordre des favoris est perdu"
+   },
+   {
+    "id": "idee-159-15",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "le jour où il a mis un favori est perdu"
+   },
+   {
+    "id": "idee-159-16",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "reprendre deux fois échoue"
+   },
+   {
+    "id": "idee-159-17",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un vieux visionnage remplace le plus récent"
+   },
+   {
+    "id": "idee-159-18",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "une vieille reprise remplace la plus récente"
+   },
+   {
+    "id": "idee-159-19",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un épisode déjà commencé ici se dédouble"
+   },
+   {
+    "id": "idee-159-20",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "un épisode sans numéro passe"
+   },
+   {
+    "id": "idee-159-21",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts"
+    ],
+    "tombe": "takes over what is surely the same title",
+    "dit": "une série déjà ouverte ici garde des numéros provisoires"
+   },
+   {
+    "id": "idee-159-22",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+    ],
+    "tombe": "DB_APPLY_ACCOUNT_TAKEOVER builds the expected",
+    "dit": "ses choix se perdent au moteur"
+   },
+   {
+    "id": "idee-159-23",
+    "specs": [
+     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+    ],
+    "tombe": "dbApplyAccountTakeover",
+    "dit": "ses choix se perdent dans le pont"
+   },
+   {
+    "id": "idee-159-24",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts"
+    ],
+    "tombe": "drops the answer about the one he left",
+    "dit": "la réponse du compte quitté s’affiche"
+   },
+   {
+    "id": "idee-159-25",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts"
+    ],
+    "tombe": "says it searches, then shows",
+    "dit": "rien n’est choisi d’avance"
+   },
+   {
+    "id": "idee-159-26",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts"
+    ],
+    "tombe": "takes the ones he chose and those found",
+    "dit": "les favoris de l’écran restent les vieux"
+   },
+   {
+    "id": "idee-159-27",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts"
+    ],
+    "tombe": "takes the ones he chose and those found",
+    "dit": "l’historique de l’écran reste le vieux"
+   },
+   {
+    "id": "idee-159-28",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts"
+    ],
+    "tombe": "takes the ones he chose and those found",
+    "dit": "« Continuer à regarder » reste le vieux"
+   },
+   {
+    "id": "idee-159-29",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts"
+    ],
+    "tombe": "takes the ones he chose and those found",
+    "dit": "la fenêtre se ferme pendant l’écriture"
+   },
+   {
+    "id": "idee-159-30",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts"
+    ],
+    "tombe": "says when it could not search or write",
+    "dit": "une écriture ratée ne se dit pas"
+   },
+   {
+    "id": "idee-159-31",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts"
+    ],
+    "tombe": "offers to take over from the other Xtream accounts",
+    "dit": "un compte Stalker est proposé"
+   },
+   {
+    "id": "idee-159-32",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts"
+    ],
+    "tombe": "offers to take over from the other Xtream accounts",
+    "dit": "le lien s’ouvre pendant un import"
+   },
+   {
+    "id": "idee-159-33",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts"
+    ],
+    "tombe": "offers to take over from the other Xtream accounts",
+    "dit": "le lien s’ouvre sur un catalogue vide"
+   },
+   {
+    "id": "idee-159-34",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+    ],
+    "tombe": "opens the box that takes over",
+    "dit": "la fenêtre s’ouvre pendant un import"
+   }
   ],
-  "petits": {
-    "verts": [
-      "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata-refresh.spec.ts",
-      "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata.mapper.spec.ts",
-      "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
-      "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.look.spec.ts",
-      "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.spec.ts",
-      "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts",
-      "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts",
-      "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download-metadata.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download.adapter.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-episode-titles.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-position-compatibility.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-quick-start.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-resume.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-tmdb-seasons.service.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.back-navigation.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.detail-loading.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.playback-session-key.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.position-compatibility.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.resume.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.season-watch.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.spillover-prefetch.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-facets.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-season.spec.ts",
-      "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-watch-toggle.service.spec.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-download-metadata.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/serial-own-selection.spec.ts",
-      "libs/portal/xtream/feature/src/lib/serial-details/xtream-series-download.adapter.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
-      "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
-      "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
-      "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-    ],
-    "fausses": [
-      {
-        "id": "preparer-comptes-1",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "one download for the two",
-        "dit": "deux téléchargements des mêmes listes ensemble"
-      },
-      {
-        "id": "preparer-comptes-2",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "one download for the two",
-        "dit": "la mise à jour du jour les redemande après « Préparer »"
-      },
-      {
-        "id": "preparer-comptes-3",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "asks the three at once, on any network",
-        "dit": "l’écran garde ses anciennes listes"
-      },
-      {
-        "id": "preparer-comptes-4",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "a list that fails, or comes empty",
-        "dit": "une liste vide prend la place de la sienne"
-      },
-      {
-        "id": "preparer-comptes-5",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "the open screens read them again once",
-        "dit": "elle attend la fin d’un film avant de demander"
-      },
-      {
-        "id": "preparer-comptes-6",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "the open screens read them again once",
-        "dit": "les écrans relus sous un film"
-      },
-      {
-        "id": "preparer-comptes-7",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "a list that fails, or comes empty",
-        "dit": "les écrans relus quand rien n’est venu"
-      },
-      {
-        "id": "preparer-comptes-8",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "a list that fails, or comes empty",
-        "dit": "une liste qui rate arrête les suivantes"
-      },
-      {
-        "id": "preparer-comptes-9",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "a list that fails, or comes empty",
-        "dit": "tout est dit lu quand une liste manque"
-      },
-      {
-        "id": "preparer-comptes-10",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "asks the three at once, on any network",
-        "dit": "« Français seulement » oublié dans les nouveaux"
-      },
-      {
-        "id": "preparer-comptes-11",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "asks the three at once, on any network",
-        "dit": "un film rangé deux fois compté deux fois"
-      },
-      {
-        "id": "preparer-comptes-12",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "a first catalog is not",
-        "dit": "une liste vide lue d’abord : tout est « nouveau »"
-      },
-      {
-        "id": "preparer-comptes-13",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "asks the three at once, on any network",
-        "dit": "les titres gardés sur le téléphone pas regardés"
-      },
-      {
-        "id": "preparer-comptes-14",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "a first catalog is not",
-        "dit": "un premier catalogue est « nouveau » en entier"
-      },
-      {
-        "id": "preparer-comptes-15",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-        ],
-        "tombe": "a first catalog is not",
-        "dit": "l’ouverture suivante croit encore que rien n’est gardé"
-      },
-      {
-        "id": "preparer-comptes-16",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "is not offered with the PC",
-        "dit": "« Préparer » offert dans la page web du téléphone"
-      },
-      {
-        "id": "preparer-comptes-17",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "is not offered with the PC",
-        "dit": "« Préparer » offert avec le serveur du PC"
-      },
-      {
-        "id": "preparer-comptes-18",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "is not offered with the PC",
-        "dit": "« Préparer » offert pour un portail Stalker"
-      },
-      {
-        "id": "preparer-comptes-19",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "asks the provider itself, the button held meanwhile",
-        "dit": "le bouton pas tenu"
-      },
-      {
-        "id": "preparer-comptes-20",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "asks the provider itself, the button held meanwhile",
-        "dit": "un second appui redemande"
-      },
-      {
-        "id": "preparer-comptes-21",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "asks the provider itself, the button held meanwhile",
-        "dit": "le bouton tenu pour toujours"
-      },
-      {
-        "id": "preparer-comptes-22",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "asks the provider itself, the button held meanwhile",
-        "dit": "« Voir » sans les plus récents d’abord"
-      },
-      {
-        "id": "preparer-comptes-23",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "asks the provider itself, the button held meanwhile",
-        "dit": "« Voir » avec un mot que Films ne lit pas"
-      },
-      {
-        "id": "preparer-comptes-24",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "says a list not read, nothing new, only series",
-        "dit": "« Voir » ouvre toujours Films"
-      },
-      {
-        "id": "preparer-comptes-25",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "says a list not read, nothing new, only series",
-        "dit": "une liste pas lue n’est pas dite"
-      },
-      {
-        "id": "preparer-comptes-26",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "says a list not read, nothing new, only series",
-        "dit": "rien de choisi n’est pas dit"
-      },
-      {
-        "id": "preparer-comptes-27",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "says a list not read, nothing new, only series",
-        "dit": "rien de nouveau dit comme du nouveau"
-      },
-      {
-        "id": "preparer-comptes-28",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "asks the provider itself, the button held meanwhile",
-        "dit": "le bouton jamais montré dans l’app"
-      },
-      {
-        "id": "preparer-comptes-29",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "asks the provider itself, the button held meanwhile",
-        "dit": "l’app envoie sa demande au PC"
-      },
-      {
-        "id": "preparer-comptes-30",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "asks the provider itself, the button held meanwhile",
-        "dit": "la corbeille et le bouton libres pendant la mise à jour"
-      },
-      {
-        "id": "preparer-comptes-31",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
-        ],
-        "tombe": "asks the provider itself, the button held meanwhile",
-        "dit": "le catalogue pas recompté après (la page)"
-      },
-      {
-        "id": "preparer-comptes-32",
-        "specs": [
-          "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts"
-        ],
-        "tombe": "in the phone app, without the PC: counted",
-        "dit": "le catalogue pas recompté après (le compte)"
-      },
-      {
-        "id": "sous-le-film-1",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts"
-        ],
-        "tombe": "a day later: shown at once",
-        "dit": "l’ordre d’avant : le film, puis le doigt (les listes)"
-      },
-      {
-        "id": "sous-le-film-2",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-        ],
-        "tombe": "none kept yet: asked behind",
-        "dit": "l’ordre d’avant : le film, puis le doigt (l’Accueil)"
-      },
-      {
-        "id": "sous-le-film-3",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts"
-        ],
-        "tombe": "a day later: shown at once",
-        "dit": "redemandées dès la fin du film, sous le doigt"
-      },
-      {
-        "id": "sous-le-film-4",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts"
-        ],
-        "tombe": "a day later: shown at once",
-        "dit": "redemandées sous le doigt"
-      },
-      {
-        "id": "sous-le-film-5",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts"
-        ],
-        "tombe": "a day later: shown at once",
-        "dit": "les listes redemandées pendant un film"
-      },
-      {
-        "id": "sous-le-film-6",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-        ],
-        "tombe": "none kept yet: asked behind",
-        "dit": "l’Accueil les demande pendant un film"
-      },
-      {
-        "id": "sous-le-film-7",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-        ],
-        "tombe": "a day old: shown",
-        "dit": "l’Accueil les demande sur le forfait après un film"
-      },
-      {
-        "id": "sous-le-film-8",
-        "specs": [
-          "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts"
-        ],
-        "tombe": "a day old: shown",
-        "dit": "de retour en Wi-Fi, l’Accueil ne les demande plus"
-      },
-      {
-        "id": "saison-manquante-1",
-        "specs": [
-          "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
-        ],
-        "tombe": "goes on from a season to the next one that has episodes",
-        "dit": "la saison 3 part seule à la fin de la 1"
-      },
-      {
-        "id": "saison-manquante-2",
-        "specs": [
-          "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
-        ],
-        "tombe": "goes on from a season to the next one that has episodes",
-        "dit": "même la saison qui suit ne part plus"
-      },
-      {
-        "id": "saison-manquante-3",
-        "specs": [
-          "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts"
-        ],
-        "tombe": "goes on from a season to the next one that has episodes",
-        "dit": "deux saisons qui ont un nom ne s’enchaînent plus"
-      }
-    ],
-    "formes": [
-      "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-      "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts",
-      "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
-      "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
-      "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts",
-      "libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts",
-      "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html",
-      "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
-      "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
-    ]
-  }
+  "formes": [
+   "apps/electron-backend-e2e/src/account-poster.e2e.ts",
+   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/database/operations/account-takeover-match.ts",
+   "apps/electron-backend/src/app/database/operations/account-takeover.operations.ts",
+   "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-sources.operations.ts",
+   "apps/electron-backend/src/app/events/database.events.ts",
+   "apps/electron-backend/src/app/events/database/account-takeover.events.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/workers/database-worker.types.ts",
+   "apps/electron-backend/src/app/workers/database.worker.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/account-takeover.interface.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
+  ]
+ }
 }

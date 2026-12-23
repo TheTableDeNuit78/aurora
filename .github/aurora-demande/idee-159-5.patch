@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+index 69e93fd..4d6cc9c 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+@@ -92,7 +92,7 @@ export class TakeoverMatcher {
+             `${row.type}|whole|${wholeTitleKey(row.title)}`
+         );
+         for (const title of whole ?? []) this.keep(title, Rank.WholeName, row);
+-        if (row.tmdbId)
++        if (row.tmdbId === -1)
+             for (const title of this.byKey.get(
+                 `${row.type}|tmdb|${row.tmdbId}`
+             ) ?? [])

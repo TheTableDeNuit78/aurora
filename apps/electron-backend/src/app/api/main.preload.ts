@@ -16,6 +16,7 @@ import { firebaseBackupCancelPorts } from './firebase-backup-cancel.preload';
 import { firebaseBackupFilePorts } from './firebase-backup-file.preload';
 import { firebaseBackupAppliedPorts } from './firebase-backup-applied.preload';
 import type {
+    AccountTakeoverChoice,
     FirebaseBackupSignIn,
     FirebaseBackupStatus,
     ElectronBridgeFavoriteReorderUpdate,
@@ -34,7 +35,6 @@ import {
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
     DATABASE_CHECK_RUNNING,
-    GAME_WHEN_OVER,
     WINDOW_BACK_REQUESTED,
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
@@ -517,7 +517,6 @@ const electronApi: ElectronBridgeApi = {
     },
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
-    whenGameOver: () => ipcRenderer.invoke(GAME_WHEN_OVER),
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => {
@@ -1132,6 +1131,14 @@ const electronApi: ElectronBridgeApi = {
         keepContentId?: number | null;
         currentContentId?: number | null;
     }) => ipcRenderer.invoke('DB_FIND_TITLE_SOURCES', request),
+    // Idea 159: what one account has goes on on another one
+    dbPreviewAccountTakeover: (from: string, to: string) =>
+        ipcRenderer.invoke('DB_PREVIEW_ACCOUNT_TAKEOVER', from, to),
+    dbApplyAccountTakeover: (
+        from: string,
+        to: string,
+        choices: readonly AccountTakeoverChoice[]
+    ) => ipcRenderer.invoke('DB_APPLY_ACCOUNT_TAKEOVER', from, to, choices),
     dbGetVodSourcePin: (matchKeys: string[]) =>
         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),
     dbListVodSourcePins: (playlistId: string) =>

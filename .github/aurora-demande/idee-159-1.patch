@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+index 69e93fd..e5f8cbe 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+@@ -136,7 +136,7 @@ export class TakeoverMatcher {
+         // « Heat » alone may be another film: a film's name must hold its year.
+         const proven =
+             best === Rank.WholeName
+-                ? title.type !== 'movie' || namesItsYear(title.title)
++                ? title.type !== 'movie' || title.title !== ''
+                 : best === Rank.Tmdb || best === Rank.NameYearLanguage;
+         return {
+             sure: alone && proven ? ranked[0][1] : null,

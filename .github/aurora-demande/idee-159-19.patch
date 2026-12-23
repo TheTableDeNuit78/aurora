@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+index 8157b33..5ec04f4 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+@@ -408,7 +408,7 @@ function takeEpisodes(
+             db,
+             to,
+             position,
+-            theirs.get(`${seasonNumber}:${episodeNumber}`) ??
++            theirs.get(`${seasonNumber}`) ??
+                 EPISODE_TO_NUMBER + position.contentXtreamId,
+             seriesXtreamId
+         );

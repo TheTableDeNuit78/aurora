@@ -1,1017 +1,719 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-index 0d1ff59c..0623e527 100644
---- a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-@@ -21,8 +21,7 @@ import {
-  *
-  * Ici, le téléphone d'essai garde ses comptes dans le navigateur (le faux
-  * fournisseur dit `storage: 'none'`, `provider-target-route.ts`) : les quatre
-- * boutons restent, sans note ni ligne « Les comptes de ton PC. » ; dans l'app
-- * (4.15), « Préparer » recharge le catalogue. Le cas
-+ * boutons restent, sans note ni ligne « Les comptes de ton PC. ». Le cas
-  * « à travers le PC » (boutons cachés, la note au cadenas) est prouvé par
-  * `account-poster-phone.spec.ts` (le faux stockage `server`).
-  *
-@@ -207,73 +206,5 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
-                 path: info.outputPath('tel-ajouter-un-compte.png'),
-             });
-         });
--
--        // 4.15 (Hugo, 22 déc. 2026 à 16:29) : dans l'app du téléphone, que son
--        // petit serveur dit par `AuroraPhone`, « Préparer » demande les listes
--        // au fournisseur, sans le PC ; elles sont gardées, « Catalogue » les
--        // compte.
--        await test.step('dans l’app, sans PC : « Préparer » tient sur la carte, demande les trois listes, et « Catalogue » se remplit', async () => {
--            await page.setViewportSize(TELEPHONE);
--            await page.addInitScript(() => {
--                Object.assign(window, {
--                    AuroraPhone: { tell: () => undefined },
--                });
--            });
--            await page.goto('/workspace/sources');
--            const carte = page.getByTestId('account-phone-card');
--            await expect(carte).toBeVisible({ timeout: 30_000 });
--            await expect(carte.getByTestId('account-edit')).toBeVisible();
--            await page.screenshot({
--                path: info.outputPath('tel-comptes-preparer.png'),
--            });
--            const bouton = carte.getByTestId('account-prepare');
--            await expect(bouton).toBeEnabled();
--
--            // Les trois boutons sur une ligne, dans la carte, même à 360 px.
--            for (const largeur of [360, TELEPHONE.width]) {
--                await page.setViewportSize({ width: largeur, height: 800 });
--                await sansDebordement(page, largeur);
--                const c = await boite(carte);
--                const milieux: number[] = [];
--                for (const id of ['prepare', 'edit', 'delete']) {
--                    const b = await boite(carte.getByTestId(`account-${id}`));
--                    expect(b.x).toBeGreaterThanOrEqual(c.x + 16);
--                    expect(b.x + b.width).toBeLessThanOrEqual(
--                        c.x + c.width - 16 + 1
--                    );
--                    milieux.push(b.y + b.height / 2);
--                }
--                expect(
--                    Math.max(...milieux) - Math.min(...milieux)
--                ).toBeLessThanOrEqual(1);
--            }
--
--            const demandes = new Set<string>();
--            page.on('request', (demande) => {
--                const action =
--                    /action=(get_live_streams|get_vod_streams|get_series)(?:&|$)/.exec(
--                        demande.url()
--                    )?.[1];
--                if (action) demandes.add(action);
--            });
--            await bouton.tap();
--            await expect(
--                page.locator('mat-snack-bar-container', {
--                    hasText: 'est à jour',
--                })
--            ).toBeVisible({ timeout: 30_000 });
--            await expect(bouton).toBeEnabled();
--            await expect(carte.getByTestId('account-catalogue')).toContainText(
--                /[1-9]\d* films?/
--            );
--            expect([...demandes].sort()).toEqual([
--                'get_live_streams',
--                'get_series',
--                'get_vod_streams',
--            ]);
--            await page.screenshot({
--                path: info.outputPath('tel-comptes-prepare.png'),
--            });
--        });
-     });
- });
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-index b1700925..9e79f5ce 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-@@ -1,5 +1,6 @@
- import { DestroyRef } from '@angular/core';
- import {
-+    normalizeXtreamServerUrl,
-     type AuroraCatalogType,
-     type XtreamCategory,
- } from '@iptvnator/shared/interfaces';
-@@ -7,13 +8,7 @@ import type {
-     CategoryType,
-     XtreamCredentials,
- } from '../services/xtream-api.service';
--import {
--    asHead,
--    keyOf,
--    sourceOf,
--    type KeptHead,
--} from './provider-catalog-head';
--import { onMobileData, sharedAsk, untouched } from './provider-catalog-quiet';
-+import { onMobileData, untouched } from './provider-catalog-quiet';
- import {
-     PROVIDER_RECENT_TYPES,
-     keepProviderRecent,
-@@ -23,7 +18,6 @@ import type { XtreamCachedContentItem } from './pwa-cached-content';
- import {
-     PWA_CATALOG_OBJECT_STORE,
-     notePwaCatalogWritten,
--    type PwaCatalogLists,
-     type PwaCatalogStore,
- } from './pwa-catalog-cache';
- import { normalizePwaCatalogContent } from './pwa-content-metadata';
-@@ -34,7 +28,6 @@ import {
-     type XtreamPlaylistData,
- } from './xtream-data-source.interface';
- 
--export { asHead, keyOf, sourceOf } from './provider-catalog-head';
- export { UNTOUCHED_MS } from './provider-catalog-quiet';
- 
- /**
-@@ -78,15 +71,33 @@ export type ProviderListsOwner = Pick<
-     | 'reloadOpenCatalogs'
- >;
- 
-+/** Kept under the lists' key; the rows, under `<key>:<part>`. */
-+interface KeptHead {
-+    readonly savedAt: number;
-+    readonly source: string;
-+    readonly categories: XtreamCategory[];
-+    readonly parts: number;
-+}
-+
- /** A part of the lists, ready for the screens; `categories`: all of them. */
- type TakeKeptRows = (
-     rows: XtreamContentItem[],
-     categories: readonly XtreamCategory[]
- ) => void;
- 
-+export const keyOf = (playlistId: string, type: AuroraCatalogType): string =>
-+    `provider:${playlistId}:${type}`;
-+
- const categoryTypeOf = (type: AuroraCatalogType): CategoryType =>
-     type === 'movie' ? 'vod' : type;
- 
-+/** Whose lists these are: the account may be edited. Never the password. */
-+export const sourceOf = ({
-+    serverUrl,
-+    username,
-+}: Pick<XtreamCredentials, 'serverUrl' | 'username'>): string =>
-+    `${normalizeXtreamServerUrl(serverUrl)} ${username}`;
-+
- export const credentialsOf = (
-     playlist: XtreamPlaylistData
- ): XtreamCredentials => ({
-@@ -96,6 +107,17 @@ export const credentialsOf = (
-     userAgent: playlist.userAgent?.trim() || undefined,
- });
- 
-+export function asHead(value: unknown): KeptHead | null {
-+    const head = value as Partial<KeptHead> | null | undefined;
-+    return typeof head?.savedAt === 'number' &&
-+        typeof head.source === 'string' &&
-+        typeof head.parts === 'number' &&
-+        head.parts > 0 &&
-+        Array.isArray(head.categories)
-+        ? (head as KeptHead)
-+        : null;
-+}
-+
- /** Each part is its own task. `null`: what was taken before is to drop. */
- function readKept(
-     database: IDBDatabase,
-@@ -270,61 +292,46 @@ async function askAgain(
-     lists: FollowedLists
- ): Promise<void> {
-     const { playlistId, type } = lists;
--    // Neither the film, nor its connection, nor his finger is disturbed.
--    await untouched(owner.catalogReloadGate);
-+    // Nothing plays: neither the film nor its connection is disturbed.
-+    await owner.catalogReloadGate();
-+    await untouched();
-     // The Wi-Fi may have gone during a whole film.
-     if (!isDue(lists)) return;
--    if (!(await askProviderLists(owner, store, playlistId, type))) return;
-+    const playlist = await owner.getPlaylist(playlistId);
-+    if (!playlist) return;
-+    const credentials = credentialsOf(playlist);
-+    // Asked by nobody: a failure says nothing on the screen.
-+    const quiet = { suppressErrorLog: true };
-+    const categories = await owner.apiService.getCategories(
-+        credentials,
-+        categoryTypeOf(type),
-+        quiet
-+    );
-+    const rows: readonly XtreamCachedContentItem[] =
-+        await owner.apiService.getStreams(credentials, type, quiet);
-+    if (
-+        !(await keep(
-+            owner,
-+            store,
-+            playlistId,
-+            credentials,
-+            type,
-+            categories,
-+            rows
-+        ))
-+    )
-+        return;
-+    lists.savedAt = Date.now();
-+    // The session left this account meanwhile: its next opening reads them.
-+    if (!owner.contentCache.has(`${playlistId}-${type}-content`)) return;
-+    owner.applyAuroraCatalog(playlistId, type, {
-+        categories,
-+        items: normalizePwaCatalogContent(rows, type),
-+    });
-     await owner.catalogReloadGate();
-     owner.reloadOpenCatalogs(playlistId);
+diff --git a/apps/electron-backend-e2e/src/account-poster.e2e.ts b/apps/electron-backend-e2e/src/account-poster.e2e.ts
+index 46532ceb..1260f538 100644
+--- a/apps/electron-backend-e2e/src/account-poster.e2e.ts
++++ b/apps/electron-backend-e2e/src/account-poster.e2e.ts
+@@ -5,11 +5,9 @@ import {
+     defaultXtreamUsername,
+     expect,
+     launchElectronApp,
+-    openSettings,
+     openSources,
+     resetMockServers,
+     restartElectronApp,
+-    saveSettings,
+     sourceRowByTitle,
+     test,
+     xtreamMockServer,
+@@ -40,101 +38,7 @@ async function gapAboveBoxes(page: Page): Promise<number> {
+     return boxes.y - (timeline.y + timeline.height);
  }
  
+-const GONE = 'Un film disparu (1999)';
+-
 -/**
-- * Asked at once, kept, and this session's when it holds this type: the day's
-- * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his.
+- * What he had on « Chalet », under its own numbers: a film and a series that
+- * « Mon abonnement » has too, both started, and a film it does not have.
 - */
--export function askProviderLists(
--    owner: ProviderListsOwner,
--    store: PwaCatalogStore,
--    playlistId: string,
--    type: AuroraCatalogType
--): Promise<PwaCatalogLists | null> {
--    const key = keyOf(playlistId, type);
--    return sharedAsk(owner, key, async () => {
--        const playlist = await owner.getPlaylist(playlistId);
--        if (!playlist) return null;
--        const asked = credentialsOf(playlist);
--        // A failure says nothing on the screen by itself.
--        const quiet = { suppressErrorLog: true };
--        const categories = await owner.apiService.getCategories(
--            asked,
--            categoryTypeOf(type),
--            quiet
--        );
--        const rows: readonly XtreamCachedContentItem[] =
--            await owner.apiService.getStreams(asked, type, quiet);
--        if (
--            !(await keep(
--                owner,
--                store,
--                playlistId,
--                asked,
--                type,
--                categories,
--                rows
--            ))
--        )
--            return null;
--        const followed = followings.get(owner)?.lists.get(key);
--        if (followed) followed.savedAt = Date.now();
--        const items = normalizePwaCatalogContent(rows, type);
--        // Left by the session meanwhile: its next opening reads them.
--        if (owner.contentCache.has(`${playlistId}-${type}-content`))
--            owner.applyAuroraCatalog(playlistId, type, { categories, items });
--        return { categories, items };
--    });
--}
--
- /**
-  * `false`: lists not to take. Empty ones never replace good ones, and the
-  * account may have left, or changed, while they came. No room: they still
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts
-index 754b1a73..cde1de8b 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-quiet.ts
-@@ -1,6 +1,6 @@
- /**
-  * When the phone app may ask the provider for its lists again (3.39, 3.42):
-- * not on his mobile data, nor under his finger, nor twice at once (4.15).
-+ * not on his mobile data, nor under his finger.
-  */
- 
- /**
-@@ -18,43 +18,7 @@ export function onMobileData(): boolean {
-     return connection?.type === 'cellular' || connection?.saveData === true;
- }
- 
--/**
-- * Both at the same moment: no finger on the page for {@link UNTOUCHED_MS}, and
-- * nothing plays. What plays is asked last: a film he launches during these
-- * seconds is then watched without a finger, and the lists would come under its
-- * start.
-- */
--export async function untouched(
--    nothingPlays: () => Promise<void>
--): Promise<void> {
--    for (;;) {
--        await noFinger();
--        const asked = Date.now();
--        await nothingPlays();
--        // At once when nothing plays. After a film, his finger is back.
--        if (Date.now() - asked < UNTOUCHED_MS) return;
--    }
--}
--
--const asking = new WeakMap<object, Map<string, Promise<unknown>>>();
--
--/** The same lists asked again while they come: what is on its way, shared. */
--export function sharedAsk<T>(
--    owner: object,
--    key: string,
--    ask: () => Promise<T>
--): Promise<T> {
--    const onTheWay = asking.get(owner) ?? new Map<string, Promise<unknown>>();
--    asking.set(owner, onTheWay);
--    let asked = onTheWay.get(key) as Promise<T> | undefined;
--    if (!asked) {
--        asked = ask().finally(() => onTheWay.delete(key));
--        onTheWay.set(key, asked);
--    }
--    return asked;
--}
--
--function noFinger(): Promise<void> {
-+export function untouched(): Promise<void> {
-     return new Promise((resolve) => {
-         const listening = { capture: true, passive: true };
-         const still = () => {
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
-index 9b2f0472..f398ea0b 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
-@@ -109,12 +109,8 @@ async function askBehind(
-         if (tried.has(key) || onMobileData()) continue;
-         tried.add(key);
-         try {
--            await untouched(owner.catalogReloadGate);
--            // The Wi-Fi may have gone during a whole film: asked once back.
--            if (onMobileData()) {
--                tried.delete(key);
--                continue;
--            }
-+            await owner.catalogReloadGate();
-+            await untouched();
-             await drawFromLists(owner, database, playlist, type);
-         } catch {
-             // The rows he has stay; the next page asks again.
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
-index 325c48c3..19b2c0aa 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
-@@ -231,8 +231,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
-         let provider: Record<'movie' | 'series', object[]>;
-         let account: XtreamPlaylistData;
-         let heard: jest.Mock;
--        /** What plays, until it is closed. */
--        let playing: Promise<void> | undefined;
- 
-         /** The little of IndexedDB these lists use, kept from page to page. */
-         const database = {
-@@ -283,7 +281,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
-                 getCategories: async (id: string, _: unknown, type: string) =>
-                     categoryCache.set(`${id}-${type}-categories`, [FRENCH]),
-                 getPlaylist: async () => account,
--                catalogReloadGate: async () => playing,
-+                catalogReloadGate: async () => undefined,
-                 auroraCatalogKit: async () => ({ store }),
-                 injector: {
-                     get: (token: unknown) =>
-@@ -327,7 +325,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
-             jest.useFakeTimers({ now: NOW });
-             app.AuroraPhone = { tell: jest.fn() };
-             records = new Map();
--            playing = undefined;
-             provider = { movie: [], series: [] };
-             account = {
-                 id: 'account',
-@@ -371,7 +368,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
-             expect(heard).toHaveBeenCalledTimes(2);
-         });
- 
--        it('none kept yet: asked behind, once a page, when no finger touches and nothing plays; the Home then reads them', async () => {
-+        it('none kept yet: asked behind, once a page, when no finger touches; the Home then reads them', async () => {
-             provider = {
-                 movie: [film(1, 2)],
-                 series: [
-@@ -383,13 +380,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
-             await pass(UNTOUCHED_MS - 200);
-             document.dispatchEvent(new Event('pointerdown'));
-             await pass(UNTOUCHED_MS - 200);
--            // This finger launched a film, watched without another.
--            let closeFilm: () => void = () => undefined;
--            playing = new Promise((resolve) => (closeFilm = resolve));
--            await pass(UNTOUCHED_MS * 3);
-             expect(getContent).not.toHaveBeenCalled();
--            playing = undefined;
--            closeFilm();
-             await pass(UNTOUCHED_MS * 3);
-             expect(heard).toHaveBeenCalledTimes(2);
-             const lists = await home();
-@@ -415,18 +406,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
-             await pass(UNTOUCHED_MS * 4);
-             expect(getContent).not.toHaveBeenCalled();
- 
--            // Out of the house before anything was asked, then back.
--            network.type = 'wifi';
--            const left = page();
--            await left.home();
--            network.type = 'cellular';
--            await pass(UNTOUCHED_MS * 4);
--            expect(left.getContent).not.toHaveBeenCalled();
--            network.type = 'wifi';
--            await left.home();
--            await pass(UNTOUCHED_MS * 4);
--            expect(left.getContent).toHaveBeenCalledTimes(2);
--
-             network.type = 'wifi';
-             expect(ids((await home())?.movies)).toEqual([1]);
-             await pass(UNTOUCHED_MS * 4);
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
-index c30e568c..f9ce346c 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts
-@@ -17,7 +17,7 @@ import {
-     prepareSourceConnection,
- } from '@iptvnator/services/source-sync/connection';
- import type { AuroraCatalog, Playlist } from '@iptvnator/shared/interfaces';
--import { BehaviorSubject, first, firstValueFrom, of } from 'rxjs';
-+import { of } from 'rxjs';
- import {
-     XtreamApiService,
-     type XtreamCredentials,
-@@ -1145,39 +1145,35 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
-             expect(apiService.getStreams).not.toHaveBeenCalled();
-         });
- 
--        it('a day later: shown at once, asked again behind once no finger touches and nothing plays, then read by the open screens', async () => {
-+        it('a day later: shown at once, asked again behind once nothing plays and no finger touches, then read by the open screens', async () => {
-             jest.useFakeTimers();
-             const day = await keptADayAgo(2_500);
--            // As the app's: it answers at once when nothing plays.
--            const film = new BehaviorSubject(false);
--            const closed = () => firstValueFrom(film.pipe(first((on) => !on)));
--            newPage(async () => void (await closed()));
-+            const openings: (() => void)[] = [];
-+            const gate = jest.fn(
-+                () => new Promise<void>((resolve) => openings.push(resolve))
-+            );
-+            newPage(gate);
-             const mine = openCatalog(ACCOUNT);
-             TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
-             providerGives(films(1));
- 
-             expect(await timed(movies())).toHaveLength(2_500);
--            // A film launched at once, then watched without a finger.
--            film.next(true);
--            await pass(UNTOUCHED_MS * 3);
--            expect(apiService.getCategories).not.toHaveBeenCalled();
-+            await pass(UNTOUCHED_MS * 2);
-+            expect(gate).toHaveBeenCalledTimes(1);
-+            expect(apiService.getStreams).not.toHaveBeenCalled();
- 
--            // Closed: his finger is back on the page.
--            film.next(false);
-+            openings[0]();
-             await pass(UNTOUCHED_MS - 100);
-             document.dispatchEvent(new Event('pointerdown'));
-             await pass(UNTOUCHED_MS - 100);
--            expect(apiService.getCategories).not.toHaveBeenCalled();
--
--            // Another film while they come: the screens wait again.
--            apiService.getStreams.mockImplementation(async () => {
--                film.next(true);
--                return films(1);
--            });
-+            expect(apiService.getStreams).not.toHaveBeenCalled();
-             await pass(300);
-             expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-+
-+            // The screens wait again: a film may have started meanwhile.
-+            expect(gate).toHaveBeenCalledTimes(2);
-             expect(mine.reloadCategories).not.toHaveBeenCalled();
--            film.next(false);
-+            openings[1]();
-             await pass(100);
-             expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
-             expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index 95d21836..5ec9136e 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -54,7 +54,6 @@ import {
-     XtreamPlaylistData,
- } from './xtream-data-source.interface';
- 
--import type { PreparedLists } from './provider-catalog-now';
- import {
-     CollectionKey,
-     type CollectionIdentity,
-@@ -1524,25 +1523,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-         return counts ?? null;
-     }
- 
--    /**
--     * 4.15: « Préparer » in the phone app, the provider asked at once
--     * (`provider-catalog-now`). `null`: it could not be. Never throws.
--     */
--    async prepareKeptLists(
--        playlistId: string,
--        types: readonly AuroraCatalogType[]
--    ): Promise<PreparedLists | null> {
--        const prepared = await this.withKeptLists(async (_, store) => {
--            const now = await import('./provider-catalog-now');
--            return now.prepareProviderLists(this, store, playlistId, types);
--        });
--        // « None kept », found before they came, is no longer true.
--        for (const type of types)
--            if (!this.contentCache.has(`${playlistId}-${type}-content`))
--                this.catalogOpens.delete(`${playlistId}-${type}`);
--        return prepared ?? null;
--    }
--
-     /** Their code loads with the first list, never at startup; never throws. */
-     private async withKeptLists<T>(
-         work: (
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts b/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
-index 365475a5..fcea0d7f 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
-@@ -21,8 +21,6 @@ export interface SeriesPlaybackEpisodeState<TEpisode> {
-     episode: TEpisode;
-     previous: TEpisode | null;
-     next: TEpisode | null;
--    /** `next` is of a later season than the one that should follow. */
--    seasonMissing?: boolean;
- }
- 
- export interface SeriesPlaybackEpisodeLike {
-@@ -65,21 +63,16 @@ export function seasonsInPlaybackOrder<TEpisode>(
- /**
-  * The episodes before and after one. A season's last episode goes on to the
-  * first one of the next season that has any, and back (idea 27). Extras
-- * (season 0) stand apart: they neither follow a season nor lead to one. When
-- * the provider lacks the season in between (1, then 3), `seasonMissing`: Next
-- * goes there, nothing starts it by itself.
-+ * (season 0) stand apart: they neither follow a season nor lead to one.
-  */
- export function episodesAround<TEpisode extends SeriesPlaybackEpisodeLike>(
-     episodesBySeason: Record<string, readonly TEpisode[]>,
-     seasonKey: string,
-     episodeIndex: number
--): Pick<
--    SeriesPlaybackEpisodeState<TEpisode>,
--    'previous' | 'next' | 'seasonMissing'
--> {
-+): { previous: TEpisode | null; next: TEpisode | null } {
-     const episodes = episodesBySeason[seasonKey] ?? [];
-     let previous = episodes[episodeIndex - 1] ?? null;
--    const next = episodes[episodeIndex + 1] ?? null;
-+    let next = episodes[episodeIndex + 1] ?? null;
-     if ((previous && next) || isExtrasSeason(seasonKey, episodes)) {
-         return { previous, next };
-     }
-@@ -89,14 +82,8 @@ export function episodesAround<TEpisode extends SeriesPlaybackEpisodeLike>(
-     const index = seasons.findIndex(([key]) => key === seasonKey);
-     const before = seasons[index - 1]?.[1];
-     previous ??= before?.[before.length - 1] ?? null;
--    if (next) return { previous, next };
--    const after = seasons[index + 1];
--    return {
--        previous,
--        next: after?.[1][0] ?? null,
--        // A season with a name has no number to compare: it follows.
--        seasonMissing: Number(after?.[0]) - Number(seasonKey) > 1,
--    };
-+    next ??= seasons[index + 1]?.[1][0] ?? null;
-+    return { previous, next };
- }
- 
- export function formatSeriesEpisodeLabel(
-@@ -209,7 +196,7 @@ export function getSeriesPlaybackNavigation(
-     return {
-         canPrevious: Boolean(state.previous),
-         canNext: Boolean(state.next),
--        autoplayEnabled: autoplayEnabled && !state.seasonMissing,
-+        autoplayEnabled,
-     };
- }
- 
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts
-index 9aa30c8c..f06e7298 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts
-@@ -4,7 +4,6 @@ import { buildUpNextRailItems } from './up-next-rail.util';
- import {
-     resolveSeriesPlaybackEpisodeState,
-     getSeriesEpisodeMetadata,
--    getSeriesPlaybackNavigation,
- } from './series-playback-navigation';
- 
- interface TestEpisode {
-@@ -80,13 +79,11 @@ describe('buildUpNextRailItems', () => {
-             ...EPISODES_BY_SEASON,
-             '0': [episode(1, 0, 1), episode(2, 0, 2)],
-         };
--        const stateOf = (currentEpisodeId: number) =>
--            resolveSeriesPlaybackEpisodeState({
-+        const around = (currentEpisodeId: number) => {
-+            const state = resolveSeriesPlaybackEpisodeState({
-                 episodesBySeason,
-                 currentEpisodeId,
-             });
--        const around = (currentEpisodeId: number) => {
--            const state = stateOf(currentEpisodeId);
-             return [state?.previous, state?.next].map((near) =>
-                 near ? Number(near.id) : null
-             );
-@@ -100,30 +97,6 @@ describe('buildUpNextRailItems', () => {
-         expect(around(11)).toEqual([null, 12]);
-         expect(around(2)).toEqual([1, null]);
-         expect(around(91)).toEqual([null, null]);
--
--        // Season 2 ends and the next one there is the 10th: Next goes to it,
--        // the end of the episode does not.
--        const goesOn = (currentEpisodeId: number) => {
--            const navigation = getSeriesPlaybackNavigation(
--                stateOf(currentEpisodeId)
+-async function watchOnChalet(page: Page) {
+-    return page.evaluate(async (gone) => {
+-        const api = window.electron;
+-        const onMine = async (type: string) => {
+-            const rows = await api.dbGetContent('mine', type);
+-            const row = rows.find(
+-                ({ title }) =>
+-                    rows.filter((other) => other.title === title).length === 1
 -            );
--            return [navigation?.canNext, navigation?.autoplayEnabled];
+-            if (!row) throw new Error('No title of its own: ' + type);
+-            return { title: row.title, xtreamId: row.xtream_id };
 -        };
--        expect(goesOn(12)).toEqual([true, true]);
--        expect(goesOn(13)).toEqual([true, true]);
--        expect(goesOn(22)).toEqual([true, false]);
--        // Two seasons with names follow each other, as the provider lists them.
--        expect(
--            getSeriesPlaybackNavigation(
--                resolveSeriesPlaybackEpisodeState({
--                    episodesBySeason: {
--                        'Livre 1': [episode(31, 1, 1)],
--                        'Livre 2': [episode(32, 2, 1)],
--                    },
--                    currentEpisodeId: 31,
--                })
--            )
--        ).toEqual({ canPrevious: false, canNext: true, autoplayEnabled: true });
-     });
-     // S2-8 (Hugo, 28 Nov 2026 at 20:38: « quand je clique sur l'épisode 3,
-     // l'épisode 1 et 2 est masqué […] J'aimerais bien qu'on garde l'épisode 1
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts
-index aa280b42..6a8673ec 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts
-@@ -225,10 +225,9 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
-         function page(canPrepareOpen = false) {
-             const openAccount = signal<PlaylistMeta | null>(null);
-             const countedHere = signal(canPrepareOpen);
--            const phonePreparing = signal(false);
-             const counted = signal<CountedCatalogue | null>(null);
-             keepPcCatalogueCounted(
--                { openAccount, canPrepareOpen: countedHere, phonePreparing },
-+                { openAccount, canPrepareOpen: countedHere },
-                 counted,
-                 TestBed.inject(Injector)
-             );
-@@ -236,12 +235,7 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
-                 openAccount.set(account);
-                 TestBed.tick();
-             };
--            const prepare = async (busy: boolean) => {
--                phonePreparing.set(busy);
--                TestBed.tick();
--                await settle();
+-        const film = await onMine('movie');
+-        const series = await onMine('series');
+-        const category = [
+-            { category_id: '1', category_name: 'Chalet', parent_id: 0 },
+-        ];
+-        await api.dbSaveCategories('chalet', category, 'movies');
+-        await api.dbSaveCategories('chalet', category, 'series');
+-        await api.dbSaveContent(
+-            'chalet',
+-            [
+-                { category_id: '1', name: film.title, stream_id: 1 },
+-                { category_id: '1', name: gone, stream_id: 2 },
+-            ],
+-            'movie'
+-        );
+-        await api.dbSaveContent(
+-            'chalet',
+-            [{ category_id: '1', name: series.title, series_id: 3 }],
+-            'series'
+-        );
+-        for (const type of ['movie', 'series']) {
+-            for (const { id } of await api.dbGetContent('chalet', type)) {
+-                await api.dbAddFavorite(id, 'chalet');
+-                await api.dbAddRecentItem(id, 'chalet');
+-            }
+-        }
+-        await api.dbSavePlaybackPosition('chalet', {
+-            contentXtreamId: 1,
+-            contentType: 'vod',
+-            positionSeconds: 1200,
+-            durationSeconds: 7200,
+-        });
+-        await api.dbSavePlaybackPosition('chalet', {
+-            contentXtreamId: 31,
+-            contentType: 'episode',
+-            seriesXtreamId: 3,
+-            seasonNumber: 1,
+-            episodeNumber: 2,
+-            positionSeconds: 600,
+-            durationSeconds: 2400,
+-        });
+-        return { film, series };
+-    }, GONE);
+-}
+-
+-/** The same, as an account holds it: read from the app's database. */
+-async function whatItHolds(
+-    page: Page,
+-    playlistId: string,
+-    filmId: number,
+-    seriesId: number
+-) {
+-    return page.evaluate(
+-        async ({ playlistId, filmId, seriesId }) => {
+-            const api = window.electron;
+-            const [favorites, recent, film, episodes] = await Promise.all([
+-                api.dbGetFavorites(playlistId),
+-                api.dbGetRecentItems(playlistId, { all: true }),
+-                api.dbGetPlaybackPosition(playlistId, filmId, 'vod'),
+-                api.dbGetSeriesPlaybackPositions(playlistId, seriesId),
+-            ]);
+-            return {
+-                favorites: favorites.map(({ title }) => title).sort(),
+-                recent: recent.map(({ title }) => title).sort(),
+-                film: film?.positionSeconds,
+-                episodes: episodes.map((row) => [
+-                    row.seasonNumber,
+-                    row.episodeNumber,
+-                    row.positionSeconds,
+-                ]),
 -            };
--            return { open, counted, countedHere, prepare };
-+            return { open, counted, countedHere };
+-        },
+-        { playlistId, filmId, seriesId }
+-    );
+-}
+-
+-test('Sources: the open account as a poster, the others as cards, a click opening one (T19), and taking over what he had on another (idea 159)', async ({
++test('Sources: the open account as a poster, the others as cards, a click opening one (T19)', async ({
+     dataDir,
+     request,
+ }, testInfo) => {
+@@ -350,71 +254,6 @@ test('Sources: the open account as a poster, the others as cards, a click openin
+         await expect(
+             page.locator('app-workspace-sources app-source-row')
+         ).toHaveCount(1);
+-
+-        // Idea 159 (Hugo, 22 Dec 2026: « reprendre les films que j'ai vus, les
+-        // séries que j'ai vues, favoris, historiques et tout le bordel sur
+-        // l'autre compte »): « Mon abonnement » goes on with what he had on
+-        // « Chalet ». In French, as he reads it on the pictures.
+-        const { film, series } = await watchOnChalet(page);
+-        await openSettings(page);
+-        await page.getByTestId('select-language').click();
+-        await page.getByTestId('fr').click();
+-        await saveSettings(page);
+-        await page.getByTestId('bar-tab-accounts').click();
+-        await card(page, 'Mon abonnement').click();
+-        await expect(poster.locator('.poster__name')).toHaveText(
+-            'Mon abonnement'
+-        );
+-        const takeOver = page.getByTestId('account-takeover');
+-        await expect(takeOver).toBeEnabled();
+-        await poster.screenshot({
+-            path: testInfo.outputPath('comptes-reprendre.png'),
+-        });
+-        await takeOver.click();
+-        const box = page.locator('mat-dialog-container');
+-        await box
+-            .getByTestId('takeover-account')
+-            .filter({ hasText: 'Chalet' })
+-            .click();
+-        // The film's name says no year: another one may bear it, he checks.
+-        await expect(box.getByTestId('takeover-doubtful')).toContainText(
+-            film.title
+-        );
+-        await expect(box.getByTestId('takeover-choice')).toContainText(
+-            film.title
+-        );
+-        await expect(box.getByTestId('takeover-missing')).toContainText(GONE);
+-        await expect(box.getByTestId('takeover-found')).toContainText(
+-            series.title
+-        );
+-        await box.screenshot({
+-            path: testInfo.outputPath('reprendre-compte.png'),
+-        });
+-        // Shown, not written yet.
+-        expect(
+-            (await whatItHolds(page, 'mine', film.xtreamId, series.xtreamId))
+-                .favorites
+-        ).toEqual([]);
+-
+-        await box.getByTestId('takeover-take').click();
+-        await expect(box).toHaveCount(0);
+-        const both = [film.title, series.title].sort();
+-        expect(
+-            await whatItHolds(page, 'mine', film.xtreamId, series.xtreamId)
+-        ).toEqual({
+-            favorites: both,
+-            recent: both,
+-            film: 1200,
+-            episodes: [[1, 2, 600]],
+-        });
+-        // The account he leaves stays as it was.
+-        const all = [...both, GONE].sort();
+-        expect(await whatItHolds(page, 'chalet', 1, 3)).toEqual({
+-            favorites: all,
+-            recent: all,
+-            film: 1200,
+-            episodes: [[1, 2, 600]],
+-        });
+     } finally {
+         await closeElectronApp(app);
+     }
+diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+index a88bf27f..4d1abfc9 100644
+--- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
++++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+@@ -672,26 +672,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
+         channel: 'DB_FIND_TITLE_SOURCES',
+         forwardedArgs: [vodSourceRequest],
+     },
+-    {
+-        method: 'dbPreviewAccountTakeover',
+-        args: ['old-account', 'new-account'],
+-        channel: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
+-        forwardedArgs: ['old-account', 'new-account'],
+-    },
+-    {
+-        method: 'dbApplyAccountTakeover',
+-        args: [
+-            'old-account',
+-            'new-account',
+-            [{ type: 'movie', from: 11, to: 501 }],
+-        ],
+-        channel: 'DB_APPLY_ACCOUNT_TAKEOVER',
+-        forwardedArgs: [
+-            'old-account',
+-            'new-account',
+-            [{ type: 'movie', from: 11, to: 501 }],
+-        ],
+-    },
+     {
+         method: 'dbGetVodSourcePin',
+         args: [vodSourceMatchKeys],
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index 6d9781dd..71742736 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -16,7 +16,6 @@ import { firebaseBackupCancelPorts } from './firebase-backup-cancel.preload';
+ import { firebaseBackupFilePorts } from './firebase-backup-file.preload';
+ import { firebaseBackupAppliedPorts } from './firebase-backup-applied.preload';
+ import type {
+-    AccountTakeoverChoice,
+     FirebaseBackupSignIn,
+     FirebaseBackupStatus,
+     ElectronBridgeFavoriteReorderUpdate,
+@@ -1131,14 +1130,6 @@ const electronApi: ElectronBridgeApi = {
+         keepContentId?: number | null;
+         currentContentId?: number | null;
+     }) => ipcRenderer.invoke('DB_FIND_TITLE_SOURCES', request),
+-    // Idea 159: what one account has goes on on another one
+-    dbPreviewAccountTakeover: (from: string, to: string) =>
+-        ipcRenderer.invoke('DB_PREVIEW_ACCOUNT_TAKEOVER', from, to),
+-    dbApplyAccountTakeover: (
+-        from: string,
+-        to: string,
+-        choices: readonly AccountTakeoverChoice[]
+-    ) => ipcRenderer.invoke('DB_APPLY_ACCOUNT_TAKEOVER', from, to, choices),
+     dbGetVodSourcePin: (matchKeys: string[]) =>
+         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),
+     dbListVodSourcePins: (playlistId: string) =>
+diff --git a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+index b73f97c3..a395ad0d 100644
+--- a/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/title-sources.operations.ts
+@@ -105,7 +105,7 @@ export interface FindTitleSourcesRequest {
+  * the exact tier accepts without ever consulting the year, so failover could
+  * switch the user to the other film entirely.
+  */
+-export function bracketedYear(title: string): number | null {
++function bracketedYear(title: string): number | null {
+     const match = title.match(/[([{]\s*(19\d{2}|20\d{2})\s*[)\]}]/);
+     return match ? Number(match[1]) : null;
+ }
+diff --git a/apps/electron-backend/src/app/events/database.events.ts b/apps/electron-backend/src/app/events/database.events.ts
+index da3ca7ff..609bd12b 100644
+--- a/apps/electron-backend/src/app/events/database.events.ts
++++ b/apps/electron-backend/src/app/events/database.events.ts
+@@ -5,7 +5,6 @@
+ 
+ import { ipcMain } from 'electron';
+ 
+-import './database/account-takeover.events';
+ import './database/category.events';
+ import './database/content.events';
+ import './database/download-relocate.events';
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+index 1984ccde..8b2d3e8c 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+@@ -597,24 +597,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
+         args: [vodSourceRequest],
+         payload: { request: vodSourceRequest },
+     },
+-    {
+-        operation: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
+-        args: ['old-account', 'new-account'],
+-        payload: { from: 'old-account', to: 'new-account' },
+-    },
+-    {
+-        operation: 'DB_APPLY_ACCOUNT_TAKEOVER',
+-        args: [
+-            'old-account',
+-            'new-account',
+-            [{ type: 'movie', from: 11, to: 501 }],
+-        ],
+-        payload: {
+-            from: 'old-account',
+-            to: 'new-account',
+-            choices: [{ type: 'movie', from: 11, to: 501 }],
+-        },
+-    },
+     {
+         operation: 'DB_GET_VOD_SOURCE_PIN',
+         args: [vodSourceMatchKeys],
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
+index 20a1c9c8..f46610fe 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
+@@ -51,7 +51,6 @@ jest.mock('../../database/connection', () => ({
+ }));
+ 
+ async function importDatabaseEventModules(): Promise<void> {
+-    await import('./account-takeover.events');
+     await import('./category.events');
+     await import('./content.events');
+     await import('./favorites.events');
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index dc43a070..1ede6866 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -76,8 +76,6 @@ export const DB_WORKER_OPERATIONS = [
+     'DB_GET_TMDB_CARD_PROVIDER_SHEET',
+     'DB_MATCH_TITLES',
+     'DB_FIND_TITLE_SOURCES',
+-    'DB_PREVIEW_ACCOUNT_TAKEOVER',
+-    'DB_APPLY_ACCOUNT_TAKEOVER',
+     'DB_GET_VOD_SOURCE_PIN',
+     'DB_LIST_VOD_SOURCE_PINS',
+     'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index 75f48316..806643c5 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -29,7 +29,6 @@ import {
+     setFrenchContentOnlyFilter,
+ } from '../database/content-language-filter';
+ import type {
+-    AccountTakeoverChoice,
+     ContentMetadataPatch,
+     VodSourcePin,
+     XtreamBackupFavoriteItem,
+@@ -140,10 +139,6 @@ import {
+     removeRecentItem,
+     removeRecentItemsBatch,
+ } from '../database/operations/recently-viewed.operations';
+-import {
+-    applyAccountTakeover,
+-    previewAccountTakeover,
+-} from '../database/operations/account-takeover.operations';
+ import { matchTitles } from '../database/operations/title-match.operations';
+ import {
+     findTitleSources,
+@@ -1255,24 +1250,6 @@ async function executeRequest(
+             return findTitleSources(db, payload.request);
          }
  
-         it('asks once per opening; an answer for an account left is dropped', async () => {
-@@ -330,23 +324,6 @@ describe('the phone’s « Catalogue » box, from the PC’s server (T-TEL-COMPT
-                     [XTREAM._id],
-                     [BUREAU._id],
-                 ]);
--
--                // Counted again once « Préparer » ends (4.15).
--                countKeptLists.mockResolvedValue(null);
--                t.open(BUREAU);
--                await settle();
--                await t.prepare(true);
--                expect(t.counted()?.counts).toBe('unknown');
--                countKeptLists.mockResolvedValue({
--                    live: 3,
--                    movie: 6,
--                    series: 2,
--                });
--                await t.prepare(false);
--                expect(t.counted()).toEqual({
--                    id: BUREAU._id,
--                    counts: { movies: 6, series: 2, live: 3 },
--                });
-             } finally {
-                 delete phone.AuroraPhone;
-             }
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts
-index 2691f1d3..8e29aa1f 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.ts
-@@ -45,8 +45,6 @@ export interface PcCataloguePage {
-     readonly openAccount: Signal<PlaylistMeta | null>;
-     /** The PC counts the account in its database itself. */
-     readonly canPrepareOpen: Signal<boolean>;
--    /** « Préparer » of the phone app is at work on the account (4.15). */
--    readonly phonePreparing: Signal<boolean>;
- }
- 
- /**
-@@ -124,9 +122,8 @@ async function readKeptCatalogue(
- /**
-  * On the phone, the open account's catalogue is asked of the PC, or counted in
-  * the lists the app keeps, each time the account is opened (no cache: it is a
-- * few bytes), and once the phone app's « Préparer » ends; an answer for an
-- * account left meanwhile is dropped. Where the PC counts it itself, nothing is
-- * asked.
-+ * few bytes); an answer for an account left meanwhile is dropped. Where the PC
-+ * counts it itself, nothing is asked.
-  */
- export function keepPcCatalogueCounted(
-     page: PcCataloguePage,
-@@ -139,18 +136,9 @@ export function keepPcCatalogueCounted(
-             const open = page.openAccount();
-             if (!open || page.canPrepareOpen() || !isCatalogueAsked(open))
-                 return null;
--            return {
--                id: open._id,
--                url: pcCatalogueUrl(open),
--                preparing: page.phonePreparing(),
+-        // Idea 159: the new account's whole catalog is read, by slices; the
+-        // clicks asked meanwhile are answered in between.
+-        case 'DB_PREVIEW_ACCOUNT_TAKEOVER':
+-        case 'DB_APPLY_ACCOUNT_TAKEOVER': {
+-            const { from, to, choices } = message.payload as {
+-                from: string;
+-                to: string;
+-                choices?: AccountTakeoverChoice[];
 -            };
-+            return { id: open._id, url: pcCatalogueUrl(open) };
-         },
--        {
--            equal: (a, b) =>
--                a?.id === b?.id &&
--                a?.url === b?.url &&
--                a?.preparing === b?.preparing,
--        }
-+        { equal: (a, b) => a?.id === b?.id && a?.url === b?.url }
-     );
-     effect(
-         () => {
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-index 06bfb4bd..e7d9ff15 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-@@ -9,7 +9,7 @@
-             class="sources-poster"
-             [account]="account"
-             [others]="otherAccounts()"
--            [canPrepare]="canPrepareOpen() || phonePrepares()"
-+            [canPrepare]="canPrepareOpen()"
-             [busy]="openAccountBusy()"
-             [catalogue]="openCatalogue()"
-             [deleteStep]="openAccountDeleteStep()"
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-index d98b71f2..b27907e9 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-@@ -1,5 +1,3 @@
--import { readFileSync } from 'node:fs';
--import { join } from 'node:path';
- import { SourceActivityService } from '@iptvnator/services';
- import { MatDialog } from '@angular/material/dialog';
- import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
-@@ -16,8 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
- import { MatDividerModule } from '@angular/material/divider';
- import { MatIconModule } from '@angular/material/icon';
- import { MatMenuModule } from '@angular/material/menu';
--import { MatSnackBar } from '@angular/material/snack-bar';
--import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-+import { ActivatedRoute, convertToParamMap } from '@angular/router';
- import { MockStore, provideMockStore } from '@ngrx/store/testing';
- import { TranslatePipe, TranslateService } from '@ngx-translate/core';
- import { of, Subject } from 'rxjs';
-@@ -200,7 +197,6 @@ describe('WorkspaceSourcesComponent', () => {
-                             movie: 7,
-                             series: 2,
-                         }),
--                        prepareKeptLists: jest.fn(),
-                     },
-                 },
-                 {
-@@ -1111,173 +1107,6 @@ describe('WorkspaceSourcesComponent', () => {
-                 }
-             });
- 
--            describe('« Préparer » in the phone app (4.15)', () => {
--                const phone = globalThis as { AuroraPhone?: unknown };
--                const ACCOUNT = PLAYLISTS[1];
--                let prepareKeptLists: jest.Mock;
--                let snackBarOpen: jest.SpyInstance;
--                let navigate: jest.SpyInstance;
--                let view: Subject<void>;
--
--                /** « Comptes » opened, with or without the PC's server. */
--                async function openPage(withPc = false): Promise<void> {
--                    if (!withPc) {
--                        localStorage.removeItem(CONNECTION_KEY);
--                        await prepareSourceConnection();
--                    }
--                    activePlaylistId.set(ACCOUNT._id);
--                    fixture.detectChanges();
--                    if (withPc)
--                        (await nextRequest(countsUrl(ACCOUNT._id))).flush({
--                            live: 2,
--                            movie: 5,
--                            series: 1,
--                        });
--                    await answered();
--                }
--                /** The last words of each message, without their keys' path. */
--                const said = () =>
--                    snackBarOpen.mock.calls.map(([text]) =>
--                        String(text).split('.').pop()
--                    );
--
--                beforeEach(() => {
--                    phone.AuroraPhone = { tell: jest.fn() };
--                    prepareKeptLists = TestBed.inject(PwaXtreamDataSource)
--                        .prepareKeptLists as unknown as jest.Mock;
--                    view = new Subject<void>();
--                    snackBarOpen = jest
--                        .spyOn(TestBed.inject(MatSnackBar), 'open')
--                        .mockReturnValue({ onAction: () => view } as never);
--                    navigate = jest
--                        .spyOn(TestBed.inject(Router), 'navigate')
--                        .mockResolvedValue(true);
--                });
--
--                afterEach(() => {
--                    delete phone.AuroraPhone;
--                });
--
--                it('asks the provider itself, the button held meanwhile; says what is new, « Voir » opens it; counts again', async () => {
--                    await openPage();
--                    expect(poster()?.canPrepare()).toBe(true);
--                    expect(poster()?.busy()).toBe(false);
--
--                    let came: (lists: unknown) => void = () => undefined;
--                    prepareKeptLists.mockReturnValue(
--                        new Promise((resolve) => (came = resolve))
--                    );
--                    const count = jest
--                        .spyOn(
--                            TestBed.inject(PwaXtreamDataSource),
--                            'countKeptLists'
--                        )
--                        .mockResolvedValue({ live: 3, movie: 9, series: 2 });
--                    poster()?.prepare.emit(ACCOUNT);
--                    poster()?.prepare.emit(ACCOUNT);
--                    await answered();
--                    expect(poster()?.busy()).toBe(true);
--                    expect(prepareKeptLists.mock.calls).toEqual([
--                        [ACCOUNT._id, ['live', 'movie', 'series']],
--                    ]);
--                    expect(said()).toEqual(['UPDATING']);
--                    expect(
--                        TestBed.inject(PlaylistRefreshActionService).refresh
--                    ).not.toHaveBeenCalled();
--
--                    count.mockClear();
--                    came({ whole: true, movies: 2, series: 1 });
--                    await answered();
--                    await answered();
--                    expect(poster()?.busy()).toBe(false);
--                    expect(count).toHaveBeenCalledTimes(1);
--                    expect(poster()?.catalogue()).toEqual({
--                        movies: 9,
--                        series: 2,
--                        live: 3,
--                    });
--                    expect(said()).toEqual(['UPDATING', 'UPDATED_NEW']);
--                    expect(navigate).not.toHaveBeenCalled();
--                    view.next();
--                    expect(navigate).toHaveBeenLastCalledWith(
--                        ['/workspace', 'xtreams', ACCOUNT._id, 'vod'],
--                        { state: { xtreamCatalogSort: 'date-desc' } }
--                    );
--                    // The word Films reads, which this screen cannot import.
--                    expect(
--                        readFileSync(
--                            join(
--                                __dirname,
--                                '../../../../../../portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts'
--                            ),
--                            'utf8'
--                        )
--                    ).toContain(
--                        "XTREAM_CATALOG_SORT_STATE = 'xtreamCatalogSort'"
--                    );
--                });
--
--                it('says a list not read, nothing new, only series, nothing ticked', async () => {
--                    await openPage();
--                    const press = async (lists: unknown, account = ACCOUNT) => {
--                        snackBarOpen.mockClear();
--                        prepareKeptLists.mockResolvedValue(lists);
--                        poster()?.prepare.emit(account);
--                        await answered();
--                        return said();
--                    };
--                    const lists = { whole: true, movies: 0, series: 0 };
--                    expect(await press(lists)).toEqual(['UPDATING', 'UPDATED']);
--                    for (const missing of [
--                        { ...lists, whole: false, movies: 3 },
--                        null,
--                    ])
--                        expect(await press(missing)).toEqual([
--                            'UPDATING',
--                            'NOT_READ',
--                        ]);
--                    expect(await press({ ...lists, series: 1 })).toEqual([
--                        'UPDATING',
--                        'UPDATED_NEW',
--                    ]);
--                    view.next();
--                    expect(navigate).toHaveBeenLastCalledWith(
--                        ['/workspace', 'xtreams', ACCOUNT._id, 'series'],
--                        expect.anything()
--                    );
--                    prepareKeptLists.mockClear();
--                    expect(
--                        await press(lists, {
--                            ...ACCOUNT,
--                            xtreamContentTypes: [],
--                        })
--                    ).toEqual(['NOTHING_SELECTED']);
--                    expect(prepareKeptLists).not.toHaveBeenCalled();
--                });
--
--                it('is not offered with the PC’s server, nor in a web page, nor for a Stalker portal', async () => {
--                    await openPage(true);
--                    expect(poster()?.canPrepare()).toBe(false);
--
--                    fixture.destroy();
--                    fixture = TestBed.createComponent(
--                        WorkspaceSourcesComponent
--                    );
--                    delete phone.AuroraPhone;
--                    await openPage();
--                    expect(poster()?.canPrepare()).toBe(false);
--
--                    fixture.destroy();
--                    fixture = TestBed.createComponent(
--                        WorkspaceSourcesComponent
--                    );
--                    phone.AuroraPhone = { tell: jest.fn() };
--                    setPlaylists([STALKER]);
--                    await openPage();
--                    expect(poster()?.canPrepare()).toBe(false);
--                });
+-            const { control } = createOperationController({
+-                operation: message.operation,
+-                requestId: message.requestId,
 -            });
+-            return message.operation === 'DB_PREVIEW_ACCOUNT_TAKEOVER'
+-                ? previewAccountTakeover(db, from, to, control)
+-                : applyAccountTakeover(db, from, to, choices ?? [], control);
+-        }
 -
-             it('on the PC, counts in its base and never asks the route', async () => {
-                 Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
-                     supportsXtreamSqliteDataSource: true,
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-index 095b8a88..32a94991 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-@@ -71,7 +71,6 @@ import {
-     isCatalogueAsked,
-     keepPcCatalogueCounted,
- } from './pc-catalogue-counts';
--import { PhonePrepareService, phonePrepares } from './phone-prepare.service';
- import { isAccount, showsAccountPoster } from './account-poster';
- import {
-     AccountCatalogue,
-@@ -245,23 +244,12 @@ export class WorkspaceSourcesComponent {
-             !!this.openAccount()?.serverUrl &&
-             !!this.runtime.supportsXtreamSqliteDataSource
-     );
--    private readonly phonePrepare = inject(PhonePrepareService);
--    /** 4.15: in the phone app, without a PC, it asks the provider itself. */
--    readonly phonePrepares = computed(() => {
--        const open = this.openAccount();
--        return !!open && !this.canPrepareOpen() && phonePrepares(open);
--    });
--    readonly phonePreparing = computed(() => {
--        const open = this.openAccount();
--        return !!open && this.phonePrepare.isPreparing(open._id);
--    });
-     /** Held by a refresh, an import or a delete: Préparer and the bin wait. */
-     readonly openAccountBusy = computed(() => {
-         const open = this.openAccount();
-         if (!open) return false;
-         const refresh = this.injector.get(PlaylistRefreshActionService);
-         return (
--            this.phonePreparing() ||
-             this.injector.get(SourceActivityService).isBusy(open._id) ||
-             refresh.isSourceBusy(open._id) ||
-             (this.canPrepareOpen() && !refresh.canRefresh(open))
-@@ -375,10 +363,6 @@ export class WorkspaceSourcesComponent {
+         case 'DB_GET_VOD_SOURCE_PIN': {
+             const payload = message.payload as { matchKeys: string[] };
+             return getVodSourcePin(db, payload.matchKeys);
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index d2c532b2..42cf11ad 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -2520,30 +2520,6 @@
+             "REMOVE_FAILED": "Could not remove “{{name}}”",
+             "ADD_CARD_TITLE": "Add a playlist",
+             "ADD_CARD_IMPORT": "Import",
+-            "TAKEOVER": {
+-                "TITLE": "Take over from another account",
+-                "WAIT": "Available once this account's catalogue is ready",
+-                "INTO": "To “{{account}}”",
+-                "INTRO": "Your favourites, your history and the films you started go on with this account. The other account stays as it is.",
+-                "FROM": "The account to take over from",
+-                "FROM_ONE": "From “{{account}}”",
+-                "SEARCHING": "Looking for your titles…",
+-                "READ_ERROR": "The search did not finish.",
+-                "RETRY": "Try again",
+-                "NOTHING": "Nothing to take over from “{{account}}”.",
+-                "DOUBTFUL": "To check",
+-                "DOUBTFUL_HINT": "Several titles look alike, or the language differs: choose the right one.",
+-                "LEAVE": "Leave it",
+-                "MISSING": "Not in “{{account}}”",
+-                "MISSING_HINT": "They stay on the other account.",
+-                "FOUND": "Found",
+-                "WRITE_ERROR": "Nothing was taken over. Try again.",
+-                "CANCEL": "Cancel",
+-                "CLOSE": "Close",
+-                "TAKE": "Take over",
+-                "TAKING": "Taking over…",
+-                "DONE": "Everything found on “{{account}}” goes on here"
+-            },
+             "ACCOUNT": {
+                 "STATE_ACTIVE": "Active",
+                 "STATE_EXPIRED": "Expired",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index ec61c882..9f89fdc6 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -2520,30 +2520,6 @@
+             "REMOVE_FAILED": "Impossible de supprimer « {{name}} »",
+             "ADD_CARD_TITLE": "Ajouter une playlist",
+             "ADD_CARD_IMPORT": "Importer",
+-            "TAKEOVER": {
+-                "TITLE": "Reprendre depuis un autre compte",
+-                "WAIT": "Disponible dès que le catalogue de ce compte est prêt",
+-                "INTO": "Vers « {{account}} »",
+-                "INTRO": "Tes favoris, ton historique et tes films commencés continuent sur ce compte. L'autre compte reste tel quel.",
+-                "FROM": "Le compte à reprendre",
+-                "FROM_ONE": "Depuis « {{account}} »",
+-                "SEARCHING": "Recherche de tes titres…",
+-                "READ_ERROR": "La recherche n'a pas abouti.",
+-                "RETRY": "Réessayer",
+-                "NOTHING": "Rien à reprendre sur « {{account}} ».",
+-                "DOUBTFUL": "À vérifier",
+-                "DOUBTFUL_HINT": "Plusieurs titres se ressemblent, ou la langue change : choisis le bon.",
+-                "LEAVE": "Ne pas reprendre",
+-                "MISSING": "Absents de « {{account}} »",
+-                "MISSING_HINT": "Ils restent sur l'autre compte.",
+-                "FOUND": "Retrouvés",
+-                "WRITE_ERROR": "Rien n'a été repris. Réessaie.",
+-                "CANCEL": "Annuler",
+-                "CLOSE": "Fermer",
+-                "TAKE": "Reprendre",
+-                "TAKING": "Reprise…",
+-                "DONE": "Tout ce qui a été retrouvé sur « {{account}} » continue ici"
+-            },
+             "ACCOUNT": {
+                 "STATE_ACTIVE": "Actif",
+                 "STATE_EXPIRED": "Expiré",
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index a0bcc8b7..e6330a8b 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -95,7 +95,6 @@ export * from './lib/xtream-item.interface';
+ export * from './lib/xtream-live-stream.interface';
+ export * from './lib/xtream-portal.utils';
+ export * from './lib/account-end.util';
+-export * from './lib/account-takeover.interface';
+ export * from './lib/xtream-backup-servers';
+ export * from './lib/xtream-restore-state.util';
+ export * from './lib/xtream-favorite.interface';
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index a307b409..c2327d54 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -82,10 +82,6 @@ import {
+     TmdbCacheMediaType,
+     TmdbCacheStats,
+ } from './tmdb.interface';
+-import type {
+-    AccountTakeoverChoice,
+-    AccountTakeoverPreview,
+-} from './account-takeover.interface';
+ import { XtreamCategory } from './xtream-category.interface';
+ 
+ export const ELECTRON_BRIDGE_CONTENT_TYPES = {
+@@ -1634,17 +1630,6 @@ export interface ElectronBridgeApi
+          */
+         currentContentId?: number | null;
+     }) => Promise<VodSourceCandidateRow[]>;
+-    /** Idea 159: what `to` can take from `from`; writes nothing. */
+-    dbPreviewAccountTakeover: (
+-        from: string,
+-        to: string
+-    ) => Promise<AccountTakeoverPreview>;
+-    /** Those found, and the ones he chose; `from` stays as it is. */
+-    dbApplyAccountTakeover: (
+-        from: string,
+-        to: string,
+-        choices: readonly AccountTakeoverChoice[]
+-    ) => Promise<{ success: boolean }>;
+     /** Per-movie pinned source; keys are passed most-trusted first */
+     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
+     /** Every pin pointing at this playlist — used by playlist backup. */
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
+index 56fdbe56..a7130ef9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.html
+@@ -314,25 +314,6 @@
+                         ) | translate
+                     }}
+                 </button>
+-                @if (takeoverFrom().length > 0) {
+-                    <span class="add-row__sep" aria-hidden="true">·</span>
+-                    <button
+-                        type="button"
+-                        class="add-row__clean"
+-                        aria-haspopup="dialog"
+-                        data-test-id="account-takeover"
+-                        [disabled]="!takeoverReady()"
+-                        [attr.title]="
+-                            takeoverReady()
+-                                ? null
+-                                : ('WORKSPACE.SOURCES.TAKEOVER.WAIT'
+-                                  | translate)
+-                        "
+-                        (click)="takeOver.emit(takeoverFrom())"
+-                    >
+-                        {{ 'WORKSPACE.SOURCES.TAKEOVER.TITLE' | translate }}
+-                    </button>
+-                }
+                 @if (cleanCount() > 0) {
+                     <span class="add-row__sep" aria-hidden="true">·</span>
+                     <button
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
+index 8b223789..17bfffde 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.scss
+@@ -504,15 +504,10 @@
+     font: inherit;
+     cursor: pointer;
+ 
+-    &:hover:not(:disabled) {
++    &:hover {
+         color: var(--ink);
      }
  
-     prepareAccount(account: PlaylistMeta): void {
--        if (this.phonePrepares()) {
--            void this.phonePrepare.prepare(account);
--            return;
--        }
+-    &:disabled {
+-        opacity: 0.45;
+-        cursor: default;
+-    }
+-
+     &:focus-visible {
+         @include focus-ring.focus-ring-declarations;
+     }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts
+index b00999f6..1608dfc9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts
+@@ -453,52 +453,6 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
+         expect(heard).toBe(1);
+     });
+ 
+-    it('offers to take over from the other Xtream accounts, the one ending first at the head, once its catalogue is there (idea 159)', () => {
+-        const stalker = { _id: 'mac', title: 'Mac', macAddress: '00' };
+-        const inputs = {
+-            account: OPEN,
+-            others: [SALON, CHALET, stalker],
+-            canPrepare: true,
+-        };
+-        const takeover = (element: HTMLElement) =>
+-            element.querySelector<HTMLButtonElement>(
+-                '[data-test-id="account-takeover"]'
+-            );
+-        // No other Xtream account, or an open one that is not: nothing.
+-        for (const none of [
+-            { ...inputs, others: [stalker] },
+-            { ...inputs, canPrepare: false },
+-        ])
+-            expect(takeover(render(none).element)).toBeNull();
+-
+-        const { fixture, element } = render(inputs);
+-        const button = takeover(element) as HTMLButtonElement;
+-        expect(read(button)).toBe('Reprendre depuis un autre compte');
+-        const ready = (catalogue: unknown, busy = false) => {
+-            fixture.componentRef.setInput('catalogue', catalogue);
+-            fixture.componentRef.setInput('busy', busy);
+-            fixture.detectChanges();
+-            return !button.disabled;
+-        };
+-        const full = { movies: 0, series: 0, live: 1 };
+-        expect(ready(null)).toBe(false);
+-        expect(ready('unknown')).toBe(false);
+-        expect(ready({ movies: 0, series: 0, live: 0 })).toBe(false);
+-        expect(ready(full, true)).toBe(false);
+-        expect(button.title).toBe(
+-            'Disponible dès que le catalogue de ce compte est prêt'
+-        );
+-        expect(ready(full)).toBe(true);
+-        expect(button.title).toBe('');
+-
+-        const heard: string[][] = [];
+-        fixture.componentInstance.takeOver.subscribe((from) =>
+-            heard.push(from.map(({ _id }) => _id))
+-        );
+-        button.click();
+-        expect(heard).toEqual([['chalet', 'salon']]);
+-    });
+-
+     it('opens an expired account with its date, no timeline, and no connections, as its card', () => {
+         const { element } = render({ account: CHALET });
+         const q = (selector: string) => element.querySelector(selector);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
+index 710dfb6d..25935dd6 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
+@@ -139,28 +139,6 @@ export class AccountPosterComponent {
+      * « Ajouter un compte », only when there is something to clean (0: none).
+      */
+     readonly cleanCount = input(0);
+-    /**
+-     * Idea 159 (Hugo, 22 Dec 2026): the accounts this one can take his
+-     * favourites, history and resume points from, the one ending first at
+-     * the head, as their cards. Xtream only, on this PC: `canPrepare`.
+-     */
+-    readonly takeoverFrom = computed(() =>
+-        this.canPrepare()
+-            ? this.cards()
+-                  .map(({ account }) => account)
+-                  .filter((account) => isXtreamAccountPlaylist(account))
+-            : []
+-    );
+-    /** His titles are looked for in this account's catalogue: it must be there. */
+-    readonly takeoverReady = computed(() => {
+-        const counts = this.catalogue();
+-        return (
+-            !this.busy() &&
+-            !!counts &&
+-            counts !== 'unknown' &&
+-            counts.movies + counts.series + counts.live > 0
+-        );
+-    });
+ 
+     readonly choose = output<PlaylistMeta>();
+     readonly prepare = output<PlaylistMeta>();
+@@ -168,7 +146,6 @@ export class AccountPosterComponent {
+     readonly remove = output<PlaylistMeta>();
+     readonly stopDelete = output<PlaylistMeta>();
+     readonly add = output<void>();
+-    readonly takeOver = output<readonly PlaylistMeta[]>();
+     readonly clean = output<void>();
+ 
+     private language(): string {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
+index 3136e7f1..e7d9ff15 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
+@@ -22,7 +22,6 @@
+             (remove)="removeAccount($event)"
+             (stopDelete)="stopAccountDelete($event)"
+             (add)="onAddPlaylist('xtream')"
+-            (takeOver)="takeOver($event)"
+             (clean)="openCleanup()"
+         />
+         <!-- 4-19: from two accounts, folded at first. -->
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
+index ae245e18..b27907e9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
+@@ -85,7 +85,6 @@ class MockAccountPosterComponent {
+     readonly remove = output<PlaylistMeta>();
+     readonly stopDelete = output<PlaylistMeta>();
+     readonly add = output<void>();
+-    readonly takeOver = output<readonly PlaylistMeta[]>();
+     readonly clean = output<void>();
+ }
+ 
+@@ -817,25 +816,6 @@ describe('WorkspaceSourcesComponent', () => {
+             ).toHaveBeenCalledWith('playlist-2');
+         });
+ 
+-        it('opens the box that takes over from another account, never while an import holds the open one (idea 159)', async () => {
+-            fixture.detectChanges();
+-            await fixture.whenStable();
+-            const page = fixture.componentInstance;
+-            const open = TestBed.inject(MatDialog).open as jest.Mock;
+-            const from = [PLAYLISTS[0]];
+-
+-            await page.takeOver(from);
+-            expect(open).toHaveBeenCalledTimes(1);
+-            expect(open.mock.calls[0][1]).toMatchObject({
+-                id: 'account-takeover',
+-                data: { to: page.openAccount(), from },
+-            });
+-
+-            jest.spyOn(page, 'openAccountBusy').mockReturnValue(true);
+-            await page.takeOver(from);
+-            expect(open).toHaveBeenCalledTimes(1);
+-        });
+-
+         // C188 b (Hugo, 29 Nov 2026 at 02:04): the poster takes the clean
+         // up that the list's header held, and only when there is one to do.
+         it('hands the poster the sources that do not respond, and its click opens IPTVnator’s cleanup', async () => {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+index e5239a21..32a94991 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+@@ -366,24 +366,6 @@ export class WorkspaceSourcesComponent {
          this.injector.get(PlaylistRefreshActionService).refresh(account);
      }
  
+-    /**
+-     * Idea 159: the open account goes on with what he had on another one.
+-     * The box comes with its click: « Comptes » opens without its code.
+-     */
+-    async takeOver(from: readonly PlaylistMeta[]): Promise<void> {
+-        const to = this.openAccount();
+-        if (!to || this.openAccountBusy()) return;
+-        const { AccountTakeoverDialogComponent } =
+-            await import('./account-takeover-dialog.component');
+-        const dialogs = this.injector.get(MatDialog);
+-        if (dialogs.getDialogById('account-takeover')) return;
+-        dialogs.open(AccountTakeoverDialogComponent, {
+-            ...dialogSize('lg'),
+-            id: 'account-takeover',
+-            data: { to, from },
+-        });
+-    }
+-
+     /** IPTVnator's own « Infos du compte » dialog, as the list's Edit. */
+     editAccount(account: PlaylistMeta): void {
+         this.injector

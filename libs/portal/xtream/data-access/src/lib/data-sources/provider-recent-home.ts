@@ -109,12 +109,8 @@ async function askBehind(
         if (tried.has(key) || onMobileData()) continue;
         tried.add(key);
         try {
-            await untouched(owner.catalogReloadGate);
-            // The Wi-Fi may have gone during a whole film: asked once back.
-            if (onMobileData()) {
-                tried.delete(key);
-                continue;
-            }
+            await owner.catalogReloadGate();
+            await untouched();
             await drawFromLists(owner, database, playlist, type);
         } catch {
             // The rows he has stay; the next page asks again.

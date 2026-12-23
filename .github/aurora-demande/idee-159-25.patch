@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts
+index fe185bb..86684ba 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts
+@@ -124,7 +124,7 @@ export class AccountTakeoverDialogComponent {
+                 new Map(
+                     preview.doubtful.map((title) => [
+                         this.keyOf(title),
+-                        title.candidates[0].xtreamId,
++                        null,
+                     ])
+                 )
+             );

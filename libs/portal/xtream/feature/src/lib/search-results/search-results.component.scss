@@ -46,6 +46,11 @@
     &:focus-visible {
         background: var(--mat-sys-surface-container-high);
     }
+
+    &:focus-visible {
+        outline: 2px solid var(--mat-sys-primary);
+        outline-offset: 2px;
+    }
 }
 
 // Idea 115: « Rien d’exact, peut-être : », over the titles near the term.

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+index 8157b33..057eb9c 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+@@ -294,7 +294,7 @@ export async function applyAccountTakeover(
+                             schema.recentlyViewed.playlistId,
+                         ],
+                         set: { viewedAt: mine.viewedAt },
+-                        setWhere: sql`julianday(excluded.viewed_at) > julianday(recently_viewed.viewed_at)`,
++                        setWhere: sql`1`,
+                     })
+                     .run();
+                 recordRecoveredHistory(tx, to, row.contentId);

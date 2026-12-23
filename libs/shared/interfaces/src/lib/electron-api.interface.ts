@@ -82,6 +82,10 @@ import {
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from './tmdb.interface';
+import type {
+    AccountTakeoverChoice,
+    AccountTakeoverPreview,
+} from './account-takeover.interface';
 import { XtreamCategory } from './xtream-category.interface';
 
 export const ELECTRON_BRIDGE_CONTENT_TYPES = {
@@ -992,11 +996,6 @@ export interface ElectronBridgeApi
      */
     databaseCheckRunning?: () => Promise<boolean>;
     /**
-     * Idea 148 — resolves once he plays no game, at once when he does not;
-     * `true` when it had to wait.
-     */
-    whenGameOver?: () => Promise<boolean>;
-    /**
      * 4b-1 b — the pin of the mini out of the app: its little window kept
      * over the other windows (`true`) or let go behind them. Resolves with
      * the state the little window is in (`false` when there is none).
@@ -1635,6 +1634,17 @@ export interface ElectronBridgeApi
          */
         currentContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
+    /** Idea 159: what `to` can take from `from`; writes nothing. */
+    dbPreviewAccountTakeover: (
+        from: string,
+        to: string
+    ) => Promise<AccountTakeoverPreview>;
+    /** Those found, and the ones he chose; `from` stays as it is. */
+    dbApplyAccountTakeover: (
+        from: string,
+        to: string,
+        choices: readonly AccountTakeoverChoice[]
+    ) => Promise<{ success: boolean }>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
     /** Every pin pointing at this playlist — used by playlist backup. */

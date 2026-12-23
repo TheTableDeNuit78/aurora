@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
+index 710dfb6..77d3585 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
+@@ -155,7 +155,6 @@ export class AccountPosterComponent {
+     readonly takeoverReady = computed(() => {
+         const counts = this.catalogue();
+         return (
+-            !this.busy() &&
+             !!counts &&
+             counts !== 'unknown' &&
+             counts.movies + counts.series + counts.live > 0

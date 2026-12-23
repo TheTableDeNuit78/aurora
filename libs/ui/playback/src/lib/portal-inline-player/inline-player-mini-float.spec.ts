@@ -1,9 +1,5 @@
 import { MINI_FLOAT_FRAME_NAME } from '@iptvnator/shared/interfaces';
 import {
-    addPictureCue,
-    markPictureSubtitleTrack,
-} from '../web-video-support/web-video-subtitle-pictures';
-import {
     MINI_FLOAT_FEATURES,
     MINI_FLOAT_REDRAW_MS,
     MiniFloat,
@@ -436,56 +432,6 @@ describe('MiniFloat (4b-1 b, mini.html frame 2)', () => {
             video.textTracks[1].mode = 'disabled';
             at(21.2);
             expect(read()).toEqual([]);
-
-            // Idea 17: the subtitles that are pictures, the last one alone.
-            const cues: VTTCue[] = [];
-            const pictures = {
-                mode: 'showing',
-                cues,
-                addCue: (added: VTTCue) => cues.push(added),
-            } as unknown as TextTrack;
-            markPictureSubtitleTrack(pictures);
-            [1, 2].forEach((id) =>
-                addPictureCue(
-                    pictures,
-                    jest.fn(cue) as never,
-                    {
-                        track: 0,
-                        startSeconds: 29 + id,
-                        endSeconds: 60,
-                        text: '',
-                        picture: {
-                            id,
-                            planeWidth: 1920,
-                            planeHeight: 1080,
-                            x: 480,
-                            y: 900,
-                            width: 960,
-                            height: 108,
-                        },
-                    },
-                    0,
-                    'http://127.0.0.1:4100/film'
-                )
-            );
-            video.textTracks = [pictures as never];
-            at(32);
-            const [shown, ...others] = Array.from(
-                lines.children
-            ) as HTMLImageElement[];
-            expect(others).toEqual([]);
-            const alt = shown.getAttribute('alt');
-            expect([shown.tagName, shown.src, alt]).toEqual([
-                'IMG',
-                'http://127.0.0.1:4100/film/subtitle/2.png',
-                '',
-            ]);
-            // Half of a film 16:9, a tenth of its height.
-            const share = (name: string) =>
-                Number(shown.style.getPropertyValue(name));
-            expect(share('--film')).toBeCloseTo(16 / 9);
-            expect(share('--part')).toBeCloseTo(8 / 9);
-            expect(share('--forme')).toBeCloseTo(80 / 9);
         } finally {
             clock.mockRestore();
             localStorage.removeItem('subtitleStyle');

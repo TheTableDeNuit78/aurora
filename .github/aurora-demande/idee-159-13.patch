@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+index 8157b33..c3fb82e 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+@@ -273,7 +273,7 @@ export async function applyAccountTakeover(
+                 match.sure ??
+                 match.candidates.find(
+                     ({ xtreamId }) =>
+-                        xtreamId === chosen.get(keyOf(mine.type, mine.xtreamId))
++                        xtreamId > 0 && chosen.has(keyOf(mine.type, mine.xtreamId))
+                 );
+             return row ? [{ mine, row }] : [];
+         }

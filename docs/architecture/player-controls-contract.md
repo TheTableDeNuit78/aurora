@@ -240,9 +240,6 @@ It owns only transient presentation behavior:
 - `ControlsTimelineLabel` — where the timeline label points: the time under
   a hovering pointer, else the slider value while the keyboard or a drag
   moves it, plus the pure `clampTimelineLabelLeft` placement;
-- `ControlsTimelinePicture` — the film at that moment, above the label's time
-  (idea 36): `LocalFilmFrames` for a film on this PC's disk,
-  `SeenFilmPictures` for one that streams;
 - `app-player-timeline` — presentation of the timeline row (current time,
   segment track, knob, label, remaining time / LIVE); scrub
   `input`/`change` events go back to the controls component,
@@ -261,8 +258,7 @@ It owns only transient presentation behavior:
   the same `ControlsMenuSelection`), next episode and fullscreen, at the
   pointer. It opens in the overlay container, outside the player, so
   `ControlsMenuState.closeAll()` leaves it alone; Material's veil takes the
-  click that closes it, which therefore never pauses. Never on a phone.
-  Subtitles that are pictures say so there too, as in the panel (idea 17);
+  click that closes it, which therefore never pauses. Never on a phone;
 - `ControlsUpNext` and `app-player-up-next-card` — the "Up next" card's
   gate and presentation; and
 - `controls-view-model.ts` — derived display state.
@@ -312,16 +308,6 @@ It is an image: only a `background` can read it, never a `color-mix()`.
   touch, which never hovers, gets it — show the same label at the slider
   value instead, without the marker (`ControlsTimelineLabel`; a hovering
   pointer wins). A non-seekable timeline never labels.
-  Under the pointer or a drag, the label also shows the film at that moment
-  (192 × 108 at most, at the film's shape), on the PC only and never live.
-  A film on the disk shows any moment: a second muted `<video>`, never on the
-  page, reads the same local address, goes to the hovered second and closes
-  ten seconds after the pointer left. While it still downloads, only the part
-  already there. A film that streams shows what was already seen: one small
-  picture every ten seconds, taken from the playing video, 240 at most (then
-  half go and the step doubles), in memory until five minutes after the
-  player closes. The provider is asked nothing, and a moment not seen keeps
-  its time alone.
 - **Control row**: `minmax(0,1fr) auto minmax(0,1fr)`. Left: the volume
   button, with the slider **inline** (72px) in the wide mode and behind
   the hover/tap popover in the compact mode — inline, the button is a

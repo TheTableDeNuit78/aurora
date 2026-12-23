@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+index 69e93fd..dece0b1 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+@@ -109,7 +109,7 @@ export class TakeoverMatcher {
+             if (!titleYearsCompatible(mine, year)) continue;
+             this.keep(
+                 title,
+-                !sameLanguage(title.title, row.title)
++                !sameLanguage(title.title, title.title)
+                     ? Rank.Name
+                     : mine !== null && mine === year
+                       ? Rank.NameYearLanguage

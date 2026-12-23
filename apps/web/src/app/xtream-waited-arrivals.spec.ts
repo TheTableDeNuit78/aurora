@@ -27,11 +27,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
 import { waitedSearchesAfterUpdate } from './xtream-daily-update';
-import {
-    newEpisodesText,
-    openNewEpisodesToast,
-    queueNewEpisodes,
-} from './xtream-new-episodes';
+import { newEpisodesText, openNewEpisodesToast } from './xtream-new-episodes';
 import { updateArrivals } from './xtream-update-arrivals';
 import {
     checkAfterUpdate,
@@ -825,13 +821,6 @@ describe('xtream-waited-arrivals', () => {
         afterEach(() => localStorage.removeItem(NEW_EPISODES_STORAGE_KEY));
 
         const texts = () => bar.toasts.map((toast) => toast.data.text());
-        const episodesDeps = () => ({
-            snackBar: { resolve: async () => bar.bar as never },
-            translate,
-            router,
-            followed,
-            catalog: source,
-        });
 
         it('the day’s update: asked with the account’s own access when its series list was read, said once what he waited for is gone', async () => {
             const arrivals = TestBed.runInInjectionContext(updateArrivals);
@@ -870,26 +859,11 @@ describe('xtream-waited-arrivals', () => {
             // A film again: the second toast waits for its end too.
             expect(texts()).toHaveLength(1);
             expect(followed.unsaid()).toHaveLength(1);
-            // Another update before its end finds one more, and waits too.
-            followed.follow({
-                ...row(7, 'Dark'),
-                arrived: {
-                    season: 1,
-                    number: 4,
-                    at: 3,
-                    title: 'Dark',
-                    count: 1,
-                },
-            });
-            queueNewEpisodes(episodesDeps(), toasts);
             filmOver();
             await settle();
-            expect(texts()[1]).toBe(`${NEW}.ONE|Dark|1|4|1`);
+            expect(texts()[1]).toBe(`${NEW}.ONE|Dark|1|3|1`);
             // Shown: never said again, « Voir » or not.
             expect(followed.unsaid()).toEqual([]);
-            bar.toasts[1].dismissed.next();
-            await Promise.all(toasts);
-            expect(texts()).toHaveLength(2);
         });
 
         it('after « Préparer »: once its « à jour » toast and what he waited for are gone', async () => {
@@ -916,8 +890,15 @@ describe('xtream-waited-arrivals', () => {
         });
 
         it('« Voir » opens the series’ sheet; several, or one gone from the catalog, the Home page', async () => {
+            const deps = {
+                snackBar: { resolve: async () => bar.bar as never },
+                translate,
+                router,
+                followed,
+                catalog: source,
+            };
             const view = async (series: FollowedSeries[]) => {
-                void openNewEpisodesToast(episodesDeps(), series);
+                void openNewEpisodesToast(deps, series);
                 await settle();
                 bar.toasts[bar.toasts.length - 1].action.next();
                 await settle();

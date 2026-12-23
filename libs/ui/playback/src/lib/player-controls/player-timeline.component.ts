@@ -25,7 +25,6 @@ import {
     segmentFillPercent,
     type TimelineSegmentView,
 } from './controls-timeline-segments';
-import type { FilmPicture } from './film-picture';
 import { PLAYER_COMING_FILM } from './player-coming-film.component';
 import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
 
@@ -54,8 +53,6 @@ export class PlayerTimelineComponent {
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
     readonly timeline = input.required<ControlsTimeline>();
     readonly label = input.required<ControlsTimelineLabel>();
-    /** The film at the moment the label points to (idea 36); null hides it. */
-    readonly picture = input<FilmPicture | null>(null);
     /** The engine can seek at all; without it the track is not drawn. */
     readonly seekable = input(false);
     /** Seeking is possible right now. */
@@ -107,8 +104,6 @@ export class PlayerTimelineComponent {
     private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
     private readonly labelElement =
         viewChild<ElementRef<HTMLElement>>('labelElement');
-    private readonly pictureFrame =
-        viewChild<ElementRef<HTMLElement>>('pictureFrame');
     /**
      * Bumped when the bar or the player resizes: the label's pixel `left`
      * is stale then, even with its anchor and text unchanged (a paused
@@ -132,23 +127,15 @@ export class PlayerTimelineComponent {
             }
             onCleanup(() => observer.disconnect());
         });
-        effect(() => {
-            const canvas = this.picture()?.canvas;
-            const frame = this.pictureFrame()?.nativeElement;
-            if (canvas && frame) {
-                frame.replaceChildren(canvas);
-            }
-        });
         // The stylesheet centres the label on its anchor; once laid out, it
         // is moved by its measured width to stay inside the player, which a
         // long programme title would otherwise overflow.
         afterRenderEffect({
             earlyRead: () => {
                 const percent = this.label().percent();
-                // A new title, time or picture changes the width to clamp,
-                // and a resize the room it is clamped into.
+                // A new title or time changes the width to clamp, and a
+                // resize the room it is clamped into.
                 this.label().text();
-                this.picture();
                 this.resized();
                 const label = this.labelElement()?.nativeElement;
                 const bar = this.bar()?.nativeElement;

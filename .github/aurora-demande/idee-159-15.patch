@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+index 8157b33..610d7c6 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+@@ -334,7 +334,6 @@ function takeFavorite(
+             tmdbId: content.tmdbId,
+             releaseYear: content.releaseYear,
+             originalTitle: content.originalTitle,
+-            addedAt: favorite.addedAt,
+             position: favorite.position,
+         })
+         .onConflictDoNothing()

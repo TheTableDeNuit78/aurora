@@ -516,7 +516,6 @@ test('@electron @xtream a relayed film offers its own subtitles, on the film clo
         await page.screenshot({
             path: test.info().outputPath('picture-subtitle.png'),
         });
-        // read once: a retry would wait a line left behind out
         expect(await drawnLines(cdp, LINE)).toEqual([]);
     } finally {
         try {

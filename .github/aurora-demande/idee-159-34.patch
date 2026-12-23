@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+index e5239a2..5987aa7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
+@@ -372,7 +372,7 @@ export class WorkspaceSourcesComponent {
+      */
+     async takeOver(from: readonly PlaylistMeta[]): Promise<void> {
+         const to = this.openAccount();
+-        if (!to || this.openAccountBusy()) return;
++        if (!to) return;
+         const { AccountTakeoverDialogComponent } =
+             await import('./account-takeover-dialog.component');
+         const dialogs = this.injector.get(MatDialog);

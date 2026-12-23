@@ -56,7 +56,6 @@ export const DEFAULT_SETTINGS = {
     epgUrl: [],
     downloadFolder: '',
     portalConnectivityGuard: true,
-    waitDuringGames: true,
     showFrenchContentOnly: true,
     // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
     xtreamUpdatePeriod: '1h',

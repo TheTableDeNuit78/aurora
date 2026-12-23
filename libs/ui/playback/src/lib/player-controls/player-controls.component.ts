@@ -32,7 +32,6 @@ import { ControlsShortcuts } from './controls-shortcuts';
 import { ControlsSurface } from './controls-surface';
 import { ControlsTimeline } from './controls-timeline';
 import { ControlsTimelineLabel } from './controls-timeline-label';
-import { ControlsTimelinePicture } from './controls-timeline-picture';
 import { ControlsPauseScreen, pauseScreenOf } from './controls-pause-screen';
 import { ControlsFingerJumps } from './controls-picture-taps';
 import { ControlsJumps, jumpsOf } from './controls-jumps';
@@ -229,8 +228,6 @@ export class PlayerControlsComponent implements OnDestroy {
         value: this.timeline.value,
         scrubbing: computed(() => this.scrubPosition() !== null),
     });
-    /** The film at the moment under the pointer, above the bar (idea 36). */
-    readonly timelinePicture = new ControlsTimelinePicture(this);
     /** `−7:03` while a finite duration is known; the dock prefers it to the total. */
     readonly remainingTimeText = computed(() =>
         formatRemainingTime(this.timeline.value(), this.timeline.duration())

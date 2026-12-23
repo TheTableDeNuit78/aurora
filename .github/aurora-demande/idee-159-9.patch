@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+index 8157b33..60c6555 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
+@@ -202,7 +202,7 @@ async function matchTitles(
+             if (category !== undefined && types.has(row.type))
+                 matcher.add({ ...row, category });
+         }
+-        if (rows.length < CATALOG_SLICE) break;
++        if (rows.length <= CATALOG_SLICE) break;
+         after = rows[rows.length - 1].contentId;
+     }
+     return titles.map((mine) => ({ mine, match: matcher.match(mine) }));
