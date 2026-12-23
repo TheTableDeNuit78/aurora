@@ -1,13 +1,12 @@
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
-index 9354033..8f701a2 100644
+index e196b8d..55a57d6 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
-@@ -150,7 +150,7 @@ export function newestProviderRows(
-         // Of no category the provider lists: the PC leaves it out too.
+@@ -155,7 +155,6 @@ export function newestProviderRows(
          if (inFrenchCategory === undefined || hidden.has(category)) continue;
+         const inItsPlace = heard.get(item);
          const inFrench =
--            shownByHand.has(category) ||
-+            shownByHand.has(-1) ||
+-            inItsPlace !== undefined ||
+             shownByHand.has(category) ||
              (inFrenchCategory &&
                  frenchOnlyStreams([item], [], true).length > 0);
-         // Few French ones: only the box is read of the others.

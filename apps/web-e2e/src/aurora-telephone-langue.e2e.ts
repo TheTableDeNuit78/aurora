@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { filmsGardes, importFini } from './telephone-import.fixture';
@@ -33,6 +34,8 @@ const CARTES = 'app-grid-list.grid-list--aurora .grid-list__grid > mat-card';
 /** `langues` : 2 titres « FR - » sur 6, par type (scenario-fixtures.ts). */
 const FRANCAIS = 2;
 const TOUS = 6;
+/** « Aussi en français », sa catégorie de films (french-audio.util.ts). */
+const AUSSI_EN_FRANCAIS = '2000000001';
 
 /**
  * Le nom de chaque carte tel que le fournisseur l'écrit : la carte montre
@@ -206,6 +209,27 @@ async function categorieNeerlandaise(
     return String(neerlandaise[0].category_id);
 }
 
+/** Un film de cette catégorie, comme le fournisseur le donne. */
+async function filmDe(
+    request: APIRequestContext,
+    categorie: string
+): Promise<{ id: number; nom: string }> {
+    const acces = `username=${ECOUTE.username}&password=${ECOUTE.password}`;
+    const films = (await (
+        await request.get(
+            `${MOCK_SERVER}/player_api.php?${acces}&action=get_vod_streams`
+        )
+    ).json()) as Array<{
+        stream_id: number;
+        name: string;
+        category_id: string;
+    }>;
+    const siens = films.filter((f) => String(f.category_id) === categorie);
+    // Plusieurs : un seul doit venir.
+    expect(siens.length).toBeGreaterThan(1);
+    return { id: siens[0].stream_id, nom: siens[0].name };
+}
+
 /** Les ids des pastilles des catégories (Tout compris, sans id). */
 async function pastilles(page: Page): Promise<string[]> {
     return page
@@ -283,7 +307,7 @@ test.describe('@telephone « Français seul » au téléphone', () => {
         page,
         request,
     }) => {
-        test.setTimeout(90_000);
+        test.setTimeout(120_000);
         const neerlandaise = await categorieNeerlandaise(request);
         await ouvrirFilms(page, ECOUTE);
         await expect
@@ -317,5 +341,33 @@ test.describe('@telephone « Français seul » au téléphone', () => {
         await expect(page.locator(CARTES).first()).toBeVisible();
         await importFini(page);
         expect(demandes).toEqual([]);
+
+        // 4.7 (Hugo, 23 déc. 2026 à 03:22 : « Tout doit se gérer directement
+        // dans l'application ») : un film de cette catégorie que ses PC ont
+        // trouvé français, gardé ici comme l'app le prend dans sa sauvegarde
+        // (`phone-heard.ts`). Coché, il est seul sous « Aussi en français »,
+        // en tête ; sa catégorie reste cachée.
+        const film = await filmDe(request, neerlandaise);
+        await page.evaluate(({ id, nom }) => {
+            const compte = /\/xtreams\/([^/]+)/.exec(location.pathname)?.[1];
+            const entendu = { f: true, v: 'french', n: nom, t: Date.now() };
+            localStorage.setItem(
+                `aurora:heard-french:${compte}`,
+                JSON.stringify({ [`movie:${id}`]: entendu })
+            );
+        }, film);
+        await francaisSeul(page, true);
+        await importFini(page);
+        await pictureForCase(page, 'tel-aussi-en-francais');
+        await expect
+            .poll(async () => (await pastilles(page))[0], { timeout: 20_000 })
+            .toBe(AUSSI_EN_FRANCAIS);
+        expect(await pastilles(page)).not.toContain(neerlandaise);
+        await page
+            .getByTestId('catalog-category-pills')
+            .locator(`[data-category-id="${AUSSI_EN_FRANCAIS}"]`)
+            .tap();
+        await expect.poll(() => textesDesCartes(page)).toEqual([film.nom]);
+        await pictureForCase(page, 'tel-aussi-en-francais-liste');
     });
 });

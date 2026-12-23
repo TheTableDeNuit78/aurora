@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-heard.ts b/libs/shared/firebase-backup/src/lib/phone/phone-heard.ts
+index 7d3a5d1..fc2a7b2 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-heard.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-heard.ts
+@@ -45,7 +45,7 @@ export async function readPhoneHeard(
+     const titles: PhoneHeardTitle[] = [];
+     for (const [segment, raw] of children(tree)) {
+         const place = placeOf(raw);
+-        if (place === null || place.deleted || !isRecord(place.v)) continue;
++        if (place === null || !isRecord(place.v)) continue;
+         const { f, v, n, t } = place.v;
+         const id = Number(segmentText(segment, place.v, 'xtream_id'));
+         if (

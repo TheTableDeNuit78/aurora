@@ -7,6 +7,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { frenchOnlyCategories, frenchOnlyStreams } from './french-only-rows';
 import { providerCategoryChoices } from './provider-category-choices';
+import { heardRows } from './provider-heard-rows';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import { PWA_CATALOG_OBJECT_STORE } from './pwa-catalog-cache';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
@@ -130,8 +131,11 @@ export function newestProviderRows(
     categories: readonly XtreamCategory[],
     rows: readonly XtreamCachedContentItem[],
     now = Date.now(),
-    { hidden, shownByHand } = providerCategoryChoices(playlistId, type)
+    choices = providerCategoryChoices(playlistId, type)
 ): ProviderRecentRows {
+    const { hidden, shownByHand } = choices;
+    // Heard in French by his PCs (4.7): among the French ones.
+    const heard = heardRows(rows, categories, choices);
     const listed = new Set(frenchOnlyCategories([...categories], true));
     const isFrenchCategory = new Map(
         categories.map(
@@ -149,7 +153,9 @@ export function newestProviderRows(
         const inFrenchCategory = isFrenchCategory.get(category);
         // Of no category the provider lists: the PC leaves it out too.
         if (inFrenchCategory === undefined || hidden.has(category)) continue;
+        const inItsPlace = heard.get(item);
         const inFrench =
+            inItsPlace !== undefined ||
             shownByHand.has(category) ||
             (inFrenchCategory &&
                 frenchOnlyStreams([item], [], true).length > 0);
@@ -158,7 +164,9 @@ export function newestProviderRows(
         const row = toRecentRow(item, playlistId, type, now);
         if (!row) continue;
         if (all.length < AURORA_RECENT_LIMIT) all.push(row);
-        if (inFrench) french.push(row);
+        if (!inFrench) continue;
+        const category_id = inItsPlace?.category_id ?? row['category_id'];
+        french.push({ ...row, category_id });
     }
     return { french, all };
 }

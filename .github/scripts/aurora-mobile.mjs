@@ -14,7 +14,7 @@
 // Codes : 0 tout juste ; 1 un essai tombé ; 2 une panne (pas construite, pas ouverte).
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as attendre } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
@@ -303,8 +303,17 @@ async function essayer(serie) {
     }
     // la liste s'ouvre en glissant : la photo attend que l'icône y soit, puis que rien ne bouge
     for (const fin = Date.now() + 10000; Date.now() < fin && !mots().some((m) => m.mot === 'Aurora'); ) await attendre(500);
-    await attendre(1000);
-    await photo('icône', mots().find((m) => m.mot === 'Aurora')?.place);
+    // Android ajoute sa rangée de conseils en retard, et la liste descend : la place se relit jusqu'à la même deux fois
+    // (Android 17, 23 déc. 2026, 21:03 : Chrome « de près » à la place d'Aurora)
+    const icone = () => mots().find((m) => m.mot === 'Aurora')?.place;
+    let place = icone();
+    for (let i = 0; i < 6; i++) {
+        await attendre(1000);
+        const avant = String(place);
+        place = icone();
+        if (String(place) === avant) break;
+    }
+    await photo('icône', place);
     adb('shell', 'input', 'keyevent', 'HOME');
     await attendre(1000);
     await essai('1re ouverture', async () => {
@@ -641,12 +650,17 @@ async function faireLaPlanche(vers) {
         ])
         .png()
         .toBuffer();
-    for (const quality of [72, 60, 48, 36, 26, 18, 10]) {
-        const jpg = await sharp(plein).jpeg({ quality, mozjpeg: true }).toBuffer();
+    // trop d’écrans : la planche rapetisse au lieu de se perdre (28 et 30 écrans, un passage de 28 min pour rien : 23 déc. 2026, 18:19)
+    const tailles = [...[72, 60, 48, 36, 26, 18, 10].map((q) => [1, q]), ...[0.75, 0.6, 0.45].flatMap((e) => [26, 18, 10].map((q) => [e, q]))];
+    for (const [echelle, quality] of tailles) {
+        const image = echelle === 1 ? sharp(plein) : sharp(plein).resize({ width: Math.round(large * echelle) });
+        const jpg = await image.jpeg({ quality, mozjpeg: true }).toBuffer();
         writeFileSync(vers, jpg);
         if (Math.ceil(jpg.length / 3) * 4 <= MORCEAUX * PLACE) return true;
     }
     dire('error', 'Mobile la planche : TROP GROSSE', `${statSync(vers).size} octets, ${noms.length} écrans`);
+    // sans son début, une image ne se lit pas : les étapes d’après n’en écrivent pas la fin
+    rmSync(vers);
     return false;
 }
 async function images(rang) {

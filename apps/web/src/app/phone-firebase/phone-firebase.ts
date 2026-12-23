@@ -37,6 +37,7 @@ import {
     readPhoneMemory,
 } from './phone-backup-memory';
 import { phoneSettings } from './phone-backup-settings';
+import { forgetHeardPlaces, rememberHeardPlaces } from './phone-heard-places';
 
 /** A whole branch in one answer, on a slow mobile network. */
 const READ_TIMEOUT_MS = 60_000;
@@ -118,6 +119,7 @@ export function forgetPhoneFirebase({
     session,
 }: PhoneFirebaseConnection): void {
     forgetPhoneMemory(localStorage, session.uid);
+    forgetHeardPlaces(session.uid);
 }
 
 async function readInto(
@@ -175,11 +177,13 @@ async function takeBackup(
     takeBackupLists({ storage: localStorage, window }, settings.lists);
     // One account refused: the next reading starts again from the memory of
     // before, or it would take what is missing for a title taken off here.
-    if (failed === 0)
+    if (failed === 0) {
         keepPhoneMemory(localStorage, uid, {
             accounts: accounts.seen,
             settings: settings.seen,
         });
+        await rememberHeardPlaces(uid, backup.accounts);
+    }
     if (failed > 0 || backup.damaged > 0) return 'partly';
     return changes ? 'taken' : 'same';
 }

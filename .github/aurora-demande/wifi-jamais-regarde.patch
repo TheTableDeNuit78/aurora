@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-heard.ts b/apps/web/src/app/phone-firebase/phone-heard.ts
+index 3c80437..368a1f9 100644
+--- a/apps/web/src/app/phone-firebase/phone-heard.ts
++++ b/apps/web/src/app/phone-firebase/phone-heard.ts
+@@ -57,8 +57,7 @@ function isDue(uid: string): boolean {
+     const { askedAt, places } = readHeardPlaces(uid);
+     return (
+         Object.keys(places).length > 0 &&
+-        Math.abs(Date.now() - askedAt) >= DAY_MS &&
+-        !heavyWaits()
++        Math.abs(Date.now() - askedAt) >= DAY_MS
+     );
+ }
+ 

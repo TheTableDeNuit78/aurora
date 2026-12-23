@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+index 6358197..9af275e 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+@@ -66,7 +66,7 @@ export function providerCategoriesUnderBox<T extends LanguageCategory>(
+             if (choices.shownByHand.has(Number(category.category_id)))
+                 markShownByHand(category);
+     const heardOnes =
+-        french && choices.heard
++        choices.heard
+             ? alsoInFrenchCategory(
+                   owner.contentCache?.get(
+                       `${playlistId}-${choices.heard.type}-content`

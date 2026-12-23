@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
@@ -14,8 +15,9 @@ import {
  * en plein écran le met en petit, en bas à droite, sans couper le film ; le
  * 2e retour quitte la fiche et le mini reste ; « en grand » ramène la fiche
  * gardée telle quelle, même après une autre fiche ouverte entre-temps ; ✕
- * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). Sur le PC, rien
- * ne change : « Fermer le lecteur » ferme.
+ * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). ‹ touché
+ * téléphone tourné : redressé, le mini est à sa place de debout. Sur le PC,
+ * rien ne change : « Fermer le lecteur » ferme.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-mini`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -24,6 +26,7 @@ import {
 const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const DEBOUT = { width: 390, height: 844 };
+const TOURNE = { width: 844, height: 390 };
 const FICHE = /\/vod\/[^/]+\/[^/]+/;
 
 const lecteur = (page: Page) =>
@@ -163,6 +166,25 @@ async function largeursDuMilieu(page: Page): Promise<number[]> {
     return largeurs;
 }
 
+/** Le mini : sa largeur, puis ses écarts au bord droit et à la barre du bas. */
+async function placeDuMini(page: Page): Promise<number[] | null> {
+    const m = await mini(page).boundingBox();
+    const barre = await page
+        .locator('app-workspace-shell-bottom-bar')
+        .boundingBox();
+    return m && barre
+        ? [m.width, DEBOUT.width - m.x - m.width, barre.y - m.y - m.height].map(
+              Math.round
+          )
+        : null;
+}
+
+/** Le film repris à son début : il ne dure que 30 s. */
+const auDebut = (page: Page) =>
+    page.locator('video').evaluate((video: HTMLVideoElement) => {
+        video.currentTime = 0;
+    });
+
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page, request }) => {
@@ -251,12 +273,24 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         );
         expect(demandes).toEqual([]);
 
+        // ‹ touché téléphone tourné : redressé, le mini a sa place de debout
+        // (212 px de large, à 12 px du bord et de la barre du bas), pas celle
+        // du téléphone tourné (240 px, au milieu de l'écran).
+        await auDebut(page);
+        await page.setViewportSize(TOURNE);
+        await reduire(page);
+        await expect(mini(page)).toBeVisible();
+        await page.setViewportSize(DEBOUT);
+        await expect(page.locator('app-phone-turn-back')).toBeHidden();
+        await pictureForCase(page, 'mobile-mini-tourne');
+        await expect.poll(() => placeDuMini(page)).toEqual([212, 12, 12]);
+        await (await boutonDuMini(page, 'mini-expand')).click();
+        await expect(mini(page)).toHaveCount(0);
+        await expect(lecteur(page)).toBeVisible();
+
         // Une autre fiche ouverte sans lancer pendant le mini : « en grand »
-        // ramène la 1re, son film toujours là — repris à son début : il ne
-        // dure que 30 s.
-        await page.locator('video').evaluate((video: HTMLVideoElement) => {
-            video.currentTime = 0;
-        });
+        // ramène la 1re, son film toujours là.
+        await auDebut(page);
         // Le mini gardé en grand d'une fois sur l'autre, sur toute la largeur
         // (3R-TEL-MINI-BOUTONS-AGRANDIS-F1) : ses boutons ont grandi avec lui.
         await page.evaluate(() =>

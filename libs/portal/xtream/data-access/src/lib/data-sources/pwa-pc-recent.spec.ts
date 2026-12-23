@@ -255,6 +255,38 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             expect(ids(all)).toEqual([2, 3]);
             expect(ids(french)).toEqual([2, 3]);
         });
+
+        it('one his PCs heard in French is with the French ones, under « Aussi en français » (4.7)', () => {
+            const n = 'EN - Film 1';
+            const { french, all } = newestProviderRows(
+                'account',
+                'movie',
+                [FRENCH, ENGLISH],
+                [
+                    film(1, 0, { name: n, category_id: '2' }),
+                    film(2, 1, { category_id: '2' }),
+                    film(3, 2),
+                ],
+                NOW,
+                {
+                    key: '1',
+                    hidden: new Set(),
+                    shownByHand: new Set(),
+                    heard: {
+                        type: 'movie',
+                        key: '1',
+                        titles: new Map([
+                            [1, { f: true, v: 'french', n, t: 1 }],
+                        ]),
+                    },
+                }
+            );
+            expect(ids(all)).toEqual([1, 2, 3]);
+            expect(ids(french)).toEqual([1, 3]);
+            expect(
+                [french[0], all[0]].map((row) => row['category_id'])
+            ).toEqual([2_000_000_001, '2']);
+        });
     });
 
     describe('on the phone', () => {

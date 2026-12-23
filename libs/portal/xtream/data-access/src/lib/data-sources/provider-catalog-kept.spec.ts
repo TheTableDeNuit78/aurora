@@ -11,7 +11,11 @@ import {
     keepPhoneCategories,
     readPhoneCategories,
 } from '@iptvnator/services/xtream-phone-categories';
-import { PC_CATALOG_FRENCH, type Playlist } from '@iptvnator/shared/interfaces';
+import {
+    HEARD_FRENCH_PREFIX,
+    PC_CATALOG_FRENCH,
+    type Playlist,
+} from '@iptvnator/shared/interfaces';
 import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
 import {
     IndexedDbPwaCatalogStore,
@@ -346,6 +350,82 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             expect(titles(await movies())).toEqual(['Film 1']);
         });
 
+        it('a title his PCs heard in French is listed, under « Aussi en français » or in its own category, never beside its French copy (4.7)', async () => {
+            const frenchOnly = signal(true);
+            await onThePhone(
+                [
+                    film(0, { name: 'FR - Heat (1995)' }),
+                    film(1, { name: 'NL - Heat (1995)', category_id: '3' }),
+                    film(2, { name: 'EN - Dune (2021)', category_id: '2' }),
+                    film(3, { name: 'EN - Alien (1979)' }),
+                    film(4, { name: 'EN - Shrek (2001)', category_id: '2' }),
+                    film(5, { name: 'EN - New name', category_id: '2' }),
+                    film(6, { name: 'DE - Das Boot', category_id: '203' }),
+                ],
+                [FILMS, ENGLISH, GERMAN, HORROR],
+                frenchOnly
+            );
+            keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
+                hidden: [203],
+                shownByHand: [],
+            });
+            expect(titles(await movies())).toEqual(['FR - Heat (1995)']);
+            await expect(categories()).resolves.toEqual([FILMS]);
+
+            // As the day's reading of his backup keeps them (`phone-heard`).
+            const heard: Record<string, object> = {};
+            for (const [id, n] of [
+                [51, 'NL - Heat (1995)'],
+                [52, 'EN - Dune (2021)'],
+                [53, 'EN - Alien (1979)'],
+                [55, 'EN - Old name'],
+                [56, 'DE - Das Boot'],
+            ])
+                heard[`movie:${id}`] = { f: true, v: 'french', n, t: 1 };
+            localStorage.setItem(
+                `${HEARD_FRENCH_PREFIX}${ACCOUNT}`,
+                JSON.stringify(heard)
+            );
+            const rows = await movies();
+            expect(
+                rows.map((row) => [
+                    titles([row])[0],
+                    (row as { category_id?: unknown }).category_id,
+                ])
+            ).toEqual([
+                ['FR - Heat (1995)', '201'],
+                ['EN - Dune (2021)', 2_000_000_001],
+                ['EN - Alien (1979)', '201'],
+            ]);
+            // The screens' own pass leaves them.
+            expect(rows.map(isShownByHand)).toEqual([false, true, true]);
+            const [first, ...others] = await categories();
+            expect(first).toEqual({
+                category_id: '2000000001',
+                category_name: 'Aussi en français',
+                parent_id: 0,
+            });
+            expect(others).toEqual([FILMS]);
+
+            // Its French copy hidden with its category: back at once.
+            keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
+                hidden: [201, 203],
+                shownByHand: [],
+            });
+            expect(titles(await movies())).toEqual([
+                'NL - Heat (1995)',
+                'EN - Dune (2021)',
+            ]);
+
+            // Unticked: every title in its own category, as on the PC.
+            frenchOnly.set(false);
+            const all = await movies();
+            expect(titles(all)).toHaveLength(4);
+            expect(JSON.stringify(all)).not.toContain('2000000001');
+            await expect(categories()).resolves.toEqual([ENGLISH, GERMAN]);
+            expect(apiService.getStreams).not.toHaveBeenCalled();
+        });
+
         it('the dialog has nothing to list for lists never opened here, those of another address, or a plain web page', async () => {
             await onThePhone([film(0)], [FILMS]);
             const dialog = await dataSource.pcCategoryLists();
@@ -540,11 +620,13 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         await settle();
     });
 
-    it('a deleted account takes its lists, his categories and the copies he pinned with it, and only its own', async () => {
+    it('a deleted account takes its lists, his categories, the copies he pinned and what was heard in it, and only its own', async () => {
         await kept(1_500);
         fake.records.set('provider:another-account:movie', { parts: 1 });
         const choices = { hidden: [203], shownByHand: [2] };
+        const heardIn = (id: string) => `${HEARD_FRENCH_PREFIX}${id}`;
         for (const id of [ACCOUNT, 'another-account']) {
+            localStorage.setItem(heardIn(id), '{}');
             keepPhoneCategories(localStorage, id, 'movies', choices);
             const matchKey = `title:${id}`;
             keepPhoneSourcePin(
@@ -571,6 +653,8 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(phoneSourcePinsOf(localStorage, 'another-account')).toHaveLength(
             1
         );
+        expect(localStorage.getItem(heardIn(ACCOUNT))).toBeNull();
+        expect(localStorage.getItem(heardIn('another-account'))).toBe('{}');
     });
 
     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {

@@ -1,3 +1,5 @@
+import { noteHeardFrenchTitles } from '@iptvnator/services';
+import type { XtreamCategory } from '@iptvnator/shared/interfaces';
 import {
     markShownByHand,
     type LanguageCategory,
@@ -11,6 +13,7 @@ import {
     listedRows,
     providerCategoryChoices,
 } from './provider-category-choices';
+import { alsoInFrenchCategory } from './provider-heard-rows';
 
 /**
  * The provider's own lists under this device's « Show French content only »
@@ -25,7 +28,8 @@ import {
  * out, and for the box when it changes.
  *
  * In the phone app, under his own categories too (4.5): the ones he hides, the
- * ones he shows by hand (`provider-category-choices`).
+ * ones he shows by hand (`provider-category-choices`), and with the titles his
+ * PCs heard in French, « Aussi en français » first (4.7, `provider-heard-rows`).
  *
  * Rows from a PC's catalog pass as they are: it filtered them already.
  * Loaded with the first list, never at startup.
@@ -41,25 +45,37 @@ function frenchOnly(owner: PcCatalogOwner, playlistId: string): boolean {
     );
 }
 
+/** Lent by the data source: the session's titles, by account and type. */
+type ListsOwner = PcCatalogOwner & {
+    readonly contentCache?: ReadonlyMap<string, readonly LanguageRow[]>;
+};
+
 /** The categories every screen lists. */
 export function providerCategoriesUnderBox<T extends LanguageCategory>(
-    owner: PcCatalogOwner,
+    owner: ListsOwner,
     playlistId: string,
     type: string,
     categories: T[]
-): T[] {
+): (T | XtreamCategory)[] {
     if (fromPc(categories)) return categories;
     const choices = providerCategoryChoices(playlistId, type);
-    const listed = listedCategories(
-        categories,
-        frenchOnly(owner, playlistId),
-        choices
-    );
+    const french = frenchOnly(owner, playlistId);
+    const listed = listedCategories(categories, french, choices);
     if (choices.shownByHand.size > 0)
         for (const category of listed)
             if (choices.shownByHand.has(Number(category.category_id)))
                 markShownByHand(category);
-    return listed;
+    const heardOnes =
+        french && choices.heard
+            ? alsoInFrenchCategory(
+                  owner.contentCache?.get(
+                      `${playlistId}-${choices.heard.type}-content`
+                  ),
+                  categories,
+                  choices
+              )
+            : null;
+    return heardOnes ? [heardOnes, ...listed] : listed;
 }
 
 /**
@@ -77,12 +93,19 @@ export function providerRowsUnderBox<T extends LanguageRow>(
 ): T[] {
     if (fromPc(rows)) return rows;
     const choices = providerCategoryChoices(playlistId, type);
+    const french = frenchOnly(owner, playlistId);
     const listed = listedRows(
         rows,
         categories,
-        frenchOnly(owner, playlistId),
+        french,
         hiddenToo ? { ...choices, hidden: new Set() } : choices
     );
+    // Their « FR » label, as on the PC: the provider's own again unticked.
+    if (choices.heard)
+        noteHeardFrenchTitles(
+            `${playlistId}:${choices.heard.type}`,
+            french ? [...choices.heard.titles.values()].map(({ n }) => n) : []
+        );
     if (choices.shownByHand.size > 0)
         for (const row of listed)
             if (choices.shownByHand.has(Number(row.category_id)))

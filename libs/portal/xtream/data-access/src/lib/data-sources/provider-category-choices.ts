@@ -15,6 +15,11 @@ import {
     type LanguageRow,
 } from './french-only-rows';
 import type { PcCatalogOwner } from './pc-catalog-language';
+import {
+    heardRows,
+    providerHeard,
+    type ProviderHeard,
+} from './provider-heard-rows';
 
 /**
  * The categories Hugo hides or shows by hand, on the provider's own lists (the
@@ -26,12 +31,17 @@ import type { PcCatalogOwner } from './pc-catalog-language';
  *
  * Applied when the lists are read, never to what is kept: a category shown
  * again is there at once, without asking the provider its 83 MB.
+ *
+ * With them, the titles his PCs heard in French (4.7, `provider-heard-rows`):
+ * whatever is made under these choices is made again when others are heard.
  */
 export interface ProviderCategoryChoices {
     /** What was made under the same text still holds; empty: nothing chosen. */
     readonly key: string;
     readonly hidden: ReadonlySet<number>;
     readonly shownByHand: ReadonlySet<number>;
+    /** Absent, or `null`: nothing heard in French. */
+    readonly heard?: ProviderHeard | null;
 }
 
 const NOTHING: ProviderCategoryChoices = {
@@ -54,11 +64,18 @@ export function providerCategoryChoices(
         playlistId,
         categoryTypeOf(type)
     );
-    if (hidden.length === 0 && shownByHand.length === 0) return NOTHING;
+    const heard = providerHeard(playlistId, type);
+    if (hidden.length === 0 && shownByHand.length === 0 && !heard)
+        return NOTHING;
     return {
-        key: JSON.stringify([hidden, shownByHand]),
+        key: JSON.stringify([
+            hidden,
+            shownByHand,
+            ...(heard ? [heard.key] : []),
+        ]),
         hidden: new Set(hidden),
         shownByHand: new Set(shownByHand),
+        heard,
     };
 }
 
@@ -83,16 +100,21 @@ export function listedRows<T extends LanguageRow>(
     rows: T[],
     categories: readonly LanguageCategory[],
     frenchOnly: boolean,
-    { hidden, shownByHand }: ProviderCategoryChoices
+    choices: ProviderCategoryChoices
 ): T[] {
-    return frenchOnlyStreams(
+    const { hidden, shownByHand } = choices;
+    const heard: ReadonlyMap<T, T> = frenchOnly
+        ? heardRows(rows, categories, choices)
+        : new Map<T, T>();
+    const listed = frenchOnlyStreams(
         hidden.size > 0
             ? rows.filter((row) => !hidden.has(Number(row.category_id)))
             : rows,
         categories,
         frenchOnly,
-        (row) => shownByHand.has(Number(row.category_id))
+        (row) => shownByHand.has(Number(row.category_id)) || heard.has(row)
     );
+    return heard.size > 0 ? listed.map((row) => heard.get(row) ?? row) : listed;
 }
 
 const followed = new WeakSet<PcCatalogOwner>();

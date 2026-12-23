@@ -4,4 +4,5 @@
  * PC's bundle, nor the page's before Hugo asks for his backup.
  */
 export * from './lib/phone/phone-crypto';
+export * from './lib/phone/phone-heard';
 export * from './lib/phone/phone-read';

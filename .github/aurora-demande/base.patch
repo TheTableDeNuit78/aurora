@@ -1,73 +1,1030 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+index 0e9d95db..8998b5b4 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+@@ -10,12 +10,10 @@ import {
+     inflated,
+     openOnPhone,
+     PHONE_BACKUP_BRANCHES,
+-    PHONE_HEARD_BRANCH,
+     phoneHashedSegment,
+     phoneKeyFrom,
+     phoneKeyText,
+     readPhoneBackup,
+-    readPhoneHeard,
+ } from '@iptvnator/shared/firebase-backup/phone';
+ import {
+     deriveBackupKey,
+@@ -354,39 +352,6 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
+         expect(await listsOf(M3U)).toBe('damaged');
+     });
+ 
+-    it('reads apart the titles a PC heard, one account and one type at a time (4.7)', async () => {
+-        const heard = (type: string, id: number, at: number, n: string) => ({
+-            kind: 'heard' as const,
+-            key: k(XTREAM, type, String(id)),
+-            at,
+-            value: { type, xtream_id: id, f: 1, v: 'french', n, t: 5 },
+-        });
+-        await pcSends(
+-            ...ACCOUNTS,
+-            heard('movie', 7, 1003, 'NL - Heat (1995)'),
+-            { ...heard('movie', 8, 1004, ''), value: null },
+-            heard('series', 9, 1005, 'EN - Dark')
+-        );
+-        const place = await phoneHashedSegment(XTREAM);
+-        seedAt([PHONE_HEARD_BRANCH, place, 'movie', '10'], { at: 1, v: 'x' });
+-        const from = fake.requests.length;
+-        await expect(
+-            readPhoneHeard(client, session, place, 'movie')
+-        ).resolves.toEqual([
+-            { id: 7, f: true, v: 'french', n: 'NL - Heat (1995)', t: 5 },
+-        ]);
+-        expect(fake.requests.length - from).toBe(1);
+-        await expect(
+-            readPhoneHeard(
+-                client,
+-                session,
+-                await phoneHashedSegment(M3U),
+-                'movie'
+-            )
+-        ).resolves.toEqual([]);
+-        expect(PHONE_HEARD_BRANCH).toBe(backupBranch('heard'));
+-    });
+-
+     it('names each branch and each field of a place as the PC does', async () => {
+         for (const kind of Object.keys(PHONE_BACKUP_BRANCHES)) {
+             expect([
+diff --git a/apps/web-e2e/src/aurora-telephone-langue.e2e.ts b/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
+index f0aedb09..4d2dca38 100644
+--- a/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-langue.e2e.ts
+@@ -1,5 +1,4 @@
+ import type { APIRequestContext, Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { filmsGardes, importFini } from './telephone-import.fixture';
+@@ -34,8 +33,6 @@ const CARTES = 'app-grid-list.grid-list--aurora .grid-list__grid > mat-card';
+ /** `langues` : 2 titres « FR - » sur 6, par type (scenario-fixtures.ts). */
+ const FRANCAIS = 2;
+ const TOUS = 6;
+-/** « Aussi en français », sa catégorie de films (french-audio.util.ts). */
+-const AUSSI_EN_FRANCAIS = '2000000001';
+ 
+ /**
+  * Le nom de chaque carte tel que le fournisseur l'écrit : la carte montre
+@@ -209,27 +206,6 @@ async function categorieNeerlandaise(
+     return String(neerlandaise[0].category_id);
+ }
+ 
+-/** Un film de cette catégorie, comme le fournisseur le donne. */
+-async function filmDe(
+-    request: APIRequestContext,
+-    categorie: string
+-): Promise<{ id: number; nom: string }> {
+-    const acces = `username=${ECOUTE.username}&password=${ECOUTE.password}`;
+-    const films = (await (
+-        await request.get(
+-            `${MOCK_SERVER}/player_api.php?${acces}&action=get_vod_streams`
+-        )
+-    ).json()) as Array<{
+-        stream_id: number;
+-        name: string;
+-        category_id: string;
+-    }>;
+-    const siens = films.filter((f) => String(f.category_id) === categorie);
+-    // Plusieurs : un seul doit venir.
+-    expect(siens.length).toBeGreaterThan(1);
+-    return { id: siens[0].stream_id, nom: siens[0].name };
+-}
+-
+ /** Les ids des pastilles des catégories (Tout compris, sans id). */
+ async function pastilles(page: Page): Promise<string[]> {
+     return page
+@@ -307,7 +283,7 @@ test.describe('@telephone « Français seul » au téléphone', () => {
+         page,
+         request,
+     }) => {
+-        test.setTimeout(120_000);
++        test.setTimeout(90_000);
+         const neerlandaise = await categorieNeerlandaise(request);
+         await ouvrirFilms(page, ECOUTE);
+         await expect
+@@ -341,33 +317,5 @@ test.describe('@telephone « Français seul » au téléphone', () => {
+         await expect(page.locator(CARTES).first()).toBeVisible();
+         await importFini(page);
+         expect(demandes).toEqual([]);
+-
+-        // 4.7 (Hugo, 23 déc. 2026 à 03:22 : « Tout doit se gérer directement
+-        // dans l'application ») : un film de cette catégorie que ses PC ont
+-        // trouvé français, gardé ici comme l'app le prend dans sa sauvegarde
+-        // (`phone-heard.ts`). Coché, il est seul sous « Aussi en français »,
+-        // en tête ; sa catégorie reste cachée.
+-        const film = await filmDe(request, neerlandaise);
+-        await page.evaluate(({ id, nom }) => {
+-            const compte = /\/xtreams\/([^/]+)/.exec(location.pathname)?.[1];
+-            const entendu = { f: true, v: 'french', n: nom, t: Date.now() };
+-            localStorage.setItem(
+-                `aurora:heard-french:${compte}`,
+-                JSON.stringify({ [`movie:${id}`]: entendu })
+-            );
+-        }, film);
+-        await francaisSeul(page, true);
+-        await importFini(page);
+-        await pictureForCase(page, 'tel-aussi-en-francais');
+-        await expect
+-            .poll(async () => (await pastilles(page))[0], { timeout: 20_000 })
+-            .toBe(AUSSI_EN_FRANCAIS);
+-        expect(await pastilles(page)).not.toContain(neerlandaise);
+-        await page
+-            .getByTestId('catalog-category-pills')
+-            .locator(`[data-category-id="${AUSSI_EN_FRANCAIS}"]`)
+-            .tap();
+-        await expect.poll(() => textesDesCartes(page)).toEqual([film.nom]);
+-        await pictureForCase(page, 'tel-aussi-en-francais-liste');
+     });
+ });
+diff --git a/apps/web/src/app/app.config.ts b/apps/web/src/app/app.config.ts
+index 2a4113ad..7cbd5189 100644
+--- a/apps/web/src/app/app.config.ts
++++ b/apps/web/src/app/app.config.ts
+@@ -107,7 +107,6 @@ export {
+     getInitialLanguage,
+     PREFERRED_LANGUAGE_STORAGE_KEY,
+ } from './app-language-preference';
+-import { providePhoneHeardTitles } from './phone-firebase/phone-heard-start';
+ 
+ /**
+  * Conditionally provides the necessary service based on the current environment
+@@ -223,8 +222,6 @@ export const appConfig: ApplicationConfig = {
+         // 3R-TEL-CATALOGUE: the phone's lists take the PC's new catalog
+         // once nothing plays (phone only: the desktop has its base)
+         { provide: PWA_CATALOG_RELOAD_GATE, useFactory: catalogReloadGate },
+-        // 4.7: the titles his PCs heard in French, once a day (phone app only)
+-        providePhoneHeardTitles(),
+         // 4-15 (idea 15): after « Préparer », the searches he waits for run
+         // again, from their chunk (never on the startup path)
+         {
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index f3dcceac..b99dfa07 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -99,22 +99,6 @@ export class PhoneFirebaseService {
+             (await import('./phone-firebase')).forgetPhoneFirebase(connection);
+     }
+ 
+-    /**
+-     * The titles his PCs heard in French (4.7): once a day, when the moment is
+-     * right (`readHeardOfTheDay`); nothing says it, no screen waits for it.
+-     */
+-    async hear(): Promise<void> {
+-        await this.woken;
+-        const { connection } = this;
+-        if (connection === null) return;
+-        try {
+-            const { readHeardOfTheDay } = await import('./phone-heard');
+-            await readHeardOfTheDay(this.injector, this.project(), connection);
+-        } catch {
+-            // Its code did not load: the next look asks again.
+-        }
+-    }
+-
+     private async wake(): Promise<void> {
+         if (!this.connected()) return;
+         try {
+@@ -142,7 +126,6 @@ export class PhoneFirebaseService {
+                 this.keepProject({ ...project, readAt: Date.now() });
+                 this.outcome.set(answer.outcome);
+                 this.stay(answer.connection);
+-                void this.hear();
+                 return;
+             }
+             if (again && ASKS_PASSWORD.includes(answer.error)) this.leave();
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
+index ab53dc78..57dcb9c3 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
+@@ -1,10 +1,6 @@
+-import { InjectionToken, Injector } from '@angular/core';
++import { Injector } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import {
+-    observeContentLanguageChanges,
+-    PlaylistsService,
+-    SettingsStore,
+-} from '@iptvnator/services';
++import { SettingsStore } from '@iptvnator/services';
+ import type {
+     PlaylistBackupExportPayload,
+     PlaylistBackupImportSummary,
+@@ -16,23 +12,19 @@ import {
+ import type {
+     PhoneBackup,
+     PhoneBackupAccount,
+-    PhoneHeardTitle,
+     readPhoneBackup,
+-    readPhoneHeard,
+ } from '@iptvnator/shared/firebase-backup/phone';
+ import {
+     AURORA_HIDDEN_TITLES_STORAGE_KEY,
+     AURORA_HOME_HIDDEN_STORAGE_KEY,
+     AURORA_SHEET_CHOICE_KEY_PREFIX,
+     AURORA_WAITED_SEARCHES_STORAGE_KEY,
+-    HEARD_FRENCH_PREFIX,
+     Language,
+     type PlaylistBackupEntry,
+     type PlaylistBackupManifestV1,
+     type XtreamPlaylistBackupEntry,
+ } from '@iptvnator/shared/interfaces';
+ import { fileURLToPath } from 'node:url';
+-import { of } from 'rxjs';
+ import type { restoreBackupText } from '../settings/backup-file-import';
+ import { settingsHolding } from '../settings/test-stubs/settings-store-holding.stub';
+ import type {
+@@ -51,21 +43,11 @@ const readBackup = jest.fn<
+     ReturnType<typeof readPhoneBackup>,
+     Parameters<typeof readPhoneBackup>
+ >();
+-const readHeard = jest.fn<
+-    ReturnType<typeof readPhoneHeard>,
+-    Parameters<typeof readPhoneHeard>
+->();
+ jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
+     readPhoneBackup: readBackup,
+-    readPhoneHeard: readHeard,
+-    phoneHashedSegment: async (id: string) => `hash of ${id}`,
+     phoneKeyText: async (key: CryptoKey) => (key === KEY ? KEY_TEXT : ''),
+     phoneKeyFrom: async (text: string) => (text === KEY_TEXT ? KEY : null),
+ }));
+-jest.unstable_mockModule('@iptvnator/portal/xtream/data-access', () => ({
+-    PWA_CATALOG_RELOAD_GATE: new InjectionToken('gate'),
+-    untouched: jest.fn(),
+-}));
+ const exportBackup = jest.fn<Promise<PlaylistBackupExportPayload>, []>();
+ const importText = jest.fn<
+     ReturnType<typeof restoreBackupText>,
+@@ -81,13 +63,6 @@ jest.unstable_mockModule(settingsFile('backup-file-import'), () => ({
+ }));
+ const { connectPhoneFirebase, forgetPhoneFirebase, rereadPhoneFirebase } =
+     await import('./phone-firebase');
+-const { readHeardOfTheDay } = await import('./phone-heard');
+-
+-/** The app's word on its network: what is heavy waits for the Wi-Fi (4.16). */
+-const onMobileData = (waits: boolean) =>
+-    Object.assign(globalThis, {
+-        AuroraPhone: { tell: () => undefined, network: { waits } },
+-    });
+ 
+ const DAY = Date.parse('2026-12-20T10:00:00.000Z');
+ const SIGN_IN = {
+@@ -172,21 +147,6 @@ describe('The phone reads its Firebase backup', () => {
+                     provide: SettingsStore,
+                     useValue: settingsHolding(() => Language.FRENCH),
+                 },
+-                {
+-                    // Typed by hand on the phone: another id, the same account.
+-                    provide: PlaylistsService,
+-                    useValue: {
+-                        getAllPlaylists: () =>
+-                            of([
+-                                { _id: 'list', url: 'http://srv.example/m3u' },
+-                                {
+-                                    _id: 'phone-1',
+-                                    serverUrl: 'HTTP://srv.example/',
+-                                    username: 'hugo',
+-                                },
+-                            ]),
+-                    },
+-                },
+             ],
+         });
+     });
+@@ -354,107 +314,6 @@ describe('The phone reads its Firebase backup', () => {
+         expect(localStorage.length).toBe(0);
+     });
+ 
+-    // The mobile app, 4.7: what the PCs listened to, 10 MB of the backup.
+-    it('takes the titles his PCs heard in French, once a day, on Wi-Fi, once the moment is quiet', async () => {
+-        const HOUR = 60 * 60 * 1000;
+-        const title = (id: number, v: string, n: string): PhoneHeardTitle => ({
+-            id,
+-            f: v === 'french',
+-            v,
+-            n,
+-            t: id,
+-        });
+-        const dune = title(7, 'french', 'EN - Dune (2021)');
+-        readHeard
+-            .mockReset()
+-            .mockImplementation(async (...asked) =>
+-                asked[3] === 'movie'
+-                    ? [dune, title(8, 'other', 'DE - Das Boot')]
+-                    : [title(9, 'unknown', 'EN - Dark (MULTI) (FR)')]
+-            );
+-        const row = () =>
+-            JSON.parse(
+-                localStorage.getItem(`${HEARD_FRENCH_PREFIX}phone-1`) ?? 'null'
+-            ) as Record<string, { n: string }> | null;
+-        let now = Date.now();
+-        const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+-        const told = jest.fn();
+-        const stop = observeContentLanguageChanges(told);
+-        try {
+-            const connection = await connected();
+-            const quiet = jest.fn(async () => undefined);
+-            const look = () =>
+-                readHeardOfTheDay(
+-                    TestBed.inject(Injector),
+-                    SIGN_IN,
+-                    connection,
+-                    quiet
+-                );
+-            onMobileData(true);
+-            await look();
+-            // The Wi-Fi left while a film played.
+-            onMobileData(false);
+-            quiet.mockImplementationOnce(async () => {
+-                onMobileData(true);
+-            });
+-            await look();
+-            expect(readHeard).not.toHaveBeenCalled();
+-            expect(quiet).toHaveBeenCalledTimes(1);
+-
+-            onMobileData(false);
+-            await look();
+-            expect(readHeard.mock.calls.map((call) => call.slice(2))).toEqual([
+-                ['hash of account-1', 'movie'],
+-                ['hash of account-1', 'series'],
+-            ]);
+-            // Of the account as this phone names it, and only those in French.
+-            const { id: _, ...kept } = dune;
+-            expect(row()).toEqual({
+-                'movie:7': kept,
+-                'series:9': expect.objectContaining({
+-                    n: 'EN - Dark (MULTI) (FR)',
+-                }),
+-            });
+-            expect(told).toHaveBeenCalledTimes(1);
+-            await again(connection);
+-            await look();
+-            expect(readHeard).toHaveBeenCalledTimes(2);
+-
+-            // The day after, the network fails: the titles stay, and it is
+-            // asked again an hour later, not at each opening.
+-            now += 24 * HOUR;
+-            send.mockImplementation(() =>
+-                replied(200, {
+-                    user_id: 'uid-1',
+-                    id_token: 'new-id-token',
+-                    refresh_token: 'new-refresh-token',
+-                    expires_in: '86400',
+-                })
+-            );
+-            readHeard.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+-            await look();
+-            await look();
+-            expect(readHeard).toHaveBeenCalledTimes(3);
+-            now += HOUR;
+-            await look();
+-            expect(readHeard).toHaveBeenCalledTimes(5);
+-            expect(Object.keys(row() ?? {})).toEqual(['movie:7', 'series:9']);
+-            // The same titles: no screen reads its lists again for nothing.
+-            expect(told).toHaveBeenCalledTimes(1);
+-
+-            // Signed out: nothing more is asked, what was taken stays.
+-            forgetPhoneFirebase(connection);
+-            now += 24 * HOUR;
+-            await look();
+-            expect(readHeard).toHaveBeenCalledTimes(5);
+-            expect(row()).not.toBeNull();
+-        } finally {
+-            stop();
+-            clock.mockRestore();
+-            Reflect.deleteProperty(globalThis, 'AuroraPhone');
+-        }
+-    });
+-
+     it('renews a session that ended, without asking for the password', async () => {
+         const connection = await connected();
+         send.mockImplementationOnce(() =>
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index 8699f2f8..93198dd0 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -37,7 +37,6 @@ import {
+     readPhoneMemory,
+ } from './phone-backup-memory';
+ import { phoneSettings } from './phone-backup-settings';
+-import { forgetHeardPlaces, rememberHeardPlaces } from './phone-heard-places';
+ 
+ /** A whole branch in one answer, on a slow mobile network. */
+ const READ_TIMEOUT_MS = 60_000;
+@@ -119,7 +118,6 @@ export function forgetPhoneFirebase({
+     session,
+ }: PhoneFirebaseConnection): void {
+     forgetPhoneMemory(localStorage, session.uid);
+-    forgetHeardPlaces(session.uid);
+ }
+ 
+ async function readInto(
+@@ -177,13 +175,11 @@ async function takeBackup(
+     takeBackupLists({ storage: localStorage, window }, settings.lists);
+     // One account refused: the next reading starts again from the memory of
+     // before, or it would take what is missing for a title taken off here.
+-    if (failed === 0) {
++    if (failed === 0)
+         keepPhoneMemory(localStorage, uid, {
+             accounts: accounts.seen,
+             settings: settings.seen,
+         });
+-        await rememberHeardPlaces(uid, backup.accounts);
+-    }
+     if (failed > 0 || backup.damaged > 0) return 'partly';
+     return changes ? 'taken' : 'same';
+ }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/index.ts b/libs/portal/xtream/data-access/src/lib/data-sources/index.ts
+index c55ed1c8..ba09c328 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/index.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/index.ts
+@@ -13,7 +13,6 @@ import {
+ // Re-export all types and interfaces
+ export * from './xtream-data-source.interface';
+ export { ElectronXtreamDataSource } from './electron-xtream-data-source';
+-export { untouched } from './provider-catalog-quiet';
+ export {
+     PwaXtreamDataSource,
+     PWA_CATALOG_RELOAD_GATE,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+index 7f0d18b0..416ce46a 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+@@ -11,11 +11,7 @@ import {
+     keepPhoneCategories,
+     readPhoneCategories,
+ } from '@iptvnator/services/xtream-phone-categories';
+-import {
+-    HEARD_FRENCH_PREFIX,
+-    PC_CATALOG_FRENCH,
+-    type Playlist,
+-} from '@iptvnator/shared/interfaces';
++import { PC_CATALOG_FRENCH, type Playlist } from '@iptvnator/shared/interfaces';
+ import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
+ import {
+     IndexedDbPwaCatalogStore,
+@@ -350,82 +346,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+             expect(titles(await movies())).toEqual(['Film 1']);
+         });
+ 
+-        it('a title his PCs heard in French is listed, under « Aussi en français » or in its own category, never beside its French copy (4.7)', async () => {
+-            const frenchOnly = signal(true);
+-            await onThePhone(
+-                [
+-                    film(0, { name: 'FR - Heat (1995)' }),
+-                    film(1, { name: 'NL - Heat (1995)', category_id: '3' }),
+-                    film(2, { name: 'EN - Dune (2021)', category_id: '2' }),
+-                    film(3, { name: 'EN - Alien (1979)' }),
+-                    film(4, { name: 'EN - Shrek (2001)', category_id: '2' }),
+-                    film(5, { name: 'EN - New name', category_id: '2' }),
+-                    film(6, { name: 'DE - Das Boot', category_id: '203' }),
+-                ],
+-                [FILMS, ENGLISH, GERMAN, HORROR],
+-                frenchOnly
+-            );
+-            keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
+-                hidden: [203],
+-                shownByHand: [],
+-            });
+-            expect(titles(await movies())).toEqual(['FR - Heat (1995)']);
+-            await expect(categories()).resolves.toEqual([FILMS]);
+-
+-            // As the day's reading of his backup keeps them (`phone-heard`).
+-            const heard: Record<string, object> = {};
+-            for (const [id, n] of [
+-                [51, 'NL - Heat (1995)'],
+-                [52, 'EN - Dune (2021)'],
+-                [53, 'EN - Alien (1979)'],
+-                [55, 'EN - Old name'],
+-                [56, 'DE - Das Boot'],
+-            ])
+-                heard[`movie:${id}`] = { f: true, v: 'french', n, t: 1 };
+-            localStorage.setItem(
+-                `${HEARD_FRENCH_PREFIX}${ACCOUNT}`,
+-                JSON.stringify(heard)
+-            );
+-            const rows = await movies();
+-            expect(
+-                rows.map((row) => [
+-                    titles([row])[0],
+-                    (row as { category_id?: unknown }).category_id,
+-                ])
+-            ).toEqual([
+-                ['FR - Heat (1995)', '201'],
+-                ['EN - Dune (2021)', 2_000_000_001],
+-                ['EN - Alien (1979)', '201'],
+-            ]);
+-            // The screens' own pass leaves them.
+-            expect(rows.map(isShownByHand)).toEqual([false, true, true]);
+-            const [first, ...others] = await categories();
+-            expect(first).toEqual({
+-                category_id: '2000000001',
+-                category_name: 'Aussi en français',
+-                parent_id: 0,
+-            });
+-            expect(others).toEqual([FILMS]);
+-
+-            // Its French copy hidden with its category: back at once.
+-            keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
+-                hidden: [201, 203],
+-                shownByHand: [],
+-            });
+-            expect(titles(await movies())).toEqual([
+-                'NL - Heat (1995)',
+-                'EN - Dune (2021)',
+-            ]);
+-
+-            // Unticked: every title in its own category, as on the PC.
+-            frenchOnly.set(false);
+-            const all = await movies();
+-            expect(titles(all)).toHaveLength(4);
+-            expect(JSON.stringify(all)).not.toContain('2000000001');
+-            await expect(categories()).resolves.toEqual([ENGLISH, GERMAN]);
+-            expect(apiService.getStreams).not.toHaveBeenCalled();
+-        });
+-
+         it('the dialog has nothing to list for lists never opened here, those of another address, or a plain web page', async () => {
+             await onThePhone([film(0)], [FILMS]);
+             const dialog = await dataSource.pcCategoryLists();
+@@ -620,13 +540,11 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+         await settle();
+     });
+ 
+-    it('a deleted account takes its lists, his categories, the copies he pinned and what was heard in it, and only its own', async () => {
++    it('a deleted account takes its lists, his categories and the copies he pinned with it, and only its own', async () => {
+         await kept(1_500);
+         fake.records.set('provider:another-account:movie', { parts: 1 });
+         const choices = { hidden: [203], shownByHand: [2] };
+-        const heardIn = (id: string) => `${HEARD_FRENCH_PREFIX}${id}`;
+         for (const id of [ACCOUNT, 'another-account']) {
+-            localStorage.setItem(heardIn(id), '{}');
+             keepPhoneCategories(localStorage, id, 'movies', choices);
+             const matchKey = `title:${id}`;
+             keepPhoneSourcePin(
+@@ -653,8 +571,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+         expect(phoneSourcePinsOf(localStorage, 'another-account')).toHaveLength(
+             1
+         );
+-        expect(localStorage.getItem(heardIn(ACCOUNT))).toBeNull();
+-        expect(localStorage.getItem(heardIn('another-account'))).toBe('{}');
+     });
+ 
+     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index 05d42a32..783e679c 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -3,7 +3,6 @@ import { createBrowserUserDataStorage } from '@iptvnator/services';
+ import { forgetPhoneSourcePins } from '@iptvnator/services/phone-source-pins';
+ import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
+ import {
+-    HEARD_FRENCH_PREFIX,
+     heavyWaits,
+     type AuroraCatalogType,
+     type XtreamCategory,
+@@ -445,7 +444,7 @@ export async function keepProviderLists(
+ 
+ /**
+  * An account that leaves takes its lists with it, his categories (4.5) and the
+- * copies he pinned there (4.34), and the titles his PCs heard in it (4.7).
++ * copies he pinned there (4.34).
+  */
+ export async function forgetProviderLists(
+     owner: ProviderListsOwner,
+@@ -455,7 +454,6 @@ export async function forgetProviderLists(
+     const storage = createBrowserUserDataStorage();
+     forgetPhoneCategories(storage, playlistId);
+     forgetPhoneSourcePins(storage, playlistId);
+-    localStorage.removeItem(`${HEARD_FRENCH_PREFIX}${playlistId}`);
+     const following = followings.get(owner);
+     const database = await store.open?.();
+     if (!database) return;
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+index 6358197c..4acaa234 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+@@ -1,5 +1,3 @@
+-import { noteHeardFrenchTitles } from '@iptvnator/services';
+-import type { XtreamCategory } from '@iptvnator/shared/interfaces';
+ import {
+     markShownByHand,
+     type LanguageCategory,
+@@ -13,7 +11,6 @@ import {
+     listedRows,
+     providerCategoryChoices,
+ } from './provider-category-choices';
+-import { alsoInFrenchCategory } from './provider-heard-rows';
+ 
+ /**
+  * The provider's own lists under this device's « Show French content only »
+@@ -28,8 +25,7 @@ import { alsoInFrenchCategory } from './provider-heard-rows';
+  * out, and for the box when it changes.
+  *
+  * In the phone app, under his own categories too (4.5): the ones he hides, the
+- * ones he shows by hand (`provider-category-choices`), and with the titles his
+- * PCs heard in French, « Aussi en français » first (4.7, `provider-heard-rows`).
++ * ones he shows by hand (`provider-category-choices`).
+  *
+  * Rows from a PC's catalog pass as they are: it filtered them already.
+  * Loaded with the first list, never at startup.
+@@ -45,37 +41,25 @@ function frenchOnly(owner: PcCatalogOwner, playlistId: string): boolean {
+     );
+ }
+ 
+-/** Lent by the data source: the session's titles, by account and type. */
+-type ListsOwner = PcCatalogOwner & {
+-    readonly contentCache?: ReadonlyMap<string, readonly LanguageRow[]>;
+-};
+-
+ /** The categories every screen lists. */
+ export function providerCategoriesUnderBox<T extends LanguageCategory>(
+-    owner: ListsOwner,
++    owner: PcCatalogOwner,
+     playlistId: string,
+     type: string,
+     categories: T[]
+-): (T | XtreamCategory)[] {
++): T[] {
+     if (fromPc(categories)) return categories;
+     const choices = providerCategoryChoices(playlistId, type);
+-    const french = frenchOnly(owner, playlistId);
+-    const listed = listedCategories(categories, french, choices);
++    const listed = listedCategories(
++        categories,
++        frenchOnly(owner, playlistId),
++        choices
++    );
+     if (choices.shownByHand.size > 0)
+         for (const category of listed)
+             if (choices.shownByHand.has(Number(category.category_id)))
+                 markShownByHand(category);
+-    const heardOnes =
+-        french && choices.heard
+-            ? alsoInFrenchCategory(
+-                  owner.contentCache?.get(
+-                      `${playlistId}-${choices.heard.type}-content`
+-                  ),
+-                  categories,
+-                  choices
+-              )
+-            : null;
+-    return heardOnes ? [heardOnes, ...listed] : listed;
++    return listed;
+ }
+ 
+ /**
+@@ -93,19 +77,12 @@ export function providerRowsUnderBox<T extends LanguageRow>(
+ ): T[] {
+     if (fromPc(rows)) return rows;
+     const choices = providerCategoryChoices(playlistId, type);
+-    const french = frenchOnly(owner, playlistId);
+     const listed = listedRows(
+         rows,
+         categories,
+-        french,
++        frenchOnly(owner, playlistId),
+         hiddenToo ? { ...choices, hidden: new Set() } : choices
+     );
+-    // Their « FR » label, as on the PC: the provider's own again unticked.
+-    if (choices.heard)
+-        noteHeardFrenchTitles(
+-            `${playlistId}:${choices.heard.type}`,
+-            french ? [...choices.heard.titles.values()].map(({ n }) => n) : []
+-        );
+     if (choices.shownByHand.size > 0)
+         for (const row of listed)
+             if (choices.shownByHand.has(Number(row.category_id)))
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+index b22fc370..914bae04 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+@@ -15,11 +15,6 @@ import {
+     type LanguageRow,
+ } from './french-only-rows';
+ import type { PcCatalogOwner } from './pc-catalog-language';
+-import {
+-    heardRows,
+-    providerHeard,
+-    type ProviderHeard,
+-} from './provider-heard-rows';
+ 
+ /**
+  * The categories Hugo hides or shows by hand, on the provider's own lists (the
+@@ -31,17 +26,12 @@ import {
+  *
+  * Applied when the lists are read, never to what is kept: a category shown
+  * again is there at once, without asking the provider its 83 MB.
+- *
+- * With them, the titles his PCs heard in French (4.7, `provider-heard-rows`):
+- * whatever is made under these choices is made again when others are heard.
+  */
+ export interface ProviderCategoryChoices {
+     /** What was made under the same text still holds; empty: nothing chosen. */
+     readonly key: string;
+     readonly hidden: ReadonlySet<number>;
+     readonly shownByHand: ReadonlySet<number>;
+-    /** Absent, or `null`: nothing heard in French. */
+-    readonly heard?: ProviderHeard | null;
+ }
+ 
+ const NOTHING: ProviderCategoryChoices = {
+@@ -64,18 +54,11 @@ export function providerCategoryChoices(
+         playlistId,
+         categoryTypeOf(type)
+     );
+-    const heard = providerHeard(playlistId, type);
+-    if (hidden.length === 0 && shownByHand.length === 0 && !heard)
+-        return NOTHING;
++    if (hidden.length === 0 && shownByHand.length === 0) return NOTHING;
+     return {
+-        key: JSON.stringify([
+-            hidden,
+-            shownByHand,
+-            ...(heard ? [heard.key] : []),
+-        ]),
++        key: JSON.stringify([hidden, shownByHand]),
+         hidden: new Set(hidden),
+         shownByHand: new Set(shownByHand),
+-        heard,
+     };
+ }
+ 
+@@ -100,21 +83,16 @@ export function listedRows<T extends LanguageRow>(
+     rows: T[],
+     categories: readonly LanguageCategory[],
+     frenchOnly: boolean,
+-    choices: ProviderCategoryChoices
++    { hidden, shownByHand }: ProviderCategoryChoices
+ ): T[] {
+-    const { hidden, shownByHand } = choices;
+-    const heard: ReadonlyMap<T, T> = frenchOnly
+-        ? heardRows(rows, categories, choices)
+-        : new Map<T, T>();
+-    const listed = frenchOnlyStreams(
++    return frenchOnlyStreams(
+         hidden.size > 0
+             ? rows.filter((row) => !hidden.has(Number(row.category_id)))
+             : rows,
+         categories,
+         frenchOnly,
+-        (row) => shownByHand.has(Number(row.category_id)) || heard.has(row)
++        (row) => shownByHand.has(Number(row.category_id))
+     );
+-    return heard.size > 0 ? listed.map((row) => heard.get(row) ?? row) : listed;
+ }
+ 
+ const followed = new WeakSet<PcCatalogOwner>();
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+index e196b8d2..9354033d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent.ts
+@@ -7,7 +7,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import { frenchOnlyCategories, frenchOnlyStreams } from './french-only-rows';
+ import { providerCategoryChoices } from './provider-category-choices';
+-import { heardRows } from './provider-heard-rows';
+ import type { XtreamCachedContentItem } from './pwa-cached-content';
+ import { PWA_CATALOG_OBJECT_STORE } from './pwa-catalog-cache';
+ import { normalizePwaCatalogContent } from './pwa-content-metadata';
+@@ -131,11 +130,8 @@ export function newestProviderRows(
+     categories: readonly XtreamCategory[],
+     rows: readonly XtreamCachedContentItem[],
+     now = Date.now(),
+-    choices = providerCategoryChoices(playlistId, type)
++    { hidden, shownByHand } = providerCategoryChoices(playlistId, type)
+ ): ProviderRecentRows {
+-    const { hidden, shownByHand } = choices;
+-    // Heard in French by his PCs (4.7): among the French ones.
+-    const heard = heardRows(rows, categories, choices);
+     const listed = new Set(frenchOnlyCategories([...categories], true));
+     const isFrenchCategory = new Map(
+         categories.map(
+@@ -153,9 +149,7 @@ export function newestProviderRows(
+         const inFrenchCategory = isFrenchCategory.get(category);
+         // Of no category the provider lists: the PC leaves it out too.
+         if (inFrenchCategory === undefined || hidden.has(category)) continue;
+-        const inItsPlace = heard.get(item);
+         const inFrench =
+-            inItsPlace !== undefined ||
+             shownByHand.has(category) ||
+             (inFrenchCategory &&
+                 frenchOnlyStreams([item], [], true).length > 0);
+@@ -164,9 +158,7 @@ export function newestProviderRows(
+         const row = toRecentRow(item, playlistId, type, now);
+         if (!row) continue;
+         if (all.length < AURORA_RECENT_LIMIT) all.push(row);
+-        if (!inFrench) continue;
+-        const category_id = inItsPlace?.category_id ?? row['category_id'];
+-        french.push({ ...row, category_id });
++        if (inFrench) french.push(row);
+     }
+     return { french, all };
+ }
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
-index 7a38d2da..593c4cc1 100644
+index 298c79fe..7a38d2da 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
-@@ -143,12 +143,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
-         category_name: '|AS| ENGLISH',
-         parent_id: 0,
-     };
--    /** The one he hides. */
--    const HORROR = {
--        category_id: '9',
--        category_name: 'Horreur',
--        parent_id: 0,
--    };
-     const film = (id: number, days: number, more: object = {}) => ({
-         stream_id: id,
-         name: `Film ${id}`,
-@@ -243,7 +237,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
-             const { french, all } = newestProviderRows(
-                 'account',
-                 'movie',
--                [FRENCH, ENGLISH, HORROR],
-+                [FRENCH, ENGLISH],
-                 [
-                     film(1, 0, { category_id: '9' }),
-                     film(2, 1, { category_id: '2' }),
-@@ -314,10 +308,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
-                 contentCache,
-                 getContent,
-                 getCategories: async (id: string, _: unknown, type: string) =>
--                    categoryCache.set(`${id}-${type}-categories`, [
--                        FRENCH,
--                        HORROR,
--                    ]),
-+                    categoryCache.set(`${id}-${type}-categories`, [FRENCH]),
-                 getPlaylist: async () => account,
-                 catalogReloadGate: async () => playing,
-                 auroraCatalogKit: async () => ({ store }),
-diff --git a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts
-index c3ec6eab..f1a292b3 100644
---- a/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts
-+++ b/libs/ui/components/src/lib/detail-ui/vod-more-menu.component.ts
-@@ -154,13 +154,11 @@ export class VodMoreMenuComponent {
-     ];
+@@ -255,38 +255,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+             expect(ids(all)).toEqual([2, 3]);
+             expect(ids(french)).toEqual([2, 3]);
+         });
+-
+-        it('one his PCs heard in French is with the French ones, under « Aussi en français » (4.7)', () => {
+-            const n = 'EN - Film 1';
+-            const { french, all } = newestProviderRows(
+-                'account',
+-                'movie',
+-                [FRENCH, ENGLISH],
+-                [
+-                    film(1, 0, { name: n, category_id: '2' }),
+-                    film(2, 1, { category_id: '2' }),
+-                    film(3, 2),
+-                ],
+-                NOW,
+-                {
+-                    key: '1',
+-                    hidden: new Set(),
+-                    shownByHand: new Set(),
+-                    heard: {
+-                        type: 'movie',
+-                        key: '1',
+-                        titles: new Map([
+-                            [1, { f: true, v: 'french', n, t: 1 }],
+-                        ]),
+-                    },
+-                }
+-            );
+-            expect(ids(all)).toEqual([1, 2, 3]);
+-            expect(ids(french)).toEqual([1, 3]);
+-            expect(
+-                [french[0], all[0]].map((row) => row['category_id'])
+-            ).toEqual([2_000_000_001, '2']);
+-        });
+     });
  
-     /**
--     * What it leaves free of the window: at both sides, a phone's sheet's own
--     * 16 px, that its `max-width` counts twice; the 4 px above are added once
--     * it is pushed inside. `end` stays 0: the CDK already takes `start` off
--     * the right side too, and counted again, a menu opened from a button on
--     * the right was pushed 16 px too far, against the left edge.
-+     * What it leaves free of the window: at its sides, a phone's sheet's own
-+     * margins, that its `max-width` counts twice; the 4 px above are added
-+     * once it is pushed inside.
-      */
--    protected readonly edges = { top: 18, bottom: 18, start: 16, end: 0 };
-+    protected readonly edges = { top: 18, bottom: 18, start: 16, end: 16 };
+     describe('on the phone', () => {
+diff --git a/libs/services/src/lib/heard-french-titles.service.spec.ts b/libs/services/src/lib/heard-french-titles.service.spec.ts
+index 9e6b4c9d..fb4f7818 100644
+--- a/libs/services/src/lib/heard-french-titles.service.spec.ts
++++ b/libs/services/src/lib/heard-french-titles.service.spec.ts
+@@ -125,30 +125,6 @@ describe('HeardFrenchTitles', () => {
+         ).toBe(false);
+     });
  
-     toggle(): void {
-         if (this.isOpen()) {
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
-index d59605ee..75069036 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
-@@ -507,7 +507,7 @@ describe('SettingsSearchService', () => {
-         const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(({ requires }) =>
-             requires?.includes('phone-app')
-         );
--        expect(inPhoneApp).toHaveLength(9);
-+        expect(inPhoneApp).toHaveLength(8);
-         expect(entries.length).toBe(
-             SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
-         );
+-    // The mobile app, 4.7: no PC beside it; the row comes from Hugo's backup.
+-    it('reads the row the phone app keeps in the page; a plain web page has none', async () => {
+-        const phone = window as { AuroraPhone?: unknown };
+-        const key = `${HEARD_FRENCH_PREFIX}pl-1`;
+-        const heardAs = async (title: string) => {
+-            TestBed.resetTestingModule();
+-            const heard = TestBed.inject(HeardFrenchTitles);
+-            heard.has('pl-1', 'movie', 7, title);
+-            await flush();
+-            return heard.has('pl-1', 'movie', 7, title);
+-        };
+-        host.electron = undefined;
+-        localStorage.setItem(key, rows[key] ?? '');
+-        try {
+-            await expect(heardAs('EN - Dune (2021)')).resolves.toBe(false);
+-            phone.AuroraPhone = { tell: jest.fn() };
+-            await expect(heardAs('EN - Dune (2021)')).resolves.toBe(true);
+-            await expect(heardAs('EN - Dune Part Two')).resolves.toBe(false);
+-        } finally {
+-            delete phone.AuroraPhone;
+-            localStorage.removeItem(key);
+-        }
+-    });
+-
+     it('says no without the desktop bridge, and when its row cannot be read', async () => {
+         host.electron = undefined;
+         const web = TestBed.inject(HeardFrenchTitles);
+diff --git a/libs/services/src/lib/heard-french-titles.service.ts b/libs/services/src/lib/heard-french-titles.service.ts
+index b08a77ab..7f0e51ac 100644
+--- a/libs/services/src/lib/heard-french-titles.service.ts
++++ b/libs/services/src/lib/heard-french-titles.service.ts
+@@ -5,7 +5,6 @@ import {
+     heardFrenchKey,
+     isAlsoInFrenchCategory,
+     parseHeardFrench,
+-    phoneApp,
+ } from '@iptvnator/shared/interfaces';
+ import { contentLanguageRevision } from './content-language-changes';
+ 
+@@ -33,9 +32,6 @@ type AppStateBridge = {
+  * there, and its category says so wherever the row goes — before, the phone
+  * hid it, and its « Tout vider » never removed it (Hugo, 3 Dec 2026 at 15:08:
+  * « tout est partie mais sauf "la comtesse de monte cristo" »).
+- *
+- * The phone app (4.7) has the row itself: it takes from Hugo's backup what his
+- * PCs heard, and keeps it in the page under the same key.
+  */
+ @Injectable({ providedIn: 'root' })
+ export class HeardFrenchTitles {
+@@ -73,7 +69,7 @@ export class HeardFrenchTitles {
+             !playlistId ||
+             (type !== 'movie' && type !== 'series') ||
+             typeof title !== 'string' ||
+-            !(this.bridge?.dbGetAppState || phoneApp())
++            !this.bridge?.dbGetAppState
+         ) {
+             return false;
+         }
+@@ -90,8 +86,9 @@ export class HeardFrenchTitles {
+     }
+ 
+     private read(playlistId: string, revision: number): void {
+-        const key = `${HEARD_FRENCH_PREFIX}${playlistId}`;
+-        const read = this.bridge?.dbGetAppState?.(key) ?? keptInPage(key);
++        const read = this.bridge?.dbGetAppState?.(
++            `${HEARD_FRENCH_PREFIX}${playlistId}`
++        );
+         void Promise.resolve(read).then(
+             (raw) => {
+                 // A later change asked again: its read decides.
+@@ -115,14 +112,6 @@ export class HeardFrenchTitles {
+     }
+ }
+ 
+-function keptInPage(key: string): string | null {
+-    try {
+-        return localStorage.getItem(key);
+-    } catch {
+-        return null;
+-    }
+-}
+-
+ function sameTitles(
+     a: ReadonlyMap<string, string>,
+     b: ReadonlyMap<string, string>
+diff --git a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+index 2e9c5c09..59a7acea 100644
+--- a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
++++ b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+@@ -17,7 +17,6 @@
+  * only — never the password, a token, the API key or an address.
+  */
+ import { boundedExchange } from './bounded-exchange';
+-import { BACKUP_HASH_PREFIX } from './backup-tree';
+ import { checkChangePaths, firebaseKey } from './firebase-key';
+ 
+ export interface FirebaseProjectConfig {
+@@ -309,7 +308,7 @@ export class FirebaseRestClient {
+         { body, raw }: { readonly body?: string; readonly raw?: boolean } = {}
+     ): Promise<Exchange & { readonly session: FirebaseSession }> {
+         const where = path
+-            .map((segment) => encodeURIComponent(pathKey(segment)))
++            .map((segment) => encodeURIComponent(firebaseKey(segment)))
+             .join('/');
+         const location = `${serviceUrl(this.config.databaseUrl)}/${where}.json`;
+         const silent = method === 'GET' ? '' : '&print=silent';
+@@ -475,14 +474,3 @@ function seconds(value: unknown): number | null {
+               : NaN;
+     return Number.isFinite(count) && count >= 0 ? count : null;
+ }
+-
+-const HASHED_SEGMENT = new RegExp(`^${BACKUP_HASH_PREFIX}[0-9a-f]{64}$`);
+-
+-/**
+- * One segment of a path: what the backup hashed (`hashedSegment`) is already a
+- * key — escaped again, it would name a place where nothing is (4.7) —, any
+- * other text goes through `firebaseKey`.
+- */
+-function pathKey(segment: string): string {
+-    return HASHED_SEGMENT.test(segment) ? segment : firebaseKey(segment);
+-}
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+index 2ceafb0c..5567d302 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+@@ -5,9 +5,9 @@
+  * the settings, and each account's favourites, history, resumes and hidden
+  * categories.
+  *
+- * It only ever reads: no request here writes in Firebase. Never read here: the
+- * titles heard (`heard`, 10 MB: `phone-heard.ts`, on its own) and what is the
+- * PC's own (the EPG links, the pinned sources).
++ * It only ever reads: no request here writes in Firebase. Never read: the
++ * titles heard (`heard`, 10 MB) and what is the PC's own (the EPG links, the
++ * pinned sources).
+  *
+  * The same rules as the PC's read-back (`backup-restore.ts`): a sealed value
+  * must open at its own place and carry the id that place was made from. One
+diff --git a/libs/shared/firebase-backup/src/phone.ts b/libs/shared/firebase-backup/src/phone.ts
+index a78bc461..9f948878 100644
+--- a/libs/shared/firebase-backup/src/phone.ts
++++ b/libs/shared/firebase-backup/src/phone.ts
+@@ -4,5 +4,4 @@
+  * PC's bundle, nor the page's before Hugo asks for his backup.
+  */
+ export * from './lib/phone/phone-crypto';
+-export * from './lib/phone/phone-heard';
+ export * from './lib/phone/phone-read';

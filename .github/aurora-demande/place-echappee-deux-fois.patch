@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+index 2e9c5c0..182d997 100644
+--- a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
++++ b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+@@ -309,7 +309,7 @@ export class FirebaseRestClient {
+         { body, raw }: { readonly body?: string; readonly raw?: boolean } = {}
+     ): Promise<Exchange & { readonly session: FirebaseSession }> {
+         const where = path
+-            .map((segment) => encodeURIComponent(pathKey(segment)))
++            .map((segment) => encodeURIComponent(firebaseKey(segment)))
+             .join('/');
+         const location = `${serviceUrl(this.config.databaseUrl)}/${where}.json`;
+         const silent = method === 'GET' ? '' : '&print=silent';

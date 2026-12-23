@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-heard.ts b/apps/web/src/app/phone-firebase/phone-heard.ts
+index 3c80437..dc47d2f 100644
+--- a/apps/web/src/app/phone-firebase/phone-heard.ts
++++ b/apps/web/src/app/phone-firebase/phone-heard.ts
+@@ -114,7 +114,7 @@ export async function readHeardOfTheDay(
+         }
+         keepHeardPlaces(uid, { askedAt: Date.now(), places });
+         // The open lists, the Home and the « FR » labels read them at once.
+-        if (changed) announceContentLanguageChange();
++        announceContentLanguageChange();
+     } catch {
+         // The titles he has stay; asked again in an hour.
+     } finally {

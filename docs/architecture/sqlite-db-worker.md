@@ -898,6 +898,28 @@ These aliases avoid importing the shared database barrel from inside the worker,
 which would otherwise pull in runtime code that assumes the main Electron
 process environment.
 
+### The phone's worker
+
+`node apps/electron-backend/build-phone-worker.js` builds the same
+`database.worker.ts` for the page of the phone's app, into
+`dist/apps/phone-worker/phone-base.worker.js`. The operations and the schema
+are the PC's, unchanged; what the worker takes from the PC is given by
+`src/app/workers/phone/`:
+
+1. `database.worker-connection` → `phone-worker-connection.ts`: each statement
+   is a synchronous request to the app (`POST /api/base`), which holds the
+   database. The schema is set up only when `user_version` is not
+   `SCHEMA_GENERATION`; a base of a higher generation is refused.
+2. `crypto`, `perf_hooks`, `v8`, `worker_threads` → `phone-node.ts`; `process`
+   and `setImmediate` → `phone-node-globals.ts`.
+3. The checks of the file on disk and the read-back of the titles heard, which
+   only the PC's main process asks for → `phone-pc-only.ts`.
+
+Any other module of Node reached from `database.worker.ts` stops this build,
+never the PC's: give its piece in `build-phone-worker.js`.
+`phone-worker.spec.ts` asks the built worker and the PC's the same things and
+compares the answers and the tables. Nothing loads the bundle yet.
+
 ### Worker path resolution
 
 `DatabaseWorkerClient` resolves:

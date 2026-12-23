@@ -99,6 +99,22 @@ export class PhoneFirebaseService {
             (await import('./phone-firebase')).forgetPhoneFirebase(connection);
     }
 
+    /**
+     * The titles his PCs heard in French (4.7): once a day, when the moment is
+     * right (`readHeardOfTheDay`); nothing says it, no screen waits for it.
+     */
+    async hear(): Promise<void> {
+        await this.woken;
+        const { connection } = this;
+        if (connection === null) return;
+        try {
+            const { readHeardOfTheDay } = await import('./phone-heard');
+            await readHeardOfTheDay(this.injector, this.project(), connection);
+        } catch {
+            // Its code did not load: the next look asks again.
+        }
+    }
+
     private async wake(): Promise<void> {
         if (!this.connected()) return;
         try {
@@ -126,6 +142,7 @@ export class PhoneFirebaseService {
                 this.keepProject({ ...project, readAt: Date.now() });
                 this.outcome.set(answer.outcome);
                 this.stay(answer.connection);
+                void this.hear();
                 return;
             }
             if (again && ASKS_PASSWORD.includes(answer.error)) this.leave();

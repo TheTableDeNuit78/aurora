@@ -5,9 +5,9 @@
  * the settings, and each account's favourites, history, resumes and hidden
  * categories.
  *
- * It only ever reads: no request here writes in Firebase. Never read: the
- * titles heard (`heard`, 10 MB) and what is the PC's own (the EPG links, the
- * pinned sources).
+ * It only ever reads: no request here writes in Firebase. Never read here: the
+ * titles heard (`heard`, 10 MB: `phone-heard.ts`, on its own) and what is the
+ * PC's own (the EPG links, the pinned sources).
  *
  * The same rules as the PC's read-back (`backup-restore.ts`): a sealed value
  * must open at its own place and carry the id that place was made from. One

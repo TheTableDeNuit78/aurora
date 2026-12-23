@@ -17,6 +17,7 @@
  * only — never the password, a token, the API key or an address.
  */
 import { boundedExchange } from './bounded-exchange';
+import { BACKUP_HASH_PREFIX } from './backup-tree';
 import { checkChangePaths, firebaseKey } from './firebase-key';
 
 export interface FirebaseProjectConfig {
@@ -308,7 +309,7 @@ export class FirebaseRestClient {
         { body, raw }: { readonly body?: string; readonly raw?: boolean } = {}
     ): Promise<Exchange & { readonly session: FirebaseSession }> {
         const where = path
-            .map((segment) => encodeURIComponent(firebaseKey(segment)))
+            .map((segment) => encodeURIComponent(pathKey(segment)))
             .join('/');
         const location = `${serviceUrl(this.config.databaseUrl)}/${where}.json`;
         const silent = method === 'GET' ? '' : '&print=silent';
@@ -473,4 +474,15 @@ function seconds(value: unknown): number | null {
               ? Number(value)
               : NaN;
     return Number.isFinite(count) && count >= 0 ? count : null;
+}
+
+const HASHED_SEGMENT = new RegExp(`^${BACKUP_HASH_PREFIX}[0-9a-f]{64}$`);
+
+/**
+ * One segment of a path: what the backup hashed (`hashedSegment`) is already a
+ * key — escaped again, it would name a place where nothing is (4.7) —, any
+ * other text goes through `firebaseKey`.
+ */
+function pathKey(segment: string): string {
+    return HASHED_SEGMENT.test(segment) ? segment : firebaseKey(segment);
 }

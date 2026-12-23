@@ -10,10 +10,12 @@ import {
     inflated,
     openOnPhone,
     PHONE_BACKUP_BRANCHES,
+    PHONE_HEARD_BRANCH,
     phoneHashedSegment,
     phoneKeyFrom,
     phoneKeyText,
     readPhoneBackup,
+    readPhoneHeard,
 } from '@iptvnator/shared/firebase-backup/phone';
 import {
     deriveBackupKey,
@@ -350,6 +352,39 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
         const v = seal({}, randomBytes(32), `account-lists/${segment}`);
         seedAt(['account-lists', segment], { at: 1002, by: 'pc-1', v });
         expect(await listsOf(M3U)).toBe('damaged');
+    });
+
+    it('reads apart the titles a PC heard, one account and one type at a time (4.7)', async () => {
+        const heard = (type: string, id: number, at: number, n: string) => ({
+            kind: 'heard' as const,
+            key: k(XTREAM, type, String(id)),
+            at,
+            value: { type, xtream_id: id, f: 1, v: 'french', n, t: 5 },
+        });
+        await pcSends(
+            ...ACCOUNTS,
+            heard('movie', 7, 1003, 'NL - Heat (1995)'),
+            { ...heard('movie', 8, 1004, ''), value: null },
+            heard('series', 9, 1005, 'EN - Dark')
+        );
+        const place = await phoneHashedSegment(XTREAM);
+        seedAt([PHONE_HEARD_BRANCH, place, 'movie', '10'], { at: 1, v: 'x' });
+        const from = fake.requests.length;
+        await expect(
+            readPhoneHeard(client, session, place, 'movie')
+        ).resolves.toEqual([
+            { id: 7, f: true, v: 'french', n: 'NL - Heat (1995)', t: 5 },
+        ]);
+        expect(fake.requests.length - from).toBe(1);
+        await expect(
+            readPhoneHeard(
+                client,
+                session,
+                await phoneHashedSegment(M3U),
+                'movie'
+            )
+        ).resolves.toEqual([]);
+        expect(PHONE_HEARD_BRANCH).toBe(backupBranch('heard'));
     });
 
     it('names each branch and each field of a place as the PC does', async () => {
