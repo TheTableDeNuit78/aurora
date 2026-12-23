@@ -20,6 +20,7 @@ import {
     DashboardDataService,
     DashboardRecommendationsService,
     DashboardTrendingService,
+    DashboardUpcomingService,
     type DashboardRecentlyAddedItem,
     type GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
@@ -60,13 +61,19 @@ describe('dashboard « Nouveautés » cards', () => {
         rails?: DashboardRailsSettings;
         /** D798: the account's titles a closing country tells apart. */
         apart?: ReadonlySet<string>;
+        /** The home page's own rows read (`dashboardReady`). */
+        ready?: ReturnType<typeof signal<boolean>>;
     }) {
         const history = signal(options.history ?? []);
+        const apart = jest.fn<
+            ReadonlySet<string> | null,
+            [account: string, listing: string, type: string, ask: boolean]
+        >(() => options.apart ?? null);
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: AccountTitleCountriesService,
-                    useValue: { apart: () => options.apart ?? null },
+                    useValue: { apart },
                 },
                 ...[
                     MatSnackBar,
@@ -76,6 +83,7 @@ describe('dashboard « Nouveautés » cards', () => {
                     RuntimeCapabilitiesService,
                     DashboardTrendingService,
                     DashboardRecommendationsService,
+                    DashboardUpcomingService,
                 ].map((provide) => ({ provide, useValue: {} })),
                 {
                     provide: SettingsStore,
@@ -117,6 +125,7 @@ describe('dashboard « Nouveautés » cards', () => {
                         ]),
                         reloadGlobalRecentItems: jest.fn(),
                         reloadGlobalFavorites: jest.fn(),
+                        dashboardReady: options.ready,
                     },
                 },
                 {
@@ -128,7 +137,7 @@ describe('dashboard « Nouveautés » cards', () => {
         const component = TestBed.runInInjectionContext(
             () => new WorkspaceDashboardRailsComponent()
         );
-        return { component, history };
+        return { component, history, apart };
     }
 
     it('writes no account line, and keeps no room for one, with one account', () => {
@@ -164,6 +173,37 @@ describe('dashboard « Nouveautés » cards', () => {
 
         expect(film.titleCountries?.apart).toBe(apart);
         expect(series.titleCountries?.apart).toBe(apart);
+    });
+
+    // 3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1: the home page asks the database for
+    // its countries only once its own rows are in — the database runs one
+    // query at a time, and the account's first slice went ahead of the
+    // favorites and the newest titles the showcase waits for.
+    it('asks for the countries only once the home page’s rows are in', () => {
+        const ready = signal(false);
+        const { component, apart } = build({
+            accounts: 1,
+            items: [added(1, 40)],
+            apart: new Set(['FR|title 1']),
+            ready,
+        });
+
+        component.xtreamRecentMovieCards();
+        expect(apart).toHaveBeenLastCalledWith(
+            'p1',
+            expect.any(String),
+            'movie',
+            false
+        );
+
+        ready.set(true);
+        component.xtreamRecentMovieCards();
+        expect(apart).toHaveBeenLastCalledWith(
+            'p1',
+            expect.any(String),
+            'movie',
+            true
+        );
     });
 
     it('keeps the name as written on a card of an account that is not Xtream', () => {

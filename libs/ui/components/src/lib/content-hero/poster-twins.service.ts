@@ -67,8 +67,8 @@ export class PosterTwins {
         string,
         { broken: number; drawn: boolean }
     >();
-    private readonly phone = globalThis.matchMedia?.(PHONE_UPRIGHT_MEDIA);
     private readonly deaths = signal(0);
+    private readonly phone = globalThis.matchMedia?.(PHONE_UPRIGHT_MEDIA);
 
     /**
      * How many sites died this session: a template that draws `addresses`

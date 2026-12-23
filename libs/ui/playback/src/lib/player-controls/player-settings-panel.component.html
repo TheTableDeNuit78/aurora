@@ -539,29 +539,4 @@
             </div>
         </section>
     }
-
-    <!-- Idea 1: folded, since nothing tells whether it is on already. -->
-    @if (rtxCard()) {
-        <section
-            class="player-settings__group"
-            data-test-id="player-settings-rtx"
-        >
-            <button
-                type="button"
-                class="player-settings__option"
-                [attr.aria-expanded]="rtxNoteOpen()"
-                (click)="rtxNoteOpen.set(!rtxNoteOpen())"
-            >
-                <span>{{ 'EMBEDDED_MPV.PLAYER.RTX_VIDEO' | translate }}</span>
-                <mat-icon
-                    [svgIcon]="rtxNoteOpen() ? 'expand_less' : 'expand_more'"
-                />
-            </button>
-            @if (rtxNoteOpen()) {
-                <p #rtxNote class="player-settings__note">
-                    {{ 'EMBEDDED_MPV.PLAYER.RTX_VIDEO_NOTE' | translate }}
-                </p>
-            }
-        </section>
-    }
 </div>

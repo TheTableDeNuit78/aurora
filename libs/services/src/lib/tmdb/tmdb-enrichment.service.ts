@@ -1,9 +1,5 @@
 import { Injectable, Injector, inject } from '@angular/core';
-import {
-    TmdbMetadataClient,
-    type TmdbCollectionRef,
-} from '@iptvnator/shared/tmdb';
-import { TmdbCollectionService } from './tmdb-collection.service';
+import { TmdbMetadataClient } from '@iptvnator/shared/tmdb';
 import type { TmdbMatchService, TmdbMatchIdentity } from './tmdb-match.service';
 import { TmdbApiService } from './tmdb-api.service';
 import { TmdbCacheService } from './tmdb-cache.service';
@@ -14,7 +10,6 @@ import { tellTmdbSheetName } from './tmdb-sheet-names';
 import { TmdbTrendingService } from './tmdb-trending.service';
 import {
     TmdbPersonDetails,
-    TmdbPersonSearchResult,
     TmdbSeasonDetails,
     TmdbTrendingEntry,
     TmdbEnrichmentQuery,
@@ -133,11 +128,6 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
         return this.trending.getTrendingWeek(limit);
     }
 
-    /** A film's saga asked before the click; its sheet's row takes it. */
-    askSagaAhead(ref: TmdbCollectionRef | null | undefined): void {
-        this.injector.get(TmdbCollectionService).askAhead(ref);
-    }
-
     /** A person asked before the click; `getPersonDetails` takes the answer. */
     askPersonAhead(personId: number): void {
         this.person.askAhead(personId);
@@ -147,15 +137,5 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
         personId: number
     ): Promise<TmdbPersonDetails | null> {
         return this.person.getPersonDetails(personId);
-    }
-
-    /**
-     * Idea 116: the people of a name typed in the search, nobody without
-     * TMDB; the code that asks comes with the first name, off startup.
-     */
-    async findPeople(name: string): Promise<TmdbPersonSearchResult[]> {
-        if (!this.isEnabled()) return [];
-        const { TmdbPeopleService } = await import('./tmdb-people.service');
-        return this.injector.get(TmdbPeopleService).findPeople(name);
     }
 }

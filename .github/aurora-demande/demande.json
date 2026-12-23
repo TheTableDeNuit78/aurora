@@ -1,80 +1,84 @@
 {
- "source": "e2cabf3b9be5b730e0d6fe38fa15770fb11f7320",
+ "source": "7818e10e643c00a513050b2b4df7967882adc03b",
  "lots": [
-  "f3",
-  "lot-tele-un.json"
+  "f7",
+  "next-episode-line.component.spec.ts",
+  "series-suivies-e2e.json"
  ],
- "base": "d093ec053d0b316d36ccb1109c43bdd4a44882ab",
- "copie": "f3",
- "verts": [],
+ "base": "46ad12306fd5bc827e73790f9075037503baf97b",
+ "copie": "f7",
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-continue-watching.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "nouvel-episode-avant.png",
+    "nouvel-episode-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "cette-semaine-avant.png",
+    "cette-semaine-apres.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
+   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "tele-guide-sans-chaine",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
-    ],
-    "tombe": "hides the header contribution and closes the guide when EPG is disabled",
-    "dit": ""
-   },
-   {
-    "id": "tele-guide-d-une-autre",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
-    ],
-    "tombe": "hides the header contribution and closes the guide when EPG is disabled",
-    "dit": ""
-   },
-   {
-    "id": "tele-arrivee-reste",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
-    ],
-    "tombe": "hides the header contribution and closes the guide when EPG is disabled",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
-   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/database/operations/programme-search.operations.ts",
-   "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/content.events.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
-   "apps/electron-backend/src/app/workers/database-worker.types.ts",
-   "apps/electron-backend/src/app/workers/database.worker.ts",
+   "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "apps/electron-backend-e2e/src/dashboard-continue-watching.e2e.ts",
+   "apps/web/src/app/settings/settings-change-tracking.ts",
+   "apps/web/src/app/settings/settings-dashboard-section.component.html",
+   "apps/web/src/app/settings/settings-form.utils.ts",
+   "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts",
+   "apps/web/src/app/xtream-daily-update-runtime.ts",
+   "apps/web/src/app/xtream-daily-update.ts",
+   "apps/web/src/app/xtream-new-episodes.ts",
+   "apps/web/src/app/xtream-update-arrivals.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/programme-search.interface.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts"
+   "libs/portal/shared/data-access/src/index.ts",
+   "libs/portal/shared/data-access/src/lib/new-episodes/index.ts",
+   "libs/portal/shared/data-access/src/lib/new-episodes/new-episodes.check.spec.ts",
+   "libs/portal/shared/data-access/src/lib/new-episodes/new-episodes.check.ts",
+   "libs/portal/shared/data-access/src/lib/new-episodes/new-episodes.service.ts",
+   "libs/services/src/lib/settings-store.service.spec.ts",
+   "libs/shared/interfaces/src/lib/settings.interface.ts",
+   "libs/ui/components/src/index.ts",
+   "libs/ui/components/src/lib/detail-ui/next-episode-day.ts",
+   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/next-episode-line.component.ts",
+   "libs/workspace/dashboard/data-access/src/index.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-continue-watching.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-upcoming.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-upcoming.service.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-upcoming.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts"
   ]
  }
 }

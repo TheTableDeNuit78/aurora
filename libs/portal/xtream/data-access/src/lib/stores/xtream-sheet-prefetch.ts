@@ -1,17 +1,10 @@
 import { inject, Injectable } from '@angular/core';
-import {
-    PHONE_CALM,
-    TmdbAiringService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { TmdbAiringService, TmdbEnrichmentService } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
-import {
-    getXtreamVodInfo,
-    type TmdbEnrichedCastMember,
-    type XtreamSerieDetails,
-    type XtreamVodDetails,
+import type {
+    XtreamSerieDetails,
+    XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
-import { pickCreators } from '@iptvnator/shared/tmdb';
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
 import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
@@ -97,7 +90,6 @@ export class XtreamSheetPrefetch {
     private readonly kept = inject(XtreamKeptSheets);
     private readonly positionsAhead = inject(XtreamPositionsAhead);
     private readonly categoriesAhead = inject(XtreamCategoryRowsAhead);
-    private readonly phoneCalm = inject(PHONE_CALM);
     private readonly logger = createLogger('XtreamSheetPrefetch');
     private readonly queue = createSheetPrefetchQueue();
     private readonly withStore = createSheetAheadStores(
@@ -188,14 +180,6 @@ export class XtreamSheetPrefetch {
         // outside the queue — a sheet whole already still wants it.
         this.categoriesAhead.readAhead(source.playlistId, target.kind);
         const id = String(target.id);
-        // The phone hot or short of battery (the mobile app, 3.22): only what
-        // is read on the spot. Pressed or not: a finger that scrolls presses
-        // a card too. The sheet asks for itself as it opens.
-        if (this.phoneCalm()) {
-            if (target.kind === 'vod')
-                this.readPositionAhead(source.playlistId, id);
-            return;
-        }
         const key = xtreamDetailsAnswerKey(target.kind, source.playlistId, id);
         const run =
             target.kind === 'vod'
@@ -327,11 +311,7 @@ export class XtreamSheetPrefetch {
             id,
             vodInfoForEnrichment(selection)
         );
-        const drawn = sheet.draw(selection);
-        if (drawn !== selection) {
-            this.askSaga(source, drawn);
-            return null;
-        }
+        if (sheet.draw(selection) !== selection) return null;
         return async () => {
             const { enrichVodSelectionWithTmdb } =
                 await import('./xtream-tmdb-enrichment');
@@ -344,21 +324,9 @@ export class XtreamSheetPrefetch {
                     sheet.memory
                 )
             );
-            const merged = sheet.draw(selection);
-            if (merged === selection) this.keepNothing(key, source);
-            else this.askSaga(source, merged);
+            if (sheet.draw(selection) === selection)
+                this.keepNothing(key, source);
         };
-    }
-
-    /**
-     * 5-FICHES-SAGA-AVANT-LE-CLIC-F4: a merged film's saga, asked before its
-     * sheet opens instead of once it is drawn. The opening never waits for it.
-     */
-    private askSaga(source: SheetAheadSource, drawn: unknown): void {
-        if (!source.isCurrent()) return;
-        this.tmdb.askSagaAhead(
-            getXtreamVodInfo(drawn as XtreamVodDetails)?.tmdb_collection
-        );
     }
 
     private async series(
@@ -419,12 +387,7 @@ export class XtreamSheetPrefetch {
             JSON.parse(known) as XtreamSerieDetails
         );
         const info = sheet.drawSeries(item).item['info'] as
-            | {
-                  tmdb_id?: unknown;
-                  tmdb_directors?: TmdbEnrichedCastMember[];
-              }
-            | null
-            | undefined;
+            { tmdb_id?: unknown } | null | undefined;
         const tmdbId = info?.tmdb_id;
         if (typeof tmdbId !== 'number') return;
         void this.airing
@@ -432,10 +395,6 @@ export class XtreamSheetPrefetch {
             .catch((error) =>
                 this.logger.debug('Next episode not asked ahead', error)
             );
-        // « Du même créateur » (5-FICHES-SAGA-AVANT-LE-CLIC-F4): its people,
-        // the ones `SerialDetailsCreatorService` reads once the sheet opens.
-        for (const creator of pickCreators(info?.tmdb_directors))
-            this.tmdb.askPersonAhead(creator.id);
     }
 
     /**

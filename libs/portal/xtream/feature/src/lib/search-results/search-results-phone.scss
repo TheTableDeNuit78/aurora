@@ -12,22 +12,19 @@ $heading: var(--app-heading-color, #eeeef2);
 $line: var(--app-search-border, #24242e);
 $widget: var(--app-widget-bg, #1a1a22);
 $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
-@use '../../../../../../ui/styles/touch-zone';
-
 $gutter: var(--search-layout-gutter, 16px);
 
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     // 1. The filters (`.pastilles`): one line that slides sideways, edge to
     // edge (the whole line of the layout's filters, past its gutter),
-    // without a scrollbar. The 7px above and below are the pills' room under
-    // the finger, given back (4px above and 2 below stay).
+    // without a scrollbar.
     :host .search-pills {
         display: flex;
         flex: 1 1 100%;
         gap: 8px;
         min-width: 0;
-        margin: -3px calc(-1 * #{$gutter}) -5px;
-        padding: 7px $gutter;
+        margin: 0 calc(-1 * #{$gutter});
+        padding: 4px $gutter 2px;
         overflow-x: auto;
         overflow-y: hidden;
         overscroll-behavior-x: contain;
@@ -40,8 +37,6 @@ $gutter: var(--search-layout-gutter, 16px);
 
     // `.pastille`: lit, the violet veil and its tick (`.pastille.active`).
     :host .search-pill {
-        @include touch-zone.zone;
-        position: relative;
         flex: none;
         display: inline-flex;
         align-items: center;
@@ -85,15 +80,6 @@ $gutter: var(--search-layout-gutter, 16px);
     :host .search-group {
         margin: 0;
         padding-top: 24px;
-    }
-
-    // Three people at most: they fit, and the row stays inside the margin
-    // (a sheet's runs to the screen's edges; here the list would slide).
-    :host .search-people {
-        --detail-gutter: 0px;
-
-        margin: 0;
-        padding: 24px 0 0;
     }
 
     :host .search-group .search-group__title {

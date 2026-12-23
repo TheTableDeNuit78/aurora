@@ -7,31 +7,21 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import {
-    TranslateModule,
-    TranslatePipe,
-    TranslateService,
-} from '@ngx-translate/core';
+import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
 import {
-    hiddenTitleKeysOf,
     SearchFilters,
     XtreamContentItem,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
     DownloadsService,
-    EpgPreferencesService,
     LazySnackBar,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
-import { CastCrewRowComponent } from '@iptvnator/ui/components';
 import { SEARCH_HOLD_MS } from './search-held-answer';
-import { ON_TV_PAUSE_MS } from './search-on-tv';
-import { PEOPLE_PAUSE_MS } from './search-people';
 import { SearchResultsComponent } from './search-results.component';
 import { SearchWaitComponent } from './search-wait.component';
 
@@ -45,21 +35,8 @@ import { SearchWaitComponent } from './search-wait.component';
 
 const TERM = 'zorglub introuvable';
 
-jest.mock('../actor/xtream-actor-route.component', () => ({}));
-
-/** Idea 116: who TMDB finds under a name typed. */
-const tmdb = {
-    isEnabled: signal(true),
-    findPeople: jest.fn(),
-    askPersonAhead: jest.fn(),
-};
-const navigate = jest.fn();
-/** Idea 57: the guide's offset, as the Settings say it. */
-const epgOffset = signal(0);
-
 class MockXtreamStore {
     readonly playlistId = signal<string | null>('p1');
-    readonly currentPlaylist = signal({ id: 'p1' });
     readonly searchTerm = signal(TERM);
     readonly searchFilters = signal<SearchFilters>({
         live: true,
@@ -70,7 +47,6 @@ class MockXtreamStore {
     readonly searchResultsTerm = signal<string | null>(null);
     readonly isSearching = signal(false);
     readonly searchError = signal(false);
-    readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
     readonly isLoadingContent = signal(false);
     readonly isLoadingCategories = signal(false);
     readonly isImporting = signal(false);
@@ -80,20 +56,11 @@ class MockXtreamStore {
     clearSearchResults = jest.fn(() => this.searchResultsTerm.set(''));
     forgetSearchAnswer = jest.fn();
     searchContent = jest.fn();
-    prepareSearch = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
 describe('SearchResultsComponent — where the layout puts each part', () => {
     let fixture: ComponentFixture<SearchResultsComponent>;
-
-    beforeEach(() => {
-        navigate.mockReset();
-        tmdb.isEnabled.set(true);
-        tmdb.findPeople.mockReset().mockResolvedValue([]);
-        tmdb.askPersonAhead.mockReset();
-        epgOffset.set(0);
-    });
 
     function render(): HTMLElement {
         const params = convertToParamMap({ q: TERM });
@@ -104,7 +71,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 {
                     provide: Router,
                     useValue: {
-                        navigate,
+                        navigate: jest.fn(),
                         url: '/workspace/xtreams/p1/search',
                     },
                 },
@@ -128,17 +95,14 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     useValue: {
                         showFrenchContentOnly: signal(false),
                         showLiveSectionTitles: signal(false),
-                        resolvedEpgOffsetMinutes: epgOffset,
                     },
                 },
                 { provide: LazySnackBar, useValue: { open: jest.fn() } },
-                { provide: TmdbEnrichmentService, useValue: tmdb },
             ],
         });
         TestBed.overrideComponent(SearchResultsComponent, {
             set: {
                 imports: [
-                    CastCrewRowComponent,
                     FormsModule,
                     MatCheckboxModule,
                     MatIcon,
@@ -186,7 +150,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 XtreamStore
             ) as unknown as MockXtreamStore;
             store.searchTerm.set(typed);
-            store.isSearching.set(typed.length >= 2);
+            store.isSearching.set(typed.length >= 3);
             fixture.detectChanges();
             return shown(page);
         }
@@ -210,12 +174,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
         function shown(page: HTMLElement): string {
             const area = page.querySelector('.results-container') as Element;
             const empty = area.querySelector('app-empty-state')?.textContent;
-            const people = [...area.querySelectorAll('.person')].map(
-                (person) =>
-                    `${person.querySelector('.person__name')?.textContent} (${person.querySelector('.person__role')?.textContent})`
-            );
             const parts = [
-                ...people,
                 area.querySelector('.loading-state') && 'spinner',
                 empty?.includes('SEARCH_VIEW.INITIAL_TITLE') && 'start',
                 empty?.includes('SEARCH_VIEW.NO_RESULTS_FOR') &&
@@ -237,11 +196,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
 
         it('keeps the start, « Aucun résultat », then the list on screen until the next answer lands', () => {
             const page = render();
-            expect(type(page, 'a')).toBe('start for « a »');
-            expect(type(page, 'am')).toBe('start for «  »');
-            // Two letters that find nothing are still being typed.
-            expect(answer(page, [])).toBe('start for « am »');
-            expect(type(page, 'ame')).toBe('start for « am »');
+            expect(type(page, 'am')).toBe('start for « am »');
+            expect(type(page, 'ame')).toBe('start for «  »');
             expect(answer(page, [])).toBe('nothing found + alert for « ame »');
             expect(type(page, 'amel')).toBe(
                 'nothing found + alert for « ame »'
@@ -258,10 +214,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             // Another list starts at its top, wherever the last one was.
             expect(answer(page, ['Amélie'])).toBe('1 cards for « ameli »');
             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
-
-            // Idea 117: « tu tapes « M6 » en haut, et la chaîne sort ».
-            type(page, 'M6');
-            expect(answer(page, ['FR - M6 HEVC'])).toBe('1 cards for « M6 »');
         });
 
         it('says it waits once a search lasts, however many letters it took', () => {
@@ -279,442 +231,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             // The next search holds again.
             answer(page, ['Amélie']);
             expect(type(page, 'amelie')).toBe('1 cards for « ameli »');
-        });
-
-        // Idea 116: « tu tapes « Jason Statham » : sa photo sort en haut des
-        // résultats, et un clic ouvre sa fiche, avec ses films qui sont chez
-        // toi ».
-        describe('whoever’s name is typed', () => {
-            const STATHAM = {
-                id: 976,
-                name: 'Jason Statham',
-                profile_path: '/jason.jpg',
-                popularity: 10.3,
-                known_for: [{ id: 107, title: 'Snatch', vote_count: 10623 }],
-            };
-            const HIM = 'Jason Statham (Snatch)';
-
-            /** The typing pauses for `ms`; TMDB answers at once. */
-            async function pause(page: HTMLElement, ms = PEOPLE_PAUSE_MS) {
-                await jest.advanceTimersByTimeAsync(ms);
-                fixture.detectChanges();
-                return shown(page);
-            }
-
-            /** The page opened, its own term asked, then `typed` answered. */
-            async function search(typed: string, titles: string[]) {
-                const page = render();
-                await pause(page, 0);
-                tmdb.findPeople.mockClear().mockResolvedValue([STATHAM]);
-                type(page, typed);
-                answer(page, titles);
-                return page;
-            }
-
-            it('shows their photo above the titles once the typing pauses, never « Aucun résultat », and opens their page', async () => {
-                const page = await search('jason stath', []);
-                expect(shown(page)).toBe(
-                    'nothing found + alert for « jason stath »'
-                );
-                type(page, 'jason statham');
-                answer(page, []);
-                await pause(page, PEOPLE_PAUSE_MS - 1);
-                expect(tmdb.findPeople).not.toHaveBeenCalled();
-                expect(await pause(page, 1)).toBe(
-                    `${HIM} + 0 cards for « jason statham »`
-                );
-                expect(tmdb.findPeople.mock.calls).toEqual([['jason statham']]);
-                const row = page.querySelector(
-                    '[data-test-id="search-people"]'
-                ) as Element;
-                expect(row.querySelector('h3')?.textContent).toContain(
-                    'PORTALS.SEARCH_VIEW.GROUP_PEOPLE'
-                );
-                expect(row.querySelector('img')?.src).toBe(
-                    'https://image.tmdb.org/t/p/w185/jason.jpg'
-                );
-                expect(
-                    row.compareDocumentPosition(
-                        page.querySelector('.results-grid') as Element
-                    ) & Node.DOCUMENT_POSITION_FOLLOWING
-                ).toBeTruthy();
-
-                const him = row.querySelector('.person') as HTMLElement;
-                him.dispatchEvent(
-                    Object.assign(new Event('pointerdown'), {
-                        button: 0,
-                        isPrimary: true,
-                    })
-                );
-                expect(tmdb.askPersonAhead).toHaveBeenCalledWith(976);
-                him.click();
-                expect(navigate).toHaveBeenCalledWith([
-                    '/workspace/xtreams',
-                    'p1',
-                    'actor',
-                    976,
-                ]);
-            });
-
-            it('keeps them from letter to letter, and lets them go with their name, without asking', async () => {
-                const page = await search('jason statham', ['Jason Bourne']);
-                await pause(page);
-                tmdb.findPeople.mockClear();
-
-                expect(type(page, 'jason stat')).toBe(
-                    `${HIM} + 1 cards for « jason statham »`
-                );
-                expect(answer(page, ['Jason Bourne'])).toBe(
-                    `${HIM} + 1 cards for « jason stat »`
-                );
-                type(page, 'avatar');
-                expect(answer(page, ['Avatar'])).toBe('1 cards for « avatar »');
-                expect(tmdb.findPeople).not.toHaveBeenCalled();
-            });
-
-            it('asks the page’s own term at once, or once TMDB is there: Back from their page finds them there', async () => {
-                // A phone whose PC has not lent its TMDB yet.
-                tmdb.isEnabled.set(false);
-                const page = render();
-                await pause(page);
-                expect(tmdb.findPeople).not.toHaveBeenCalled();
-                tmdb.isEnabled.set(true);
-                fixture.detectChanges();
-                await pause(page, 0);
-                expect(tmdb.findPeople.mock.calls).toEqual([[TERM]]);
-            });
-
-            it('never pushes a list already scrolled', async () => {
-                const page = await search('jason statham', ['A', 'B']);
-                Object.defineProperty(
-                    page.querySelector('.results-container'),
-                    'scrollTop',
-                    { value: 400 }
-                );
-                expect(await pause(page)).toBe('2 cards for « jason statham »');
-                expect(tmdb.findPeople).toHaveBeenCalledTimes(1);
-            });
-
-            it('asks for nobody among the channels alone, and leaves the search as it is when TMDB fails', async () => {
-                const page = await search('jason statham', ['A']);
-                tmdb.findPeople.mockRejectedValue(new Error('offline'));
-                expect(await pause(page)).toBe('1 cards for « jason statham »');
-
-                tmdb.findPeople.mockClear().mockResolvedValue([STATHAM]);
-                const store = TestBed.inject(
-                    XtreamStore
-                ) as unknown as MockXtreamStore;
-                store.searchFilters.set({
-                    live: true,
-                    movie: false,
-                    series: false,
-                });
-                type(page, 'jason stat');
-                answer(page, []);
-                expect(await pause(page)).toBe(
-                    'nothing found + alert for « jason stat »'
-                );
-                expect(tmdb.findPeople).not.toHaveBeenCalled();
-            });
-        });
-
-        // Idea 57: « tu tapes « Koh-Lanta » dans la Recherche : en plus des
-        // films et des séries, « À la télé », avec la chaîne et l'heure. Un
-        // clic lance la chaîne si c'est en cours, sinon ouvre l'émission dans
-        // le Guide ».
-        describe('a programme’s name is typed', () => {
-            const dbSearchProgrammes = jest.fn();
-            const at = (day: number, hour: number, minute = 0) =>
-                new Date(2026, 11, day, hour, minute).toISOString();
-            /** Wednesday 23 December 2026, half past eight in the evening. */
-            const NOW = Date.parse(at(23, 20, 30));
-            const programme = (
-                title: string,
-                start: string,
-                stop: string,
-                ...channels: string[]
-            ) => ({
-                title,
-                description: 'Le conseil.',
-                start,
-                stop,
-                channels: channels.map((name, index) => ({
-                    xtreamId: 41 + index,
-                    categoryId: 7,
-                    title: name,
-                    posterUrl: null,
-                })),
-            });
-            const ON_NOW = programme(
-                'Koh-Lanta',
-                at(23, 20),
-                at(23, 22, 5),
-                'TF1 HEVC',
-                'TF1 HD'
-            );
-            const TOMORROW = programme(
-                'Koh-Lanta : le choc',
-                at(24, 20, 55),
-                at(24, 23),
-                'W9'
-            );
-
-            beforeEach(() => {
-                jest.setSystemTime(NOW);
-                dbSearchProgrammes
-                    .mockReset()
-                    .mockResolvedValue([ON_NOW, TOMORROW]);
-                Object.defineProperty(window, 'electron', {
-                    configurable: true,
-                    value: { dbSearchProgrammes },
-                });
-            });
-            afterEach(() => {
-                Reflect.deleteProperty(window, 'electron');
-            });
-
-            function open(): HTMLElement {
-                const page = render();
-                const translate = TestBed.inject(TranslateService);
-                translate.setTranslation('fr', {
-                    PORTALS: {
-                        SEARCH_VIEW: {
-                            GROUP_TV: 'À la télé',
-                            TV_NOW: '{{channel}}, jusqu’à {{time}}',
-                            TV_TODAY: '{{channel}}, aujourd’hui à {{time}}',
-                            TV_TOMORROW: '{{channel}}, demain à {{time}}',
-                            TV_DAY: '{{channel}}, {{day}} à {{time}}',
-                        },
-                    },
-                });
-                translate.use('fr');
-                return page;
-            }
-
-            /** The typing pauses for `ms`; what « À la télé » then says. */
-            async function pause(page: HTMLElement, ms = ON_TV_PAUSE_MS) {
-                await jest.advanceTimersByTimeAsync(ms);
-                fixture.detectChanges();
-                return onTv(page);
-            }
-
-            const group = (page: HTMLElement) =>
-                page.querySelector('[data-test-id="search-group-tv"]');
-            const rowsOf = (page: HTMLElement) => [
-                ...(group(page)?.querySelectorAll('button') ?? []),
-            ];
-            const onTv = (page: HTMLElement) =>
-                rowsOf(page).map((row) =>
-                    [...row.children].map((part) => part.textContent).join(': ')
-                );
-            const KOH_LANTA = [
-                'Koh-Lanta: TF1 HD, jusqu’à 22:05',
-                'Koh-Lanta : le choc: W9, demain à 20:55',
-            ];
-
-            it('says its channel and its hour under everything once the typing pauses, « Me prévenir » still there', async () => {
-                const page = open();
-                type(page, 'koh');
-                answer(page, []);
-                // The page's first term: Back from the channel finds it there.
-                expect(await pause(page, 0)).toEqual(KOH_LANTA);
-                expect(dbSearchProgrammes.mock.calls).toEqual([
-                    [
-                        {
-                            playlistId: 'p1',
-                            term: 'koh',
-                            nowMs: NOW,
-                            excludeHidden: false,
-                        },
-                    ],
-                ]);
-                expect(shown(page)).toBe('alert + 0 cards for « koh »');
-                expect(group(page)?.querySelector('h2')?.textContent).toContain(
-                    'À la télé'
-                );
-                expect(
-                    page.querySelector('app-search-wait')
-                        ?.previousElementSibling
-                ).toBe(group(page));
-                // The group is on screen: nothing to go down to.
-                expect(
-                    page.querySelector('[data-test-id="search-on-tv"]')
-                ).toBeNull();
-
-                // Then never at each letter, and never before the titles.
-                type(page, 'koh lanta');
-                await pause(page);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
-                answer(page, []);
-                await pause(page, ON_TV_PAUSE_MS - 1);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
-                expect(await pause(page, 1)).toEqual(KOH_LANTA);
-                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
-
-                // An answer come after the next letters' is no longer theirs.
-                let late: (hits: unknown[]) => void = () => undefined;
-                dbSearchProgrammes.mockReturnValueOnce(
-                    new Promise((done) => (late = done))
-                );
-                type(page, 'koh');
-                answer(page, []);
-                await pause(page);
-                type(page, 'koh lanta');
-                answer(page, []);
-                await pause(page);
-                late([]);
-                expect(await pause(page, 0)).toEqual(KOH_LANTA);
-            });
-
-            it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {
-                const page = open();
-                type(page, 'koh');
-                answer(page, []);
-                await pause(page);
-                expect(type(page, 'koh ch')).toContain('koh');
-                expect(onTv(page)).toEqual([KOH_LANTA[1]]);
-                type(page, 'avatar');
-                expect(onTv(page)).toEqual([]);
-
-                type(page, 'koh');
-                answer(page, []);
-                fixture.componentInstance.excludeHidden.set(true);
-                fixture.detectChanges();
-                await pause(page);
-                expect(dbSearchProgrammes).toHaveBeenLastCalledWith(
-                    expect.objectContaining({
-                        term: 'koh',
-                        excludeHidden: true,
-                    })
-                );
-
-                // « TV en direct » unticked, or two letters: a channel's.
-                dbSearchProgrammes.mockClear();
-                type(page, 'M6');
-                answer(page, []);
-                expect(await pause(page)).toEqual([]);
-                const store = TestBed.inject(
-                    XtreamStore
-                ) as unknown as MockXtreamStore;
-                store.searchFilters.set({
-                    live: false,
-                    movie: true,
-                    series: true,
-                });
-                type(page, 'koh');
-                answer(page, []);
-                expect(await pause(page)).toEqual([]);
-                expect(dbSearchProgrammes).not.toHaveBeenCalled();
-            });
-
-            it('plays its channel, not in HEVC when another shows it, and names a programme to come for the guide', async () => {
-                const page = open();
-                type(page, 'koh');
-                answer(page, []);
-                await pause(page);
-                const [now, tomorrow] = rowsOf(page);
-                now.click();
-                tomorrow.click();
-
-                const arrivals = navigate.mock.calls.map(
-                    ([link, { state }]) => ({ link, state })
-                );
-                expect(arrivals).toEqual([
-                    {
-                        link: expect.arrayContaining(['p1', 'live']),
-                        state: expect.objectContaining({
-                            openXtreamLiveItemId: 42,
-                            openXtreamLivePlaylistId: 'p1',
-                        }),
-                    },
-                    {
-                        link: expect.arrayContaining(['p1', 'live']),
-                        state: expect.objectContaining({
-                            openXtreamLiveItemId: 41,
-                            openXtreamLiveProgramme: {
-                                title: 'Koh-Lanta : le choc',
-                                desc: 'Le conseil.',
-                                start: at(24, 20, 55),
-                                stop: at(24, 23),
-                                channel: 'W9',
-                                category: null,
-                            },
-                        }),
-                    },
-                ]);
-                expect(arrivals[0].state).not.toHaveProperty(
-                    'openXtreamLiveProgramme'
-                );
-                const store = TestBed.inject(XtreamStore);
-                expect(store.setSelectedContentType).toHaveBeenCalledWith(
-                    'live'
-                );
-            });
-
-            it('reads the hours at the guide’s offset', async () => {
-                epgOffset.set(60);
-                dbSearchProgrammes.mockResolvedValue([
-                    // Over an hour later than the guide says it.
-                    programme('Koh A', at(23, 19), at(23, 20), 'TF1'),
-                    programme('Koh B', at(23, 20), at(23, 21), 'TF1'),
-                    programme('Koh C', at(24, 23, 30), at(25, 1), 'TF1'),
-                ]);
-                const page = open();
-                type(page, 'koh');
-                answer(page, []);
-                expect(await pause(page)).toEqual([
-                    'Koh A: TF1, jusqu’à 21:00',
-                    'Koh B: TF1, aujourd’hui à 21:00',
-                    'Koh C: TF1, vendredi 25 décembre à 00:30',
-                ]);
-                expect(dbSearchProgrammes).toHaveBeenCalledWith(
-                    expect.objectContaining({ nowMs: NOW - 3_600_000 })
-                );
-            });
-
-            it('goes down to the group past every title, from beside the types', async () => {
-                const page = open();
-                // As tall as its titles: no more of them drawn by themselves.
-                Object.defineProperty(
-                    page.querySelector('.results-container'),
-                    'scrollHeight',
-                    { value: 9000 }
-                );
-                type(page, 'koh');
-                answer(
-                    page,
-                    Array.from({ length: 90 }, (_, n) => `Koh ${n}`)
-                );
-                await pause(page);
-                expect(shown(page)).toBe('60 cards for « koh »');
-                const scrollIntoView = jest.fn();
-                (group(page) as Element).scrollIntoView = scrollIntoView;
-                const down = page.querySelector(
-                    '.type-filters [data-test-id="search-on-tv"]'
-                ) as HTMLElement;
-                expect(down.textContent?.trim()).toBe('À la télé (2)');
-                down.click();
-                fixture.detectChanges();
-                expect(shown(page)).toBe('90 cards for « koh »');
-                expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
-                expect(document.activeElement).toBe(rowsOf(page)[0]);
-            });
-
-            it('leaves the search as it is when the guide fails, or is turned off', async () => {
-                const page = open();
-                dbSearchProgrammes.mockRejectedValue(new Error('locked'));
-                type(page, 'koh');
-                answer(page, []);
-                expect(await pause(page)).toEqual([]);
-                expect(shown(page)).toBe('nothing found + alert for « koh »');
-
-                dbSearchProgrammes.mockClear();
-                TestBed.inject(EpgPreferencesService).beginLoad();
-                type(page, 'koh lanta');
-                answer(page, []);
-                expect(await pause(page)).toEqual([]);
-                expect(dbSearchProgrammes).not.toHaveBeenCalled();
-            });
         });
 
         it('waits at once when nothing was answered yet', () => {

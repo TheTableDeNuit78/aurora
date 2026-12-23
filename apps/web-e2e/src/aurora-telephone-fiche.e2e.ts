@@ -784,11 +784,9 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             expect(Math.round(bouton.height)).toBe(34);
             expect(Math.round(bouton.x)).toBe(16);
             expect(bouton.y).toBeGreaterThanOrEqual(saison.y + saison.height);
-            await expect
-                .poll(() =>
-                    page.evaluate(() => document.documentElement.scrollWidth)
-                )
-                .toBeLessThanOrEqual(TELEPHONE.width);
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth)
+            ).toBeLessThanOrEqual(TELEPHONE.width);
             await expect(lignes.nth(20)).not.toBeInViewport();
             await page.screenshot({
                 path: testInfo.outputPath('fiche-serie-longue-telephone.png'),

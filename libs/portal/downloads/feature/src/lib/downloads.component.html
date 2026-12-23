@@ -46,6 +46,18 @@
                                 {{ downloadFolderParts().tail }}
                             </span>
                         </span>
+                        @if (freeSpace(); as free) {
+                            <span
+                                class="downloads__folder-free"
+                                data-test-id="downloads-free-space"
+                                [class.is-low]="free.low"
+                            >
+                                {{
+                                    'DOWNLOADS.SPACE.FREE'
+                                        | translate: { size: free.size }
+                                }}
+                            </span>
+                        }
                     } @else {
                         <span>{{ 'DOWNLOADS.NO_FOLDER' | translate }}</span>
                     }

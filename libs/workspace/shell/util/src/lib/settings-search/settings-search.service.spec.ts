@@ -457,38 +457,7 @@ describe('SettingsSearchService', () => {
         // The PC shares its library, it never joins another server (C572 A).
         expect(entries).toContain('hosted-server');
         expect(entries).not.toContain('source-server');
-        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(
-            ({ section }) => section === 'phone-app'
-        );
-        expect(inPhoneApp).toHaveLength(7);
-        expect(entries.length).toBe(
-            SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
-        );
-    });
-
-    // APK-MOBILE.md, 3.16: « L’app » is about the phone app alone.
-    it('offers « L’app » in the phone app, never in a browser', () => {
-        const app = globalThis as { AuroraPhone?: unknown };
-        const offered = () => {
-            TestBed.resetTestingModule();
-            const { service } = setup();
-            return {
-                section: service
-                    .visibleSections()
-                    .some(({ id }) => id === 'phone-app'),
-                found: service.search('vlc').map(({ entry }) => entry.id),
-            };
-        };
-        expect(offered()).toEqual({ section: false, found: [] });
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            expect(offered()).toEqual({
-                section: true,
-                found: ['phone-other-player', 'phone-player'],
-            });
-        } finally {
-            delete app.AuroraPhone;
-        }
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 2);
     });
 
     // C318 c (Hugo: the HTML5 player is the only built-in player): the

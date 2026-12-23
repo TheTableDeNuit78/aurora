@@ -107,13 +107,21 @@
                             row.item.contentType === 'catchup'
                         ) {
                             <div class="download-queue__alert">
-                                @if (row.item.errorMessage?.trim(); as error) {
+                                @if (spaceWaitedFor(row.item); as size) {
                                     <span
-                                        class="download-queue__error"
-                                        [class.is-waiting]="
-                                            row.item.status === 'queued'
-                                        "
+                                        class="download-queue__space"
+                                        data-test-id="download-waits-for-space"
                                     >
+                                        {{
+                                            'DOWNLOADS.SPACE.WAITS'
+                                                | translate: { size: size }
+                                        }}
+                                    </span>
+                                } @else if (
+                                    row.item.errorMessage?.trim();
+                                    as error
+                                ) {
+                                    <span class="download-queue__error">
                                         @if (failureKey(error); as key) {
                                             {{ key | translate }}
                                         } @else {

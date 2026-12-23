@@ -20,6 +20,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
+import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
 import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
 import {
@@ -188,6 +189,16 @@ describe('WorkspaceSourcesComponent', () => {
                 // T-TEL-COMPTES-CATALOGUE: the phone asks the PC's server.
                 provideHttpClient(),
                 provideHttpClientTesting(),
+                {
+                    provide: PwaXtreamDataSource,
+                    useValue: {
+                        countKeptLists: async () => ({
+                            live: 3,
+                            movie: 7,
+                            series: 2,
+                        }),
+                    },
+                },
                 {
                     provide: RuntimeCapabilitiesService,
                     useValue: {
@@ -1074,6 +1085,26 @@ describe('WorkspaceSourcesComponent', () => {
                 );
                 await answered();
                 expect(page.openCatalogue()).toBe('unknown');
+            });
+
+            it('in the phone app, without the PC: « … », then its own figures, never « — » (3.54)', async () => {
+                localStorage.removeItem(CONNECTION_KEY);
+                await prepareSourceConnection();
+                const phone = globalThis as { AuroraPhone?: unknown };
+                phone.AuroraPhone = { tell: jest.fn() };
+                try {
+                    activePlaylistId.set('playlist-2');
+                    fixture.detectChanges();
+                    expect(poster()?.catalogue()).toBeNull();
+                    await answered();
+                    expect(poster()?.catalogue()).toEqual({
+                        movies: 7,
+                        series: 2,
+                        live: 3,
+                    });
+                } finally {
+                    delete phone.AuroraPhone;
+                }
             });
 
             it('on the PC, counts in its base and never asks the route', async () => {

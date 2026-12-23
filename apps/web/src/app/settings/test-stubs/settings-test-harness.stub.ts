@@ -72,6 +72,7 @@ export const DEFAULT_DASHBOARD_RAILS = {
     continueWatching: true,
     liveFavorites: true,
     recentlyWatchedLive: true,
+    upcomingEpisodes: true,
     favoriteMoviesAndSeries: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,

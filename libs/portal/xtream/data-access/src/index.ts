@@ -4,7 +4,6 @@ export * from './lib/data-sources';
 export * from './lib/services';
 export { XtreamServerMirrorsService } from './lib/services/xtream-server-mirrors.service';
 export * from './lib/stores';
-export * from './lib/clicked-star-notes';
 export * from './lib/with-favorites.feature';
 export { withRecentItems } from './lib/with-recent-items';
 export * from './lib/content-metadata-backfill';

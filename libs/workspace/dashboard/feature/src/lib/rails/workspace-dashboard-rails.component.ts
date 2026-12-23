@@ -65,6 +65,7 @@ import {
     dashboardTmdbCardCatalog,
     dashboardTmdbCardSubtitle,
 } from './dashboard-tmdb-rails';
+import { injectDashboardUpcoming } from './dashboard-upcoming';
 import { connectDashboardRecentlyAdded } from './dashboard-recently-added-reload';
 import { injectNewTitlesLink } from './dashboard-new-titles-link';
 import { connectDashboardSeenPositions } from './dashboard-rail-seen';
@@ -156,8 +157,14 @@ export class WorkspaceDashboardRailsComponent {
     readonly trendingService = inject(DashboardTrendingService);
     readonly recommendationsService = inject(DashboardRecommendationsService);
     private readonly openedSheets = inject(OpenedSheetsService);
-    /** D798: a film's or a series' account, for its closing country. */
-    private readonly titleCountries = injectDashboardTitleCountries(this.data);
+    /**
+     * D798: a film's or a series' account, for its closing country — read
+     * once the home page's own rows are in (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1).
+     */
+    private readonly titleCountries = injectDashboardTitleCountries(
+        this.data,
+        this.data.dashboardReady
+    );
     /** D1202: a film's or a series' category, for the language it names. */
     private readonly categoryName = injectDashboardCategoryNames(this.data);
 
@@ -361,6 +368,17 @@ export class WorkspaceDashboardRailsComponent {
             : this.t('WORKSPACE.DASHBOARD.TMDB_RECOMMENDED');
     });
 
+    /** Idea 77: « Cette semaine dans tes séries »; see injectDashboardUpcoming. */
+    readonly upcoming = injectDashboardUpcoming({
+        rails: this.dashboardRails,
+        data: this.data,
+        languageTick: this.languageTick,
+        seriesCard: (series) =>
+            series.from === 'recent'
+                ? this.toRecentCard(series.item)
+                : this.toFavoriteCard(series.item),
+    });
+
     /** Per-rail skeleton gates; see createDashboardRailSkeletons. */
     readonly railSkeletons = createDashboardRailSkeletons(this);
 
@@ -378,6 +396,7 @@ export class WorkspaceDashboardRailsComponent {
                 () =>
                     rails.recentlyWatchedLive &&
                     this.recentLiveCardsEnriched().length > 0,
+                () => this.upcoming.cards().length > 0,
                 () =>
                     rails.liveFavorites &&
                     this.liveFavoriteCardsEnriched().length > 0,
@@ -714,6 +733,12 @@ export class WorkspaceDashboardRailsComponent {
             id: this.recentCardId(item),
             catalogStatus: item.catalogStatus,
             title: item.title,
+            // Idea 76, where a new title says « NOUVEAU ».
+            posterBadge: this.data.hasNewEpisode(item)
+                ? this.translate.instant(
+                      'WORKSPACE.DASHBOARD.NEW_EPISODE_BADGE'
+                  )
+                : null,
             imageUrl: dashboardPosterUrl(item.poster_url),
             icon: this.typeIcon(item.type),
             contentType: item.type,

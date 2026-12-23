@@ -273,45 +273,6 @@ describe('withSearch results and errors', () => {
         }
     );
 
-    // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the phone folds its titles ahead; the
-    // PC's source has nothing to ready (its database has its index).
-    it('readies the search of its account where the source can', () => {
-        expect(() => store.prepareSearch()).not.toThrow();
-
-        const prepareSearch = jest.fn();
-        Object.assign(TestBed.inject(XTREAM_DATA_SOURCE), { prepareSearch });
-        store.prepareSearch();
-        expect(prepareSearch.mock.calls).toEqual([['playlist-1']]);
-        expect(searchContent).not.toHaveBeenCalled();
-    });
-
-    // Idea 117: the web's list in memory finds « jo » anywhere in a title;
-    // the PC's database ranks its own answer (French names among them).
-    it.each([
-        [false, [3, 1]],
-        [true, [1, 2, 3]],
-    ])(
-        'keeps, of what two letters find in memory, the names they start (database: %s)',
-        async (database, shown) => {
-            jest.spyOn(
-                TestBed.inject(RuntimeCapabilitiesService),
-                'supportsXtreamSqliteDataSource',
-                'get'
-            ).mockReturnValue(database);
-            searchContent.mockResolvedValue([
-                { xtream_id: 1, name: 'FR - Jobs (2013)' },
-                { xtream_id: 2, name: 'FR - Le Fils à Jo (2010)' },
-                { xtream_id: 3, title: 'FR - Jo (1972)' },
-            ]);
-
-            await store.searchContent('jo', ['movie']);
-
-            expect(store.searchResults().map((row) => row.xtream_id)).toEqual(
-                shown
-            );
-        }
-    );
-
     it('clears a previous error when the query is cleared', async () => {
         searchContent.mockRejectedValueOnce(new Error('offline'));
         await store.searchContent('news', ['live']);

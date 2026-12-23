@@ -67,6 +67,7 @@ export function createSettingsForm(
             liveFavorites: DEFAULT_DASHBOARD_RAILS_SETTINGS.liveFavorites,
             recentlyWatchedLive:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.recentlyWatchedLive,
+            upcomingEpisodes: DEFAULT_DASHBOARD_RAILS_SETTINGS.upcomingEpisodes,
             favoriteMoviesAndSeries:
                 DEFAULT_DASHBOARD_RAILS_SETTINGS.favoriteMoviesAndSeries,
             xtreamRecentlyAdded:

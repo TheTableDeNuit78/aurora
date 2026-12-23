@@ -220,8 +220,7 @@ test.describe('Material motion without the animations module', () => {
             await dialog.getByTestId('confirm-dialog-confirm').click();
             await expect(dialog).toHaveCount(0);
             // Closed, the box and its veil go together, with no fade
-            // (dialog-size.ts, styles.scss).
-            // read once: a retry would wait the fade of a veil out
+            // (dialog-size.ts, styles.scss): not a try more for the veil.
             expect(
                 await page.locator('.cdk-overlay-dark-backdrop').count()
             ).toBe(0);

@@ -16,7 +16,6 @@
 // for both players (`_player-lock.scss`).
 @use '../player-controls/phone-notch' as notch;
 @use '../portal-inline-player/player-lock' as lock;
-@use '../../../../styles/touch-zone';
 
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
@@ -123,11 +122,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         opacity: 0;
     }
 
-    // ‹: a 44 px round (lecteur.html:348), dark enough without the mock-up’s blur:
-    // over a film, it was blurred again at each image (the mobile app, 3.20).
+    // ‹: a 44 px glass round (lecteur.html:348).
     .live-player-phone__back {
-        @include touch-zone.zone;
-        position: relative;
         grid-area: back;
         justify-self: start;
         box-sizing: border-box;
@@ -140,7 +136,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 50%;
         color: #eeeef2;
-        background: rgba(20, 20, 28, 0.84);
+        background: rgba(20, 20, 28, 0.72);
+        backdrop-filter: blur(12px);
         cursor: pointer;
         pointer-events: auto;
     }

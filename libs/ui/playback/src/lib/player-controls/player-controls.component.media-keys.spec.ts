@@ -1,7 +1,6 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { ControlsChannelButtons } from './controls-channel-buttons';
 import {
     PLAYER_CHANNEL_RECALL,
     type PlayerChannelRecallHost,
@@ -15,7 +14,6 @@ import {
     createEmptyControlsState,
 } from './player-controls-defaults';
 import { PlayerControlsComponent } from './player-controls.component';
-import { playerRemoteIn } from './player-remote';
 import type {
     PlayerControlsCapabilities,
     PlayerControlsCommands,
@@ -29,7 +27,6 @@ import type {
 class FakeMediaSession {
     readonly handlers = new Map<string, MediaSessionActionHandler>();
     metadata: unknown = null;
-    readonly setPositionState = jest.fn();
 
     setActionHandler(
         action: MediaSessionAction,
@@ -42,8 +39,8 @@ class FakeMediaSession {
         }
     }
 
-    press(action: MediaSessionAction, seekTime?: number): void {
-        this.handlers.get(action)?.({ action, seekTime });
+    press(action: MediaSessionAction): void {
+        this.handlers.get(action)?.({ action } as MediaSessionActionDetails);
     }
 }
 
@@ -166,102 +163,6 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
         expect(goBack).toHaveBeenCalledTimes(2);
     });
 
-    // The mobile app, 3.35: a phone has no media key.
-    describe('the two channel buttons of a phone', () => {
-        const matchMedia = window.matchMedia;
-        const button = (name: string) =>
-            (
-                fixture.nativeElement as HTMLElement
-            ).querySelector<HTMLButtonElement>(
-                `[data-test-id="player-controls-channel-${name}"]`
-            );
-        const onPhone = (phone: boolean) => {
-            window.matchMedia = ((query: string) => ({
-                matches: phone,
-                media: query,
-                addEventListener: jest.fn(),
-                removeEventListener: jest.fn(),
-            })) as unknown as typeof window.matchMedia;
-        };
-
-        afterEach(() => {
-            window.matchMedia = matchMedia;
-        });
-
-        it('zap along Direct’s list, each side of Play', async () => {
-            onPhone(true);
-            const zapChannel = jest.fn(() => true);
-            await render({ isLive: true }, { zap: { zapChannel } });
-
-            button('after')?.click();
-            button('before')?.click();
-
-            expect(zapChannel.mock.calls).toEqual([['next'], ['previous']]);
-            fixture.detectChanges();
-            expect(button('after')?.disabled).toBe(false);
-            const row = [
-                ...(button('before')?.parentElement?.querySelectorAll(
-                    'button'
-                ) ?? []),
-            ].map((one) => one.getAttribute('data-test-id'));
-            expect(row[0]).toBe('player-controls-channel-before');
-            expect(row).toContain('player-controls-play');
-            expect(row[row.length - 1]).toBe('player-controls-channel-after');
-        });
-
-        it('grey out when the list holds no other channel, until one plays', async () => {
-            onPhone(true);
-            await render(
-                { isLive: true },
-                { zap: { zapChannel: () => false } }
-            );
-
-            button('after')?.click();
-            fixture.detectChanges();
-            expect(button('after')?.disabled).toBe(true);
-            expect(button('before')?.disabled).toBe(true);
-
-            fixture.componentRef.setInput('mediaTitle', { primary: 'TF1' });
-            fixture.detectChanges();
-            expect(button('after')?.disabled).toBe(false);
-        });
-
-        it('can be tried again once the controls were hidden', () => {
-            onPhone(true);
-            const visible = signal(true);
-            const buttons = new ControlsChannelButtons({
-                channelZap: { zapChannel: () => false },
-                state: signal({ ...createEmptyControlsState(), isLive: true }),
-                mediaTitle: signal({ primary: 'TF1' }),
-                controlsAreVisible: visible,
-                reveal: jest.fn(),
-            });
-
-            buttons.zap('next');
-            expect(buttons.alone()).toBe(true);
-            visible.set(false);
-            expect(buttons.alone()).toBe(false);
-        });
-
-        it('stay away from the PC, from a film and from a host without a list', async () => {
-            const zap = { zapChannel: () => true };
-            onPhone(false);
-            await render({ isLive: true }, { zap });
-            expect(button('after')).toBeNull();
-
-            fixture.destroy();
-            TestBed.resetTestingModule();
-            onPhone(true);
-            await render({ isLive: false, canSeek: true }, { zap });
-            expect(button('after')).toBeNull();
-
-            fixture.destroy();
-            TestBed.resetTestingModule();
-            await render({ isLive: true });
-            expect(button('after')).toBeNull();
-        });
-    });
-
     it('plays the next episode on « suivant »', async () => {
         await render({ isLive: false, canNextEpisode: true });
         const next = jest.fn();
@@ -281,33 +182,6 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
         expect(fake.commands.seekBy.mock.calls).toEqual([[15], [-15]]);
     });
 
-    // Idea 2: the little window over Windows drives the player by it.
-    it('lends its commands to the little window while it lives', async () => {
-        const zapChannel = jest.fn(() => true);
-        await render(
-            { isLive: false, canSeek: true, canNextEpisode: true },
-            { zap: { zapChannel, canZap: () => true } }
-        );
-        const page = fixture.nativeElement.parentElement as HTMLElement;
-        const remote = playerRemoteIn(page);
-
-        expect(remote?.canSeek()).toBe(true);
-        remote?.seekBy(-10);
-        expect(fake.commands.seekBy.mock.calls).toEqual([[-10]]);
-        expect(remote?.next()).toBe('episode');
-        // No subtitle in this title: no button for them.
-        expect(remote?.subtitles()).toBeNull();
-        fake.state.update((state) => ({ ...state, canNextEpisode: false }));
-        expect(remote?.next()).toBe('channel');
-        remote?.playNext();
-        expect(zapChannel.mock.calls).toEqual([['next']]);
-
-        // Another player's page has none of it, nor this one once closed.
-        expect(playerRemoteIn(surface)).toBeNull();
-        fixture.destroy();
-        expect(playerRemoteIn(page)).toBeNull();
-    });
-
     it('gives the keys back when the player closes', async () => {
         await render({ isLive: true });
         expect(session.handlers.size).toBe(4);
@@ -321,90 +195,5 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
         await render({ isLive: true }, { showControls: false });
 
         expect(session.handlers.size).toBe(0);
-    });
-
-    // APK-MOBILE.md, 3.11: Android's card (`MediaButtons.java`).
-    describe('in the phone app', () => {
-        const page = globalThis as {
-            AuroraPhone?: unknown;
-            ResizeObserver?: unknown;
-        };
-        const originalResizeObserver = page.ResizeObserver;
-        const film = {
-            isLive: false,
-            canSeek: true,
-            positionSeconds: 60,
-            durationSeconds: 3000,
-            playbackSpeed: 1.5,
-        };
-
-        beforeEach(() => {
-            page.AuroraPhone = { tell: jest.fn() };
-            page.ResizeObserver = class {
-                observe = jest.fn();
-                unobserve = jest.fn();
-                disconnect = jest.fn();
-            };
-        });
-
-        afterEach(() => {
-            delete page.AuroraPhone;
-            page.ResizeObserver = originalResizeObserver;
-        });
-
-        it('says where the film is, and moves it', async () => {
-            await render(film);
-            expect(session.setPositionState).toHaveBeenLastCalledWith({
-                position: 60,
-                duration: 3000,
-                playbackRate: 1.5,
-            });
-
-            fake.state.update((state) => ({ ...state, positionSeconds: 61 }));
-            fixture.detectChanges();
-            expect(session.setPositionState).toHaveBeenLastCalledWith(
-                expect.objectContaining({ position: 61 })
-            );
-            session.press('seekto', 900);
-            expect(fake.commands.seekTo.mock.calls).toEqual([[900]]);
-
-            // The next one is a channel: no place, and none to go to.
-            fake.state.update((state) => ({
-                ...state,
-                isLive: true,
-                canSeek: false,
-                durationSeconds: null,
-            }));
-            fixture.detectChanges();
-            expect(session.setPositionState).toHaveBeenLastCalledWith(
-                undefined
-            );
-            expect(session.handlers.has('seekto')).toBe(false);
-        });
-
-        it('leaves a film where it is when its server allows no jump', async () => {
-            await render({ ...film, jumpsBlocked: true });
-
-            session.press('seekto', 900);
-
-            expect(fake.commands.seekTo).not.toHaveBeenCalled();
-        });
-
-        it('leaves nothing behind when the player closes', async () => {
-            await render(film);
-            expect(session.handlers.has('seekto')).toBe(true);
-
-            fixture.destroy();
-
-            expect(session.handlers.size).toBe(0);
-            expect(session.setPositionState).toHaveBeenLastCalledWith();
-        });
-    });
-
-    it('says no place on the PC, whose keys have no use for it', async () => {
-        await render({ isLive: false, canSeek: true, durationSeconds: 3000 });
-
-        expect(session.setPositionState).not.toHaveBeenCalled();
-        expect(session.handlers.has('seekto')).toBe(false);
     });
 });

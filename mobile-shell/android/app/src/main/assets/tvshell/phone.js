@@ -281,8 +281,7 @@
         }
         // The app showed it done; said again as it is.
         if (saidMedia) saidMedia.playing = null;
-        if (saidPicture) saidPicture.playing = null;
-        pictureLater();
+        sayLater();
     }
 
     // ------------------------------------------------------ the small window
@@ -386,13 +385,6 @@
         });
     }
 
-    // ------------------------------------------- hot, or short of battery
-    /** Kept here for the page's code, which may come later (phone-calm.ts); its sheets read the class. */
-    function onCalm(calm) {
-        window.AuroraPhone.calm = calm;
-        document.documentElement.classList.toggle('phone-calm', calm);
-    }
-
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
         else if (order === 'back') hidden = false;
@@ -400,7 +392,6 @@
         else if (order === 'pause') cut();
         else if (order === 'media') press(args[0], args[1]);
         else if (order === 'smallWindow') onSmallWindow(args[0]);
-        else if (order === 'calm') onCalm(args[0]);
         var free = window.dispatchEvent(
             new CustomEvent('aurora:app', {
                 cancelable: true,
@@ -418,39 +409,6 @@
         if (issue.url && UNREADABLE.indexOf(issue.code) >= 0)
             tell('onPlaybackError', issue.url, issue.title || '');
     });
-
-    // ---------------------------------------------------- an address copied
-    // It carries the account's password: Android copies it, marked so, and its bubble shows
-    // dots (Secrets.java). The browser cannot say it, in neither of the two ways a page copies.
-    function copySecret(text) {
-        if (text.indexOf('://') < 0) return false;
-        tell('copySecret', text);
-        return true;
-    }
-
-    function selected() {
-        var field = document.activeElement;
-        return field && typeof field.selectionStart === 'number'
-            ? field.value.slice(field.selectionStart, field.selectionEnd)
-            : String(window.getSelection());
-    }
-
-    var execCommand = document.execCommand;
-    document.execCommand = function (command) {
-        return (
-            (/^copy$/i.test(command) && copySecret(selected())) ||
-            execCommand.apply(document, arguments)
-        );
-    };
-    var clipboard = navigator.clipboard;
-    var writeText = clipboard && clipboard.writeText;
-    if (writeText) {
-        clipboard.writeText = function (text) {
-            return copySecret(String(text))
-                ? Promise.resolve()
-                : writeText.call(clipboard, text);
-        };
-    }
 
     // -------------------------------------------------------------- opening
     // No opening animation on the phone (Hugo, 8 Dec 2026): intro-gate.ts reads this.
@@ -480,7 +438,7 @@
         observer.observe(document.body, { childList: true });
     }
 
-    window.AuroraPhone = { tell: tell, receive: receive, calm: false };
+    window.AuroraPhone = { tell: tell, receive: receive };
     // A page read again: what the one before it had asked of Android is void, its player gone.
     tell('player', false);
     tell('takesBack', false);

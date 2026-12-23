@@ -33,6 +33,7 @@ import {
     scheduleWeeklyDatabaseCheck,
 } from '../services/database-damage-check';
 import DatabaseEvents from '../events/database.events';
+import { showDownloadsOnIcon } from '../events/database/download-icon';
 import {
     resetStaleDownloads,
     setMainWindow as setDownloadsMainWindow,
@@ -81,6 +82,10 @@ import {
     registerSoundTracksReading,
     stopSoundTracksReading,
 } from '../services/sound-tracks-reading.instance';
+import {
+    startMovedPictures,
+    stopMovedPictures,
+} from '../services/moved-pictures.instance';
 import {
     startSeriesBackdropFill,
     stopSeriesBackdropFill,
@@ -136,6 +141,8 @@ export function bootstrapDeferredEvents(): void {
     // rebuild the window while the process runs, and a stale reference
     // silently swallows every DOWNLOADS_UPDATE_EVENT.
     App.onMainWindowCreated(setDownloadsMainWindow);
+    // Idea 197: how far the downloads are, on that window's taskbar icon.
+    App.onMainWindowCreated(showDownloadsOnIcon);
 }
 
 /**
@@ -180,6 +187,9 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
     // Once per account: the series list backdrops an older import lacks (C158 a).
     startSeriesBackdropFill();
 
+    // The logos and posters whose site moved (idea 55).
+    startMovedPictures();
+
     // 3R-FIREBASE: last, once the window and the base are up — the read-back
     // first (2 a), then each change sent; nothing at all without a sign-in.
     startFirebaseBackup();
@@ -196,6 +206,7 @@ export function shutdownDeferredServices(): void {
     stopSoundTracksReading();
     // Nor a series list.
     stopSeriesBackdropFill();
+    stopMovedPictures();
     // Nor the backup: its last send is over (beforeQuitDeferredServices), but
     // a window reopened during it starts a new engine, which the quit then
     // left listening and writing to the end. What waits stays on the disk.

@@ -3,7 +3,7 @@ import { truncate } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
-import { toDiskWriteError, watchDiskRefusal } from './download-disk-write';
+import { refuseWithoutRoom, watchDisk } from './download-disk-space';
 import {
     getPartialDownloadSize,
     type ReservedPartialDownloadFile,
@@ -25,6 +25,7 @@ import {
     getResponseValidator,
     getResumeOffset,
     getTotalBytes,
+    getTransferHeaders,
     getUnsatisfiedRangeTotal,
     validateResumeResponse,
 } from './download-resume-validation';
@@ -94,20 +95,6 @@ export async function transferToPartialFile(
         resumeOffset = 0;
     }
 
-    // Byte-exact transfer: Range offsets, totals, and the persisted .part
-    // must describe the SAME representation, and axios transparently decodes
-    // gzip/brotli — so content codings are refused outright.
-    const headers: Record<string, string> = {
-        ...(task.headers ?? {}),
-        'Accept-Encoding': 'identity',
-    };
-    if (resumeOffset > 0) {
-        headers.Range = `bytes=${resumeOffset}-`;
-        if (task.resumeValidator) {
-            headers['If-Range'] = task.resumeValidator;
-        }
-    }
-
     const abortController = new AbortController();
     task.abortController = abortController;
     if (task.cancelRequested || task.pauseRequested) {
@@ -132,7 +119,7 @@ export async function transferToPartialFile(
         response = await requestWithValidatedRedirects<Readable>(
             task.url,
             {
-                headers,
+                headers: getTransferHeaders(task, resumeOffset),
                 method: 'GET',
                 responseType: 'stream',
                 signal: abortController.signal,
@@ -185,6 +172,10 @@ export async function transferToPartialFile(
     }
 
     const readable = response.data;
+    // A pause or a network cut may end it while the disk is being read, before
+    // anything pipes it: unheard, that error would crash the process. The
+    // pipeline still reports it.
+    readable.on('error', () => undefined);
     // 4-22: may it step aside for a download put first? Only if this
     // server resumes it where it is.
     task.rangeResumable = acceptsByteRanges(response.status, response.headers);
@@ -214,7 +205,6 @@ export async function transferToPartialFile(
         abandonAnswer(readable);
         throw error;
     }
-    task.place = 'held';
 
     if (probingEof && effectiveOffset === resumeOffset) {
         // The EOF probe found MORE bytes at the offset the previous verified
@@ -266,6 +256,15 @@ export async function transferToPartialFile(
     // flag a short transfer but never authorize finalization.
     const completionBoundary =
         responseTotal ?? indeterminateEnd ?? carriedTotal;
+    // Idea 132: before the validator and the row change, so that a film begun
+    // earlier waits for room exactly as it was.
+    await refuseWithoutRoom(
+        readable,
+        task,
+        reservation,
+        retainedOffset,
+        totalBytes
+    );
     if (effectiveOffset === 0 && !verifyOverlap) {
         // Fresh or restarted transfer: every byte on disk will come from this
         // response, so its validator describes the file. A verify-append
@@ -307,7 +306,7 @@ export async function transferToPartialFile(
     const output = createWriteStream(reservation.partialPath, {
         flags: appendsToRetained ? 'a' : 'w',
     });
-    const diskRefused = watchDiskRefusal(readable, output);
+    const disk = watchDisk(readable, output, reservation);
     const abortStream = () => {
         readable.destroy(new Error('Download aborted'));
     };
@@ -441,8 +440,8 @@ export async function transferToPartialFile(
                 interruptedProgress.networkCode
             );
         }
-        if (diskRefused()) {
-            throw toDiskWriteError(error, task, reservation, {
+        if (disk.refused()) {
+            throw await disk.toFailure(error, task, {
                 totalBytes: provenTotal(),
                 writtenBytes: progressFloor + output.bytesWritten,
             });
@@ -451,6 +450,7 @@ export async function transferToPartialFile(
     } finally {
         stopIdleTimeout();
         stopSlowRelaunch();
+        disk.stop();
         abortController.signal.removeEventListener('abort', abortStream);
     }
 

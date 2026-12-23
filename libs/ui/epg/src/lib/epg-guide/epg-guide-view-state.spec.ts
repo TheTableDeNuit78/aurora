@@ -159,29 +159,6 @@ describe('EpgGuideViewState', () => {
         expect(state.dayKey()).toBe(getTodayEpgDateKey());
     });
 
-    // Idea 57: the guide opened on a programme found on « À la télé ».
-    it('goes to a programme’s day and says where it starts, at the guide’s offset', () => {
-        state = create();
-        state.stepDay('next');
-        const tomorrow = state.dayKey();
-        const midnight = state.axis().startMs;
-        const program: EpgProgram = {
-            start: new Date(midnight - 30 * MINUTE_MS).toISOString(),
-            stop: new Date(midnight + 30 * MINUTE_MS).toISOString(),
-            channel: 'a',
-            title: 'Koh-Lanta',
-            desc: null,
-            category: null,
-        };
-        state.goToToday();
-
-        // Half past eleven tonight, one hour later: tomorrow, at 0:30.
-        expect(state.goToProgramme(program, 60)).toBeCloseTo(120, 5);
-        expect(state.dayKey()).toBe(tomorrow);
-        expect(state.goToProgramme(program, 0)).toBeGreaterThan(5000);
-        expect(state.dayKey()).toBe(getTodayEpgDateKey());
-    });
-
     it('hides the now-line once it scrolls behind the channel column', () => {
         state = create();
         const nowX = state.nowLeftPx();

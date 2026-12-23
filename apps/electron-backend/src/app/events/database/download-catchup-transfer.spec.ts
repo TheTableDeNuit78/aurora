@@ -125,9 +125,7 @@ describe('TS archive transfer', () => {
         };
         try {
             await writeFile(path + '.part', 'old data');
-            task.catchupExpectedPartialIdentity = await readArchiveStats(
-                path + '.part'
-            );
+            task.catchupExpectedPartialIdentity = await readArchiveStats(path + '.part');
             jest.mocked(recordArchivePartial).mockImplementationOnce(
                 async (_db, id, filePath, identity) => {
                     expect(filePath).toBe(path);
@@ -204,27 +202,7 @@ describe('TS archive transfer', () => {
             await rm(dir, { recursive: true, force: true });
         }
     });
-    it.each<
-        [
-            string,
-            (task: DownloadTask, body: PassThrough) => void,
-            'held' | 'lost',
-        ]
-    >([
-        [
-            'aborted here, its place is still ours',
-            (task) => task.abortController?.abort(),
-            'held',
-        ],
-        [
-            'cut by the provider, its place is lost',
-            (_task, body) =>
-                body.destroy(
-                    Object.assign(new Error('aborted'), { code: 'ECONNRESET' })
-                ),
-            'lost',
-        ],
-    ])('never reports completion: %s', async (_label, stop, place) => {
+    it('aborts a stalled response and never reports completion', async () => {
         const dir = await mkdtemp(join(tmpdir(), 'archive-abort-'));
         const task: DownloadTask = {
             id: 2,
@@ -251,10 +229,9 @@ describe('TS archive transfer', () => {
             );
             const rejected = expect(transfer).rejects.toThrow('interrupted');
             await new Promise((resolve) => setImmediate(resolve));
-            stop(task, body);
+            task.abortController?.abort();
             await rejected;
             expect(body.destroyed).toBe(true);
-            expect(task.place).toBe(place);
         } finally {
             await rm(dir, { recursive: true, force: true });
         }

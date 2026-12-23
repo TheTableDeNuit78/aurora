@@ -123,22 +123,53 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
         });
     });
 
+    it('draws further below by touch, and three rows above', () => {
+        // The flick's 1250px, more than a screen; then a taller screen.
+        expect(nearGridRows(even, 6000, 600, null, true)).toEqual({
+            start: 17,
+            end: 27,
+        });
+        expect(nearGridRows(even, 6000, 1500, null, true)).toEqual({
+            start: 17,
+            end: 31,
+        });
+        expect(nearGridRows(even, 14_400, 600, null, true)).toEqual({
+            start: 45,
+            end: 50,
+        });
+    });
+
     describe('where it can', () => {
-        const page = (options: { touch?: boolean; storage?: unknown }) =>
+        const page = (options: {
+            touch?: boolean;
+            anchors?: boolean;
+            storage?: unknown;
+        }) =>
             ({
                 defaultView: {
                     localStorage: options.storage,
                     matchMedia: (query: string) => ({
                         matches: !!options.touch && query.includes('coarse'),
                     }),
+                    CSS: {
+                        supports: (property: string) =>
+                            !!options.anchors && property === 'overflow-anchor',
+                    },
                 },
             }) as unknown as Document;
 
-        it('stays off by touch, with the kill switch, and without a window', () => {
+        it('stays off with the kill switch, without a window, and by touch where the browser does not hold its place', () => {
             expect(canKeepNearRows(page({}))).toBe(true);
             expect(canKeepNearRows(page({ touch: true }))).toBe(false);
+            expect(canKeepNearRows(page({ touch: true, anchors: true }))).toBe(
+                true
+            );
+            const off = { getItem: () => 'off' };
+            expect(canKeepNearRows(page({ storage: off }))).toBe(false);
             expect(
-                canKeepNearRows(page({ storage: { getItem: () => 'off' } }))
+                canKeepNearRows(
+                    page({ touch: true, anchors: true, storage: off })
+                )
             ).toBe(false);
             expect(canKeepNearRows(null)).toBe(false);
             const refused = {

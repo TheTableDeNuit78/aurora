@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { xtreamContentFromColumns } from '@iptvnator/shared/interfaces';
 import type {
     DbWorkerIncomingMessage,
     DbWorkerMessage,
@@ -57,7 +56,6 @@ describe('database worker French-only content', () => {
             '../database/operations/placeholder-playlists',
             '../database/operations/french-audio-candidates.operations',
             '../database/operations/sound-tracks.operations',
-            '../services/firebase-backup/backup-heard-apart',
         ]) {
             jest.dontMock(mocked);
         }
@@ -108,7 +106,6 @@ describe('database worker French-only content', () => {
             closeWorkerDatabase: jest.fn(),
             flushWorkerSqlStatementCount: jest.fn(),
             getWorkerDatabase: jest.fn().mockResolvedValue({}),
-            getWorkerSqlite: () => 'the worker connection',
         }));
         await import('./database.worker');
         const filter = await import('../database/content-language-filter');
@@ -226,10 +223,6 @@ describe('database worker French-only content', () => {
             ),
             getPhoneCatalogText: async () => ({ count: 0, parts: [] }),
         }));
-        const readBack = jest.fn().mockResolvedValue({ marked: 0 });
-        jest.doMock('../services/firebase-backup/backup-heard-apart', () => ({
-            readBackHeard: readBack,
-        }));
         const { handle, port } = await startWorker({ frenchContentOnly: true });
         const ask = async (
             operation: DbWorkerRequestMessage['operation'],
@@ -254,14 +247,6 @@ describe('database worker French-only content', () => {
         expect(
             await ask('DB_PHONE_CATALOG', { playlistId: 'pc-1', type: 'live' })
         ).toMatchObject({ success: true, result: { count: 0 } });
-        const titles = { json: new Uint8Array([123, 125]) };
-        expect(await ask('DB_READ_BACK_HEARD', titles)).toMatchObject({
-            success: true,
-            result: { marked: 0 },
-        });
-        expect(readBack.mock.calls).toEqual([
-            ['the worker connection', titles],
-        ]);
         expect(names).not.toHaveBeenCalled();
         expect(scanOnce).not.toHaveBeenCalled();
 
@@ -316,44 +301,6 @@ describe('database worker French-only content', () => {
         await ask('all', { kind: 'all', limit: 24, frenchRule: true });
         expect(pc).toHaveBeenLastCalledWith({}, 'all', 24, undefined);
         expect(phone).toHaveBeenCalledTimes(2);
-    });
-
-    // 5-TRAJET-DES-LISTES-F3: the text carries every field the base reads for
-    // a list; one added there and forgotten in the text fails here.
-    it('answers a whole list as one text when the page asks so, else as its rows', async () => {
-        const { selectContentFields } =
-            await import('../database/operations/content-fields');
-        const names = Object.keys(selectContentFields());
-        const rows = [1, 2].map((row) =>
-            Object.fromEntries(
-                names.map((name, place) => [
-                    name,
-                    [row, `${name} é ${row}`, null][place % 3],
-                ])
-            )
-        );
-        jest.doMock('../database/operations/content.operations', () => ({
-            ...jest.requireActual('../database/operations/content.operations'),
-            getContent: async () => rows,
-        }));
-        const { handle, port } = await startWorker({});
-        const ask = async (payload: object) => {
-            await handle({
-                type: 'request',
-                requestId: 'list-1',
-                operation: 'DB_GET_CONTENT',
-                payload: { playlistId: 'pc-1', type: 'movie', ...payload },
-            });
-            const answer = port.postMessage.mock.calls.at(-1)?.[0];
-            return (answer as { result?: unknown }).result;
-        };
-
-        const text = await ask({ form: 'columns' });
-        expect(text).toEqual(expect.any(String));
-        const read = xtreamContentFromColumns<object>(String(text));
-        expect(read).toEqual(rows);
-        expect(Object.keys(read[0])).toEqual(names);
-        expect(await ask({})).toEqual(rows);
     });
 
     // 5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5: any other answer is copied, as

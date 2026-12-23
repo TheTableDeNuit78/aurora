@@ -27,7 +27,6 @@ import {
     PlaylistBackupImportSummary,
     PlaylistBackupService,
 } from '@iptvnator/services/playlist-backup';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { downloadFolderToOffer } from './backup-download-folder';
 import { openRestoredSource, restoreBackupText } from './backup-file-import';
 import { SettingsSnackbarService } from './settings-snackbar.service';
@@ -44,12 +43,9 @@ export class SettingsBackupFacade {
     private readonly destroyRef = inject(DestroyRef);
 
     readonly isExportingData = signal(false);
-    /**
-     * Neither Android app writes a file yet: the export would say « done »
-     * with no file. Both are known before the page starts.
-     */
+    /** The shell marker is set before bootstrap; Android has no download/save bridge yet. */
     readonly supportsExport =
-        !phoneApp() && !document.documentElement.classList.contains('tv-shell');
+        !document.documentElement.classList.contains('tv-shell');
     readonly isImportingData = signal(false);
     private readonly isChoosingFile = signal(false);
     /**

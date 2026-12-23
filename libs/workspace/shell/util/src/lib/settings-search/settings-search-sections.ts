@@ -68,14 +68,6 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             icon: 'movie',
             group: 'library',
         },
-        // What the phone app takes and keeps itself (APK-MOBILE.md, 3.16).
-        {
-            id: 'phone-app',
-            navLabelKey: 'SETTINGS.NAV_PHONE_APP',
-            icon: 'smartphone',
-            requires: ['phone-app'],
-            group: 'devices',
-        },
         // On a phone held upright, « Serveur » is « Connexion au PC », and
         // Backup is not offered: in server mode the phone's accounts are the
         // PC's (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).

@@ -28,8 +28,6 @@ final class SmallWindow extends PhonePart {
     private boolean able;
     /** The player's video: { width, height } of its picture, { x, y, w, h } of its place, and playing. */
     private Map<?, ?> video;
-    /** « Pause » was pressed, the page has not said more yet: left meanwhile, no window opens in pause. */
-    private boolean pausing;
 
     SmallWindow(MainActivity app) {
         super(app);
@@ -48,7 +46,6 @@ final class SmallWindow extends PhonePart {
         switch (order) {
             case "video":
                 video = said instanceof Map ? (Map<?, ?>) said : null;
-                pausing = false;
                 follow();
                 return true;
             case "smallWindow":
@@ -73,15 +70,8 @@ final class SmallWindow extends PhonePart {
         forget();
     }
 
-    @Override
-    void onPausePressed() {
-        pausing = true;
-        follow();
-    }
-
     private void forget() {
         video = null;
-        pausing = false;
         follow();
     }
 
@@ -113,8 +103,7 @@ final class SmallWindow extends PhonePart {
     private PictureInPictureParams params() {
         PictureInPictureParams.Builder params = new PictureInPictureParams.Builder()
             .setSeamlessResizeEnabled(true)
-            .setAutoEnterEnabled(video != null && !pausing && Boolean.TRUE.equals(video.get("playing"))
-                && prefs.smallWindowAuto());
+            .setAutoEnterEnabled(video != null && Boolean.TRUE.equals(video.get("playing")) && prefs.smallWindowAuto());
         if (video == null) return params.build();
         double shape = said("width") / Math.max(1, said("height"));
         shape = Math.max(1 / WIDEST, Math.min(WIDEST, shape));

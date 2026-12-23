@@ -24,20 +24,16 @@ export function catalogReloadGate(): () => Promise<void> {
 /**
  * Idea 15 (4-15): what « Préparer » calls once an account is up to date
  * (`WAITED_SEARCHES_AFTER_UPDATE`, given in `app.config.ts`) — its waited
- * searches run again from the arrivals' chunk, loaded with the first update
- * by hand (never at the launch). Made in an injection context.
+ * searches run again, and the series he started looked at (idea 76), from
+ * the arrivals' chunk, loaded with the first update by hand (never at the
+ * launch). Made in an injection context.
  */
 export function waitedSearchesAfterUpdate(): WaitedSearchesAfterUpdate {
     const injector = inject(EnvironmentInjector);
     return (playlistId, outcome, shown) =>
-        void import('./xtream-waited-arrivals')
+        void import('./xtream-update-arrivals')
             .then((arrivals) =>
-                arrivals.sayArrivalsAfterPrepare(
-                    injector,
-                    playlistId,
-                    outcome,
-                    shown
-                )
+                arrivals.sayUpdateArrivals(injector, playlistId, outcome, shown)
             )
             .catch(() => undefined);
 }

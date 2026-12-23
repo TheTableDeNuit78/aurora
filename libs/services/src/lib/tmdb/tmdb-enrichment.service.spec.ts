@@ -1,10 +1,8 @@
 import { Injector, runInInjectionContext } from '@angular/core';
 import { TmdbApiError, TmdbApiService } from './tmdb-api.service';
 import { TmdbCacheService } from './tmdb-cache.service';
-import { TmdbCollectionService } from './tmdb-collection.service';
 import { TmdbEnrichmentService } from './tmdb-enrichment.service';
 import { TmdbIdResolverService } from './tmdb-id-resolver.service';
-import { TmdbPeopleService } from './tmdb-people.service';
 import { TmdbPersonService } from './tmdb-person.service';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
 import { TmdbSeasonService } from './tmdb-season.service';
@@ -38,8 +36,6 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
 
     let getMovieDetails: jest.Mock;
     let getTvDetails: jest.Mock;
-    let searchPerson: jest.Mock;
-    let enabled: boolean;
     let resolveBySearch: jest.Mock;
     let isKnownBadProviderId: jest.Mock;
     let rememberBadProviderId: jest.Mock;
@@ -50,8 +46,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
         matches: TmdbMatchService | null = null,
         seasonFactory: () => object = () => ({}),
         readCache: jest.Mock = jest.fn().mockResolvedValue(null),
-        person: object = {},
-        saga: object = {}
+        person: object = {}
     ): TmdbEnrichmentService {
         const injector = Injector.create({
             providers: [
@@ -59,7 +54,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                 {
                     provide: TmdbRuntimeService,
                     useValue: {
-                        isEnabled: () => enabled,
+                        isEnabled: () => true,
                         apiKey: () => 'key',
                         language: () => 'en-US',
                         appLanguage: () => 'en',
@@ -67,7 +62,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                 },
                 {
                     provide: TmdbApiService,
-                    useValue: { getMovieDetails, getTvDetails, searchPerson },
+                    useValue: { getMovieDetails, getTvDetails },
                 },
                 {
                     provide: TmdbCacheService,
@@ -86,11 +81,6 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                     },
                 },
                 { provide: TmdbPersonService, useValue: person },
-                {
-                    provide: TmdbPeopleService,
-                    useFactory: () => new TmdbPeopleService(),
-                },
-                { provide: TmdbCollectionService, useValue: saga },
                 { provide: TmdbSeasonService, useFactory: seasonFactory },
                 { provide: TmdbTrendingService, useValue: {} },
             ],
@@ -104,8 +94,6 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
     beforeEach(() => {
         getMovieDetails = jest.fn().mockResolvedValue(matrix);
         getTvDetails = jest.fn();
-        searchPerson = jest.fn();
-        enabled = true;
         resolveBySearch = jest.fn().mockResolvedValue(null);
         isKnownBadProviderId = jest.fn().mockResolvedValue(false);
         rememberBadProviderId = jest.fn().mockResolvedValue(undefined);
@@ -123,32 +111,6 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
         expect(factory).toHaveBeenCalledTimes(1);
         expect(season.getSeason).toHaveBeenCalledWith(100, 1);
         expect(season.getSeason).toHaveBeenCalledWith(100, 2);
-    });
-
-    // Idea 116: « tu tapes « Jason Statham » : sa photo sort en haut ».
-    it('asks a name typed once, again after a failure or twenty others, and never without TMDB', async () => {
-        const statham = { id: 976, name: 'Jason Statham' };
-        searchPerson
-            .mockRejectedValueOnce(new Error('offline'))
-            .mockResolvedValue([statham]);
-        const service = createService();
-
-        expect(await service.findPeople('Jason Statham')).toEqual([]);
-        expect(await service.findPeople('Jason Statham')).toEqual([statham]);
-        expect(await service.findPeople(' jason statham ')).toEqual([statham]);
-        const asked = ['Jason Statham', 'en-US', 'key'];
-        expect(searchPerson.mock.calls).toEqual([asked, asked]);
-
-        for (let other = 0; other < 20; other++) {
-            await service.findPeople(`somebody ${other}`);
-        }
-        await service.findPeople('Jason Statham');
-        expect(searchPerson).toHaveBeenCalledTimes(23);
-
-        enabled = false;
-        expect(await service.findPeople('Jason Statham')).toEqual([]);
-        expect(await service.findPeople('Omar Sy')).toEqual([]);
-        expect(searchPerson).toHaveBeenCalledTimes(23);
     });
 
     it('uses a valid provider id without searching at all', async () => {
@@ -365,15 +327,6 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
         expect(person.askAhead).toHaveBeenCalledWith(31);
         expect(await service.getPersonDetails(31)).toEqual({ id: 31 });
         expect(person.getPersonDetails).toHaveBeenCalledWith(31);
-    });
-
-    // 5-FICHES-SAGA-AVANT-LE-CLIC-F4: the row of the sheet reads the same one.
-    it("asks a film's saga ahead through the service its sheet reads", () => {
-        const saga = { askAhead: jest.fn() };
-        createService(null, undefined, undefined, {}, saga).askSagaAhead({
-            id: 10,
-        });
-        expect(saga.askAhead).toHaveBeenCalledWith({ id: 10 });
     });
 
     it('falls back to the title search when the provider id 404s', async () => {

@@ -24,6 +24,7 @@ import {
     type DownloadItem,
     DownloadQueueOrderService,
     DownloadsService,
+    injectByteSizeText,
     injectTranslationTick,
 } from '@iptvnator/services';
 import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
@@ -44,6 +45,7 @@ import type {
 } from './download-actions';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
 import { splitDownloadFolder } from './download-folder-path';
+import { injectFreeBytes, LOW_SPACE_BYTES } from './download-free-space';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
 import { reloadListsOnTabOrFocus } from './downloads-list-refresh';
 import { type DownloadsTab, DownloadsTabs } from './downloads-tabs';
@@ -118,6 +120,15 @@ export class DownloadsComponent {
         splitDownloadFolder(this.downloadFolder())
     );
     readonly isAvailable = this.downloadsService.isAvailable;
+    private readonly sizeText = injectByteSizeText();
+    private readonly freeBytes = injectFreeBytes();
+    /** Idea 132: « 349,6 Go » free beside the folder; null when unknown. */
+    readonly freeSpace = computed(() => {
+        const bytes = this.freeBytes();
+        return bytes === null
+            ? null
+            : { size: this.sizeText(bytes), low: bytes < LOW_SPACE_BYTES };
+    });
     /** The live rate, its curve, the record and the session total. */
     readonly throughput = this.downloadsService.throughput.snapshot;
     /** Each running card's rate and time left, refreshed every second. */

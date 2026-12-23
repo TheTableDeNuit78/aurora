@@ -67,18 +67,6 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 // the main process to hold a powerSaveBlocker so the screen stays awake
 export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
 
-// C647 B: a film its provider cut, for the main process to keep
-// (`coupures.jsonl`)
-export const PLAYBACK_NOTE_CUT = 'PLAYBACK:NOTE_CUT';
-
-// 3R-LECTEUR-REPREND-LA-PLACE-SEUL-F1: Chromium asks by itself for the rest
-// of a film whose connection was cut, or closed long ago in a pause; the main
-// process holds that request and asks the page whether it may leave (a number,
-// the film's address, cut or not), the page answers (the same number, yes or
-// no)
-export const PLAYBACK_REDEMAND_ASKED = 'PLAYBACK:REDEMAND_ASKED';
-export const PLAYBACK_REDEMAND_ANSWERED = 'PLAYBACK:REDEMAND_ANSWERED';
-
 // OS-level window fullscreen toggle (F11). The exit path from a fullscreen
 // launch, where the title bar is hidden.
 export const WINDOW_TOGGLE_FULLSCREEN = 'WINDOW:TOGGLE_FULLSCREEN';
@@ -99,14 +87,8 @@ export const MINI_FLOAT_FRAME_NAME = 'aurora-mini-float';
 // border: the window the main process makes, the page the renderer draws.
 export const MINI_FLOAT_WIDTH = 400;
 export const MINI_FLOAT_HEIGHT = 316;
-// Idea 2 — its top (38), its row (56) and its border (2) keep their height when
-// it is pulled bigger: the picture alone grows.
-export const MINI_FLOAT_CHROME = 96;
 export const WINDOW_FOCUS_APP = 'WINDOW:FOCUS_APP';
 export const WINDOW_MINI_FLOAT_ON_TOP = 'WINDOW:MINI_FLOAT_ON_TOP';
-// To Aurora's page: whether the mouse is over the little window, whose own page
-// never sees it where the window is dragged by (idea 2).
-export const WINDOW_MINI_FLOAT_POINTER = 'WINDOW:MINI_FLOAT_POINTER';
 
 // Close guard: while active, closing/quitting the app is intercepted in the
 // main process and handed to the renderer for a save/discard/stay decision
@@ -114,8 +96,9 @@ export const WINDOW_SET_CLOSE_GUARD = 'WINDOW:SET_CLOSE_GUARD';
 export const WINDOW_CONFIRM_CLOSE = 'WINDOW:CONFIRM_CLOSE';
 export const WINDOW_CANCEL_CLOSE = 'WINDOW:CANCEL_CLOSE';
 export const WINDOW_CLOSE_REQUESTED = 'WINDOW:CLOSE_REQUESTED';
-// Aurora: the close button hid the window in the notification area (Windows);
-// the renderer pauses what was playing so it resumes where it was left.
+// Aurora: the close button hid the window in the notification area (Windows),
+// or the PC locked or went to sleep; the renderer pauses what was playing so
+// it resumes where it was left.
 export const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
 // Aurora (idea 15, 4-15-B): Windows' notification for the titles he was
 // waiting for, shown by the main process only when the window is not in

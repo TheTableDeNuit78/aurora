@@ -195,15 +195,12 @@ describe('Direct’s player on a phone: its sheet', () => {
         ).toContain('display: none');
     });
 
-    it('draws ‹ as a 44 px round that alone takes a tap in its row', () => {
+    it('draws ‹ as a 44 px glass round that alone takes a tap in its row', () => {
         const back = declarations(sheet.both, '.live-player-phone__back');
         expect(back).toContain('width: 44px');
         expect(back).toContain('height: 44px');
         expect(back).toContain('border-radius: 50%');
         expect(back).toContain('pointer-events: auto');
-        // No blur: over a film, it would be made again at each image.
-        expect(back).toContain('background: rgba(20, 20, 28, 0.84)');
-        expect(back).not.toContain('backdrop-filter');
         expect(declarations(sheet.both, '.live-player-phone__top')).toContain(
             'pointer-events: none'
         );
