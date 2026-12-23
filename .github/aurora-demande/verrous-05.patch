@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/telephone-passages.cjs b/tools/aurora-speed/telephone-passages.cjs
+index 2538fe63f2..8741b94a0c 100644
+--- a/tools/aurora-speed/telephone-passages.cjs
++++ b/tools/aurora-speed/telephone-passages.cjs
+@@ -84,7 +84,7 @@ function passes(lines, wanted) {
+                 ecran: geste,
+                 tour,
+                 ligne: l.ligne,
+-                contenu: geste.startsWith('frein-') ? l.boucle : l.contenu,
++                contenu: geste.startsWith('frein-') ? l.rapport : l.contenu,
+             };
+             if (typeof l.complet === 'number') e.complet = l.complet;
+             for (const what of alsoOf(geste)) e[what] = l[what];

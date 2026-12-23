@@ -598,6 +598,24 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { request: vodSourceRequest },
     },
     {
+        operation: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
+        args: ['old-account', 'new-account'],
+        payload: { from: 'old-account', to: 'new-account' },
+    },
+    {
+        operation: 'DB_APPLY_ACCOUNT_TAKEOVER',
+        args: [
+            'old-account',
+            'new-account',
+            [{ type: 'movie', from: 11, to: 501 }],
+        ],
+        payload: {
+            from: 'old-account',
+            to: 'new-account',
+            choices: [{ type: 'movie', from: 11, to: 501 }],
+        },
+    },
+    {
         operation: 'DB_GET_VOD_SOURCE_PIN',
         args: [vodSourceMatchKeys],
         payload: { matchKeys: vodSourceMatchKeys },

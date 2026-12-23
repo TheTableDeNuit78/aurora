@@ -1,6 +1,5 @@
 import {
     canKeepNearRows,
-    drawnGridRows,
     gridItemKey,
     gridRowAt,
     GridRowHeights,
@@ -93,49 +92,48 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
         });
     });
 
-    it('keeps the focused row and one on each side, never all that parts them from the screen', () => {
-        const near = { start: 17, end: 26 };
-        const drawn = (kept: number | null) => drawnGridRows(near, kept, 50);
-        expect(drawn(null)).toEqual([near]);
-        expect(drawn(4)).toEqual([{ start: 3, end: 6 }, near]);
-        expect(drawn(0)).toEqual([{ start: 0, end: 2 }, near]);
-        expect(drawn(40)).toEqual([near, { start: 39, end: 42 }]);
-        expect(drawn(49)).toEqual([near, { start: 48, end: 50 }]);
-        // No row between them: one part.
-        expect(drawn(15)).toEqual([{ start: 14, end: 26 }]);
-        expect(drawn(27)).toEqual([{ start: 17, end: 29 }]);
-        expect(drawn(21)).toEqual([near]);
+    it('keeps the focused row, and all that parts it from the screen', () => {
+        expect(nearGridRows(even, 6000, 600, 4)).toEqual({ start: 4, end: 26 });
+        expect(nearGridRows(even, 6000, 600, 40)).toEqual({
+            start: 17,
+            end: 41,
+        });
+        expect(nearGridRows(even, 6000, 600, 21)).toEqual({
+            start: 17,
+            end: 26,
+        });
         // The list got shorter: that row is gone.
-        expect(drawn(50)).toEqual([near]);
+        expect(nearGridRows(even, 6000, 600, 50)).toEqual({
+            start: 17,
+            end: 26,
+        });
     });
 
     it('puts spacers as tall as the rows not drawn, whatever their heights', () => {
         // Heights 284, 266, 284, 266, 284, their gaps 16.
         const tops = [0, 300, 582, 882, 1164, 1464];
-        expect(gridSpacers(tops, 16, [{ start: 0, end: 5 }])).toEqual([0, 0]);
+        expect(gridSpacers(tops, 16, { start: 0, end: 5 })).toEqual({
+            topPx: 0,
+            bottomPx: 0,
+        });
         // One row above (284); below, 266 + 16 + 284.
-        expect(gridSpacers(tops, 16, [{ start: 1, end: 3 }])).toEqual([
-            284, 566,
-        ]);
-        // Between two parts: 266 + 16 + 284.
-        const parts = [
-            { start: 0, end: 1 },
-            { start: 3, end: 4 },
-        ];
-        expect(gridSpacers(tops, 16, parts)).toEqual([0, 566, 284]);
+        expect(gridSpacers(tops, 16, { start: 1, end: 3 })).toEqual({
+            topPx: 284,
+            bottomPx: 566,
+        });
     });
 
     it('draws further below by touch, and three rows above', () => {
         // The flick's 1250px, more than a screen; then a taller screen.
-        expect(nearGridRows(even, 6000, 600, true)).toEqual({
+        expect(nearGridRows(even, 6000, 600, null, true)).toEqual({
             start: 17,
             end: 27,
         });
-        expect(nearGridRows(even, 6000, 1500, true)).toEqual({
+        expect(nearGridRows(even, 6000, 1500, null, true)).toEqual({
             start: 17,
             end: 31,
         });
-        expect(nearGridRows(even, 14_400, 600, true)).toEqual({
+        expect(nearGridRows(even, 14_400, 600, null, true)).toEqual({
             start: 45,
             end: 50,
         });

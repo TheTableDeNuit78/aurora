@@ -19,7 +19,7 @@ import type { MovedFile } from './download-relocate-journal';
 import { filesAt, pointRowAt } from './download-relocate-row';
 
 /**
- * « Retrouver le fichier… » (idea 145): a finished download whose file was
+ * « Retrouver… » (idea 145): a finished download whose file was
  * moved outside the app is shown its new place, in Windows' own dialog. The
  * files that had left the same folder with it, a whole season most often, are
  * found by the same gesture. Nothing on the disk is touched.

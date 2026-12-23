@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 98338af29f..f986e924fa 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -150,7 +150,6 @@ fi
+ [ "$code" = 0 ] && code=$liste
+ [ "$code" = 0 ] && code=$import
+ [ "$code" = 0 ] && code=$m3u
+-[ "$code" = 0 ] && code=$telephone
+ [ "$code" = 0 ] && code=$fond
+ [ "$code" = 0 ] && code=$actualiser
+ [ "$code" = 0 ] && code=$guide

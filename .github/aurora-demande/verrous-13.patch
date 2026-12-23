@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/telephone-gestes.sh b/tools/aurora-speed/telephone-gestes.sh
+index c0dd590add..ef68ee4e17 100644
+--- a/tools/aurora-speed/telephone-gestes.sh
++++ b/tools/aurora-speed/telephone-gestes.sh
+@@ -27,7 +27,6 @@ export MOCK_PORT=${MOCK_PORT:-3276} XTREAM_MOCK_PORT=${XTREAM_MOCK_PORT:-3277} S
+ export WEB_BACKEND_PORT=${WEB_BACKEND_PORT:-3463} STORAGE_BACKEND_PORT=${STORAGE_BACKEND_PORT:-3464}
+ export AURORA_STORAGE_BACKEND_PORT=${AURORA_STORAGE_BACKEND_PORT:-3465}
+ # The built app, not the development server; a BASE_URL left there would win over it (apps/web-e2e/src/app-url.ts).
+-unset BASE_URL
+ export IPTVNATOR_E2E_STATIC_PWA=1 IPTVNATOR_E2E_STATIC_PORT=${IPTVNATOR_E2E_STATIC_PORT:-4285}
+ SONDE_DOSSIER=$(cygpath -m "$HERE")
+ SONDE_SORTIE=$(cygpath -m "$RAW")

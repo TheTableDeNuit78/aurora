@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/telephone-gestes.sh b/tools/aurora-speed/telephone-gestes.sh
+index c0dd590add..10cad0e214 100644
+--- a/tools/aurora-speed/telephone-gestes.sh
++++ b/tools/aurora-speed/telephone-gestes.sh
+@@ -40,6 +40,6 @@ pnpm --dir "$ROOT" exec nx run web-e2e:e2e --output-style=static --skip-nx-cache
+     --retries=0 aurora-telephone-gestes-vitesse > "$RAW/e2e.txt" 2>&1
+ code=$?
+ if joue; then echo "Hugo a joué pendant la mesure : jetée"; exit 6; fi
+-node "$HERE/telephone-passages.cjs" "$SONDE_SORTIE" "$(cygpath -m "$OUT")" "$N" || exit 4
++node "$HERE/telephone-passages.cjs" "$SONDE_SORTIE" "$(cygpath -m "$OUT")" "$N"
+ [ "$code" = 0 ] || { echo "l’essai est tombé après ses gestes : $RAW/e2e.txt"; exit 4; }
+ exit 0

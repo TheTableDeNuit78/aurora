@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 98338af29f..5658867f2d 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -105,7 +105,7 @@ if wanted telephone && [ ! -f "$HERE/telephone-ceilings-f8.json" ]; then
+ elif wanted telephone; then
+     bash "$HERE/telephone-gestes.sh" "$OUT" | tee "$OUT/telephone-mesure.txt"
+     telephone=${PIPESTATUS[0]}
+-    if [ "$telephone" = 0 ]; then
++    if true; then
+         node "$HERE/check-speed-locks.mjs" "$OUT/telephone-normal" "$OUT/telephone-reduit" "$HERE/telephone-ceilings-f8.json" |
+             tee "$OUT/telephone.txt"
+         telephone=${PIPESTATUS[0]}

@@ -1,338 +1,237 @@
-diff --git a/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts b/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
-index 88bd0271..b0a25df2 100644
---- a/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
-+++ b/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
-@@ -15,8 +15,6 @@ test.use({ serviceWorkers: 'block', viewport: { width: 1600, height: 900 } });
-  * in the exe). The account's space now loads both sheets' code at idle once
-  * it has opened. The lock of the cause: a script fetched between the click on
-  * a card and the sheet's address fails this test, whatever the machine's load.
-- * The Settings the same way (5-PAGES-CODE-AU-REPOS-F3): their 436 kB are read
-- * once the first page has rendered, not by their first click.
-  */
- const ACCOUNT = { username: 'marketing', password: 'marketing' };
- 
-@@ -83,8 +81,15 @@ async function watchNavigation(page: Page) {
-     });
- }
- 
--/** The scripts the click fetched before its address; what each one holds. */
--async function expectNoScriptBeforeAddress(page: Page) {
-+test('@xtream the first film sheet fetches no script between the click and its address: the space loaded its code at idle (H26 4-7)', async ({
-+    page,
-+    request,
-+}) => {
-+    const card = await openFilms(page, request);
-+    await settle(page);
-+    await watchNavigation(page);
-+
-+    await card.click();
-     await expect
-         .poll(() =>
-             page.evaluate(
-@@ -94,6 +99,7 @@ async function expectNoScriptBeforeAddress(page: Page) {
-             )
-         )
-         .toBeGreaterThan(0);
-+    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
- 
-     const fetched = await page.evaluate(() => {
-         const { clickAt, addressAt } = (
-@@ -140,21 +146,4 @@ async function expectNoScriptBeforeAddress(page: Page) {
-         `SCRIPTS ENTRE LE CLIC ET L'ADRESSE ${JSON.stringify(fetched)} ${JSON.stringify(contents)}`
-     );
-     expect(fetched, JSON.stringify(contents)).toEqual([]);
--}
--
--test('@xtream the first film sheet, then the first Settings, fetch no script between the click and their address: loaded at idle (H26 4-7)', async ({
--    page,
--    request,
--}) => {
--    const card = await openFilms(page, request);
--    await settle(page);
--    await watchNavigation(page);
--    await card.click();
--    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
--    await expectNoScriptBeforeAddress(page);
--
--    await watchNavigation(page);
--    await page.getByTestId('bar-settings').click();
--    await expect(page).toHaveURL(/\/settings\/overview/);
--    await expectNoScriptBeforeAddress(page);
- });
-diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
-index 6da3ec40..ddcbd8ec 100644
---- a/apps/web/src/app/app.routes.spec.ts
-+++ b/apps/web/src/app/app.routes.spec.ts
-@@ -413,21 +413,6 @@ describe('app routes', () => {
-         ]);
-     });
- 
--    // 5-PAGES-CODE-AU-REPOS-F3: `loadBarPages` finds these pages' code by
--    // their address; one that moves would be read by its first click again.
--    it('keeps the pages loaded at idle at the addresses they are found by', () => {
--        const at = (routes: Route[] | undefined, path: string) =>
--            routes?.find((route) => route.path === path);
--        const children = workspaceRoute?.children;
--        for (const route of [
--            at(at(children, 'settings')?.children, ':section'),
--            at(children, 'downloads'),
--            at(children, 'global-favorites'),
--        ]) {
--            expect(route?.loadComponent).toEqual(expect.any(Function));
--        }
--    });
--
-     it('uses a dynamic redirect for the default /workspace child route', async () => {
-         const workspaceDefaultRoute = workspaceChildren.find(
-             (route) => route.path === ''
-diff --git a/libs/portal/xtream/feature/src/index.ts b/libs/portal/xtream/feature/src/index.ts
-index cc684e86..62708c82 100644
---- a/libs/portal/xtream/feature/src/index.ts
-+++ b/libs/portal/xtream/feature/src/index.ts
-@@ -2,7 +2,6 @@ export { PlaceAfterCutService } from './lib/account-full/place-after-cut.service
- export { PlaybackDownloadPauseService } from './lib/account-full/playback-download-pause.service';
- export * from './lib/category-management-dialog/category-management-dialog.component';
- export * from './lib/live-stream-layout/live-stream-layout.component';
--export { barPageLoaders, loadBarPages } from './lib/load-bar-pages';
- export * from './lib/portal-channels-list/portal-channels-list.component';
- export * from './lib/search-results/search-results.component';
- export * from './lib/serial-details/serial-details.component';
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
-index 1fa1fe18..55030403 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
-@@ -20,8 +20,7 @@ import {
- } from '@angular/router';
- import { RouterTestingHarness } from '@angular/router/testing';
- import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
--import { Observable, of } from 'rxjs';
--import { barPageLoaders, loadBarPages } from './load-bar-pages';
-+import { Observable } from 'rxjs';
- import {
-     createXtreamRoutes,
-     warmXtreamSheets,
-@@ -269,93 +268,6 @@ describe('createXtreamRoutes', () => {
-         });
-     });
- 
--    // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
--    // de l'application est réduit »): the first click on a page of the bar
--    // read its code from the disk.
--    describe('the pages of the bar loaded at idle', () => {
--        const page = (path: string) => ({
--            path,
--            loadComponent: jest.fn(async () => class {}),
--        });
--
--        it('takes the very loaders of the routes, the gate and Films first', () => {
--            const gate = createXtreamRoutes()[0].children?.find(
--                (route) => route.path === '' && route.loadComponent
+diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
+index bab45cee..1d032f07 100644
+--- a/tools/aurora-speed/pass.sh
++++ b/tools/aurora-speed/pass.sh
+@@ -2,8 +2,6 @@
+ # One pass of measure.cjs inside an exe, on the hidden desktop (window 1, 27 Nov 2026).
+ # Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] [SPEED_PROBE=measure-gestes.cjs] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
+ # SPEED_PROBE: another probe of this folder in measure.cjs's place (window 1, 22 Dec 2026: the gestures); same arguments, same passage-N.json.
+-# SPEED_BEFORE_EXE: a script of this folder, given the pass's copy of the profile just before the exe opens (window 4, 22 Dec 2026: the downloads go
+-# into that copy). Refused: exit 4, nothing opens.
+ # Needs, in the main folder (main-folder.sh: AURORA_MAIN, else the folder whose .git this copy shares): `.aurora/profil-copie` (a copy
+ # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
+ # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
+@@ -31,9 +29,6 @@ MAIN=$(aurora_main_folder "$ROOT")
+ # Each window its own profile, desktop and port (SPEED_WINDOW=f4 or f5 in theirs): never the same files.
+ WIN=${SPEED_WINDOW:-$(basename "$ROOT" | sed -n 's/^nouvelle-aurora-//p')}
+ WIN=${WIN:-main}
+-# Told to the probe too: it refuses a copy plugged on Hugo's online backup, and must look at this pass's copy (window 8, 23 Dec 2026: launched
+-# without it — the replay after an exe — the probes looked at window 2's copy, whatever the pass had opened).
+-export SPEED_WINDOW=$WIN
+ case "$WIN" in f4) PORT=9344 ;; f5) PORT=9345 ;; f1) PORT=9342 ;; *) PORT=9340 ;; esac
+ PROFIL=$MAIN/.aurora/profil-mesure-speed-$WIN
+ ANCIEN=${PASS_ANCIEN:-0}
+@@ -64,9 +59,6 @@ rm -f "$PROFIL"/user-data/DevToolsActivePort
+ GEN_AVANT=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
+ echo "passage $N : profil $COPIE $(date +%T) ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
+ PW=$(cygpath -w "$PROFIL")
+-if [ -n "${SPEED_BEFORE_EXE:-}" ]; then
+-    node "$HERE/$SPEED_BEFORE_EXE" "$PROFIL" || exit 4
+-fi
+ EW=$(cygpath -w "$E")
+ (
+     powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
+diff --git a/tools/aurora-speed/pass.test.cjs b/tools/aurora-speed/pass.test.cjs
+index de1e8fbb..7d8c1cc3 100644
+--- a/tools/aurora-speed/pass.test.cjs
++++ b/tools/aurora-speed/pass.test.cjs
+@@ -95,12 +95,6 @@ function setup() {
+         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
+     write(speed, 'pass.sh', fs.readFileSync(PASS_SH));
+     write(speed, 'measure.cjs', MEASURE);
+-    write(
+-        speed,
+-        'avant-exe.cjs',
+-        `const la = require('node:fs').existsSync(process.argv[2] + '/config/config.json');
+-process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
+-    );
+     write(t, 'standin/mode-jeu.cjs', STANDIN);
+     write(t, 'exe/Aurora.exe', '');
+     return {
+@@ -226,19 +220,6 @@ test(
+                 path.resolve(lance).toLowerCase(),
+                 path.join(exe, 'Aurora.exe').toLowerCase()
+             );
+-            // SPEED_BEFORE_EXE: run on the pass's copy before the exe; refused, nothing opens (4)
+-            fs.rmSync(trace, { force: true });
+-            const avantExe = {
+-                BUREAU_TRACE: trace,
+-                SPEED_BEFORE_EXE: 'avant-exe.cjs',
+-            };
+-            const pose = s.pass(5, avantExe);
+-            assert.equal(pose.code, 0, pose.out);
+-            assert.ok(fs.existsSync(trace), pose.out);
+-            fs.rmSync(trace);
+-            const nonPose = s.pass(6, { ...avantExe, STANDIN_AVANT: '4' });
+-            assert.equal(nonPose.code, 4, nonPose.out);
+-            assert.ok(!fs.existsSync(trace), nonPose.out);
+             // a dir that does not exist: nothing launched
+             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
+             assert.equal(q.code, 2, q.out);
+@@ -298,20 +279,6 @@ process.exit(Number(process.env.STANDIN_CODE || 0));`
+             assert.equal(p2.code, 3, p2.out);
+             assert.equal(s.pass(3).code, 0);
+             assert.deepEqual(passage(3).etapes, []);
+-            // The probe is told the pass's own copy of the profile, even when nobody named the window (the folder « copie » names none)
+-            write(
+-                s.t,
+-                'copie/tools/aurora-speed/profil.cjs',
+-                `const fs = require('node:fs');
+-fs.writeFileSync(process.argv[3], JSON.stringify(process.env.SPEED_WINDOW ?? null));
+-process.exit(fs.existsSync(process.env.AURORA_MAIN + '/.aurora/profil-mesure-speed-' + process.env.SPEED_WINDOW) ? 0 : 1);`
 -            );
--            const at = (path: string) =>
--                gate?.children?.find((route) => route.path === path);
--            const settings = page(':section');
--            const downloads = page('downloads');
--            const favorites = page('global-favorites');
--            const loaders = barPageLoaders([
--                { path: '', pathMatch: 'full', redirectTo: 'workspace' },
--                {
--                    path: 'workspace',
--                    children: [
--                        page('dashboard'),
--                        favorites,
--                        page('downloads/:downloadId'),
--                        downloads,
--                        {
--                            path: 'settings',
--                            children: [
--                                { path: '', redirectTo: 'overview' },
--                                settings,
--                            ],
--                        },
--                    ],
--                },
--            ]);
--
--            expect(loaders).toEqual([
--                gate?.loadComponent,
--                at('vod')?.children?.find((route) => route.matcher)
--                    ?.loadComponent,
--                gate?.children?.find((route) => route.matcher)?.loadComponent,
--                at('search')?.loadComponent,
--                ...XTREAM_SHEET_LOADERS,
--                settings.loadComponent,
--                downloads.loadComponent,
--                favorites.loadComponent,
--            ]);
--            expect(loaders).not.toContain(undefined);
--        });
--
--        it('loads one per idle moment, a failed one and a missing one left to the click', async () => {
--            const steps: string[] = [];
--            const step = (name: string) => () => {
--                steps.push(name);
--                return Promise.resolve(class {});
--            };
--            const failing = () => {
--                steps.push('fails');
--                return Promise.reject(new Error('offline'));
--            };
--            const observable = () => {
--                steps.push('observable');
--                return of(class {});
--            };
--            const idle = async () => void steps.push('idle');
--
--            await loadBarPages(
--                [step('films'), failing, undefined, observable, step('last')],
--                idle
--            );
--
--            expect(steps).toEqual([
--                'idle',
--                'films',
--                'idle',
--                'fails',
--                'idle',
--                'idle',
--                'observable',
--                'idle',
--                'last',
--            ]);
--        });
--    });
--
-     // 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6: built again between « Tout » and a
-     // category, the page lost its showcase for 80 ms (22 Dec 2026).
-     describe.each([
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
-index 00525f9e..23234c95 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
-@@ -87,17 +87,6 @@ const loadXtreamActorRouteComponent: ComponentLoader = () =>
-         (c) => c.XtreamActorRouteComponent
-     );
- 
--/**
-- * What the first click on Films, Series, Direct or a search waits for: the
-- * account's gate, then the page.
-- */
--export const XTREAM_PAGE_LOADERS: readonly ComponentLoader[] = [
--    loadXtreamContentGateComponent,
--    loadCategoryContentViewComponent,
--    loadLiveStreamLayoutComponent,
--    loadSearchResultsComponent,
--];
--
- /** The code of a film's sheet and of a series' sheet, each its own chunk. */
- export const XTREAM_SHEET_LOADERS: readonly ComponentLoader[] = [
-     loadVodDetailsRouteComponent,
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
-index bce5f5dd..4f55bc50 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
-@@ -1,8 +1,6 @@
--import { readFileSync } from 'node:fs';
--import { join } from 'node:path';
- import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
- import { Subject } from 'rxjs';
--import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
-+import { warmPlayerChunk } from './warm-player-chunk';
- 
- describe('warmPlayerChunk', () => {
-     function setup(load = jest.fn(() => Promise.resolve()), navigated = false) {
-@@ -57,40 +55,4 @@ describe('warmPlayerChunk', () => {
-         await Promise.resolve();
-         expect(load).toHaveBeenCalledTimes(1);
-     });
--
--    // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
--    // de l'application est réduit »): Films, the Settings and the Downloads
--    // read their code from the disk once clicked.
--    it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
--        const events = new Subject<unknown>();
--        const scheduled: Array<() => void> = [];
--        const config = [{ path: 'workspace' }];
--        const loaders = [async () => class {}];
--        const xtream = {
--            barPageLoaders: jest.fn(() => loaders),
--            loadBarPages: jest.fn(async () => undefined),
--        };
--        const feature = jest.fn(async () => xtream);
--        warmBarPages(
--            { config, events, navigated: false } as unknown as Router,
--            feature,
--            (run) => scheduled.push(run)
--        );
--
--        events.next(new NavigationEnd(1, '/', '/workspace/dashboard'));
--        expect(scheduled).toHaveLength(1);
--        expect(feature).not.toHaveBeenCalled();
--
--        scheduled[0]();
--        await new Promise((resolve) => setTimeout(resolve, 0));
--        expect(xtream.barPageLoaders).toHaveBeenCalledWith(config);
--        expect(xtream.loadBarPages).toHaveBeenCalledWith(loaders);
--
--        // The workspace asks for it as it opens.
--        const shell = readFileSync(
--            join(__dirname, 'workspace-shell.component.ts'),
--            'utf8'
--        );
--        expect(shell).toMatch(/\n {8}warmBarPages\(router\);/);
--    });
+-            const p4 = s.pass(4, {
+-                SPEED_PROBE: 'profil.cjs',
+-                SPEED_WINDOW: '',
+-            });
+-            assert.equal(p4.code, 0, p4.out);
+-            assert.equal(passage(4), 'main');
+             const lignes = fs
+                 .readFileSync(PASS_SH, 'utf8')
+                 .split('\n')
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 98338af2..a0271241 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -11,7 +11,7 @@
+ # (refresh-speed.sh, window 5's R5-mesure, 30 Nov), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+ # Nouveautés at its end). One heavy command at a time.
+ # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
+-# ecrans, series, son, liste, import, m3u, telephone, fond, actualiser, guide, gestes; a part not asked for counts as held. Without it: all of them, as before.
++# ecrans, series, son, liste, import, fond, actualiser, guide, gestes; a part not asked for counts as held. Without it: all of them, as before.
+ # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
+ # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
+ # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
+@@ -21,7 +21,7 @@
+ # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
+ # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+ set -u
+-ALL_PARTS=ecrans,series,son,liste,import,m3u,telephone,fond,actualiser,guide,gestes
++ALL_PARTS=ecrans,series,son,liste,import,fond,actualiser,guide,gestes
+ PARTS=$ALL_PARTS
+ case "${1:-}" in
+     --parties=*)
+@@ -47,7 +47,7 @@ OUT=$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-${2:-exe}
+ mkdir -p "$OUT"
+ echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+ failed=0
+-code=0 premiere=0 son=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0
++code=0 premiere=0 son=0 liste=0 import=0 fond=0 actualiser=0 guide=0 gestes=0
+ if wanted ecrans; then
+     for n in 1 2 3; do
+         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+@@ -82,35 +82,6 @@ if wanted import; then
+     bash "$HERE/import-speed.sh" "$OUT/import" | tee "$OUT/import-verrou.txt"
+     import=${PIPESTATUS[0]}
+ fi
+-# Two gestures on an M3U source (window 8's 5-M3U-NUMERO-TOUT-DE-SUITE-F8, 23 Dec 2026): a channel started by its number, a film's link copied
+-# from the player — from the key to what it changes on the screen, in the exe. The source of the copy becomes a made-up list first
+-# (semer-m3u.cjs): every address is dead, nothing is asked of Hugo's provider. Judged on m3u-ceilings-f8.json; until it is here the part
+-# says so and measures nothing, like the gestures below.
+-if wanted m3u && [ ! -f "$HERE/m3u-ceilings-f8.json" ]; then
+-    echo "partie m3u : pas encore de plafonds (m3u-ceilings-f8.json) — rien mesuré"
+-elif wanted m3u; then
+-    for n in 1 2 3; do
+-        SPEED_BEFORE_EXE=semer-m3u.cjs SPEED_PROBE=measure-m3u.cjs bash "$HERE/pass.sh" $n "$OUT/m3u-normal" "$EXE" || failed=1
+-        SPEED_BEFORE_EXE=semer-m3u.cjs SPEED_PROBE=measure-m3u.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/m3u-reduit" "$EXE" || failed=1
+-    done
+-    node "$HERE/check-speed-locks.mjs" "$OUT/m3u-normal" "$OUT/m3u-reduit" "$HERE/m3u-ceilings-f8.json" |
+-        tee "$OUT/m3u.txt"
+-    m3u=${PIPESTATUS[0]}
+-fi
+-# The phone's gestures (window 8, 23 Dec 2026): this copy's built web app in the PC's browser at a phone's size, slowed down four times
+-# (telephone-gestes.sh) — no exe, no real account. Judged on telephone-ceilings-f8.json, its witness a loop that runs none of the app's code;
+-# until it is here the part says so and measures nothing, like the gestures below. A gesture that failed: 4, nothing judged.
+-if wanted telephone && [ ! -f "$HERE/telephone-ceilings-f8.json" ]; then
+-    echo "partie telephone : pas encore de plafonds (telephone-ceilings-f8.json) — rien mesuré"
+-elif wanted telephone; then
+-    bash "$HERE/telephone-gestes.sh" "$OUT" | tee "$OUT/telephone-mesure.txt"
+-    telephone=${PIPESTATUS[0]}
+-    if [ "$telephone" = 0 ]; then
+-        node "$HERE/check-speed-locks.mjs" "$OUT/telephone-normal" "$OUT/telephone-reduit" "$HERE/telephone-ceilings-f8.json" |
+-            tee "$OUT/telephone.txt"
+-        telephone=${PIPESTATUS[0]}
+-    fi
+-fi
+ # The series backdrop fill (window 4's C158 a, 27 Nov 2026): the database worker's longest block while it fills the backdrops
+ # once per account, the same way, judged on backdrop-fill-ceilings-f4.json. About 30 s more.
+ if wanted fond; then
+@@ -149,8 +120,6 @@ fi
+ [ "$code" = 0 ] && code=$son
+ [ "$code" = 0 ] && code=$liste
+ [ "$code" = 0 ] && code=$import
+-[ "$code" = 0 ] && code=$m3u
+-[ "$code" = 0 ] && code=$telephone
+ [ "$code" = 0 ] && code=$fond
+ [ "$code" = 0 ] && code=$actualiser
+ [ "$code" = 0 ] && code=$guide
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index 17697987..495519ee 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -19,7 +19,6 @@ const BENCHES = {
+     'pass.sh': 'passage',
+     'audio-relay-start.sh': 'son',
+     'live-list-speed.sh': 'liste',
+-    'telephone-gestes.sh': 'telephone',
+     'import-speed.sh': 'import',
+     'backdrop-fill-speed.sh': 'fond',
+     'refresh-speed.sh': 'actualiser',
+@@ -64,7 +63,6 @@ function run(args, codes = {}, ceilings = ['gestes-ceilings-f1.json']) {
+             fs.writeFileSync(
+                 path.join(speed, file),
+                 `nom=${name}\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
+-                    `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = measure-m3u.cjssemer-m3u.cjs ] && nom=$nom-m3u-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
+                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
+             );
+@@ -72,7 +70,7 @@ function run(args, codes = {}, ceilings = ['gestes-ceilings-f1.json']) {
+         fs.writeFileSync(
+             path.join(speed, 'check-speed-locks.mjs'),
+             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
+-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p ? 'juge-series' : 'juge-ecrans';\n` +
++                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p ? 'juge-series' : 'juge-ecrans';\n` +
+                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
+                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
+         );
+@@ -134,40 +132,6 @@ test('the gestures without their ceilings say so, measure nothing and hold no ot
+     assert.equal(run(['--parties=gestes'], {}, []).code, 0);
  });
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
-index 720c6ea6..2fc1be5b 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
-@@ -34,28 +34,6 @@ export function warmPlayerChunk(
-         .subscribe(warm);
- }
  
--type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
+-test('the M3U gestures: their own list, their own probe, their own ceilings; without them, nothing measured', () => {
+-    const ceilings = ['m3u-ceilings-f8.json'];
+-    const r = run(['--parties=m3u'], {}, ceilings);
+-    const both = ['passage-m3u-0-m3u-normal', 'passage-m3u-1-m3u-reduit'];
+-    assert.deepEqual(r.ran, [...both, ...both, ...both, 'juge-m3u'], r.out);
+-    assert.equal(r.code, 0);
+-    const fell = run(['--parties=import,m3u'], { 'juge-m3u': 1 }, ceilings);
+-    assert.equal(fell.code, 1);
+-    assert.equal(run(['--parties=m3u'], { passage: 4 }, ceilings).code, 4);
+-    const mute = run(['--parties=import,m3u'], { import: 5 }, []);
+-    assert.deepEqual(mute.ran, ['import'], mute.out);
+-    assert.equal(mute.code, 5);
+-    assert.match(mute.out, /partie m3u : pas encore de plafonds/);
+-});
 -
--/**
-- * Then the code of the bar's other pages, which the first click on each read
-- * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
-- * then, takes them one by one.
-- */
--export function warmBarPages(
--    router: Pick<Router, 'config' | 'events' | 'navigated'>,
--    feature: () => Promise<
--        Pick<XtreamFeature, 'barPageLoaders' | 'loadBarPages'>
--    > = () => import('@iptvnator/portal/xtream/feature'),
--    schedule?: (run: () => void) => void
--): void {
--    const load = async () => {
--        const { barPageLoaders, loadBarPages } = await feature();
--        await loadBarPages(barPageLoaders(router.config));
--    };
--    // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
--    warmPlayerChunk(router, load, schedule);
--}
+-test('the phone’s gestures: measured, then judged on their own ceilings; without them, nothing measured', () => {
+-    const ceilings = ['telephone-ceilings-f8.json'];
+-    const only = ['--parties=telephone'];
+-    const r = run(only, {}, ceilings);
+-    assert.deepEqual(r.ran, ['telephone', 'juge-telephone'], r.out);
+-    assert.equal(r.code, 0);
+-    assert.equal(run(only, { 'juge-telephone': 1 }, ceilings).code, 1);
+-    // A measure that failed, or that he played through, is never judged
+-    for (const code of [4, 6]) {
+-        const none = run(only, { telephone: code }, ceilings);
+-        assert.deepEqual(none.ran, ['telephone'], none.out);
+-        assert.equal(none.code, code);
+-    }
+-    const mute = run(['--parties=guide,telephone'], { guide: 1 }, []);
+-    assert.deepEqual(mute.ran, ['guide'], mute.out);
+-    assert.equal(mute.code, 1);
+-    assert.match(mute.out, /partie telephone : pas encore de plafonds/);
+-});
 -
- function afterSettling(run: () => void): void {
-     const idle = (globalThis as { requestIdleCallback?: IdleScheduler })
-         .requestIdleCallback;
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-index 62537955..873d7402 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-@@ -39,7 +39,7 @@ import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
- import { WorkspaceShellFacade } from './services/workspace-shell.facade';
- import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
- import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
--import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
-+import { warmPlayerChunk } from './warm-player-chunk';
- import { warmSheetSymbols } from './warm-symbol-font';
- import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
- import { WorkspaceShellSearchSyncService } from './services/workspace-shell-search-sync.service';
-@@ -262,7 +262,6 @@ export class WorkspaceShellComponent {
-         if (showcase) {
-             warmPlayerChunk(router, showcase);
-         }
--        warmBarPages(router);
- 
-         // The pages scroll in this shell's scroller, which stays from one page
-         // to the next: a Back to a page that asks for it puts it where it was
+ test('an unknown or an empty part runs nothing', () => {
+     for (const args of [
+         ['--parties=import,gide'],

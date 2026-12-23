@@ -95,6 +95,12 @@ function setup() {
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
     write(speed, 'pass.sh', fs.readFileSync(PASS_SH));
     write(speed, 'measure.cjs', MEASURE);
+    write(
+        speed,
+        'avant-exe.cjs',
+        `const la = require('node:fs').existsSync(process.argv[2] + '/config/config.json');
+process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
+    );
     write(t, 'standin/mode-jeu.cjs', STANDIN);
     write(t, 'exe/Aurora.exe', '');
     return {
@@ -220,6 +226,19 @@ test(
                 path.resolve(lance).toLowerCase(),
                 path.join(exe, 'Aurora.exe').toLowerCase()
             );
+            // SPEED_BEFORE_EXE: run on the pass's copy before the exe; refused, nothing opens (4)
+            fs.rmSync(trace, { force: true });
+            const avantExe = {
+                BUREAU_TRACE: trace,
+                SPEED_BEFORE_EXE: 'avant-exe.cjs',
+            };
+            const pose = s.pass(5, avantExe);
+            assert.equal(pose.code, 0, pose.out);
+            assert.ok(fs.existsSync(trace), pose.out);
+            fs.rmSync(trace);
+            const nonPose = s.pass(6, { ...avantExe, STANDIN_AVANT: '4' });
+            assert.equal(nonPose.code, 4, nonPose.out);
+            assert.ok(!fs.existsSync(trace), nonPose.out);
             // a dir that does not exist: nothing launched
             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
             assert.equal(q.code, 2, q.out);
@@ -279,6 +298,20 @@ process.exit(Number(process.env.STANDIN_CODE || 0));`
             assert.equal(p2.code, 3, p2.out);
             assert.equal(s.pass(3).code, 0);
             assert.deepEqual(passage(3).etapes, []);
+            // The probe is told the pass's own copy of the profile, even when nobody named the window (the folder « copie » names none)
+            write(
+                s.t,
+                'copie/tools/aurora-speed/profil.cjs',
+                `const fs = require('node:fs');
+fs.writeFileSync(process.argv[3], JSON.stringify(process.env.SPEED_WINDOW ?? null));
+process.exit(fs.existsSync(process.env.AURORA_MAIN + '/.aurora/profil-mesure-speed-' + process.env.SPEED_WINDOW) ? 0 : 1);`
+            );
+            const p4 = s.pass(4, {
+                SPEED_PROBE: 'profil.cjs',
+                SPEED_WINDOW: '',
+            });
+            assert.equal(p4.code, 0, p4.out);
+            assert.equal(passage(4), 'main');
             const lignes = fs
                 .readFileSync(PASS_SH, 'utf8')
                 .split('\n')

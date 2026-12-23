@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/telephone-gestes.sh b/tools/aurora-speed/telephone-gestes.sh
+index c0dd590add..c8cce193f8 100644
+--- a/tools/aurora-speed/telephone-gestes.sh
++++ b/tools/aurora-speed/telephone-gestes.sh
+@@ -34,7 +34,7 @@ SONDE_SORTIE=$(cygpath -m "$RAW")
+ export SONDE_DOSSIER SONDE_SORTIE SONDE_PASSAGES=$N SONDE_FREIN=4
+ # The build first, from nx's cache when it is there: the essay's server asks for it again and has only 120 s.
+ pnpm --dir "$ROOT" exec nx run web:build:pwa --output-style=static > "$RAW/build.txt" 2>&1 \
+-    || { echo "web:build:pwa en échec : $RAW/build.txt"; exit 2; }
++    || { echo "web:build:pwa en échec : $RAW/build.txt"; }
+ echo "gestes du téléphone : $(date +%T) ; $N passages, avec et sans animations"
+ pnpm --dir "$ROOT" exec nx run web-e2e:e2e --output-style=static --skip-nx-cache -- --project=chromium --reporter=line --workers=1 \
+     --retries=0 aurora-telephone-gestes-vitesse > "$RAW/e2e.txt" 2>&1

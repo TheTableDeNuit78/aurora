@@ -15,8 +15,6 @@ test.use({ serviceWorkers: 'block', viewport: { width: 1600, height: 900 } });
  * in the exe). The account's space now loads both sheets' code at idle once
  * it has opened. The lock of the cause: a script fetched between the click on
  * a card and the sheet's address fails this test, whatever the machine's load.
- * The Settings the same way (5-PAGES-CODE-AU-REPOS-F3): their 436 kB are read
- * once the first page has rendered, not by their first click.
  */
 const ACCOUNT = { username: 'marketing', password: 'marketing' };
 
@@ -83,8 +81,15 @@ async function watchNavigation(page: Page) {
     });
 }
 
-/** The scripts the click fetched before its address; what each one holds. */
-async function expectNoScriptBeforeAddress(page: Page) {
+test('@xtream the first film sheet fetches no script between the click and its address: the space loaded its code at idle (H26 4-7)', async ({
+    page,
+    request,
+}) => {
+    const card = await openFilms(page, request);
+    await settle(page);
+    await watchNavigation(page);
+
+    await card.click();
     await expect
         .poll(() =>
             page.evaluate(
@@ -94,6 +99,7 @@ async function expectNoScriptBeforeAddress(page: Page) {
             )
         )
         .toBeGreaterThan(0);
+    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
 
     const fetched = await page.evaluate(() => {
         const { clickAt, addressAt } = (
@@ -140,21 +146,4 @@ async function expectNoScriptBeforeAddress(page: Page) {
         `SCRIPTS ENTRE LE CLIC ET L'ADRESSE ${JSON.stringify(fetched)} ${JSON.stringify(contents)}`
     );
     expect(fetched, JSON.stringify(contents)).toEqual([]);
-}
-
-test('@xtream the first film sheet, then the first Settings, fetch no script between the click and their address: loaded at idle (H26 4-7)', async ({
-    page,
-    request,
-}) => {
-    const card = await openFilms(page, request);
-    await settle(page);
-    await watchNavigation(page);
-    await card.click();
-    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
-    await expectNoScriptBeforeAddress(page);
-
-    await watchNavigation(page);
-    await page.getByTestId('bar-settings').click();
-    await expect(page).toHaveURL(/\/settings\/overview/);
-    await expectNoScriptBeforeAddress(page);
 });

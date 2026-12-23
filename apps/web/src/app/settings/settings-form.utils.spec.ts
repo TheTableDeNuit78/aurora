@@ -1,5 +1,8 @@
 import { FormArray, FormBuilder } from '@angular/forms';
-import { Settings } from '@iptvnator/shared/interfaces';
+import {
+    DASHBOARD_RAIL_DEFAULT_ORDER,
+    Settings,
+} from '@iptvnator/shared/interfaces';
 import {
     applyEpgUrlsToFormArray,
     createEpgUrlControl,
@@ -43,6 +46,21 @@ describe('settings form utils — strip country prefix', () => {
         expect(
             createSettingsFromFormValue(form, {} as Settings).barOrder
         ).toEqual(['home', 'movies', 'series', 'live', ...origin.slice(4)]);
+    });
+
+    // Idea 195: the same for the rails of Home.
+    it('defaults the order of the rails to the one of origin and saves a chosen one', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const origin = [...DASHBOARD_RAIL_DEFAULT_ORDER];
+        const saved = (dashboardRailOrder: unknown) => {
+            form.patchValue({ dashboardRailOrder } as never);
+            return createSettingsFromFormValue(form, {} as Settings)
+                .dashboardRailOrder;
+        };
+        expect(form.get('dashboardRailOrder')?.value).toEqual(origin);
+        const chosen = [...origin].reverse();
+        expect(saved(chosen)).toEqual(chosen);
+        expect(saved(['hero', 'nope'])).toEqual(origin);
     });
 
     // Hugo, 17 Nov 2026: « Français seul, coché d'office ».

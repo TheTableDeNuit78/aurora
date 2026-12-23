@@ -47,6 +47,8 @@ export class WorkspaceShellFacade {
     );
     readonly showXtreamImportOverlay =
         this.xtreamImport.showAuroraLoadingScreen;
+    /** The account at work, in the bar (idea 111). */
+    readonly workRing = this.xtreamImport.workRing;
     readonly searchCapability = this.search.searchCapability;
     readonly canUseSearch = this.search.canUseSearch;
     readonly searchPlaceholder = this.search.searchPlaceholder;
@@ -77,6 +79,10 @@ export class WorkspaceShellFacade {
 
     openAddPlaylistDialog(): void {
         this.header.openAddPlaylistDialog();
+    }
+
+    openLoadingScreen(): void {
+        this.xtreamImport.openLoadingScreen();
     }
 
     toggleLiveSidebar(): void {

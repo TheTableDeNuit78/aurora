@@ -67,7 +67,22 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                 },
                 {
                     provide: TmdbApiService,
-                    useValue: { getMovieDetails, getTvDetails, searchPerson },
+                    useValue: {
+                        getMovieDetails,
+                        getTvDetails,
+                        // The people's entry asks TMDB a path (idea 116).
+                        request: async (
+                            _path: string,
+                            asked: { query: string; language: string },
+                            key: string
+                        ) => ({
+                            results: await searchPerson(
+                                asked.query,
+                                asked.language,
+                                key
+                            ),
+                        }),
+                    },
                 },
                 {
                     provide: TmdbCacheService,

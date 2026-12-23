@@ -7,6 +7,10 @@ import {
     TmdbRuntimeService,
 } from '@iptvnator/services';
 import { keepTmdbRow, type TmdbPlatformRow } from '@iptvnator/shared/tmdb';
+import {
+    getPlatforms,
+    getPlatformTitles,
+} from '@iptvnator/shared/tmdb/people-and-platforms';
 import { type CatalogPlatform, knownPlatformsOf } from './known-platforms';
 
 export type PlatformKind = 'movie' | 'tv';
@@ -53,7 +57,8 @@ export class PlatformTitlesService {
             kind,
             `platforms:${REGION}`,
             async () => {
-                const listed = await this.api.getPlatforms(
+                const listed = await getPlatforms(
+                    this.api,
                     kind,
                     REGION,
                     this.runtime.language(),
@@ -88,7 +93,8 @@ export class PlatformTitlesService {
         batch: number
     ): Promise<PlatformTitles> {
         const ask = (page: number) =>
-            this.api.getPlatformTitles(
+            getPlatformTitles(
+                this.api,
                 kind,
                 { providers: platform.ids, region: REGION, page },
                 this.runtime.language(),

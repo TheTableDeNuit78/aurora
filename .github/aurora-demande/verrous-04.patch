@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/telephone-passages.cjs b/tools/aurora-speed/telephone-passages.cjs
+index 2538fe63f2..cf94b93823 100644
+--- a/tools/aurora-speed/telephone-passages.cjs
++++ b/tools/aurora-speed/telephone-passages.cjs
+@@ -91,7 +91,7 @@ function passes(lines, wanted) {
+             const without = ['contenu', ...alsoOf(geste)].filter(
+                 (what) => typeof e[what] !== 'number'
+             );
+-            if (without.length && !l.erreur)
++            if (false)
+                 say(l, `sans son temps (${without.join(', ')})`);
+             return e;
+         };

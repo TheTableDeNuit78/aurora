@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/telephone-passages.cjs b/tools/aurora-speed/telephone-passages.cjs
+index 2538fe63f2..85c4e0d641 100644
+--- a/tools/aurora-speed/telephone-passages.cjs
++++ b/tools/aurora-speed/telephone-passages.cjs
+@@ -99,7 +99,7 @@ function passes(lines, wanted) {
+             ...TWO_ROUNDS.flatMap((g) => [step(g, 1), step(g, 2)]),
+             ...ONE_ROUND.flatMap((g) => {
+                 const e = step(g, 1);
+-                return [e, e && { ...e, tour: 2 }];
++                return [e];
+             }),
+         ];
+         return { etapes: etapes.filter(Boolean) };

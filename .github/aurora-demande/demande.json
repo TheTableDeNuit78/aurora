@@ -1,97 +1,161 @@
 {
- "source": "a3f6c90bc837ca66bd44b94c0b6698362a8e3752",
+ "source": "e0884f28f102ba2c4e9ebb0521fcc0d851c266fc",
  "lots": [
   "commit",
-  "lot-barre.json",
-  "barre-e2e-1320.json"
+  "verrous.json"
  ],
- "base": "acb547fd931669ff4334c90bc151c8b9463530f3",
+ "base": "462e1870c168c75eae21e560a1d31ecd2c58b4c5",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/app.routes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs",
+   "tools/aurora-speed/telephone-passages.test.cjs"
   ],
   "fausses": [
    {
-    "id": "barre-porte-oubliee",
+    "id": "verrous-01",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+     "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "takes the very loaders of the routes, the gate and Films first",
-    "dit": ""
+    "tombe": "SPEED_PROBE measures in the place of measure.cjs and its code comes out",
+    "dit": "une mesure regarde la copie d’un autre"
    },
    {
-    "id": "barre-reglages-oublies",
+    "id": "verrous-02",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+     "tools/aurora-speed/telephone-passages.test.cjs"
     ],
-    "tombe": "takes the very loaders of the routes, the gate and Films first",
-    "dit": ""
+    "tombe": "a gesture that failed, is missing or has no time is said",
+    "dit": "un geste raté passe"
    },
    {
-    "id": "barre-tous-ensemble",
+    "id": "verrous-03",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+     "tools/aurora-speed/telephone-passages.test.cjs"
     ],
-    "tombe": "loads one per idle moment, a failed one and a missing one left to the click",
-    "dit": ""
+    "tombe": "a gesture that failed, is missing or has no time is said",
+    "dit": "un geste absent passe"
    },
    {
-    "id": "barre-un-echec-arrete",
+    "id": "verrous-04",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+     "tools/aurora-speed/telephone-passages.test.cjs"
     ],
-    "tombe": "loads one per idle moment, a failed one and a missing one left to the click",
-    "dit": ""
+    "tombe": "a gesture that failed, is missing or has no time is said",
+    "dit": "un temps absent passe"
    },
    {
-    "id": "barre-pas-demandee",
+    "id": "verrous-05",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "tools/aurora-speed/telephone-passages.test.cjs"
     ],
-    "tombe": "loads the code of the bar’s pages after the first screen, by their routes",
-    "dit": ""
+    "tombe": "three whole passes: every gesture twice",
+    "dit": "le témoin n’est plus la boucle"
    },
    {
-    "id": "barre-au-demarrage",
+    "id": "verrous-06",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "tools/aurora-speed/telephone-passages.test.cjs"
     ],
-    "tombe": "loads the code of the bar’s pages after the first screen, by their routes",
-    "dit": ""
+    "tombe": "three whole passes: every gesture twice",
+    "dit": "un geste d’une fois n’a pas son 2e tour"
    },
    {
-    "id": "barre-adresse-changee",
+    "id": "verrous-07",
     "specs": [
-     "apps/web/src/app/app.routes.spec.ts"
+     "tools/aurora-speed/telephone-passages.test.cjs"
     ],
-    "tombe": "keeps the pages loaded at idle at the addresses they are found by",
-    "dit": ""
+    "tombe": "none less, none more",
+    "dit": "un geste de l’essai n’est pas attendu"
+   },
+   {
+    "id": "verrous-08",
+    "specs": [
+     "tools/aurora-speed/telephone-passages.test.cjs"
+    ],
+    "tombe": "the launcher says why it measured nothing",
+    "dit": "il joue avant : la mesure part"
+   },
+   {
+    "id": "verrous-09",
+    "specs": [
+     "tools/aurora-speed/telephone-passages.test.cjs"
+    ],
+    "tombe": "the launcher says why it measured nothing",
+    "dit": "il joue pendant : la mesure est gardée"
+   },
+   {
+    "id": "verrous-10",
+    "specs": [
+     "tools/aurora-speed/telephone-passages.test.cjs"
+    ],
+    "tombe": "the launcher says why it measured nothing",
+    "dit": "une construction ratée passe"
+   },
+   {
+    "id": "verrous-11",
+    "specs": [
+     "tools/aurora-speed/telephone-passages.test.cjs"
+    ],
+    "tombe": "the launcher says why it measured nothing",
+    "dit": "un passage incomplet passe"
+   },
+   {
+    "id": "verrous-12",
+    "specs": [
+     "tools/aurora-speed/telephone-passages.test.cjs"
+    ],
+    "tombe": "the launcher says why it measured nothing",
+    "dit": "un essai tombé après ses gestes passe"
+   },
+   {
+    "id": "verrous-13",
+    "specs": [
+     "tools/aurora-speed/telephone-passages.test.cjs"
+    ],
+    "tombe": "then the essay on the built app",
+    "dit": "BASE_URL gagne sur l’app construite"
+   },
+   {
+    "id": "verrous-14",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "gestures: measured, then judged on their own ceilings",
+    "dit": "la partie mesure sans plafonds"
+   },
+   {
+    "id": "verrous-15",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "gestures: measured, then judged on their own ceilings",
+    "dit": "une mesure ratée est jugée"
+   },
+   {
+    "id": "verrous-16",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "gestures: measured, then judged on their own ceilings",
+    "dit": "un verrou tombé ne sort pas"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts",
-   "apps/web/src/app/app.routes.spec.ts",
-   "libs/portal/xtream/feature/src/index.ts",
-   "libs/portal/xtream/feature/src/lib/load-bar-pages.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+   "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "tools/aurora-speed/measure-m3u.cjs",
+   "tools/aurora-speed/pass.sh",
+   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs",
+   "tools/aurora-speed/semer-m3u.cjs",
+   "tools/aurora-speed/telephone-dans-la-page.cjs",
+   "tools/aurora-speed/telephone-gestes.sh",
+   "tools/aurora-speed/telephone-passages.cjs",
+   "tools/aurora-speed/telephone-passages.test.cjs"
   ]
  }
 }
