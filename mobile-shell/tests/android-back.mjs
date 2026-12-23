@@ -310,7 +310,17 @@ try {
     );
     await delay(1000);
     await slip();
-    assert.ok(!inFront(), 'Unlocked, the same finger must go home.');
+    if (inFront()) {
+        // Still red, but it says why: Android's bars still away, or a finger lost.
+        const bars = adb(
+            'shell',
+            'dumpsys window | grep -E "type=(navigationBars|statusBars) |mCurrentFocus" | sort -u | cut -c1-160 | head -6'
+        );
+        await slip();
+        assert.fail(
+            `Unlocked, the same finger must go home; a second one ${inFront() ? 'stays too' : 'does'}. ${bars}`
+        );
+    }
     await reopen('The app must come back after « no ».');
     console.log('PASS locked, « no » to Android: a slip leaves nothing');
 

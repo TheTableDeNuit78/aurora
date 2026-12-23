@@ -35,9 +35,11 @@ const backHome = async () => {
 
 shell('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
 shell('settings', 'delete', 'secure', SERVICES);
+await closeApp();
+// android-back.mjs, just before, has already seen our explanation, which comes once only: a new app again.
+assert.match(shell('pm', 'clear', 'aurora.app'), /Success/);
 shell('cmd', 'locale', 'set-app-locales', 'aurora.app', '--user', '0', '--locales', 'fr-FR');
 try {
-    await closeApp();
     await openApp();
     await delay(4000);
     await check('L1', '« L’app », the lock off', async () => {
