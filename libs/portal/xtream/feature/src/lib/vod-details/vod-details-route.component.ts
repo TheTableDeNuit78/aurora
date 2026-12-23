@@ -498,7 +498,13 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     openTrailer(): void {
-        this.hero.openTrailer();
+        const date = this.shownVodInfo()?.releasedate;
+        const fallback = this.fallbackView();
+        this.hero.openTrailer(
+            this.sheetHeading()?.title ??
+                (fallback && this.hero.heading(fallback.title).title),
+            detailYearLabel(date) ?? fallback?.year
+        );
     }
 
     openActor(member: TmdbEnrichedCastMember): void {
@@ -731,10 +737,11 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    /** A function of its own: the player's `hearTime` is handed it. */
+    readonly handleInlineTimeUpdate = (event: InlinePlaybackTime): void => {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
-    }
+    };
 
     handleInlinePlaybackEnded(): void {
         this.playback.flushInlinePosition();

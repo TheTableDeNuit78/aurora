@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+index 66b40b7a..cdd0ed3b 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+@@ -214,7 +214,7 @@ export function createXtreamPlatforms(
+     effect(() => {
+         const wish = awaited();
+         const of = kind();
+-        if (!wish || (of && of === wish.kind && !lists()[of])) return;
++        if (!wish || (of && !lists()[of])) return;
+         // On another screen since, whose platforms are not known: none.
+         untracked(() => choose(wish.key));
+     });

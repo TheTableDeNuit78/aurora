@@ -1,0 +1,12 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts
+index 1a16b606..27559627 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts
+@@ -84,7 +84,6 @@ export function createCatalogPhonePlace(
+         // category as it opens, which brings the list back to its first cards.
+         const wait = effect(() => {
+             // Read here too: the last titles may come and change nothing.
+-            short();
+             if (!ready()) return;
+             requestAnimationFrame(() => {
+                 if (!waiting || !untracked(ready)) return;

@@ -425,7 +425,7 @@ describe('EpgQueueService', () => {
             await runQueueFor(4000);
             expect([...asked()].sort()).toEqual([1, 2, 3, 4, 5]);
 
-            // Answered: never asked again.
+            // Answered, or gone from the screen: never asked again.
             await service.enqueue(entries(6), new Set([5, 6]), credentials);
             await runQueueFor(2000);
             expect(asked().slice(5)).toEqual([6]);
@@ -439,69 +439,6 @@ describe('EpgQueueService', () => {
 
             expect(asked()).toEqual([1]);
             expect(shown).toEqual([[1, 'ch1 on PC']]);
-        });
-
-        // The lock of the cause (5-DIRECT-LIGNES-PROGRAMME-300-MS-F6).
-        it('hands a list its rows from one read, the provider asked once it stands still, for the rows that come back too', async () => {
-            const titles = async (...ids: number[]) =>
-                [...(await service.showFromThisPc(entries(...ids)))].map(
-                    ([streamId, items]) => [streamId, items[0].title]
-                );
-            expect(await titles(1, 2, 3)).toEqual([
-                [1, 'ch1 on PC'],
-                [2, 'ch2 on PC'],
-                [3, 'ch3 on PC'],
-            ]);
-            expect(fallback.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-            await runQueueFor(1000);
-            // Handed back, not said to every list one row at a time.
-            expect(shown).toEqual([]);
-            expect(asked()).toEqual([]);
-
-            // It stands still, the first row gone from the screen.
-            await service.enqueue([], new Set([2, 3]), credentials);
-            await runQueueFor(3000);
-            expect(asked()).toEqual([2, 3]);
-            expect([1, 2, 3].map((id) => service.awaitsProvider(id))).toEqual([
-                true,
-                false,
-                false,
-            ]);
-            expect(await titles(2)).toEqual([[2, '2 provider']]);
-
-            // Back on screen, its provider with nothing to say.
-            xtreamApi.getShortEpg.mockResolvedValue([]);
-            await service.enqueue([], new Set([1, 2]), credentials);
-            await runQueueFor(1000);
-            expect(asked()).toEqual([2, 3, 1]);
-            expect(service.getCached(1)?.[0].title).toBe('ch1 on PC');
-        });
-
-        it('keeps what it hands back as the answer when the user prefers it', async () => {
-            settings.preferUploadedEpgOverXtream.mockReturnValue(true);
-            await service.showFromThisPc(entries(1));
-            expect(service.getCached(1)?.[0].title).toBe('ch1 on PC');
-            expect(service.awaitsProvider(1)).toBe(false);
-        });
-
-        it.each([
-            [
-                'the display offset',
-                () => settings.resolvedEpgOffsetMinutes.mockReturnValue(60),
-            ],
-            ['the guide of the channel', () => service.invalidate(1)],
-        ])('hands back nothing read before %s changed', async (_, change) => {
-            const read = service.showFromThisPc(entries(1));
-            change();
-            expect((await read).size).toBe(0);
-            expect(service.awaitsProvider(1)).toBe(false);
-        });
-
-        it('forgets a guide source changed since for the rows off the screen too', async () => {
-            await service.showFromThisPc(entries(1));
-            TestBed.inject(EpgSourceSettingsService).changed$.next();
-            expect(service.awaitsProvider(1)).toBe(false);
-            expect(priv().xmltvPreviewByStreamId.has(1)).toBe(false);
         });
     });
 

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
+index b807901f..88ac3408 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
+@@ -62,7 +62,7 @@ export function createCatalogPhoneRefinements(
+     return {
+         listOpened() {
+             // Opened again once its account is known, which starts it over.
+-            if (opened || !untracked(catalog.playlist)) return;
++            if (opened) return;
+             opened = true;
+             const before = memory.alive ? null : kept();
+             memory.alive = true;

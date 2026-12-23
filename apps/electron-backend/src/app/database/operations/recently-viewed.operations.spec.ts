@@ -59,6 +59,7 @@ describe('recently-viewed.operations', () => {
                 expect.objectContaining({
                     tv_archive: schema.content.tvArchive,
                     tv_archive_duration: schema.content.tvArchiveDuration,
+                    epg_channel_id: schema.content.epgChannelId,
                 })
             );
         });
@@ -83,6 +84,7 @@ describe('recently-viewed.operations', () => {
                 expect.objectContaining({
                     tv_archive: schema.content.tvArchive,
                     tv_archive_duration: schema.content.tvArchiveDuration,
+                    epg_channel_id: schema.content.epgChannelId,
                 })
             );
         });

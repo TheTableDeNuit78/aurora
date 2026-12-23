@@ -1,0 +1,12 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
+index b807901f..f1b551a0 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
+@@ -70,7 +70,6 @@ export function createCatalogPhoneRefinements(
+             effect(
+                 () => {
+                     refinements();
+-                    keep();
+                 },
+                 { injector }
+             );

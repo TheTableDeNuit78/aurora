@@ -1,6 +1,7 @@
 import { inject, Injectable, OnDestroy } from '@angular/core';
 import { Subject } from 'rxjs';
 import {
+    buildXtreamEpgMappingKey,
     EpgItem,
     windowEpgItemsAtProviderClock,
 } from '@iptvnator/shared/interfaces';
@@ -9,21 +10,25 @@ import {
     EpgSourceSettingsService,
     SettingsStore,
 } from '@iptvnator/services';
-import {
-    type EpgQueueEntry,
-    programmeOf,
-    programmesOnThisPc,
-    resolveManualMappings,
-} from './epg-queue-this-pc';
 import { XtreamApiService, XtreamCredentials } from './xtream-api.service';
 import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 
-export type { EpgQueueEntry } from './epg-queue-this-pc';
-
 interface CacheEntry {
     data: EpgItem[];
     timestamp: number;
+}
+
+/**
+ * Per-stream metadata supplied at enqueue time. The `epgChannelId` is the
+ * key used to look the channel up in the locally-parsed XMLTV when the
+ * Xtream provider returns no programs for that stream.
+ */
+export interface EpgQueueEntry {
+    streamId: number;
+    epgChannelId?: string | null;
+    /** Owning playlist — required to resolve manual EPG mappings. */
+    playlistId?: string | null;
 }
 
 /**
@@ -64,8 +69,6 @@ export class EpgQueueService implements OnDestroy {
                 this.invalidate(id);
                 this.epgResult$.next({ streamId: id, items: [] });
             }
-            // Off the screen: nobody to tell, but their guide has changed too.
-            for (const id of [...this.awaitingProvider]) this.invalidate(id);
         }
     );
     /**
@@ -162,7 +165,10 @@ export class EpgQueueService implements OnDestroy {
         this.xmltvPreviewByStreamId.delete(streamId);
         this.awaitingProvider.delete(streamId);
         this.inFlight.delete(streamId);
-        this.invalidationEpoch.set(streamId, this.epochOf(streamId) + 1);
+        this.invalidationEpoch.set(
+            streamId,
+            (this.invalidationEpoch.get(streamId) ?? 0) + 1
+        );
     }
 
     private isFailureCoolingDown(streamId: number): boolean {
@@ -186,57 +192,6 @@ export class EpgQueueService implements OnDestroy {
             !this.isFailureCoolingDown(streamId) &&
             !this.inFlight.has(streamId)
         );
-    }
-
-    /** Shown from this PC's guide, its provider still to be asked. */
-    awaitsProvider(streamId: number): boolean {
-        return (
-            this.awaitingProvider.has(streamId) && this.shouldFetch(streamId)
-        );
-    }
-
-    /**
-     * What this PC knows of rows just arrived on screen: the answer still
-     * kept, or its own guide, read once for them all. The provider is not
-     * asked here: `enqueue` does it once the list stands still
-     * (5-DIRECT-LIGNES-PROGRAMME-300-MS-F6). Handed back rather than emitted:
-     * a list draws its rows once, not once a row.
-     */
-    async showFromThisPc(
-        rows: ReadonlyArray<EpgQueueEntry>
-    ): Promise<ReadonlyMap<number, EpgItem[]>> {
-        const shown = new Map<number, EpgItem[]>();
-        if (!this.epgPreferences.enabled()) return shown;
-        this.retireStateOfPreviousOffset();
-        const offsetMinutes = this.epgOffsetMinutes();
-        const epochs = rows.map(({ streamId }) => this.epochOf(streamId));
-        const entries = rows.map((row) => ({ ...row }));
-        await resolveManualMappings(entries);
-        const programmes = await programmesOnThisPc(
-            this.fallbackService,
-            entries
-        );
-
-        // Read at the clock of another display offset: not what is on now.
-        if (offsetMinutes !== this.epgOffsetMinutes()) return shown;
-        for (const [index, entry] of entries.entries()) {
-            const { streamId } = entry;
-            // Its guide changed while this one was read.
-            if (this.epochOf(streamId) !== epochs[index]) continue;
-            const known = this.getCached(streamId);
-            if (known) {
-                shown.set(streamId, known);
-                continue;
-            }
-            // Nothing read is nothing learnt: `enqueue` will tell.
-            const item = programmeOf(entry, programmes);
-            if (!item) continue;
-            this.rememberThisPc(entry, programmes);
-            shown.set(streamId, [item]);
-            if (this.prefersThisPc()) this.keepAnswer(streamId, [item]);
-            else this.awaitingProvider.add(streamId);
-        }
-        return shown;
     }
 
     /**
@@ -266,7 +221,16 @@ export class EpgQueueService implements OnDestroy {
         // Guarded so environments without the bridge (PWA) skip the await
         // entirely and the enqueue keeps its original microtask timing.
         if (typeof window.electron?.getEpgMappingsBatch === 'function') {
-            await resolveManualMappings(normalized);
+            await this.resolveManualMappings(normalized);
+        }
+
+        const streamsByEpgId = new Map<string, number[]>();
+        for (const entry of normalized) {
+            const id = entry.epgChannelId?.trim();
+            if (!id) continue;
+            const list = streamsByEpgId.get(id) ?? [];
+            list.push(entry.streamId);
+            streamsByEpgId.set(id, list);
         }
 
         // Make the latest viewport visible to any currently running queue
@@ -275,9 +239,8 @@ export class EpgQueueService implements OnDestroy {
         this.visibleSet = new Set(visibleIds);
         this.queue = [];
 
-        const programmes = await programmesOnThisPc(
-            this.fallbackService,
-            normalized
+        const batchResult = await this.fetchXmltvCurrentPure(
+            Array.from(streamsByEpgId.keys())
         );
 
         if (generation !== this.enqueueGeneration) return;
@@ -285,9 +248,24 @@ export class EpgQueueService implements OnDestroy {
         // Atomic commit block — no awaits below.
         this.pruneEphemeralMaps(this.visibleSet);
 
-        for (const entry of normalized) this.rememberThisPc(entry, programmes);
+        for (const entry of normalized) {
+            const id = entry.epgChannelId?.trim();
+            if (id) {
+                this.epgChannelByStreamId.set(entry.streamId, id);
+            } else {
+                this.epgChannelByStreamId.delete(entry.streamId);
+            }
+            this.xmltvPreviewByStreamId.delete(entry.streamId);
+        }
+        for (const [epgChannelId, item] of Object.entries(batchResult)) {
+            const streams = streamsByEpgId.get(epgChannelId) ?? [];
+            for (const streamId of streams) {
+                this.xmltvPreviewByStreamId.set(streamId, item);
+            }
+        }
 
-        const preferUploaded = this.prefersThisPc();
+        const preferUploaded =
+            this.settingsStore.preferUploadedEpgOverXtream?.() ?? false;
 
         const ids = new Set<number>();
         const onThisPc: { streamId: number; items: EpgItem[] }[] = [];
@@ -304,10 +282,11 @@ export class EpgQueueService implements OnDestroy {
             ids.add(streamId);
         }
         // A row already showing this PC's guide looks answered to its list,
-        // which asks for the others only: on screen, it is queued; gone from
-        // it, it waits here to be asked if it comes back.
+        // which asks for the others only: still on screen, it stays queued.
         for (const streamId of this.awaitingProvider) {
-            if (this.visibleSet.has(streamId) && this.shouldFetch(streamId)) {
+            if (!this.visibleSet.has(streamId)) {
+                this.awaitingProvider.delete(streamId);
+            } else if (this.shouldFetch(streamId)) {
                 ids.add(streamId);
             }
         }
@@ -327,27 +306,73 @@ export class EpgQueueService implements OnDestroy {
         }
     }
 
-    /** Which guide a stream reads, and what it says now. */
-    private rememberThisPc(
-        entry: EpgQueueEntry,
-        programmes: ReadonlyMap<string, EpgItem>
-    ): void {
-        const { streamId } = entry;
-        const id = entry.epgChannelId?.trim();
-        if (id) this.epgChannelByStreamId.set(streamId, id);
-        else this.epgChannelByStreamId.delete(streamId);
-        const item = programmeOf(entry, programmes);
-        if (item) this.xmltvPreviewByStreamId.set(streamId, item);
-        else this.xmltvPreviewByStreamId.delete(streamId);
+    /**
+     * Pure XMLTV batch fetch. Runs the IPC and returns the result without
+     * mutating any shared state — keeping the await out of the commit
+     * path so an older overlapping enqueue cannot pollute the maps after
+     * a newer one has already committed.
+     */
+    private async fetchXmltvCurrentPure(
+        epgChannelIds: ReadonlyArray<string>
+    ): Promise<Record<string, EpgItem>> {
+        if (epgChannelIds.length === 0) return {};
+        return this.fallbackService.getCurrentProgramsBatch(epgChannelIds);
     }
 
-    /** « Préférer le guide importé »: it is the answer, no provider asked. */
-    private prefersThisPc(): boolean {
-        return this.settingsStore.preferUploadedEpgOverXtream?.() ?? false;
-    }
+    /**
+     * Resolve manual EPG mappings for the queued entries.
+     *
+     * The user may have opened the mapping dialog (right-click → "Map EPG")
+     * from any channel list; the stored key is the playlist-scoped Xtream
+     * key, which does not match the provider's epg_channel_id, so the batch
+     * IPC handler's resolveChannelIds() would miss it.  We resolve here,
+     * upfront, so the XMLTV batch call later uses the *mapped* epgChannelId
+     * — the actual EPG channel that carries the XMLTV data. A mapping also
+     * supplies an epgChannelId to entries whose provider did not send one.
+     */
+    private async resolveManualMappings(
+        entries: EpgQueueEntry[]
+    ): Promise<void> {
+        const getEpgMappingsBatch =
+            typeof window.electron?.getEpgMappingsBatch === 'function'
+                ? window.electron.getEpgMappingsBatch
+                : null;
+        if (!getEpgMappingsBatch) {
+            return;
+        }
 
-    private epochOf(streamId: number): number {
-        return this.invalidationEpoch.get(streamId) ?? 0;
+        const keyByStreamId = new Map<number, string>();
+        for (const entry of entries) {
+            if (!entry.playlistId) continue;
+            keyByStreamId.set(
+                entry.streamId,
+                buildXtreamEpgMappingKey(entry.playlistId, entry.streamId)
+            );
+        }
+        if (keyByStreamId.size === 0) {
+            return;
+        }
+
+        try {
+            // One IPC round-trip for the whole viewport — a per-entry
+            // lookup would put O(N) IPC calls on every scroll event.
+            const mappings = await getEpgMappingsBatch([
+                ...keyByStreamId.values(),
+            ]);
+            for (const entry of entries) {
+                const key = keyByStreamId.get(entry.streamId);
+                const mapped = key ? mappings[key]?.trim() : undefined;
+                if (mapped) {
+                    this.logger.info(
+                        `Mapped stream ${entry.streamId}: ${entry.epgChannelId ?? '(none)'} → ${mapped}`
+                    );
+                    entry.epgChannelId = mapped;
+                }
+            }
+        } catch {
+            // Mapping lookup failure is non-fatal; keep the original
+            // epgChannelId values and proceed.
+        }
     }
 
     /**
@@ -370,12 +395,7 @@ export class EpgQueueService implements OnDestroy {
         for (const id of [...this.epgChannelByStreamId.keys()]) {
             // getCached() honors TTL and lazily evicts expired entries;
             // a raw cache.has() would keep stale previews alive forever.
-            // Those waiting for their provider stand in for an empty answer.
-            if (
-                !visibleIds.has(id) &&
-                !this.awaitingProvider.has(id) &&
-                this.getCached(id) === null
-            ) {
+            if (!visibleIds.has(id) && this.getCached(id) === null) {
                 this.epgChannelByStreamId.delete(id);
                 this.xmltvPreviewByStreamId.delete(id);
             }
@@ -412,8 +432,9 @@ export class EpgQueueService implements OnDestroy {
         credentials: XtreamCredentials,
         streamId: number
     ): Promise<void> {
-        const startEpoch = this.epochOf(streamId);
-        const isStale = (): boolean => this.epochOf(streamId) !== startEpoch;
+        const startEpoch = this.invalidationEpoch.get(streamId) ?? 0;
+        const isStale = (): boolean =>
+            (this.invalidationEpoch.get(streamId) ?? 0) !== startEpoch;
         // Captured before the request so the result can be told apart from
         // the offset current when it lands.
         this.retireStateOfPreviousOffset();
@@ -534,18 +555,14 @@ export class EpgQueueService implements OnDestroy {
 
     private recordSuccess(streamId: number, items: EpgItem[]): void {
         const previous = this.cache.get(streamId)?.data;
-        this.keepAnswer(streamId, items);
+        this.cache.set(streamId, { data: items, timestamp: Date.now() });
+        this.failureTimestamps.delete(streamId);
+        this.awaitingProvider.delete(streamId);
 
         if (previous && previous.length === 0 && items.length === 0) {
             return;
         }
         this.epgResult$.next({ streamId, items });
-    }
-
-    private keepAnswer(streamId: number, items: EpgItem[]): void {
-        this.cache.set(streamId, { data: items, timestamp: Date.now() });
-        this.failureTimestamps.delete(streamId);
-        this.awaitingProvider.delete(streamId);
     }
 
     private delay(ms: number): Promise<void> {

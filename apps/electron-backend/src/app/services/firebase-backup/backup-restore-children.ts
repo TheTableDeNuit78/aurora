@@ -6,9 +6,19 @@
  */
 import { BACKUP_KIND_MODULES } from '@iptvnator/shared/database';
 import type { BackupKind, RemoteBackupItem } from '@iptvnator/shared/database';
+import {
+    BACKUP_KEY_FIELDS,
+    children,
+    isRecord,
+    placeOf,
+    segmentText,
+} from '@iptvnator/shared/firebase-backup';
+import type { Tree } from '@iptvnator/shared/firebase-backup';
 import { backupBranch } from './backup-sender';
 import type { BackupRemotePlace } from './backup-verify';
-import { fromFirebaseKey } from './firebase-key';
+
+export { children, isRecord, placeOf } from '@iptvnator/shared/firebase-backup';
+export type { Place, Tree } from '@iptvnator/shared/firebase-backup';
 
 /** The accounts a place may belong to, by their segment (`accountSegment`). */
 export interface BackupTies {
@@ -40,15 +50,9 @@ export interface TiedChildren {
 /** `BACKUP_KEY_SEPARATOR` of `backup-outbox.ts`: keep both equal. */
 const KEY_SEPARATOR = String.fromCharCode(0x1f);
 
-/** The prefix of a hashed segment (`hashedSegment` of `backup-sender.ts`). */
-const HASHED = '%h';
-
 /** The value's own type and provider id, for a segment that was hashed. */
-const KEY_FIELDS: Readonly<Record<string, readonly [string, string]>> = {
-    favorite: ['type', 'xtream_id'],
-    recent: ['type', 'xtream_id'],
-    position: ['content_type', 'content_xtream_id'],
-};
+const KEY_FIELDS: Readonly<Record<string, readonly [string, string]>> =
+    BACKUP_KEY_FIELDS;
 
 function keyFieldsOf(kind: string): readonly [string, string] {
     if (Object.prototype.hasOwnProperty.call(KEY_FIELDS, kind))
@@ -59,37 +63,6 @@ function keyFieldsOf(kind: string): readonly [string, string] {
     }
     // No field to read a hashed part back from: such an item fails.
     return ['', ''];
-}
-
-export interface Place {
-    readonly at: number;
-    readonly deleted: boolean;
-    readonly v: unknown;
-}
-
-export type Tree = Record<string, unknown>;
-
-export const isRecord = (value: unknown): value is Tree =>
-    typeof value === 'object' && value !== null;
-
-/** The children of a node; an array (keys read as indexes) keeps its holes out. */
-export function children(node: unknown): [string, unknown][] {
-    const out: [string, unknown][] = [];
-    if (!isRecord(node)) return out;
-    for (const name of Object.keys(node)) {
-        const child = node[name];
-        if (child !== null && child !== undefined) out.push([name, child]);
-    }
-    return out;
-}
-
-export function placeOf(raw: unknown): Place | null {
-    if (!isRecord(raw)) return null;
-    const at = raw['at'];
-    if (typeof at !== 'number' || !Number.isFinite(at)) return null;
-    if (raw['deleted'] === true) return { at, deleted: true, v: undefined };
-    if (raw['v'] === undefined || raw['v'] === null) return null;
-    return { at, deleted: false, v: raw['v'] };
 }
 
 /** One branch's tree (`<account>/<type>/<id>`), its places tied one by one. */
@@ -129,15 +102,8 @@ export function tieChildren(
                     continue;
                 }
                 const value = place.deleted ? null : (place.v as Tree);
-                const part = (text: string, field: string): string | null => {
-                    if (!text.startsWith(HASHED)) return fromFirebaseKey(text);
-                    const own = value === null ? undefined : value[field];
-                    return own === undefined || own === null
-                        ? null
-                        : String(own);
-                };
-                const type = part(typeSegment, fields[0]);
-                const providerId = part(idSegment, fields[1]);
+                const type = segmentText(typeSegment, value, fields[0]);
+                const providerId = segmentText(idSegment, value, fields[1]);
                 if (type === null || providerId === null) {
                     outcome.failed += 1;
                     continue;

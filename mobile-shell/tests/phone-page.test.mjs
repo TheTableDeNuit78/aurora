@@ -355,11 +355,28 @@ test('the buttons outside the app are the player’s own', async () => {
         [60]
     );
 
-    // The headphones went.
+    // The headphones went, or the phone rings.
     page.app('pause');
     assert.ok(video.paused);
+    // The call over, the browser goes on by itself: the page asked for nothing.
+    const browserPlays = () =>
+        page.window.HTMLMediaElement.prototype.play.call(video);
+    browserPlays();
+    browserPlays();
+    assert.ok(video.paused, 'a call over starts nothing');
     page.app('media', 'play', 0);
     assert.deepEqual(pressed, [['play', 0]]);
+    video.play();
+    assert.ok(!video.paused, 'the page asks, it plays');
+    video.pause();
+    browserPlays();
+    assert.ok(!video.paused, 'and it is held no more');
+
+    // Another film in the same element starts by itself (`autoplay`).
+    page.app('pause');
+    video.dispatchEvent(new page.window.Event('emptied'));
+    browserPlays();
+    assert.ok(!video.paused, 'another film is not held');
 });
 
 test('the small window grows out of the picture, without its black bars', async () => {
@@ -536,7 +553,11 @@ test('offers another player what ours cannot read, never a lost connection', () 
             })
         );
     };
-    const film = { url: 'http://provider.example/film.mkv', title: 'Film' };
+    const film = {
+        url: 'http://provider.example/film.mkv',
+        title: 'Film',
+        startTime: 754.2,
+    };
     const unreadable = [
         'unsupported-codec',
         'unsupported-container',
@@ -545,10 +566,29 @@ test('offers another player what ours cannot read, never a lost connection', () 
     for (const code of unreadable) issue(code, film);
     issue('network-error', film);
     issue('unsupported-codec', {});
-    assert.deepEqual(
-        page.told,
-        unreadable.map(() => ['onPlaybackError', film.url, film.title])
-    );
+    // A channel, or a page older than the app: no second to go back to.
+    issue('unsupported-codec', { url: film.url });
+    assert.deepEqual(page.told, [
+        ...unreadable.map(() => [
+            'onPlaybackError',
+            film.url,
+            film.title,
+            754.2,
+        ]),
+        ['onPlaybackError', film.url, '', 0],
+    ]);
+});
+
+test('a film in Vorbis is asked to the app, every other to its provider', () => {
+    const { film } = open('').window.AuroraPhone;
+    const url = 'http://provider.example/movie/a b/c&d/1.mkv?x=1+2';
+    const asked = new URL(film(url, 'vorbis'));
+    assert.equal(asked.origin + asked.pathname, `${HOME}film`);
+    assert.equal(asked.searchParams.get('u'), url);
+    for (const sound of ['aac', 'opus', '', null, undefined])
+        assert.equal(film(url, sound), url);
+    // Kept on the phone: nothing to ask of anyone.
+    assert.equal(film('blob:kept', 'vorbis'), 'blob:kept');
 });
 
 test('the page keeps a phone’s width, and hears the app before its own code', () => {

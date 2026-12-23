@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { SettingsStore } from '@iptvnator/services';
+import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
 import {
     DASHBOARD_RAIL_DEFAULT_ORDER,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
@@ -184,6 +184,36 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
         asked.mockClear();
         row([film(1, { imageUrl })], 'resume', true);
         expect(asked).toHaveBeenCalledWith(imageUrl, 252);
+    });
+
+    // The mobile app, 4.32: « seulement pour ce qui est à l'écran ».
+    it('gives the phone app the cards its window shows to name, the others once the row is scrolled', () => {
+        const page = globalThis as { AuroraPhone?: object };
+        const drawn = jest.spyOn(
+            TestBed.inject(TmdbCardPostersService),
+            'drawn'
+        );
+        const told = () =>
+            new Set(drawn.mock.calls.map(([title]) => title)).size;
+        drawFirstImage(row());
+        expect(told()).toBe(0);
+
+        page.AuroraPhone = { tell: () => undefined };
+        try {
+            const imageUrl = 'http://img.test/a.jpg';
+            const items = [film(1, { imageUrl }), ...FILMS.slice(1)];
+            const fixture = row(items, 'phone');
+            drawFirstImage(fixture);
+            expect(cards(fixture)).toHaveLength(24);
+            expect(drawn).toHaveBeenCalledWith('Film 1', 'movie', imageUrl);
+            expect(told()).toBe(SHOWN);
+
+            fixture.componentInstance.canScrollLeft.set(true);
+            fixture.detectChanges();
+            expect(told()).toBe(24);
+        } finally {
+            delete page.AuroraPhone;
+        }
     });
 
     it('builds a row left scrolled sideways whole when it comes back, and no other', () => {

@@ -34,15 +34,22 @@
                     : onPrimaryAction(playableItem)
             "
         />
-        @if (trailerEmbedUrl()) {
-            <app-detail-action-button
-                variant="secondary"
-                icon="smart_display"
-                [label]="'PORTALS.DETAIL.TRAILER' | translate"
-                testId="vod-trailer"
-                (pressed)="openTrailer()"
-            />
-        }
+        <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every sheet; a film without a
+             trailer has it looked for on YouTube. Greyed while the detail,
+             which may bring one, is on its way (C141 a). -->
+        <app-detail-action-button
+            variant="secondary"
+            icon="smart_display"
+            [label]="'PORTALS.DETAIL.TRAILER' | translate"
+            [tooltip]="
+                trailerEmbedUrl()
+                    ? null
+                    : ('PORTALS.DETAIL.TRAILER_SEARCH' | translate)
+            "
+            [disabled]="previewing && !previewFailed"
+            testId="vod-trailer"
+            (pressed)="openTrailer()"
+        />
         <!-- C228 d: the film on the TV, from where it was left; only on
              Hugo's click (18:28: « n'envoie pas auto des trucs a la tele »). -->
         @if (tvCast.available && playableItem && !previewing) {
@@ -321,7 +328,7 @@
                 (sourcePinRequested)="pinSource($event)"
                 (sourceCheckRequested)="checkSource($event)"
                 (playbackFailed)="onPlaybackFailed()"
-                (timeUpdate)="handleInlineTimeUpdate($event)"
+                [hearTime]="handleInlineTimeUpdate"
                 (playbackEnded)="handleInlinePlaybackEnded()"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"

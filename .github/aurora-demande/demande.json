@@ -1,184 +1,215 @@
 {
- "source": "303eab18eacd9af8c1ea2e5415a4435d8bfef55f",
+ "source": "06c86e5793cc565403fb7dff4a77ce179741945b",
  "lots": [
   "commit",
-  "direct-300.cjs"
+  "filtres-446.cjs",
+  "filtres-446-e2e.json"
  ],
- "base": "7b4791f1b0fa6eb557bb91351bc43f2d9f3e924a",
+ "base": "a15f4d9c2ee8703d18a286301e5b9be78eef7fea",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-films-rouvert-apres.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "filtres-446-ecran",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "avant",
+   "images": [
+    "tel-films-rouvert-avant.png"
+   ],
+   "nom": "l’app rouverte par Android a perdu « Non vus » et Netflix",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 1015,
+    "a": 1022
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue-invalidation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-preview-program.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refill-limiter.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-return.spec.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app-place.spec.ts"
   ],
   "fausses": [
    {
-    "id": "direct-300-1",
+    "id": "filtres-446-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
     ],
-    "tombe": "are shown at once from this PC, one read at a time",
-    "dit": "la pause remise avant ce que le PC sait"
+    "tombe": "keeps them with the entry, and again once the router wrote it anew",
+    "dit": "un changement pas gardé"
    },
    {
-    "id": "direct-300-2",
+    "id": "filtres-446-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
     ],
-    "tombe": "are shown at once from this PC, one read at a time",
-    "dit": "une lecture de plus à chaque ligne qui passe"
+    "tombe": "keeps them with the entry, and again once the router wrote it anew",
+    "dit": "l’étape réécrite par le routeur les perd"
    },
    {
-    "id": "direct-300-3",
+    "id": "filtres-446-3",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
     ],
-    "tombe": "are shown at once from this PC, one read at a time",
-    "dit": "les lignes arrivées pendant la lecture oubliées"
+    "tombe": "puts them back in the first list a new page opens",
+    "dit": "remis dans chaque liste, pas la première seule"
    },
    {
-    "id": "direct-300-4",
+    "id": "filtres-446-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
     ],
-    "tombe": "are shown at once from this PC, one read at a time",
-    "dit": "la liste redessinée à chaque ligne"
+    "tombe": "waits for the account, which starts the list over",
+    "dit": "remis avant que le compte soit connu"
    },
    {
-    "id": "direct-300-5",
+    "id": "filtres-446-5",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts"
     ],
-    "tombe": "are shown at once from this PC, one read at a time",
-    "dit": "le fournisseur demandé sans attendre le repos"
+    "tombe": "waits for the account, which starts the list over",
+    "dit": "l’étape écrasée avant d’être lue"
    },
    {
-    "id": "direct-300-6",
+    "id": "filtres-446-6",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts"
     ],
-    "tombe": "are shown at once from this PC, one read at a time",
-    "dit": "le fournisseur oublié quand le PC sert toutes les lignes"
+    "tombe": "waits for the titles of a platform, up to enough of them",
+    "dit": "la place rendue avant les titres de la plateforme"
    },
    {
-    "id": "direct-300-7",
+    "id": "filtres-446-7",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts"
     ],
-    "tombe": "are heard under an unchanged range, and after a search with no result",
-    "dit": "une autre catégorie sous la même plage pas entendue"
+    "tombe": "waits for the titles of a platform, up to a refusal",
+    "dit": "TMDB refuse : la place jamais rendue"
    },
    {
-    "id": "direct-300-8",
+    "id": "filtres-446-8",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts"
     ],
-    "tombe": "are heard under an unchanged range, and after a search with no result",
-    "dit": "la liste revenue après une recherche vide pas suivie"
+    "tombe": "waits for the titles of a platform, up to the last of them",
+    "dit": "le dernier morceau, qui n’ajoute rien, pas entendu"
    },
    {
-    "id": "direct-300-9",
+    "id": "filtres-446-9",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
     ],
-    "tombe": "replace one that is over, and never come from another account",
-    "dit": "un programme fini gardé sous une ligne qui revient"
+    "tombe": "chooses the platform asked for as soon as TMDB names it",
+    "dit": "la plateforme choisie sans attendre les noms de TMDB"
    },
    {
-    "id": "direct-300-10",
+    "id": "filtres-446-10",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
     ],
-    "tombe": "replace one that is over, and never come from another account",
-    "dit": "le programme d’un autre compte montré"
+    "tombe": "chooses the platform asked for as soon as TMDB names it",
+    "dit": "la liste entière montrée pendant l’attente"
    },
    {
-    "id": "direct-300-11",
+    "id": "filtres-446-11",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
     ],
-    "tombe": "hands a list its rows from one read",
-    "dit": "le fournisseur oublié pour une ligne sortie puis revenue"
+    "tombe": "offers nothing without TMDB, nor on Direct",
+    "dit": "sans TMDB, la liste retenue quand même"
    },
    {
-    "id": "direct-300-12",
+    "id": "filtres-446-12",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
     ],
-    "tombe": "hands a list its rows from one read",
-    "dit": "le programme du PC perdu dès que la ligne sort"
+    "tombe": "shows every title once TMDB refuses",
+    "dit": "TMDB refuse : la liste retenue"
    },
    {
-    "id": "direct-300-13",
+    "id": "filtres-446-13",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
     ],
-    "tombe": "hands a list its rows from one read",
-    "dit": "le programme du PC dit à toutes les listes, ligne par ligne"
+    "tombe": "shows every title once TMDB says nothing for 8 s",
+    "dit": "TMDB muet : la liste retenue plus de 8 s"
    },
    {
-    "id": "direct-300-14",
+    "id": "filtres-446-14",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts"
     ],
-    "tombe": "hands back nothing read before the display offset changed",
-    "dit": "un programme lu à l’heure d’un autre décalage"
+    "tombe": "shows every title once TMDB names those of another screen",
+    "dit": "l’attente suit sur un autre écran"
    },
    {
-    "id": "direct-300-15",
+    "id": "filtres-446-15",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
     ],
-    "tombe": "hands back nothing read before the guide of the channel changed",
-    "dit": "un programme lu avant que son guide change"
+    "tombe": "says what narrows its list, and takes it back without writing an order",
+    "dit": "le tri remis écrit comme le sien"
    },
    {
-    "id": "direct-300-16",
+    "id": "filtres-446-16",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
     ],
-    "tombe": "keeps what it hands back as the answer when the user prefers it",
-    "dit": "« Préférer le guide importé » demande quand même le fournisseur"
+    "tombe": "says what narrows its list, and takes it back without writing an order",
+    "dit": "un tri inconnu accepté"
    },
    {
-    "id": "direct-300-17",
+    "id": "filtres-446-17",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
     ],
-    "tombe": "forgets a guide source changed since for the rows off the screen too",
-    "dit": "un guide retiré gardé pour les lignes hors de l’écran"
+    "tombe": "says what narrows its list, and takes it back without writing an order",
+    "dit": "« Non vus » pas remis"
+   },
+   {
+    "id": "filtres-446-18",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts"
+    ],
+    "tombe": "says what narrows its list, and takes it back without writing an order",
+    "dit": "la plateforme pas remise"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue-this-pc.ts",
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts"
+   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts",
+   "libs/portal/shared/util/src/lib/portal-catalog-facade.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.spec.ts",
+   "libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts",
+   "libs/shared/interfaces/src/lib/phone-app-place.ts"
   ]
  }
 }

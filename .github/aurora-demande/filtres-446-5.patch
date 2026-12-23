@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
+index b807901f..ec7a42fb 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
+@@ -56,7 +56,7 @@ export function createCatalogPhoneRefinements(
+     inject(Router)
+         .events.pipe(takeUntilDestroyed())
+         .subscribe((event) => {
+-            if (opened && event instanceof NavigationEnd) keep();
++            if (event instanceof NavigationEnd) keep();
+         });
+ 
+     return {

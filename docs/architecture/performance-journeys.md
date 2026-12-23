@@ -1903,6 +1903,17 @@ ring, drawn in some iterations only: 1,191 + 37 = 1,228), and
 `playback/renderer.layoutShiftScore` up to 0.321 (the guide ribbon under the
 player).
 
+Six entries moved again the same day (run 51357260141, commit 7b4791f1b0),
+each with its reason in its note.
+`launch/renderer.domMutationsToFirstCard` went up to 830 (the Home's rows can
+be ordered, 21 empty markers more),
+`open-source/renderer.domMutationsToFirstPage` up to 3,382, its slack down to
+10, and `playback/renderer.domMutationsToPlaying` up to 1,247 (a row's letters
+until its logo comes, the two « ±10 s » buttons).
+`open-source/renderer.cdTicksToFirstPage` went down to 5,
+`playback/renderer.httpRequestsToPlaying` to 2 and
+`playback/renderer.layoutShiftScore` to 0.319.
+
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it
 lowered the journey's wall-clock. None of these counters has that evidence

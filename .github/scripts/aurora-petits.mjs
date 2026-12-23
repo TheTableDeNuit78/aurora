@@ -46,7 +46,7 @@ export function verifier(d, existe = existsSync) {
     if (!Array.isArray(mesures)) throw new Error('mesures illisibles');
     if (!p.verts.length && !p.fausses.length && !mesures.length) throw new Error('demande vide');
     for (const x of mesures) verifierMesure(x, existe);
-    const bon = (f) => /^(apps|libs|tools)\/[^\s"'`$;&|<>]+\.(spec\.ts|test\.[cm]js)$/.test(f) && !f.includes('..');
+    const bon = (f) => /^(apps|libs|tools|mobile-shell)\/[^\s"'`$;&|<>]+\.(spec\.ts|test\.[cm]js)$/.test(f) && !f.includes('..');
     for (const f of [...p.verts, ...p.fausses.flatMap((x) => x.specs)]) {
         if (!bon(f)) throw new Error(`essai refusé : ${JSON.stringify(f).slice(0, 200)}`);
         if (!existe(f)) throw new Error(`essai absent du code envoyé : ${f}`);

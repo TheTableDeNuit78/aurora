@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+index 66b40b7a..cbf0b0da 100644
+--- a/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
++++ b/libs/portal/xtream/feature/src/lib/platforms/xtream-platforms.ts
+@@ -186,7 +186,6 @@ export function createXtreamPlatforms(
+                 lists.update((known) => ({ ...known, [of]: platforms })),
+             (error) => {
+                 logger.warn('TMDB gave no platform', error);
+-                awaited.set(null);
+             }
+         );
+     });

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
+index f985ee0b..1ee9fa3b 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts
+@@ -283,7 +283,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
+     }
+ 
+     restoreRefinements(kept: PortalCatalogRefinements): void {
+-        if (isValidSortMode(kept.sort)) {
++        if (kept.sort) {
+             this.xtreamStore.setContentSortMode(kept.sort);
+         }
+         this.setWatchStateFilter(kept.watch);
