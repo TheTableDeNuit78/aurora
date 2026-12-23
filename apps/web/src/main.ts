@@ -46,31 +46,12 @@ const rendererRecovery =
         : import('./renderer-reload').then(({ prepareRendererReload }) =>
               prepareRendererReload(window, restoredHref)
           );
-// The film Android closed the phone app on (`Reopen.java`); a failure here
-// must never keep the page from opening.
-const phoneFilm =
-    'AuroraReopenFilm' in window
-        ? import('./app/phone-reopen')
-              .then(({ reopenPhoneFilm }) => reopenPhoneFilm(window))
-              .catch(() => [])
-        : undefined;
-
-// The phone app's copy of what the page keeps (`SettingsCopy.java`): put back
-// before anything opens a database, when Android emptied the page.
-const phoneCopy =
-    'AuroraPhone' in window
-        ? import('./app/phone-copy')
-              .then(({ openPhoneCopy }) => openPhoneCopy(window))
-              .catch(() => undefined)
-        : undefined;
 
 // Angular ships only English locale data; the preferred language's data is a
 // lazy chunk. It is awaited before bootstrapping because the first route
 // renders dates with that locale, and a locale without data throws. English
 // (the default) resolves immediately.
 Promise.all([
-    phoneFilm,
-    phoneCopy,
     preparePlayerLoading(),
     rendererRecovery,
     registerAppDateLocale(getInitialLanguage()),
@@ -79,7 +60,7 @@ Promise.all([
         prepareSourceConnection(window.__IPTVNATOR_CONFIG__?.BACKEND_URL)
     ),
 ])
-    .then(([reopened]) =>
+    .then(() =>
         bootstrapApplication(AppComponent, {
             ...appConfig,
             providers: [
@@ -93,7 +74,6 @@ Promise.all([
                           ),
                       ]
                     : []),
-                ...(reopened ?? []),
             ],
         })
     )
@@ -119,35 +99,26 @@ Promise.all([
                     })
             );
         // What the phone reads, told to the PC's server, so the PC's
-        // downloads wait while it reads (T3, step 5); and the films cut
-        // while the PC was out of reach (C647 B).
+        // downloads wait while it reads (T3, step 5).
         if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-playing-report'),
-                import('./app/services/playback-cut-report'),
                 import('./app/services/source-sync.lazy'),
                 import('@iptvnator/ui/playback/playing-streams'),
             ]).then(
                 ([
                     { startAuroraPlayingReport },
-                    { sendWaitingCuts },
                     { requestSourceServer },
                     { PlayingStreamsService },
-                ]) => {
-                    const pc = {
+                ]) =>
+                    startAuroraPlayingReport(window, {
                         storage: localStorage,
                         request: requestSourceServer,
                         instanceId: () => sourceConnection()?.instanceId,
-                    };
-                    void sendWaitingCuts(pc);
-                    const streams = appRef.injector.get(PlayingStreamsService);
-                    startAuroraPlayingReport(window, {
-                        ...pc,
-                        playingNow: streams.playingNow,
-                        withoutPlaceNow: streams.withoutPlaceNow,
+                        playingNow: appRef.injector.get(PlayingStreamsService)
+                            .playingNow,
                         injector: appRef.injector,
-                    });
-                }
+                    })
             );
         // Splash is rendered eagerly by index.html so the user sees something
         // immediately instead of a blank Material-grey background. Once Angular

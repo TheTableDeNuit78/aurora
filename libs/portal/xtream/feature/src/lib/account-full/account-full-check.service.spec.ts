@@ -14,7 +14,6 @@ import {
 } from '@iptvnator/services';
 import {
     AURORA_ELSEWHERE_PLAYING_EVENT,
-    AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     AURORA_PLAYING_STOPPED_MS,
@@ -85,14 +84,9 @@ const FULL = { active_cons: '1', max_connections: '1' };
 
 const page = window as unknown as Record<string, unknown>;
 /** What the PC's main process sets when the phone reports (C407 D). */
-const phoneSays = (
-    reads: string[],
-    stopped: { url: string; at: number }[],
-    lost: string[] = []
-) => {
+const phoneSays = (reads: string[], stopped: { url: string; at: number }[]) => {
     page[AURORA_ELSEWHERE_PLAYING_GLOBAL] = reads;
     page[AURORA_ELSEWHERE_STOPPED_GLOBAL] = stopped;
-    page[AURORA_ELSEWHERE_LOST_GLOBAL] = lost;
     window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
 };
 
@@ -203,27 +197,8 @@ describe('AccountFullCheckService (compte plein)', () => {
         await expect(other.service.confirmStart(ACCOUNT)).resolves.toBe(false);
     });
 
-    // 3R-COMPTE-PLEIN-MUET-APRES-COUPURE-F1 (Hugo, 22 Dec 2026 at 21:35: « il
-    // y avait une deuxième personne sur le compte […] j'ai pas eu la notif »).
-    it('takes the film the provider cut for somebody else’s place: open, then closed', async () => {
-        const { service, streams, open } = setup(FULL);
-        const close = streams.begin(MY_FILM);
-        streams.placeLost(MY_FILM);
-        expect(service.holds(ACCOUNT)).toBe(false);
-        // The next episode, from the page of the cut one.
-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-        close();
-        await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-        expect(open).toHaveBeenCalledTimes(2);
-        expect(open).toHaveBeenLastCalledWith(
-            AccountFullSheetComponent,
-            expect.objectContaining({ data: { kind: 'other-device' } })
-        );
-    });
-
     describe('the place Hugo’s phone just let go (C407 D)', () => {
         afterEach(() => {
-            delete page[AURORA_ELSEWHERE_LOST_GLOBAL];
             delete page[AURORA_ELSEWHERE_PLAYING_GLOBAL];
             delete page[AURORA_ELSEWHERE_STOPPED_GLOBAL];
         });
@@ -264,16 +239,6 @@ describe('AccountFullCheckService (compte plein)', () => {
             expect(reading.open).toHaveBeenCalledWith(
                 AccountFullSheetComponent,
                 expect.objectContaining({ data: { kind: 'phone' } })
-            );
-        });
-
-        it('says somebody else, not his phone, for the film cut on the phone (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', async () => {
-            const { service, open } = setup(FULL);
-            phoneSays([MY_FILM], [], [MY_FILM]);
-            await expect(service.confirmStart(ACCOUNT)).resolves.toBe(false);
-            expect(open).toHaveBeenCalledWith(
-                AccountFullSheetComponent,
-                expect.objectContaining({ data: { kind: 'other-device' } })
             );
         });
 

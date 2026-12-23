@@ -3,7 +3,6 @@ android/.gradle/
 android/build/
 android/app/build/
 android/backend/build/
-android/decodertest/build/
 android/local.properties
 android/.idea/
 *.iml

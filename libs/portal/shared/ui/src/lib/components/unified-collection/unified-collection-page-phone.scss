@@ -126,8 +126,11 @@
     }
 
     // The history's chips share the field's row (`.hist-toolbar`, a row that
-    // wraps): the row's whole width, under the field.
+    // wraps): the row's whole width, under the field; above what follows,
+    // which would cover the 7px it gives back.
     .hist-chips {
+        position: relative;
+        z-index: 1;
         flex: 1 1 100%;
         margin-block: -7px;
         padding-block: 7px;

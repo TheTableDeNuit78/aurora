@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
+index 50424ce..2b2e4d2 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
+@@ -275,7 +275,6 @@
+     // `.lien.fort`): light violet, 13 px bold, in its own case, no arrow;
+     // 48 px under the finger.
+     .season-description ::ng-deep button.expandable-text__toggle {
+-        @include touch-zone.zone;
+         position: relative;
+         color: #b3a1ff;
+         font-size: 13px;

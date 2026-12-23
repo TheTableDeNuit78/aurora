@@ -146,30 +146,6 @@ test('Android sends Google no figures about the page', () => {
     );
 });
 
-test('looks for a newer one on GitHub; the public trial key alone, elsewhere', () => {
-    assert.match(
-        declared('meta-data', 'aurora.update'),
-        /android:value="\$\{updateAddress\}"/
-    );
-    const gradle = read(`${ANDROID}app/build.gradle`);
-    const said = (name) =>
-        new RegExp(`^def ${name} = (.+)$`, 'm').exec(gradle)?.[1];
-    assert.match(
-        said('releaseAddress'),
-        /^'https:\/\/github\.com\/\w+\/aurora\/releases\/latest\/download\/aurora\.json'$/
-    );
-    // What a simulated phone calls the computer that runs it.
-    assert.match(said('trialAddress'), /^'http:\/\/10\.0\.2\.2:43390\//);
-    assert.equal(
-        said('trialKey'),
-        "testKey || (keystorePath && file(keystorePath).canonicalFile == file('debug.keystore').canonicalFile)"
-    );
-    assert.match(
-        gradle,
-        /release \{\s*manifestPlaceholders = \[updateAddress: trialKey \? trialAddress : releaseAddress\]/
-    );
-});
-
 test('one identifier, the same everywhere, and nothing says what the app is', () => {
     const gradle = read(`${ANDROID}app/build.gradle`);
     assert.ok(gradle.includes(`namespace '${CODE}'`));

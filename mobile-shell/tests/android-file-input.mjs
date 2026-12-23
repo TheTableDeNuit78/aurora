@@ -21,15 +21,10 @@ async function waitFor(check, message) {
     }
     assert.fail(message);
 }
-const SCREEN = '/data/local/tmp/picker-test.xml';
-/** Android draws its picker bit by bit, and its screen cannot be read while one window replaces another: read again until the label is there. */
-async function tap(label) {
-    let node;
-    for (const end = Date.now() + 20000; !node && Date.now() < end; await delay(300)) {
-        // An unread screen leaves no file: the one before must not answer for it.
-        const xml = adb('shell', `rm -f ${SCREEN}; uiautomator dump --compressed ${SCREEN} >/dev/null 2>&1; cat ${SCREEN} 2>/dev/null; true`);
-        node = (xml.match(/<node\b[^>]+>/g) || []).find((node) => node.includes(`text="${label}"`) || node.includes(`content-desc="${label}"`));
-    }
+function tap(label) {
+    adb('shell', 'uiautomator', 'dump', '--compressed', '/sdcard/iptvnator-picker-test.xml');
+    const xml = adb('exec-out', 'cat', '/sdcard/iptvnator-picker-test.xml');
+    const node = (xml.match(/<node\b[^>]+>/g) || []).find((node) => node.includes(`text="${label}"`) || node.includes(`content-desc="${label}"`));
     assert.ok(node, `Native picker action missing: ${label}`);
     const [, x1, y1, x2, y2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
     adb('shell', 'input', 'tap', String((+x1 + +x2) / 2), String((+y1 + +y2) / 2));
@@ -66,9 +61,9 @@ try {
         writeFileSync(join(temp, name), content);
         adb('push', join(temp, name), `/sdcard/Download/${name}`);
         await open(accept);
-        await tap('Show roots');
-        await tap('Downloads');
-        await tap(name);
+        tap('Show roots');
+        tap('Downloads');
+        tap(name);
         await waitFor(() => /fr\.aurora\.telephone/.test(resumed()), 'Picker did not return to the app.');
         await page.waitForFunction(() => window.__syntheticFileResult !== null);
         assert.equal(await page.evaluate(() => window.__syntheticFileResult), content);
@@ -83,6 +78,6 @@ try {
     console.log('PASS cancellation clears the pending callback and allows another picker');
 } finally {
     await device?.close();
-    adb('shell', 'rm', '-f', '/sdcard/Download/iptvnator-synthetic.m3u', '/sdcard/Download/iptvnator-synthetic.json', SCREEN);
+    adb('shell', 'rm', '-f', '/sdcard/Download/iptvnator-synthetic.m3u', '/sdcard/Download/iptvnator-synthetic.json', '/sdcard/iptvnator-picker-test.xml');
     rmSync(temp, { recursive: true, force: true });
 }

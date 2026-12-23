@@ -184,27 +184,6 @@ function judgeManifest(manifest, rights) {
     };
 }
 
-/** Where it looks for a newer one: an address of build.gradle, GitHub's or the simulated phone's. */
-function judgeUpdate(manifest, gradle) {
-    const address = manifest.children
-        .find(({ tag }) => tag === 'application')
-        ?.children.find(
-            ({ tag, attributes }) =>
-                tag === 'meta-data' && attributes.name === 'aurora.update'
-        )?.attributes.value;
-    const known = [...gradle.matchAll(/^def \w+Address = '(.+)'$/gm)].map(
-        ([, one]) => one
-    );
-    return {
-        facts: [`cherche une version plus neuve : ${address ?? 'nulle part'}`],
-        refusals: known.includes(address)
-            ? []
-            : [
-                  `elle cherche une version plus neuve ailleurs : ${address ?? 'nulle part'}`,
-              ],
-    };
-}
-
 /**
  * The name, in the code and the resources whatever its case, in the page as it
  * shows: the page keeps its data under « iptvnator » keys, and renaming those
@@ -339,22 +318,18 @@ async function judgePictures(files, art) {
 /** All of it: what the app holds, and why it is refused (empty: it is not). */
 export async function check({ apk, manifest, rights, art, licence, gradle }) {
     const files = readZip(apk);
-    const read = readManifest(manifest);
-    const declared = judgeManifest(read, rights);
-    const update = judgeUpdate(read, gradle);
+    const declared = judgeManifest(readManifest(manifest), rights);
     const pictures = await judgePictures(files, art);
     const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} Mo`;
     const { maxBytes } = rights;
     return {
         facts: [
             ...declared.facts,
-            ...update.facts,
             `${megabytes(apk.length)} (${apk.length} octets), ${files.size} fichiers, ${maxBytes ? `${megabytes(maxBytes)} au plus` : 'plafond pas encore posé'}`,
             ...pictures.facts,
         ],
         refusals: [
             ...declared.refusals,
-            ...update.refusals,
             ...judgeName(files),
             ...judgeNotices(files, licence, gradle),
             ...pictures.refusals,

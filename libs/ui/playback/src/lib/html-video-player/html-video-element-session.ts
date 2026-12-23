@@ -28,6 +28,7 @@ export interface HtmlVideoElementSessionConfig {
     timeline?: () => {
         readonly offsetSeconds: number;
         readonly durationSeconds: number;
+        readonly audioCodec?: string;
     } | null;
     /**
      * 3R-TEL-REPRISE-1MIN-F4: at `ended`, true when the audio relay's stream
@@ -267,6 +268,9 @@ export class HtmlVideoElementSession {
                     ? timeline.durationSeconds
                     : video.duration,
             playing,
+            ...(timeline?.audioCodec
+                ? { audioCodec: timeline.audioCodec }
+                : {}),
         };
     }
 
@@ -366,7 +370,6 @@ export class HtmlVideoElementSession {
                 : report.currentTime,
             durationSeconds: report.duration,
             positionBuffered: isBuffered(video.buffered, video.currentTime),
-            ...(this.played && video.paused ? { paused: true as const } : {}),
         };
     }
 

@@ -12,7 +12,6 @@ public class Prefs {
     public static final String KEY_SERVER_PORT = "serverPort";
     public static final String KEY_DEBUG = "webDebug";
     public static final String KEY_SMALL_WINDOW = "smallWindowAuto";
-    public static final String KEY_NEXT_APP_OFFER = "nextAppOffer";
 
     private final SharedPreferences prefs;
 
@@ -59,20 +58,6 @@ public class Prefs {
 
     public void setSmallWindowAuto(boolean value) {
         prefs.edit().putBoolean(KEY_SMALL_WINDOW, value).apply();
-    }
-
-    /** When a newer app may be offered again (the clock of the phone, in ms); 0: at once. */
-    public long nextAppOffer() {
-        return prefs.getLong(KEY_NEXT_APP_OFFER, 0);
-    }
-
-    public void setNextAppOffer(long when) {
-        prefs.edit().putLong(KEY_NEXT_APP_OFFER, when).apply();
-    }
-
-    /** « Effacer les données »: as on the first day, but for the port, which is no setting. */
-    public void reset() {
-        prefs.edit().remove(KEY_PROMPT_ON_ERROR).remove(KEY_EXTERNAL_PLAYER).remove(KEY_SMALL_WINDOW).remove(KEY_DEBUG).apply();
     }
 
     /** Remote debugging of the WebView (chrome://inspect over ADB). */

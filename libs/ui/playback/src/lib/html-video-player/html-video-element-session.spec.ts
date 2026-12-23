@@ -139,11 +139,6 @@ describe('HtmlVideoElementSession', () => {
         video.dispatchEvent(new Event('seeked'));
 
         // It plays: a failure now is the playing's.
-        let paused = false;
-        Object.defineProperty(video, 'paused', {
-            configurable: true,
-            get: () => paused,
-        });
         readyState = 4;
         buffered = [[1601, 1613]];
         video.dispatchEvent(new Event('playing'));
@@ -154,13 +149,6 @@ describe('HtmlVideoElementSession', () => {
             durationSeconds: 2623.4,
             positionBuffered: true,
         });
-        // 3R-FILM-COUPE-REPART-SEUL-F1: he had paused it — a cut then never
-        // starts it again.
-        paused = true;
-        expect(session.moment()).toEqual(
-            expect.objectContaining({ phase: 'play', paused: true })
-        );
-        paused = false;
 
         // +10 s beyond the download: a jump, new bytes to ask for.
         video.currentTime = 1615;
@@ -442,6 +430,7 @@ describe('HtmlVideoElementSession', () => {
         let timeline: {
             offsetSeconds: number;
             durationSeconds: number;
+            audioCodec?: string;
         } | null = { offsetSeconds: 600, durationSeconds: 5400 };
         const session = createSession(video, {
             getStartTime: () => 600,
@@ -464,11 +453,23 @@ describe('HtmlVideoElementSession', () => {
             playing: false,
         });
 
+        // 5-FILM-SON-RETENU: and the sound the relay read, for its row.
+        timeline = {
+            offsetSeconds: 600,
+            durationSeconds: 5400,
+            audioCodec: 'ac3',
+        };
+        video.dispatchEvent(new Event('timeupdate'));
+        expect(timeUpdates.at(-1)).toEqual(
+            expect.objectContaining({ currentTime: 612, audioCodec: 'ac3' })
+        );
+
         timeline = null;
         video.dispatchEvent(new Event('timeupdate'));
         expect(timeUpdates.at(-1)).toEqual(
             expect.objectContaining({ currentTime: 12 })
         );
+        expect(timeUpdates.at(-1)).not.toHaveProperty('audioCodec');
         session.destroy();
     });
 

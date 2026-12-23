@@ -1,0 +1,90 @@
+{
+ "source": "630f9910600cdd48cb9daf9eac50455a0e48c5ee",
+ "lots": [
+  "f8",
+  "doigt-cinq.json"
+ ],
+ "base": "549a284ba911e9266df2eac4de01042586fbd17f",
+ "copie": "f8",
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/global-collection-route.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "doigt-cinq-1",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts"
+    ],
+    "tombe": "gives the grid and the list 48px under the finger, neither over the other",
+    "dit": "la grille mord sur la liste"
+   },
+   {
+    "id": "doigt-cinq-2",
+    "specs": [
+     "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts"
+    ],
+    "tombe": "puts the first episode 24 px under the seasons, the episodes 24 px apart",
+    "dit": "« Plus » d’une saison sans zone"
+   },
+   {
+    "id": "doigt-cinq-3",
+    "specs": [
+     "apps/web/src/app/global-collection-route.component.spec.ts"
+    ],
+    "tombe": "gives each segment 48px under the finger, on the phone only",
+    "dit": "le bandeau trop court"
+   },
+   {
+    "id": "doigt-cinq-4",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts"
+    ],
+    "tombe": "draws the field, the pills and the sort as the mock-ups",
+    "dit": "les pastilles de l’Historique couvertes"
+   },
+   {
+    "id": "doigt-cinq-5",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts"
+    ],
+    "tombe": "gives every button 48 px under the finger, its drawing untouched",
+    "dit": "la corbeille de Comptes sans zone"
+   }
+  ],
+  "formes": [
+   "apps/web/src/app/global-collection-route.component.spec.ts",
+   "apps/web/src/app/global-collection-route.component.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.scss",
+   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts"
+  ]
+ }
+}

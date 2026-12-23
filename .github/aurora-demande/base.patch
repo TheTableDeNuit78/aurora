@@ -1,0 +1,328 @@
+diff --git a/apps/web/src/app/global-collection-route.component.spec.ts b/apps/web/src/app/global-collection-route.component.spec.ts
+index e865021..5562258 100644
+--- a/apps/web/src/app/global-collection-route.component.spec.ts
++++ b/apps/web/src/app/global-collection-route.component.spec.ts
+@@ -1,5 +1,3 @@
+-import { readFileSync } from 'node:fs';
+-import { resolve } from 'node:path';
+ import { Component, input, output, signal, Type } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+@@ -406,28 +404,6 @@ describe('GlobalCollectionRouteComponent', () => {
+         ]);
+     });
+ 
+-    // The mobile app, 3.31: 33px drawn, 8 more above and below. Read in the
+-    // source: jest drops a component's own styles.
+-    it('gives each segment 48px under the finger, on the phone only', () => {
+-        const source = readFileSync(
+-            resolve(
+-                process.cwd(),
+-                'apps/web/src/app/global-collection-route.component.ts'
+-            ),
+-            'utf8'
+-        );
+-        const [pc, phone] = source.split(
+-            '@media (hover: none) and (pointer: coarse) and (max-width: 699px) {'
+-        );
+-        expect(phone).toMatch(
+-            /\.collection-switch__segment \{\s*position: relative;/
+-        );
+-        expect(phone).toMatch(
+-            /\.collection-switch__segment::after \{[^}]*position: absolute;\s*inset: -8px 0;/
+-        );
+-        expect(pc).not.toContain('.collection-switch__segment::after');
+-    });
+-
+     it('draws no switch without an account', async () => {
+         const host = await routeHost('favorites', []);
+ 
+diff --git a/apps/web/src/app/global-collection-route.component.ts b/apps/web/src/app/global-collection-route.component.ts
+index 91105c1..2faf80a 100644
+--- a/apps/web/src/app/global-collection-route.component.ts
++++ b/apps/web/src/app/global-collection-route.component.ts
+@@ -339,18 +339,6 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
+                 flex: none;
+             }
+ 
+-            /* 33px drawn, 48 under the finger (the mobile app, 3.31): 8 more
+-               above and below, in the 13 the switch keeps around them. */
+-            .collection-switch__segment {
+-                position: relative;
+-            }
+-
+-            .collection-switch__segment::after {
+-                content: '';
+-                position: absolute;
+-                inset: -8px 0;
+-            }
+-
+             app-unified-collection-page {
+                 flex: 1 1 0;
+                 min-height: 0;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+index c0ee3f0..5311f0d 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+@@ -195,19 +195,10 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+             height: 34px;
+             padding: 2px;
+ 
+-            // Grid and list, 2px apart: each takes its half of that, and
+-            // the room around the pill.
+             button {
++                @include touch-zone.zone(100%);
+                 position: relative;
+                 height: 28px;
+-
+-                &:first-child {
+-                    @include touch-zone.sides(-10px -1px -10px -6px);
+-                }
+-
+-                &:last-child {
+-                    @include touch-zone.sides(-10px -6px -10px -1px);
+-                }
+             }
+         }
+     }
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
+index 131746e..800c2f7 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
+@@ -189,19 +189,6 @@ describe('CategoryContentViewComponent — Films on a phone held upright', () =>
+         ).toContain('border-radius: 999px;');
+     });
+ 
+-    // The mobile app, 3.31: each is drawn 41 × 28, 2px from the other.
+-    it('gives the grid and the list 48px under the finger, neither over the other', () => {
+-        const view = '.catalog-toolbar__tools .catalog-toolbar__views button';
+-        expect(phone(view)).toContain('position: relative;');
+-        expect(phone(view)).toContain('height: 28px;');
+-        expect(phone(`${view}:first-child::after`)).toContain(
+-            'inset: -10px -1px -10px -6px;'
+-        );
+-        expect(phone(`${view}:last-child::after`)).toContain(
+-            'inset: -10px -6px -10px -1px;'
+-        );
+-    });
+-
+     it('hides what a phone cannot use: Refresh and the cover sizes', () => {
+         // Sass writes the attribute's value without its quotes.
+         expect(phone('[data-test-id=catalog-refresh]')).toContain(
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
+index 94f0fe4..c6433c6 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.scss
+@@ -126,11 +126,8 @@
+     }
+ 
+     // The history's chips share the field's row (`.hist-toolbar`, a row that
+-    // wraps): the row's whole width, under the field; above what follows,
+-    // which would cover the 7px it gives back.
++    // wraps): the row's whole width, under the field.
+     .hist-chips {
+-        position: relative;
+-        z-index: 1;
+         flex: 1 1 100%;
+         margin-block: -7px;
+         padding-block: 7px;
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts
+index 5adff6f..42ab90d 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts
+@@ -106,12 +106,6 @@ describe('UnifiedCollectionPage — the head of Favourites and the history on a
+         expect(row).toContain('overflow-x: auto');
+         expect(row).toContain('scrollbar-width: none');
+         expect(row).toContain('background: none');
+-        // Their 48px under the finger stick out of both rows, given back in
+-        // negative margins: above what follows, or it would cover them.
+-        for (const pills of [row, declarations(css, '.hist-chips')]) {
+-            expect(pills).toContain('position: relative');
+-            expect(pills).toContain('z-index: 1');
+-        }
+ 
+         const sort = declarations(css, '.favorites-sort-button');
+         expect(sort).toContain('height: 36px');
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.scss b/libs/ui/components/src/lib/season-container/season-container.component.scss
+index 50424ce..4d5d1a4 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.scss
++++ b/libs/ui/components/src/lib/season-container/season-container.component.scss
+@@ -1,6 +1,5 @@
+ @use '../../../../styles/app-controls' as controls;
+ @use '../../../../styles/catalog-toolbar' as toolbar;
+-@use '../../../../styles/touch-zone';
+ 
+ .seasons-section {
+     width: 100%;
+@@ -272,11 +271,8 @@
+     }
+ 
+     // Its « Plus » as the head's (`content-hero.phone.scss`, the mock-up's
+-    // `.lien.fort`): light violet, 13 px bold, in its own case, no arrow;
+-    // 48 px under the finger.
++    // `.lien.fort`): light violet, 13 px bold, in its own case, no arrow.
+     .season-description ::ng-deep button.expandable-text__toggle {
+-        @include touch-zone.zone;
+-        position: relative;
+         color: #b3a1ff;
+         font-size: 13px;
+         font-weight: 700;
+diff --git a/libs/ui/components/src/lib/season-container/season-container.phone.spec.ts b/libs/ui/components/src/lib/season-container/season-container.phone.spec.ts
+index af1d6fa..b98e584 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.phone.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.phone.spec.ts
+@@ -148,14 +148,6 @@ describe('SeasonContainerComponent — on a phone held upright', () => {
+         );
+         expect(more).toContain('color: #b3a1ff;');
+         expect(more).toContain('text-transform: none;');
+-        // Drawn 25 × 28, 48 px under the finger (the mobile app, 3.31).
+-        expect(more).toContain('position: relative;');
+-        const zone = declarations(
+-            phone,
+-            '.season-description ::ng-deep button.expandable-text__toggle::after'
+-        );
+-        expect(zone).toContain('width: max(100%, 48px);');
+-        expect(zone).toContain('height: max(100%, 48px);');
+         expect(
+             declarations(
+                 phone,
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index b15b871..3d32c8f 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -159,9 +159,7 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="diagnosticReport()"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED')
+-                "
++                (cdkCopyToClipboardCopied)="onReportCopied($event)"
+                 [matTooltip]="'PLAYBACK_DIAGNOSTICS.REPORT_PRIVACY' | translate"
+                 data-test-id="playback-copy-diagnostic"
+             >
+@@ -172,9 +170,6 @@
+                 class="web-player-diagnostic__utility-button"
+                 type="button"
+                 [cdkCopyToClipboard]="playback().streamUrl"
+-                (cdkCopyToClipboardCopied)="
+-                    onCopied($event, 'PORTALS.STREAM_URL_COPIED')
+-                "
+                 [matTooltip]="playback().streamUrl"
+                 data-test-id="playback-copy-url"
+             >
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+index fbd3804..3e009f4 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts
+@@ -992,7 +992,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(JSON.parse(copy.text).code).toBe('network-error');
+     });
+ 
+-    it('always renders Copy URL, whose click is answered too, and Technical details', () => {
++    it('always renders Copy URL and Technical details utilities', () => {
+         fixture.detectChanges();
+ 
+         const copy = fixture.nativeElement.querySelector(
+@@ -1007,14 +1007,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
+         expect(copy.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.ACTION_COPY_URL'
+         );
+-        fixture.debugElement
+-            .query(By.css('[data-test-id="playback-copy-url"]'))
+-            .injector.get(CdkCopyToClipboard)
+-            .copied.emit(true);
+-        fixture.detectChanges();
+-        expect(fixture.nativeElement.textContent).toContain(
+-            'PORTALS.STREAM_URL_COPIED'
+-        );
+         expect(details).not.toBeNull();
+         expect(details.textContent).toContain(
+             'PLAYBACK_DIAGNOSTICS.DETAILS_SUMMARY'
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index e988ac7..49c2b0f 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -227,8 +227,7 @@ export class PlaybackDiagnosticPanelComponent {
+     private readonly document = inject(DOCUMENT);
+     private readonly copyResult = signal<{
+         issue: PlaybackDiagnostic;
+-        /** What was copied, in its own words; null when it was not. */
+-        copied: string | null;
++        success: boolean;
+     } | null>(null);
+     /**
+      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
+@@ -285,14 +284,13 @@ export class PlaybackDiagnosticPanelComponent {
+     readonly copyStatusKey = computed(() => {
+         const result = this.copyResult();
+         if (!result || result.issue !== this.diagnostic()) return '';
+-        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
++        return result.success
++            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
++            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+     });
+ 
+-    onCopied(success: boolean, copied: string): void {
+-        this.copyResult.set({
+-            issue: this.diagnostic(),
+-            copied: success ? copied : null,
+-        });
++    onReportCopied(success: boolean): void {
++        this.copyResult.set({ issue: this.diagnostic(), success });
+     }
+ 
+     readonly visibleAlternatives = computed(() =>
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss
+index 9cc8e87..7ade4bf 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss
+@@ -59,17 +59,6 @@
+         font-size: 14px;
+     }
+ 
+-    // The others, drawn as on the PC, 48 px under the finger too (the mobile
+-    // app, 3.31): 8 px or more between two, 20 px over the bottom row.
+-    .poster__edit,
+-    .poster__delete,
+-    .poster__stop,
+-    .add-row__add,
+-    .add-row__clean {
+-        @include touch-zone.zone;
+-        position: relative;
+-    }
+-
+     // `.mois` 16 px under the head; `.fin` 15 px, 8 px under it.
+     .poster__big {
+         margin-top: 16px;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts
+index 48cbfed..9455c24 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts
+@@ -152,26 +152,6 @@ describe('Comptes on a phone held upright: the sheet', () => {
+         expect(rule(phone, '.box--wide')).toMatch(SPAN_ALL);
+     });
+ 
+-    it('gives every button 48 px under the finger, its drawing untouched', () => {
+-        for (const button of [
+-            'poster__prepare',
+-            'poster__edit',
+-            'poster__delete',
+-            'poster__stop',
+-            'add-row__add',
+-            'add-row__clean',
+-        ]) {
+-            const own = new RegExp(
+-                `\\.${button}(?:,[^{}]*)?\\s*\\{[^}]*position: relative;`
+-            );
+-            const zone = new RegExp(
+-                `\\.${button}::after[^{}]*\\{[^}]*width: max\\(100%, 48px\\);\\s*height: max\\(100%, 48px\\);`
+-            );
+-            expect(phone).toMatch(own);
+-            expect(phone).toMatch(zone);
+-        }
+-    });
+-
+     it('draws the note dashed, its lock at 18 px (comptes.html:43-44)', () => {
+         const note = rule(phone, '.poster__pc-note');
+         expect(note).toContain('display: flex');

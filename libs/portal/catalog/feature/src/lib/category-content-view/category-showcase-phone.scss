@@ -195,10 +195,19 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
             height: 34px;
             padding: 2px;
 
+            // Grid and list, 2px apart: each takes its half of that, and
+            // the room around the pill.
             button {
-                @include touch-zone.zone(100%);
                 position: relative;
                 height: 28px;
+
+                &:first-child {
+                    @include touch-zone.sides(-10px -1px -10px -6px);
+                }
+
+                &:last-child {
+                    @include touch-zone.sides(-10px -6px -10px -1px);
+                }
             }
         }
     }

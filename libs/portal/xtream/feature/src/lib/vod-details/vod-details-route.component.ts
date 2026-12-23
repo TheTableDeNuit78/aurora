@@ -27,10 +27,8 @@ import {
     DetailTitleSuffixTemplateDirective,
     MetaChipComponent,
     PortalDetailShellComponent,
-    SheetPrefetchDirective,
     SimilarRailComponent,
     type SimilarRailItem,
-    VOD_SOURCE_AHEAD,
     VodDiskActionsService,
     VodMoreMenuComponent,
     scrollToCastCrewRow,
@@ -39,6 +37,7 @@ import {
     clearPlayOnArrival,
     createLogger,
     detailYearLabel,
+    type InlinePlaybackTime,
     OpenedSheetsService,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
@@ -92,7 +91,6 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
         VodDetailsPlaybackService,
         VodDetailsTvCastService,
         VodMultiSourceHostService,
-        { provide: VOD_SOURCE_AHEAD, useExisting: VodMultiSourceHostService },
         VodDetailsMultiSourceUiService,
         VodDetailsSimilarService,
         VodDetailsSagaService,
@@ -121,7 +119,6 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
         DetailIconButtonComponent,
         MetaChipComponent,
         SheetCategoryLineComponent,
-        SheetPrefetchDirective,
         SimilarRailComponent,
         VodMoreMenuComponent,
     ],
@@ -686,10 +683,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: {
-        currentTime: number;
-        duration: number;
-    }): void {
+    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
     }

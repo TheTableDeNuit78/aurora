@@ -419,39 +419,6 @@
             tell('onPlaybackError', issue.url, issue.title || '');
     });
 
-    // ---------------------------------------------------- an address copied
-    // It carries the account's password: Android copies it, marked so, and its bubble shows
-    // dots (Secrets.java). The browser cannot say it, in neither of the two ways a page copies.
-    function copySecret(text) {
-        if (text.indexOf('://') < 0) return false;
-        tell('copySecret', text);
-        return true;
-    }
-
-    function selected() {
-        var field = document.activeElement;
-        return field && typeof field.selectionStart === 'number'
-            ? field.value.slice(field.selectionStart, field.selectionEnd)
-            : String(window.getSelection());
-    }
-
-    var execCommand = document.execCommand;
-    document.execCommand = function (command) {
-        return (
-            (/^copy$/i.test(command) && copySecret(selected())) ||
-            execCommand.apply(document, arguments)
-        );
-    };
-    var clipboard = navigator.clipboard;
-    var writeText = clipboard && clipboard.writeText;
-    if (writeText) {
-        clipboard.writeText = function (text) {
-            return copySecret(String(text))
-                ? Promise.resolve()
-                : writeText.call(clipboard, text);
-        };
-    }
-
     // -------------------------------------------------------------- opening
     // No opening animation on the phone (Hugo, 8 Dec 2026): intro-gate.ts reads this.
     try {

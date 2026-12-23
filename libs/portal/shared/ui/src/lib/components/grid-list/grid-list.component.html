@@ -26,20 +26,11 @@
             </div>
         }
     } @else {
-        <!-- The rows not drawn, above then below the cards. -->
-        @if (gridWindow.topSpacer(); as height) {
-            <div
-                class="grid-list__spacer"
-                aria-hidden="true"
-                [style.height.px]="height"
-            ></div>
-        }
         @for (
-            cell of gridWindow.rendered();
-            track gridWindow.trackKey($index, cell);
+            item of gridWindow.rendered();
+            track gridWindow.trackKey($index, item);
             let place = $index
         ) {
-            @let item = gridWindow.itemOf(cell);
             @let i = $any(item);
             @let title = channelTitle(i) || ('PORTALS.UNTITLED' | translate);
             <!-- C88 A: the programme Direct found for this tile, if any. -->
@@ -883,13 +874,6 @@
                     />
                 }
             </div>
-        }
-        @if (gridWindow.bottomSpacer(); as height) {
-            <div
-                class="grid-list__spacer"
-                aria-hidden="true"
-                [style.height.px]="height"
-            ></div>
         }
     }
 </div>

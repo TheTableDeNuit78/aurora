@@ -18,7 +18,6 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import fr.aurora.telephone.Crashes;
 import fr.aurora.telephone.Prefs;
 import fr.aurora.telephone.R;
 import fr.aurora.telephone.ShellApp;
@@ -163,6 +162,6 @@ public class SettingsActivity extends Activity {
         String port = server == null ? "-" : String.valueOf(server.port());
         if (server != null && ShellApp.onFallbackPort()) port += " (temporary, saved data on " + prefs.serverPort() + ")";
         return getString(R.string.diagnostics, chrome, webViewPackage, Build.MODEL, Build.VERSION.RELEASE,
-            port, MainActivity.screenInfo(this)) + "\n" + ua + Crashes.summary(this);
+            port, MainActivity.screenInfo(this)) + "\n" + ua;
     }
 }
