@@ -257,6 +257,9 @@ export function lancer(titre, programme, args, options = {}) {
     console.log(`::group::${titre} (code ${r.status}, ${Math.round((Date.now() - t0) / 1000)} s)\n${texte}\n::endgroup::`);
     return { code: r.status, texte: sansCouleurs(texte) };
 }
+/** L'essai ouvre-t-il le serveur du téléphone ? La demande le dit, ou son texte : oublié, « hosted-server-start » n'existe jamais (04:34, 23 déc.). */
+export const veutTelephone = (x) =>
+    Boolean(x.telephone) || (x.sorte === 'electron' && existsSync(x.e2e) && /hosted-server/.test(readFileSync(x.e2e, 'utf8')));
 /** Bâtit ce que la sorte demande ; rend null, ou la raison de l'échec. */
 function batir(sorte, telephone) {
     const cibles = sorte === 'web' ? [] : ['electron-backend:build-e2e'];
@@ -428,13 +431,13 @@ function main(quoi) {
     const t0 = Date.now();
     const duree = () => `${Math.floor((Date.now() - t0) / 60_000)} min ${String(Math.round(((Date.now() - t0) % 60_000) / 1000)).padStart(2, '0')} s`;
     if (g.tours) {
-        const rate = batir(g.sorte, liste.some((x) => x.telephone));
+        const rate = batir(g.sorte, liste.some(veutTelephone));
         const j = rate ? [{ etat: 'panne', dit: rate }] : liste.map((x) => jugerTours(x, jouer(x.sorte, [x.e2e], { ligne: x.ligne, fois: x.fois + chauffeDe(x), workers: x.workers })));
         for (const x of j) console.log(`${x.etat} : ${x.dit}`);
         return conclure(`T${g.nom.slice(1)} (${duree()})`, j);
     }
     if (quoi === 'verts') {
-        const rate = batir(g.sorte, liste.some((x) => x.telephone));
+        const rate = batir(g.sorte, liste.some(veutTelephone));
         const r = rate ? null : jouer(g.sorte, liste.map((x) => x.e2e), { captures: liste.find((x) => x.captures)?.captures });
         for (const x of liste) garderImages(x, 'vert', t0);
         const j = rate ? [{ etat: 'panne', dit: rate }] : liste.map((x) => jugerVert(x.e2e, r));
@@ -447,7 +450,7 @@ function main(quoi) {
         try {
             const fichiers = poser(x.id);
             console.log(`défaut ${x.id} posé : ${fichiers.join(', ')}`);
-            const rate = batir(x.sorte, x.telephone);
+            const rate = batir(x.sorte, veutTelephone(x));
             // le web seul : son serveur neuf rend le 1er écran lent, et l'essai tombait une fois sans le défaut
             const web = x.sorte === 'web';
             juge = rate ? { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${rate}` } : jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: web, captures: x.captures }), !web);

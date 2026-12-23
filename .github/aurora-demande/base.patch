@@ -953,7 +953,7 @@ index 1aa2aed2..ad068076 100644
      function failElement(video: HTMLVideoElement): void {
          Object.defineProperty(video, 'error', {
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
-index 20bd502d..fd63bf58 100644
+index fd9cc976..05a8ecc7 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
 @@ -38,7 +38,6 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play

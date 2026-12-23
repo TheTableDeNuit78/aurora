@@ -175,17 +175,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         },
         tune: () => this.playChannel(this.channel),
     });
-    /** The phone app, hidden: a channel gives its connection back (3.19). */
-    private readonly phoneLive = followPhoneLive({
-        video: () => this.videoPlayer.nativeElement,
-        isLive: () => this.isLive(),
-        cut: () => {
-            this.stopSource();
-            // « Lecture » stays: it asks for a source, played or not.
-            this.bindControlsSource({ kind: 'native' });
-        },
-        tune: () => this.playChannel(this.channel),
-    });
     /** Shaka session for DASH (.mpd) streams, created on first use */
     private shakaSession: ShakaVideoSession | null = null;
     private controlsSource: HtmlVideoControlsSource | null = null;
