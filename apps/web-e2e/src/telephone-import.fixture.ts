@@ -32,33 +32,3 @@ export async function importFini(page: Page): Promise<void> {
         { polling: 100, timeout: 30_000 }
     );
 }
-
-/** De combien de comptes les films sont gardés dans ce téléphone (3.39). */
-export async function filmsGardes(page: Page): Promise<number> {
-    return page.evaluate(async () => {
-        // Jamais ouverte avant l'app : elle la créerait vide à sa place.
-        const bases = await indexedDB.databases();
-        if (!bases.some((base) => base.name === 'aurora-catalog')) return 0;
-        return new Promise<number>((resolve) => {
-            const ouverture = indexedDB.open('aurora-catalog');
-            ouverture.onerror = () => resolve(0);
-            ouverture.onsuccess = () => {
-                const base = ouverture.result;
-                const cles = base
-                    .transaction('catalogs', 'readonly')
-                    .objectStore('catalogs')
-                    .getAllKeys();
-                cles.onerror = () => resolve(0);
-                cles.onsuccess = () => {
-                    base.close();
-                    // Les derniers ajoutés ont leur clé : « …:recent:movie ».
-                    resolve(
-                        cles.result.filter((cle) =>
-                            /^provider:.+(?<!:recent):movie$/.test(String(cle))
-                        ).length
-                    );
-                };
-            };
-        });
-    });
-}

@@ -15,7 +15,6 @@ import {
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
 import {
-    addPwaCategoryNames,
     addPwaTitles,
     buildPwaTitleIndex,
     matchPwaTitles,
@@ -49,9 +48,7 @@ export interface KeptTitleAccount {
     readonly name: string;
 }
 
-type MatchedType = PwaTitleIndex['type'];
-
-const MATCHED_TYPES: readonly MatchedType[] = ['movie', 'series'];
+const MATCHED_TYPES = ['movie', 'series'] as const;
 
 interface KeptIndex {
     readonly generation: number;
@@ -78,20 +75,6 @@ export async function matchKeptCatalogTitles(
     box: boolean,
     provider?: ProviderAccounts
 ): Promise<CatalogTitleMatch[]> {
-    return matchPwaTitles(
-        titles,
-        await keptTitleIndexes(store, accounts, MATCHED_TYPES, box, provider)
-    );
-}
-
-/** The accounts' indexes of these types; an account that keeps none has none. */
-export async function keptTitleIndexes(
-    store: PwaCatalogStore,
-    accounts: readonly KeptTitleAccount[],
-    types: readonly MatchedType[],
-    box: boolean,
-    provider?: ProviderAccounts
-): Promise<PwaTitleIndex[]> {
     let cache = keptIndexes.get(store);
     if (!cache) {
         cache = new Map();
@@ -99,12 +82,14 @@ export async function keptTitleIndexes(
     }
     const reads: Promise<PwaTitleIndex | null>[] = [];
     for (const account of accounts) {
-        for (const type of types) {
+        for (const type of MATCHED_TYPES) {
             reads.push(keptIndex(store, cache, account, type, box, provider));
         }
     }
-    return (await Promise.all(reads)).filter(
-        (index): index is PwaTitleIndex => index !== null
+    const indexes = await Promise.all(reads);
+    return matchPwaTitles(
+        titles,
+        indexes.filter((index): index is PwaTitleIndex => index !== null)
     );
 }
 
@@ -112,7 +97,7 @@ async function keptIndex(
     store: PwaCatalogStore,
     cache: Map<string, KeptIndex>,
     account: KeptTitleAccount,
-    type: MatchedType,
+    type: (typeof MATCHED_TYPES)[number],
     box: boolean,
     provider: ProviderAccounts | undefined
 ): Promise<PwaTitleIndex | null> {
@@ -149,26 +134,18 @@ async function keptIndex(
 async function readIndex(
     store: PwaCatalogStore,
     account: KeptTitleAccount,
-    type: MatchedType,
+    type: (typeof MATCHED_TYPES)[number],
     box: boolean,
     choices: ProviderCategoryChoices,
     provider: ProviderAccounts | undefined
 ): Promise<PwaTitleIndex | null> {
     try {
         const catalog = await store.read(account.id, type);
-        const lists = catalog
-            ? toPwaCatalogLists(catalog, undefined, undefined, box)
-            : null;
-        const index = buildPwaTitleIndex(
-            account.id,
-            account.name,
-            type,
-            lists?.items ?? []
-        );
-        if (lists) {
-            addPwaCategoryNames(index, lists.categories);
-            return index;
-        }
+        const items = catalog
+            ? toPwaCatalogLists(catalog, undefined, undefined, box).items
+            : [];
+        const index = buildPwaTitleIndex(account.id, account.name, type, items);
+        if (catalog) return index;
         const kept =
             provider &&
             (await readProviderLists(
@@ -176,14 +153,11 @@ async function readIndex(
                 store,
                 account.id,
                 type,
-                (rows, categories) => {
-                    if (index.categoryNames.size === 0)
-                        addPwaCategoryNames(index, categories);
+                (rows, categories) =>
                     addPwaTitles(
                         index,
                         listedRows(rows, categories, box, choices)
-                    );
-                }
+                    )
             ));
         return kept ? index : null;
     } catch {

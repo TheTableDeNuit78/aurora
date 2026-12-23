@@ -1,9 +1,8 @@
 import { Injectable, signal } from '@angular/core';
-import {
-    phoneApp,
-    type StreamProbeHeaders,
-    type StreamProbeOptions,
-    type VodSourceProbeResult,
+import type {
+    StreamProbeHeaders,
+    StreamProbeOptions,
+    VodSourceProbeResult,
 } from '@iptvnator/shared/interfaces';
 import { redactSensitiveData } from '@iptvnator/shared/logging';
 import {
@@ -98,16 +97,10 @@ export class StreamProbeService {
     private readonly asked = new Set<string>();
     private readonly answersHeard = signal(0);
 
-    /**
-     * The PC's own probe, or the phone app's (4.34, over 4.29): the app asks
-     * the provider itself, so « Vérifier » works there without a PC. A phone's
-     * browser linked to its PC keeps only {@link onDemandAvailable}.
-     */
     get isAvailable(): boolean {
         return (
             typeof window !== 'undefined' &&
-            (typeof window.electron?.probeStreamUrl === 'function' ||
-                (phoneApp() !== null && hostedStreamProbeBridge() !== null))
+            typeof window.electron?.probeStreamUrl === 'function'
         );
     }
 
@@ -118,8 +111,8 @@ export class StreamProbeService {
      * (`hostedStreamProbeBridge`).
      * Only for what the player says after a failure: « Ton fournisseur ne
      * répond pas », and the server's answer in the copied diagnostic. The
-     * other sources of a film keep {@link isAvailable}: a phone's browser
-     * never asks its PC about them.
+     * other sources of a film keep {@link isAvailable}: the phone never asks
+     * the provider about them.
      */
     get onDemandAvailable(): boolean {
         return this.isAvailable || hostedStreamProbeBridge() !== null;
@@ -182,9 +175,7 @@ export class StreamProbeService {
             // Not "offline" — we are simply unable to find out.
             return { status: 'unknown' };
         }
-        // Null on the PC, whose probe is `window.electron`'s.
-        const bridge = hostedStreamProbeBridge() ?? undefined;
-        return this.askOnce(url, method, headers, options, bridge);
+        return this.askOnce(url, method, headers, options);
     }
 
     /**

@@ -222,9 +222,6 @@
             "@iptvnator/services/xtream-phone-categories": [
                 "libs/services/src/lib/xtream-phone-categories.ts"
             ],
-            "@iptvnator/services/phone-source-pins": [
-                "libs/services/src/lib/phone-source-pins.ts"
-            ],
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
             ],

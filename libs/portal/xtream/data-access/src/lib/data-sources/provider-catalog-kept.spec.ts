@@ -2,10 +2,6 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
-import {
-    keepPhoneSourcePin,
-    phoneSourcePinsOf,
-} from '@iptvnator/services/phone-source-pins';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     keepPhoneCategories,
@@ -539,25 +535,12 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         await settle();
     });
 
-    it('a deleted account takes its lists, his categories and the copies he pinned with it, and only its own', async () => {
+    it('a deleted account takes its lists and his categories with it, and only its own', async () => {
         await kept(1_500);
         fake.records.set('provider:another-account:movie', { parts: 1 });
         const choices = { hidden: [203], shownByHand: [2] };
-        for (const id of [ACCOUNT, 'another-account']) {
+        for (const id of [ACCOUNT, 'another-account'])
             keepPhoneCategories(localStorage, id, 'movies', choices);
-            const matchKey = `title:${id}`;
-            keepPhoneSourcePin(
-                localStorage,
-                {
-                    matchKey,
-                    playlistId: id,
-                    contentId: 7,
-                    portalType: 'xtream',
-                },
-                [matchKey],
-                []
-            );
-        }
         await dataSource.deletePlaylist(ACCOUNT);
         expect([...fake.records.keys()]).toEqual([
             'provider:another-account:movie',
@@ -566,10 +549,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             readPhoneCategories(localStorage, id, 'movies');
         expect(left(ACCOUNT)).toEqual({ hidden: [], shownByHand: [] });
         expect(left('another-account')).toEqual(choices);
-        expect(phoneSourcePinsOf(localStorage, ACCOUNT)).toBeNull();
-        expect(phoneSourcePinsOf(localStorage, 'another-account')).toHaveLength(
-            1
-        );
     });
 
     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {

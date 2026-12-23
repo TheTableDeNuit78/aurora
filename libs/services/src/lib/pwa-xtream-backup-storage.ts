@@ -13,8 +13,10 @@ import type { UserDataStorage } from './user-data-storage';
 import { XTREAM_USER_DATA_KEYS } from './xtream-user-data-keys';
 import { PwaXtreamRestoreProgress } from './pwa-xtream-restore-progress';
 import { preparePwaRestore } from './pwa-xtream-restore-ack';
-import { phoneChoices, restorePhoneSourcePins } from './phone-source-pins';
-import { restoreHiddenPhoneCategories } from './xtream-phone-categories';
+import {
+    hiddenPhoneCategories,
+    restoreHiddenPhoneCategories,
+} from './xtream-phone-categories';
 
 type StoredMap = Record<string, unknown>;
 type UserDataMap = keyof typeof XTREAM_USER_DATA_KEYS;
@@ -61,9 +63,9 @@ export class PwaXtreamBackupStorage {
 
     /**
      * The entry with the playlist's stored lists and snapshots filled in,
-     * and the categories hidden (the mobile app, 4.5) and the copies pinned
-     * (4.34) on this phone once a choice was kept there; else they stay as
-     * `entry` has them. An unreadable store fails the export: restore
+     * and the categories hidden on this phone (the mobile app, 4.5) once a
+     * choice was kept there; pins, which the browser build does not track,
+     * stay as `entry` has them. An unreadable store fails the export: restore
      * treats these lists as authoritative, so "could not read" written as
      * `[]` would turn the archive into an instruction to delete.
      */
@@ -122,13 +124,15 @@ export class PwaXtreamBackupStorage {
             .filter((key) => key in byKey)
             .map((key) => byKey[key]);
 
+        // A restore still waiting: its own are in `entry`, not kept here yet.
+        const hiddenCategories = pending
+            ? null
+            : hiddenPhoneCategories(this.storage, playlistId);
         const exported: XtreamPlaylistBackupEntry = {
             ...entry,
             userState: {
                 ...entry.userState,
-                // A restore still waiting: its own are in `entry`, not kept
-                // here yet.
-                ...(pending ? {} : phoneChoices(this.storage, playlistId)),
+                ...(hiddenCategories ? { hiddenCategories } : {}),
                 favorites: [...favorites.values()],
                 recentlyViewed: [...recent.values()],
                 playbackPositions: listFor('playbackPositions')
@@ -250,7 +254,6 @@ export class PwaXtreamBackupStorage {
             playlistId,
             state.hiddenCategories
         );
-        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
     }
 
     private replaceLists(
