@@ -105,7 +105,7 @@ export interface FindTitleSourcesRequest {
  * the exact tier accepts without ever consulting the year, so failover could
  * switch the user to the other film entirely.
  */
-export function bracketedYear(title: string): number | null {
+function bracketedYear(title: string): number | null {
     const match = title.match(/[([{]\s*(19\d{2}|20\d{2})\s*[)\]}]/);
     return match ? Number(match[1]) : null;
 }

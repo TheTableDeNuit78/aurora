@@ -51,7 +51,7 @@ public final class TvShellServer extends NanoHTTPD {
         this.key = key;
         this.assets = context.getApplicationContext().getAssets();
         this.site = new ShellSite(pages.over(this::readAsset), "/api", Build.VERSION.SDK_INT);
-        this.backend = new WebBackend(new AndroidHttpFetcher(context), "/api");
+        this.backend = new WebBackend(new AndroidHttpFetcher(), "/api");
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
             public void exec(ClientHandler handler) {

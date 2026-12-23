@@ -1,123 +1,60 @@
 {
- "source": "8d4613816d885cc8afd9dc01eee72ec6d87e93ae",
+ "source": "04c0958eb0f84a5efc498898e9058b2be3096eeb",
  "lots": [
   "commit",
-  "nouveautes.json"
+  "lot-guide.json"
  ],
- "base": "98041800f8fb97da95c293f09dedc0e4e4c1c61f",
+ "base": "a597b1d5649f7a1e5b7d8ed7f299abeb2b0ae941",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts",
-   "libs/services/src/lib/xtream-new-titles-language.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue-invalidation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "nouveautes-1",
+    "id": "guide-pas-montre",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
     ],
-    "tombe": "reads the titles in the list order, each account after the other",
-    "dit": "la page demande de nouveau chaque titre à part"
+    "tombe": "shows every row before the first answer, then what the provider says",
+    "dit": ""
    },
    {
-    "id": "nouveautes-2",
+    "id": "guide-garde-comme-reponse",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
     ],
-    "tombe": "asks for the titles without waiting for the language rule",
-    "dit": "la page attend la règle du français avant de demander les titres"
+    "tombe": "shows every row before the first answer, then what the provider says",
+    "dit": ""
    },
    {
-    "id": "nouveautes-3",
+    "id": "guide-ligne-oubliee",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
     ],
-    "tombe": "a kind whose read fails",
-    "dit": "une sorte illisible vide toute la page"
+    "tombe": "still asks the provider for a row on screen its list no longer asks for",
+    "dit": ""
    },
    {
-    "id": "nouveautes-4",
+    "id": "guide-repondu-redemande",
     "specs": [
-     "libs/services/src/lib/xtream-new-titles-language.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
     ],
-    "tombe": "the message counts only what the page will show",
-    "dit": "le message compte de nouveau titre par titre"
-   },
-   {
-    "id": "nouveautes-5",
-    "specs": [
-     "libs/services/src/lib/database-electron.service.spec.ts"
-    ],
-    "tombe": "reads several titles in one request; refused, each on its own",
-    "dit": "la demande refusée ne relit plus chaque titre à part"
-   },
-   {
-    "id": "nouveautes-6",
-    "specs": [
-     "libs/services/src/lib/database-electron.service.spec.ts"
-    ],
-    "tombe": "reads several titles in one request; refused, each on its own",
-    "dit": "le service ne se sert jamais de la demande groupée"
-   },
-   {
-    "id": "nouveautes-7",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts"
-    ],
-    "tombe": "keeps a typed duplicate inside the requested category",
-    "dit": "la base ôte les titres partis : l’ordre demandé est perdu"
-   },
-   {
-    "id": "nouveautes-8",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts"
-    ],
-    "tombe": "keeps a typed duplicate inside the requested category",
-    "dit": "la base prépare une requête par titre"
-   },
-   {
-    "id": "nouveautes-9",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
-    ],
-    "tombe": "DB_GET_CONTENT_BY_XTREAM_IDS builds the expected worker request payload",
-    "dit": "le canal perd les numéros"
-   },
-   {
-    "id": "nouveautes-10",
-    "specs": [
-     "apps/electron-backend/src/app/api/main.preload.spec.ts"
-    ],
-    "tombe": "dbGetContentByXtreamIds invokes DB_GET_CONTENT_BY_XTREAM_IDS with the expected arguments",
-    "dit": "le pont perd les numéros"
+    "tombe": "still asks the provider for a row on screen its list no longer asks for",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/database/operations/content-category-lookup.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-identity-lookup.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "apps/electron-backend/src/app/events/database/content.events.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
-   "apps/electron-backend/src/app/workers/database-worker.types.ts",
-   "apps/electron-backend/src/app/workers/database.worker.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts",
-   "libs/services/src/lib/database-electron.service.ts",
-   "libs/services/src/lib/xtream-new-titles-language.spec.ts",
-   "libs/services/src/lib/xtream-new-titles-language.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts"
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts"
   ]
  }
 }

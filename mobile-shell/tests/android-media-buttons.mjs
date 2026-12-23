@@ -1,5 +1,5 @@
 /** The headset's and the locked screen's buttons, and the small window, on a test emulator with the
- * app installed (MediaButtons.java, SmallWindow.java, SpareMemory.java, phone.js):
+ * app installed (MediaButtons.java, SmallWindow.java, phone.js):
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-media-buttons.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the card and of the small window.
  */
@@ -184,29 +184,6 @@ try {
         const { at } = await read();
         await until(read, (value) => value.at !== at, message);
     };
-    const session = await page.context().newCDPSession(page);
-    /** Megabytes held by the page's code; what it no longer uses counts, until it is given back. */
-    const held = async () =>
-        (await session.send('Runtime.getHeapUsage')).usedSize / 1024 / 1024;
-    /** Used once, and no more. Says what the page held before. */
-    const litter = async () => {
-        const before = await held();
-        await page.evaluate(() => {
-            window.syntheticLitter = Array.from(
-                { length: 1500000 },
-                (_, at) => ({
-                    at,
-                    word: `${at} synthetic`,
-                })
-            );
-        });
-        await page.evaluate(() => {
-            delete window.syntheticLitter;
-        });
-        const after = await held();
-        assert.ok(after > before + 40, `Nothing to give back: ${after} MB.`);
-        return before;
-    };
 
     // ---------------------------------------------------------------- the card
     const shown = await until(card, plays, 'Android must show what plays.');
@@ -256,19 +233,10 @@ try {
     const full = (await read()).width;
     const small = ({ alone, width }) => alone && width < full;
     const whole = ({ alone, width }) => !alone && width === full;
-    const windowed = await litter();
     key(HOME);
     await until(read, small, 'Left while it plays, the small window opens.');
     await moves('It must play in the small window.');
-    await until(
-        held,
-        (now) => now < windowed + 15,
-        `Under the small window, what is not used is given back (${windowed} MB before).`,
-        60
-    );
-    await moves('It must go on playing once the memory is given back.');
-    assert.equal((await read()).cuts, cuts, 'It must not be cut meanwhile.');
-    console.log('PASS the page gives its memory back under the small window');
+    await delay(1500);
     shot('petite fenetre');
     press('pause');
     await until(read, stopped, 'Its buttons must pause it.');
@@ -317,11 +285,8 @@ try {
     open('-a', 'fr.aurora.telephone.RESUME');
     await until(read, plays, 'The card touched, the film goes on.');
     await until(card, plays, 'The card must show it playing.');
-    console.log(
-        'PASS left in pause, it stays paused: its card brings the film back'
-    );
+    console.log('PASS left in pause, it stays paused: its card brings the film back');
 
-    const seen = await litter();
     key(SLEEP);
     await hidden('The screen off, the film pauses.');
     // Told it played, a channel comes back by itself, live (phone-live-connection.ts).
@@ -330,15 +295,6 @@ try {
         ({ played }) => played === 2,
         'The page must know what the screen off cut.'
     );
-    // The engine hears one request a minute: it may have to wait for the end of the one before.
-    await until(
-        held,
-        (now) => now < seen + 15,
-        `Hidden, its card still there, what is not used is given back (${seen} MB before).`,
-        320
-    );
-    assert.ok(service(), 'Its card must still be there.');
-    console.log('PASS hidden with its card, the page gives its memory back');
     key(WAKE);
     adb('shell', 'wm', 'dismiss-keyguard');
     await delay(1500);

@@ -48,7 +48,7 @@ export interface ComingFilm {
 }
 
 interface LocalFilm {
-    path: string;
+    readonly path: string;
     coming: ComingFilm | null;
 }
 
@@ -84,16 +84,6 @@ export class LocalFilmServer {
         // The player picks its engine by the extension.
         const extension = extname(filePath).toLowerCase();
         return `http://${HOST}:${port}${PATH_PREFIX}${token}/film${extension}`;
-    }
-
-    /**
-     * Idea 145: moved to another folder while it plays, or found again, the
-     * film keeps its address: the player's next jump reads the new place.
-     */
-    follow(from: string, to: string): void {
-        for (const film of this.films.values()) {
-            if (film.path === from) film.path = to;
-        }
     }
 
     shutdown(): void {

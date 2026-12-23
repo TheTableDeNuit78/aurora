@@ -54,7 +54,6 @@ import {
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
-import type { PreparedLists } from './provider-catalog-now';
 import {
     CollectionKey,
     type CollectionIdentity,
@@ -1524,25 +1523,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return lists.countProviderLists(this, store, playlistId);
         });
         return counts ?? null;
-    }
-
-    /**
-     * 4.15: « Préparer » in the phone app, the provider asked at once
-     * (`provider-catalog-now`). `null`: it could not be. Never throws.
-     */
-    async prepareKeptLists(
-        playlistId: string,
-        types: readonly AuroraCatalogType[]
-    ): Promise<PreparedLists | null> {
-        const prepared = await this.withKeptLists(async (_, store) => {
-            const now = await import('./provider-catalog-now');
-            return now.prepareProviderLists(this, store, playlistId, types);
-        });
-        // « None kept », found before they came, is no longer true.
-        for (const type of types)
-            if (!this.contentCache.has(`${playlistId}-${type}-content`))
-                this.catalogOpens.delete(`${playlistId}-${type}`);
-        return prepared ?? null;
     }
 
     /** Their code loads with the first list, never at startup; never throws. */

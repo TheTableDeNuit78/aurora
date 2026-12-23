@@ -1083,35 +1083,6 @@ export class DatabaseService {
             return null;
         }
     }
-
-    /**
-     * Several titles of one kind in one request, in the order asked: null for
-     * one that is gone. The request refused, each title is read on its own, so
-     * that one unreadable title never takes the others away. Never rejects.
-     */
-    async getContentByXtreamIds(
-        xtreamIds: readonly number[],
-        playlistId: string,
-        contentType: 'live' | 'movie' | 'series'
-    ): Promise<(XtreamContent | null)[]> {
-        if (xtreamIds.length === 0) return [];
-        if (typeof window.electron?.dbGetContentByXtreamIds === 'function') {
-            try {
-                return await window.electron.dbGetContentByXtreamIds(
-                    [...xtreamIds],
-                    playlistId,
-                    contentType
-                );
-            } catch (error) {
-                console.error('Error getting content by xtream IDs:', error);
-            }
-        }
-        return Promise.all(
-            xtreamIds.map((xtreamId) =>
-                this.getContentByXtreamId(xtreamId, playlistId, contentType)
-            )
-        );
-    }
 }
 
 /**

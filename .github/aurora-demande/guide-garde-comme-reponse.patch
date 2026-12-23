@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+--- a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+@@ -273,7 +273,7 @@ export class EpgQueueService implements OnDestroy {
+             if (!this.shouldFetch(streamId)) continue;
+ 
+             const xmltv = this.xmltvPreviewByStreamId.get(streamId);
+-            if (xmltv && preferUploaded) {
++            if (xmltv) {
+                 this.recordSuccess(streamId, [xmltv]);
+                 continue;
+             }

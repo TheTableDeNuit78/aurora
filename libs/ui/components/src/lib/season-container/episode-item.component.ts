@@ -193,21 +193,6 @@ export class EpisodeItemComponent {
             ) ?? null
     );
 
-    /**
-     * What the row writes of its file: « Sur le disque », or on the phone
-     * (idea 143) « Sur ton PC » and how far it is on its way there.
-     */
-    readonly fileMark = computed(() => {
-        if (this.onDisk())
-            return {
-                key: 'DOWNLOADS.ON_DISK',
-                percent: null,
-                testId: 'episode-on-disk',
-            };
-        const state = this.downloadPresenter.pc.of(this.episode())?.state;
-        return state ? { ...state, testId: 'episode-on-pc' } : null;
-    });
-
     /** Images that failed to load: the next one is tried, then the number. */
     private readonly failedStills = signal<ReadonlySet<string>>(new Set());
     readonly stillUrl = computed(() => {
