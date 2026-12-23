@@ -312,10 +312,6 @@ describe('database schema statements', () => {
         expect(columnMigrationStatements).toContain(
             'ALTER TABLE downloads ADD COLUMN queue_position INTEGER'
         );
-        // 5-FILM-SON-RETENU: his base gains the film's sound.
-        expect(columnMigrationStatements).toContain(
-            'ALTER TABLE playback_positions ADD COLUMN audio_codec TEXT'
-        );
     });
 
     it('keeps legacy index migrations idempotent IF NOT EXISTS statements', () => {

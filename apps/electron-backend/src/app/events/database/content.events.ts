@@ -46,14 +46,9 @@ handleWorkerRequest(
 
 handleWorkerRequest(
     'DB_GET_CONTENT',
-    (
-        playlistId: string,
-        type: 'live' | 'movie' | 'series',
-        form?: 'columns'
-    ) => ({
+    (playlistId: string, type: 'live' | 'movie' | 'series') => ({
         playlistId,
         type,
-        ...(form === undefined ? {} : { form }),
     })
 );
 

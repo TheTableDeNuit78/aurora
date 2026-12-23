@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+index 528f8365..dcf1f5e5 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+@@ -110,7 +110,7 @@ export class AccountFullCheckService {
+         if (!this.letGo(account)) return reading;
+         const pc = this.anywhere.refreshElsewhereStops();
+         const userInfo = await reading;
+-        if (untracked(() => this.weigh(account, userInfo, 0).sheet)) {
++        if (untracked(() => this.weigh(account, userInfo, 0))) {
+             const enough = new Promise<void>((resolve) =>
+                 setTimeout(resolve, PC_LOSSES_WAIT_MS)
+             );

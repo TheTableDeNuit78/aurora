@@ -8,7 +8,7 @@ import {
 } from './download-transfer';
 import { toRefusedTransfer } from './download-transfer-errors';
 import { WAITS_FOR_PLACE } from './download-place';
-import { noteDownloadStop } from '../../services/streams-let-go';
+import { downloadsCut, noteDownloadStop } from '../../services/streams-let-go';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 
 jest.mock('./download-file-path', () => ({
@@ -532,6 +532,7 @@ describe('transferWithReconnects', () => {
                 const { rowDb, told } = rowOf();
                 const transfer = cutOnce();
                 const task = film();
+                task.place = 'held';
                 let outcome: unknown;
                 void transferWithReconnects(rowDb, task, reservation, {
                     transfer,
@@ -544,6 +545,11 @@ describe('transferWithReconnects', () => {
                 );
                 expect(told).toEqual([['queued', WAITS_FOR_PLACE]]);
                 expect(task.waitsForPlace).toBe(true);
+                // The page hears of it now, not at the download's end.
+                expect(downloadsCut()).toContainEqual({
+                    url: film().url,
+                    at: Date.now(),
+                });
 
                 await jest.advanceTimersByTimeAsync(29_000);
                 expect(mockedRequest).toHaveBeenCalledTimes(1);

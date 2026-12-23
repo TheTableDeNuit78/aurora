@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-pc-stops.ts b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
+index 5d962eb5..ce933ccb 100644
+--- a/apps/electron-backend/src/app/services/hosted-pc-stops.ts
++++ b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
+@@ -43,7 +43,7 @@ export function createHostedPcStops() {
+         /** From the PC page: its stops now, oldest first, what it reads and lost. */
+         set(value: unknown, reading?: unknown, losses?: unknown): void {
+             stops = parseAuroraElsewhereStops(value);
+-            lost = parseAuroraElsewhereStops(losses);
++            lost = parseAuroraElsewhereStops(losses && []);
+             noteStops('pc', stops, lost);
+             playing = parseAuroraPlayingUrls(reading).slice(
+                 0,

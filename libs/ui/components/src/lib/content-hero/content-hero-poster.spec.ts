@@ -459,24 +459,6 @@ describe('ContentHeroComponent — the poster and its avatar', () => {
         expect(host().querySelector('.poster img')).toBeNull();
     });
 
-    // 3.23: on a phone, the poster its card has already loaded.
-    it('asks for its poster as the cards do, and knows it in its backdrop', () => {
-        jest.spyOn(
-            TestBed.inject(PosterTwins),
-            'cardAddresses'
-        ).mockImplementation((url) => (url ? [`${url}?card`, url] : []));
-        const poster = 'http://example.org/poster.jpg';
-        fixture.componentRef.setInput('contentKey', 'sized');
-        fixture.componentRef.setInput('posterUrl', poster);
-        fixture.componentRef.setInput('backdropUrl', poster);
-        fixture.detectChanges();
-        expect(own().getAttribute('src')).toBe(`${poster}?card`);
-        expect(fixture.componentInstance.layout()).toBe('compact');
-        own().dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(own().getAttribute('src')).toBe(poster);
-    });
-
     it('tries the twin first once its site is dead, its own address after (C160 b)', () => {
         const twins = TestBed.inject(PosterTwins);
         for (const file of [

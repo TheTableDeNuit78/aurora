@@ -1,94 +1,209 @@
 {
- "source": "b22453b6f9897b4bbaade2daf2001680d8092eaf",
+ "source": "dcc1955c02976c1ff727de979965fb8325e057ed",
  "lots": [
-  "f8",
-  "serie3-0502.json"
+  "f1",
+  "tel-place-pc.cjs"
  ],
- "base": "73854a6a87c922f1759753fc94ff82c955df4590",
- "copie": "f8",
+ "base": "7563859c026bea08edc3cf720c37c13b726c0873",
+ "copie": "f1",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts",
+   "apps/web-backend/src/app/storage/parent-pc-stops.spec.ts",
+   "apps/web/src/app/xtream-daily-update-6h.spec.ts",
+   "apps/web/src/app/xtream-daily-update-in-use.spec.ts",
+   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
+   "apps/web/src/app/xtream-new-titles-flow.spec.ts",
+   "apps/web/src/app/xtream-update-period.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "serie3-0502-34",
+    "id": "tel-place-pc-1",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
     ],
-    "tombe": "is asked for every thirty seconds",
-    "dit": "46 : la réserve d’un moteur mort passe pour la chaîne revenue"
+    "tombe": "hears back the downloads the provider cut: its stops from before go, said again once",
+    "dit": "la page du PC ne dit pas ses pertes"
+   },
+   {
+    "id": "tel-place-pc-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
+    ],
+    "tombe": "hears back the downloads the provider cut: its stops from before go, said again once",
+    "dit": "une perte de plus de six minutes redite sans fin"
+   },
+   {
+    "id": "tel-place-pc-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "le processus principal oublie les pertes"
+   },
+   {
+    "id": "tel-place-pc-4",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "les téléchargements ne savent rien des pertes de la page"
+   },
+   {
+    "id": "tel-place-pc-5",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "un téléchargement compte encore les arrêts d’avant une perte"
+   },
+   {
+    "id": "tel-place-pc-6",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "keeps the PC page’s stops in memory",
+    "dit": "le téléphone qui parle efface les pertes du PC"
+   },
+   {
+    "id": "tel-place-pc-7",
+    "specs": [
+     "apps/web-backend/src/app/storage/parent-pc-stops.spec.ts"
+    ],
+    "tombe": "takes the places the PC lost with its stops; absent, none",
+    "dit": "le serveur ne retient pas les pertes"
+   },
+   {
+    "id": "tel-place-pc-8",
+    "specs": [
+     "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts"
+    ],
+    "tombe": "tells the places the PC lost a moment ago to the phone, never to the PC",
+    "dit": "le serveur ne dit pas les pertes au téléphone"
+   },
+   {
+    "id": "tel-place-pc-9",
+    "specs": [
+     "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts"
+    ],
+    "tombe": "tells the places the PC lost a moment ago to the phone, never to the PC",
+    "dit": "le serveur redit ses pertes au PC"
+   },
+   {
+    "id": "tel-place-pc-10",
+    "specs": [
+     "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts"
+    ],
+    "tombe": "tells the places the PC lost a moment ago to the phone, never to the PC",
+    "dit": "le serveur dit des pertes trop vieilles"
+   },
+   {
+    "id": "tel-place-pc-11",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts"
+    ],
+    "tombe": "lets go its own stops from before a place its PC lost, on that account alone",
+    "dit": "le téléphone n’écoute pas les pertes"
+   },
+   {
+    "id": "tel-place-pc-12",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts"
+    ],
+    "tombe": "lets go its own stops from before a place its PC lost, on that account alone",
+    "dit": "le téléphone date la perte de sa réponse"
+   },
+   {
+    "id": "tel-place-pc-13",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+    ],
+    "tombe": "asks the PC with the account when stops alone would let it start",
+    "dit": "le téléphone ne demande rien au PC avant de partir"
+   },
+   {
+    "id": "tel-place-pc-14",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+    ],
+    "tombe": "asks the PC with the account when stops alone would let it start",
+    "dit": "la réponse du PC périme la place lue d’avance"
+   },
+   {
+    "id": "tel-place-pc-15",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+    ],
+    "tombe": "asks again when what this app holds has changed",
+    "dit": "au PC, un arrêt du téléphone ne périme plus la place lue"
+   },
+   {
+    "id": "tel-place-pc-16",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+    ],
+    "tombe": "waits 300 ms at most for a PC that does not answer, not at all on a free place",
+    "dit": "un PC muet attendu sans fin"
+   },
+   {
+    "id": "tel-place-pc-17",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+    ],
+    "tombe": "waits 300 ms at most for a PC that does not answer, not at all on a free place",
+    "dit": "le PC pas attendu du tout"
+   },
+   {
+    "id": "tel-place-pc-18",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+    ],
+    "tombe": "waits 300 ms at most for a PC that does not answer, not at all on a free place",
+    "dit": "le PC attendu même sur une place libre"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "apps/web-e2e/src/touch-target.fixture.ts",
-   "apps/web/src/app/firebase-applied-refresh.spec.ts",
-   "apps/web/src/app/firebase-applied-refresh.ts",
-   "apps/web/src/app/firebase-restore-reload.spec.ts",
-   "apps/web/src/app/firebase-restore-reload.ts",
-   "apps/web/src/app/firebase-stopped-notice.ts",
-   "apps/web/src/app/global-collection-route.component.spec.ts",
-   "apps/web/src/app/global-collection-route.component.ts",
-   "apps/web/src/app/xtream-new-titles-notice.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts",
-   "libs/services/src/lib/place-after-cut.token.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.scss",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.html",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/html-video-player/internet-speed.ts",
-   "libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts",
-   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.scss",
-   "libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts",
-   "libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/services/hosted-pc-stops.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/streams-let-go.ts",
+   "apps/web-backend/src/app/storage/aurora-playing-router.spec.ts",
+   "apps/web-backend/src/app/storage/aurora-playing-router.ts",
+   "apps/web-backend/src/app/storage/mount-server-storage.ts",
+   "apps/web-backend/src/app/storage/parent-pc-stops.spec.ts",
+   "apps/web-backend/src/app/storage/parent-pc-stops.ts",
+   "apps/web-backend/src/app/web-backend-app.ts",
+   "apps/web-backend/src/main.ts",
+   "apps/web/src/app/xtream-daily-update-6h.spec.ts",
+   "apps/web/src/app/xtream-daily-update-in-use.spec.ts",
+   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
+   "apps/web/src/app/xtream-daily-update-runtime.ts",
+   "apps/web/src/app/xtream-new-titles-flow.spec.ts",
+   "apps/web/src/app/xtream-update-period.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts",
+   "libs/shared/interfaces/src/lib/aurora-playing.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/hosted-server.interface.ts",
+   "libs/ui/playback/src/index.ts",
+   "libs/ui/playback/src/lib/web-player-view/place-losses.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts",
    "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/refused-at-first-request.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut-returns.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/place-before-restart.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts",
-   "libs/workspace/shell/util/src/index.ts",
-   "libs/workspace/shell/util/src/lib/backup-stopped.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts"
   ]
  }
 }

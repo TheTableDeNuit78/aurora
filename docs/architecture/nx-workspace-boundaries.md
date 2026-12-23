@@ -426,7 +426,7 @@ project also loads dynamically.
 
 The lazy `/workspace` route is entered at every start, so the workspace shell
 follows the same rule: it imports `PlayingAnywhereService` from
-`@iptvnator/ui/playback/playing-streams` and re-exports the global
+`@iptvnator/ui/playback/playing-anywhere` and re-exports the global
 favourites list from `@iptvnator/portal/shared/ui/global-favorites-list`.
 Either barrel puts the web player and its engines (hls.js, mpegts.js, Shaka)
 on the first route; a `no-restricted-imports` block in

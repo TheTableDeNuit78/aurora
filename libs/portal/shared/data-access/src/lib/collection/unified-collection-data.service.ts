@@ -13,7 +13,6 @@ import {
     noteCollectionWrite,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { ClickedStarNotes } from '@iptvnator/portal/xtream/data-access';
 import { CollectionLastVisitService } from './collection-last-visit.service';
 import { createCollectionReloadIndicator } from './collection-reload-indicator';
 import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
@@ -84,7 +83,6 @@ export class UnifiedCollectionDataService {
     readonly favoriteUidSet = signal<ReadonlySet<string>>(new Set<string>());
     private readonly heartsKnown = signal(false);
     private readonly clickedStars = new ClickedStars();
-    private readonly starNotes = inject(ClickedStarNotes);
     /** The last write of each heart: the next click on it waits for its end. */
     private readonly heartWrites = new Map<string, Promise<void>>();
     /** Hearts written so far: those read meanwhile may be from before. */
@@ -275,25 +273,11 @@ export class UnifiedCollectionDataService {
             this.favoriteUidSet().has(item.uid)
         );
         const over = this.clickedStars.click(item.uid, starred);
-        const noted =
-            item.sourceType === 'xtream' && item.xtreamId
-                ? this.starNotes.note({
-                      playlistId: item.playlistId,
-                      type: item.contentType,
-                      xtreamId: item.xtreamId,
-                      starred,
-                      backdropUrl: item.posterUrl ?? item.logo ?? undefined,
-                      identity: item.xtreamIdentity,
-                  })
-                : undefined;
         const previous = this.heartWrites.get(item.uid) ?? Promise.resolve();
         const write = previous
             .catch(() => undefined)
             .then(() => this.writeFavorite(item, starred))
-            .finally(() => {
-                noted?.();
-                over();
-            });
+            .finally(over);
         this.heartWrites.set(item.uid, write);
         return write;
     }
@@ -302,9 +286,7 @@ export class UnifiedCollectionDataService {
         item: UnifiedCollectionItem,
         starred: boolean
     ): Promise<void> {
-        // Only a Stalker favorite would be saved twice: the others are
-        // written at once, without the hearts being read behind.
-        if (item.sourceType === 'stalker') await this.heartsRead();
+        await this.heartsRead();
         // Read since, or the click before it refused: the base holds already
         // what this one asks for.
         if (this.favoriteUidSet().has(item.uid) === starred) return;

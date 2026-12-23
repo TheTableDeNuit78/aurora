@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/storage/parent-pc-stops.ts b/apps/web-backend/src/app/storage/parent-pc-stops.ts
+index 70797682..aa363edc 100644
+--- a/apps/web-backend/src/app/storage/parent-pc-stops.ts
++++ b/apps/web-backend/src/app/storage/parent-pc-stops.ts
+@@ -41,7 +41,7 @@ export function createParentPcStops(): ParentPcStops {
+                 (data as { pcPlaying?: unknown }).pcPlaying
+             ).slice(0, AURORA_PLAYING_MAX_STOPPED);
+             lost = parseAuroraElsewhereStops(
+-                (data as { pcLost?: unknown }).pcLost
++                (data as { pcLost?: unknown }) && []
+             );
+             return true;
+         },

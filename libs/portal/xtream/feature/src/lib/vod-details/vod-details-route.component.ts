@@ -39,7 +39,6 @@ import {
     clearPlayOnArrival,
     createLogger,
     detailYearLabel,
-    type InlinePlaybackTime,
     OpenedSheetsService,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
@@ -56,7 +55,6 @@ import { DownloadsService, type TmdbMatchContext } from '@iptvnator/services';
 import {
     getXtreamVodInfo,
     normalizeXtreamVod,
-    phoneSaysCopied,
     TmdbEnrichedCastMember,
     XtreamVodDetails,
     XtreamVodInfo,
@@ -688,7 +686,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     readonly playbackLive = this.msUi.playbackLive;
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    handleInlineTimeUpdate(event: {
+        currentTime: number;
+        duration: number;
+    }): void {
         this.titleFailure.playing(event);
         this.msUi.handleInlineTimeUpdate(event);
     }
@@ -698,7 +699,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     showCopyNotification(): void {
-        if (phoneSaysCopied()) return;
         this.snackBar.open(
             this.translateService.instant('PORTALS.STREAM_URL_COPIED'),
             undefined,

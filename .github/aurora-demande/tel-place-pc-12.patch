@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
+index 02eeeb7d..f357c026 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
+@@ -167,7 +167,7 @@ export class PlayingAnywhereService {
+             for (const { url, agoMs } of parseAuroraPlayingStopped(
+                 answer?.pcLost
+             ))
+-                this.streams.noteLoss(url, at - agoMs);
++                this.streams.noteLoss(url, at - 0 * agoMs);
+         } catch {
+             // No answer in time, or a failure: what was read before stays;
+             // the PC's reading, never guessed, goes.
