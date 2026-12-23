@@ -54,6 +54,13 @@ export async function matchTitles(
     ].slice(0, MAX_TITLES_PER_REQUEST);
 
     const matches: CatalogTitleMatch[] = [];
+    // "Show French content only": a title in a foreign category or with a
+    // foreign tag is not in the library (Hugo, 17 Nov 2026 at 20:28: « il
+    // existe qu'en allemand et non en frnacais , donc si j'ai active que
+    // l'option francais ne pas dire qu'il est dedans »). Built once for the
+    // whole request: each time, it asks the base which titles heard in French
+    // have their French copy listed, which takes as long as one search.
+    const frenchOnly = frenchContentSql(sql`c.title`, sql`cat.name`);
 
     for (const queryTitle of uniqueTitles) {
         // TMDB titles are canonical — a trailing year is part of the title
@@ -81,14 +88,7 @@ export async function matchTitles(
                 WHERE content_title_fts MATCH ${matchQuery}
                 AND c.type IN ('movie', 'series')
                 AND cat.hidden = 0
-                ${
-                    // "Show French content only": a title in a foreign
-                    // category or with a foreign tag is not in the library
-                    // (Hugo, 17 Nov 2026 at 20:28: « il existe qu'en allemand
-                    // et non en frnacais , donc si j'ai active que l'option
-                    // francais ne pas dire qu'il est dedans »).
-                    frenchContentSql(sql`c.title`, sql`cat.name`)
-                }
+                ${frenchOnly}
                 ORDER BY rank, c.title
                 LIMIT ${PER_TITLE_CANDIDATE_LIMIT}
             `)) as TitleMatchRow[];

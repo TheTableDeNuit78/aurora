@@ -28,7 +28,7 @@ describe('the programmes of the guide a search finds', () => {
         const filter = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/content-language-filter.ts'))});
         const { searchProgrammes, searchWholeGuide } = await import(${JSON.stringify(moduleUrl('apps/electron-backend/src/app/database/operations/programme-search.operations.ts'))});
         const sqlite = new Database(':memory:');
-        for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements]) {
+        for (const statement of [...hooks.createTableStatements, ...hooks.columnMigrationStatements, ...hooks.indexMigrationStatements]) {
             try { sqlite.exec(statement); } catch (error) { if (!String(error).includes('duplicate column name')) throw error; }
         }
         filter.registerContentLanguageFunctions(sqlite);
@@ -271,8 +271,9 @@ describe('the programmes of the guide a search finds', () => {
         expect(byHand).toContain('MULTI-INDEX OR');
         expect(byHand.join('\n')).toContain('idx_content_epg_channel');
         expect(byHand.join('\n')).toContain('idx_content_xtream');
-        expect([...theirs, ...byHand].join('\n')).not.toContain(
-            'idx_content_category'
+        // Two indexes begin with a title's category: neither is taken.
+        expect([...theirs, ...byHand].join('\n')).not.toMatch(
+            /content[^\n]*\(category_id=\?/
         );
     });
 

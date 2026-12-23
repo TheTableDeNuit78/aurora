@@ -1,9 +1,10 @@
 {
- "source": "6a3e3003f565ae7066c8dc9fc4fff7dfd2c7dbe8",
+ "source": "f8f87a56e2c58492586a34625f906e5a40d29dc5",
  "lots": [
   "commit",
   "quatre-lenteurs.cjs",
-  "compte-a-des-titres.cjs"
+  "compte-a-des-titres.cjs",
+  "titres-tmdb.cjs"
  ],
  "base": "4560e62dabb860e406ab72b7cf6bff3cfdaa565d",
  "copie": null,
@@ -12,6 +13,7 @@
  "petits": {
   "verts": [
    "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
    "apps/electron-backend/src/app/database/operations/content-count-by-type.sqlite.spec.ts",
    "apps/electron-backend/src/app/database/operations/content-import-performance.spec.ts",
    "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
@@ -21,6 +23,7 @@
    "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
    "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
    "apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts",
    "apps/electron-backend/src/app/database/operations/titles-of-his.sqlite.spec.ts",
    "apps/electron-backend/src/app/database/operations/tmdb-card-titles-recent.spec.ts",
    "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
@@ -113,6 +116,23 @@
     ],
     "tombe": "asks for one title to know it holds some",
     "dit": "les titres de tous les comptes parcourus avant ceux du sien"
+   },
+   {
+    "id": "titres-tmdb-1",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts"
+    ],
+    "tombe": "the French rule built once for them all",
+    "dit": "le filtre du français rebâti à chaque titre"
+   },
+   {
+    "id": "titres-tmdb-2",
+    "specs": [
+     "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+    ],
+    "tombe": "hides other-language categories and titles from every catalog read on SQLite",
+    "dit": "le filtre du français oublié"
    }
   ],
   "formes": [
@@ -122,6 +142,8 @@
    "apps/electron-backend/src/app/database/operations/programme-search.sqlite.spec.ts",
    "apps/electron-backend/src/app/database/operations/title-countries.operations.ts",
    "apps/electron-backend/src/app/database/operations/title-countries.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/title-match.operations.ts",
    "apps/electron-backend/src/app/database/operations/titles-of-his.ts",
    "apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts",
    "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",

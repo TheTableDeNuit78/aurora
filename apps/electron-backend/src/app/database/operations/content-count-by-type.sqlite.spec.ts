@@ -104,7 +104,7 @@ it('counts one playlist’s channels, films and series on SQLite, each straight 
     // One request each, stopped at its first title, found by its category.
     expect(titles).toEqual(
         Array(3).fill({
-            text: expect.stringMatching(/^(?!.*count\().* limit \?$/s),
+            text: expect.stringMatching(/^(?![\s\S]*count\()[\s\S]* limit \?$/),
             limit: 1,
             plan: expect.arrayContaining([
                 expect.stringMatching(
