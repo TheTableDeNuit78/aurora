@@ -1,3 +1,6 @@
+import { copyFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -241,10 +244,17 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                 buttonsRight: 0,
             };
 
-            // Room enough: the old row, as it was.
-            await page.setViewportSize({ width: 1600, height: 900 });
+            // Room enough: the old row, as it was. Since idea 145 and its
+            // « Retrouver le fichier… », it takes a row as wide as the page:
+            // the list has one column up to 1235 px.
+            await page.setViewportSize({ width: 1200, height: 900 });
+            await expect(
+                page
+                    .getByTestId('download-queue-item-4')
+                    .locator('[data-test-action="find-file"]')
+            ).toContainText('Retrouver le fichier…');
             expect(await layout(4)).toEqual(oneLine);
-            for (const width of [1366, 1280]) {
+            for (const width of [1600, 1366, 1280]) {
                 await page.setViewportSize({ width, height: 900 });
                 expect(await layout(4), `${width} px`).toEqual({
                     ...oneLine,
@@ -357,7 +367,7 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             const retryAll = page.getByTestId('downloads-retry-all');
             await expect(retryAll).toHaveText('Tout réessayer');
             // The button beside the title does not push the list down.
-            await expect.poll(gap).toBeCloseTo(before, 0);
+            expect(await gap()).toBeCloseTo(before, 0);
             await page.screenshot({
                 animations: 'disabled',
                 path: test.info().outputPath('telechargements-rates.png'),
@@ -478,6 +488,61 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
                 path: test
                     .info()
                     .outputPath('telechargements-disque-series.png'),
+            });
+        });
+
+        // Idea 138 (Hugo's pick, 23 Dec 2026): « hors ligne, tes films
+        // téléchargés gardent leur affiche au lieu d'une case vide ». The app
+        // names a kept picture by the sha1 of its address, without extension:
+        // only the real page tells that Chromium draws it. The address itself
+        // leads nowhere, as without Internet.
+        await test.step('a film on the disk wears its poster kept on this PC, without Internet', async () => {
+            const posterUrl = 'https://media.example.test/city-lights.jpg';
+            const kept = join(dataDir, 'a'.repeat(40));
+            await copyFile(
+                resolve(
+                    __dirname,
+                    '../../web/src/assets/icons/apple-touch-icon.png'
+                ),
+                kept
+            );
+            await app.electronApp.evaluate(
+                ({ BrowserWindow, ipcMain }, downloads) => {
+                    ipcMain.removeHandler('DOWNLOADS_GET_LIST');
+                    ipcMain.handle('DOWNLOADS_GET_LIST', () => downloads);
+                    for (const window of BrowserWindow.getAllWindows()) {
+                        window.webContents.send('DOWNLOADS_UPDATE_EVENT');
+                    }
+                },
+                styleDownloads.map((item) =>
+                    item.id === 5
+                        ? {
+                              ...item,
+                              posterUrl,
+                              keptImages: {
+                                  [posterUrl]: pathToFileURL(kept).href,
+                              },
+                          }
+                        : item
+                )
+            );
+
+            const poster = page
+                .getByTestId('download-library-movie-5')
+                .locator('img');
+            await expect(poster).toHaveAttribute('src', /^file:/);
+            await expect
+                .poll(() =>
+                    poster.evaluate(
+                        (image) => (image as HTMLImageElement).naturalWidth
+                    )
+                )
+                .toBeGreaterThan(0);
+            await page.screenshot({
+                animations: 'disabled',
+                path: test
+                    .info()
+                    .outputPath('telechargements-disque-affiche-gardee.png'),
             });
         });
     } finally {

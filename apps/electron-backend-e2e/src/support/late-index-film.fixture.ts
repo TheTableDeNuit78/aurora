@@ -9,22 +9,18 @@ const TABLE_BYTES = 58;
 /** Its last entry, 15 bytes, ends the table: the place of the jumps (`Cues`). */
 const CUES_ENTRY_BYTES = 15;
 const AFTER_TABLE_PADDING = 209;
-/**
- * Its fifth group of pictures, 44 of them before it: under 5 images a second,
- * the player reads 40 to know their pace before it opens a film.
- */
-const PICTURES_AT_22_SECONDS = 1576;
+const PICTURES_AT_11_SECONDS = 1030;
 const CUES_AT = 1978;
 
 /**
- * The same film as heavy as a real one, its first 22 seconds apart from the
+ * The same film as heavy as a real one, its first 11 seconds apart from the
  * others, and its index the last thing in it — as most `.mkv` are.
  */
 export function lateIndexFilm(): {
     readonly bytes: Buffer;
     /** The place of its index. */
     readonly indexAt: number;
-    /** In the middle of what separates its first 22 seconds from the rest. */
+    /** In the middle of what separates its first 11 seconds from the rest. */
     readonly heldFrom: number;
 } {
     const clip = readFileSync(
@@ -53,14 +49,14 @@ export function lateIndexFilm(): {
         clip.subarray(0, TABLE_AT),
         table,
         padding(AFTER_TABLE_PADDING - TABLE_AT - table.length),
-        clip.subarray(AFTER_TABLE_PADDING, PICTURES_AT_22_SECONDS),
+        clip.subarray(AFTER_TABLE_PADDING, PICTURES_AT_11_SECONDS),
     ]);
     head.writeUIntBE(clip.length - SEGMENT_FROM + added, SEGMENT_SIZE_AT, 6);
     return {
         bytes: Buffer.concat([
             head,
             beforeRest,
-            clip.subarray(PICTURES_AT_22_SECONDS, CUES_AT),
+            clip.subarray(PICTURES_AT_11_SECONDS, CUES_AT),
             beforeIndex,
             clip.subarray(CUES_AT),
         ]),

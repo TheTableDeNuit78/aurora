@@ -281,6 +281,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         'tmdb',
         'recommendations',
     ]),
+    // Idea 195: under the switches, and only while two rails are on.
+    dashboardRail('order', 'ORDER', ['order', 'sort', 'ordre', 'rangées']),
     {
         id: 'tmdb-enable',
         section: 'tmdb',

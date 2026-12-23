@@ -1,0 +1,102 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
+index aaf938de..647a926a 100644
+--- a/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts
+@@ -244,17 +244,10 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
+                 buttonsRight: 0,
+             };
+ 
+-            // Room enough: the old row, as it was. Since idea 145 and its
+-            // « Retrouver le fichier… », it takes a row as wide as the page:
+-            // the list has one column up to 1235 px.
+-            await page.setViewportSize({ width: 1200, height: 900 });
+-            await expect(
+-                page
+-                    .getByTestId('download-queue-item-4')
+-                    .locator('[data-test-action="find-file"]')
+-            ).toContainText('Retrouver le fichier…');
++            // Room enough: the old row, as it was.
++            await page.setViewportSize({ width: 1600, height: 900 });
+             expect(await layout(4)).toEqual(oneLine);
+-            for (const width of [1600, 1366, 1280]) {
++            for (const width of [1366, 1280]) {
+                 await page.setViewportSize({ width, height: 900 });
+                 expect(await layout(4), `${width} px`).toEqual({
+                     ...oneLine,
+diff --git a/apps/electron-backend/src/app/events/database/download-relocate-journal.ts b/apps/electron-backend/src/app/events/database/download-relocate-journal.ts
+index 753cc9b4..72c01e22 100644
+--- a/apps/electron-backend/src/app/events/database/download-relocate-journal.ts
++++ b/apps/electron-backend/src/app/events/database/download-relocate-journal.ts
+@@ -133,20 +133,8 @@ async function settleFile(
+ ): Promise<boolean> {
+     const keptPath = kept === 'from' ? file.from : file.to;
+     const otherPath = kept === 'from' ? file.to : file.from;
+-    const partial = getPartialDownloadPath(file.to);
+     try {
+-        // Two disks each write their names in their own time: the power cut,
+-        // the old file may be gone and the new one still have its provisional
+-        // name. The last copy is never deleted, it takes its own name.
+-        if (
+-            !(await isThatFile(file.from, file.bytes)) &&
+-            !(await isThatFile(file.to, file.bytes)) &&
+-            (await isThatFile(partial, file.bytes))
+-        ) {
+-            await rename(partial, file.to);
+-        } else {
+-            await unlink(partial).catch(ignoreMissing);
+-        }
++        await unlink(getPartialDownloadPath(file.to)).catch(ignoreMissing);
+         if (!(await isThatFile(otherPath, file.bytes))) return true;
+         if (await isThatFile(keptPath, file.bytes)) await unlink(otherPath);
+         else await rename(otherPath, keptPath);
+diff --git a/apps/electron-backend/src/app/events/database/download-relocate.spec.ts b/apps/electron-backend/src/app/events/database/download-relocate.spec.ts
+index 7d073acc..09770a70 100644
+--- a/apps/electron-backend/src/app/events/database/download-relocate.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-relocate.spec.ts
+@@ -443,11 +443,10 @@ describe('« Déplacer vers… »', () => {
+     });
+ 
+     it('ends at the next start the moves the PC cut: one place each, the one its row says', async () => {
+-        const [before, after, gone, last] = [
++        const [before, after, gone] = [
+             await download(1, 'Avant'),
+             await download(2, 'Après'),
+             await download(3, 'Sans ligne'),
+-            await download(4, 'Dernier'),
+         ];
+         const to = (name: string) => join(arrival, `${name}.mkv`);
+         // Cut before the row changed (a whole copy, another half made) …
+@@ -455,13 +454,9 @@ describe('« Déplacer vers… »', () => {
+         await fileAt(`${to('Avant')}.part`, 5);
+         // … after it did …
+         await fileAt(to('Après'), FILM_BYTES);
+-        const point = sqlite.prepare(
+-            'UPDATE downloads SET file_path = ? WHERE id = ?'
+-        );
+-        point.run(to('Après'), 2);
+-        // … the old one gone, the new one still under its provisional name …
+-        await real.rename(last, `${to('Dernier')}.part`);
+-        point.run(to('Dernier'), 4);
++        sqlite
++            .prepare('UPDATE downloads SET file_path = ? WHERE id = 2')
++            .run(to('Après'));
+         // … and a row he took off the list since: it proves nothing.
+         await fileAt(to('Sans ligne'), FILM_BYTES);
+         sqlite.prepare('DELETE FROM downloads WHERE id = 3').run();
+@@ -475,7 +470,6 @@ describe('« Déplacer vers… »', () => {
+                 move(1, before, 'Avant'),
+                 move(2, after, 'Après'),
+                 move(3, gone, 'Sans ligne'),
+-                move(4, last, 'Dernier'),
+             ])
+         );
+ 
+@@ -483,7 +477,7 @@ describe('« Déplacer vers… »', () => {
+ 
+         expect(await places()).toEqual([
+             ['Avant.mkv', 'Sans ligne.mkv'],
+-            ['Après.mkv', 'Dernier.mkv', 'Sans ligne.mkv'],
++            ['Après.mkv', 'Sans ligne.mkv'],
+         ]);
+         expect(existsSync(journal())).toBe(false);
+     });

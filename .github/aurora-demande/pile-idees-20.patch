@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.utils.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.utils.ts
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.utils.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.utils.ts
+@@ -163,8 +163,8 @@ export function recentContentSkeletonRail(
+     return rails.continueWatching &&
+         input.continueWatchingLoading &&
+         input.continueWatchingCount === 0
+-        ? 'continueWatching'
+-        : 'recentlyWatchedLive';
++        ? 'recentlyWatchedLive'
++        : 'continueWatching';
+ }
+ 
+ export interface DashboardLiveFavoritesSkeletonInput {

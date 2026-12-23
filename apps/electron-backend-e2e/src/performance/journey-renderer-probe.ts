@@ -120,7 +120,12 @@ export interface JourneyRendererProbeMediaOptions {
     readonly phaseEvents: readonly string[];
 }
 
-export const JOURNEY_SETTLE_QUIET_MS = 500;
+/**
+ * Longer than any pause between two parts of a launch: the showcase's poster,
+ * decoded apart, landed 0.9 s after the change before it (23 Dec 2026), and
+ * with 500 ms it was counted at rest. Well under the showcase's own 6 s turn.
+ */
+export const JOURNEY_SETTLE_QUIET_MS = 1_500;
 export const JOURNEY_SETTLE_CAP_MS = 3_000;
 /** The workspace shell's content pane; the rail and header stay outside. */
 export const JOURNEY_SETTLE_ROOT_SELECTOR = 'main.workspace-content';

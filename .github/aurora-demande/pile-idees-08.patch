@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/settings/settings.component.html b/apps/web/src/app/settings/settings.component.html
+--- a/apps/web/src/app/settings/settings.component.html
++++ b/apps/web/src/app/settings/settings.component.html
+@@ -125,7 +125,7 @@
+                         <app-settings-dashboard-section
+                             [form]="settingsForm"
+                             (railOrderChange)="
+-                                form.selectDashboardRailOrder($event)
++                                form.selectBarOrder($event)
+                             "
+                         />
+                     }

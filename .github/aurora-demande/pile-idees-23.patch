@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+--- a/apps/electron-backend/src/app/services/local-film/local-film.server.ts
++++ b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+@@ -92,7 +92,7 @@ export class LocalFilmServer {
+      */
+     follow(from: string, to: string): void {
+         for (const film of this.films.values()) {
+-            if (film.path === from) film.path = to;
++            film.path = to;
+         }
+     }
+ 

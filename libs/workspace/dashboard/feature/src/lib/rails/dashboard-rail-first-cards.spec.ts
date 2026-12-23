@@ -3,6 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
+import {
+    DASHBOARD_RAIL_DEFAULT_ORDER,
+    DEFAULT_DASHBOARD_RAILS_SETTINGS,
+} from '@iptvnator/shared/interfaces';
 import { PosterTwins } from '@iptvnator/ui/components';
 import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
 import { readFileSync } from 'node:fs';
@@ -34,6 +38,8 @@ const SHOWN = 7;
 // before its first image.
 describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
     let frames: FrameRequestCallback[];
+    const rowOrder = signal([...DASHBOARD_RAIL_DEFAULT_ORDER]);
+    const rowSwitches = signal({ ...DEFAULT_DASHBOARD_RAILS_SETTINGS });
     const width = window.innerWidth;
     const observers = globalThis as unknown as { ResizeObserver: unknown };
     const resizeObserver = observers.ResizeObserver;
@@ -61,6 +67,8 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
                     useValue: {
                         stripCountryPrefix: signal(false),
                         coverSize: signal('medium'),
+                        dashboardRailOrder: rowOrder,
+                        dashboardRails: rowSwitches,
                     },
                 },
             ],
@@ -309,6 +317,30 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
             expect(cards(row(FILMS, 'middle'))).toHaveLength(1);
             openingTop.mockReturnValue(900);
             expect(cards(row(FILMS, 'middle'))).toHaveLength(SHOWN);
+        });
+
+        // Idea 195: a row moved up to the window opened with one card.
+        it.each([
+            [
+                'put in another order',
+                () => rowOrder.update((order) => [...order].reverse()),
+            ],
+            [
+                'switched on or off',
+                () =>
+                    rowSwitches.update((rows) => ({
+                        ...rows,
+                        liveFavorites: !rows.liveFavorites,
+                    })),
+            ],
+        ])('forgets where each row stood once they are %s', (_, change) => {
+            visit('under', 700);
+            change();
+            expect(cards(row(FILMS, 'under'))).toHaveLength(SHOWN);
+
+            // Seen again since: its new place counts.
+            visit('under', 700);
+            expect(cards(row(FILMS, 'under'))).toHaveLength(1);
         });
 
         it('follows a window made taller', () => {

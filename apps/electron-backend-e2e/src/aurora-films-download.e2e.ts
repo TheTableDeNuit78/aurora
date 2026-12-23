@@ -148,11 +148,9 @@ test.describe("Films' showcase download round", () => {
             const at = () =>
                 video.evaluate((el: HTMLVideoElement) => el.currentTime);
             await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(0);
-            await expect
-                .poll(() =>
-                    video.evaluate((el: HTMLVideoElement) => el.currentSrc)
-                )
-                .toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
+            expect(
+                await video.evaluate((el: HTMLVideoElement) => el.currentSrc)
+            ).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/film\//);
             // Its index, which ends it, then the rest where it was: never a
             // second connection, never one of the player's.
             const asked = [
@@ -164,7 +162,7 @@ test.describe("Films' showcase download round", () => {
 
             // Past what is there, it waits and says what it waits for.
             await video.evaluate((el: HTMLVideoElement) => {
-                el.currentTime = 25;
+                el.currentTime = 20;
             });
             const coming = page.getByTestId('player-rest-coming');
             await expect(coming).toHaveText('The rest is on its way…', {
@@ -181,12 +179,12 @@ test.describe("Films' showcase download round", () => {
             await page.screenshot({
                 path: test.info().outputPath('film-en-cours.png'),
             });
-            await expect
-                .poll(() => vodDownloads(page))
-                .toEqual([expect.objectContaining({ status: 'downloading' })]);
+            expect(await vodDownloads(page)).toEqual([
+                expect.objectContaining({ status: 'downloading' }),
+            ]);
 
             portal.release();
-            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(25);
+            await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(20);
             await expect(coming).toHaveCount(0);
             await expect
                 .poll(() => vodDownloads(page), { timeout: 20_000 })

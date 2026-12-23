@@ -39,6 +39,7 @@ import {
 import { PlaylistBackupService } from '@iptvnator/services/playlist-backup';
 import {
     BAR_SCREEN_DEFAULT_ORDER,
+    DASHBOARD_RAIL_DEFAULT_ORDER,
     Language,
     PlaylistMeta,
     StartupBehavior,
@@ -90,6 +91,9 @@ export const DEFAULT_SETTINGS = {
     vodAutoFailover: false,
     preferredAudioLanguage: '',
     preferredSubtitleLanguage: '',
+    filmPictureFormat: 'no',
+    seriesPictureFormat: 'no',
+    channelPictureFormat: 'no',
     m3uVodDetails: true,
     ageRatingCountry: 'auto',
     streamFormat: StreamFormat.AutoStreamFormat,
@@ -112,6 +116,7 @@ export const DEFAULT_SETTINGS = {
     showCoverTitles: true,
     barOrder: [...BAR_SCREEN_DEFAULT_ORDER],
     dashboardRails: DEFAULT_DASHBOARD_RAILS,
+    dashboardRailOrder: [...DASHBOARD_RAIL_DEFAULT_ORDER],
     preferUploadedEpgOverXtream: false,
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,

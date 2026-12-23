@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.ts
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.ts
+@@ -57,7 +57,7 @@ export function createDashboardRailSkeletons(
+     const rails = () => host.dashboardRails();
+     const none = () => false;
+     const order = (): readonly DashboardRailSkeletonKey[] => {
+-        const keys: DashboardRailSkeletonKey[] = [...host.railOrder()];
++        const keys: DashboardRailSkeletonKey[] = [...host.railOrder()].sort();
+         keys.splice(keys.indexOf(host.recentContentRail()), 0, 'recentContent');
+         return keys;
+     };

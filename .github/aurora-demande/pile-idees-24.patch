@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -186,7 +186,7 @@ export class PlayingStreamsService {
+                 // The film playing may be the one downloading: one address.
+                 void (
+                     running.length
+-                        ? tellServer(stops, playing, lost, players)
++                        ? tellServer(stops, playing, players, lost)
+                         : lost.length
+                           ? tellServer(stops, playing, lost)
+                           : playing.length
