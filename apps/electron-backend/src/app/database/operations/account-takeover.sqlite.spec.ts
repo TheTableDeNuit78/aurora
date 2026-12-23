@@ -38,6 +38,7 @@ it('takes over what is surely the same title, shows the rest, and leaves both wh
             category(1, 'old', 'Films', 'movies'),
             category(2, 'old', 'Series', 'series'),
             category(3, 'old', 'Channels', 'live'),
+            category(4, 'old', 'Action', 'movies'),
             category(11, 'new', 'Films', 'movies'),
             category(12, 'new', 'Action', 'movies'),
             category(13, 'new', 'Series', 'series'),
@@ -55,7 +56,9 @@ it('takes over what is surely the same title, shows the rest, and leaves both wh
             row(8, 3, 'live', 18, 'FR - TF1 HD'),
             row(9, 2, 'series', 11, 'FR - Lost'), // the number of a film too
             row(10, 2, 'series', 78, 'FR - Dark'),
+            row(11, 4, 'movie', 11, 'FR - Heat (1995)'), // listed twice, watched from both
             row(12, 1, 'movie', 20, 'FR - Jamais Vu (2000)'), // nothing of his
+            row(14, 1, 'movie', 22, 'Rio', 888),
             row(13, 1, 'movie', 21, 'FR - Neuf (2024)'), // was « Vieux » before
             row(101, 11, 'movie', 501, 'FR - Heat (1995)'),
             row(102, 12, 'movie', 501, 'FR - Heat (1995)'), // listed twice
@@ -72,6 +75,7 @@ it('takes over what is surely the same title, shows the rest, and leaves both wh
             row(114, 11, 'movie', 530, 'FR - Vieux (1990)'),
             row(115, 11, 'movie', 531, 'FR - Neuf (2024)'),
             row(116, 11, 'movie', 532, 'FR - Alien (2003)'), // another film
+            row(117, 11, 'movie', 533, 'Rio', 888),
         ]);
         // Read by slices of 5000: one of his is in the second.
         sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1000 UNION ALL SELECT i + 1 FROM n WHERE i < 6000) INSERT INTO content (id, category_id, type, xtream_id, title) SELECT i, 11, 'movie', 10000 + i, 'FR - Autre ' || i || ' (2000)' FROM n");
@@ -90,6 +94,7 @@ it('takes over what is surely the same title, shows the rest, and leaves both wh
         const viewed = (playlistId, contentId, day) => ({ playlistId, contentId, viewedAt: '2026-12-' + day + ' 10:00:00' });
         insert(schema.recentlyViewed, [
             viewed('old', 1, '03'), viewed('old', 2, '01'), viewed('old', 6, '02'),
+            viewed('old', 11, '01'), viewed('old', 14, '04'),
             viewed('new', 103, '10'), // since, on the new one
         ]);
         const position = (playlistId, contentXtreamId, positionSeconds, day, episode) => ({
@@ -163,8 +168,9 @@ it('takes over what is surely the same title, shows the rest, and leaves both wh
     const names = (titles: { type: string; title: string }[]) =>
         titles.map(({ type, title }) => `${type} ${title}`).sort();
 
-    // Its whole name; its name, year and language, however written; TMDB's
-    // number; a channel or a series by its name; one the provider took out.
+    // Its whole name, with its year or TMDB's number; its name, year and
+    // language, however written; TMDB's number; a channel or a series by its
+    // name; one the provider took out.
     expect(names(preview.found)).toEqual([
         'live FR - TF1 HD',
         'movie FR - Dune (2021) [4K]',
@@ -172,6 +178,7 @@ it('takes over what is surely the same title, shows the rest, and leaves both wh
         'movie FR - Le Titre (2010)',
         'movie FR - Parti (2015)',
         'movie FR - Vieux (1990)',
+        'movie Rio',
         'series FR - Dark',
         'series FR - Lost',
     ]);
@@ -222,6 +229,7 @@ it('takes over what is surely the same title, shows the rest, and leaves both wh
     expect(taken.viewed).toEqual([
         { contentId: 101, viewedAt: '2026-12-03 10:00:00' },
         { contentId: 103, viewedAt: '2026-12-10 10:00:00' },
+        { contentId: 117, viewedAt: '2026-12-04 10:00:00' },
         { contentId: 7000, viewedAt: '2026-11-01 10:00:00' },
     ]);
     // An episode waits under a number of its own until the sheet says it

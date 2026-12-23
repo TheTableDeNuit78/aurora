@@ -1,168 +1,29 @@
 {
- "source": "de130f488978a2174ff082a8909928b2ca6277a3",
+ "source": "438e8e95ffea92d6c9721b06d78ee1056b0c3520",
  "lots": [
-  "f1",
-  "oter.cjs"
+  "commit",
+  "lot-plafond.json"
  ],
- "base": "5f9da2ce0d46e8a87589814fec86ca29c8ce6bf3",
- "copie": "f1",
+ "base": "24d61cdfaea315c95327333fe9966b9e71433121",
+ "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/data-access/src/lib/collection/collection-reload-indicator.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/history-archive-notification.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.drm.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-identity.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-order.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-source-capability.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-loading.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-state.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone-column.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-prefetch.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-skeleton.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions-prefetch.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-grid-tab.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-days.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-resume.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-epg-summary.util.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-playback-session-key.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-selection.epg.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab-sheet.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.channels-for-list.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.open-in-playlist.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ],
   "fausses": [
    {
-    "id": "oter-1",
+    "id": "plafond-remonte",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "stays off when they are read again, and is back in its place once refused",
-    "dit": "la ligne attend la base"
-   },
-   {
-    "id": "oter-2",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts"
-    ],
-    "tombe": "takes the recent row \"two\" off at the click, back in its place and said once the database refuses",
-    "dit": "la page attend la base pour l’ôter"
-   },
-   {
-    "id": "oter-3",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
-    ],
-    "tombe": "stays off when they are read again, and is back in its place once refused",
-    "dit": "une relecture pendant l’écriture la ramène"
-   },
-   {
-    "id": "oter-4",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
-    ],
-    "tombe": "stays off a list read before it was saved, not the next one",
-    "dit": "une lecture partie avant l’écriture la ramène"
-   },
-   {
-    "id": "oter-5",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
-    ],
-    "tombe": "stays off a list read before it was saved, not the next one",
-    "dit": "remise en favori ailleurs, elle reste ôtée"
-   },
-   {
-    "id": "oter-6",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
-    ],
-    "tombe": "does not come back among the rows of another list",
-    "dit": "refusée, elle entre dans une autre liste"
-   },
-   {
-    "id": "oter-7",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
-    ],
-    "tombe": "stays off when they are read again, and is back in its place once refused",
-    "dit": "refusée, elle ne revient pas"
-   },
-   {
-    "id": "oter-8",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts"
-    ],
-    "tombe": "takes the favorites row \"one\" off at the click, back in its place and said once the database refuses",
-    "dit": "refusée, elle revient au bout de la liste"
-   },
-   {
-    "id": "oter-9",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
-    ],
-    "tombe": "stays off when they are read again, and is back in its place once refused",
-    "dit": "refusée, elle revient en tête"
-   },
-   {
-    "id": "oter-10",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
-    ],
-    "tombe": "is there once when played again before the refusal",
-    "dit": "relancée avant le refus, elle est là deux fois"
-   },
-   {
-    "id": "oter-11",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
-    ],
-    "tombe": "stays off when they are read again, and is back in its place once refused",
-    "dit": "refusée, son cœur reste vide"
-   },
-   {
-    "id": "oter-12",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts"
-    ],
-    "tombe": "is not shown by the page opened again meanwhile",
-    "dit": "la page rouverte pendant l’écriture la remontre"
+    "tombe": "today's ceilings are the ones posed then, or lower: what fell on a frozen series still falls",
+    "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/shared/data-access/src/lib/collection/collection-leaving-rows.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-row-actions.ts"
+   "tools/aurora-speed/ceilings-f3.json"
   ]
  }
 }
