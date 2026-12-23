@@ -1664,6 +1664,7 @@
                 "SEASON_UNAVAILABLE_REASON": "the app could not read the download, try again"
             },
             "TRAILER": "Trailer",
+            "TRAILER_SEARCH": "Look for the trailer on YouTube",
             "BAR_FAVORITES": "Favorites",
             "BAR_WATCHED": "Watched",
             "BAR_SEASON_WATCHED": "Season watched",

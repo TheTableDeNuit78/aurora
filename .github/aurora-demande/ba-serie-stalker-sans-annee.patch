@@ -1,0 +1,13 @@
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
+index 4395329..4c1b5fa 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
+@@ -177,7 +177,7 @@ export class StalkerSeriesHeroPresenter {
+         this.trailerDialog.show({
+             embedUrl: this.trailerEmbedUrl(),
+             title: this.hero.title(),
+-            year: this.hero.year(),
++            year: null,
+         });
+     }
+ 

@@ -1,0 +1,22 @@
+diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
+index 82f27ae..551fb71 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
++++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
+@@ -67,7 +67,8 @@
+         <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every sheet; without a
+              trailer, YouTube looks for it. Beside « Lire », like it. -->
+         @if (!playbackActive()) {
+-            <app-detail-action-button
++            @if (false) {
++<app-detail-action-button
+                 variant="secondary"
+                 icon="smart_display"
+                 [label]="'PORTALS.DETAIL.TRAILER' | translate"
+@@ -79,6 +80,7 @@
+                 testId="m3u-vod-trailer"
+                 (pressed)="openTrailer()"
+             />
++}
+         }
+     </ng-template>
+ 

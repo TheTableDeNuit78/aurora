@@ -1664,6 +1664,7 @@
                 "SEASON_UNAVAILABLE_REASON": "l’app n’a pas pu lire le téléchargement, réessaie"
             },
             "TRAILER": "Bande-annonce",
+            "TRAILER_SEARCH": "Chercher la bande-annonce sur YouTube",
             "BAR_FAVORITES": "Favoris",
             "BAR_WATCHED": "Vu",
             "BAR_SEASON_WATCHED": "Saison vue",

@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
+index c4303da..58b10d6 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
+@@ -203,7 +203,7 @@ export class M3uVodDetailComponent {
+ 
+     /** TMDB supplies the trailer: an M3U entry carries none. */
+     readonly trailerEmbedUrl = computed(() =>
+-        youtubeEmbedUrl(pickTrailerKey(this.tmdb() ?? {}))
++        youtubeEmbedUrl(pickTrailerKey(this.tmdb() ? {} : {}))
+     );
+ 
+     /** The trailer, or YouTube's search for it. */

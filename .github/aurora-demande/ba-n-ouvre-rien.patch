@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+index 17f8644..1ca51ea 100644
+--- a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+@@ -45,6 +45,7 @@ export class TrailerDialogService {
+                 .filter(Boolean)
+                 .join(' ')
+         );
++        if (url) return;
+         const app = phoneApp();
+         if (app) {
+             app.tell('openLink', url);

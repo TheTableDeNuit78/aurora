@@ -1,0 +1,22 @@
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.html b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+index 550cdac..15291b0 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.html
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+@@ -103,7 +103,8 @@
+             (pressed)="onPrimaryAction()"
+         />
+         <!-- 3.57: on every sheet, as on the Xtream one. -->
+-        <app-detail-action-button
++        @if (trailerEmbedUrl()) {
++<app-detail-action-button
+             variant="secondary"
+             icon="smart_display"
+             [label]="'PORTALS.DETAIL.TRAILER' | translate"
+@@ -115,6 +116,7 @@
+             testId="vod-trailer"
+             (pressed)="openTrailer()"
+         />
++}
+ 
+         <!-- Download (Electron only) -->
+         @if (isElectron() && !providerOnly()) {

@@ -1,342 +1,1078 @@
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-jumps.ts b/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
-index 6a9de7a1..6f122f25 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-jumps.ts
-@@ -65,10 +65,9 @@ export const LIVE_JUMP_MIN_SECONDS = 2;
-  * arrows, the media keys and the bar leave it where it is and say why — its
-  * timeline stays one, with its time left and end time.
-  *
-- * Idea 43: a live channel has no timeline, but ±10 s, the arrows and two
-- * touches on a side of the picture go back in the minutes the player still
-- * holds, and forward again up to the broadcast. The bar, the finger that
-- * slides and the media keys leave it alone.
-+ * Idea 43: a live channel has no timeline, but ±10 s and the arrows go back
-+ * in the minutes the player still holds, and forward again up to the
-+ * broadcast. The bar, the finger and the media keys leave it alone.
-  */
- export class ControlsJumps {
-     /**
-@@ -120,25 +119,25 @@ export class ControlsJumps {
+diff --git a/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts
+index 69568e8a..56750144 100644
+--- a/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts
+@@ -418,11 +418,6 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
+         const row = page.locator('app-content-hero .action-buttons');
+         expect(actionsBox.height).toBeCloseTo(39, 0);
+         expect(await css(row, 'column-gap')).toBe('10px');
+-        // The row as he sees it, before it is judged.
+-        await page.screenshot({
+-            animations: 'disabled',
+-            path: test.info().outputPath('taille-film.png'),
+-        });
+         expect(
+             await row
+                 .locator('[data-testid]')
+@@ -433,9 +428,6 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
+                 )
+         ).toEqual([
+             'vod-primary-action',
+-            // « Bande-annonce », on every sheet (3.57): this film has none,
+-            // YouTube looks for it.
+-            'vod-trailer',
+             // « Sur la télé » (C228 d), always offered in the app
+             // (`TvCastService.available`: the bridge is there).
+             'vod-send-to-tv',
+@@ -466,20 +458,18 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
+         );
+         expect((await box(play.locator('mat-icon'))).width).toBeCloseTo(16, 0);
  
-     /**
-      * Jumps `seconds` and says « +10s » — or `total`, once several touches
--     * add up. A live channel jumps as far as it can, and says that. Returns
--     * the seconds it jumped: 0 when nothing did.
-+     * add up. A live channel jumps as far as it can, and says that. False
-+     * when nothing jumped.
-      */
--    by(seconds: number, total = seconds): number {
--        if (this.refuse()) return 0;
-+    by(seconds: number, total = seconds): boolean {
-+        if (this.refuse()) return false;
-         const from = this.deps.state().positionSeconds;
-         if (this.canSeek()) {
-             this.deps.commands().seekBy(seconds);
-             this.deps.jumped(from, seconds);
-             this.say(total);
--            return seconds;
-+            return true;
-         }
-         const room = this.room(seconds);
--        if (room === 0) return 0;
-+        if (room === 0) return false;
-         const step = Math.sign(seconds) * Math.min(Math.abs(seconds), room);
-         this.deps.liveLag().jump(() => this.deps.commands().seekBy(step));
-         this.deps.jumped(from, step);
--        this.say(total - seconds + step);
--        return step;
-+        this.say(step);
-+        return true;
-     }
+-        // « Bande-annonce » (3.57) beside « Lire », ready once the detail is
+-        // there; then « Sur la télé » (C228 d) before « Télécharger »: the
+-        // row's 10 px on each side, as high as their neighbours.
+-        const trailer = button('vod-trailer');
+-        await expect(trailer).toHaveText('Trailer');
+-        await expect(trailer).toBeEnabled();
+-        const trailerBox = await box(trailer);
+-        expect(trailerBox.x - (playBox.x + playBox.width)).toBeCloseTo(10, 0);
+-        expect(trailerBox.height).toBeCloseTo(39, 0);
++        // « Sur la télé » (C228 d) sits between « Lire » and « Télécharger »,
++        // the row's 10 px on each side, as high as its neighbours.
+         const tvBox = await box(button('vod-send-to-tv'));
+-        expect(tvBox.x - (trailerBox.x + trailerBox.width)).toBeCloseTo(10, 0);
++        expect(tvBox.x - (playBox.x + playBox.width)).toBeCloseTo(10, 0);
+         expect(tvBox.height).toBeCloseTo(39, 0);
  
-     /**
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts
-index db63fd5b..bf058e49 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts
-@@ -18,28 +18,13 @@ const JUMP_SECONDS = 10;
+         const download = button('vod-download-start');
++        // The row as he sees it, before it is judged.
++        await page.screenshot({
++            animations: 'disabled',
++            path: test.info().outputPath('taille-film.png'),
++        });
+         // Its size too (idea 133): the mock scanned its films.
+         await expect(download).toHaveText(
+             /^\s*Download · about [\d.]+\s(MB|GB)\s*$/
+diff --git a/apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts
+index 40d9a160..c58eb4a7 100644
+--- a/apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts
+@@ -326,11 +326,6 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head
+             );
+             const more = row.locator('[data-testid="series-more-menu"]');
+             await expect(download).toBeVisible({ timeout: 20_000 });
+-            // The row as he sees it, before it is judged.
+-            await page.screenshot({
+-                animations: 'disabled',
+-                path: test.info().outputPath('fiche-serie-rangee.png'),
+-            });
+             expect(
+                 await row
+                     .locator('[data-testid]')
+@@ -345,8 +340,6 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head
+                 // the desktop app always has the bridge
+                 // (`TvCastService.available`).
+                 'series-send-to-tv',
+-                // « Bande-annonce », on every sheet (3.57).
+-                'series-trailer',
+                 'series-download-menu',
+                 'series-favorite-toggle',
+                 'toggle-season-watched',
+@@ -364,14 +357,8 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head
+                 row.locator('[data-testid="series-send-to-tv"]')
+             );
+             expect(downloadBox.height).toBeCloseTo(39, 0);
+-            const trailerBox = await box(
+-                row.locator('[data-testid="series-trailer"]')
+-            );
+             expect(tvBox.x - (quickBox.x + quickBox.width)).toBeCloseTo(8, 0);
+-            expect(trailerBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(8, 0);
+-            expect(
+-                downloadBox.x - (trailerBox.x + trailerBox.width)
+-            ).toBeCloseTo(8, 0);
++            expect(downloadBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(8, 0);
+             // Then « ☆ Favoris » and « ✓ Saison vue » (H26 4-5), 8 px apart
+             // too.
+             const favoriteBox = await box(
+diff --git a/apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts b/apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts
+index 8715fc32..8ab22fd1 100644
+--- a/apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts
++++ b/apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts
+@@ -469,10 +469,6 @@ test('@web @m3u @aurora an M3U movie sheet reads like the Xtream one', async ({
+         path: testInfo.outputPath('m3u-film.png'),
+         fullPage: true,
+     });
+-    // « Bande-annonce » beside it, on every sheet (3.57).
+-    await expect(row.locator('[data-testid="m3u-vod-trailer"]')).toHaveText(
+-        /^\s*Trailer\s*$/
+-    );
  
- type TapSide = 'left' | 'middle' | 'right';
- 
--interface Tap {
--    readonly at: number;
--    readonly side: TapSide;
--    /** It asked for a jump, whether or not anything was left to jump in. */
--    readonly jumping: boolean;
--    /** The seconds jumped since the first touch of this gesture. */
--    readonly total: number;
--}
+     await expectHeading(page, 'Fictional Harbor');
+     expect(await chipTexts(page)).toEqual([
+diff --git a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+index 68cd4514..6dc14081 100644
+--- a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+@@ -412,22 +412,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
+             expect(
+                 await page.evaluate(() => document.documentElement.scrollWidth)
+             ).toBeLessThanOrEqual(TELEPHONE.width);
 -
- /** What two touches on the picture can do, and one that slides. */
- export interface PictureTouches {
-     readonly slide?: PictureSlide;
--    /**
--     * Whether two touches on that side jump (below 0: the left one). A film
--     * always; a live channel, while something is held that way.
--     */
--    canJump(way: number): boolean;
--    /**
--     * Jumps; `total` is what the touches of this gesture add up to. Returns
--     * the seconds it jumped: 0 when nothing did.
--     */
--    jump(seconds: number, total: number): number;
-+    /** A film, not a live channel: two touches on a side jump. */
-+    canJump(): boolean;
-+    /** Jumps; `total` is what the touches of this gesture add up to. */
-+    jump(seconds: number, total: number): void;
-     isFullscreen(): boolean;
- }
- 
-@@ -55,12 +40,8 @@ export interface ControlsPictureTapsHandlers {
-  * de l'écran, à avance ou au recul du 10 secondes, mais n'enlève plus le mode
-  * plein écran »): the finger on the bare picture. One touch shows or hides
-  * the controls; two on the left or right third jump 10 s, and each further
-- * one 10 s more; two in the middle go fullscreen, and nothing here ever
-- * leaves it.
-- *
-- * On a live channel (3.56) a side jumps only while the player holds something
-- * that way, and is the middle otherwise. A finger that reaches the end of what
-- * is held as it jumps goes nowhere further: never fullscreen by surprise.
-+ * one 10 s more; two in the middle — anywhere on a live channel — go
-+ * fullscreen, and nothing here ever leaves it.
-  *
-  * The gesture is told from the clicks themselves, not from `dblclick`, which
-  * says neither the third touch nor which one was the first. Only a touch that
-@@ -68,7 +49,7 @@ export interface ControlsPictureTapsHandlers {
-  * would jump: elsewhere it answers at once.
-  */
- export class ControlsPictureTaps {
--    private last: Tap | null = null;
-+    private last: { at: number; side: TapSide; jumps: number } | null = null;
-     private showTimer: ReturnType<typeof setTimeout> | undefined;
- 
-     constructor(private readonly handlers: ControlsPictureTapsHandlers) {}
-@@ -80,23 +61,22 @@ export class ControlsPictureTaps {
-     ): void {
-         const { last, handlers } = this;
-         const now = Date.now();
--        const within = last?.jumping ? NEXT_JUMP_MS : DOUBLE_TAP_MS;
--        const before = last && now - last.at <= within ? last : null;
--        const side = this.sideOf(event, picture, before);
--        const again = before?.side === side;
-+        const side = this.sideOf(event, picture);
-+        const within = last?.jumps ? NEXT_JUMP_MS : DOUBLE_TAP_MS;
-+        const again = last?.side === side && now - last.at <= within;
-         this.forget();
-         if (again && side !== 'middle') {
--            const { total } = before;
-+            const jumps = last.jumps + 1;
-             const seconds = side === 'right' ? JUMP_SECONDS : -JUMP_SECONDS;
--            const made = handlers.touches?.jump(seconds, total + seconds) ?? 0;
--            this.last = { at: now, side, jumping: true, total: total + made };
-+            this.last = { at: now, side, jumps };
-+            handlers.touches?.jump(seconds, seconds * jumps);
-             return;
-         }
-         if (again && handlers.touches?.isFullscreen() === false) {
-             handlers.toggleFullscreen();
-             return;
-         }
--        this.last = { at: now, side, jumping: false, total: 0 };
-+        this.last = { at: now, side, jumps: 0 };
-         if (controlsWereVisible) {
-             handlers.hideControls?.();
-         } else if (side === 'middle') {
-@@ -112,21 +92,12 @@ export class ControlsPictureTaps {
-         this.last = null;
-     }
- 
--    /** `before`: the touch this one may follow. */
--    private sideOf(
--        event: MouseEvent,
--        picture: HTMLElement | null,
--        before: Tap | null
--    ): TapSide {
-+    private sideOf(event: MouseEvent, picture: HTMLElement | null): TapSide {
-         const box = picture?.getBoundingClientRect();
--        if (!box?.width) return 'middle';
-+        if (!box?.width || !this.handlers.touches?.canJump()) return 'middle';
-         const across = (event.clientX - box.left) / box.width;
--        if (across >= 1 / 3 && across <= 2 / 3) return 'middle';
--        const side = across < 1 / 3 ? 'left' : 'right';
--        if (before?.jumping && before.side === side) return side;
--        return this.handlers.touches?.canJump(side === 'left' ? -1 : 1)
--            ? side
--            : 'middle';
-+        if (across < 1 / 3) return 'left';
-+        return across > 2 / 3 ? 'right' : 'middle';
-     }
- }
- 
-@@ -158,15 +129,12 @@ export class ControlsFingerJumps implements PictureTouches {
+-            // App mobile, 3.57 (Hugo, 23 déc. 2026 à 13:46 : « si on peut
+-            // avoir un bouton bande annonce oui ») : sur chaque fiche, même
+-            // quand le film n'en a pas (YouTube la cherche) ; un rond de plus,
+-            // sur la ligne de « Favoris ».
+-            await waitForSheetHeadSettled(page);
+-            await pictureForCase(page, 'mobile-357-film');
+-            const annonce = boutons.locator('[data-testid="vod-trailer"]');
+-            await expect(annonce).toBeVisible();
+-            await expect(annonce).toHaveText(/^\s*Bande-annonce\s*$/);
+-            const favori = boutons.locator(
+-                '[data-testid="vod-favorite-toggle"]'
+-            );
+-            expect(Math.round((await boite(annonce)).y)).toBe(
+-                Math.round((await boite(favori)).y)
+-            );
          });
-     }
  
--    canJump(way: number): boolean {
--        const { jumps } = this.controls;
--        return way < 0 ? jumps.canGoBack() : jumps.canGoForward();
-+    canJump(): boolean {
-+        return this.controls.jumps.canSeek();
-     }
+         // App mobile, 3.41 (Hugo, 23 déc. 2026 à 02:54 : « Quand je clique sur
+@@ -662,12 +646,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
+             expect(
+                 Math.abs((await boite(champ)).width - rangee.width)
+             ).toBeLessThan(2);
+-            // 3.57 : « Bande-annonce » ici aussi, comme sur la fiche d'un film.
+-            await waitForSheetHeadSettled(page);
+-            await pictureForCase(page, 'mobile-357-serie');
+-            await expect(
+-                boutons.locator('[data-testid="series-trailer"]')
+-            ).toHaveText(/^\s*Bande-annonce\s*$/);
+         });
  
--    jump(seconds: number, total: number): number {
--        const made = this.controls.jumps.by(seconds, total);
--        if (made !== 0) this.waiting.set(true);
--        return made;
-+    jump(seconds: number, total: number): void {
-+        if (this.controls.jumps.by(seconds, total)) this.waiting.set(true);
-     }
+         await test.step('ses épisodes en liste, chacun comme la maquette', async () => {
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index e8b675f7..e0602c16 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1664,7 +1664,6 @@
+                 "SEASON_UNAVAILABLE_REASON": "the app could not read the download, try again"
+             },
+             "TRAILER": "Trailer",
+-            "TRAILER_SEARCH": "Look for the trailer on YouTube",
+             "BAR_FAVORITES": "Favorites",
+             "BAR_WATCHED": "Watched",
+             "BAR_SEASON_WATCHED": "Season watched",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 6000fe67..99694398 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1664,7 +1664,6 @@
+                 "SEASON_UNAVAILABLE_REASON": "l’app n’a pas pu lire le téléchargement, réessaie"
+             },
+             "TRAILER": "Bande-annonce",
+-            "TRAILER_SEARCH": "Chercher la bande-annonce sur YouTube",
+             "BAR_FAVORITES": "Favoris",
+             "BAR_WATCHED": "Vu",
+             "BAR_SEASON_WATCHED": "Saison vue",
+diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
+index 82f27ae3..1ddd5b0e 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
++++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html
+@@ -64,22 +64,6 @@
+                 (pressed)="startPlayback()"
+             />
+         }
+-        <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every sheet; without a
+-             trailer, YouTube looks for it. Beside « Lire », like it. -->
+-        @if (!playbackActive()) {
+-            <app-detail-action-button
+-                variant="secondary"
+-                icon="smart_display"
+-                [label]="'PORTALS.DETAIL.TRAILER' | translate"
+-                [tooltip]="
+-                    trailerEmbedUrl()
+-                        ? null
+-                        : ('PORTALS.DETAIL.TRAILER_SEARCH' | translate)
+-                "
+-                testId="m3u-vod-trailer"
+-                (pressed)="openTrailer()"
+-            />
+-        }
+     </ng-template>
  
-     isFullscreen(): boolean {
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts
-index 137c3c26..078c49a1 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts
-@@ -50,7 +50,7 @@ describe('ControlsSurface', () => {
-         controlsVisible = true;
-         canJump = true;
-         fullscreen = false;
--        jump = jest.fn((seconds: number) => seconds);
-+        jump = jest.fn();
-         slide = {
-             start: jest.fn(() => true),
-             move: jest.fn(),
-@@ -377,7 +377,7 @@ describe('ControlsSurface', () => {
-                 expect(jump).not.toHaveBeenCalled();
-             });
+     @if (inlinePlayback(); as playback) {
+diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts
+index 8e2c90a9..dfa1bee6 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts
+@@ -9,10 +9,7 @@ import {
+     TranslatePipe,
+     TranslateService,
+ } from '@ngx-translate/core';
+-import {
+-    CastCrewRowComponent,
+-    TrailerDialogService,
+-} from '@iptvnator/ui/components';
++import { CastCrewRowComponent } from '@iptvnator/ui/components';
+ import { MockPipe } from 'ng-mocks';
+ import type { M3uVodDetailComponent as M3uVodDetailComponentType } from './m3u-vod-detail.component';
  
--            it('in the middle, and on a side with nothing to jump to: no wait, fullscreen at the second, never out of it', () => {
-+            it('in the middle, and anywhere on a live channel: no wait, fullscreen at the second, never out of it', () => {
-                 for (const x of [150, 250]) {
-                     canJump = x === 150;
-                     fullscreen = false;
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts
-index 19807cc7..c800ed52 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts
-@@ -38,18 +38,15 @@ function createFakeController(withGoToLive: boolean, liveBack: boolean) {
-         togglePictureInPicture: jest.fn(),
-         ...(withGoToLive ? { goToLive } : {}),
-     } as jest.Mocked<PlayerControlsCommands>;
--    const capabilities = signal<PlayerControlsCapabilities>({
--        ...DEFAULT_PLAYER_CAPABILITIES,
--        liveBack,
+@@ -358,41 +355,6 @@ describe('M3uVodDetailComponent', () => {
+         expect(enriched.year()).toBe('2021');
+     });
+ 
+-    // 3.57 (Hugo, 23 Dec 2026 at 13:46: « si on peut avoir un bouton bande
+-    // annonce oui »): TMDB's trailer, else YouTube's search for it.
+-    it('plays the trailer TMDB knows, or has it looked for', async () => {
+-        const show = jest
+-            .spyOn(TestBed.inject(TrailerDialogService), 'show')
+-            .mockImplementation();
+-        await create({ channel: channel({ name: 'FR - Dune (2021)' }) });
+-        fixture.componentInstance.openTrailer();
+-        expect(show).toHaveBeenLastCalledWith({
+-            embedUrl: null,
+-            title: 'Dune (2021)',
+-            year: '',
+-        });
+-
+-        enrichMovie.mockResolvedValue({
+-            id: 42,
+-            title: 'Dune',
+-            release_date: '2021-09-15',
+-            videos: {
+-                results: [
+-                    { site: 'YouTube', key: 'teaser1', type: 'Teaser' },
+-                    { site: 'YouTube', key: 'trailer1', type: 'Trailer' },
+-                ],
+-            },
+-        });
+-        fixture.destroy();
+-        await create({ channel: channel() });
+-        fixture.componentInstance.openTrailer();
+-        expect(show).toHaveBeenLastCalledWith({
+-            embedUrl: 'https://www.youtube-nocookie.com/embed/trailer1',
+-            title: 'Dune',
+-            year: '2021',
+-        });
 -    });
--    const controller: PlayerController = { capabilities, state, commands };
--    return {
--        controller,
--        capabilities,
-+    const controller: PlayerController = {
-+        capabilities: signal<PlayerControlsCapabilities>({
-+            ...DEFAULT_PLAYER_CAPABILITIES,
-+            liveBack,
-+        }),
-         state,
--        goToLive,
--        seekBy: commands.seekBy,
-+        commands,
-     };
-+    return { controller, state, goToLive, seekBy: commands.seekBy };
- }
+-
+     it('keeps the provider presentation when TMDB has no match', async () => {
+         enrichMovie.mockResolvedValue(null);
+         await create({ channel: channel(), playback: playback() });
+diff --git a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
+index c4303da2..01040b53 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts
+@@ -1,6 +1,5 @@
+ import { enrichedCast, fullCast } from '@iptvnator/shared/tmdb/credits';
+ import { extractTmdbCertifications } from '@iptvnator/shared/tmdb/certifications';
+-import { pickTrailerKey } from '@iptvnator/shared/tmdb/trailer';
  
- describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () => {
-@@ -112,26 +109,11 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
-         fixture.detectChanges();
-     }
+ import {
+     Component,
+@@ -20,11 +19,7 @@ import {
+     tmdbPosterUrl,
+     injectTranslationTick,
+ } from '@iptvnator/services';
+-import {
+-    Channel,
+-    ResolvedPortalPlayback,
+-    youtubeEmbedUrl,
+-} from '@iptvnator/shared/interfaces';
++import { Channel, ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+ import {
+     AgeRatingChipComponent,
+     CastCrewRowComponent,
+@@ -36,7 +31,6 @@ import {
+     DetailTitleSuffixTemplateDirective,
+     MetaChipComponent,
+     PortalDetailShellComponent,
+-    TrailerDialogService,
+     castMembersFromNames,
+ } from '@iptvnator/ui/components';
+ import { durationChipLabel, sheetHeading } from '@iptvnator/portal/shared/util';
+@@ -82,7 +76,6 @@ export class M3uVodDetailComponent {
+     private readonly metadata = inject(M3uVodMetadataService);
+     private readonly translate = inject(TranslateService);
+     private readonly snackBar = inject(MatSnackBar);
+-    private readonly trailerDialog = inject(TrailerDialogService);
+     /** Read by the worded labels below, so a language switch re-words them. */
+     private readonly languageTick = injectTranslationTick();
  
--    /** The place and what is held around it, as the adapter reads them. */
--    function moveInWhatIsHeld(): void {
--        fake.seekBy.mockImplementation((step) =>
--            fake.state.update((current) => ({
--                ...current,
--                positionSeconds: current.positionSeconds + step,
--                liveHeld: current.liveHeld && {
--                    behindSeconds: current.liveHeld.behindSeconds + step,
--                    aheadSeconds: current.liveHeld.aheadSeconds - step,
--                },
--            }))
--        );
+@@ -201,20 +194,6 @@ export class M3uVodDetailComponent {
+         this.cast().map((member) => member.name)
+     );
+ 
+-    /** TMDB supplies the trailer: an M3U entry carries none. */
+-    readonly trailerEmbedUrl = computed(() =>
+-        youtubeEmbedUrl(pickTrailerKey(this.tmdb() ?? {}))
+-    );
+-
+-    /** The trailer, or YouTube's search for it. */
+-    openTrailer(): void {
+-        this.trailerDialog.show({
+-            embedUrl: this.trailerEmbedUrl(),
+-            title: this.title(),
+-            year: this.year(),
+-        });
 -    }
 -
-     beforeEach(() => localStorage.removeItem('volume'));
+     scrollToCast(): void {
+         document
+             .getElementById('detail-cast-crew')
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts
+index d0d4e853..69f64aa6 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts
+@@ -16,7 +16,6 @@ describe('StalkerSeriesHeroPresenter', () => {
+     // TMDB trailer behind a Stalker series hero; the Trailer button keeps it.
+     it('plays the series trailer behind the hero only while its setting is on', () => {
+         const backdrop = signal<boolean | undefined>(undefined);
+-        const show = jest.fn();
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot()],
+             providers: [
+@@ -31,24 +30,17 @@ describe('StalkerSeriesHeroPresenter', () => {
+                 },
+                 {
+                     provide: TrailerDialogService,
+-                    useValue: { show },
++                    useValue: { open: jest.fn() },
+                 },
+             ],
+         });
+         const presenter = TestBed.inject(StalkerSeriesHeroPresenter);
+-        const kaamelott = (tmdb_trailer: string) =>
+-            ({
+-                info: {
+-                    name: 'Kaamelott',
+-                    releasedate: '2005-01-03',
+-                    tmdb_trailer,
+-                },
+-            }) as unknown as StalkerSelectedVodItem;
+-        const displayItem = signal(kaamelott('dQw4w9WgXcQ'));
+         presenter.bind({
+-            displayItem,
++            displayItem: signal({
++                info: { name: 'Kaamelott', tmdb_trailer: 'dQw4w9WgXcQ' },
++            } as unknown as StalkerSelectedVodItem),
+             quickStart: signal(null),
+-            yearLabel: () => '2005',
++            yearLabel: () => null,
+             episodesBySeason: signal({}),
+             unloadedSeasonKeys: signal([]),
+             similarInPortals: signal([]),
+@@ -68,15 +60,5 @@ describe('StalkerSeriesHeroPresenter', () => {
+         backdrop.set(false);
+         expect(presenter.trailerBackdropUrl()).toBeNull();
+         expect(presenter.trailerEmbedUrl()).toBe(trailer);
+-
+-        // 3.57: the button works with a trailer, and without one.
+-        presenter.openTrailer();
+-        displayItem.set(kaamelott(''));
+-        presenter.openTrailer();
+-        const said = { title: 'Kaamelott', year: '2005' };
+-        expect(show.mock.calls).toEqual([
+-            [{ embedUrl: trailer, ...said }],
+-            [{ embedUrl: null, ...said }],
+-        ]);
+     });
+ });
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
+index 4395329a..fc41cb2e 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts
+@@ -172,13 +172,11 @@ export class StalkerSeriesHeroPresenter {
+             : null
+     );
  
-     afterEach(() => {
-         fixture?.destroy();
-         surface?.remove();
--        Reflect.deleteProperty(document, 'exitFullscreen');
-         jest.useRealTimers();
+-    /** The trailer, or YouTube's search for it. */
+     openTrailer(): void {
+-        this.trailerDialog.show({
+-            embedUrl: this.trailerEmbedUrl(),
+-            title: this.hero.title(),
+-            year: this.hero.year(),
+-        });
++        const embedUrl = this.trailerEmbedUrl();
++        if (embedUrl) {
++            this.trailerDialog.open({ embedUrl, title: this.hero.title() });
++        }
+     }
+ 
+     openSimilarRailItem(item: SimilarRailItem): void {
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
+index 2686f8c6..164f2b14 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html
+@@ -188,20 +188,15 @@
+                         } @else if (episodeListLoading()) {
+                             <app-detail-action-skeleton />
+                         }
+-                        <!-- 3.57: on every sheet, as on the Xtream one. -->
+-                        <app-detail-action-button
+-                            variant="secondary"
+-                            icon="smart_display"
+-                            [label]="'PORTALS.DETAIL.TRAILER' | translate"
+-                            [tooltip]="
+-                                heroPresenter.trailerEmbedUrl()
+-                                    ? null
+-                                    : ('PORTALS.DETAIL.TRAILER_SEARCH'
+-                                      | translate)
+-                            "
+-                            testId="series-trailer"
+-                            (pressed)="heroPresenter.openTrailer()"
+-                        />
++                        @if (heroPresenter.trailerEmbedUrl()) {
++                            <app-detail-action-button
++                                variant="secondary"
++                                icon="smart_display"
++                                [label]="'PORTALS.DETAIL.TRAILER' | translate"
++                                testId="series-trailer"
++                                (pressed)="heroPresenter.openTrailer()"
++                            />
++                        }
+                         @if (menu.downloadSections().length) {
+                             <app-vod-more-menu
+                                 [sections]="menu.downloadSections()"
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts
+index fa244c70..d6de8429 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts
+@@ -111,7 +111,7 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
+         );
      });
  
-@@ -191,7 +173,17 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
-     // Idea 43: a channel goes back in the minutes the player still holds.
-     it('goes back 10 s in what is held, says how late it is, and comes back no nearer than it was', async () => {
-         await render(true, true);
--        moveInWhatIsHeld();
-+        // The place and what is held around it, as the adapter reads them.
-+        fake.seekBy.mockImplementation((step) =>
-+            fake.state.update((current) => ({
-+                ...current,
-+                positionSeconds: current.positionSeconds + step,
-+                liveHeld: current.liveHeld && {
-+                    behindSeconds: current.liveHeld.behindSeconds + step,
-+                    aheadSeconds: current.liveHeld.aheadSeconds - step,
-+                },
-+            }))
-+        );
-         const click = (way: 'BACK' | 'FORWARD') => {
-             jump(way).click();
-             fixture.detectChanges();
-@@ -226,53 +218,6 @@ describe('PlayerControlsComponent — « Revenir au direct » (idea 10)', () =>
-         expect(liveBadge()?.textContent).toContain('DIRECT');
+-    it('lines its buttons up under the seasons, none in the head', async () => {
++    it('lines its buttons up under the seasons, none in the head', () => {
+         expect(
+             host().querySelector('app-content-hero app-detail-action-button')
+         ).toBeNull();
+@@ -126,24 +126,6 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
+         );
+         // « ▶ Lire S01E01 », on one line.
+         expect(play?.querySelector('.play-btn__meta')).toBeNull();
+-
+-        // 3.57: a series without a trailer keeps the button, YouTube looks
+-        // for it.
+-        selectedItem.update(
+-            (item) =>
+-                ({
+-                    ...item,
+-                    info: {
+-                        ...(item as unknown as { info: object }).info,
+-                        tmdb_trailer: '',
+-                    },
+-                }) as never
+-        );
+-        await stabilize();
+-        expect(fixture.componentInstance.heroPresenter.trailerEmbedUrl()).toBe(
+-            null
+-        );
+-        expect(row()).toContain('series-trailer');
      });
  
--    // 3.56 (Hugo, 23 Dec 2026, on his phone: ±10 s work on a channel, two
--    // touches on the picture did not).
--    it('two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before', async () => {
--        await render(true, true);
--        moveInWhatIsHeld();
--        fake.capabilities.update((all) => ({ ...all, fullscreen: true }));
--        const requestFullscreen = jest.fn(async () => undefined);
--        surface.requestFullscreen = requestFullscreen;
--        // jsdom has none, and without one the player offers no fullscreen.
--        Object.assign(document, { exitFullscreen: jest.fn() });
--        surface.getBoundingClientRect = () =>
--            ({ left: 0, width: 300 }) as DOMRect;
--        /** So many touches in a row, and what the bubble says at the last. */
--        const touch = (x: number, times: number) => {
--            for (let detail = 1; detail <= times; detail += 1) {
--                const click = new MouseEvent('click', {
--                    bubbles: true,
--                    clientX: x,
--                    detail,
--                });
--                Object.defineProperty(click, 'pointerType', { value: 'touch' });
--                surface.dispatchEvent(click);
--                wait(0.2);
--            }
--            const said = fixture.componentInstance.feedback.current()?.label;
--            wait(2);
--            return said;
--        };
--        const [left, right] = [10, 290];
+     it('drops its buttons while an episode plays inline', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts
+index 7acfe340..c6a39e32 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts
+@@ -19,7 +19,6 @@ describe('SerialDetailsHeroPresenter', () => {
+     // series trailer behind the hero; the Trailer button keeps it either way.
+     it('plays the series trailer behind the hero only while its setting is on', () => {
+         const backdrop = signal<boolean | undefined>(undefined);
+-        const show = jest.fn();
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot()],
+             providers: [
+@@ -38,26 +37,19 @@ describe('SerialDetailsHeroPresenter', () => {
+                 },
+                 {
+                     provide: TrailerDialogService,
+-                    useValue: { show },
++                    useValue: { open: jest.fn() },
+                 },
+             ],
+         });
+         const presenter = TestBed.inject(SerialDetailsHeroPresenter);
+-        const kaamelott = (youtube_trailer: string) =>
+-            ({
++        presenter.bind({
++            selectedItem: signal({
+                 series_id: 7,
+-                info: {
+-                    name: 'Kaamelott',
+-                    releaseDate: '2005-01-03',
+-                    youtube_trailer,
+-                },
++                info: { name: 'Kaamelott', youtube_trailer: 'dQw4w9WgXcQ' },
+                 episodes: {},
+-            }) as unknown as XtreamSerieDetailsView;
+-        const selectedItem = signal(kaamelott('dQw4w9WgXcQ'));
+-        presenter.bind({
+-            selectedItem,
++            } as unknown as XtreamSerieDetailsView),
+             quickStart: signal(null),
+-            yearLabel: () => '2005',
++            yearLabel: () => null,
+             similarItems: signal([]),
+             similarInPortals: signal([]),
+             openSimilar: jest.fn(),
+@@ -77,16 +69,6 @@ describe('SerialDetailsHeroPresenter', () => {
+         backdrop.set(false);
+         expect(presenter.trailerBackdropUrl()).toBeNull();
+         expect(presenter.trailerEmbedUrl()).toBe(trailer);
 -
--        update({ status: 'playing', positionSeconds: 30 });
--        touch(left, 2);
--        expect(requestFullscreen).toHaveBeenCalledTimes(1);
+-        // 3.57: the button works with a trailer, and without one.
+-        presenter.openTrailer();
+-        selectedItem.set(kaamelott(''));
+-        presenter.openTrailer();
+-        const said = { title: 'Kaamelott', year: '2005' };
+-        expect(show.mock.calls).toEqual([
+-            [{ embedUrl: trailer, ...said }],
+-            [{ embedUrl: null, ...said }],
+-        ]);
+     });
+ 
+     // C145 d2 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts
+index 123b78c5..7c55cc69 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts
+@@ -235,13 +235,11 @@ export class SerialDetailsHeroPresenter {
+             : null
+     );
+ 
+-    /** The trailer, or YouTube's search for it. */
+     openTrailer(): void {
+-        this.trailerDialog.show({
+-            embedUrl: this.trailerEmbedUrl(),
+-            title: this.hero.title(),
+-            year: this.hero.year(),
+-        });
++        const embedUrl = this.trailerEmbedUrl();
++        if (embedUrl) {
++            this.trailerDialog.open({ embedUrl, title: this.hero.title() });
++        }
+     }
+ 
+     openSimilarRailItem(item: SimilarRailItem): void {
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+index c2731c55..27204e08 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+@@ -238,22 +238,17 @@
+                                     />
+                                 }
+                             }
+-                            <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every
+-                                 sheet; without a trailer, YouTube looks for
+-                                 it. -->
+-                            <app-detail-action-button
+-                                variant="secondary"
+-                                icon="smart_display"
+-                                [label]="'PORTALS.DETAIL.TRAILER' | translate"
+-                                [tooltip]="
+-                                    heroPresenter.trailerEmbedUrl()
+-                                        ? null
+-                                        : ('PORTALS.DETAIL.TRAILER_SEARCH'
+-                                          | translate)
+-                                "
+-                                testId="series-trailer"
+-                                (pressed)="heroPresenter.openTrailer()"
+-                            />
++                            @if (heroPresenter.trailerEmbedUrl()) {
++                                <app-detail-action-button
++                                    variant="secondary"
++                                    icon="smart_display"
++                                    [label]="
++                                        'PORTALS.DETAIL.TRAILER' | translate
++                                    "
++                                    testId="series-trailer"
++                                    (pressed)="heroPresenter.openTrailer()"
++                                />
++                            }
+                             @if (menu.downloadSections().length) {
+                                 <app-vod-more-menu
+                                     [sections]="menu.downloadSections()"
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts
+index 7a1a3e8e..a3cca020 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts
+@@ -626,7 +626,6 @@ describe('VodDetailsHeroPresenter', () => {
+     // trailer behind the hero; the Trailer button keeps it either way.
+     it('plays the trailer behind the hero only while its setting is on', () => {
+         const backdrop = signal<boolean | undefined>(undefined);
+-        const show = jest.fn();
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot()],
+             providers: [
+@@ -642,7 +641,7 @@ describe('VodDetailsHeroPresenter', () => {
+                 },
+                 {
+                     provide: TrailerDialogService,
+-                    useValue: { show },
++                    useValue: { open: jest.fn() },
+                 },
+             ],
+         });
+@@ -675,13 +674,5 @@ describe('VodDetailsHeroPresenter', () => {
+         backdrop.set(false);
+         expect(presenter.trailerBackdropUrl()).toBeNull();
+         expect(presenter.trailerEmbedUrl()).toBe(trailer);
 -
--        // At the broadcast: something behind, nothing ahead.
--        update({ liveHeld: { behindSeconds: 13, aheadSeconds: 1 } });
--        touch(right, 2);
--        expect(requestFullscreen).toHaveBeenCalledTimes(2);
--        expect(fake.seekBy).not.toHaveBeenCalled();
+-        // 3.57: by the sheet's heading; the raw name only without one.
+-        presenter.openTrailer('Prénom', '2012');
+-        presenter.openTrailer(null, null);
+-        expect(show.mock.calls).toEqual([
+-            [{ embedUrl: trailer, title: 'Prénom', year: '2012' }],
+-            [{ embedUrl: trailer, title: 'Le Prénom', year: null }],
+-        ]);
+     });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts
+index 463e0a0d..4a4a52fc 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts
+@@ -422,13 +422,12 @@ export class VodDetailsHeroPresenter {
+             : null
+     );
+ 
+-    /** The trailer, or YouTube's search for it, by the sheet's own heading. */
+-    openTrailer(title?: string | null, year?: string | null): void {
+-        this.trailerDialog.show({
+-            embedUrl: this.trailerEmbedUrl(),
+-            title: title ?? this.info()?.name ?? '',
+-            year,
+-        });
++    openTrailer(): void {
++        const embedUrl = this.trailerEmbedUrl();
++        const title = this.info()?.name;
++        if (embedUrl) {
++            this.trailerDialog.open({ embedUrl, title: title ?? '' });
++        }
+     }
+ 
+     openSimilarRailItem(item: SimilarRailItem): void {
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
+index c9b0ba0f..bf57da92 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
+@@ -501,8 +501,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
+     // The old sheet's row (fiche-film.md « La rangée des boutons »): Lire ·
+     // Télécharger · ☆ · ⋯ — IPTVnator's « watched » toggle kept before ⋯.
+     // « Télécharger » is a text button; the favourite is the old star.
+-    // 3.57: « Bande-annonce » after Play, whether the film has one or not.
+-    it('orders the row as the old sheet: Play, trailer, Download, star, watched, more', () => {
++    it('orders the row as the old sheet: Play, Download, star, watched, more', () => {
+         selectedItem.set(sparseItem());
+         downloadsAvailable.set(true);
+         fixture.detectChanges();
+@@ -512,7 +511,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
+         ).map((element) => element.dataset['testid']);
+         expect(order).toEqual([
+             'vod-primary-action',
+-            'vod-trailer',
+             'vod-download-start',
+             'vod-favorite-toggle',
+             'vod-watched-toggle',
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index da699552..7a09f11b 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -34,22 +34,15 @@
+                     : onPrimaryAction(playableItem)
+             "
+         />
+-        <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every sheet; a film without a
+-             trailer has it looked for on YouTube. Greyed while the detail,
+-             which may bring one, is on its way (C141 a). -->
+-        <app-detail-action-button
+-            variant="secondary"
+-            icon="smart_display"
+-            [label]="'PORTALS.DETAIL.TRAILER' | translate"
+-            [tooltip]="
+-                trailerEmbedUrl()
+-                    ? null
+-                    : ('PORTALS.DETAIL.TRAILER_SEARCH' | translate)
+-            "
+-            [disabled]="previewing && !previewFailed"
+-            testId="vod-trailer"
+-            (pressed)="openTrailer()"
+-        />
++        @if (trailerEmbedUrl()) {
++            <app-detail-action-button
++                variant="secondary"
++                icon="smart_display"
++                [label]="'PORTALS.DETAIL.TRAILER' | translate"
++                testId="vod-trailer"
++                (pressed)="openTrailer()"
++            />
++        }
+         <!-- C228 d: the film on the TV, from where it was left; only on
+              Hugo's click (18:28: « n'envoie pas auto des trucs a la tele »). -->
+         @if (tvCast.available && playableItem && !previewing) {
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+index b45e1ab9..772906cc 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+@@ -498,13 +498,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
+     }
+ 
+     openTrailer(): void {
+-        const date = this.shownVodInfo()?.releasedate;
+-        const fallback = this.fallbackView();
+-        this.hero.openTrailer(
+-            this.sheetHeading()?.title ??
+-                (fallback && this.hero.heading(fallback.title).title),
+-            detailYearLabel(date) ?? fallback?.year
+-        );
++        this.hero.openTrailer();
+     }
+ 
+     openActor(member: TmdbEnrichedCastMember): void {
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts
+index a28e9273..6eafff19 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts
+@@ -1,9 +1,6 @@
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+-import {
+-    ContentHeroComponent,
+-    TrailerDialogService,
+-} from '@iptvnator/ui/components';
++import { ContentHeroComponent } from '@iptvnator/ui/components';
+ import { VodDetailsRouteComponent } from './vod-details-route.component';
+ import {
+     configureVodDetailsRouteTestBed,
+@@ -112,14 +109,12 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
+         ).toBeNull();
+     });
+ 
+-    it('greys Télécharger, the trailer, ✓ and « ⋯ » meanwhile, the star kept', () => {
++    it('greys Télécharger, ✓ and « ⋯ » meanwhile, the star kept', () => {
+         stubs.downloadsAvailable.set(true);
+         fixture.detectChanges();
+ 
+         expect(byTestId('vod-primary-action')?.disabled).toBe(false);
+         expect(byTestId('vod-download-start')?.disabled).toBe(true);
+-        // 3.57: the detail on its way may bring the trailer.
+-        expect(byTestId('vod-trailer')?.disabled).toBe(true);
+         expect(byTestId('vod-watched-toggle')?.disabled).toBe(true);
+         expect(byTestId('vod-favorite-toggle')?.disabled).toBe(false);
+         const rows = () =>
+@@ -130,7 +125,6 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
+         fixture.detectChanges();
+ 
+         expect(byTestId('vod-download-start')?.disabled).toBe(false);
+-        expect(byTestId('vod-trailer')?.disabled).toBe(false);
+         expect(rows().some((row) => !row.disabled)).toBe(true);
+     });
+ 
+@@ -199,18 +193,6 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
+                 byTestId('vod-detail-failure-text')?.textContent?.trim()
+             ).toBe('PORTALS.DETAIL.LOAD_FAILED');
+             expect(byTestId('vod-primary-action')?.disabled).toBe(true);
 -
--        // The fourth and fifth touches find nothing left: no fullscreen.
--        expect(touch(left, 5)).toBe('-13s');
--        expect(touch(right, 2)).toBe('+10s');
--        expect(fake.seekBy.mock.calls).toEqual([[-10], [-3], [10]]);
--        expect(requestFullscreen).toHaveBeenCalledTimes(2);
+-            // 3.57: no detail will bring the trailer: YouTube looks for it,
+-            // by the title and the year the sheet shows.
+-            const show = jest
+-                .spyOn(TestBed.inject(TrailerDialogService), 'show')
+-                .mockImplementation();
+-            byTestId('vod-trailer')?.click();
+-            expect(show).toHaveBeenCalledWith({
+-                embedUrl: null,
+-                title: 'The Odyssey',
+-                year: '2026',
+-            });
+         });
+ 
+         it('says « Pas de connexion Internet » offline, and « Réessayer » asks the film again in place', () => {
+diff --git a/libs/services/src/lib/tmdb/tmdb-merge.ts b/libs/services/src/lib/tmdb/tmdb-merge.ts
+index bf7245dc..c6fae7fb 100644
+--- a/libs/services/src/lib/tmdb/tmdb-merge.ts
++++ b/libs/services/src/lib/tmdb/tmdb-merge.ts
+@@ -1,5 +1,4 @@
+ import { extractTmdbCertifications } from '@iptvnator/shared/tmdb/certifications';
+-import { pickTrailerKey } from '@iptvnator/shared/tmdb/trailer';
+ 
+ import {
+     normalizeSeriesStatus,
+@@ -38,6 +37,18 @@ import { TmdbDetails, TmdbMovieDetails, TmdbTvDetails } from './tmdb.types';
+ 
+ const MAX_RECOMMENDATIONS = 12;
+ 
++/** Best YouTube trailer key: official trailer > any trailer > teaser */
++function pickTrailerKey(details: TmdbDetails): string {
++    const videos = (details.videos?.results ?? []).filter(
++        (video) => video.site === 'YouTube' && Boolean(video.key)
++    );
++    const best =
++        videos.find((video) => video.type === 'Trailer' && video.official) ??
++        videos.find((video) => video.type === 'Trailer') ??
++        videos.find((video) => video.type === 'Teaser');
++    return best?.key ?? '';
++}
++
+ function recommendationList(details: TmdbDetails): TmdbRecommendation[] {
+     return (details.recommendations?.results ?? [])
+         .slice(0, MAX_RECOMMENDATIONS)
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts
+index 37691782..860538ef 100644
+--- a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts
+@@ -1,81 +1,26 @@
+ import { TestBed } from '@angular/core/testing';
+ import { MatDialog } from '@angular/material/dialog';
+-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+ import { Subject } from 'rxjs';
+ import { TrailerDialogState } from './trailer-dialog-state';
+ import { TrailerDialogService } from './trailer-dialog.service';
+ 
+-const EMBED = 'https://www.youtube-nocookie.com/embed/abc';
+-
+ describe('TrailerDialogService', () => {
+-    const page = globalThis as { AuroraPhone?: unknown };
+-    let closed: Subject<void>;
+-    let open: jest.Mock;
+-    let opened: jest.SpyInstance;
+-
+-    beforeEach(() => {
+-        closed = new Subject<void>();
+-        open = jest.fn().mockReturnValue({ afterClosed: () => closed });
+-        opened = jest.spyOn(window, 'open').mockReturnValue(null);
++    it('reports the modal as open until it closed', () => {
++        const closed = new Subject<void>();
++        const open = jest.fn().mockReturnValue({ afterClosed: () => closed });
+         TestBed.configureTestingModule({
+-            imports: [TranslateModule.forRoot()],
+             providers: [{ provide: MatDialog, useValue: { open } }],
+         });
+-        const translate = TestBed.inject(TranslateService);
+-        translate.setTranslation('fr', {
+-            PORTALS: { DETAIL: { TRAILER: 'Bande-annonce' } },
+-        });
+-        translate.use('fr');
 -    });
 -
-     it('keeps ← for itself on such a channel, even with nothing to go back to', async () => {
-         await render(true, true);
-         const left = () => {
+-    afterEach(() => {
+-        delete page.AuroraPhone;
+-        opened.mockRestore();
+-    });
+-
+-    it('plays a known trailer in the modal, open until it closed', () => {
+         const state = TestBed.inject(TrailerDialogState);
+ 
+-        TestBed.inject(TrailerDialogService).show({
+-            embedUrl: EMBED,
++        TestBed.inject(TrailerDialogService).open({
++            embedUrl: 'https://www.youtube-nocookie.com/embed/abc',
+             title: 'Black Harbor',
+-            year: '2026',
+         });
+         expect(open).toHaveBeenCalledTimes(1);
+-        expect(open.mock.calls[0][1].data).toEqual({
+-            embedUrl: EMBED,
+-            title: 'Black Harbor',
+-        });
+-        expect(opened).not.toHaveBeenCalled();
+         expect(state.dialogOpen()).toBe(true);
+ 
+         closed.next();
+         expect(state.dialogOpen()).toBe(false);
+     });
+-
+-    // 3.57 (Hugo, 23 Dec 2026 at 13:46: « si on peut avoir un bouton bande
+-    // annonce oui »): the button is on every sheet, a trailer or not.
+-    it('looks for an unknown trailer on YouTube: its app on the phone, the browser elsewhere', () => {
+-        const service = TestBed.inject(TrailerDialogService);
+-        const search = (words: string) =>
+-            `https://www.youtube.com/results?search_query=${encodeURIComponent(words)}`;
+-
+-        service.show({ embedUrl: null, title: 'L’Été & moi', year: '2026' });
+-        expect(opened).toHaveBeenCalledWith(
+-            search('L’Été & moi 2026 Bande-annonce'),
+-            '_blank',
+-            'noopener'
+-        );
+-
+-        opened.mockClear();
+-        const tell = jest.fn();
+-        page.AuroraPhone = { tell };
+-        service.show({ embedUrl: null, title: 'Black Harbor', year: null });
+-        expect(tell).toHaveBeenCalledWith(
+-            'openLink',
+-            search('Black Harbor Bande-annonce')
+-        );
+-        expect(opened).not.toHaveBeenCalled();
+-        expect(open).not.toHaveBeenCalled();
+-    });
+ });
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+index 17f8644e..4248f3e0 100644
+--- a/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts
+@@ -1,57 +1,19 @@
+ import { inject, Injectable } from '@angular/core';
+ import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
+-import { TranslateService } from '@ngx-translate/core';
+-import { phoneApp } from '@iptvnator/shared/interfaces';
+ import { DIALOG_CLOSES_AT_ONCE } from '../dialog-shell/dialog-size';
+ import { TrailerDialogState } from './trailer-dialog-state';
+ import {
+     TrailerDialogComponent,
+     type TrailerDialogData,
+ } from './trailer-dialog.component';
+-import { youtubeSearchUrl } from './trailer-refusal';
+ 
+ export const TRAILER_DIALOG_PANEL_CLASS = 'app-trailer-dialog-panel';
+ 
+-/** What a sheet knows of its title's trailer when « Bande-annonce » is pressed. */
+-export interface SheetTrailer {
+-    /** See `youtubeEmbedUrl`; null when nobody gave the title a trailer. */
+-    readonly embedUrl: string | null;
+-    /** The title as the sheet writes it. */
+-    readonly title: string;
+-    /** The year beside it, which tells two titles apart on YouTube. */
+-    readonly year?: string | null;
+-}
+-
+ /** Opens the trailer modal at one width for every details page. */
+ @Injectable({ providedIn: 'root' })
+ export class TrailerDialogService {
+     private readonly dialog = inject(MatDialog);
+     private readonly state = inject(TrailerDialogState);
+-    private readonly translate = inject(TranslateService);
+-
+-    /**
+-     * 3.57 (Hugo, 23 Dec 2026 at 13:46: « si on peut avoir un bouton bande
+-     * annonce oui »): every sheet has the button. A known trailer plays here;
+-     * without one, YouTube looks for it — its app on the phone, the browser
+-     * elsewhere (Electron hands a new window to the PC's own).
+-     */
+-    show({ embedUrl, title, year }: SheetTrailer): void {
+-        if (embedUrl) {
+-            this.open({ embedUrl, title });
+-            return;
+-        }
+-        const url = youtubeSearchUrl(
+-            [title, year, this.translate.instant('PORTALS.DETAIL.TRAILER')]
+-                .filter(Boolean)
+-                .join(' ')
+-        );
+-        const app = phoneApp();
+-        if (app) {
+-            app.tell('openLink', url);
+-        } else {
+-            window.open(url, '_blank', 'noopener');
+-        }
+-    }
+ 
+     open(data: TrailerDialogData): MatDialogRef<TrailerDialogComponent> {
+         const ref = this.dialog.open(TrailerDialogComponent, {
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.html b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+index 925990b8..9788597b 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.html
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.html
+@@ -102,19 +102,15 @@
+             testId="vod-primary-action"
+             (pressed)="onPrimaryAction()"
+         />
+-        <!-- 3.57: on every sheet, as on the Xtream one. -->
+-        <app-detail-action-button
+-            variant="secondary"
+-            icon="smart_display"
+-            [label]="'PORTALS.DETAIL.TRAILER' | translate"
+-            [tooltip]="
+-                trailerEmbedUrl()
+-                    ? null
+-                    : ('PORTALS.DETAIL.TRAILER_SEARCH' | translate)
+-            "
+-            testId="vod-trailer"
+-            (pressed)="openTrailer()"
+-        />
++        @if (trailerEmbedUrl()) {
++            <app-detail-action-button
++                variant="secondary"
++                icon="smart_display"
++                [label]="'PORTALS.DETAIL.TRAILER' | translate"
++                testId="vod-trailer"
++                (pressed)="openTrailer()"
++            />
++        }
+ 
+         <!-- Download (Electron only) -->
+         @if (isElectron() && !providerOnly()) {
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts b/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts
+index f1a72eb0..b1aaa549 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts
+@@ -22,7 +22,6 @@ import {
+     MetaChipComponent,
+     PortalDetailShellComponent,
+     SimilarRailComponent,
+-    TrailerDialogService,
+     VodMoreMenuComponent,
+ } from '@iptvnator/ui/components';
+ import {
+@@ -598,7 +597,7 @@ describe('VodDetailsComponent offline playback', () => {
+             expect(text('.details__meta')).toContain('7.1');
+         });
+ 
+-        it('lines up Play, the trailer, Download in words, the star, watched, then ⋯', async () => {
++        it('lines up Play, Download in words, the star, watched, then ⋯', async () => {
+             await render({ item: SHEET });
+ 
+             const row = Array.from(
+@@ -608,7 +607,6 @@ describe('VodDetailsComponent offline playback', () => {
+             ).map((element) => element.dataset['testid']);
+             expect(row).toEqual([
+                 'vod-primary-action',
+-                'vod-trailer',
+                 'vod-download-start',
+                 'vod-favorite-toggle',
+                 'vod-watched-toggle',
+@@ -617,18 +615,6 @@ describe('VodDetailsComponent offline playback', () => {
+             expect(
+                 buttonText(byTestId('vod-download-start') as HTMLButtonElement)
+             ).toBe('Download');
+-
+-            // 3.57: a film without a trailer has it looked for on YouTube, by
+-            // the title and the year the sheet shows.
+-            const show = jest
+-                .spyOn(TestBed.inject(TrailerDialogService), 'show')
+-                .mockImplementation();
+-            byTestId('vod-trailer')?.click();
+-            expect(show).toHaveBeenCalledWith({
+-                embedUrl: null,
+-                title: 'Catalog Movie',
+-                year: '2026',
+-            });
+         });
+ 
+         it('draws the favorite as a star, full once it is one', async () => {
+diff --git a/libs/ui/playback/src/lib/vod-details/vod-details.component.ts b/libs/ui/playback/src/lib/vod-details/vod-details.component.ts
+index cf03f38c..2fa5abd3 100644
+--- a/libs/ui/playback/src/lib/vod-details/vod-details.component.ts
++++ b/libs/ui/playback/src/lib/vod-details/vod-details.component.ts
+@@ -306,14 +306,14 @@ export class VodDetailsComponent {
+         }
+     }
+ 
+-    /** The trailer, or YouTube's search for it. */
+     openTrailer(): void {
+-        const { title, year } = this.normalizedMeta();
+-        this.trailerDialog.show({
+-            embedUrl: this.trailerEmbedUrl(),
+-            title: this.hero.heading().title ?? title ?? '',
+-            year,
+-        });
++        const embedUrl = this.trailerEmbedUrl();
++        if (embedUrl) {
++            this.trailerDialog.open({
++                embedUrl,
++                title: this.normalizedMeta().title ?? '',
++            });
++        }
+     }
+ 
+     readonly scrollToCast = scrollToCastCrewRow;

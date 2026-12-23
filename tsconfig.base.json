@@ -329,6 +329,9 @@
             ],
             "@iptvnator/shared/tmdb/certifications": [
                 "libs/shared/tmdb/src/lib/tmdb-certifications.ts"
+            ],
+            "@iptvnator/shared/tmdb/trailer": [
+                "libs/shared/tmdb/src/lib/tmdb-trailer.ts"
             ]
         },
         "strict": false,

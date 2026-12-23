@@ -1,66 +1,279 @@
 {
- "source": "3685e2b5137b7fee449d72772862234de34d8bc8",
+ "source": "2b8243a044eaae945762297813dd3ec61381fc84",
  "lots": [
   "commit",
-  "double-appui-direct.json"
+  "bande-annonce.json",
+  "bande-annonce-e2e.json"
  ],
  "base": "c34017152faf5a23846e84256cee7d8db54a9888",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "mobile-357-film-apres.png",
+    "mobile-357-serie-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "m3u-film.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "taille-film.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "fiche-serie-rangee.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "ba-ecran-film-tel",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "avant",
+   "images": [
+    "mobile-357-film-avant.png"
+   ],
+   "nom": "au téléphone, un film sans bande-annonce perd le bouton",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+    "de": 423,
+    "a": 424
+   }
+  },
+  {
+   "id": "ba-ecran-serie-tel",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "avant",
+   "images": [
+    "mobile-357-serie-avant.png"
+   ],
+   "nom": "au téléphone, une série sans bande-annonce perd le bouton",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+    "de": 668,
+    "a": 671
+   }
+  },
+  {
+   "id": "ba-ecran-m3u",
+   "e2e": "apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "m3u-film.png"
+   ],
+   "nom": "la fiche M3U sans le bouton, comme avant",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts",
+    "de": 473,
+    "a": 476
+   }
+  },
+  {
+   "id": "ba-ecran-film-pc",
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "taille-film.png"
+   ],
+   "nom": "au PC, un film sans bande-annonce perd le bouton",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+    "de": 426,
+    "a": 452
+   }
+  },
+  {
+   "id": "ba-ecran-serie-pc",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "fiche-serie-rangee.png"
+   ],
+   "nom": "au PC, une série sans bande-annonce perd le bouton",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+    "de": 334,
+    "a": 360
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts"
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/same-gesture-words.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.detail-loading.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-certification-merge.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge-series-cast.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge-stalker.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-action-phone.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "dad-jamais-en-direct",
+    "id": "ba-n-ouvre-rien",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
+     "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts"
     ],
-    "tombe": "two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before",
+    "tombe": "looks for an unknown trailer on YouTube: its app on the phone, the browser elsewhere",
     "dit": ""
    },
    {
-    "id": "dad-un-cote-pour-les-deux",
+    "id": "ba-sans-l-annee",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
+     "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts"
     ],
-    "tombe": "two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before",
+    "tombe": "looks for an unknown trailer on YouTube: its app on the phone, the browser elsewhere",
     "dit": ""
    },
    {
-    "id": "dad-plein-ecran-au-bout",
+    "id": "ba-navigateur-au-telephone",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
+     "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts"
     ],
-    "tombe": "two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before",
+    "tombe": "looks for an unknown trailer on YouTube: its app on the phone, the browser elsewhere",
     "dit": ""
    },
    {
-    "id": "dad-dit-le-dernier-saut-seul",
+    "id": "ba-film-sous-condition",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts"
     ],
-    "tombe": "two touches on a side go back or forward in what is held, up to its end; with nothing held, fullscreen as before",
+    "tombe": "orders the row as the old sheet: Play, trailer, Download, star, watched, more",
+    "dit": ""
+   },
+   {
+    "id": "ba-film-jamais-grise",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts"
+    ],
+    "tombe": "greys Télécharger, the trailer, ✓ and « ⋯ » meanwhile, the star kept",
+    "dit": ""
+   },
+   {
+    "id": "ba-film-stalker-sous-condition",
+    "specs": [
+     "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
+    ],
+    "tombe": "lines up Play, the trailer, Download in words, the star, watched, then ⋯",
+    "dit": ""
+   },
+   {
+    "id": "ba-serie-stalker-sous-condition",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts"
+    ],
+    "tombe": "lines its buttons up under the seasons, none in the head",
+    "dit": ""
+   },
+   {
+    "id": "ba-serie-sans-annee",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts"
+    ],
+    "tombe": "plays the series trailer behind the hero only while its setting is on",
+    "dit": ""
+   },
+   {
+    "id": "ba-serie-stalker-sans-annee",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts"
+    ],
+    "tombe": "plays the series trailer behind the hero only while its setting is on",
+    "dit": ""
+   },
+   {
+    "id": "ba-m3u-sans-tmdb",
+    "specs": [
+     "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts"
+    ],
+    "tombe": "plays the trailer TMDB knows, or has it looked for",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/ui/playback/src/lib/player-controls/controls-jumps.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-picture-taps.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts"
+   "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.html",
+   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/m3u-vod-detail/m3u-vod-detail.component.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.html",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-merge.ts",
+   "libs/shared/tmdb/src/lib/tmdb-trailer.ts",
+   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/trailer-dialog.service.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.html",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.ts"
   ]
  }
 }

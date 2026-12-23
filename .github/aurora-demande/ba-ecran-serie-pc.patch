@@ -1,0 +1,22 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+index 5c80071..0bef818 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.html
+@@ -241,7 +241,8 @@
+                             <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every
+                                  sheet; without a trailer, YouTube looks for
+                                  it. -->
+-                            <app-detail-action-button
++                            @if (heroPresenter.trailerEmbedUrl()) {
++<app-detail-action-button
+                                 variant="secondary"
+                                 icon="smart_display"
+                                 [label]="'PORTALS.DETAIL.TRAILER' | translate"
+@@ -254,6 +255,7 @@
+                                 testId="series-trailer"
+                                 (pressed)="heroPresenter.openTrailer()"
+                             />
++}
+                             @if (menu.downloadSections().length) {
+                                 <app-vod-more-menu
+                                     [sections]="menu.downloadSections()"

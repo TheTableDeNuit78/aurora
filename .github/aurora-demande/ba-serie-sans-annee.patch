@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts
+index 123b78c..655e041 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.ts
+@@ -240,7 +240,7 @@ export class SerialDetailsHeroPresenter {
+         this.trailerDialog.show({
+             embedUrl: this.trailerEmbedUrl(),
+             title: this.hero.title(),
+-            year: this.hero.year(),
++            year: null,
+         });
+     }
+ 
