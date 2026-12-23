@@ -145,6 +145,13 @@ moteur de la page relancerait le film seul ; `phone.js` n'accepte alors que les 
 La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
 la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app.
 
+**Un film que la page ne sait pas lire est joué par Android** (`FilmPlayer`, `PhoneFilm` ; dans la page, `phone-player/`) : un son
+DTS ou TrueHD, une image qu'elle refuse. L'image d'Android est une fenêtre à part, SOUS la page, à la place du `<video>` ; la page
+devient transparente là, et ses boutons, ses menus et ses sous-titres restent au-dessus. La page numérote ses films et ses ordres
+(« engine ») ; l'app répond par tout ce qu'elle sait. Media3 ne redemande jamais un film de lui-même : la page demande d'abord si
+la place est libre. Il lit par le moteur réseau d'Android (`HttpEngine`) : un film quitté rend sa connexion aussitôt, même quand
+son fournisseur ne dit plus rien.
+
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
 « Lecture ». Dans les deux cas, le compte est demandé avant : quelqu'un a pu prendre la place, et une 2e lecture couperait
@@ -195,9 +202,8 @@ seule puce (`arm64-v8a`).
   `node --test mobile-shell/tools/*.test.mjs`.
 - `node --test mobile-shell/tests/*.test.mjs` : le manifeste, le serveur en Node et le faux fournisseur.
 - `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les autres `android-*.mjs`) : sur un téléphone
-  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` et `android-film.mjs` (le lecteur d'Android sous la
-  page) fabriquent leurs films avec `ffmpeg-static` ; le premier demande un téléphone qui donne les droits « root » (une
-  image `google_apis`) ;
+  simulé, l'app déjà posée, `ANDROID_HOME` donné. `android-decodertest.mjs` fabrique ses films avec `ffmpeg-static` et
+  demande un téléphone qui donne les droits « root » (une image `google_apis`) ;
   `android-media-buttons.mjs` et `android-calm.mjs` n'ont pas besoin du faux fournisseur. `android-page-update.mjs` non plus :
   il demande la clé d'essai, « root », JDK 17 et le port 43390 libre, où il fait le faux GitHub. `android-asleep.mjs` compte ce
   que l'app coûte cachée, une minute ; `ASLEEP_SECONDS=660` attend aussi que les boutons d'un film en pause s'en aillent.

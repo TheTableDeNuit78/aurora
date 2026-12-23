@@ -469,20 +469,74 @@ async function goesOn(what) {
     const { at } = await player();
     await sees((one) => !one.paused && one.at > at + 1, `${what}, its clock`);
 }
-/** The middle of the film's picture, where the page has it: many colours, whatever lies over it. */
+/** How much of a place of the screen is in bright colours, in percent, for each of its `parts`, side by side. */
+async function bright(file, { x, y, w, h }, parts = 1) {
+    const { stdout } = await run(
+        ffmpeg,
+        [
+            ...['-hide_banner', '-loglevel', 'error', '-i', file],
+            ...['-vf', `crop=${w}:${h}:${x}:${y},scale=32:8`],
+            ...['-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
+        ],
+        { encoding: 'buffer' }
+    );
+    const found = Array(parts).fill(0);
+    for (let at = 0; at < stdout.length; at += 3) {
+        const dot = [...stdout.subarray(at, at + 3)];
+        const part = Math.floor((((at / 3) % 32) * parts) / 32);
+        if (Math.max(...dot) - Math.min(...dot) > 40) found[part]++;
+    }
+    return found.map((dots) => Math.round((dots * parts * 100) / 256));
+}
+
+/**
+ * The film's picture is where the page has it, and nothing hides it. The test picture is in colours from one side to
+ * the other: so is its middle, and each of its edges just inside; nothing is just outside.
+ */
 async function pictureIn(name, from = corner) {
     await wait(1000);
     const { box } = await player();
     const file = await screenshot(name);
+    const png = readFileSync(file);
+    const screen = { w: png.readUInt32BE(16), h: png.readUInt32BE(20) };
     const scale = await page.evaluate(() => devicePixelRatio);
-    const dots = (value) => Math.round(value * scale);
-    const kinds = await colours(file, {
-        x: from.x + dots(box.x + box.w * 0.1),
-        y: from.y + dots(box.y + box.h / 2 - box.w * 0.1),
-        ...{ w: dots(box.w * 0.8), h: dots(box.w * 0.2) },
-    });
-    assert.ok(kinds >= 6, `${name}: no picture there, ${kinds} colours`);
-    return kinds;
+    // As wide as its box, or as high: black is left on its sides.
+    const wide = Math.min(box.w, (box.h * 16) / 9) * scale;
+    const high = (wide * 9) / 16;
+    const left = from.x + (box.x + box.w / 2) * scale - wide / 2;
+    const top = from.y + (box.y + box.h / 2) * scale - high / 2;
+    /** A place told in hundredths of the picture's width, from its corner. */
+    const look = (x, y, w, h, parts) => {
+        const part = wide / 100;
+        const place = {
+            ...{
+                x: Math.round(left + x * part),
+                y: Math.round(top + y * part),
+            },
+            ...{ w: Math.round(w * part), h: Math.round(h * part) },
+        };
+        const out =
+            Math.min(place.x, place.y) < 0 ||
+            place.x + place.w > screen.w ||
+            place.y + place.h > screen.h;
+        return out ? null : bright(file, place, parts);
+    };
+    const middle = await look(5, 18, 90, 20, 4);
+    const hidden = !middle || middle.some((percent) => percent < 40);
+    assert.ok(!hidden, `${name}: the picture is hidden, ${middle}`);
+    // Its left half has its clock above, a grey square below.
+    const edges = {
+        left: [await look(1, 18, 2, 20), await look(-4, 18, 3, 20)],
+        right: [await look(97, 18, 2, 20), await look(101, 18, 3, 20)],
+        top: [await look(55, 1, 40, 2), await look(55, -4, 40, 3)],
+        bottom: [await look(55, 53.25, 40, 2), await look(55, 57.25, 40, 3)],
+    };
+    for (const [edge, [inside, outside]] of Object.entries(edges)) {
+        const right = inside?.[0] >= 40 && !(outside?.[0] >= 40);
+        const seen = `${inside} inside, ${outside} outside`;
+        assert.ok(right, `${name}: out of its place, ${edge}: ${seen}`);
+    }
+    return middle;
 }
 
 /** As the app's own form keeps an account, then its list of films. */
@@ -543,10 +597,10 @@ async function checkFiche() {
         .slice(before)
         .filter((head) => head['sec-fetch-dest'] === 'video');
     assert.deepEqual(byThePage, [], 'the page tried it first');
-    const kinds = await pictureIn(
+    const seen = await pictureIn(
         '96 le film d’Android dans le grand lecteur.png'
     );
-    return { corner, colours: kinds };
+    return { corner, seen };
 }
 
 /** C643: after a call, it stays in pause until « Lecture ». */
@@ -572,18 +626,18 @@ async function checkFull() {
     await sees(({ full }) => full, 'the full screen');
     await goesOn('the film in full screen');
     const name = '97 le film d’Android en plein écran.png';
-    const kinds = await pictureIn(name, { x: 0, y: 0 });
+    const seen = await pictureIn(name, { x: 0, y: 0 });
     await press(`${FULL}_exit"]`);
     await sees(({ full, how }) => !full && how === 'big', 'out of it');
     await goesOn('the film, out of the full screen');
-    return { colours: kinds };
+    return { seen };
 }
 
 async function checkMini() {
     await press('[data-testid="inline-player-phone-back"]');
     const { box } = await sees(({ how }) => how === 'mini', 'the small player');
     await goesOn('the film in the small player');
-    const kinds = await pictureIn(
+    const seen = await pictureIn(
         '98 le film d’Android dans le petit lecteur.png'
     );
     // Its buttons come with a touch, and go by themselves.
@@ -593,7 +647,7 @@ async function checkMini() {
     await press(expand);
     await sees(({ how }) => how === 'big', 'the big player again');
     await goesOn('the film, big again');
-    return { width: Math.round(box.w), colours: kinds };
+    return { width: Math.round(box.w), seen };
 }
 
 /** HOME while it plays: Android's small window has the picture, and nothing of the page over it. */
@@ -650,6 +704,11 @@ try {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     port = await adb('reverse', 'tcp:0', `tcp:${server.address().port}`);
+    // Android's own message over the first full screen would hide the film.
+    await adb(
+        ...['shell', 'settings', 'put', 'secure'],
+        ...['immersive_mode_confirmations', 'confirmed']
+    );
     await adb('shell', 'am', 'start', '-W', '-n', PAGE);
     const phones = await _android.devices({ omitDriverInstall: true });
     phone = phones.find((one) => one.serial() === serial);

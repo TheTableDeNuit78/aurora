@@ -11,8 +11,10 @@ import androidx.media3.common.C;
 import androidx.media3.common.util.TimestampAdjuster;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.HttpEngineDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -45,23 +47,22 @@ final class PhonePlayer {
 
     /** For the trial: Media3 asks again for what was cut, as it does by itself. */
     static ExoPlayer create(Context context) {
-        return create(context, new DefaultLoadErrorHandlingPolicy(), HttpEngineDataSource.DEFAULT_READ_TIMEOUT_MILLIS);
+        return create(context, new DefaultLoadErrorHandlingPolicy(), HttpEngineDataSource.DEFAULT_READ_TIMEOUT_MILLIS, asked -> asked);
     }
 
     /** For the page: it is the one to say that an answer takes too long, and to ask for a film again (4.19). */
     static ExoPlayer film(Context context) {
-        return create(context, new OneAsking(), PATIENCE_MS);
+        return create(context, new OneAsking(), PATIENCE_MS, PhonePlayer::byItsRange);
     }
 
-    private static ExoPlayer create(Context context, LoadErrorHandlingPolicy onCut, int patienceMs) {
+    private static ExoPlayer create(
+        Context context, LoadErrorHandlingPolicy onCut, int patienceMs, ResolvingDataSource.Resolver asking) {
         // The page's own identity, and its own network: a provider that sends from https to http is followed, and a film
         // that is left gives its connection back at once. DefaultHttpDataSource keeps it until its provider speaks again
         // or its patience ends, and the account may allow a single one.
         String page = WebSettings.getDefaultUserAgent(context);
         DataSource.Factory http = () -> new HttpEngineDataSource.Factory(engine(context), Runnable::run)
             .setUserAgent(page)
-            // Compressed, a film would not say its length: no jump in it.
-            .setDefaultRequestProperties(Map.of("Accept-Encoding", "identity"))
             .setConnectionTimeoutMs(patienceMs)
             .setResetTimeoutOnRedirects(true)
             .setReadTimeoutMs(patienceMs)
@@ -75,11 +76,21 @@ final class PhonePlayer {
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build();
         return new ExoPlayer.Builder(context, renderers)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(context, http), new Containers())
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(
+                context, new ResolvingDataSource.Factory(http, asking)), new Containers())
                 .setLoadErrorHandlingPolicy(onCut))
             .setAudioAttributes(film, /* handleAudioFocus= */ true)
             .setHandleAudioBecomingNoisy(true)
             .build();
+    }
+
+    /**
+     * From its very start, a film is asked for by its range, as the page's own `<video>` does: Android then asks for it as
+     * it is. Compressed, it would not say its length: no jump in it; and an « Accept-Encoding » of ours is thrown away.
+     */
+    private static DataSpec byItsRange(DataSpec asked) {
+        boolean whole = asked.position == 0 && asked.length == C.LENGTH_UNSET;
+        return whole ? asked.withAdditionalHeaders(Map.of("Range", "bytes=0-")) : asked;
     }
 
     /** Made when the first film loads, on Media3's thread: the app does not wait for it. */
