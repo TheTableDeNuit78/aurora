@@ -1,831 +1,1047 @@
-diff --git a/apps/electron-backend/src/app/database/operations/operation-control.ts b/apps/electron-backend/src/app/database/operations/operation-control.ts
-index b44d5f1e..bacc9674 100644
---- a/apps/electron-backend/src/app/database/operations/operation-control.ts
-+++ b/apps/electron-backend/src/app/database/operations/operation-control.ts
-@@ -6,10 +6,10 @@ export interface OperationProgressUpdate {
- }
- 
- export interface OperationControl {
--    /** Rows per commit while others wait to write; else the usual budget. */
--    rowsPerTransaction?: number;
-     checkpoint?: () => void | Promise<void>;
--    onProgress?: (progress: OperationProgressUpdate) => void | Promise<void>;
-+    onProgress?: (
-+        progress: OperationProgressUpdate
-+    ) => void | Promise<void>;
- }
- 
- export async function checkpointOperation(
-@@ -26,7 +26,10 @@ export async function reportOperationProgress(
-     await checkpointOperation(control);
- }
- 
--export function chunkValues<T>(values: T[], chunkSize: number): T[][] {
-+export function chunkValues<T>(
-+    values: T[],
-+    chunkSize: number
-+): T[][] {
-     const chunks: T[][] = [];
- 
-     for (let index = 0; index < values.length; index += chunkSize) {
-diff --git a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts
-index 79a0bc88..f1a6529a 100644
---- a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts
-+++ b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-scenarios.ts
-@@ -14,7 +14,6 @@ import {
-     importCatalog,
-     rows,
- } from './xtream-catalog-sync-fixtures';
--import { apart } from './xtream-catalog-sync-apart-scenario';
- import { deleted } from './xtream-catalog-sync-deletion-scenario';
- import { history } from './xtream-catalog-sync-history-scenario';
- import { replaced } from './xtream-catalog-sync-replaced-scenario';
-@@ -356,7 +355,7 @@ async function accepted(db: AppDatabase) {
-             bytes(categories),
-             bytes(streams),
-             undefined,
--            { acceptShrunk }
-+            acceptShrunk
-         );
- 
-     assert.equal((await send(films.slice(0, 47), false)).skipped, 'shrunk');
-@@ -399,7 +398,6 @@ const scenarios: Record<string, (db: AppDatabase) => Promise<void>> = {
-     history,
-     replaced,
-     deleted,
--    apart,
-     prepares,
-     importPrepares,
- };
-diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
-index dac85bc4..f7844f90 100644
---- a/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
-+++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-answers.ts
-@@ -2,9 +2,6 @@ import type { XtreamCatalogSyncResult } from '@iptvnator/shared/interfaces';
- import type { AppDatabase } from '../database.types';
- import type { XtreamCategoryInput } from './category.operations';
- import type { OperationControl } from './operation-control';
--import { getAppState } from './playlist.operations';
--import { hasCatalogTitles } from './titles-of-his';
--import { isNeverImportedStatus } from './xtream-catalog-first-import';
- import { emptyResult, syncXtreamCatalog } from './xtream-catalog-sync';
- import { markSeriesBackdropsFilled } from './xtream-series-backdrop-fill';
- 
-@@ -27,7 +24,8 @@ export function readXtreamListAnswer(answer: unknown): unknown[] | null {
-  * here, in the worker, as the series backdrop fill reads its list (C158 a).
-  * An answer that is not a list (an error page, a refused login) changes
-  * nothing. The series' list backdrops come with the update, so their fill has
-- * nothing left to ask for this account. The options: `syncXtreamCatalog`'s.
-+ * nothing left to ask for this account. `acceptShrunk`: Hugo's click on
-+ * « Appliquer quand même » (C221 c), a short list applied.
+diff --git a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+index f9371bfc..ed595808 100644
+--- a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
++++ b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+@@ -692,8 +692,6 @@ async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
+ /**
+  * The list left at rest halfway down: every card joins it, above and below,
+  * so that the wheel builds none, and what the screen shows does not move.
+- * Off the screen they are skipped again, as tall as they were laid out: only
+- * a browser remembers a card's size.
   */
- export async function syncXtreamCatalogAnswers(
-     db: AppDatabase,
-@@ -36,7 +34,7 @@ export async function syncXtreamCatalogAnswers(
-     categoriesAnswer: unknown,
-     streamsAnswer: unknown,
-     control?: OperationControl,
--    options: { readonly acceptShrunk?: boolean; readonly apart?: boolean } = {}
-+    acceptShrunk = false
- ): Promise<XtreamCatalogSyncResult> {
-     const categories = readXtreamListAnswer(categoriesAnswer);
-     const streams = readXtreamListAnswer(streamsAnswer);
-@@ -48,46 +46,9 @@ export async function syncXtreamCatalogAnswers(
-         categories as XtreamCategoryInput[],
-         streams as Array<Record<string, unknown>>,
-         control,
--        options
-+        { acceptShrunk }
+ async function expectCardsJoinAtRest(page: Page): Promise<void> {
+     const grid = catalogGrid(page);
+@@ -738,31 +736,6 @@ async function expectCardsJoinAtRest(page: Page): Promise<void> {
+             { timeout: 20000 }
+         )
+         .toEqual({ spacers: 0, holes: 0 });
+-    await expect
+-        .poll(() =>
+-            grid.evaluate((host: HTMLElement) => {
+-                const cards = Array.from(host.querySelectorAll('mat-card'));
+-                return cards.filter(
+-                    (card) =>
+-                        getComputedStyle(card).contentVisibility !== 'auto'
+-                ).length;
+-            })
+-        )
+-        .toBe(0);
+-    const [skipped, laidOut] = await grid.evaluate((host: HTMLElement) => {
+-        const cards = Array.from(
+-            host.querySelectorAll<HTMLElement>('mat-card')
+-        );
+-        const layOut = (value: string) => {
+-            for (const card of cards) card.style.contentVisibility = value;
+-            return host.scrollHeight;
+-        };
+-        const before = host.scrollHeight;
+-        const whole = layOut('visible');
+-        layOut('');
+-        return [before, whole];
+-    });
+-    expect(Math.abs(skipped - laidOut)).toBeLessThanOrEqual(1);
+     await moveBy(-600);
+     expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
+         2
+diff --git a/apps/electron-backend-e2e/src/performance/m3u-refresh-main-capture.ts b/apps/electron-backend-e2e/src/performance/m3u-refresh-main-capture.ts
+index 31815911..dae7dfd5 100644
+--- a/apps/electron-backend-e2e/src/performance/m3u-refresh-main-capture.ts
++++ b/apps/electron-backend-e2e/src/performance/m3u-refresh-main-capture.ts
+@@ -533,10 +533,7 @@ export async function installMainCapture(
+                     'performance.timeOrigin + performance.now()'
+                 );
+                 const after = nowEpochMs();
+-                if (
+-                    typeof renderer !== 'number' ||
+-                    !Number.isFinite(renderer)
+-                ) {
++                if (typeof renderer !== 'number' || !Number.isFinite(renderer)) {
+                     continue;
+                 }
+                 const uncertaintyMs = (after - before) / 2;
+@@ -729,12 +726,7 @@ export async function installMainCapture(
+             message: JsonRecord
+         ): 'database.worker' | 'playlist-refresh.worker' | null => {
+             if (typeof message['operation'] === 'string') {
+-                // « Actualiser » writes the catalog in a worker of its own
+-                // (`xtream-catalog-sync-apart.ts`). The bench measures the
+-                // one the clicks wait for, which is told by two marks.
+-                return message['operation'] === 'DB_SYNC_XTREAM_CATALOG_APART'
+-                    ? null
+-                    : 'database.worker';
++                return 'database.worker';
+             }
+             const payload = message['payload'];
+             return typeof payload === 'object' &&
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-benchmark-contract.ts b/apps/electron-backend-e2e/src/performance/xtream-benchmark-contract.ts
+index 69703516..e1cd91a5 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-benchmark-contract.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-benchmark-contract.ts
+@@ -341,8 +341,7 @@ const WORKER_REQUEST_INVENTORY: Readonly<
+     // « Catégories (N) » total), still running at the terminal.
+     [XTREAM_SCENARIO_ID.BACKGROUND_UI]: inventory(
+         request('DB_GET_APP_STATE', 6),
+-        request('DB_BEGIN_CATALOG_SYNC_APART', 3),
+-        request('DB_END_CATALOG_SYNC_APART', 3),
++        request('DB_SYNC_XTREAM_CATALOG', 3),
+         request('DB_UPDATE_PLAYLIST', 1),
+         request('DB_GET_ALL_CATEGORIES', 5),
+         request('DB_GET_ALL_GLOBAL_FAVORITES', 2),
+@@ -388,17 +387,14 @@ function auroraImportReads(): readonly XtreamWorkerRequestInventoryEntry[] {
+  * R5 (C216 a, Hugo, 29 Nov 2026): « Préparer » updates a fully imported
+  * account in place — nothing deleted, nothing re-imported. Seen on the real
+  * smoke of 30 Nov 2026 (s24): the main process syncs the three catalogue
+- * types and stamps the playlist, the renderer reads its state six times, and
+- * the account poster counts the catalogue again once the update lets it go
+- * (workspace-sources.component.ts, countContent). Each type is now written in
+- * a worker of its own, which the bench leaves out: the measured one only gets
+- * the marks around it (5-ACTUALISER-CATALOGUE-A-PART-F3).
++ * types (DB_SYNC_XTREAM_CATALOG) and stamps the playlist, the renderer reads
++ * its state six times, and the account poster counts the catalogue again
++ * once the update lets it go (workspace-sources.component.ts, countContent).
+  */
+ function refreshRequests(): readonly XtreamWorkerRequestInventoryEntry[] {
+     return inventory(
+         request('DB_GET_APP_STATE', 6),
+-        request('DB_BEGIN_CATALOG_SYNC_APART', 3),
+-        request('DB_END_CATALOG_SYNC_APART', 3),
++        request('DB_SYNC_XTREAM_CATALOG', 3),
+         request('DB_UPDATE_PLAYLIST', 1),
+         request('DB_COUNT_CONTENT_BY_TYPE', 1)
      );
-     if (type === 'series' && result.applied)
-         await markSeriesBackdropsFilled(db, playlistId);
-     return result;
- }
--
--/** The rows one commit holds in an update written apart. */
--const ROWS_PER_COMMIT_APART = 1000;
--/**
-- * Between two of them. A real wait, as in `backup-heard-apart.ts`: SQLite
-- * makes the other writer try again after 1, 2, 5, 10… ms, and without one the
-- * base would almost never be open at that moment.
-- */
--const PAUSE_APART_MS = 10;
--
--/** The same control, for an update written while the clicks write too. */
--export function besideTheClicks(control: OperationControl): OperationControl {
--    return {
--        ...control,
--        rowsPerTransaction: ROWS_PER_COMMIT_APART,
--        checkpoint: async () => {
--            await control.checkpoint?.();
--            await new Promise((resolve) => setTimeout(resolve, PAUSE_APART_MS));
--        },
--    };
--}
--
--/** Whether this catalog's update goes by difference, never a first import. */
--export async function canSyncCatalogApart(
--    db: AppDatabase,
--    playlistId: string,
--    type: 'live' | 'movie' | 'series'
--): Promise<boolean> {
--    const status = await getAppState(
--        db,
--        `xtream-import-status:${playlistId}:${type}`
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-iteration-assembler-background-ui.spec.ts b/apps/electron-backend-e2e/src/performance/xtream-iteration-assembler-background-ui.spec.ts
+index 5b5034fd..2f597c5b 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-iteration-assembler-background-ui.spec.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-iteration-assembler-background-ui.spec.ts
+@@ -20,7 +20,7 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
+             XTREAM_SCENARIO_ID.BACKGROUND_UI
+         );
+         const syncs = input.mainCapture.requests.filter(
+-            ({ operation }) => operation === 'DB_BEGIN_CATALOG_SYNC_APART'
++            ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
+         );
+         const background = input.terminal.backgroundProbe;
+         assert.equal(syncs.length, 3);
+@@ -48,7 +48,7 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
+             XTREAM_SCENARIO_ID.BACKGROUND_UI
+         );
+         const syncs = input.mainCapture.requests.filter(
+-            ({ operation }) => operation === 'DB_BEGIN_CATALOG_SYNC_APART'
++            ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
+         );
+         const background = input.terminal.backgroundProbe;
+         const operation = input.terminal.operation;
+@@ -107,9 +107,7 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
+             XTREAM_SCENARIO_ID.BACKGROUND_UI
+         );
+         const lastSyncEnd = input.mainCapture.requests
+-            .filter(
+-                ({ operation }) => operation === 'DB_END_CATALOG_SYNC_APART'
+-            )
++            .filter(({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG')
+             .at(-1)?.workEndedEpochMs;
+         const background = input.terminal.backgroundProbe;
+         const storeTerminalEpochMs =
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-iteration-assembler-fixture-runtime.ts b/apps/electron-backend-e2e/src/performance/xtream-iteration-assembler-fixture-runtime.ts
+index 83c74058..8fc6991e 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-iteration-assembler-fixture-runtime.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-iteration-assembler-fixture-runtime.ts
+@@ -197,18 +197,11 @@ export function createBackgroundEvidence(
+     if (raw.scenarioId !== XTREAM_SCENARIO_ID.BACKGROUND_UI) return null;
+     // R5-e2e-banc-fond: the mock holds the update's last list until Aurora's
+     // actions are done, so they all end before its first catalog write.
+-    const firstWrite = requireFixtureValue(
+-        requests.find(
+-            ({ operation }) => operation === 'DB_BEGIN_CATALOG_SYNC_APART'
+-        )?.workStartedEpochMs
 -    );
--    return (
--        !isNeverImportedStatus(status) ||
--        (await hasCatalogTitles(db, playlistId, type))
+-    const syncEnd = requireFixtureValue(
+-        requests
+-            .filter(
+-                ({ operation }) => operation === 'DB_END_CATALOG_SYNC_APART'
+-            )
+-            .at(-1)?.workEndedEpochMs
++    const syncs = requests.filter(
++        ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
+     );
++    const firstWrite = requireFixtureValue(syncs[0]?.workStartedEpochMs);
++    const syncEnd = requireFixtureValue(syncs.at(-1)?.workEndedEpochMs);
+     const step = (syncEnd - firstWrite) / 12;
+     const categories = [
+         'navigation',
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-iteration-assembly-scenarios.ts b/apps/electron-backend-e2e/src/performance/xtream-iteration-assembly-scenarios.ts
+index 2b6421e5..1dca4edc 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-iteration-assembly-scenarios.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-iteration-assembly-scenarios.ts
+@@ -123,42 +123,33 @@ function backgroundMetrics(
+     }
+     // R5 (C216 a): the update in place — the main process syncs each ticked
+     // type in turn, for one playlist, with no operation ID
+-    // (xtream-catalog-update.ts), in a worker of its own: the measured one is
+-    // told when each write begins, with its playlist, and ends
+-    // (xtream-catalog-sync-apart.ts). The mock holds its last list until the
+-    // actions are done (R5-e2e-banc-fond): they all end before the first
++    // (xtream-catalog-update.ts). The mock holds its last list until the
++    // actions are done (R5-e2e-banc-fond): they all end before its first
+     // write, and nothing empties the catalog meanwhile.
+-    const begins = input.main.requests.filter(
+-        ({ operation: candidate }) =>
+-            candidate === 'DB_BEGIN_CATALOG_SYNC_APART'
++    const requests = input.main.requests.filter(
++        ({ operation: candidate }) => candidate === 'DB_SYNC_XTREAM_CATALOG'
+     );
+-    const ends = input.main.requests.filter(
+-        ({ operation: candidate }) => candidate === 'DB_END_CATALOG_SYNC_APART'
 -    );
--}
-diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts
-index 84c9f81f..5cc8722f 100644
---- a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts
-@@ -43,10 +43,6 @@ describe('Xtream catalog update by difference against initialized SQLite', () =>
-             'deleted',
-             'an account deleted while its update runs leaves nothing, and only the foreign key stops the update',
-         ],
--        [
--            'apart',
--            'an update beside the clicks leaves the base open between short commits, and never runs a first import',
--        ],
-         [
-             'prepares',
-             'an update of 1 000 changed films prepares one statement per set of columns, never one per film',
-diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
-index 03fffc07..25f24eaf 100644
---- a/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
-+++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-sync.ts
-@@ -188,10 +188,6 @@ export function pairXtreamRows(kept: KeptRow[], values: XtreamContentValue[]) {
-  * `acceptShrunk` (C221 c, Hugo, 30 Nov 2026: « Fais-le c. »): Hugo clicked
-  * « Appliquer quand même » in the refusal of « Rafraîchir »; the short list
-  * applies. Only that guard is lifted: an empty list still changes nothing.
-- *
-- * `apart` (5-ACTUALISER-CATALOGUE-A-PART-F3): run beside the app's worker, in
-- * one of its own. A first import never is: its single transaction would keep
-- * a star or a position waiting past SQLite's patience.
-  */
- export async function syncXtreamCatalog(
-     db: AppDatabase,
-@@ -200,7 +196,7 @@ export async function syncXtreamCatalog(
-     categories: XtreamCategoryInput[],
-     streams: Array<Record<string, unknown>>,
-     control?: OperationControl,
--    options: { readonly acceptShrunk?: boolean; readonly apart?: boolean } = {}
-+    options: { readonly acceptShrunk?: boolean } = {}
- ): Promise<XtreamCatalogSyncResult> {
-     const dbType = type === 'movie' ? 'movies' : type;
-     const status = await getAppState(
-@@ -246,8 +242,6 @@ export async function syncXtreamCatalog(
-         isNeverImportedStatus(status) &&
-         (kept.length === 0 || !(await hasCatalogTitles(db, playlistId, type)))
+-    const updated = begins[0]?.playlistId ?? null;
+-    const firstWrite = begins[0]?.workStartedEpochMs ?? null;
+-    const lastWrite = ends.at(-1)?.workEndedEpochMs ?? null;
++    const request = requests.at(-1);
++    const firstWrite = requests[0]?.workStartedEpochMs ?? null;
+     if (
+-        updated === null ||
++        requests.length === 0 ||
++        !request ||
+         firstWrite === null ||
+-        lastWrite === null ||
+         background.completedEpochMs > firstWrite ||
+-        begins.length !== ends.length ||
+-        begins.some(({ playlistId, workStartedEpochMs }, index) => {
+-            const ended = ends[index]?.workEndedEpochMs ?? null;
+-            return (
+-                playlistId !== updated ||
++        request.playlistId === null ||
++        requests.some(
++            ({ playlistId, workEndedEpochMs, workStartedEpochMs }) =>
++                playlistId !== request.playlistId ||
+                 workStartedEpochMs === null ||
+-                ended === null ||
+-                ended < workStartedEpochMs
+-            );
+-        }) ||
++                workEndedEpochMs === null
++        ) ||
+         input.main.requests.some(
+             ({ operation: candidate }) =>
+                 candidate === 'DB_DELETE_XTREAM_CONTENT'
+         ) ||
+-        background.startedEpochMs > lastWrite ||
+-        lastWrite > input.terminal.terminalEpochMs
++        request.workEndedEpochMs === null ||
++        background.startedEpochMs > request.workEndedEpochMs ||
++        request.workEndedEpochMs > input.terminal.terminalEpochMs
      ) {
--        // Emptied since `canSyncCatalogApart`: the next update imports it.
--        if (options.apart) return emptyResult('not-imported');
-         const written = await importXtreamCatalogFirst(
-             db,
-             playlistId,
-@@ -418,10 +412,7 @@ export async function syncXtreamCatalog(
-         return patch ? [{ id: row.id, patch }] : [];
-     });
-     const writePatch = contentPatchWriter(db);
--    for (const chunk of chunkValues(
--        patches,
--        control?.rowsPerTransaction ?? CONTENT_ROWS_PER_TRANSACTION
--    )) {
-+    for (const chunk of chunkValues(patches, CONTENT_ROWS_PER_TRANSACTION)) {
-         await checkpointOperation(control);
-         db.transaction(() => {
-             for (const { id, patch } of chunk) writePatch(id, patch);
-diff --git a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
-index 43c7f317..7e2ce10f 100644
---- a/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
-+++ b/apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.ts
-@@ -28,9 +28,10 @@ import {
-  * for a whole 5,000-row commit would exceed it.
-  */
- export const INSERT_ROWS_PER_STATEMENT = 100;
--const insertStatementsPerTransaction = (
--    rows = CONTENT_ROWS_PER_TRANSACTION
--): number => Math.max(1, Math.floor(rows / INSERT_ROWS_PER_STATEMENT));
-+const INSERT_STATEMENTS_PER_TRANSACTION = Math.max(
-+    1,
-+    Math.floor(CONTENT_ROWS_PER_TRANSACTION / INSERT_ROWS_PER_STATEMENT)
-+);
+         invalid();
+     }
+@@ -178,7 +169,7 @@ function backgroundMetrics(
+         lastSample.endEpochMs > background.completedEpochMs ||
+         lastSample.endEpochMs > storeTerminalEpochMs ||
+         operation.terminalEpochMs > storeTerminalEpochMs ||
+-        lastWrite > storeTerminalEpochMs
++        request.workEndedEpochMs > storeTerminalEpochMs
+     ) {
+         invalid();
+     }
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-main-capture-integration.spec.ts b/apps/electron-backend-e2e/src/performance/xtream-main-capture-integration.spec.ts
+index 272a0458..5b0cab40 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-main-capture-integration.spec.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-main-capture-integration.spec.ts
+@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+ import { describe, it } from 'node:test';
+-import { runInNewContext } from 'node:vm';
+-import { ScriptTarget, transpile } from 'typescript';
  
- export type XtreamContentValue = {
-     categoryId: number;
-@@ -193,7 +194,7 @@ export async function writeXtreamContentValues(
-     // 100 rows is the expensive part of a large import.
-     for (const statements of chunkValues(
-         chunkValues(values, INSERT_ROWS_PER_STATEMENT),
--        insertStatementsPerTransaction(control?.rowsPerTransaction)
-+        INSERT_STATEMENTS_PER_TRANSACTION
-     )) {
-         await checkpointOperation(control);
-         await db.transaction((tx) => {
-diff --git a/apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts b/apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts
-index 17cb5d82..d9ffdece 100644
---- a/apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/content.events.catalog-imported.spec.ts
-@@ -39,10 +39,6 @@ jest.mock('../../services/database-worker-client', () => ({
-         request: (...args: unknown[]) => mockWorkerRequest(...args),
-     },
- }));
--const mockOwnWorker = jest.fn();
--jest.mock('../../services/database-worker-of-its-own', () => ({
--    askAWorkerOfItsOwn: (...args: unknown[]) => mockOwnWorker(...args),
--}));
- jest.mock('../../services/xtream-catalog-update', () => ({
-     readXtreamList: jest.fn(),
-     updateXtreamCatalog: (...args: unknown[]) => mockUpdate(...args),
-@@ -137,105 +133,33 @@ describe('XTREAM_UPDATE_CATALOG (R5)', () => {
-     beforeEach(() => {
-         mockSignal.mockReset();
-         mockUpdate.mockReset();
--        mockWorkerRequest.mockReset().mockResolvedValue(true);
--        mockOwnWorker.mockReset();
-+        mockWorkerRequest.mockReset();
-         mockGetDatabase.mockReset().mockResolvedValue({});
+ const source = readFileSync(
+     join(import.meta.dirname, 'm3u-refresh-main-capture.ts'),
+@@ -148,32 +146,6 @@ describe('Xtream main capture integration', () => {
+         assert.ok(xtreamMatch < m3uMatch);
      });
  
--    /** « Actualiser » on one catalog, its two lists downloaded. */
--    const syncing = (type: string, acceptShrunk = false) =>
--        mockUpdate.mockImplementation(async (_request, deps) => ({
--            types: [
--                {
--                    type,
--                    downloaded: true,
--                    ...(await deps.sync(
--                        'pl-1',
--                        type,
--                        new Uint8Array([91, 93]),
--                        new Uint8Array([91, 93]),
--                        acceptShrunk
--                    )),
--                },
--            ],
--        }));
--    const lists = {
--        categories: new Uint8Array([91, 93]),
--        streams: new Uint8Array([91, 93]),
--    };
+-    it('leaves out the worker that writes an update apart, never the one the clicks wait for', () => {
+-        // The function goes to the app as text: it is run here as it is there.
+-        const classify = runInNewContext(
+-            `${transpile(
+-                section(
+-                    'const classifyRequest = (',
+-                    'const readDatabasePlaylistId ='
+-                ),
+-                { target: ScriptTarget.ES2022 }
+-            )}\nclassifyRequest`
+-        ) as (message: Record<string, unknown>) => string | null;
 -
--    // 5-ACTUALISER-CATALOGUE-A-PART-F3: the comparison took 665 ms in the
--    // worker every click that needs the base waits for.
--    it('compares the catalog in a worker of its own, the app’s one told before and after', async () => {
--        const order: string[] = [];
--        mockWorkerRequest.mockImplementation(async (operation) => {
--            order.push(operation);
--            return true;
--        });
--        mockOwnWorker.mockImplementation(async (operation) => {
--            order.push(`apart: ${operation}`);
--            return { ...counts, added: 3 };
-+    it('hands the bytes to the worker and signals only for new films or series', async () => {
-+        mockUpdate.mockImplementation(async (_request, deps) => {
-+            const bytes = new Uint8Array([91, 93]);
-+            await deps.sync('pl-1', 'live', bytes, bytes, false);
-+            return {
-+                types: [
-+                    { type: 'live', downloaded: true, ...counts, added: 3 },
-+                ],
-+            };
-         });
--        syncing('live');
--        await expect(update(request)).resolves.toEqual({
--            types: [{ type: 'live', downloaded: true, ...counts, added: 3 }],
--        });
--        expect(order).toEqual([
+-        assert.equal(
+-            classify({ operation: 'DB_SYNC_XTREAM_CATALOG_APART' }),
+-            null
+-        );
+-        for (const operation of [
 -            'DB_BEGIN_CATALOG_SYNC_APART',
--            'apart: DB_SYNC_XTREAM_CATALOG_APART',
 -            'DB_END_CATALOG_SYNC_APART',
--        ]);
--        expect(mockOwnWorker.mock.calls[0][1]).toEqual({
--            playlistId: 'pl-1',
--            type: 'live',
--            ...lists,
--        });
--        const [[, begun], [, ended]] = mockWorkerRequest.mock.calls;
--        expect(begun).toEqual({
--            playlistId: 'pl-1',
--            type: 'live',
--            mark: expect.any(String),
--        });
--        expect(ended).toEqual({ mark: begun.mark });
--        expect(mockSignal).not.toHaveBeenCalled();
+-            'DB_SYNC_XTREAM_CATALOG',
+-            'DB_GET_CONTENT',
+-        ]) {
+-            assert.equal(classify({ operation }), 'database.worker', operation);
+-        }
 -    });
 -
--    it('tells the app’s worker of the end of an update that failed, and gives its error', async () => {
--        jest.spyOn(console, 'error').mockImplementation(() => undefined);
--        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
--        mockOwnWorker.mockRejectedValue(new Error('synthetic'));
--        syncing('movie');
--        await expect(update(request)).rejects.toThrow('synthetic');
--        expect(mockWorkerRequest).toHaveBeenLastCalledWith(
--            'DB_END_CATALOG_SYNC_APART',
--            { mark: expect.any(String) }
--        );
--
--        // The app's worker gone meanwhile: the update done stays done.
--        mockOwnWorker.mockResolvedValue({ ...counts, added: 0 });
--        mockWorkerRequest
--            .mockResolvedValueOnce(true)
--            .mockRejectedValueOnce(new Error('worker gone'));
--        await expect(update(request)).resolves.toMatchObject({
--            types: [{ type: 'movie', applied: true }],
--        });
--    });
--
--    it('leaves a first import to the app’s worker', async () => {
--        mockWorkerRequest
--            .mockResolvedValueOnce(false)
--            .mockResolvedValueOnce({ ...counts, added: 2 });
--        syncing('movie');
-+        mockWorkerRequest.mockResolvedValue({ success: true });
-         await update(request);
--        expect(mockWorkerRequest).toHaveBeenCalledTimes(2);
--        expect(mockWorkerRequest).toHaveBeenLastCalledWith(
-+        expect(mockWorkerRequest).toHaveBeenCalledWith(
-             'DB_SYNC_XTREAM_CATALOG',
--            { playlistId: 'pl-1', type: 'movie', ...lists }
-+            {
-+                playlistId: 'pl-1',
-+                type: 'live',
-+                categories: new Uint8Array([91, 93]),
-+                streams: new Uint8Array([91, 93]),
-+            }
-         );
--        expect(mockOwnWorker).not.toHaveBeenCalled();
--    });
-+        expect(mockSignal).not.toHaveBeenCalled();
+     it('merges stop-buffered Xtream events before timeline serialization', () => {
+         const merge = source.indexOf('performanceTimelineMergeApi.merge');
+         const serialize = source.indexOf('timeline: state.timeline');
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-main-settlement.spec.ts b/apps/electron-backend-e2e/src/performance/xtream-main-settlement.spec.ts
+index 2b078588..21e192a2 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-main-settlement.spec.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-main-settlement.spec.ts
+@@ -11,10 +11,10 @@ import { isXtreamMainCaptureSettled } from './xtream-main-settlement';
+ describe('Xtream main capture settlement', () => {
+     for (const [scenarioId, expectedCount] of [
+         [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 45],
+-        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 14],
++        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 11],
+         [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
+         [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 35],
+-        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 31],
++        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 28],
+     ] as const) {
+         it(`accepts the exact terminal inventory for ${scenarioId}`, () => {
+             const status = settledStatus(scenarioId);
+@@ -69,7 +69,7 @@ describe('Xtream main capture settlement', () => {
+     it('reports unsettled while the update’s catalogue syncs or the poster’s recount still run', () => {
+         const status = settledStatus(XTREAM_SCENARIO_ID.REFRESH_LARGE);
+         for (const [operation, settledCount] of [
+-            ['DB_END_CATALOG_SYNC_APART', 3],
++            ['DB_SYNC_XTREAM_CATALOG', 3],
+             ['DB_COUNT_CONTENT_BY_TYPE', 1],
+         ] as const) {
+             const done = status.operationOutcomes.find(
+@@ -288,8 +288,7 @@ function expectedOutcomes(
+         // from the real smoke s24 of 30 Nov 2026.
+         [XTREAM_SCENARIO_ID.REFRESH_LARGE]: [
+             ['DB_GET_APP_STATE', 6],
+-            ['DB_BEGIN_CATALOG_SYNC_APART', 3],
+-            ['DB_END_CATALOG_SYNC_APART', 3],
++            ['DB_SYNC_XTREAM_CATALOG', 3],
+             ['DB_UPDATE_PLAYLIST', 1],
+             ['DB_COUNT_CONTENT_BY_TYPE', 1],
+         ],
+@@ -317,8 +316,7 @@ function expectedOutcomes(
+         // 2026 (R5-e2e-banc-fond).
+         [XTREAM_SCENARIO_ID.BACKGROUND_UI]: [
+             ['DB_GET_APP_STATE', 6],
+-            ['DB_BEGIN_CATALOG_SYNC_APART', 3],
+-            ['DB_END_CATALOG_SYNC_APART', 3],
++            ['DB_SYNC_XTREAM_CATALOG', 3],
+             ['DB_UPDATE_PLAYLIST', 1],
+             ['DB_GET_ALL_CATEGORIES', 5],
+             ['DB_GET_ALL_GLOBAL_FAVORITES', 2],
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-scenario-driver.spec.ts b/apps/electron-backend-e2e/src/performance/xtream-scenario-driver.spec.ts
+index 869a2168..207377a9 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-scenario-driver.spec.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-scenario-driver.spec.ts
+@@ -49,14 +49,11 @@ describe('Xtream Playwright scenario driver', () => {
+             // delete is one worker invocation (IPTVnator #1593, smoke s30).
+             // The background update adds the reads of Aurora's gestures —
+             // Films, a category, Home, the search (R5-e2e-banc-fond, s46).
+-            // Each of the three updates marks its start and its end here and is
+-            // written by a worker of its own, not counted
+-            // (5-BANC-XTREAM-MISE-A-JOUR-A-PART-F3).
+-            'xtream-background-ui': 31,
++            'xtream-background-ui': 28,
+             'xtream-cancel-import': 35,
+             'xtream-delete-large': 1,
+             'xtream-initial-import-large': 45,
+-            'xtream-refresh-large': 14,
++            'xtream-refresh-large': 11,
+         });
  
--    it('signals only for new films or series', async () => {
-         mockUpdate.mockResolvedValue({
-             types: [
-                 { type: 'movie', downloaded: true, ...counts, added: 0 },
-@@ -298,10 +222,15 @@ describe('XTREAM_UPDATE_CATALOG (R5)', () => {
+         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-scenario-driver.ts b/apps/electron-backend-e2e/src/performance/xtream-scenario-driver.ts
+index e096d932..e2bf98c2 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-scenario-driver.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-scenario-driver.ts
+@@ -61,8 +61,8 @@ export interface PrepareXtreamScenarioOptions {
+ /**
+  * Since R5 the background refresh is the update in place (C216 a): the
+  * renderer has no operation ID nor playlist ID of it — the main process asks
+- * the worker itself. The assembly binds it to the marks around each catalog
+- * write instead (DB_BEGIN_CATALOG_SYNC_APART, DB_END_CATALOG_SYNC_APART).
++ * the worker itself. The assembly binds it to the measured catalog's
++ * DB_SYNC_XTREAM_CATALOG requests instead.
+  */
+ export interface XtreamBackgroundActionContext {
+     readonly operation: 'xtream-update';
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-terminal-settlement.spec.ts b/apps/electron-backend-e2e/src/performance/xtream-terminal-settlement.spec.ts
+index cf6f4bfe..df39aaa9 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-terminal-settlement.spec.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-terminal-settlement.spec.ts
+@@ -86,8 +86,7 @@ describe('Xtream terminal settlement ordering', () => {
+         await assertXtreamSettlementAfterTerminal({
+             captureGeneration: 2,
+             clock,
+-            readStatus: async () =>
+-                reads[readCount++] ?? settledStatus(refresh),
++            readStatus: async () => reads[readCount++] ?? settledStatus(refresh),
+             scenarioId: refresh,
+             terminal: Promise.resolve(),
+         });
+@@ -204,7 +203,7 @@ describe('Xtream terminal settlement ordering', () => {
+                         activeOperations: [
+                             ...status.activeOperations,
+                             {
+-                                operation: 'DB_END_CATALOG_SYNC_APART',
++                                operation: 'DB_SYNC_XTREAM_CATALOG',
+                                 operationId: null,
+                                 playlistId: 'playlist-1',
+                                 progress: null,
+@@ -391,13 +390,11 @@ function settledStatus(
+         lateEventCount: 0,
+         measurementPhase: 'measuring',
+         measurementStartedEpochMs: 1_001,
+-        operationOutcomes: expectedXtreamWorkerRequestInventory(scenarioId).map(
+-            ({ count, operation, success }) => ({
+-                count,
+-                operation,
+-                outcome: success ? 'success' : 'error',
+-            })
+-        ),
++        operationOutcomes: expectedXtreamWorkerRequestInventory(scenarioId).map(({ count, operation, success }) => ({
++            count,
++            operation,
++            outcome: success ? 'success' : 'error',
++        })),
+         playlistRefreshWorkerCount: 0,
+     };
+ }
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-worker-request-evidence.fixtures.ts b/apps/electron-backend-e2e/src/performance/xtream-worker-request-evidence.fixtures.ts
+index dba80ae6..5cbe44d8 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-worker-request-evidence.fixtures.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-worker-request-evidence.fixtures.ts
+@@ -106,11 +106,7 @@ function request(
+             workEndedEpochMs: start + 12,
+             workStartedEpochMs: start + 1,
+         },
+-        // The end of a write apart names its mark only.
+-        playlistId:
+-            operation === 'DB_END_CATALOG_SYNC_APART'
+-                ? null
+-                : 'synthetic-playlist',
++        playlistId: 'synthetic-playlist',
+         requestId,
+         responseEpochMs: start + 15,
+         success,
+diff --git a/apps/electron-backend-e2e/src/performance/xtream-worker-request-inventory.spec.ts b/apps/electron-backend-e2e/src/performance/xtream-worker-request-inventory.spec.ts
+index f6d59af3..94c17417 100644
+--- a/apps/electron-backend-e2e/src/performance/xtream-worker-request-inventory.spec.ts
++++ b/apps/electron-backend-e2e/src/performance/xtream-worker-request-inventory.spec.ts
+@@ -12,10 +12,10 @@ describe('Xtream database-worker request inventory', () => {
+         // the real smokes of 30 Nov 2026 (s24, s27, s30).
+         const expectedTotals = new Map([
+             [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 45],
+-            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 14],
++            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 11],
+             [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
+             [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 35],
+-            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 31],
++            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 28],
+         ]);
+ 
+         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {
+@@ -47,10 +47,7 @@ describe('Xtream database-worker request inventory', () => {
+                 inventory.map(({ count, operation }) => [operation, count])
+             );
+ 
+-            // Written in a worker of its own: this one gets the marks only.
+-            assert.equal(counts.get('DB_BEGIN_CATALOG_SYNC_APART'), 3);
+-            assert.equal(counts.get('DB_END_CATALOG_SYNC_APART'), 3);
+-            assert.equal(counts.has('DB_SYNC_XTREAM_CATALOG'), false);
++            assert.equal(counts.get('DB_SYNC_XTREAM_CATALOG'), 3);
+             assert.equal(counts.get('DB_UPDATE_PLAYLIST'), 1);
+             assert.equal(counts.get('DB_GET_APP_STATE'), 6);
+             // The account poster counts the catalogue again afterwards —
+@@ -98,9 +95,7 @@ describe('Xtream database-worker request inventory', () => {
      });
  
-     it('tells the worker a short list is accepted only when Hugo clicked « Appliquer quand même » (C221 c)', async () => {
--        syncing('movie', true);
-+        mockUpdate.mockImplementation(async (_request, deps) => {
-+            const bytes = new Uint8Array([91, 93]);
-+            await deps.sync('pl-1', 'movie', bytes, bytes, true);
-+            return { types: [] };
-+        });
-+        mockWorkerRequest.mockResolvedValue({ success: true });
-         await update({ ...request, acceptShrunk: ['movie'] });
--        expect(mockOwnWorker).toHaveBeenCalledWith(
--            'DB_SYNC_XTREAM_CATALOG_APART',
-+        expect(mockWorkerRequest).toHaveBeenCalledWith(
-+            'DB_SYNC_XTREAM_CATALOG',
-             expect.objectContaining({ type: 'movie', acceptShrunk: true })
-         );
-     });
-diff --git a/apps/electron-backend/src/app/events/database/content.events.ts b/apps/electron-backend/src/app/events/database/content.events.ts
-index ad19d0c3..2d740181 100644
---- a/apps/electron-backend/src/app/events/database/content.events.ts
-+++ b/apps/electron-backend/src/app/events/database/content.events.ts
-@@ -13,14 +13,15 @@ import {
-     signalCatalogImported,
- } from '../../services/catalog-imported-signal';
- import { getDatabase } from '../../database/connection';
-+import { databaseWorkerClient } from '../../services/database-worker-client';
- import {
-     readXtreamList,
-     updateXtreamCatalog,
- } from '../../services/xtream-catalog-update';
--import { syncXtreamCatalogApart } from '../../services/xtream-catalog-sync-apart';
- import type {
-     ContentMetadataPatch,
-     ProgrammeSearchRequest,
-+    XtreamCatalogSyncResult,
-     XtreamCatalogUpdateRequest,
-     XtreamCatalogUpdateTypeOutcome,
- } from '@iptvnator/shared/interfaces';
-@@ -144,13 +145,16 @@ ipcMain.handle(
-                         streams,
-                         acceptShrunk
-                     ) =>
--                        syncXtreamCatalogApart({
--                            playlistId,
--                            type,
--                            categories,
--                            streams,
--                            ...(acceptShrunk ? { acceptShrunk } : {}),
--                        }),
-+                        databaseWorkerClient.request<XtreamCatalogSyncResult>(
-+                            'DB_SYNC_XTREAM_CATALOG',
-+                            {
-+                                playlistId,
-+                                type,
-+                                categories,
-+                                streams,
-+                                ...(acceptShrunk ? { acceptShrunk: true } : {}),
-+                            }
-+                        ),
-                     log: (message) => console.warn(message),
-                 });
-                 // New films or series: their French sound is listened to soon (C142 a).
-diff --git a/apps/electron-backend/src/app/workers/catalog-revision.spec.ts b/apps/electron-backend/src/app/workers/catalog-revision.spec.ts
-index 926e6ed9..ab909c62 100644
---- a/apps/electron-backend/src/app/workers/catalog-revision.spec.ts
-+++ b/apps/electron-backend/src/app/workers/catalog-revision.spec.ts
-@@ -1,7 +1,5 @@
- import {
--    beginCatalogChangeApart,
-     catalogRevision,
--    endCatalogChangeApart,
-     noteCatalogChange,
-     trackCatalogRevision,
- } from './catalog-revision';
-@@ -89,29 +87,6 @@ describe('the saved catalogs’ revision', () => {
-         expect(await settled()).not.toBe(before);
-     });
- 
--    // 5-ACTUALISER-CATALOGUE-A-PART-F3.
--    it('has none while another worker writes a catalog, then a new one', async () => {
--        const before = await settled();
--        beginCatalogChangeApart('films');
--        beginCatalogChangeApart('series');
--        expect(catalogRevision()).toBeNull();
--        // The requests around an update say nothing by themselves.
--        await trackCatalogRevision(
--            'DB_END_CATALOG_SYNC_APART',
--            async () => undefined
--        );
--        endCatalogChangeApart('films');
--        expect(catalogRevision()).toBeNull();
--        endCatalogChangeApart('series');
--        const after = await settled();
--        expect(after).not.toBe(before);
--
--        // Begun before this worker was started again: the lists read
--        // meanwhile had a number, its end takes it from them.
--        endCatalogChangeApart('begun in the worker before');
--        expect(await settled()).not.toBe(after);
--    });
--
-     it('changes with the French filter or a swapped base', async () => {
-         const before = await settled();
-         noteCatalogChange();
-diff --git a/apps/electron-backend/src/app/workers/catalog-revision.ts b/apps/electron-backend/src/app/workers/catalog-revision.ts
-index 094519a4..552b8a75 100644
---- a/apps/electron-backend/src/app/workers/catalog-revision.ts
-+++ b/apps/electron-backend/src/app/workers/catalog-revision.ts
-@@ -17,8 +17,6 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
-     new Set<WorkerOperation>([
-         'DB_ADD_FAVORITE',
-         'DB_ADD_RECENT_ITEM',
--        // It and its end move the revision themselves, below.
--        'DB_BEGIN_CATALOG_SYNC_APART',
-         'DB_CHECK_XTREAM_CATALOG_CONNECTION',
-         'DB_CLEAR_PLAYBACK_POSITION',
-         'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
-@@ -28,7 +26,6 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
-         'DB_CLEAR_VOD_SOURCE_PIN',
-         'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
-         'DB_COUNT_CONTENT_BY_TYPE',
--        'DB_END_CATALOG_SYNC_APART',
-         'DB_FIND_TITLE_SOURCES',
-         'DB_FRENCH_AUDIO_CANDIDATES',
-         'DB_GET_ALL_CATEGORIES',
-@@ -94,8 +91,6 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
- // give the number of the one before it.
- let revision = Date.now();
- let changesUnderWay = 0;
--/** The updates another worker writes now, each by its own mark. */
--const changesApart = new Set<string>();
+     it('attributes Aurora’s reads to a cancelled import only as far as the import got', () => {
+-        const operations = (
+-            scenarioId: (typeof XTREAM_SCENARIO_ID)[keyof typeof XTREAM_SCENARIO_ID]
+-        ) =>
++        const operations = (scenarioId: (typeof XTREAM_SCENARIO_ID)[keyof typeof XTREAM_SCENARIO_ID]) =>
+             new Map(
+                 expectedXtreamWorkerRequestInventory(scenarioId).map(
+                     ({ count, operation }) => [operation, count]
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+index 554e7d49..4b5802b0 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+@@ -1,9 +1,4 @@
+-import {
+-    gridCards,
+-    gridItemKey,
+-    NearRows,
+-    readGridRows,
+-} from './grid-near-rows';
++import { gridItemKey, NearRows } from './grid-near-rows';
  
  /**
-  * The saved catalogs' revision, null while one may be changing: rows read in
-@@ -103,23 +98,7 @@ const changesApart = new Set<string>();
-  * read mean its rows are still the ones the database would give.
-  */
- export function catalogRevision(): number | null {
--    return changesUnderWay > 0 || changesApart.size > 0 ? null : revision;
--}
--
--/**
-- * 5-ACTUALISER-CATALOGUE-A-PART-F3: « Actualiser » writes the catalog in a
-- * worker of its own, this one keeps the revision. By mark, not by count: a
-- * worker started again after a crash knows no mark, and the end it is told
-- * still gives a new number to the rows read meanwhile.
-- */
--export function beginCatalogChangeApart(mark: string): void {
--    changesApart.add(mark);
--}
--
--/** Its end, even failed: the chunks it committed are kept. */
--export function endCatalogChangeApart(mark: string): void {
--    changesApart.delete(mark);
--    revision += 1;
-+    return changesUnderWay > 0 ? null : revision;
+  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3, on the PC: the near rows alone
+@@ -15,8 +10,6 @@ import {
+ 
+ /** Nothing joins the page this soon after the list moved. */
+ export const GRID_REST_MS = 150;
+-/** `grid-list.component.scss`: skipped off the screen. */
+-const MEASURED = 'grid-card--measured';
+ 
+ /**
+  * The near rows, and those already on the page (`held`) when they touch. Far
+@@ -95,76 +88,9 @@ export class HeldGridRows {
  }
  
- /** A change with no operation of its own (the French filter, a swapped base). */
-diff --git a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
-index 09fe7205..06a3bd19 100644
---- a/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
-+++ b/apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts
-@@ -58,7 +58,6 @@ describe('database worker French-only content', () => {
-             '../database/operations/french-audio-candidates.operations',
-             '../database/operations/sound-tracks.operations',
-             '../services/firebase-backup/backup-heard-apart',
--            '../database/operations/xtream-catalog-answers',
-         ]) {
-             jest.dontMock(mocked);
-         }
-@@ -95,50 +94,6 @@ describe('database worker French-only content', () => {
-         }
-     });
- 
--    // 5-ACTUALISER-CATALOGUE-A-PART-F3: another worker writes the catalog
--    // while a star is saved. SQLite refuses at once a transaction that read,
--    // then writes; it waits for one that begins by taking its turn.
--    it('takes its turn to write as a transaction begins, before it reads', async () => {
--        dataDirectory = mkdtempSync(join(tmpdir(), 'aurora-write-turn-'));
--        delete process.env['IPTVNATOR_PERF_CAPTURE'];
--        delete process.env['IPTVNATOR_PERF_COUNT_SQL'];
--        process.env['IPTVNATOR_E2E_DATA_DIR'] = dataDirectory;
--        jest.doMock('worker_threads', () => ({
--            ...jest.requireActual('worker_threads'),
--            parentPort: null,
--            workerData: {},
--        }));
--        const connection = await import('./database.worker-connection');
--        const app = await connection.getWorkerDatabase();
--        const sqlite = connection.getWorkerSqlite();
--        const other = new connection.Database(sqlite.name);
--        try {
--            sqlite.prepare('CREATE TABLE stars (n INTEGER)').run();
--            other.pragma('busy_timeout = 0');
--            const otherWrites = () => {
--                try {
--                    other.prepare('INSERT INTO stars VALUES (2)').run();
--                    return 'written';
--                } catch (error) {
--                    return (error as { code?: string }).code;
--                }
--            };
--            const readThenWrite = () => {
--                sqlite.prepare('SELECT count(*) FROM stars').get();
--                const meanwhile = otherWrites();
--                sqlite.prepare('INSERT INTO stars VALUES (1)').run();
--                return meanwhile;
--            };
--            expect(app.transaction(readThenWrite)).toBe('SQLITE_BUSY');
--            expect(otherWrites()).toBe('written');
--            expect(sqlite.transaction(readThenWrite)()).toBe('SQLITE_BUSY');
--            expect(otherWrites()).toBe('written');
--        } finally {
--            other.close();
--            connection.closeWorkerDatabase();
--        }
--    });
+ /**
+- * The cards already measured. To be measured a card has to be laid out, off
+- * the screen too; left so, the 300 kept were all painted at each frame: down
+- * Films the wheel lost 1 408 ms, 327 without them (23 Dec 2026). Once a frame
+- * has shown it, the browser remembers a card's size (`contain-intrinsic-size:
+- * auto`): it may skip it again, its row stays as tall.
+- */
+-export class MeasuredCards {
+-    /** The title each card was shown with. */
+-    private readonly titles = new WeakMap<Element, object>();
+-    private shown: Element[] = [];
 -
-     async function startWorker(workerData: unknown) {
-         const port = createParentPortHarness<
-             DbWorkerIncomingMessage,
-@@ -275,13 +230,6 @@ describe('database worker French-only content', () => {
-         jest.doMock('../services/firebase-backup/backup-heard-apart', () => ({
-             readBackHeard: readBack,
-         }));
--        const sync = jest.fn().mockResolvedValue({ added: 1, updated: 0 });
--        jest.doMock('../database/operations/xtream-catalog-answers', () => ({
--            ...jest.requireActual(
--                '../database/operations/xtream-catalog-answers'
--            ),
--            syncXtreamCatalogAnswers: sync,
--        }));
-         const { handle, port } = await startWorker({ frenchContentOnly: true });
-         const ask = async (
-             operation: DbWorkerRequestMessage['operation'],
-@@ -314,16 +262,6 @@ describe('database worker French-only content', () => {
-         expect(readBack.mock.calls).toEqual([
-             ['the worker connection', titles],
-         ]);
--        // « Actualiser », by short commits: the clicks write meanwhile.
--        const list = { playlistId: 'pc-1', type: 'movie' };
--        expect(await ask('DB_SYNC_XTREAM_CATALOG_APART', list)).toMatchObject({
--            success: true,
--            result: { added: 1 },
+-    /** A frame is about to show these `cards`, `cells` their titles. */
+-    show(cards: readonly HTMLElement[], cells: readonly object[]): void {
+-        // On a hidden page, a card has no size to remember.
+-        if (!(cards[0]?.offsetHeight > 0)) return;
+-        cards.forEach((card, at) => {
+-            if (this.titles.has(card) || !cells[at]) return;
+-            this.titles.set(card, cells[at]);
+-            this.shown.push(card);
 -        });
--        expect(sync.mock.calls[0].slice(5)).toEqual([
--            expect.objectContaining({ rowsPerTransaction: 1000 }),
--            { acceptShrunk: false, apart: true },
--        ]);
-         expect(names).not.toHaveBeenCalled();
-         expect(scanOnce).not.toHaveBeenCalled();
- 
-@@ -333,56 +271,6 @@ describe('database worker French-only content', () => {
-         expect(scanOnce).toHaveBeenCalledTimes(1);
-     });
- 
--    // 5-ACTUALISER-CATALOGUE-A-PART-F3: a list read ahead while another worker
--    // writes the catalog is never shown as the saved one.
--    it('gives no catalog revision between the two marks of an update written apart', async () => {
--        const can = jest.fn().mockResolvedValue(true);
--        const sync = jest.fn().mockResolvedValue({ added: 0, updated: 0 });
--        jest.doMock('../database/operations/xtream-catalog-answers', () => ({
--            ...jest.requireActual(
--                '../database/operations/xtream-catalog-answers'
--            ),
--            canSyncCatalogApart: can,
--            syncXtreamCatalogAnswers: sync,
--        }));
--        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
--        const { handle, port } = await startWorker({});
--        const ask = async (
--            operation: DbWorkerRequestMessage['operation'],
--            payload: object = {}
--        ) => {
--            await handle({
--                type: 'request',
--                requestId: operation,
--                operation,
--                payload,
--            });
--            return (
--                port.postMessage.mock.calls.at(-1)?.[0] as { result?: unknown }
--            ).result;
--        };
--        const mark = { playlistId: 'pc-1', type: 'movie', mark: 'one' };
--        const before = await ask('DB_GET_CATALOG_REVISION');
--        expect(before).toEqual(expect.any(Number));
+-    }
 -
--        // A first import: refused, this worker does it, in one go as before.
--        can.mockResolvedValueOnce(false);
--        expect(await ask('DB_BEGIN_CATALOG_SYNC_APART', mark)).toBe(false);
--        expect(await ask('DB_GET_CATALOG_REVISION')).toBe(before);
--        await ask('DB_SYNC_XTREAM_CATALOG', { ...mark, acceptShrunk: true });
--        const [control, options] = sync.mock.calls[0].slice(5);
--        expect(control.rowsPerTransaction).toBeUndefined();
--        expect(options).toEqual({ acceptShrunk: true, apart: false });
--        const imported = await ask('DB_GET_CATALOG_REVISION');
+-    /** That frame is over: off the screen, they are skipped again. */
+-    keep(): void {
+-        for (const card of this.shown) {
+-            if (this.titles.has(card)) card.classList.add(MEASURED);
+-        }
+-        this.shown = [];
+-    }
 -
--        expect(await ask('DB_BEGIN_CATALOG_SYNC_APART', mark)).toBe(true);
--        expect(await ask('DB_GET_CATALOG_REVISION')).toBeNull();
--        expect(await ask('DB_END_CATALOG_SYNC_APART', mark)).toBe(true);
--        const after = await ask('DB_GET_CATALOG_REVISION');
--        expect(after).toEqual(expect.any(Number));
--        expect(after).not.toBe(imported);
--    });
+-    /** {@link readGridRows}, each card it has to measure laid out first. */
+-    read(
+-        host: HTMLElement,
+-        grid: HTMLElement,
+-        cells: readonly object[],
+-        look: string | undefined
+-    ): ReturnType<typeof readGridRows> {
+-        const cards = gridCards(grid);
+-        this.renew(cards, cells);
+-        const seen = readGridRows(host, grid);
+-        // In another look, a card skipped still has its height of before.
+-        const stale = seen && seen.layout.look !== look && this.renew(cards);
+-        return stale ? readGridRows(host, grid) : seen;
+-    }
 -
-     // 3R-TEL-ACCUEIL-NOUVEAUTES-F5: the PC's push asks the newest for the
-     // phone with the rule forced (`frenchRule`), whatever the PC's box; the
-     // PC's own Home asks without it, as before.
-diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
-index 65c34660..2ebda2bc 100644
---- a/apps/electron-backend/src/app/workers/database-worker.types.ts
-+++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
-@@ -95,8 +95,7 @@ export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
-  * which never travel to the renderer (C142 a); so do the titles whose sound
-  * tracks are read in their files (Hugo, 20 Dec 2026); so do the accounts whose
-  * series wait for their list's backdrops, and the list itself (C158 a); so do
-- * the provider's lists of a catalog update by difference (R5, C207 b), and the
-- * marks around one written apart (5-ACTUALISER-CATALOGUE-A-PART-F3); so does
-+ * the provider's lists of a catalog update by difference (R5, C207 b); so does
-  * the Firebase read-back that wrote titles heard (3R-ECOUTE-TOUT), and that
-  * read-back itself (5-RELECTURE-TITRES-ECOUTES-F3); so does the catalog the PC
-  * puts on its server for the phone (3R-TEL-CATALOGUE); so do the sites the
-@@ -112,9 +111,6 @@ export const DB_MAIN_PROCESS_WORKER_OPERATIONS = [
-     'DB_SERIES_BACKDROP_FILL_ACCOUNTS',
-     'DB_FILL_SERIES_BACKDROPS',
-     'DB_SYNC_XTREAM_CATALOG',
--    'DB_SYNC_XTREAM_CATALOG_APART',
--    'DB_BEGIN_CATALOG_SYNC_APART',
--    'DB_END_CATALOG_SYNC_APART',
-     'DB_PHONE_CATALOG',
-     'DB_PICTURE_SITES',
-     'DB_CHECK_MARKED_DATABASE',
-@@ -136,8 +132,7 @@ export type DbCheckOperation = (typeof DB_CHECK_OPERATIONS)[number];
-  * The long reads asked of a database worker of their own, gone once it
-  * answers (`database-worker-of-its-own.ts`): in the app's worker, the clicks
-  * waited for their end; in the main process, every window did
-- * (`DB_READ_BACK_HEARD`). That one and `DB_SYNC_XTREAM_CATALOG_APART` write
-- * too, by short transactions.
-+ * (`DB_READ_BACK_HEARD`, which writes too, by short transactions).
-  */
- export const DB_LONG_READ_OPERATIONS = [
-     'DB_FRENCH_AUDIO_CANDIDATES',
-@@ -145,7 +140,6 @@ export const DB_LONG_READ_OPERATIONS = [
-     'DB_PHONE_CATALOG',
-     'DB_READ_BACK_HEARD',
-     'DB_PICTURE_SITES',
--    'DB_SYNC_XTREAM_CATALOG_APART',
- ] as const satisfies readonly DbMainProcessWorkerOperation[];
- 
- export type DbOwnWorkerOperation =
-diff --git a/apps/electron-backend/src/app/workers/database.worker-connection.ts b/apps/electron-backend/src/app/workers/database.worker-connection.ts
-index aa2b6b3c..223a59c3 100644
---- a/apps/electron-backend/src/app/workers/database.worker-connection.ts
-+++ b/apps/electron-backend/src/app/workers/database.worker-connection.ts
-@@ -83,28 +83,6 @@ export function flushWorkerSqlStatementCount(): void {
-     sqlStatementCount?.flush();
- }
- 
--/**
-- * 5-ACTUALISER-CATALOGUE-A-PART-F3: a transaction of this worker takes the
-- * write lock as it begins (IMMEDIATE). Another worker writes the catalog
-- * meanwhile, and one that reads before it writes (a star, a history row)
-- * would be refused at once, « database is locked »: SQLite waits
-- * (`busy_timeout`) for a transaction that begins, never for one that has read.
-- */
--function takeWriteLockFirst(
--    connection: BetterSqlite3.Database,
--    app: AppDatabase
--): void {
--    const native = connection.transaction.bind(connection);
--    connection.transaction = ((run: Parameters<typeof native>[0]) =>
--        native(run).immediate) as typeof connection.transaction;
--    const drizzled = app.transaction.bind(app);
--    app.transaction = ((run, config) =>
--        drizzled(run, {
--            behavior: 'immediate',
--            ...config,
--        })) as typeof app.transaction;
+-    /**
+-     * Those with another title in `cells` are laid out again, every one
+-     * without `cells`; true when one of them was skipped.
+-     */
+-    private renew(
+-        cards: readonly Element[],
+-        cells?: readonly object[]
+-    ): boolean {
+-        let skipped = false;
+-        cards.forEach((card, at) => {
+-            const title = this.titles.get(card);
+-            if (!title || title === cells?.[at]) return;
+-            this.titles.delete(card);
+-            skipped ||= card.classList.contains(MEASURED);
+-            card.classList.remove(MEASURED);
+-        });
+-        return skipped;
+-    }
 -}
 -
- export async function getWorkerDatabase(): Promise<AppDatabase> {
-     if (db) {
-         return db;
-@@ -136,7 +114,6 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
+-/**
+- * Runs `step` once the list rests and the page is idle, after a frame that
+- * `frame` was told of; asked again while one waits, it waits no more. Never
+- * without `requestIdleCallback` (Safari, jest): a row is then built when the
+- * wheel reaches it.
++ * Runs `step` once the list rests and the page is idle; asked again while
++ * one waits, it waits no more. Never without `requestIdleCallback` (Safari,
++ * jest): a row is then built when the wheel reaches it.
+  */
+ export class GridRest {
+     private movedAt = performance.now();
+@@ -173,7 +99,6 @@ export class GridRest {
+ 
+     constructor(
+         private readonly view: Window | null,
+-        private readonly frame: () => void,
+         private readonly step: () => void
+     ) {}
+ 
+@@ -188,13 +113,9 @@ export class GridRest {
+         }
+         this.waiting = true;
+         const left = this.movedAt + GRID_REST_MS - performance.now();
+-        const next = () =>
+-            view.requestAnimationFrame(() => {
+-                if (!this.stopped) this.frame();
+-                view.requestIdleCallback(() => this.run());
+-            });
+-        if (left > 0) view.setTimeout(next, left);
+-        else next();
++        const idle = () => view.requestIdleCallback(() => this.run());
++        if (left > 0) view.setTimeout(idle, left);
++        else idle();
      }
  
-     db = getDrizzleFactory()(sqlite, { schema });
--    takeWriteLockFirst(sqlite, db);
-     return db;
+     stop(): void {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+index 92fe9e88..561e769a 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+@@ -256,10 +256,9 @@ mat-card {
  }
  
-diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
-index 517bfd9b..240cb5c1 100644
---- a/apps/electron-backend/src/app/workers/database.worker.ts
-+++ b/apps/electron-backend/src/app/workers/database.worker.ts
-@@ -1,8 +1,6 @@
- import { getWorkerSqlite } from './database.worker-connection';
- import {
--    beginCatalogChangeApart,
-     catalogRevision,
--    endCatalogChangeApart,
-     noteCatalogChange,
-     trackCatalogRevision,
- } from './catalog-revision';
-@@ -190,11 +188,7 @@ import {
-     getXtreamDetailAnswers,
-     keepXtreamDetailAnswer,
- } from '../database/operations/xtream-detail-answers.operations';
--import {
--    besideTheClicks,
--    canSyncCatalogApart,
--    syncXtreamCatalogAnswers,
--} from '../database/operations/xtream-catalog-answers';
-+import { syncXtreamCatalogAnswers } from '../database/operations/xtream-catalog-answers';
- import {
-     deleteXtreamContent,
-     restoreXtreamUserData,
-@@ -730,25 +724,7 @@ async function executeRequest(
-             );
-         }
+ // ─── The rows near the screen only (Films and Series, PC and phone) ──────────
+-// Each row drawn is measured, so a card skips its layout only once it was
+-// (`MeasuredCards`, `grid-held-rows.ts`); the containment `auto` gave them
+-// stays, and nothing paints past where it did.
+-:host.grid-list--near-rows .grid-list__grid mat-card:not(.grid-card--measured) {
++// Each row drawn is measured, so no card skips its layout; the containment
++// `auto` gave them stays, and nothing paints past where it did.
++:host.grid-list--near-rows .grid-list__grid mat-card {
+     content-visibility: visible;
+     contain: layout style paint;
+ }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index e8cc1876..e333591a 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -321,39 +321,18 @@ describe('GridListComponent, the rows near the screen', () => {
+         expect(last.isConnected).toBe(false);
+     });
  
--        // Around an update another worker writes (`xtream-catalog-sync-apart.ts`).
--        case 'DB_BEGIN_CATALOG_SYNC_APART': {
--            const { playlistId, type, mark } = message.payload as {
--                playlistId: string;
--                type: 'live' | 'movie' | 'series';
--                mark: string;
+-    it('builds the rows missing while the list rests, one at a time, and skips the cards measured', async () => {
+-        const frames: FrameRequestCallback[] = [];
++    it('builds the rows missing while the list rests, one at a time', async () => {
+         const idle: (() => void)[] = [];
+-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) =>
+-            frames.push(run)
+-        );
+         Object.assign(window, {
+             requestIdleCallback: (run: () => void) => idle.push(run),
+         });
+-        /** A frame, then an idle moment, until none is asked for. */
+-        const rest = async (each: () => void = () => undefined) => {
+-            for (let turn = 0; turn < 40; turn++) {
+-                if (!frames.length && !idle.length) return;
+-                for (const run of frames.splice(0)) run(0);
+-                idle.shift()?.();
+-                await render();
+-                each();
+-            }
+-        };
+-        const laidOut = () =>
+-            cards().filter(
+-                (each) => !each.classList.contains('grid-card--measured')
+-            );
+         let now = 0;
+         const clock = jest.spyOn(performance, 'now');
+         clock.mockImplementation(() => (now += 1000));
+         try {
+-            const list = movies(100, 28_000);
+-            await openKnown(list);
++            await openKnown(movies(100, 28_000));
+             await scrollTo(OFFSET + 3000);
+             const shown = cards();
+-            // None has been through a frame at rest: all are laid out.
+-            expect(laidOut()).toEqual(shown);
+             // Rows are missing above the near ones, and below.
+             expect(places()[0]).toBeGreaterThan(0);
+             const place = places()[8];
+@@ -362,44 +341,18 @@ describe('GridListComponent, the rows near the screen', () => {
+ 
+             let count = shown.length;
+             expect(count).toBeLessThan(45);
+-            await rest(() => {
++            for (let turn = 0; idle.length && turn < 40; turn++) {
++                idle.shift()?.();
++                await render();
+                 expect(cards().length - count).toBeLessThanOrEqual(4);
+                 count = cards().length;
+-            });
++            }
+ 
+             // The wheel finds every card, as when all were drawn at once.
+             expect(places()).toEqual(Array.from({ length: 100 }, (_, i) => i));
+             expect(shown.every((each) => each.isConnected)).toBe(true);
+             expect(topOf(place)).toBe(top);
+             expect(spacers()).toBe(0);
+-            // The lock on the cause: 300 cards kept laid out were painted
+-            // at each frame of the wheel.
+-            expect(laidOut()).toEqual([]);
+-
+-            // Another title at that place: its card is measured again. On a
+-            // hidden page it has no size to remember, so it waits.
+-            const renamed = (at: number) => {
+-                list[at] = { ...list[at] };
+-                fixture.componentRef.setInput('items', [...list]);
+-                return render();
 -            };
--            const apart = await canSyncCatalogApart(db, playlistId, type);
--            if (apart) beginCatalogChangeApart(mark);
--            return apart;
--        }
+-            await renamed(place);
+-            expect(laidOut()).toEqual([card(place)]);
+-            await rest();
+-            expect(laidOut()).toEqual([]);
+-            layout.hidden = true;
+-            await renamed(place + 1);
+-            await rest();
+-            expect(laidOut()).toEqual([card(place + 1)]);
+-            layout.hidden = false;
+-            FakeResizeObserver.resized();
+-            await rest();
+-            expect(laidOut()).toEqual([]);
 -
--        case 'DB_END_CATALOG_SYNC_APART':
--            endCatalogChangeApart((message.payload as { mark: string }).mark);
--            return true;
+-            // Other columns: what they remember is another height.
+-            layout.columns = 5;
+-            FakeResizeObserver.resized();
+-            expect(laidOut()).toEqual(cards());
+         } finally {
+             Reflect.deleteProperty(window, 'requestIdleCallback');
+         }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index 3ffa0d30..e66933d7 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -10,11 +10,10 @@ import {
+     signal,
+     untracked,
+ } from '@angular/core';
+-import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
++import { GridRest, HeldGridRows } from './grid-held-rows';
+ import {
+     canKeepNearRows,
+     drawnGridRows,
+-    gridCards,
+     gridItemKey,
+     gridOffsetIn,
+     gridRowAt,
+@@ -26,6 +25,7 @@ import {
+     gridSpacers,
+     isTouchPage,
+     nearGridRows,
++    readGridRows,
+     sameGridRows,
+     sameGridRowsLayout,
+ } from './grid-near-rows';
+@@ -143,7 +143,6 @@ export function createGridRows<T extends object>(
+     const held = touch ? null : new HeldGridRows();
+     /** Counts the rows that joined it at rest: the range is read again. */
+     const joined = signal(0);
+-    const measured = new MeasuredCards();
+ 
+     const tops = computed(() => {
+         const drawn = layout();
+@@ -225,7 +224,7 @@ export function createGridRows<T extends object>(
+         const grid = gridElement();
+         const { parts, spacers } = drawn.window;
+         if (!grid || suspended() || parts[0].end === 0) return null;
+-        const seen = measured.read(host, grid, drawn.cells, layout()?.look);
++        const seen = readGridRows(host, grid);
+         if (!seen) {
+             // Hidden before its first measure; hidden later, it stays as is.
+             if (!layout()) whole.set(true);
+@@ -237,7 +236,8 @@ export function createGridRows<T extends object>(
+         if (parts.length > 1 && layout()?.columns !== columns) {
+             // Drawn for other columns, two parts share a row: which height
+             // is a spacer's cannot be told. A card says how tall a row can be.
+-            const tall = gridCards(grid).map((card) => card.offsetHeight);
++            const cards = grid.querySelectorAll<HTMLElement>('mat-card');
++            const tall = Array.from(cards, (card) => card.offsetHeight);
+             news = heights.guess(look, Math.max(...tall));
+         } else {
+             const rows = parts.reduce(
+@@ -321,7 +321,6 @@ export function createGridRows<T extends object>(
+     const measure = (): void =>
+         untracked(() => {
+             if (destroyRef.destroyed || !near()) return;
+-            if (held) rest.ask();
+             const seen = read();
+             if (!seen) return;
+             const before = layout();
+@@ -355,12 +354,8 @@ export function createGridRows<T extends object>(
+             }
+         });
+ 
+-    const canRest = () => near() && !!layout() && !whole() && !suspended();
+-    const show = () =>
+-        measured.show(gridCards(canRest() ? gridElement() : null), drawn.cells);
+-    const rest = new GridRest(host.ownerDocument.defaultView, show, () => {
+-        if (!canRest()) return;
+-        measured.keep();
++    const rest = new GridRest(host.ownerDocument.defaultView, () => {
++        if (!near() || !layout() || whole() || suspended()) return;
+         const shown = range();
+         // A row the focus already keeps changes nothing: the next one.
+         while (held?.grow(tops().length - 1)) {
+@@ -387,7 +382,8 @@ export function createGridRows<T extends object>(
+ 
+     const cardPlace = (target: EventTarget | null): number | null => {
+         const card = (target as HTMLElement | null)?.closest?.('mat-card');
+-        const index = gridCards(gridElement()).indexOf(card as HTMLElement);
++        const all = gridElement()?.querySelectorAll(':scope > mat-card') ?? [];
++        const index = Array.from(all).findIndex((each) => each === card);
+         return drawn.cells[index]?.at ?? null;
+     };
+     // By touch, the card come back to from its sheet or its menu has the
+@@ -441,6 +437,7 @@ export function createGridRows<T extends object>(
+                 resizeObserver?.observe(grid);
+             }
+             measure();
++            if (held) rest.ask();
+         },
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+index ab9c4ca5..582dfb44 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+@@ -158,26 +158,19 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         const clock = jest.spyOn(performance, 'now');
+         clock.mockImplementation(() => now);
+         const later: [() => void, number][] = [];
+-        const frames: (() => void)[] = [];
+         const idle: (() => void)[] = [];
+         const view = {
+             setTimeout: (run: () => void, ms: number) => later.push([run, ms]),
+-            requestAnimationFrame: (run: () => void) => frames.push(run),
+             requestIdleCallback: (run: () => void) => idle.push(run),
+         } as unknown as Window;
+-        const frame = jest.fn();
+         const step = jest.fn();
+-        const rest = new GridRest(view, frame, step);
++        const rest = new GridRest(view, step);
+ 
+         rest.ask();
+         rest.ask();
+         expect(later).toEqual([[expect.any(Function), GRID_REST_MS]]);
+         now = GRID_REST_MS;
+         later.pop()?.[0]();
+-        // A frame first: the browser remembers the size of what it shows.
+-        expect(idle).toHaveLength(0);
+-        frames.pop()?.();
+-        expect(frame).toHaveBeenCalledTimes(1);
+         // The wheel turns before the page is idle: from there again.
+         now += 40;
+         rest.moved();
+@@ -185,7 +178,6 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         expect(step).not.toHaveBeenCalled();
+         now += GRID_REST_MS;
+         later.pop()?.[0]();
+-        frames.pop()?.();
+         idle.pop()?.();
+         expect(step).toHaveBeenCalledTimes(1);
+ 
+@@ -193,14 +185,12 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         rest.ask();
+         expect(later).toHaveLength(0);
+         rest.stop();
+-        frames.pop()?.();
+         idle.pop()?.();
+-        expect(frame).toHaveBeenCalledTimes(2);
+         expect(step).toHaveBeenCalledTimes(1);
+ 
+         // No window, or a browser without it: nothing is asked.
+-        new GridRest(null, frame, step).ask();
+-        new GridRest({} as Window, frame, step).ask();
++        new GridRest(null, step).ask();
++        new GridRest({} as Window, step).ask();
+         clock.mockRestore();
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 92324efc..389449b1 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -266,11 +266,6 @@ export function sameGridRows(a: GridRowsWindow, b: GridRowsWindow): boolean {
+     );
+ }
+ 
+-export function gridCards(grid: HTMLElement | null): HTMLElement[] {
+-    const cards = grid?.querySelectorAll<HTMLElement>(':scope > mat-card');
+-    return Array.from(cards ?? []);
+-}
 -
--        case 'DB_SYNC_XTREAM_CATALOG':
--        case 'DB_SYNC_XTREAM_CATALOG_APART': {
--            const apart = message.operation === 'DB_SYNC_XTREAM_CATALOG_APART';
-+        case 'DB_SYNC_XTREAM_CATALOG': {
-             const payload = message.payload as {
-                 playlistId: string;
-                 type: 'live' | 'movie' | 'series';
-@@ -781,13 +757,8 @@ async function executeRequest(
-                         payload.type,
-                         payload.categories,
-                         payload.streams,
--                        apart
--                            ? besideTheClicks(controller.control)
--                            : controller.control,
--                        {
--                            acceptShrunk: payload.acceptShrunk === true,
--                            apart,
--                        }
-+                        controller.control,
-+                        payload.acceptShrunk === true
-                     );
-                     controller.emitCompleted({
-                         phase: DB_OPERATION_PHASES.SAVING_CONTENT,
+ /** Top of the grid's first row within the scroll content. */
+ export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
+     const hostTop = host.getBoundingClientRect().top + host.clientTop;
+diff --git a/tools/aurora-speed/refresh-ceiling.test.mjs b/tools/aurora-speed/refresh-ceiling.test.mjs
+index cd9fcd39..25cf9b22 100644
+--- a/tools/aurora-speed/refresh-ceiling.test.mjs
++++ b/tools/aurora-speed/refresh-ceiling.test.mjs
+@@ -2,7 +2,6 @@
+ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+ import test from 'node:test';
+-import { judgeBackgroundClicks, WORKS } from './background-click-ceiling.mjs';
+ import {
+     judgeClickDuringRefresh,
+     judgeRefresh,
+@@ -126,67 +125,3 @@ test('a click made during the update is judged in ms on the slowest of each roun
+         1
+     );
+ });
+-
+-// 5-PLAFONDS-TRAVAUX-DE-FOND-F3 (window 3, 23 Dec 2026).
+-const BACKGROUND = {
+-    temoin: { maxMs: 25 },
+-    choix: { maxMs: 30 },
+-    pistes: { maxMs: 25 },
+-    relecture: { maxMs: 35 },
+-    lot: { maxMs: 22 },
+-};
+-const HOLDS = {
+-    alone: same(4),
+-    choix: [10, 30, 900],
+-    pistes: same(5),
+-    relecture: same(15),
+-    lot: same(2),
+-};
+-
+-test('a click during the background work: each work judged on the median of its rounds, the line names all four', () => {
+-    const judged = judgeBackgroundClicks(HOLDS, BACKGROUND);
+-    assert.deepEqual([judged.verdict, judged.code], ['passe', 0]);
+-    assert.deepEqual(judged.medianes, {
+-        temoin: 4,
+-        choix: 30,
+-        pistes: 5,
+-        relecture: 15,
+-        lot: 2,
+-    });
+-    assert.equal(
+-        judged.ligne,
+-        'passe : un clic pendant le choix des titres à écouter 30,0 ms pour 30 ms ; ' +
+-            'un clic pendant le choix des fichiers à lire 5,0 ms pour 25 ms ; ' +
+-            'un clic pendant la relecture des titres écoutés 15,0 ms pour 35 ms ; ' +
+-            'un lot de 25 titres écoutés 2,0 ms pour 22 ms (sans travail de fond 4,0 ms pour 25 ms)'
+-    );
+-});
+-
+-test('one background work over its ceiling, or never timed, falls, and the line begins with it', () => {
+-    for (const key of Object.keys(WORKS)) {
+-        const slow = judgeBackgroundClicks(
+-            { ...HOLDS, [key]: same(932) },
+-            BACKGROUND
+-        );
+-        assert.deepEqual([slow.verdict, slow.code], ['tombé', 1], key);
+-        assert.ok(slow.ligne.startsWith(`tombé : ${WORKS[key]} 932,0 ms`));
+-        const none = judgeBackgroundClicks({ ...HOLDS, [key]: [] }, BACKGROUND);
+-        assert.equal(none.code, 1, key);
+-        assert.ok(none.ligne.startsWith(`tombé : ${WORKS[key]} rien mesuré`));
+-    }
+-});
+-
+-test('the background work: a loaded machine says so whatever the works, and a missing ceiling is refused', () => {
+-    for (const alone of [same(26), []]) {
+-        const loaded = judgeBackgroundClicks(
+-            { ...HOLDS, alone, choix: same(932) },
+-            BACKGROUND
+-        );
+-        assert.deepEqual([loaded.verdict, loaded.code], ['machine chargée', 3]);
+-    }
+-    for (const key of Object.keys(BACKGROUND))
+-        assert.throws(
+-            () => judgeBackgroundClicks(HOLDS, { ...BACKGROUND, [key]: {} }),
+-            new RegExp(`${key} without maxMs`)
+-        );
+-});
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 5a6e8e5f..4d63f330 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -7,8 +7,7 @@
+ # and its audio-relay-args.ts, not the exe; about 25 s more); then Direct's side list (live-list-speed.sh, window 5's 5-10 b: this
+ # copy's e2e build and the fake Xtream server, never Hugo's account; about 1 min 45 more, measured by window 5 at 07:06 on 27 Nov).
+ # Then the series import (import-speed.sh, window 4's 4-R4: about 12 s), then the series backdrop fill (backdrop-fill-speed.sh,
+-# window 4's C158 a: about 30 s, 7 rounds, measured by window 4 at 19:30 on 27 Nov) and, when it holds, a click made during the
+-# background work (background-click-speed.sh, window 3, 23 Dec), then « Actualiser »'s in-place update
++# window 4's C158 a: about 30 s, 7 rounds, measured by window 4 at 19:30 on 27 Nov), then « Actualiser »'s in-place update
+ # (refresh-speed.sh, window 5's R5-mesure, 30 Nov) and, when it holds, a click made during it (refresh-click-speed.sh, window 3,
+ # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+ # Nouveautés at its end). One heavy command at a time.
+@@ -85,19 +84,10 @@ if wanted import; then
+     import=${PIPESTATUS[0]}
+ fi
+ # The series backdrop fill (window 4's C158 a, 27 Nov 2026): the database worker's longest block while it fills the backdrops
+-# once per account, the same way, judged on backdrop-fill-ceilings-f4.json. About 30 s more. Then, when it holds, what a click made
+-# during the background work waits for (window 3's 5-PLAFONDS-TRAVAUX-DE-FOND-F3, 23 Dec 2026), judged on
+-# background-click-ceilings-f3.json: the last line of the output is always the verdict that counts. Without these ceilings the
+-# part says so and does not measure the click.
++# once per account, the same way, judged on backdrop-fill-ceilings-f4.json. About 30 s more.
+ if wanted fond; then
+     bash "$HERE/backdrop-fill-speed.sh" "$OUT/fond" | tee "$OUT/fond-verrou.txt"
+     fond=${PIPESTATUS[0]}
+-    if [ ! -f "$HERE/background-click-ceilings-f3.json" ]; then
+-        echo "un clic pendant les travaux de fond : pas encore de plafonds (background-click-ceilings-f3.json) — pas mesuré"
+-    elif [ "$fond" = 0 ]; then
+-        bash "$HERE/background-click-speed.sh" "$OUT/clic-fond" | tee -a "$OUT/fond-verrou.txt"
+-        fond=${PIPESTATUS[0]}
+-    fi
+ fi
+ # « Actualiser »'s in-place update (window 5's R5-mesure, 30 Nov 2026): this copy's Electron as node on in-memory databases, the
+ # update of a catalog the size of Hugo's movies judged on refresh-ceilings-f5.json against a witness that runs none of the
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index 82ca8fbe..d006b2b8 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -21,16 +21,11 @@ const BENCHES = {
+     'live-list-speed.sh': 'liste',
+     'import-speed.sh': 'import',
+     'backdrop-fill-speed.sh': 'fond',
+-    'background-click-speed.sh': 'clic-fond',
+     'refresh-speed.sh': 'actualiser',
+     'refresh-click-speed.sh': 'clic',
+     'epg-refresh-speed.sh': 'guide',
+ };
+-const CEILINGS = [
+-    'gestes-ceilings-f1.json',
+-    'refresh-click-ceilings-f3.json',
+-    'background-click-ceilings-f3.json',
+-];
++const CEILINGS = ['gestes-ceilings-f1.json', 'refresh-click-ceilings-f3.json'];
+ const SIX_PASSES = Array(6).fill('passage');
+ const THREE_PASSES = Array(3).fill('passage-series');
+ const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
+@@ -43,7 +38,6 @@ const EVERYTHING = [
+     'liste',
+     'import',
+     'fond',
+-    'clic-fond',
+     'actualiser',
+     'clic',
+     'guide',
+@@ -158,22 +152,6 @@ test('« actualiser » : the click made meanwhile is judged once the update held
+     );
+ });
+ 
+-test('« fond » : the click made during the background work is judged once the backdrop fill held, and only on its ceilings', () => {
+-    const held = run(['--parties=fond'], { 'clic-fond': 1 });
+-    assert.deepEqual(held.ran, ['fond', 'clic-fond'], held.out);
+-    assert.equal(held.code, 1);
+-    const fell = run(['--parties=fond'], { fond: 1 });
+-    assert.deepEqual(fell.ran, ['fond'], fell.out);
+-    assert.equal(fell.code, 1);
+-    const none = run(['--parties=fond'], {}, []);
+-    assert.deepEqual(none.ran, ['fond'], none.out);
+-    assert.equal(none.code, 0);
+-    assert.match(
+-        none.out,
+-        /un clic pendant les travaux de fond : pas encore de plafonds/
+-    );
+-});
+-
+ test('an unknown or an empty part runs nothing', () => {
+     for (const args of [
+         ['--parties=import,gide'],

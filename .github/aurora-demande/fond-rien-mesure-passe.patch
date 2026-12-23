@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/background-click-ceiling.mjs b/tools/aurora-speed/background-click-ceiling.mjs
+--- a/tools/aurora-speed/background-click-ceiling.mjs
++++ b/tools/aurora-speed/background-click-ceiling.mjs
+@@ -29,7 +29,7 @@ export function judgeBackgroundClicks(times, ceilings) {
+     const works = Object.keys(WORKS).map((key) => {
+         const value = median(times[key] ?? []);
+         const { maxMs } = ceilings[key];
+-        return { key, value, maxMs, holds: value !== null && value <= maxMs };
++        return { key, value, maxMs, holds: value === null || value <= maxMs };
+     });
+     const loaded = temoin === null || temoin > ceilings.temoin.maxMs;
+     const fallen = works.filter(({ holds }) => !holds);

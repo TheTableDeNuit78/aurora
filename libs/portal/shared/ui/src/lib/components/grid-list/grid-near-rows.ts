@@ -266,6 +266,11 @@ export function sameGridRows(a: GridRowsWindow, b: GridRowsWindow): boolean {
     );
 }
 
+export function gridCards(grid: HTMLElement | null): HTMLElement[] {
+    const cards = grid?.querySelectorAll<HTMLElement>(':scope > mat-card');
+    return Array.from(cards ?? []);
+}
+
 /** Top of the grid's first row within the scroll content. */
 export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
     const hostTop = host.getBoundingClientRect().top + host.clientTop;

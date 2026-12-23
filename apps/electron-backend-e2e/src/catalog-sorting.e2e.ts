@@ -692,6 +692,8 @@ async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
 /**
  * The list left at rest halfway down: every card joins it, above and below,
  * so that the wheel builds none, and what the screen shows does not move.
+ * Off the screen they are skipped again, as tall as they were laid out: only
+ * a browser remembers a card's size.
  */
 async function expectCardsJoinAtRest(page: Page): Promise<void> {
     const grid = catalogGrid(page);
@@ -736,6 +738,31 @@ async function expectCardsJoinAtRest(page: Page): Promise<void> {
             { timeout: 20000 }
         )
         .toEqual({ spacers: 0, holes: 0 });
+    await expect
+        .poll(() =>
+            grid.evaluate((host: HTMLElement) => {
+                const cards = Array.from(host.querySelectorAll('mat-card'));
+                return cards.filter(
+                    (card) =>
+                        getComputedStyle(card).contentVisibility !== 'auto'
+                ).length;
+            })
+        )
+        .toBe(0);
+    const [skipped, laidOut] = await grid.evaluate((host: HTMLElement) => {
+        const cards = Array.from(
+            host.querySelectorAll<HTMLElement>('mat-card')
+        );
+        const layOut = (value: string) => {
+            for (const card of cards) card.style.contentVisibility = value;
+            return host.scrollHeight;
+        };
+        const before = host.scrollHeight;
+        const whole = layOut('visible');
+        layOut('');
+        return [before, whole];
+    });
+    expect(Math.abs(skipped - laidOut)).toBeLessThanOrEqual(1);
     await moveBy(-600);
     expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
         2

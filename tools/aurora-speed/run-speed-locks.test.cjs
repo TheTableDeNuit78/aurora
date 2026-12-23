@@ -21,9 +21,16 @@ const BENCHES = {
     'live-list-speed.sh': 'liste',
     'import-speed.sh': 'import',
     'backdrop-fill-speed.sh': 'fond',
+    'background-click-speed.sh': 'clic-fond',
     'refresh-speed.sh': 'actualiser',
+    'refresh-click-speed.sh': 'clic',
     'epg-refresh-speed.sh': 'guide',
 };
+const CEILINGS = [
+    'gestes-ceilings-f1.json',
+    'refresh-click-ceilings-f3.json',
+    'background-click-ceilings-f3.json',
+];
 const SIX_PASSES = Array(6).fill('passage');
 const THREE_PASSES = Array(3).fill('passage-series');
 const GESTURES = [...Array(6).fill('passage-gestes'), 'juge-gestes'];
@@ -36,13 +43,15 @@ const EVERYTHING = [
     'liste',
     'import',
     'fond',
+    'clic-fond',
     'actualiser',
+    'clic',
     'guide',
     ...GESTURES,
 ];
 
-/** Runs the script on stand-ins; `codes` gives the exit code of a part by its name, `ceilings` the gesture ceilings already here. */
-function run(args, codes = {}, ceilings = ['gestes-ceilings-f1.json']) {
+/** Runs the script on stand-ins; `codes` gives the exit code of a part by its name, `ceilings` the ceilings already here. */
+function run(args, codes = {}, ceilings = CEILINGS) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'run-speed-locks-'));
     try {
         const speed = path.join(root, 'copie', 'tools', 'aurora-speed');
@@ -130,6 +139,39 @@ test('the gestures without their ceilings say so, measure nothing and hold no ot
     assert.equal(r.code, 1);
     assert.match(r.out, /partie gestes : pas encore de plafonds/);
     assert.equal(run(['--parties=gestes'], {}, []).code, 0);
+});
+
+test('« actualiser » : the click made meanwhile is judged once the update held, and only on its ceilings', () => {
+    const held = run(['--parties=actualiser'], { clic: 1 });
+    assert.deepEqual(held.ran, ['actualiser', 'clic'], held.out);
+    assert.equal(held.code, 1);
+    // The last line of the part's output is the one read: a click that holds must not hide an update that fell.
+    const fell = run(['--parties=actualiser'], { actualiser: 1 });
+    assert.deepEqual(fell.ran, ['actualiser'], fell.out);
+    assert.equal(fell.code, 1);
+    const none = run(['--parties=actualiser'], {}, []);
+    assert.deepEqual(none.ran, ['actualiser'], none.out);
+    assert.equal(none.code, 0);
+    assert.match(
+        none.out,
+        /un clic pendant « Actualiser » : pas encore de plafonds/
+    );
+});
+
+test('« fond » : the click made during the background work is judged once the backdrop fill held, and only on its ceilings', () => {
+    const held = run(['--parties=fond'], { 'clic-fond': 1 });
+    assert.deepEqual(held.ran, ['fond', 'clic-fond'], held.out);
+    assert.equal(held.code, 1);
+    const fell = run(['--parties=fond'], { fond: 1 });
+    assert.deepEqual(fell.ran, ['fond'], fell.out);
+    assert.equal(fell.code, 1);
+    const none = run(['--parties=fond'], {}, []);
+    assert.deepEqual(none.ran, ['fond'], none.out);
+    assert.equal(none.code, 0);
+    assert.match(
+        none.out,
+        /un clic pendant les travaux de fond : pas encore de plafonds/
+    );
 });
 
 test('an unknown or an empty part runs nothing', () => {

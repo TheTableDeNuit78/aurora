@@ -1,4 +1,9 @@
-import { gridItemKey, NearRows } from './grid-near-rows';
+import {
+    gridCards,
+    gridItemKey,
+    NearRows,
+    readGridRows,
+} from './grid-near-rows';
 
 /**
  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3, on the PC: the near rows alone
@@ -10,6 +15,8 @@ import { gridItemKey, NearRows } from './grid-near-rows';
 
 /** Nothing joins the page this soon after the list moved. */
 export const GRID_REST_MS = 150;
+/** `grid-list.component.scss`: skipped off the screen. */
+const MEASURED = 'grid-card--measured';
 
 /**
  * The near rows, and those already on the page (`held`) when they touch. Far
@@ -88,9 +95,76 @@ export class HeldGridRows {
 }
 
 /**
- * Runs `step` once the list rests and the page is idle; asked again while
- * one waits, it waits no more. Never without `requestIdleCallback` (Safari,
- * jest): a row is then built when the wheel reaches it.
+ * The cards already measured. To be measured a card has to be laid out, off
+ * the screen too; left so, the 300 kept were all painted at each frame: down
+ * Films the wheel lost 1 408 ms, 327 without them (23 Dec 2026). Once a frame
+ * has shown it, the browser remembers a card's size (`contain-intrinsic-size:
+ * auto`): it may skip it again, its row stays as tall.
+ */
+export class MeasuredCards {
+    /** The title each card was shown with. */
+    private readonly titles = new WeakMap<Element, object>();
+    private shown: Element[] = [];
+
+    /** A frame is about to show these `cards`, `cells` their titles. */
+    show(cards: readonly HTMLElement[], cells: readonly object[]): void {
+        // On a hidden page, a card has no size to remember.
+        if (!(cards[0]?.offsetHeight > 0)) return;
+        cards.forEach((card, at) => {
+            if (this.titles.has(card) || !cells[at]) return;
+            this.titles.set(card, cells[at]);
+            this.shown.push(card);
+        });
+    }
+
+    /** That frame is over: off the screen, they are skipped again. */
+    keep(): void {
+        for (const card of this.shown) {
+            if (this.titles.has(card)) card.classList.add(MEASURED);
+        }
+        this.shown = [];
+    }
+
+    /** {@link readGridRows}, each card it has to measure laid out first. */
+    read(
+        host: HTMLElement,
+        grid: HTMLElement,
+        cells: readonly object[],
+        look: string | undefined
+    ): ReturnType<typeof readGridRows> {
+        const cards = gridCards(grid);
+        this.renew(cards, cells);
+        const seen = readGridRows(host, grid);
+        // In another look, a card skipped still has its height of before.
+        const stale = seen && seen.layout.look !== look && this.renew(cards);
+        return stale ? readGridRows(host, grid) : seen;
+    }
+
+    /**
+     * Those with another title in `cells` are laid out again, every one
+     * without `cells`; true when one of them was skipped.
+     */
+    private renew(
+        cards: readonly Element[],
+        cells?: readonly object[]
+    ): boolean {
+        let skipped = false;
+        cards.forEach((card, at) => {
+            const title = this.titles.get(card);
+            if (!title || title === cells?.[at]) return;
+            this.titles.delete(card);
+            skipped ||= card.classList.contains(MEASURED);
+            card.classList.remove(MEASURED);
+        });
+        return skipped;
+    }
+}
+
+/**
+ * Runs `step` once the list rests and the page is idle, after a frame that
+ * `frame` was told of; asked again while one waits, it waits no more. Never
+ * without `requestIdleCallback` (Safari, jest): a row is then built when the
+ * wheel reaches it.
  */
 export class GridRest {
     private movedAt = performance.now();
@@ -99,6 +173,7 @@ export class GridRest {
 
     constructor(
         private readonly view: Window | null,
+        private readonly frame: () => void,
         private readonly step: () => void
     ) {}
 
@@ -113,9 +188,13 @@ export class GridRest {
         }
         this.waiting = true;
         const left = this.movedAt + GRID_REST_MS - performance.now();
-        const idle = () => view.requestIdleCallback(() => this.run());
-        if (left > 0) view.setTimeout(idle, left);
-        else idle();
+        const next = () =>
+            view.requestAnimationFrame(() => {
+                if (!this.stopped) this.frame();
+                view.requestIdleCallback(() => this.run());
+            });
+        if (left > 0) view.setTimeout(next, left);
+        else next();
     }
 
     stop(): void {

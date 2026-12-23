@@ -20,7 +20,7 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
             XTREAM_SCENARIO_ID.BACKGROUND_UI
         );
         const syncs = input.mainCapture.requests.filter(
-            ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
+            ({ operation }) => operation === 'DB_BEGIN_CATALOG_SYNC_APART'
         );
         const background = input.terminal.backgroundProbe;
         assert.equal(syncs.length, 3);
@@ -48,7 +48,7 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
             XTREAM_SCENARIO_ID.BACKGROUND_UI
         );
         const syncs = input.mainCapture.requests.filter(
-            ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
+            ({ operation }) => operation === 'DB_BEGIN_CATALOG_SYNC_APART'
         );
         const background = input.terminal.backgroundProbe;
         const operation = input.terminal.operation;
@@ -107,7 +107,9 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
             XTREAM_SCENARIO_ID.BACKGROUND_UI
         );
         const lastSyncEnd = input.mainCapture.requests
-            .filter(({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG')
+            .filter(
+                ({ operation }) => operation === 'DB_END_CATALOG_SYNC_APART'
+            )
             .at(-1)?.workEndedEpochMs;
         const background = input.terminal.backgroundProbe;
         const storeTerminalEpochMs =

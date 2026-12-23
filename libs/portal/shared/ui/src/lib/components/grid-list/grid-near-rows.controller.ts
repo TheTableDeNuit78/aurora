@@ -10,10 +10,11 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { GridRest, HeldGridRows } from './grid-held-rows';
+import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
     canKeepNearRows,
     drawnGridRows,
+    gridCards,
     gridItemKey,
     gridOffsetIn,
     gridRowAt,
@@ -25,7 +26,6 @@ import {
     gridSpacers,
     isTouchPage,
     nearGridRows,
-    readGridRows,
     sameGridRows,
     sameGridRowsLayout,
 } from './grid-near-rows';
@@ -143,6 +143,7 @@ export function createGridRows<T extends object>(
     const held = touch ? null : new HeldGridRows();
     /** Counts the rows that joined it at rest: the range is read again. */
     const joined = signal(0);
+    const measured = new MeasuredCards();
 
     const tops = computed(() => {
         const drawn = layout();
@@ -224,7 +225,7 @@ export function createGridRows<T extends object>(
         const grid = gridElement();
         const { parts, spacers } = drawn.window;
         if (!grid || suspended() || parts[0].end === 0) return null;
-        const seen = readGridRows(host, grid);
+        const seen = measured.read(host, grid, drawn.cells, layout()?.look);
         if (!seen) {
             // Hidden before its first measure; hidden later, it stays as is.
             if (!layout()) whole.set(true);
@@ -236,8 +237,7 @@ export function createGridRows<T extends object>(
         if (parts.length > 1 && layout()?.columns !== columns) {
             // Drawn for other columns, two parts share a row: which height
             // is a spacer's cannot be told. A card says how tall a row can be.
-            const cards = grid.querySelectorAll<HTMLElement>('mat-card');
-            const tall = Array.from(cards, (card) => card.offsetHeight);
+            const tall = gridCards(grid).map((card) => card.offsetHeight);
             news = heights.guess(look, Math.max(...tall));
         } else {
             const rows = parts.reduce(
@@ -321,6 +321,7 @@ export function createGridRows<T extends object>(
     const measure = (): void =>
         untracked(() => {
             if (destroyRef.destroyed || !near()) return;
+            if (held) rest.ask();
             const seen = read();
             if (!seen) return;
             const before = layout();
@@ -354,8 +355,12 @@ export function createGridRows<T extends object>(
             }
         });
 
-    const rest = new GridRest(host.ownerDocument.defaultView, () => {
-        if (!near() || !layout() || whole() || suspended()) return;
+    const canRest = () => near() && !!layout() && !whole() && !suspended();
+    const show = () =>
+        measured.show(gridCards(canRest() ? gridElement() : null), drawn.cells);
+    const rest = new GridRest(host.ownerDocument.defaultView, show, () => {
+        if (!canRest()) return;
+        measured.keep();
         const shown = range();
         // A row the focus already keeps changes nothing: the next one.
         while (held?.grow(tops().length - 1)) {
@@ -382,8 +387,7 @@ export function createGridRows<T extends object>(
 
     const cardPlace = (target: EventTarget | null): number | null => {
         const card = (target as HTMLElement | null)?.closest?.('mat-card');
-        const all = gridElement()?.querySelectorAll(':scope > mat-card') ?? [];
-        const index = Array.from(all).findIndex((each) => each === card);
+        const index = gridCards(gridElement()).indexOf(card as HTMLElement);
         return drawn.cells[index]?.at ?? null;
     };
     // By touch, the card come back to from its sheet or its menu has the
@@ -437,7 +441,6 @@ export function createGridRows<T extends object>(
                 resizeObserver?.observe(grid);
             }
             measure();
-            if (held) rest.ask();
         },
     });
 

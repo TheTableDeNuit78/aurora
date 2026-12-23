@@ -158,19 +158,26 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
         const clock = jest.spyOn(performance, 'now');
         clock.mockImplementation(() => now);
         const later: [() => void, number][] = [];
+        const frames: (() => void)[] = [];
         const idle: (() => void)[] = [];
         const view = {
             setTimeout: (run: () => void, ms: number) => later.push([run, ms]),
+            requestAnimationFrame: (run: () => void) => frames.push(run),
             requestIdleCallback: (run: () => void) => idle.push(run),
         } as unknown as Window;
+        const frame = jest.fn();
         const step = jest.fn();
-        const rest = new GridRest(view, step);
+        const rest = new GridRest(view, frame, step);
 
         rest.ask();
         rest.ask();
         expect(later).toEqual([[expect.any(Function), GRID_REST_MS]]);
         now = GRID_REST_MS;
         later.pop()?.[0]();
+        // A frame first: the browser remembers the size of what it shows.
+        expect(idle).toHaveLength(0);
+        frames.pop()?.();
+        expect(frame).toHaveBeenCalledTimes(1);
         // The wheel turns before the page is idle: from there again.
         now += 40;
         rest.moved();
@@ -178,6 +185,7 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
         expect(step).not.toHaveBeenCalled();
         now += GRID_REST_MS;
         later.pop()?.[0]();
+        frames.pop()?.();
         idle.pop()?.();
         expect(step).toHaveBeenCalledTimes(1);
 
@@ -185,12 +193,14 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
         rest.ask();
         expect(later).toHaveLength(0);
         rest.stop();
+        frames.pop()?.();
         idle.pop()?.();
+        expect(frame).toHaveBeenCalledTimes(2);
         expect(step).toHaveBeenCalledTimes(1);
 
         // No window, or a browser without it: nothing is asked.
-        new GridRest(null, step).ask();
-        new GridRest({} as Window, step).ask();
+        new GridRest(null, frame, step).ask();
+        new GridRest({} as Window, frame, step).ask();
         clock.mockRestore();
     });
 

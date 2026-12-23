@@ -7,8 +7,10 @@
 # and its audio-relay-args.ts, not the exe; about 25 s more); then Direct's side list (live-list-speed.sh, window 5's 5-10 b: this
 # copy's e2e build and the fake Xtream server, never Hugo's account; about 1 min 45 more, measured by window 5 at 07:06 on 27 Nov).
 # Then the series import (import-speed.sh, window 4's 4-R4: about 12 s), then the series backdrop fill (backdrop-fill-speed.sh,
-# window 4's C158 a: about 30 s, 7 rounds, measured by window 4 at 19:30 on 27 Nov), then « Actualiser »'s in-place update
-# (refresh-speed.sh, window 5's R5-mesure, 30 Nov), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+# window 4's C158 a: about 30 s, 7 rounds, measured by window 4 at 19:30 on 27 Nov) and, when it holds, a click made during the
+# background work (background-click-speed.sh, window 3, 23 Dec), then « Actualiser »'s in-place update
+# (refresh-speed.sh, window 5's R5-mesure, 30 Nov) and, when it holds, a click made during it (refresh-click-speed.sh, window 3,
+# 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
 # ecrans, series, son, liste, import, fond, actualiser, guide, gestes; a part not asked for counts as held. Without it: all of them, as before.
@@ -83,17 +85,34 @@ if wanted import; then
     import=${PIPESTATUS[0]}
 fi
 # The series backdrop fill (window 4's C158 a, 27 Nov 2026): the database worker's longest block while it fills the backdrops
-# once per account, the same way, judged on backdrop-fill-ceilings-f4.json. About 30 s more.
+# once per account, the same way, judged on backdrop-fill-ceilings-f4.json. About 30 s more. Then, when it holds, what a click made
+# during the background work waits for (window 3's 5-PLAFONDS-TRAVAUX-DE-FOND-F3, 23 Dec 2026), judged on
+# background-click-ceilings-f3.json: the last line of the output is always the verdict that counts. Without these ceilings the
+# part says so and does not measure the click.
 if wanted fond; then
     bash "$HERE/backdrop-fill-speed.sh" "$OUT/fond" | tee "$OUT/fond-verrou.txt"
     fond=${PIPESTATUS[0]}
+    if [ ! -f "$HERE/background-click-ceilings-f3.json" ]; then
+        echo "un clic pendant les travaux de fond : pas encore de plafonds (background-click-ceilings-f3.json) — pas mesuré"
+    elif [ "$fond" = 0 ]; then
+        bash "$HERE/background-click-speed.sh" "$OUT/clic-fond" | tee -a "$OUT/fond-verrou.txt"
+        fond=${PIPESTATUS[0]}
+    fi
 fi
 # « Actualiser »'s in-place update (window 5's R5-mesure, 30 Nov 2026): this copy's Electron as node on in-memory databases, the
 # update of a catalog the size of Hugo's movies judged on refresh-ceilings-f5.json against a witness that runs none of the
-# app's code. No window, no network.
+# app's code. No window, no network. Then, when it holds, what a click made meanwhile waits for (window 3's
+# 5-ACTUALISER-CATALOGUE-A-PART-F3, 23 Dec 2026), judged on refresh-click-ceilings-f3.json: the last line of the output is always
+# the verdict that counts. Without these ceilings the part says so and does not measure the click.
 if wanted actualiser; then
     bash "$HERE/refresh-speed.sh" "$OUT/actualiser" | tee "$OUT/actualiser-verrou.txt"
     actualiser=${PIPESTATUS[0]}
+    if [ ! -f "$HERE/refresh-click-ceilings-f3.json" ]; then
+        echo "un clic pendant « Actualiser » : pas encore de plafonds (refresh-click-ceilings-f3.json) — pas mesuré"
+    elif [ "$actualiser" = 0 ]; then
+        bash "$HERE/refresh-click-speed.sh" "$OUT/clic" | tee -a "$OUT/actualiser-verrou.txt"
+        actualiser=${PIPESTATUS[0]}
+    fi
 fi
 # The guide refresh (window 4's 4-17, 12 Dec 2026): this copy's Electron as node on database files in the temporary folder, the
 # re-import of a guide whose every programme is already held, judged on epg-refresh-ceilings-f4.json against a witness that runs
