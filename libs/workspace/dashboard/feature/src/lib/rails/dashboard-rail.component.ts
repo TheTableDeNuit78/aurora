@@ -287,7 +287,9 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly canScrollRight = signal(false);
     /** The channel rows whose logo broke, by card id. */
     readonly failedImages = signal<Record<string, true>>({});
-    protected readonly pictures = new DashboardRailPictures(this.resume);
+    protected readonly pictures = new DashboardRailPictures(this.resume, () =>
+        this.cards.near()
+    );
     /** The cards its window shows, then all of them (5-ACCUEIL-F4). */
     protected readonly cards = dashboardRailFirstCards(this);
 

@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/phone-card-names.ts b/libs/services/src/lib/tmdb/phone-card-names.ts
+index be5de1a..d31a808 100644
+--- a/libs/services/src/lib/tmdb/phone-card-names.ts
++++ b/libs/services/src/lib/tmdb/phone-card-names.ts
+@@ -122,7 +122,7 @@ export class PhoneCardNames implements CardTitlesBridge {
+         // Drawn before the kept names were read: some are known.
+         for (const key of [...this.waiting.keys()]) {
+             const known = this.heard.get(key);
+-            if (known && isFresh(known)) this.waiting.delete(key);
++            if (known && !isFresh(known)) this.waiting.delete(key);
+         }
+         return [...this.waiting.values()]
+             .sort((a, b) => b.turn - a.turn)

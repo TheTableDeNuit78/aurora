@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/phone-card-names.ts b/libs/services/src/lib/tmdb/phone-card-names.ts
+index be5de1a..49b9fa4 100644
+--- a/libs/services/src/lib/tmdb/phone-card-names.ts
++++ b/libs/services/src/lib/tmdb/phone-card-names.ts
+@@ -219,8 +219,6 @@ export class PhoneCardNames implements CardTitlesBridge {
+     /** « Vider le cache TMDB »: the row went with the sheets. */
+     forget(): void {
+         this.heard.clear();
+-        if (this.writing !== null) clearTimeout(this.writing);
+-        this.writing = null;
+     }
+ 
+     private kickAgain(): void {

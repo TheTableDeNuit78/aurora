@@ -5,7 +5,7 @@
  * self-hosted web backend both use this module, so both write the same rows.
  */
 import { PlaylistUpdateState } from '@iptvnator/shared/interfaces';
-import * as schema from './schema';
+import type * as schema from './schema';
 
 export const PLAYLIST_TYPES = {
     XTREAM: 'xtream',

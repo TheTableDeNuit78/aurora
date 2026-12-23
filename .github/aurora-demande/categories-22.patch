@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index 30b839c..9870436 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -456,7 +456,6 @@ export async function forgetProviderLists(
+     store: PwaCatalogStore,
+     playlistId: string
+ ): Promise<void> {
+-    forgetPhoneCategories(createBrowserUserDataStorage(), playlistId);
+     const following = followings.get(owner);
+     const database = await store.open?.();
+     if (!database) return;

@@ -1,11 +1,14 @@
 import { Injectable, signal } from '@angular/core';
-import type {
-    TmdbCardTitleCandidate,
-    TmdbCardTitleVerdict,
+import {
+    phoneApp,
+    type TmdbCardTitleCandidate,
+    type TmdbCardTitleVerdict,
 } from '@iptvnator/shared/interfaces';
 
 /** The size a card asks of TMDB: its twins' (C160 b, `PosterTwins`). */
 export const TMDB_CARD_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
+/** TMDB's own file on a provider's row: it parts namesakes (S2-17). */
+const TMDB_POSTER = /^https?:\/\/image\.tmdb\.org\/t\/p\//;
 /** The most titles asked of the worker in one call. */
 const ASKED_AT_ONCE = 200;
 
@@ -53,12 +56,38 @@ export class TmdbCardPostersService {
     private readonly asked = new Set<string>();
     private waiting: TmdbCardTitleCandidate[] = [];
     private source: TmdbCardPosterSource | null = null;
+    /** A signal: a card drawn before the phone's names start follows it. */
+    private readonly phone = signal<
+        ((card: TmdbCardTitleCandidate) => void) | null
+    >(null);
     /** Each `forget` starts a new one: an answer asked before is dropped. */
     private generation = 0;
 
     install(source: TmdbCardPosterSource | null): void {
         this.source = source;
         this.forget();
+    }
+
+    /** The phone app without a PC (4.32) asks for the cards it draws. */
+    followDrawn(ask: (card: TmdbCardTitleCandidate) => void): void {
+        this.phone.set(ask);
+    }
+
+    /**
+     * A film's or a series' card is drawn, `poster` its provider's address.
+     * Nothing on the PC, which asks for its whole catalog.
+     */
+    drawn(
+        title: string | null | undefined,
+        type: 'movie' | 'series',
+        poster: string | null | undefined
+    ): void {
+        if (!phoneApp()) return;
+        const ask = this.phone();
+        if (!ask || !title) return;
+        const providerPoster =
+            poster && TMDB_POSTER.test(poster) ? poster : null;
+        ask({ title, type, providerPoster });
     }
 
     /**

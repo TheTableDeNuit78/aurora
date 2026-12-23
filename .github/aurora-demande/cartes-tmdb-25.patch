@@ -1,0 +1,14 @@
+diff --git a/libs/services/src/lib/tmdb/phone-card-names.ts b/libs/services/src/lib/tmdb/phone-card-names.ts
+index be5de1a..ab8af8b 100644
+--- a/libs/services/src/lib/tmdb/phone-card-names.ts
++++ b/libs/services/src/lib/tmdb/phone-card-names.ts
+@@ -258,8 +258,7 @@ export class PhoneCardNames implements CardTitlesBridge {
+     }
+ 
+     private writeLater(): void {
+-        if (this.writing !== null) clearTimeout(this.writing);
+-        this.writing = setTimeout(() => this.write(), WRITE_AFTER_MS);
++        this.writing ??= setTimeout(() => this.write(), WRITE_AFTER_MS);
+     }
+ 
+     private write(): void {

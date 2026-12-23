@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index b99dfa0..fbfda16 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -88,7 +88,6 @@ export class PhoneFirebaseService {
+     }
+ 
+     async disconnect(): Promise<void> {
+-        await this.woken;
+         if (this.reading() || !this.connected()) return;
+         const { connection } = this;
+         this.leave();

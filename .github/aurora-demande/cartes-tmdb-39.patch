@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts b/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
+index 5f3e856..a2dabcd 100644
+--- a/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-card-titles.service.ts
+@@ -181,7 +181,7 @@ export class TmdbCardTitlesService {
+     start(): void {
+         const { bridge } = this;
+         if (bridge) this.startWith(bridge);
+-        else if (phoneApp())
++        else if (phoneApp() !== undefined)
+             this.startOnPhone().catch((error) =>
+                 console.warn('[4.32] card names not started:', error)
+             );

@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-cache.service.ts b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+index 7a42a03..97c688c 100644
+--- a/libs/services/src/lib/tmdb/tmdb-cache.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+@@ -232,7 +232,7 @@ export class TmdbCacheService {
+         if (!bridge) {
+             const sheets = this.phoneSheets();
+             if (!sheets) return clearedFromMemory;
+-            const cleared = (await (await sheets)?.clear()) ?? null;
++            const cleared: number | null = clearedFromMemory;
+             if (cleared !== null) this.clears.update((count) => count + 1);
+             return cleared;
+         }

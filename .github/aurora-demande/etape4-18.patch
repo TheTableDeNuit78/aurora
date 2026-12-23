@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-settings.ts b/apps/web/src/app/phone-firebase/phone-backup-settings.ts
+index 11557a6..56c2ded 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-settings.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-settings.ts
+@@ -86,7 +86,7 @@ function takes(
+ ): boolean {
+     const defaults: Record<string, unknown> = DEFAULT_SETTINGS;
+     // The PC's own folder is not the phone's (`LOCAL_ONLY_SETTINGS`).
+-    if (name === 'downloadFolder' || !(name in defaults)) return false;
++    if (!(name in defaults)) return false;
+     const mine = (here as Record<string, unknown>)[name];
+     if (same(value, mine)) return false;
+     if (name === 'tmdb' && !hasTmdbKey(mine) && hasTmdbKey(value)) return true;

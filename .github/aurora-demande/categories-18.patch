@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+index 4acaa23..35ec052 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+@@ -81,7 +81,7 @@ export function providerRowsUnderBox<T extends LanguageRow>(
+         rows,
+         categories,
+         frenchOnly(owner, playlistId),
+-        hiddenToo ? { ...choices, hidden: new Set() } : choices
++        choices
+     );
+     if (choices.shownByHand.size > 0)
+         for (const row of listed)

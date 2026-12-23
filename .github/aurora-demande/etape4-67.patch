@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+index 685de19..5e43fd5 100644
+--- a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
++++ b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+@@ -54,7 +54,6 @@ export class PhoneTmdbSheets {
+         await this.run(opened, 'readwrite', (sheets, kept) => {
+             for (const old of gone) {
+                 sheets.delete(old);
+-                kept.delete(old);
+             }
+             kept.put({ at: Date.now(), bytes }, key);
+             return sheets.put(entry, key);

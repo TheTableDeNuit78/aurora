@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+index 685de19..9cb5d32 100644
+--- a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
++++ b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+@@ -53,7 +53,6 @@ export class PhoneTmdbSheets {
+         const gone = oldestOverRoom(weights);
+         await this.run(opened, 'readwrite', (sheets, kept) => {
+             for (const old of gone) {
+-                sheets.delete(old);
+                 kept.delete(old);
+             }
+             kept.put({ at: Date.now(), bytes }, key);

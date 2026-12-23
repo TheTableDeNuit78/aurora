@@ -234,8 +234,10 @@ available after restart and after the source archive expires.
   `completed` and the old path (`download-relocate-row.ts`); last, the other
   place is emptied. The same step ends a move cut by a crash, at the next
   start and before each new move: the place the row does not name is emptied,
-  and nothing is erased without its twin of the same size. No file at the
-  destination is ever replaced (`Movie (1).mkv`). An old file a player holds
+  and nothing is erased without its twin of the same size. After a power cut
+  the old file may be gone while the whole copy still has its `.part` name
+  (each disk writes its names in its own time): it takes its own name. No file
+  at the destination is ever replaced (`Movie (1).mkv`). An old file a player holds
   goes at the next start. `updatedAt` does not change: it chooses the freshest
   sheet of a series.
   `download-find-file.ts` points a missing row at the file chosen, if it is a
@@ -438,7 +440,8 @@ available after restart and after the source archive expires.
   (`local-film.server.ts`). It listens on the loopback interface alone, serves
   only the files opened that way, one 144-bit token per file, by `GET` and
   `HEAD` with `Range`. An `http:` address rather than `file:`: the sound relay
-  and the film's subtitles read it as they read the provider's.
+  and the film's subtitles read it as they read the provider's. A film moved or
+  found again (idea 145) keeps its address (`follow`, from `pointRowAt`).
 - `ResolvedPortalPlayback.localFile` says a playback reads the disk: a failure
   then asks nothing of the provider, and the error card offers Windows instead
   of « Copy URL ». `isLocalFilmUrl` keeps it out of « no connection ».

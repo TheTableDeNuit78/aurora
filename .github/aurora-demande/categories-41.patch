@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -795,7 +795,6 @@
+                         playlistId,
+                         type,
+                         rows,
+-                        !excludeHidden
+                     ),
+             })),
+             searchTerm

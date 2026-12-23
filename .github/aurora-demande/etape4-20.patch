@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-settings.ts b/apps/web/src/app/phone-firebase/phone-backup-settings.ts
+index 11557a6..4678d86 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-settings.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-settings.ts
+@@ -60,7 +60,7 @@ export function phoneSettings(
+             const urls = textsOf(value);
+             for (const url of urls) seen[epgSeenKey(url)] = at;
+             // One taken off here since stays off: the import only ever adds.
+-            epgUrls = urls.filter((url) => !(epgSeenKey(url) in before));
++            epgUrls = urls;
+         } else if (takes(own, value, here, before[settingSeenKey(own)] !== at))
+             values[own] = value;
+     }

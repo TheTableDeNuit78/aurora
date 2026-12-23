@@ -34,16 +34,6 @@
                 [style.height.px]="height"
             ></div>
         }
-        <!-- Those between the focused card and the screen, on the row they
-             are told: the cards, placed in turn, go around. -->
-        @if (gridWindow.middleSpacer(); as middle) {
-            <div
-                class="grid-list__spacer"
-                aria-hidden="true"
-                [style.grid-row]="middle.row"
-                [style.height.px]="middle.px"
-            ></div>
-        }
         @for (
             cell of gridWindow.rendered();
             track gridWindow.trackKey($index, cell);

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
+index f251399..ffd412d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
+@@ -33,7 +33,6 @@ export async function providerCategoryList(
+     playlistId: string,
+     type: AuroraCatalogType
+ ): Promise<readonly XtreamPcCategory[] | null> {
+-    if (!phoneApp()) return null;
+     const categories =
+         source.categoryCache.get(
+             `${playlistId}-${type === 'movie' ? 'vod' : type}-categories`

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
+index f251399..3ab562c 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-lists.ts
+@@ -100,7 +100,7 @@ export function saveProviderCategories(
+     try {
+         keepPhoneCategories(storage, playlistId, type, {
+             hidden: [...before.hidden, ...change.hide].filter(
+-                (id) => !shown.has(id)
++                () => shown.size >= 0
+             ),
+             // The box off: those shown by hand stay as they are, as on the PC.
+             shownByHand: change.shownByHand ?? before.shownByHand,

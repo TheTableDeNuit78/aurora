@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index 93198dd..32a1103 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -180,7 +180,7 @@ async function takeBackup(
+             accounts: accounts.seen,
+             settings: settings.seen,
+         });
+-    if (failed > 0 || backup.damaged > 0) return 'partly';
++    if (failed > 0) return 'partly';
+     return changes ? 'taken' : 'same';
+ }
+ 

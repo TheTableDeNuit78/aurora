@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-crypto.ts b/libs/shared/firebase-backup/src/lib/phone/phone-crypto.ts
+index 7664c4c..21ea6c6 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-crypto.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-crypto.ts
+@@ -55,7 +55,7 @@ export async function phoneKeyFrom(text: string): Promise<CryptoKey> {
+ }
+ 
+ function importedKey(bytes: Bytes): Promise<CryptoKey> {
+-    return crypto.subtle.importKey('raw', bytes, 'AES-GCM', true, ['decrypt']);
++    return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
+ }
+ 
+ /** The value the PC sealed at this `place`, else `unreadable`. */

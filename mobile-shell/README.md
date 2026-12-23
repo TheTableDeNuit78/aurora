@@ -32,7 +32,7 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 - `MediaButtons` (et son `MediaButtonsService`) : les boutons d'un casque et de l'écran verrouillé ; `SmallWindow` : la petite
   fenêtre par-dessus les autres apps ;
 - `Reopen` : où la page se rouvre ; `SettingsCopy` : la copie des réglages hors de la page ; `CrashScreen` : pourquoi l'app
-  s'est fermée ;
+  s'est fermée ; `Vault` : le coffre ;
 - `AppPage` : la page « L'app » des Réglages ;
 - `AppUpdate` : une version plus neuve, de la page ou de l'app ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide ;
 - `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
@@ -85,11 +85,18 @@ lieu de tout effacer. « clearData » efface tout, après une question posée pa
 vivante, elle les réécrirait. L'écran d'erreur a le même bouton : quand la page ne s'ouvre plus, « Gérer l'espace » n'y mène pas.
 
 **Android peut vider la page** quand la place manque, d'un bloc et sans le dire, et une page dans une app n'a pas le droit de
-demander à garder ses données. L'app en tient donc une copie dans ses fichiers (`SettingsCopy`, `phone-copy.ts`) : les comptes, les
-réglages, les favoris, l'historique ; le catalogue se retélécharge, et une liste de chaînes trop grosse pour un message (4 Mo) n'y est
+demander à garder ses données. L'app en tient donc une copie dans ses fichiers, scellée par le coffre (`SettingsCopy`, `Vault`,
+`phone-copy.ts`) : les comptes, les réglages, les favoris, l'historique ; le catalogue et les fiches TMDB se redemandent, et une liste de chaînes trop grosse pour un message (4 Mo) n'y est
 pas. Elle est refaite chaque fois que l'app est cachée (« keepCopy »). La page qui s'ouvre sans ce qu'elle avait la demande
 (« askCopy »), remet ce qui manque avant de démarrer, et recommence ; une copie qu'elle n'a pas pu lire n'est jamais écrasée.
 Sur un port de secours, la page se remplit de la copie, sans y écrire. « Effacer les données » l'efface avec le reste.
+
+**La connexion à la sauvegarde Firebase reste dans le coffre d'Android** (`Vault`, `phone-vault.ts`), jamais son mot de passe :
+un seul fichier, scellé par une clé qu'Android garde et ne donne à personne, pas même à l'app. La clé d'Android n'en scelle
+jamais qu'une autre, faite pour ce fichier : la puce est lente, et la copie de la page peut peser 4 Mo. La page le remplit (« keepVault »,
+l'app répond « vaultKept » une fois qu'elle l'a relu) et le redemande au démarrage (« askVault », réponse « vault »). Sur de rares
+téléphones, Android perd cette clé : l'app répond qu'il n'y a rien, et les Réglages disent « Reconnecte ta sauvegarde » ; les
+comptes, eux, sont toujours là. « Effacer les données » vide le coffre et jette sa clé.
 
 **Une adresse porte le mot de passe du compte** (`Secrets`) : copiée dans la page, elle passe par l'app (« copySecret »), qui la
 marque « sensible » ; la bulle d'Android montre des points. Dans les récentes, l'image de l'app est vide sur Comptes et sur

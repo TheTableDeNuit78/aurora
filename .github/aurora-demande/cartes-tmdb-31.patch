@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/phone-card-names.ts b/libs/services/src/lib/tmdb/phone-card-names.ts
+index be5de1a..659b009 100644
+--- a/libs/services/src/lib/tmdb/phone-card-names.ts
++++ b/libs/services/src/lib/tmdb/phone-card-names.ts
+@@ -148,7 +148,7 @@ export class PhoneCardNames implements CardTitlesBridge {
+                 name,
+                 // Not asked this time: the one of the same match stays.
+                 poster:
+-                    poster === undefined && before?.tmdbId === tmdbId
++                    poster === undefined && before?.tmdbId === -1
+                         ? before.poster
+                         : poster,
+             });

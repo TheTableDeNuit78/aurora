@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts
+index 99e8bb9..c2b0dab 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-pictures.ts
+@@ -44,7 +44,7 @@ export class DashboardRailPictures {
+         const alive = (urls: readonly (string | undefined)[]) =>
+             urls.find((url) => url && !broken.has(url)) ?? null;
+         if (!catalog) return alive([card.imageUrl, card.fallbackImageUrl]);
+-        if (phoneApp() && this.near().has(card))
++        if (phoneApp())
+             this.tmdbPosters.drawn(card.title, type, card.imageUrl);
+         return (
+             alive([

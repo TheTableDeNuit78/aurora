@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-backup-section.component.html b/apps/web/src/app/settings/settings-backup-section.component.html
+index fbb9b3a..259adbd 100644
+--- a/apps/web/src/app/settings/settings-backup-section.component.html
++++ b/apps/web/src/app/settings/settings-backup-section.component.html
+@@ -7,7 +7,7 @@
+     </header>
+ 
+     <!-- The phone app reads the backup itself (the mobile app, 4.2). -->
+-    @if (isPhoneApp) {
++    @if (true) {
+         <app-settings-firebase-phone />
+     }
+ 

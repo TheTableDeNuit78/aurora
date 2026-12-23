@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-memory.ts b/apps/web/src/app/phone-firebase/phone-backup-memory.ts
+index ff631cf..8579957 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-memory.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-memory.ts
+@@ -55,7 +55,6 @@ export function keepPhoneMemory(
+         storage.setItem(PREFIX + uid, JSON.stringify(memory));
+         return true;
+     } catch {
+-        forgetPhoneMemory(storage, uid);
+         return false;
+     }
+ }

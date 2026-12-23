@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-cache.service.ts b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+index 7a42a03..dd41f36 100644
+--- a/libs/services/src/lib/tmdb/tmdb-cache.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-cache.service.ts
+@@ -68,7 +68,6 @@ export class TmdbCacheService {
+      * wait for this one promise: they reach the database in that order.
+      */
+     private phoneSheets(): Promise<PhoneTmdbSheets | null> | null {
+-        if (!phoneApp()) return null;
+         this.sheets ??= import('./phone-tmdb-sheets').then(
+             ({ PhoneTmdbSheets }) => new PhoneTmdbSheets(),
+             () => (this.sheets = null)

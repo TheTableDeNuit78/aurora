@@ -1,0 +1,14 @@
+diff --git a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+index 685de19..9597cab 100644
+--- a/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
++++ b/libs/services/src/lib/tmdb/phone-tmdb-sheets.ts
+@@ -77,8 +77,7 @@ export class PhoneTmdbSheets {
+         const entries = weights.size;
+         weights.clear();
+         const cleared = await this.run(opened, 'readwrite', (sheets, kept) => {
+-            kept.clear();
+-            return sheets.clear();
++            return kept.clear();
+         });
+         return cleared && entries;
+     }

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-union.ts b/apps/web/src/app/phone-firebase/phone-backup-union.ts
+index 9418414..e5bb42d 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-union.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-union.ts
+@@ -81,7 +81,7 @@ function united<T>(
+         const theirs = read(child);
+         if (theirs === null) continue;
+         const theirsAt = timeOf(dateOf(theirs)) ?? child.at;
+-        if (mine === undefined || (mineAt !== null && theirsAt > mineAt)) {
++        if (mine === undefined || (mineAt !== null && theirsAt < mineAt)) {
+             byKey.set(key, theirs);
+             taken = true;
+         }

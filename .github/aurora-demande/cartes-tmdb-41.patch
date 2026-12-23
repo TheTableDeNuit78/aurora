@@ -1,0 +1,19 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-card-posters.service.ts b/libs/services/src/lib/tmdb/tmdb-card-posters.service.ts
+index 401fba6..37d5d36 100644
+--- a/libs/services/src/lib/tmdb/tmdb-card-posters.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-card-posters.service.ts
+@@ -1,4 +1,4 @@
+-import { Injectable, signal } from '@angular/core';
++import { Injectable, signal, untracked } from '@angular/core';
+ import {
+     phoneApp,
+     type TmdbCardTitleCandidate,
+@@ -83,7 +83,7 @@ export class TmdbCardPostersService {
+         poster: string | null | undefined
+     ): void {
+         if (!phoneApp()) return;
+-        const ask = this.phone();
++        const ask = untracked(this.phone);
+         if (!ask || !title) return;
+         const providerPoster =
+             poster && TMDB_POSTER.test(poster) ? poster : null;
