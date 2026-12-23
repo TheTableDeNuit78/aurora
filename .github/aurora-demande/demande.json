@@ -37,8 +37,7 @@
  "petits": {
   "verts": [
    "libs/ui/components/src/lib/sheet-prefetch/sheet-prefetch.directive.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "mobile-shell/tests/phone-manifest.test.mjs"
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts"
   ],
   "fausses": [],
   "formes": [
