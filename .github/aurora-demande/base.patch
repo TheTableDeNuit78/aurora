@@ -135,7 +135,7 @@ index 0fc5f854..713d4914 100644
          localStorage.setItem(MINI_PLAYER_STORAGE_KEY, '{pas du json');
          service.open(player);
 diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
-index 75798762..becd2b29 100644
+index 2c73a331..becd2b29 100644
 --- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
 +++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
 @@ -294,7 +294,11 @@ export class MiniPlayerService {
@@ -151,7 +151,7 @@ index 75798762..becd2b29 100644
          }
          this.stateSignal.set('mini');
          this.park();
-@@ -528,32 +532,12 @@ export class MiniPlayerService {
+@@ -528,30 +532,12 @@ export class MiniPlayerService {
          if (this.pc.refit()) {
              return;
          }
@@ -178,10 +178,8 @@ index 75798762..becd2b29 100644
 -     */
 -    private placeOnPhone(): void {
 -        const viewport = readMiniViewport(this.document);
--        const kept = readMiniBox(this.storage());
--        this.boxSignal.set(
--            clampMiniBox(kept ?? defaultMiniBox(viewport), viewport)
--        );
+-        const box = readMiniBox(this.storage()) ?? defaultMiniBox(viewport);
+-        this.boxSignal.set(clampMiniBox(box, viewport));
 -    }
 -
      /** Another film, episode or channel starts: it replaces the mini. */

@@ -1,13 +1,13 @@
 diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
-index 7579876..09e77ea 100644
+index 2c73a33..07e24cf 100644
 --- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
 +++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
 @@ -548,7 +548,7 @@ export class MiniPlayerService {
       */
      private placeOnPhone(): void {
          const viewport = readMiniViewport(this.document);
--        const kept = readMiniBox(this.storage());
-+        const kept = null && readMiniBox(this.storage());
-         this.boxSignal.set(
-             clampMiniBox(kept ?? defaultMiniBox(viewport), viewport)
-         );
+-        const box = readMiniBox(this.storage()) ?? defaultMiniBox(viewport);
++        const box = [readMiniBox(this.storage())].find(() => false) ?? defaultMiniBox(viewport);
+         this.boxSignal.set(clampMiniBox(box, viewport));
+     }
+ 

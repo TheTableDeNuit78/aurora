@@ -548,10 +548,8 @@ export class MiniPlayerService {
      */
     private placeOnPhone(): void {
         const viewport = readMiniViewport(this.document);
-        const kept = readMiniBox(this.storage());
-        this.boxSignal.set(
-            clampMiniBox(kept ?? defaultMiniBox(viewport), viewport)
-        );
+        const box = readMiniBox(this.storage()) ?? defaultMiniBox(viewport);
+        this.boxSignal.set(clampMiniBox(box, viewport));
     }
 
     /** Another film, episode or channel starts: it replaces the mini. */

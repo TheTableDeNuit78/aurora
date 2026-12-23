@@ -1,5 +1,5 @@
 diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
-index 7579876..9092e74 100644
+index 2c73a33..0cafa84 100644
 --- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
 +++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
 @@ -529,14 +529,8 @@ export class MiniPlayerService {
