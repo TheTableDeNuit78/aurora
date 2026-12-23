@@ -1,0 +1,997 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts b/apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts
+index d4e966cd..1f5fff62 100644
+--- a/apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts
+@@ -209,7 +209,6 @@ describe('TS archive transfer', () => {
+             string,
+             (task: DownloadTask, body: PassThrough) => void,
+             'held' | 'lost',
+-            Record<string, string>?,
+         ]
+     >([
+         [
+@@ -225,63 +224,41 @@ describe('TS archive transfer', () => {
+                 ),
+             'lost',
+         ],
+-        // 3R-REPLAY-SANS-TAILLE-COUPE-UN-PARENT-F5: without a size, a cut ends
+-        // the answer like its own end.
+-        [
+-            'cut in the middle of a packet, no size announced, its place is lost',
+-            (_task, body) => body.end(packets.subarray(0, 188 * 5 + 40)),
+-            'lost',
+-        ],
+-        [
+-            'ended short of its size, its place is lost',
+-            (_task, body) => body.end(packets.subarray(0, 188 * 5)),
+-            'lost',
+-            { 'content-length': String(packets.length) },
+-        ],
+-        [
+-            'not a replay at all, its place is still ours',
+-            (_task, body) => body.end(Buffer.alloc(188 * 5)),
+-            'held',
+-        ],
+-    ])(
+-        'never reports completion: %s',
+-        async (_label, stop, place, headers = {}) => {
+-            const dir = await mkdtemp(join(tmpdir(), 'archive-abort-'));
+-            const task: DownloadTask = {
+-                id: 2,
+-                url: 'https://host/archive.ts',
+-                fileName: 'show.ts',
+-                directory: dir,
+-                catchup: metadata,
+-            };
+-            const body = new PassThrough();
+-            jest.mocked(requestWithValidatedRedirects).mockResolvedValue({
+-                status: 200,
+-                headers,
+-                data: body,
+-            } as never);
+-            try {
+-                const transfer = transferCatchupToPartialFile(
+-                    {} as DownloadsDatabase,
+-                    task,
+-                    {
+-                        path: join(dir, 'show.ts'),
+-                        partialPath: join(dir, 'show.ts.part'),
+-                        filename: 'show.ts',
+-                    }
+-                );
+-                const rejected =
+-                    expect(transfer).rejects.toThrow('interrupted');
+-                await new Promise((resolve) => setImmediate(resolve));
+-                stop(task, body);
+-                await rejected;
+-                expect(body.destroyed).toBe(true);
+-                expect(task.hasPlace).toBe(place === 'held');
+-            } finally {
+-                await rm(dir, { recursive: true, force: true });
+-            }
++    ])('never reports completion: %s', async (_label, stop, place) => {
++        const dir = await mkdtemp(join(tmpdir(), 'archive-abort-'));
++        const task: DownloadTask = {
++            id: 2,
++            url: 'https://host/archive.ts',
++            fileName: 'show.ts',
++            directory: dir,
++            catchup: metadata,
++        };
++        const body = new PassThrough();
++        jest.mocked(requestWithValidatedRedirects).mockResolvedValue({
++            status: 200,
++            headers: {},
++            data: body,
++        } as never);
++        try {
++            const transfer = transferCatchupToPartialFile(
++                {} as DownloadsDatabase,
++                task,
++                {
++                    path: join(dir, 'show.ts'),
++                    partialPath: join(dir, 'show.ts.part'),
++                    filename: 'show.ts',
++                }
++            );
++            const rejected = expect(transfer).rejects.toThrow('interrupted');
++            await new Promise((resolve) => setImmediate(resolve));
++            stop(task, body);
++            await rejected;
++            expect(body.destroyed).toBe(true);
++            expect(task.place).toBe(place);
++        } finally {
++            await rm(dir, { recursive: true, force: true });
+         }
+-    );
++    });
+ });
+ 
+ // Windows creates a symbolic link only for an administrator or in developer
+diff --git a/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts b/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts
+index 753c4579..f22393ea 100644
+--- a/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts
++++ b/apps/electron-backend/src/app/events/database/download-catchup-transfer.ts
+@@ -10,13 +10,12 @@ import { finished, pipeline } from 'node:stream/promises';
+ import { requestWithValidatedRedirects } from '../../util/validated-axios';
+ import { validateCatchupDownload } from './download-catchup';
+ import type { ReservedPartialDownloadFile } from './download-file-path';
+-import { failedWithPlace, isStopped } from './download-place';
++import { isStopped, losesPlace } from './download-place';
+ import type {
+     DownloadsDatabase,
+     DownloadTask,
+     TransferProgress,
+ } from './download-task';
+-import { ArchiveCutError } from './download-transfer-errors';
+ import {
+     persistProgress,
+     persistTransferStart,
+@@ -47,9 +46,7 @@ export function createTsValidator(): Transform {
+         flush(callback) {
+             callback(
+                 bytes < 188 * 3 || bytes % 188 !== 0
+-                    ? new ArchiveCutError(
+-                          'The archive stream is empty or incomplete'
+-                      )
++                    ? new Error('The archive stream is empty or incomplete')
+                     : undefined
+             );
+         },
+@@ -98,7 +95,7 @@ export async function transferCatchupToPartialFile(
+         ) {
+             throw new Error('The provider did not return a TS archive');
+         }
+-        task.hasPlace = true;
++        task.place = 'held';
+         const length = Number(response.headers['content-length']);
+         const totalBytes =
+             Number.isSafeInteger(length) && length > 0 ? length : null;
+@@ -148,15 +145,13 @@ export async function transferCatchupToPartialFile(
+             { signal: controller.signal }
+         );
+         if (totalBytes !== null && bytesDownloaded !== totalBytes) {
+-            throw new ArchiveCutError(
+-                'The archive stream ended before it was complete'
+-            );
++            throw new Error('The archive stream ended before it was complete');
+         }
+         await assertArchiveCopyHeadroom(task.directory, bytesDownloaded);
+         return { bytesDownloaded, totalBytes: totalBytes ?? bytesDownloaded };
+     } catch (error) {
+-        if (!isStopped(task)) failedWithPlace(task, error);
+-        // eslint-disable-next-line preserve-caught-error -- network errors can embed credential-bearing request URLs
++        if (!isStopped(task) && losesPlace(task, error)) task.place = 'lost';
++        // Network errors can embed credential-bearing request URLs.
+         throw new Error(
+             'Archive download failed: the stream was interrupted, expired, exceeded the size or free-space limit, or is not a complete TS response. Retry starts from the beginning.'
+         );
+diff --git a/apps/electron-backend/src/app/events/database/download-place.ts b/apps/electron-backend/src/app/events/database/download-place.ts
+index d3c4c2eb..6ebe72b2 100644
+--- a/apps/electron-backend/src/app/events/database/download-place.ts
++++ b/apps/electron-backend/src/app/events/database/download-place.ts
+@@ -7,7 +7,7 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import * as schema from '../../database/schema';
+ import {
+-    noteDownloadStop,
++    noteDownloadCut,
+     placeLostLately,
+     streamsLetGo,
+ } from '../../services/streams-let-go';
+@@ -16,7 +16,6 @@ import { broadcastDownloadUpdate } from './download-broadcast';
+ import type { DownloadsDatabase, DownloadTask } from './download-task';
+ import {
+     answeredStatus,
+-    ArchiveCutError,
+     getNetworkErrorCode,
+     InterruptedTransferError,
+     isRetainableNetworkCode,
+@@ -31,7 +30,7 @@ import {
+  * coupe personne ». So the account is asked before a film's file is opened,
+  * and the download waits while somebody has the place.
+  */
+-export type Place = 'free' | 'full' | 'theirs' | 'unknown' | 'unreachable';
++export type Place = 'free' | 'full' | 'unknown' | 'unreachable';
+ 
+ /** The row's word while it waits; the list says it in the app's language. */
+ export const WAITS_FOR_PLACE =
+@@ -58,39 +57,22 @@ export async function waitUnlessStopped(
+     } while (left > 0 && !isStopped(task));
+ }
+ 
+-/**
+- * Somebody has the account's place, now: what this app let go before is no
+- * longer what the provider counts. Noted at once, never later: a film Hugo
+- * closes meanwhile would be forgotten with it.
+- */
+-function losePlace(task: DownloadTask): void {
+-    noteDownloadStop(task.url, true);
+-    task.hasPlace = false;
+-}
+-
+-/** This download failed with `error`: is its place somebody else's? */
+-export function failedWithPlace(task: DownloadTask, error: unknown): void {
+-    if (losesPlace(task, error)) losePlace(task);
+-}
+-
+ /**
+  * Once this download failed with `error`, is the account's place somebody
+  * else's? Cut while it was coming, or refused — unless the film is missing, or
+  * the server broken: what the account counts next is then not this download,
+- * and taking it for ours would cut whoever has it. Slowed and relaunched by
+- * this app while it still received, it had its place.
++ * and taking it for ours would cut whoever has it.
+  */
+-function losesPlace(task: DownloadTask, error: unknown): boolean {
++export function losesPlace(task: DownloadTask, error: unknown): boolean {
+     const status = answeredStatus(error);
+     if (status !== undefined) {
+         return status >= 400 && status < 500 && ![404, 410].includes(status);
+     }
+     if (error instanceof RefusedTransferError) return true;
+-    if (!task.hasPlace) return false;
+-    if (error instanceof InterruptedTransferError) return !error.letGo;
+     return (
+-        error instanceof ArchiveCutError ||
+-        isRetainableNetworkCode(getNetworkErrorCode(error))
++        task.place === 'held' &&
++        (error instanceof InterruptedTransferError ||
++            isRetainableNetworkCode(getNetworkErrorCode(error)))
+     );
+ }
+ 
+@@ -104,41 +86,31 @@ export function waitForPlaceToStart(
+     db: DownloadsDatabase,
+     task: DownloadTask
+ ): Promise<Place> {
+-    return waitWhileFull(
+-        db,
+-        task,
+-        (account) => streamsLetGo(account),
+-        placeLostLately
+-    );
++    return waitWhileFull(db, task, streamsLetGo, placeLostLately);
+ }
+ 
+ /**
+  * After a cut, nothing is taken out: the place may have gone to whoever cut
+  * the download (`PlaceAfterCutService`, the same rule for a film). When nobody
+  * came, the provider forgets the cut connection after 5 min: the download
+- * waits that long at worst. `letGo`: this app closed it itself, so one of the
+- * places counted is its own — until the account is full without it: somebody
+- * came, and the provider then drops the older connection.
++ * waits that long at worst.
+  */
+ export function waitForPlaceAfterCut(
+     db: DownloadsDatabase,
+-    task: DownloadTask,
+-    letGo = false
++    task: DownloadTask
+ ): Promise<Place> {
+-    return waitWhileFull(db, task, (_account, wasFull) =>
+-        letGo && !wasFull ? 1 : 0
+-    );
++    return waitWhileFull(db, task, () => 0);
+ }
+ 
+ /**
+- * The account's last answer, never a full one unless the task was stopped. The
++ * The account's last answer, never `full` unless the task was stopped. The
+  * row waits like a queued one — nobody then counts it as holding a place —
+  * and the queue does not go on: the next download would take the place.
+  */
+ async function waitWhileFull(
+     db: DownloadsDatabase,
+     task: DownloadTask,
+-    ours: (account: StreamAccount, wasFull: boolean) => number,
++    ours: (account: StreamAccount) => number,
+     /** Without an answer, may somebody have the place? */
+     taken: (account: StreamAccount) => boolean = () => false
+ ): Promise<Place> {
+@@ -148,29 +120,28 @@ async function waitWhileFull(
+     });
+     if (!account) return 'unknown';
+ 
++    let place = await askPlace(task, account, ours);
+     let wasFull = false;
+-    const ask = () => askPlace(task, account, (asked) => ours(asked, wasFull));
+-    let place = await ask();
+     // Once it was full, no answer since says nothing of the place.
+     while (
+         place === 'full' ||
+-        place === 'theirs' ||
+         (place === 'unreachable' && (wasFull || taken(account)))
+     ) {
+-        const full = place !== 'unreachable';
+-        if (place === 'theirs') losePlace(task);
+         if (isStopped(task)) return 'full';
++        const full = place === 'full';
+         if (!task.waitsForPlace || (full && !wasFull)) {
+             console.warn(
+                 `[Downloads] ${task.fileName}: ${full ? 'the account is in use' : 'the account does not answer'}, waits`
+             );
+             task.waitsForPlace = true;
++            // Before the row says it: the page asks as soon as it reads it.
++            if (task.place === 'lost') noteDownloadCut(task.url);
+             await tellRow(db, task, 'queued', full ? WAITS_FOR_PLACE : null);
+         }
+         wasFull ||= full;
+         await waitUnlessStopped(task, PLACE_CHECK_EVERY_MS);
+         if (isStopped(task)) return 'full';
+-        place = await ask();
++        place = await askPlace(task, account, ours);
+     }
+     if (task.waitsForPlace && !isStopped(task)) {
+         task.waitsForPlace = false;
+@@ -213,13 +184,7 @@ async function askPlace(
+         const places = count(data?.user_info?.max_connections);
+         // A plan that does not say its places, or how many are taken.
+         if (taken === null || !places) return 'unknown';
+-        const own = ours(account);
+-        if (taken - own < places) return 'free';
+-        // After a cut nothing is taken out: a film Hugo has closed since may be
+-        // what fills it, and nobody else.
+-        return own > 0 || taken - streamsLetGo(account) >= places
+-            ? 'theirs'
+-            : 'full';
++        return taken - ours(account) >= places ? 'full' : 'free';
+     } catch {
+         return 'unreachable';
+     }
+diff --git a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
+index 6291c7d8..e6bdc504 100644
+--- a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
+@@ -195,18 +195,7 @@ async function loadRuntime(options: {
+         set.mock.calls
+             .map(([values]) => values['status'])
+             .filter((status) => status !== undefined);
+-    const accountAsks = () =>
+-        requestWithValidatedRedirects.mock.calls.filter(([url]) =>
+-            isAccountAsk(url)
+-        ).length;
+-    /** A download that waits has asked again, and done what it was told. */
+-    const askedAgain = async () => {
+-        const before = accountAsks();
+-        await waitUntil(() => accountAsks() > before);
+-        await settle();
+-    };
+     return {
+-        askedAgain,
+         partialSizes,
+         readQueueOrder,
+         requestWithValidatedRedirects,
+@@ -451,9 +440,9 @@ describe('a download waits while somebody has its account’s place', () => {
+ 
+     it('does not take the place of the one just stopped for somebody’s', async () => {
+         let taken = 0;
+-        const { askedAgain, runtime, statuses, urls } = await loadRuntime({
++        const { runtime, statuses, urls } = await loadRuntime({
+             headers: RESUMABLE,
+-            queueOrder: async () => [42, 43, 44],
++            queueOrder: async () => [42, 43],
+             taken: () => taken,
+         });
+         runtime.enqueueDownload(film(42));
+@@ -466,23 +455,6 @@ describe('a download waits while somebody has its account’s place', () => {
+         await waitUntil(() => urls().length === 2);
+         expect(urls()[1]).toBe(film(43).url);
+         expect(statuses()).not.toContain('queued');
+-
+-        // 3R-PARENT-ARRIVE-PENDANT-ATTENTE-F5: somebody comes beside the two
+-        // just stopped, which the provider then forgets: the place still
+-        // counted is theirs.
+-        taken = 3;
+-        runtime.enqueueDownload(film(44));
+-        await runtime.pauseDownload(43);
+-        await waitUntil(() => statuses().includes('queued'));
+-        taken = 1;
+-        await askedAgain();
+-        expect(urls()).toHaveLength(2);
+-
+-        // It was a film of Hugo's, closed while the download waited.
+-        const { noteStops } = await import('../../services/streams-let-go');
+-        noteStops('pc', [{ url: film(9).url, at: Date.now() + 60_000 }]);
+-        await waitUntil(() => urls().length === 3);
+-        expect(urls()[2]).toBe(film(44).url);
+     });
+ 
+     it('cut, then stopped while it waits: the place is whoever cut it’s, the next one waits too', async () => {
+@@ -517,12 +489,11 @@ describe('a download waits while somebody has its account’s place', () => {
+ 
+     it('cut, the account silent: the next one waits for an answer, then for the place', async () => {
+         let taken: number | null = 0;
+-        const { askedAgain, partialSizes, runtime, streams, urls } =
+-            await loadRuntime({
+-                headers: RESUMABLE,
+-                queueOrder: async () => [43],
+-                taken: () => taken,
+-            });
++        const { partialSizes, runtime, streams, urls } = await loadRuntime({
++            headers: RESUMABLE,
++            queueOrder: async () => [43],
++            taken: () => taken,
++        });
+         runtime.enqueueDownload(film(42));
+         await waitUntil(() => urls().length === 1);
+         partialSizes.set('/downloads/film-42.mp4', 25);
+@@ -534,7 +505,7 @@ describe('a download waits while somebody has its account’s place', () => {
+         expect(urls()).toEqual([film(42).url]);
+ 
+         taken = 1;
+-        await askedAgain();
++        await settle();
+         expect(urls()).toEqual([film(42).url]);
+ 
+         taken = 0;
+@@ -573,70 +544,12 @@ describe('a download waits while somebody has its account’s place', () => {
+         expect(urls()).toHaveLength(2);
+     });
+ 
+-    // The place lost, said again later than it was, forgot a film Hugo had
+-    // closed since (the 4th and 1st windows, 23 Dec 2026).
+-    it.each([
+-        ['while it waits', false],
+-        ['before the account is asked', true],
+-    ])(
+-        'cut by a film Hugo closes %s: that place is his, the next one takes it',
+-        async (_label, beforeAsked) => {
+-            let clock = Date.now();
+-            const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+-            try {
+-                let taken = 0;
+-                const {
+-                    askedAgain,
+-                    partialSizes,
+-                    runtime,
+-                    statuses,
+-                    streams,
+-                    urls,
+-                } = await loadRuntime({
+-                    headers: RESUMABLE,
+-                    queueOrder: async () => [43],
+-                    taken: () => taken,
+-                });
+-                const { noteStops } =
+-                    await import('../../services/streams-let-go');
+-                const closeHisFilm = () => {
+-                    clock += 1_000;
+-                    noteStops('pc', [{ url: film(9).url, at: clock }]);
+-                };
+-                runtime.enqueueDownload(film(42));
+-                await waitUntil(() => urls().length === 1);
+-                partialSizes.set('/downloads/film-42.mp4', 25);
+-                taken = 1;
+-                streams[0].destroy(cut());
+-                await waitUntil(() =>
+-                    quiet[1].mock.calls.some(([said]) =>
+-                        String(said).includes('reconnecting')
+-                    )
+-                );
+-                if (beforeAsked) closeHisFilm();
+-                await waitUntil(() => statuses().includes('queued'));
+-                if (!beforeAsked) closeHisFilm();
+-                // Still counted.
+-                clock += 1_000;
+-                await askedAgain();
+-                expect(urls()).toHaveLength(1);
+-
+-                runtime.enqueueDownload(film(43));
+-                await runtime.pauseDownload(42);
+-                await waitUntil(() => urls().length === 2);
+-                expect(urls()[1]).toBe(film(43).url);
+-            } finally {
+-                now.mockRestore();
+-            }
+-        }
+-    );
+-
+     it('refused, the account silent: the next one waits six minutes at most', async () => {
+         const now = jest.spyOn(Date, 'now');
+         try {
+             const { runtime, urls } = await loadRuntime({
+                 headers: RESUMABLE,
+-                queueOrder: async () => [42, 43],
++                queueOrder: async () => [43],
+                 refuses: (url) => (url === film(42).url ? 458 : null),
+             });
+             runtime.enqueueDownload(film(42));
+@@ -655,7 +568,7 @@ describe('a download waits while somebody has its account’s place', () => {
+     it('missing at the provider, the account silent: the next one starts', async () => {
+         const { runtime, urls } = await loadRuntime({
+             headers: RESUMABLE,
+-            queueOrder: async () => [42, 43],
++            queueOrder: async () => [43],
+             refuses: (url) => (url === film(42).url ? 404 : null),
+         });
+         runtime.enqueueDownload(film(42));
+diff --git a/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts b/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts
+index 739a59b2..37ad4206 100644
+--- a/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-reconnect.spec.ts
+@@ -532,7 +532,7 @@ describe('transferWithReconnects', () => {
+                 const { rowDb, told } = rowOf();
+                 const transfer = cutOnce();
+                 const task = film();
+-                task.hasPlace = true;
++                task.place = 'held';
+                 let outcome: unknown;
+                 void transferWithReconnects(rowDb, task, reservation, {
+                     transfer,
+@@ -589,77 +589,6 @@ describe('transferWithReconnects', () => {
+             expect(told).toEqual([]);
+         });
+ 
+-        // 3R-TELECHARGEMENT-LENT-ATTEND-CINQ-MINUTES-F1: relaunched because it
+-        // was slow, its own connection stays counted for 5 min.
+-        const slowOnce = () =>
+-            jest
+-                .fn()
+-                .mockRejectedValueOnce(
+-                    new InterruptedTransferError(
+-                        { bytesDownloaded: 200_000, totalBytes: 1_000_000 },
+-                        'ETIMEDOUT',
+-                        true
+-                    )
+-                )
+-                .mockResolvedValue(whole);
+-
+-        it.each([
+-            ['its own connection alone is counted', async () => says('1')],
+-            [
+-                'the account does not answer',
+-                async () => {
+-                    throw new Error('no answer');
+-                },
+-            ],
+-        ])('slow, it goes on at once when %s', async (_label, answer) => {
+-            mockedRequest.mockImplementation(answer);
+-            const { rowDb, told } = rowOf();
+-            const transfer = slowOnce();
+-            const task = film();
+-            task.hasPlace = true;
+-
+-            await transferWithReconnects(rowDb, task, reservation, {
+-                delayMs: 0,
+-                transfer,
+-            });
+-
+-            expect(mockedRequest).toHaveBeenCalledTimes(1);
+-            expect(transfer).toHaveBeenCalledTimes(2);
+-            expect(told).toEqual([]);
+-            expect(task.hasPlace).toBe(true);
+-        });
+-
+-        it('slow, it waits for whoever came meanwhile, even once its own connection is forgotten', async () => {
+-            jest.useFakeTimers();
+-            try {
+-                mockedRequest
+-                    .mockResolvedValueOnce(says('2'))
+-                    .mockResolvedValueOnce(says('1'))
+-                    .mockResolvedValue(says('0'));
+-                const { rowDb, told } = rowOf();
+-                const transfer = slowOnce();
+-                const task = film();
+-                task.hasPlace = true;
+-                void transferWithReconnects(rowDb, task, reservation, {
+-                    transfer,
+-                });
+-
+-                await jest.advanceTimersByTimeAsync(1_000);
+-                expect(told).toEqual([['queued', WAITS_FOR_PLACE]]);
+-                // Stopped now, it would leave no place of its own.
+-                expect(task.hasPlace).toBe(false);
+-
+-                await jest.advanceTimersByTimeAsync(30_000);
+-                expect(mockedRequest).toHaveBeenCalledTimes(2);
+-                expect(transfer).toHaveBeenCalledTimes(1);
+-
+-                await jest.advanceTimersByTimeAsync(30_000);
+-                expect(transfer).toHaveBeenCalledTimes(2);
+-            } finally {
+-                jest.useRealTimers();
+-            }
+-        });
+-
+         it('without an answer, opens nothing: an attempt spent, then the cut is said', async () => {
+             mockedRequest
+                 .mockResolvedValueOnce({ data: '', status: 502 } as never)
+diff --git a/apps/electron-backend/src/app/events/database/download-reconnect.ts b/apps/electron-backend/src/app/events/database/download-reconnect.ts
+index 3a59b58c..417c129d 100644
+--- a/apps/electron-backend/src/app/events/database/download-reconnect.ts
++++ b/apps/electron-backend/src/app/events/database/download-reconnect.ts
+@@ -1,7 +1,7 @@
+ import type { ReservedPartialDownloadFile } from './download-file-path';
+ import {
+-    failedWithPlace,
+     isStopped,
++    losesPlace,
+     waitForPlaceAfterCut,
+     waitUnlessStopped,
+ } from './download-place';
+@@ -80,7 +80,7 @@ export async function transferWithReconnects(
+             if (isStopped(task)) {
+                 throw error;
+             }
+-            failedWithPlace(task, error);
++            if (losesPlace(task, error)) task.place = 'lost';
+             const interruption = classifyReconnectableError(
+                 error,
+                 reservation,
+@@ -120,18 +120,11 @@ export async function transferWithReconnects(
+                 deps.delayMs ??
+                 (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS);
+             await waitUnlessStopped(task, delayMs);
+-            // Slowed, then closed by this app: without an answer nobody is
+-            // known there, it goes on.
+-            const letGo =
+-                interruption instanceof InterruptedTransferError &&
+-                interruption.letGo;
+             // A clean short answer is the server's own cap: nobody came.
+             while (
+                 !isStopped(task) &&
+                 !(interruption instanceof TruncatedTransferError) &&
+-                (await waitForPlaceAfterCut(db, task, letGo)) ===
+-                    'unreachable' &&
+-                !letGo
++                (await waitForPlaceAfterCut(db, task)) === 'unreachable'
+             ) {
+                 // Opened without an answer, it could cut somebody: an attempt
+                 // spent, as one that finds no network.
+diff --git a/apps/electron-backend/src/app/events/database/download-runtime.ts b/apps/electron-backend/src/app/events/database/download-runtime.ts
+index f25f65e6..60cafe49 100644
+--- a/apps/electron-backend/src/app/events/database/download-runtime.ts
++++ b/apps/electron-backend/src/app/events/database/download-runtime.ts
+@@ -394,7 +394,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
+ 
+         await handleDownloadFailure(db, task, reservation, error);
+     } finally {
+-        if (task.hasPlace) noteDownloadStop(task.url);
++        if (task.place) noteDownloadStop(task.url, task.place === 'lost');
+         task.abortController = undefined;
+         finishTask(task);
+     }
+diff --git a/apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts b/apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts
+index 31b0bc8c..db8e26af 100644
+--- a/apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts
+@@ -77,19 +77,14 @@ describe('slow connection relaunch (R6, E3)', () => {
+         // second 23: 2 × 1 + 8 × 0.3 MiB = 0.44 MiB/s, below 0.5.
+         expect(readable.destroyed).toBe(true);
+         await expect(failure).resolves.toEqual([
+-            expect.objectContaining({
+-                code: 'ETIMEDOUT',
+-                receiving: true,
+-                slowRelaunch: true,
+-            }),
++            expect.objectContaining({ code: 'ETIMEDOUT', slowRelaunch: true }),
+         ]);
+         expect(state.relaunches).toBe(1);
+         expect(state.pendingTriggerRate).toBeCloseTo(0.44 * MiB, -3);
+         expect(jest.getTimerCount()).toBe(0);
+     });
+ 
+-    it('relaunches a connection that stops dead after a good start, long before the 30 s watchdog', async () => {
+-        const failure = once(readable, 'error');
++    it('relaunches a connection that stops dead after a good start, long before the 30 s watchdog', () => {
+         watch();
+         samples(15, MiB);
+         samples(5, 0);
+@@ -98,10 +93,6 @@ describe('slow connection relaunch (R6, E3)', () => {
+         sample(0);
+         expect(readable.destroyed).toBe(true);
+         expect(state.relaunches).toBe(1);
+-        // Whoever took the account's place may have stopped it.
+-        await expect(failure).resolves.toEqual([
+-            expect.objectContaining({ receiving: false }),
+-        ]);
+     });
+ 
+     it('never relaunches before 20 s', () => {
+diff --git a/apps/electron-backend/src/app/events/database/download-slow-relaunch.ts b/apps/electron-backend/src/app/events/database/download-slow-relaunch.ts
+index 2e8333e3..cdb81fb7 100644
+--- a/apps/electron-backend/src/app/events/database/download-slow-relaunch.ts
++++ b/apps/electron-backend/src/app/events/database/download-slow-relaunch.ts
+@@ -29,11 +29,6 @@ export const SLOW_RELAUNCH = {
+     baselineTo: 10,
+     /** The current speed: the last 10 samples. */
+     window: 10,
+-    /**
+-     * Bytes in the last 2 samples: it still receives. One that stopped dead
+-     * is relaunched on its 6th silent sample, its window still above 0.
+-     */
+-    receivingWindow: 2,
+     /** No relaunch before the 20th sample. */
+     minAge: 20,
+     /** Relaunch when the current speed falls below half the reference. */
+@@ -89,12 +84,7 @@ export class SlowConnectionError extends Error {
+     readonly code = 'ETIMEDOUT';
+     readonly slowRelaunch = true;
+ 
+-    constructor(
+-        baseline: number,
+-        current: number,
+-        /** Slow, not stopped: nobody had taken its place yet. */
+-        readonly receiving: boolean
+-    ) {
++    constructor(baseline: number, current: number) {
+         super(
+             `Download connection relaunched: its speed fell from ${Math.round(baseline)} to ${Math.round(current)} bytes per sample`
+         );
+@@ -237,11 +227,7 @@ export function watchSlowConnection(
+         }
+         state.relaunches += 1;
+         state.pendingTriggerRate = current;
+-        const error = new SlowConnectionError(
+-            baseline,
+-            current,
+-            samples[sample] > samples[sample - limits.receivingWindow]
+-        );
++        const error = new SlowConnectionError(baseline, current);
+         stop();
+         options.onRelaunch?.(state);
+         readable.destroy(error);
+diff --git a/apps/electron-backend/src/app/events/database/download-task.ts b/apps/electron-backend/src/app/events/database/download-task.ts
+index 74ac7630..d4d841ac 100644
+--- a/apps/electron-backend/src/app/events/database/download-task.ts
++++ b/apps/electron-backend/src/app/events/database/download-task.ts
+@@ -67,10 +67,10 @@ export interface DownloadTask {
+     /** Somebody has the account's place: nothing is open (`download-place.ts`). */
+     waitsForPlace?: boolean;
+     /**
+-     * The account's place is this download's, since the film came and until
+-     * somebody has it: lost, it is noted then (`download-place.ts`).
++     * The account's place: this download's since the film came, or lost to
++     * whoever cut or refused it (`losesPlace`). Absent: it never had it.
+      */
+-    hasPlace?: boolean;
++    place?: 'held' | 'lost';
+ }
+ 
+ export function requestDownloadCancellation(task: DownloadTask): boolean {
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
+index e265abb4..a8566f01 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
+@@ -2,7 +2,6 @@ import {
+     getPartialDownloadSize,
+     type ReservedPartialDownloadFile,
+ } from './download-file-path';
+-import { SlowConnectionError } from './download-slow-relaunch';
+ import type { TransferProgress } from './download-task';
+ 
+ /**
+@@ -27,9 +26,7 @@ export class TruncatedTransferError extends Error {
+ export class InterruptedTransferError extends Error {
+     constructor(
+         readonly progress: TransferProgress,
+-        networkCode: string,
+-        /** This app closed a slowed connection that was still receiving. */
+-        readonly letGo = false
++        networkCode: string
+     ) {
+         super(
+             `DOWNLOAD_NETWORK_INTERRUPTED (${networkCode}): Retry to continue from the saved partial file`
+@@ -37,12 +34,6 @@ export class InterruptedTransferError extends Error {
+     }
+ }
+ 
+-/**
+- * An archive that ended before it was whole. Without an announced size, a cut
+- * ends the answer cleanly: nothing else tells it from the provider's own end.
+- */
+-export class ArchiveCutError extends Error {}
+-
+ /**
+  * The request that continues a partial got no film: the provider refused it
+  * (account full, forbidden, unknown for now), or no answer could be read. That
+@@ -199,17 +190,36 @@ export function isRangeNotSatisfiable(error: unknown): boolean {
+ }
+ 
+ /**
+- * A mid-transfer reset, or a request-phase failure (no response, e.g. a
+- * refused reconnect), as an interruption that keeps the bytes already on
+- * disk. `initialBytes`: where the response started. Returns null when the
+- * error or the on-disk state does not justify retention.
++ * Wraps a request-phase failure (no response, e.g. a refused reconnect) into
++ * the same retained-partial interruption as a mid-transfer reset, so the
++ * bytes already on disk survive the failure. Returns null when the error or
++ * the on-disk state does not justify retention.
+  */
+ export function toRetainedInterruption(
+     error: unknown,
+     reservation: ReservedPartialDownloadFile,
+-    totalBytes: number | null | undefined,
+-    initialBytes = 0
++    totalBytes: number | null | undefined
+ ): InterruptedTransferError | null {
++    const interrupted = getInterruptedTransferProgress(
++        error,
++        reservation,
++        0,
++        totalBytes ?? null
++    );
++    return interrupted
++        ? new InterruptedTransferError(
++              interrupted.progress,
++              interrupted.networkCode
++          )
++        : null;
++}
++
++export function getInterruptedTransferProgress(
++    error: unknown,
++    reservation: ReservedPartialDownloadFile,
++    initialBytes: number,
++    totalBytes: number | null
++): { networkCode: string; progress: TransferProgress } | null {
+     const networkCode = getNetworkErrorCode(error);
+     if (!RETAINABLE_NETWORK_ERROR_CODES.has(networkCode)) {
+         return null;
+@@ -219,16 +229,14 @@ export function toRetainedInterruption(
+     if (bytesDownloaded === 0 || bytesDownloaded < initialBytes) {
+         return null;
+     }
++    if (totalBytes !== null && bytesDownloaded < totalBytes) {
++        return { networkCode, progress: { bytesDownloaded, totalBytes } };
++    }
+     // Retention needs no further evidence: since overlap verification owns
+     // resume correctness, the next attempt can safely prove, resume, or
+     // restart over ANY retained partial — deleting bytes is the only
+     // unrecoverable outcome. A total the bytes on disk have falsified is
+     // persisted as unknown, never as the falsified value, which would let
+     // the completed-partial shortcut finalize unverified bytes.
+-    const known = totalBytes != null && bytesDownloaded < totalBytes;
+-    return new InterruptedTransferError(
+-        { bytesDownloaded, totalBytes: known ? totalBytes : null },
+-        networkCode,
+-        error instanceof SlowConnectionError && error.receiving
+-    );
++    return { networkCode, progress: { bytesDownloaded, totalBytes: null } };
+ }
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts b/apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts
+index 29fee5f4..7d37026f 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts
+@@ -56,8 +56,6 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
+     let requests: { range: string | undefined }[];
+     let timers: ReturnType<typeof setTimeout>[];
+     let rangeSupport: boolean;
+-    let stopsDead: boolean;
+-    let accountAsks: number;
+ 
+     beforeEach(async () => {
+         jest.spyOn(console, 'log').mockImplementation(() => undefined);
+@@ -67,13 +65,11 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
+         requests = [];
+         timers = [];
+         rangeSupport = true;
+-        stopsDead = false;
+-        accountAsks = 0;
+         directory = await mkdtemp(join(tmpdir(), 'download-slow-'));
+         server = createServer((req, res) => serve(req, res));
+         server.listen(0, '127.0.0.1');
+         await once(server, 'listening');
+-        url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/movie/u/p/7.mp4`;
++        url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/movie.mp4`;
+     });
+ 
+     afterEach(async () => {
+@@ -98,15 +94,8 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
+      * 1 KiB every 50 ms, the throttle E3 answers. After 3 s of trickle it
+      * sends the rest at once: without a relaunch the test fails on its
+      * request count instead of its timeout. Every later connection runs fast.
+-     * The account always counts one place taken, of one.
+      */
+     function serve(req: IncomingMessage, res: ServerResponse) {
+-        if (req.url?.startsWith('/player_api.php')) {
+-            accountAsks += 1;
+-            res.setHeader('Content-Type', 'application/json');
+-            res.end('{"user_info":{"active_cons":"1","max_connections":"1"}}');
+-            return;
+-        }
+         const range = req.headers.range;
+         requests.push({ range });
+         const match = rangeSupport ? range?.match(/^bytes=(\d+)-$/) : null;
+@@ -129,7 +118,6 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
+         const pump = () => {
+             if (res.destroyed || offset >= TOTAL) return;
+             const fast = offset - start < 3 * 1024 * 1024;
+-            if (!fast && stopsDead) return;
+             if (!fast) slowSince ??= Date.now();
+             if (slowSince !== null && Date.now() - slowSince > 3000) {
+                 res.end(ENTITY.subarray(offset));
+@@ -176,35 +164,10 @@ describe('download relaunch of a slowed connection (R6, E3)', () => {
+         );
+         expect(resumedAt).toBeGreaterThan(0);
+         expect(task.slowRelaunch).toMatchObject({ relaunches: 1 });
+-        // The place counted is its own: it did not wait for it.
+-        expect(accountAsks).toBe(1);
+-        expect(task.hasPlace).toBe(true);
+         const saved = await readFile(reservation.partialPath);
+         expect(saved.equals(ENTITY)).toBe(true);
+     }, 15_000);
+ 
+-    it('waits for its place once the connection stopped dead: somebody may have taken it', async () => {
+-        stopsDead = true;
+-        const task = createTask();
+-        const transfer = transferWithReconnects(
+-            mockDb as unknown as DownloadsDatabase,
+-            task,
+-            reserveAvailablePartialDownloadFile(directory, task.fileName),
+-            { delayMs: 0 }
+-        );
+-        transfer.catch(() => undefined);
+-
+-        for (let turn = 0; turn < 200 && !task.waitsForPlace; turn++) {
+-            await new Promise((resolve) => setTimeout(resolve, 50));
+-        }
+-        expect(task.waitsForPlace).toBe(true);
+-        expect(task.slowRelaunch).toMatchObject({ relaunches: 1 });
+-        expect(requests).toHaveLength(1);
+-
+-        requestDownloadPause(task);
+-        await expect(transfer).rejects.toThrow('ETIMEDOUT');
+-    }, 15_000);
+-
+     it('never relaunches a response that cannot resume, whose pause keeps the validator', async () => {
+         rangeSupport = false;
+         const task = createTask();
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer.ts b/apps/electron-backend/src/app/events/database/download-transfer.ts
+index 35152ab5..3d38259a 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer.ts
+@@ -42,11 +42,12 @@ import { SLOW_RELAUNCH, watchDownloadSpeed } from './download-slow-relaunch';
+ 
+ import {
+     classifyRangeNotSatisfiable,
++    getInterruptedTransferProgress,
+     getNetworkErrorCode,
++    InterruptedTransferError,
+     isRangeNotSatisfiable,
+     isRetainableNetworkCode,
+     toRefusedTransfer,
+-    toRetainedInterruption,
+     TruncatedTransferError,
+ } from './download-transfer-errors';
+ 
+@@ -204,7 +205,7 @@ export async function transferToPartialFile(
+         abandonAnswer(readable);
+         throw error;
+     }
+-    task.hasPlace = true;
++    task.place = 'held';
+ 
+     if (probingEof && effectiveOffset === resumeOffset) {
+         // The EOF probe found MORE bytes at the offset the previous verified
+@@ -423,19 +424,22 @@ export async function transferToPartialFile(
+                 };
+             }
+         }
+-        const interruption = toRetainedInterruption(
++        const interruptedProgress = getInterruptedTransferProgress(
+             error,
+             reservation,
+-            provenTotal(),
+-            effectiveOffset
++            effectiveOffset,
++            provenTotal()
+         );
+-        if (interruption) {
++        if (interruptedProgress) {
+             // Keep the live task consistent with what is persisted: the next
+             // automatic reconnect reuses it, and a stale falsified total
+             // would make getResumeOffset reject the retained partial.
+-            task.totalBytes = interruption.progress.totalBytes;
+-            await persistProgress(db, task, interruption.progress);
+-            throw interruption;
++            task.totalBytes = interruptedProgress.progress.totalBytes;
++            await persistProgress(db, task, interruptedProgress.progress);
++            throw new InterruptedTransferError(
++                interruptedProgress.progress,
++                interruptedProgress.networkCode
++            );
+         }
+         if (disk.refused()) {
+             throw await disk.toFailure(error, task, {

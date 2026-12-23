@@ -482,6 +482,24 @@ test('@web @playback the settings of the player: from the speed chip, from the k
             sheet.locator('[data-test-id="player-settings-speed"] h3')
         ).toHaveText(speedHeading);
 
+        // A loaded file brings its delay and, idea 19, the frame rate it was
+        // made for: their headings are measured with the others.
+        const chooser = page.waitForEvent('filechooser');
+        await sheet
+            .locator('[data-test-id="player-controls-load-subtitle"]')
+            .click();
+        await (
+            await chooser
+        ).setFiles({
+            name: 'film.srt',
+            mimeType: 'application/x-subrip',
+            buffer: Buffer.from('1\n00:00:00,000 --> 00:00:09,000\nBonjour\n'),
+        });
+        const delay = sheet.locator(
+            '[data-test-id="player-controls-subtitle-delay"]'
+        );
+        await expect(delay).toBeVisible();
+
         const headings = await sheet.evaluate((host) =>
             Array.from(host.querySelectorAll('h3, h4'), (heading) => {
                 const box = heading.getBoundingClientRect();
@@ -516,5 +534,21 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         await page.screenshot({
             path: test.info().outputPath(`${locale}-sheet.png`),
         });
+
+        const showDelay = () =>
+            delay.evaluate((block) =>
+                block.scrollIntoView({ block: 'center' })
+            );
+        await showDelay();
+        await pictureForCase(controls, 'SOUS-TITRES-DECALAGE-feuille');
+        await page.setViewportSize({ width: 1600, height: 1000 });
+        await expect(sheet).not.toHaveClass(/player-controls__settings--sheet/);
+        await showDelay();
+        await pictureForCase(controls, 'SOUS-TITRES-DECALAGE-panneau');
+        await expect(
+            delay.getByRole('radiogroup', {
+                name: "Fait pour une autre vitesse d'image",
+            })
+        ).toBeVisible();
     });
 });

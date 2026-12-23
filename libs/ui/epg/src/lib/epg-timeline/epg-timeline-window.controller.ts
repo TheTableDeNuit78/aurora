@@ -236,8 +236,8 @@ export class TimelineWindowController {
 
     /**
      * A resize widens the window around its current centre and never moves
-     * it: the observer can report a ribbon still at its left edge, its page
-     * just put back and its scroll not restored yet.
+     * it: the observer's first report can come before the auto-focus scroll,
+     * while the ribbon is still at its left edge.
      */
     measureWidth(): void {
         const widthPx = this.scroller()?.clientWidth ?? 0;

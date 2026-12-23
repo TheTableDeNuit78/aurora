@@ -1,16 +1,12 @@
 export * from './lib/xtream-content-selection/xtream-content-selection.component';
 export * from './lib/channel-list-container/channel-list-container.component';
 // The tiles of an M3U playlist read its channels as the list does.
-export { AllChannelsSortService } from './lib/channel-list-container/all-channels-view/all-channels-sort.service';
-export { GroupChannelsSortService } from './lib/channel-list-container/groups-view/group-channels-sort.service';
-export { resolveChannelLogo } from './lib/channel-list-container/channel-logo-fallback.util';
-export { sortPlaylistChannelItems } from './lib/channel-list-container/channel-list-sort.util';
-export {
-    prepareChannelNameSearch,
-    searchChannelsByName,
-} from './lib/channel-list-container/channel-name-search';
-export { openChannelListOnPlaying } from './lib/channel-list-container/channel-list-opening';
-export { calculateEpgProgress } from './lib/channel-list-container/epg-enrichment.util';
+export * from './lib/channel-list-container/all-channels-view/all-channels-sort.service';
+export * from './lib/channel-list-container/groups-view/group-channels-sort.service';
+export * from './lib/channel-list-container/channel-logo-fallback.util';
+export * from './lib/channel-list-container/channel-list-sort.util';
+export * from './lib/channel-list-container/channel-name-search';
+export * from './lib/channel-list-container/epg-enrichment.util';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
 export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
 export * from './lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component';
@@ -75,8 +71,6 @@ export * from './lib/detail-ui/vod-more-menu.model';
 export * from './lib/detail-ui/vod-disk-actions.service';
 export * from './lib/detail-ui/series-hero.state';
 export * from './lib/detail-ui/hero-trailer-backdrop.component';
-export * from './lib/check-list/after-the-image';
-export * from './lib/check-list/check-list-first-rows';
 export * from './lib/dialog-shell/dialog-shell.component';
 export * from './lib/dialog-shell/dialog-shell.directives';
 export * from './lib/dialog-shell/dialog-size';

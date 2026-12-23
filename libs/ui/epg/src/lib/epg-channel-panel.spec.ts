@@ -141,7 +141,7 @@ describe('The guide under the player wears the drawing of the Guide TV', () => {
         ] as const) {
             expect(declarations(sheet, dot)).toContain('width: 7px;');
             expect(declarations(sheet, dot)).toContain(
-                'animation: epg-live-pulse 1.6s ease-in-out 3;'
+                'animation: epg-live-pulse 1.6s ease-in-out infinite;'
             );
             expect(css[sheet]).toContain('@keyframes epg-live-pulse');
             expect(declarations(sheet, bar)).toContain(IRIS);

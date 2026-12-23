@@ -51,8 +51,6 @@ import {
 } from '../player-controls';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
-import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
-import { followFilmRedemands } from './film-redemands.service';
 import {
     type PlaybackBinding,
     PlaybackRecoverySession,
@@ -238,7 +236,6 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.recovery.clearDiagnostic();
             return true;
         },
-        letGo: () => this.player()?.letGoOfCutFilm(),
         giveUp: (issue) => this.recovery.showFailure(issue),
     });
     readonly reconnecting = computed(() => this.cutRestart.phase() !== null);
@@ -317,22 +314,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         whenOnline(() => {
             if (!this.accountFull()) this.retryFailedPlayback(true);
         });
-        followFilmRedemands(
-            () => [this.streamUrl(), this.resolvedPlayback().streamUrl],
-            (cut) => this.cutRestart.mayGoOn(cut)
-        );
-        // His « Lecture », whichever button gave it: a media event does not
-        // bubble, it is heard on its way down.
-        this.fullscreenSurface.addEventListener(
-            'play',
-            () => this.cutRestart.resumed(),
-            true
-        );
-        this.fullscreenSurface.addEventListener(FILM_WANTED, (event) => {
-            const { closed, go } = (event as CustomEvent<FilmWanted>).detail;
-            if (closed && this.cutRestart.wanted(closed, go))
-                event.preventDefault();
-        });
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
             // Run the session sync before tracking intent, so that a new
@@ -394,7 +375,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     ): void {
         if (!this.ownsApplication(ownership)) return;
 
-        this.cutRestart.heard(event);
+        this.cutRestart.heard(event.playing);
         if (this.recovery.recordTimeUpdate(ownership.token, event.playing))
             this.playbackStarted.emit(
                 this.playback() ?? this.resolvedPlayback()

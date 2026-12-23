@@ -1,32 +1,50 @@
 {
- "source": "8f19aeffbe754c32f1a2d321faf8d923367a7017",
+ "source": "5ce5eef5e4fcd2cb2c7eb763e69ce8b411340e02",
  "lots": [
-  "commit",
-  "coches-0507.json"
+  "f5",
+  "telechargement-lent-2.json"
  ],
- "base": "d02d8170c73256c8c255d510a6eea7cf515a9945",
- "copie": null,
+ "base": "d994b317bbdae2595d6dfd6c95a3fd6d74e1e7b1",
+ "copie": "f5",
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/content-language-filter.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/content-search-accents.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/heard-french-left-out.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/events/firebase-backup.events.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-french-content-only.spec.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts",
-   "libs/shared/database/src/lib/heard-french-store.spec.ts",
-   "libs/shared/interfaces/src/lib/xtream-content-columns.util.spec.ts"
+   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "telechargement-lent-2-1",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+    ],
+    "tombe": "does not take the place of the one just stopped",
+    "dit": "au départ, le film d’avant est encore ôté une fois le parent vu"
+   },
+   {
+    "id": "telechargement-lent-2-2",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
+    ],
+    "tombe": "cut by a film Hugo closes while it waits",
+    "dit": "la perte redite à chaque compte plein oublie le film que Hugo a fermé"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-catchup-transfer.ts",
+   "apps/electron-backend/src/app/events/database/download-place.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.ts",
+   "apps/electron-backend/src/app/events/database/download-runtime.ts",
+   "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-slow-relaunch.ts",
+   "apps/electron-backend/src/app/events/database/download-task.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-errors.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer.ts"
+  ]
  }
 }
