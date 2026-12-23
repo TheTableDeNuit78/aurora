@@ -151,6 +151,19 @@ it('keeps the titles written as typed ahead of those found without their accents
         let reads = 0;
         let ordered = 0;
         let everyTitle = 0;
+        // The rows of the longest read.
+        let longest = 0;
+        const prepare = sqlite.prepare.bind(sqlite);
+        sqlite.prepare = (query) => {
+            const statement = prepare(query);
+            const all = statement.all.bind(statement);
+            statement.all = (...values) => {
+                const rows = all(...values);
+                longest = Math.max(longest, rows.length);
+                return rows;
+            };
+            return statement;
+        };
         const logQuery = (query) => {
             if (!query.includes('from "content"')) return;
             reads += 1;
@@ -180,6 +193,10 @@ it('keeps the titles written as typed ahead of those found without their accents
             { id: 1008, categoryId: 1, xtreamId: 1008, title: 'La Noéuse', type: 'movie', added: '1700001008' },
             { id: 1009, categoryId: 1, xtreamId: 1009, title: 'FR - La Rose', type: 'movie', added: '1700001009' },
             { id: 1010, categoryId: 1, xtreamId: 1010, title: 'LAT - Rosa', type: 'movie', added: '1700001010' },
+            { id: 1011, categoryId: 1, xtreamId: 1011, title: 'FR - Jo', type: 'movie', added: '1700001011' },
+            { id: 9000, categoryId: 1, xtreamId: 9000, title: 'FR - FRANCE 2', type: 'movie', added: '1700009000' },
+            { id: 9001, categoryId: 1, xtreamId: 9001, title: 'France 24', type: 'movie', added: '1700009001' },
+            { id: 9002, categoryId: 1, xtreamId: 9002, title: '|4K| RELAX', type: 'movie', added: '1700009002' },
         ]).run();
         const search = async (term) =>
             (await content.searchContent(db, 'synthetic-x', term, ['movie'])).map((row) => row.title ?? row.name);
@@ -200,9 +217,16 @@ it('keeps the titles written as typed ahead of those found without their accents
         const short = {};
         for (const term of ["l'homme", "l'ho", 'la ro', 'la œu']) short[term] = await counted(term);
         // A word of more titles than the index pass reads (2 500).
-        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'Crowded ' || i, 'movie', '1700005000' FROM n");
+        sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2501) INSERT INTO content (id, category_id, xtream_id, title, type, added) SELECT 5000 + i, 1, 5000 + i, 'FR - Crowded ' || i, 'movie', '1700005000' FROM n");
         const crowded = await counted('crowded');
         const nothing = await counted('crowded diary');
+        // Two letters: a whole word stored after 200 longer ones, and a label more titles have than are read.
+        const jo = await counted('jo');
+        longest = 0;
+        const fr = await counted('fr');
+        const frLongest = longest;
+        const picture = await search('4k');
+        const alone = await counted("l'");
         // The index as an open that could not rebuild it leaves it: the plain table, empty.
         sqlite.exec("DROP TABLE content_title_fts; CREATE VIRTUAL TABLE content_title_fts USING fts5(title, content='content_title_folded', content_rowid='id', tokenize='trigram')");
         const unbuilt = await search('diary');
@@ -214,7 +238,7 @@ it('keeps the titles written as typed ahead of those found without their accents
         sqlite.exec("DROP VIEW content_title_folded; CREATE VIEW content_title_folded AS SELECT id, replace(title, 'ł', 'l') AS title FROM content");
         rebuiltOn('content_title_folded');
         const olderLetters = await search('cœur des hommes');
-        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, unbuilt, rawLetters, olderLetters }));
+        console.log(JSON.stringify({ off, on, precise, many, joined, twoLetters, short, crowded, nothing, jo, fr, frLongest, picture, alone, unbuilt, rawLetters, olderLetters }));
         sqlite.close();
     `;
     const {
@@ -227,6 +251,11 @@ it('keeps the titles written as typed ahead of those found without their accents
         short,
         crowded,
         nothing,
+        jo,
+        fr,
+        frLongest,
+        picture,
+        alone,
         unbuilt,
         rawLetters,
         olderLetters,
@@ -315,6 +344,19 @@ it('keeps the titles written as typed ahead of those found without their accents
         ordered: 0,
         everyTitle: 0,
     });
+    // Idea 117: two letters find the names that start with them, the very
+    // word first, and never by the label the cards do not show.
+    // Two reads: the titles, then the whole rows of the places alone.
+    const ranked = { ...once, reads: 2 };
+    expect(jo).toMatchObject(ranked);
+    expect(jo.titles).toHaveLength(50);
+    expect(jo.titles[0]).toBe('FR - Jo');
+    expect(fr).toEqual({ titles: ['FR - FRANCE 2', 'France 24'], ...ranked });
+    // … whose 2 501 titles are not even read.
+    expect(frLongest).toBe(2);
+    expect(picture).toEqual(['|4K| RELAX']);
+    // One letter, on the way to « l'homme »: nothing is read.
+    expect(alone).toEqual({ titles: [], reads: 0, ordered: 0, everyTitle: 0 });
     // An index that is not whole is not trusted: every title is read.
     expect(unbuilt).toEqual(['The Noel Diary']);
     expect(rawLetters).toEqual(['Le Cœur des hommes']);

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -120,7 +120,7 @@ export class XtreamLiveGuideService {
+     /** On a programme found on « À la télé », over its channel, playing. */
+     openAt(hit: EpgGuideSearchHit): void {
+         this.open();
+-        this.arrival.set(this.isOpen() ? hit : null);
++        this.arrival.set(hit);
+     }
+ 
+     close(): void {

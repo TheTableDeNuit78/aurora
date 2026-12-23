@@ -46,18 +46,8 @@ export function foldSearchCase(value: string): string {
  * curly one. The PC's SQLite search does the same (`content-search.util`).
  */
 const SEARCH_JOINERS_REGEXP = /['’‘ʼ`´\-‐‑]/g;
-/**
- * 3R-FILTRES-DEUX-POINTS-F6 (Hugo, 23 Dec 2026 at 03:38: « quand je écrivais
- * et que j'oubliais 2 petits points ou quoi, bah, je trouvais que la version
- * d'une autre langue, ou pas du tout »): the signs a title is written with and
- * typed without, read as spaces and closed up with them in one pass —
- * « mission impossible » finds « Mission : Impossible », « fr tf1 » « FR| TF1 ».
- * Not those a name is told by: « CANAL+ », « A&E », « #1 ». NFKD has made
- * « … » and « ： » plain ones.
- */
-const SIGNS_AND_SPACES_REGEXP = /[\s.,:;!?()[\]{}"«»“”„|/\\_]+/g;
-/** More than `toLowerCase()`: marks, joiners, signs, double spaces. */
-export const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`.,:;!?()[\]{}"|/\\_-]| {2}/;
+/** A title that needs more than `toLowerCase()`: marks, joiners, spaces. */
+export const NEEDS_FULL_FOLD_REGEXP = /[^ -~]|['`-]| {2}/;
 /**
  * « œ » and « æ », letters of their own to Unicode, two to whoever types
  * them; the Greek final « ς », which `toLowerCase()` writes for a « Σ » that
@@ -251,8 +241,7 @@ export interface SearchTextForms {
 }
 
 /**
- * Lower case without accents nor signs, its spaces closed up to one
- * (`SIGNS_AND_SPACES_REGEXP`), for a value already lower-cased. NFKD comes
+ * Lower case without accents, for a value already lower-cased. NFKD comes
  * before the lower case, as it can make capitals: « TF1 ᴴᴰ » reads « tf1 hd »,
  * a circled or bold « Ⓢ𝐩𝐨𝐫𝐭 » « sport ». Only the accents of the Latin,
  * Greek and Cyrillic letters go (U+0300 to U+036F, as the PC's search,
@@ -260,8 +249,8 @@ export interface SearchTextForms {
  * voicing marks are letters, not accents. Then `LETTER_FOLDS` (« coeur »
  * meets « Cœur »).
  */
-function foldMarksAndSigns(value: string): string {
-    const plain = NON_PRINTABLE_ASCII_REGEXP.test(value)
+function foldWithoutMarks(value: string): string {
+    return NON_PRINTABLE_ASCII_REGEXP.test(value)
         ? replaceLetterFolds(
               value
                   .normalize('NFKD')
@@ -269,7 +258,6 @@ function foldMarksAndSigns(value: string): string {
                   .replace(COMBINING_MARKS_REGEXP, '')
           )
         : value;
-    return plain.replace(SIGNS_AND_SPACES_REGEXP, ' ').trim();
 }
 
 function replaceLetterFolds(value: string): string {
@@ -294,19 +282,27 @@ export function foldSearchLetters(value: string): string {
         : value;
 }
 
+function collapseSpaces(value: string): string {
+    return value.replace(/\s+/g, ' ').trim();
+}
+
 export function searchTextForms(value: string): SearchTextForms {
     const lowered = value.toLowerCase();
     // The joiners first: NFKD would turn « ´ » into a space and a mark.
     return {
-        spaced: foldMarksAndSigns(lowered.replace(SEARCH_JOINERS_REGEXP, ' ')),
-        glued: foldMarksAndSigns(lowered.replace(SEARCH_JOINERS_REGEXP, '')),
+        spaced: collapseSpaces(
+            foldWithoutMarks(lowered.replace(SEARCH_JOINERS_REGEXP, ' '))
+        ),
+        glued: collapseSpaces(
+            foldWithoutMarks(lowered.replace(SEARCH_JOINERS_REGEXP, ''))
+        ),
     };
 }
 
 /**
  * Whether a title holds what was typed, in either form (see
  * `searchTextForms`); the term is folded once. A plain ASCII title without
- * joiners, signs nor double spaces is only lower-cased.
+ * joiners nor double spaces — most of them — is only lower-cased.
  */
 export function createSearchTitleMatcher(
     term: string
@@ -330,20 +326,20 @@ export function createSearchTitleMatcher(
  * autre »): the fold of every in-memory filter, on both sides of its
  * `includes` — the Direct's channels, the categories, the favourites, the
  * history, the grids, the guide, the downloads, the palette. The search's
- * glued form: its joiners taken out, its accents gone, its signs read as
- * spaces, those closed up to one (the callers trim the term). « amelie » finds
+ * glued form: its joiners taken out, its accents gone, its spaces closed up
+ * to one (not trimmed: the callers trim the term). « amelie » finds
  * « Amélie », « lhomme » and « l'homme » find « L’Homme », « fr tf1 » finds
  * « FR - TF1 ». A filter keeps one string a row, so one form only: whoever
  * leaves an apostrophe out glues the words (« jaccepte »). It finds all that
  * the accent-keeping fold (`foldSearchCase`) found: the same characters
  * taken out of both sides keep each match. A value of printable ASCII
- * without joiners, signs nor double spaces is only lower-cased.
+ * without joiners nor double spaces — most titles — is only lower-cased.
  */
 export function foldSearchText(value: string): string {
     if (!NEEDS_FULL_FOLD_REGEXP.test(value)) {
         return value.toLowerCase();
     }
-    return foldMarksAndSigns(
+    return foldWithoutMarks(
         value.toLowerCase().replace(SEARCH_JOINERS_REGEXP, '')
-    );
+    ).replace(/\s+/g, ' ');
 }

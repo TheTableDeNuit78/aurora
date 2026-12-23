@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.ts
+@@ -55,7 +55,6 @@ export class LiveStreamAutoOpenStateService {
+             delete nextState['openXtreamLivePlaylistId'];
+             delete nextState['openXtreamLiveTitle'];
+             delete nextState['openXtreamLivePoster'];
+-            delete nextState['openXtreamLiveProgramme'];
+             window.history.replaceState(nextState, document.title);
+         } catch {
+             // Browser history state can be unavailable in restricted contexts.

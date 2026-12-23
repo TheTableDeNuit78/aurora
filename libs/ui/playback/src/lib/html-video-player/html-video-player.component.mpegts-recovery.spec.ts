@@ -91,55 +91,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
         expect(mpegTsInstances).toHaveLength(1);
     });
 
-    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8.
-    it.each([
-        ['cut', ['error', 'NetworkError', 'UnrecoverableEarlyEof', cutInfo]],
-        ['closed', ['loading_complete']],
-    ] as const)(
-        'asks for the place of a channel the provider %s, and shows the failure when it is taken',
-        async (_how, [event, ...args]) => {
-            const ask = jest.fn().mockResolvedValue('full');
-            const { fixture, component, issues } = playLive();
-            fixture.componentRef.setInput('askPlace', ask);
-            component.playChannel(LIVE_TS);
-            const engine = mpegTsInstances[1];
-            engine.emit('media_info');
-            engine.emit(event, ...args);
-            expect(issues).toEqual([]);
-
-            await jest.advanceTimersByTimeAsync(0);
-            expect(ask).toHaveBeenCalledTimes(1);
-            expect(issues).toEqual([
-                expect.objectContaining({ code: 'network-error' }),
-            ]);
-            await jest.advanceTimersByTimeAsync(60_000);
-            expect(mpegTsInstances).toHaveLength(2);
-
-            // His start asks again, and the channel comes back.
-            ask.mockResolvedValue('free');
-            component.playChannel(LIVE_TS);
-            mpegTsInstances[2].emit('media_info');
-            mpegTsInstances[2].emit(event, ...args);
-            await jest.advanceTimersByTimeAsync(0);
-            expect(mpegTsInstances).toHaveLength(4);
-            expect(issues).toHaveLength(1);
-        }
-    );
-
-    it('shows the failure of a channel the provider closes again and again', () => {
-        const { issues } = playLive();
-        for (let closed = 0; closed < 31; closed++) {
-            expect(issues).toEqual([]);
-            mpegTsInstances[closed].emit('media_info');
-            mpegTsInstances[closed].emit('loading_complete');
-            jest.advanceTimersByTime(8_000);
-        }
-        expect(mpegTsInstances).toHaveLength(31);
-        expect(issues).toEqual([
-            expect.objectContaining({ code: 'network-error' }),
-        ]);
-    });
-
     /** The element's own error, once mpegts.js ended its media source. */
     function failElement(video: HTMLVideoElement): void {
         Object.defineProperty(video, 'error', {

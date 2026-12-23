@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/events/database/content.events.ts b/apps/electron-backend/src/app/events/database/content.events.ts
+--- a/apps/electron-backend/src/app/events/database/content.events.ts
++++ b/apps/electron-backend/src/app/events/database/content.events.ts
+@@ -48,7 +48,7 @@ handleWorkerRequest(
+ // Idea 57: « À la télé », under the search page's titles.
+ handleWorkerRequest(
+     'DB_SEARCH_PROGRAMMES',
+-    (request: ProgrammeSearchRequest) => request
++    ({ playlistId, term }: ProgrammeSearchRequest) => ({ playlistId, term })
+ );
+ 
+ handleWorkerRequest(

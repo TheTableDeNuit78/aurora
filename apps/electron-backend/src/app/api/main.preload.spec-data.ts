@@ -27,6 +27,12 @@ const soundTracks = {
     tracks: [{ language: 'fre', title: 'VFF' }],
     complete: false,
 };
+const programmeSearch = {
+    playlistId,
+    term: 'koh lanta',
+    nowMs: 1_766_520_000_000,
+    excludeHidden: true,
+};
 const epgUrls = ['https://example.com/guide.xml'];
 const trustOptions = {
     trustedPrivateNetworkEpgUrls: ['http://192.168.1.20/guide.xml'],
@@ -222,6 +228,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId],
         channel: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
         forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbSearchProgrammes',
+        args: [programmeSearch],
+        channel: 'DB_SEARCH_PROGRAMMES',
+        forwardedArgs: [programmeSearch],
     },
     {
         method: 'dbGetContent',

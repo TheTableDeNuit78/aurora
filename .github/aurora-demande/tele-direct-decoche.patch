@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -98,7 +98,7 @@ export function injectSearchOnTv(
+ 
+     const offsetMinutes = () =>
+         injector.get(SettingsStore).resolvedEpgOffsetMinutes();
+-    const isSearched = () => page.live() && page.term().length >= MIN_LETTERS;
++    const isSearched = () => page.term().length >= MIN_LETTERS;
+ 
+     // The page's first term is read at once: Back from the channel finds the
+     // group where it was.

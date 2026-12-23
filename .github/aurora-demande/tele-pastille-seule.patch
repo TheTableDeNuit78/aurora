@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -71,7 +71,7 @@
+                 </mat-checkbox>
+             }
+             @if (onTv(); as tv) {
+-                @if (shownSearchResults().length > 0) {
++                @if (shownSearchResults().length >= 0) {
+                     <!-- Idea 57: the programmes are under every title -->
+                     <button
+                         type="button"

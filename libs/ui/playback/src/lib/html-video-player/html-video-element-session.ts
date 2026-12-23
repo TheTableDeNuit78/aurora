@@ -10,7 +10,6 @@ import {
 } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
-import { takeHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
 import { HtmlVideoCutWatch } from './html-video-cut-watch';
 import { rememberReadSource, wasSourceRead } from './html-video-read-sources';
@@ -308,7 +307,6 @@ export class HtmlVideoElementSession {
     };
 
     private readonly handleLoadedMetadata = (): void => {
-        void takeHeldPictureInPicture(this.config.video);
         // The relay was started at the resume point (and at every jump):
         // its 0 is already there, and its stream cannot seek. Its metadata
         // are ffmpeg's stream, not the file's: they prove no container.

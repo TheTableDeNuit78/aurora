@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { formatTime } from '../player-controls/controls-format.utils';
-import { noteMiniOut } from '../web-player-view/film-in-sight';
+import { playerRemoteIn } from '../player-controls/player-remote';
 import { AppAway } from './app-away';
 import { MiniFloat } from './inline-player-mini-float';
 import {
@@ -285,6 +285,8 @@ export class InlinePlayerMiniDesktopComponent {
         }
         const text = (key: string): string => this.translate.instant(key);
         const style = view.getComputedStyle(this.host);
+        // Idea 2: the big player's commands, whichever it is by then.
+        const remote = () => playerRemoteIn(this.service.element);
         this.float = MiniFloat.open({
             opener: view,
             video: () => this.service.element?.querySelector('video') ?? null,
@@ -295,6 +297,9 @@ export class InlinePlayerMiniDesktopComponent {
                 showProgress: this.showProgress(),
                 progress: this.progress(),
                 time: this.timeText(),
+                canSeek: remote()?.canSeek() ?? false,
+                next: remote()?.next() ?? null,
+                subtitles: remote()?.subtitles() ?? null,
             }),
             texts: {
                 live: text('WORKSPACE.DASHBOARD.TYPE_LIVE'),
@@ -305,6 +310,11 @@ export class InlinePlayerMiniDesktopComponent {
                 onTop: text('PORTALS.MINI_FLOAT.ALWAYS_ON_TOP'),
                 openApp: text('PORTALS.MINI_FLOAT.OPEN_APP'),
                 close: text('PORTALS.CLOSE_PLAYER'),
+                back: text('EMBEDDED_MPV.PLAYER.BACK_10_SECONDS'),
+                forward: text('EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS'),
+                nextEpisode: text('EMBEDDED_MPV.PLAYER.NEXT_EPISODE'),
+                nextChannel: text('PORTALS.MINI_FLOAT.NEXT_CHANNEL'),
+                subtitles: text('EMBEDDED_MPV.PLAYER.SUBTITLES'),
             },
             actions: {
                 togglePlay: () => this.service.togglePlay(),
@@ -313,17 +323,19 @@ export class InlinePlayerMiniDesktopComponent {
                 pin: (onTop) =>
                     electron.setMiniFloatOnTop?.(onTop) ??
                     Promise.resolve(false),
+                seekBy: (seconds) => remote()?.seekBy(seconds),
+                next: () => remote()?.playNext(),
+                toggleSubtitles: () => remote()?.toggleSubtitles(),
             },
+            onPointer: electron.onMiniFloatPointer ?? null,
             progressColor: style.getPropertyValue('--pc-progress'),
             fontFamily: style.fontFamily,
         });
-        noteMiniOut(this.float);
     }
 
     private closeFloat(): void {
         const float = this.float;
         this.float = null;
-        noteMiniOut(null);
         float?.close();
     }
 

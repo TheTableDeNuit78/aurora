@@ -1,0 +1,29 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -89,7 +89,7 @@ export function injectSearchOnTv(
+     page: SearchedPage
+ ): Signal<SearchOnTv | null> {
+     // There from the start on the PC, never elsewhere.
+-    if (!window.electron?.dbSearchProgrammes) return signal(null);
++    if (!window.electron?.dbSearchProgrammes || page) return signal(null);
+     const injector = inject(Injector);
+     const languageTick = injectTranslationTick();
+     const answer = signal<Found | null>(null);
+diff --git a/apps/electron-backend-e2e/src/search-before-typing.e2e.ts b/apps/electron-backend-e2e/src/search-before-typing.e2e.ts
+--- a/apps/electron-backend-e2e/src/search-before-typing.e2e.ts
++++ b/apps/electron-backend-e2e/src/search-before-typing.e2e.ts
+@@ -432,6 +432,13 @@ test('@electron @epg @xtream the old global search address leads an M3U list to
+         // Films hold the word too: the group is under them, a pill beside the
+         // types goes down to it.
+         await fillWorkspaceSearch(page, filmWord);
++        await expect(
++            page.locator('app-search-layout app-content-card').first()
++        ).toBeVisible();
++        await page.locator(barSearchFieldSelector).blur();
++        await page.screenshot({
++            path: test.info().outputPath('recherche-a-la-tele-avant-pc.png'),
++        });
+         await expect(programmes).toHaveText([`${filmWord}, le débat`]);
+         await expect(channelsAndHours).toHaveText([
+             `${onde7} · tomorrow at 20:50`,

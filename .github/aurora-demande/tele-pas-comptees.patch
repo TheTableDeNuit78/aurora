@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -6,7 +6,7 @@
+         shownSearchResults().length +
+         extraResultsCount() +
+         people.shown().length +
+-        (onTv()?.rows.length ?? 0)
++        0
+     "
+     [isLoading]="isWaitShown() && extraResultsCount() === 0"
+     [hasError]="xtreamStore.searchError()"

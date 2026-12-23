@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -339,7 +339,7 @@ export class EpgGuideComponent implements OnDestroy {
+     /** The first view: now, or the programme asked for and its sheet. */
+     private arrive(): void {
+         const hit = this.arrival();
+-        if (!hit) return this.jumpNow(false);
++        if (!hit || hit.program) return this.jumpNow(false);
+         this.viewportController.scrollToNow(
+             this.view.goToProgramme(hit.program, this.offsetMinutes()),
+             false

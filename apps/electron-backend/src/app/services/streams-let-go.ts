@@ -16,8 +16,6 @@ const said: Record<'pc' | 'phone', readonly AuroraElsewhereStop[]> = {
     pc: [],
     phone: [],
 };
-/** The places the PC page knows lost: its films', its phone's, a download's. */
-let lostAnywhere: readonly AuroraElsewhereStop[] = [];
 let downloads: readonly DownloadEnd[] = [];
 /** The downloads cut that wait for their place, when each was. */
 let cuts: readonly AuroraElsewhereStop[] = [];
@@ -29,12 +27,9 @@ interface DownloadEnd extends AuroraElsewhereStop {
 
 export function noteStops(
     device: 'pc' | 'phone',
-    stops: readonly AuroraElsewhereStop[],
-    /** What the PC page alone says. */
-    losses = lostAnywhere
+    stops: readonly AuroraElsewhereStop[]
 ): void {
     said[device] = stops;
-    lostAnywhere = losses;
 }
 
 export function noteDownloadStop(
@@ -50,8 +45,8 @@ export function noteDownloadStop(
 
 /**
  * How many of them the provider may still count on this account. Those from
- * before a stream of Hugo's lost its place there count no more: the provider
- * keeps the newest connection, so what it counts since is whoever cut it.
+ * before a download lost its place there count no more: the provider keeps the
+ * newest connection, so what it counts since is whoever cut that download.
  */
 export function streamsLetGo(account: Account, now = Date.now()): number {
     const lostAt = lastLoss(account, now);
@@ -75,7 +70,7 @@ export function downloadsCut(now = Date.now()): AuroraElsewhereStop[] {
         .map(({ url, at }) => ({ url, at }));
 }
 
-/** Hugo has just lost a place there: somebody may still have it. */
+/** A download has just lost its place there: somebody may still have it. */
 export function placeLostLately(account: Account, now = Date.now()): boolean {
     return lastLoss(account, now) > 0;
 }
@@ -86,9 +81,12 @@ type Account = Pick<StreamAccount, 'username' | 'password'>;
 function lastLoss(account: Account, now: number): number {
     return Math.max(
         0,
-        ...[...downloads.filter(({ lost }) => lost), ...lostAnywhere]
-            .filter((loss) => isRecent(loss, now) && isOn(account, loss))
-            .map(({ at }) => at)
+        ...downloads
+            .filter(
+                (stop) =>
+                    stop.lost && isRecent(stop, now) && isOn(account, stop)
+            )
+            .map((stop) => stop.at)
     );
 }
 

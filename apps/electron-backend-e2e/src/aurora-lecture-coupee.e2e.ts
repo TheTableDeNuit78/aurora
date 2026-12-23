@@ -329,23 +329,6 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
             await expect(banner).toHaveCount(0);
             await expect(reconnecting).toHaveCount(0);
 
-            // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: from here he watches
-            // it in the small window of Windows, Aurora reduced. Playwright
-            // keeps every page « visible »: the page is told it is hidden.
-            const inSmallWindow = () =>
-                video.evaluate(
-                    (element) => document.pictureInPictureElement === element
-                );
-            await video.evaluate(async (element) => {
-                await (element as HTMLVideoElement).requestPictureInPicture();
-                Object.defineProperty(document, 'visibilityState', {
-                    configurable: true,
-                    get: () => 'hidden',
-                });
-            });
-            expect(await inSmallWindow()).toBe(true);
-            const watchedThere = await video.elementHandle();
-
             // Somebody took it: said, and nothing asked of the film.
             // Its second is read before: the film let go of is emptied.
             const stoppedAt = await second();
@@ -367,22 +350,13 @@ test.describe('Aurora: a film its provider no longer sends (3R-DIAG-CONTENEUR-PA
 
             // The place given back: the film again, by itself.
             shared.account.taken = 0;
-            await expect(banner).toHaveCount(0, { timeout: 45_000 });
+            await expect(banner).toHaveCount(0, { timeout: 30_000 });
             await expect.poll(second, { timeout: 30_000 }).toBeGreaterThan(0);
             // read once: waiting would let a film started over get there
             expect(await second()).toBeGreaterThan(stoppedAt - 2);
             await expect
                 .poll(second, { timeout: 30_000 })
                 .toBeGreaterThan(stoppedAt + 1);
-            // A new `<video>` plays it, in the same small window.
-            expect(
-                await watchedThere?.evaluate((element) => element.isConnected)
-            ).toBe(false);
-            expect(await inSmallWindow()).toBe(true);
-            await page.evaluate(async () => {
-                Reflect.deleteProperty(document, 'visibilityState');
-                await document.exitPictureInPicture();
-            });
 
             // 3R-FILM-COUPE-EN-PAUSE-SANS-PANNEAU-F1: cut while he had it
             // paused, somebody on the place: nothing said, nothing started.

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -184,7 +184,7 @@ export function injectSearchOnTv(
+             itemId: channel.xtreamId,
+             title: channel.title,
+             imageUrl: channel.posterUrl,
+-            ...(startMs > Date.now()
++            ...(startMs > 0
+                 ? {
+                       programme: {
+                           title,

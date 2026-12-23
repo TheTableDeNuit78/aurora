@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -142,7 +142,7 @@ export function injectSearchOnTv(
+         const translate = injector.get(TranslateService);
+         const language = translate.currentLang || translate.defaultLang || 'fr';
+         // « 20:55 » in every language, as the guide writes it.
+-        const time = (ms: number) => formatDate(ms, 'HH:mm', 'en-US');
++        const time = (ms: number) => formatDate(ms, 'h:mm a', 'en-US');
+         const now = Date.now();
+         const isOn = startMs <= now;
+         const days = daysBetween(now, startMs);

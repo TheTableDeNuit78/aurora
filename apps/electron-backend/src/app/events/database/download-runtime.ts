@@ -394,7 +394,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
 
         await handleDownloadFailure(db, task, reservation, error);
     } finally {
-        if (task.hasPlace) noteDownloadStop(task.url);
+        if (task.place) noteDownloadStop(task.url, task.place === 'lost');
         task.abortController = undefined;
         finishTask(task);
     }

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -145,7 +145,7 @@ export function injectSearchOnTv(
+         const time = (ms: number) => formatDate(ms, 'HH:mm', 'en-US');
+         const now = Date.now();
+         const isOn = startMs <= now;
+-        const days = daysBetween(now, startMs);
++        const days = daysBetween(now, startMs) - 1;
+         const key = isOn
+             ? 'TV_NOW'
+             : days === 0
