@@ -44,6 +44,8 @@ function readSeen(): Map<string, SeenQuality> {
  * vraiment »): the picture each live channel showed when it played here, by
  * account and channel number, so that the list tells the good one of five
  * « FHD ». Only what was watched is known: no channel is ever opened for it.
+ *
+ * With the page that reads it: the store's library is loaded at startup.
  */
 @Injectable({ providedIn: 'root' })
 export class XtreamSeenQualityService {

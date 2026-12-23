@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { XtreamSeenQualityService } from '@iptvnator/portal/xtream/data-access';
 import { NetworkStatusService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
@@ -10,6 +9,7 @@ import {
     sampleChannel,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
+import { XtreamSeenQualityService } from './xtream-seen-quality.service';
 
 /** Lets the `.then` after `moveOn` run. */
 const settle = async () => {

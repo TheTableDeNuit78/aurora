@@ -25,10 +25,19 @@ describe('hlsWorkerConfig', () => {
         });
     });
 
-    it('keeps the inline path outside http(s), as in Electron', () => {
+    it('starts the worker from the packaged desktop app too, a file: page', () => {
         expect(
-            hlsWorkerConfig({ baseURI: 'file:///app/' }, 'file:', noOptOut)
-        ).toEqual({});
+            hlsWorkerConfig(
+                { baseURI: 'file:///C:/app.asar/web/index.html' },
+                'file:',
+                noOptOut
+            )
+        ).toEqual({
+            workerPath: `file:///C:/app.asar/web/assets/hls.worker.js?v=${Hls.version}`,
+        });
+    });
+
+    it('keeps the inline path on any other origin', () => {
         expect(
             hlsWorkerConfig({ baseURI: 'app://iptvnator/' }, 'app:', noOptOut)
         ).toEqual({});

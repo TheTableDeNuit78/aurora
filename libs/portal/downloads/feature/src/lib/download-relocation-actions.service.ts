@@ -1,12 +1,9 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import {
-    type DownloadItem,
-    DownloadRelocationService,
-    DownloadsService,
-} from '@iptvnator/services';
+import { type DownloadItem, DownloadsService } from '@iptvnator/services';
 import { TranslateService } from '@ngx-translate/core';
 import { DownloadManagerActionsService } from './download-manager-actions.service';
+import { DownloadRelocationService } from './download-relocation.service';
 import {
     foundFileMessage,
     relocationLeftSomething,

@@ -1,4 +1,5 @@
 import { TmdbApiClient, TmdbApiError } from './tmdb-api-client';
+import { getPlatforms, getPlatformTitles } from './tmdb-people-and-platforms';
 
 // C161 c (Hugo, 28 Nov 2026 at 01:30: « 161 C »): a title the French-names
 // pass matched before its poster was kept is asked once by its TMDB number,
@@ -58,8 +59,9 @@ describe('TmdbApiClient — the film alone (C161 c)', () => {
     // Idea 65: what a platform has in France, the most popular first.
     it('asks the platforms of a country, then a page of what one of them has', async () => {
         const api = new TmdbApiClient();
-        await api.getPlatforms('tv', 'FR', 'fr-FR', 'key');
-        await api.getPlatformTitles(
+        await getPlatforms(api, 'tv', 'FR', 'fr-FR', 'key');
+        await getPlatformTitles(
+            api,
             'movie',
             { providers: [8, 1796], region: 'FR', page: 3 },
             'fr-FR',

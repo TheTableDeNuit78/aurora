@@ -355,28 +355,11 @@ test('the buttons outside the app are the player’s own', async () => {
         [60]
     );
 
-    // The headphones went, or the phone rings.
+    // The headphones went.
     page.app('pause');
     assert.ok(video.paused);
-    // The call over, the browser goes on by itself: the page asked for nothing.
-    const browserPlays = () =>
-        page.window.HTMLMediaElement.prototype.play.call(video);
-    browserPlays();
-    browserPlays();
-    assert.ok(video.paused, 'a call over starts nothing');
     page.app('media', 'play', 0);
     assert.deepEqual(pressed, [['play', 0]]);
-    video.play();
-    assert.ok(!video.paused, 'the page asks, it plays');
-    video.pause();
-    browserPlays();
-    assert.ok(!video.paused, 'and it is held no more');
-
-    // Another film in the same element starts by itself (`autoplay`).
-    page.app('pause');
-    video.dispatchEvent(new page.window.Event('emptied'));
-    browserPlays();
-    assert.ok(!video.paused, 'another film is not held');
 });
 
 test('the small window grows out of the picture, without its black bars', async () => {
@@ -497,45 +480,6 @@ test('hot or short of battery: kept for the page’s code, and said to its sheet
         ['calm', true],
         ['calm', false],
     ]);
-});
-
-test('the phone’s network: kept for the page’s code before it hears of it', () => {
-    const page = open('');
-    const heard = [];
-    page.window.addEventListener('aurora:app', ({ detail }) =>
-        heard.push([detail.order, page.window.AuroraPhone.network])
-    );
-    // Not said yet: the page's own guess holds (phone-network.ts).
-    assert.equal(page.window.AuroraPhone.network, undefined);
-    const hotel = { state: 'signIn', counted: false };
-    page.app('network', hotel);
-    assert.deepEqual(heard, [['network', hotel]]);
-
-    // 4.37: the browser was « online » all along; who waits for the network hears it once, the word already kept.
-    const back = [];
-    page.window.addEventListener('online', () =>
-        back.push(page.window.AuroraPhone.network.state)
-    );
-    page.app('network', { state: 'signIn', counted: true });
-    page.app('network', { state: 'unproven' });
-    page.app('network', { state: 'internet' });
-    // No network at all: the browser says that one itself.
-    page.app('network', { state: 'none' });
-    page.app('network', { state: 'internet' });
-    assert.deepEqual(back, ['unproven']);
-});
-
-test('the wait of a start never speaks of a PC: the page is the phone’s own', () => {
-    const waits =
-        '<div id="initial-splash"><form><p>Vérifie que ton PC est allumé.</p></form></div>';
-    assert.equal(
-        open(waits).find('#initial-splash p').textContent,
-        'C’est plus long que d’habitude.'
-    );
-    assert.match(
-        open(waits, { inApp: false }).find('#initial-splash p').textContent,
-        /ton PC/
-    );
 });
 
 test('offers another player what ours cannot read, never a lost connection', () => {

@@ -5,6 +5,7 @@
 
 import { ipcMain } from 'electron';
 
+import './database/account-takeover.events';
 import './database/category.events';
 import './database/content.events';
 import './database/download-relocate.events';

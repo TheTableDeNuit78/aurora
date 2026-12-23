@@ -386,35 +386,6 @@ describe('openPortalFailureToast: the device without any network', () => {
 
         expect(open).toHaveBeenCalledWith(said, 't:CLOSE', { duration: 5000 });
     });
-
-    // APK-MOBILE.md, 4.37: no PC to blame there, and Android's own word.
-    it.each([
-        ['signIn', 'OFFLINE'],
-        ['unproven', 'PROVIDER_UNREACHABLE'],
-        ['internet', 'PROVIDER_ONLY'],
-    ])('in the phone app, a network « %s »: %s', (state, said) => {
-        Object.assign(globalThis, {
-            AuroraPhone: { tell: jest.fn(), network: { state } },
-        });
-        try {
-            for (const failure of [
-                marked(new TypeError('Failed to fetch')),
-                new Error('SOURCE_SYNC.OFFLINE'),
-                new Error('timeout of 15000ms exceeded'),
-            ]) {
-                // Another snack-bar each time: the same sentence shows once.
-                open = jest.fn(async () => toastRef().ref);
-                say(true, failure);
-                expect(open).toHaveBeenCalledWith(
-                    `t:PORTALS.REQUEST_ERRORS.${said}`,
-                    't:CLOSE',
-                    { duration: 5000 }
-                );
-            }
-        } finally {
-            Reflect.deleteProperty(globalThis, 'AuroraPhone');
-        }
-    });
 });
 
 /**

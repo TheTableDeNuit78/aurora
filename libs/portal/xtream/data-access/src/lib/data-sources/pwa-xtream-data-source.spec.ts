@@ -300,6 +300,36 @@ describe('PwaXtreamDataSource', () => {
         ]);
     });
 
+    // Idea 117 (« M6 »): two letters are the start of a name, the whole word
+    // first, whichever list holds it; three are found as before.
+    it('ranks what two letters find over every list, the whole word first', async () => {
+        apiService.getStreams.mockResolvedValueOnce([
+            { stream_id: 1, name: 'FR - Jobs (2013)', category_id: '1' },
+            {
+                stream_id: 2,
+                name: 'FR - Le Fils à Jo (2010)',
+                category_id: '1',
+            },
+            { stream_id: 3, name: 'FR - Jo (1972)', category_id: '1' },
+        ]);
+        await dataSource.getContent('playlist-1', credentials, 'movie');
+        apiService.getStreams.mockResolvedValueOnce([
+            { stream_id: 4, name: 'Joker TV', category_id: '1' },
+            { stream_id: 5, name: 'JO TV', category_id: '1' },
+        ]);
+        await dataSource.getContent('playlist-1', credentials, 'live');
+        const find = async (term: string) =>
+            (
+                await dataSource.searchContent('playlist-1', term, [
+                    'movie',
+                    'live',
+                ])
+            ).map((item) => item.xtream_id);
+
+        expect(await find('jo')).toEqual([3, 5, 1, 4]);
+        expect(await find('fils')).toEqual([2]);
+    });
+
     // 3.38 — Hugo, 23 Dec 2026 at 02:26, on his phone: « La case que des
     // français est cochée, mais j'ai dû anglais, latin, etc. ». The phone app
     // has no PC: the loading screen, the search, « Titres similaires »… read

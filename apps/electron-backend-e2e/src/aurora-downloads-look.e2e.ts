@@ -286,11 +286,13 @@ test('@downloads @electron draws the Downloads page like the old Aurora, « En c
             await findFile.evaluate((button) =>
                 button.append(' this file again, wherever it went')
             );
-            expect(await layout(4)).toEqual({
-                ...oneLine,
-                buttonsUnder: true,
-                buttonsLines: 2,
-            });
+            await expect
+                .poll(() => layout(4))
+                .toEqual({
+                    ...oneLine,
+                    buttonsUnder: true,
+                    buttonsLines: 2,
+                });
             await findFile.evaluate((button) => button.lastChild?.remove());
         });
 

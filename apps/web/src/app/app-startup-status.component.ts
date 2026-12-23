@@ -20,7 +20,6 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import {
     isTouchPhoneAnyWay,
     readStartupBar,
@@ -247,11 +246,10 @@ export class AppStartupStatusComponent {
     );
     /** The launch stands still: the box and its ways out, no step turning. */
     readonly stopped = computed(() => this.lost() || this.failed());
-    /** Both apps have their files with them; a browser, from the PC. */
-    readonly lostHint =
-        inject(RuntimeCapabilitiesService).isElectron || phoneApp()
-            ? 'STARTUP.LOST_PC'
-            : 'STARTUP.LOST_NETWORK';
+    /** The desktop app has its files on its own disk; a browser, from the PC. */
+    readonly lostHint = inject(RuntimeCapabilitiesService).isElectron
+        ? 'STARTUP.LOST_PC'
+        : 'STARTUP.LOST_NETWORK';
     /** A phone only, as index.html's own message (C594 A). */
     readonly late = signal(false);
     /** 4-24 c: what the launch waits for is a damaged base being mended. */

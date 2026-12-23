@@ -8,28 +8,8 @@ export interface PhoneApp {
     tell(order: string, ...args: unknown[]): void;
     /** The phone is hot or short of battery (`PHONE_CALM` follows it). */
     readonly calm?: boolean;
-    /** Its network as Android knows it; not said yet: undefined. */
-    readonly network?: PhoneNetwork;
     /** The phone's Android, by the number of its API (33: Android 13). */
     readonly android?: number;
-}
-
-/** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */
-export interface PhoneNetwork {
-    /**
-     * `none`: no network at all; `signIn`: a Wi-Fi that wants its own page
-     * first (a hotel); `unproven`: Android has not reached the Internet
-     * through it, or not yet; `internet`: it has.
-     */
-    readonly state: 'none' | 'signIn' | 'unproven' | 'internet';
-    /** Paid by the gigabyte. */
-    readonly counted: boolean;
-    /** Another country's. */
-    readonly abroad: boolean;
-    /** « Économiseur de données » is on, and this network is counted. */
-    readonly saving: boolean;
-    /** What is heavy and can wait does (`heavyWaits`). */
-    readonly waits: boolean;
 }
 
 /** The app around the page, or null in any browser. */
