@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts b/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts
+--- a/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts
+@@ -46,7 +46,7 @@ export class ConnectionAhead {
+         this.hint?.remove();
+         this.hint = this.page.createElement('link');
+         this.hint.rel = 'preconnect';
+-        this.hint.href = origin;
++        this.hint.href = serverUrl;
+         this.page.head.append(this.hint);
+     }
+ }

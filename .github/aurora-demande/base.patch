@@ -1,732 +1,164 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts b/apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts
-index 4611f86..c8f8eab 100644
---- a/apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts
-@@ -828,20 +828,6 @@ test.describe("The PC's mini-player (4b-1)", () => {
-             await expect.poll(async () => (await video()).paused).toBe(false);
-             await expect(toggle).toHaveAttribute('aria-label', playingLabel);
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.spec.ts b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
+index 89e5dfe..a8acfbe 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.spec.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
+@@ -23,10 +23,6 @@ const UPDATER_MODULES = [
+     '../events/app-update.events.ts',
+ ];
  
--            // Windows + L (idea 31), said by Windows to Electron: the film
--            // waits, in the little window too; its button starts it again.
--            await app.electronApp.evaluate(({ powerMonitor }) =>
--                powerMonitor.emit('lock-screen')
--            );
--            await expect.poll(async () => (await video()).paused).toBe(true);
--            await expect(toggle).not.toHaveAttribute(
--                'aria-label',
--                playingLabel
--            );
--            await toggle.click();
--            await expect.poll(async () => (await video()).paused).toBe(false);
--            await expect(toggle).toHaveAttribute('aria-label', playingLabel);
--
-             // The sound: Aurora's <video> muted, the button pressed.
-             const sound = floatPart(float, 'mini-float-sound');
-             await expect(sound).toHaveAttribute('aria-pressed', 'false');
-diff --git a/apps/electron-backend/src/app/services/close-to-tray.service.spec.ts b/apps/electron-backend/src/app/services/close-to-tray.service.spec.ts
-index 69a543b..cced4e8 100644
---- a/apps/electron-backend/src/app/services/close-to-tray.service.spec.ts
-+++ b/apps/electron-backend/src/app/services/close-to-tray.service.spec.ts
-@@ -3,7 +3,7 @@ import {
-     WINDOW_CLOSE_REQUESTED,
-     WINDOW_HIDDEN_TO_TRAY,
- } from '@iptvnator/shared/interfaces';
--import { app, powerMonitor } from 'electron';
-+import { app } from 'electron';
- import {
-     auroraTrayLabels,
-     bootstrapCloseToTray,
-@@ -29,12 +29,7 @@ jest.mock('electron', () => ({
-     },
-     ipcMain: { handle: jest.fn() },
-     Menu: { buildFromTemplate: jest.fn((items) => items) },
--    powerMonitor: { on: jest.fn() },
--    Tray: jest.fn(() => ({
--        setToolTip: jest.fn(),
--        setContextMenu: jest.fn(),
--        on: jest.fn(),
--    })),
-+    Tray: jest.fn(),
- }));
- 
- type Listener = (...args: unknown[]) => void;
-@@ -453,40 +448,6 @@ describe('close to tray', () => {
-         });
-     });
- 
--    // Idea 31: « Le film se met en pause quand tu verrouilles le PC ».
--    it('pauses playback when the PC locks or goes to sleep, the window left as it is', () => {
--        const heard: Record<string, Listener> = {};
--        (powerMonitor.on as jest.Mock).mockImplementation(
--            (event: string, listener: Listener) => {
--                heard[event] = listener;
--            }
--        );
--        const win = new FakeWindow();
--        const created: ((win: never) => void)[] = [];
--        bootstrapCloseToTray((listener) => created.push(listener), 'win32');
--
--        // No window yet: nothing to pause.
--        heard['lock-screen']();
--        created.forEach((listener) => listener(win as never));
--        expect(win.sent).toEqual([]);
--
--        heard['lock-screen']();
--        expect(win.sent).toEqual([WINDOW_HIDDEN_TO_TRAY]);
--        heard['suspend']();
--        expect(win.sent).toEqual([
--            WINDOW_HIDDEN_TO_TRAY,
--            WINDOW_HIDDEN_TO_TRAY,
--        ]);
--        expect(win.hide).not.toHaveBeenCalled();
--
--        // Back at the PC: the film waits, it does not start by itself.
--        expect(Object.keys(heard).sort()).toEqual(['lock-screen', 'suspend']);
--
--        win.destroyed = true;
--        heard['lock-screen']();
--        expect(win.sent).toHaveLength(2);
--    });
--
-     it('stays on Windows only', () => {
-         expect(closesToTray('win32')).toBe(true);
-         expect(closesToTray('linux')).toBe(false);
-diff --git a/apps/electron-backend/src/app/services/close-to-tray.service.ts b/apps/electron-backend/src/app/services/close-to-tray.service.ts
-index e36f7a6..3bff100 100644
---- a/apps/electron-backend/src/app/services/close-to-tray.service.ts
-+++ b/apps/electron-backend/src/app/services/close-to-tray.service.ts
-@@ -19,13 +19,9 @@
-  * playing behind a hidden window (D243): the sound went on, and the stream
-  * held the one connection many subscriptions allow. Downloads live in this
-  * process and carry on — that is the point of staying open.
-- *
-- * The same pause when the PC locks (Windows + L) or goes to sleep: whoever
-- * was watching has left (idea 31). Nothing starts again by itself, and a film
-- * sent to the TV goes on.
-  */
- 
--import { app, Menu, powerMonitor, Tray } from 'electron';
-+import { app, Menu, Tray } from 'electron';
- import { readFileSync } from 'node:fs';
- import {
-     DEFAULT_APP_LANGUAGE,
-@@ -64,12 +60,6 @@ export interface CloseToTrayIcon {
-     on(event: 'double-click', listener: () => void): unknown;
- }
- 
--/** The slice of `Electron.PowerMonitor` this needs. */
--export interface CloseToTrayPower {
--    on(event: 'lock-screen', listener: () => void): unknown;
--    on(event: 'suspend', listener: () => void): unknown;
--}
--
- export interface TrayMenuItem {
-     label: string;
-     click: () => void;
-@@ -162,15 +152,6 @@ export class CloseToTray {
-         });
-     }
- 
--    /** The PC locks or goes to sleep: what plays waits there. */
--    pauseWhenLocked(power: CloseToTrayPower): void {
--        const pause = () => {
--            if (this.window) this.pausePlayback(this.window);
--        };
--        power.on('lock-screen', pause);
--        power.on('suspend', pause);
--    }
--
-     /** Tray double-click and « Open Aurora ». */
-     showWindow(): void {
-         focusExistingWindow(this.window);
-@@ -229,11 +210,7 @@ export class CloseToTray {
- 
-         event.preventDefault();
-         win.hide();
--        this.pausePlayback(win);
--    }
--
--    private pausePlayback(win: CloseToTrayWindow): void {
--        if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
-+        if (!win.webContents.isDestroyed()) {
-             win.webContents.send(WINDOW_HIDDEN_TO_TRAY);
-         }
-     }
-@@ -262,7 +239,6 @@ export function bootstrapCloseToTray(
-         labels: auroraTrayLabels,
-     });
-     closeToTray.trackQuitLifecycle();
--    closeToTray.pauseWhenLocked(powerMonitor);
-     // BrowserWindow satisfies CloseToTrayWindow at runtime; the cast only
-     // bridges Electron's per-event `on` overloads to the structural type.
-     onMainWindowCreated((win) =>
-diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
-index deb736e..7a5f1bd 100644
---- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
-+++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
-@@ -1,7 +1,4 @@
- const mockSetPath = jest.fn();
--const mockHasSwitch = jest.fn();
--const mockAppendSwitch = jest.fn();
--const mockStatfs = jest.fn();
- 
- jest.mock('electron', () => ({
-     app: {
-@@ -10,24 +7,13 @@ jest.mock('electron', () => ({
-                 ? '/synthetic/Roaming'
-                 : '/synthetic/Roaming/iptvnator',
-         setPath: (...args: unknown[]) => mockSetPath(...args),
--        commandLine: {
--            hasSwitch: (...args: unknown[]) => mockHasSwitch(...args),
--            appendSwitch: (...args: unknown[]) => mockAppendSwitch(...args),
--        },
-     },
- }));
--jest.mock('node:fs', () => ({
--    ...jest.requireActual('node:fs'),
--    statfsSync: (...args: unknown[]) => mockStatfs(...args),
+-// Electron's session, for the connections opened ahead (idea 172).
+-jest.mock('electron', () => ({
+-    session: { defaultSession: { on: jest.fn(), preconnect: jest.fn() } },
 -}));
- jest.mock('@iptvnator/shared/database', () => ({
-     getElectronUserDataPath: () => null,
-     IPTVNATOR_DATA_DIR_ENV: 'IPTVNATOR_DATA_DIR',
- }));
+ // The other handler groups, stubbed so no database or network loads.
+ jest.mock('../events/m3u-source-probe', () => ({
+     registerM3uSourceProbe: jest.fn(),
+@@ -357,26 +353,6 @@ describe('deferred startup without automatic updates', () => {
+         ).toBeLessThan(hosted.connectHostedTv.mock.invocationCallOrder[0]);
+     });
  
--/** What `statfsSync` says of a disk with that many GiB free. */
--const freeGiB = (gib: number) => ({ bavail: gib * 256 * 1024, bsize: 4096 });
+-    it('opens on the PC the connection the app’s own page wants ahead of a film, no other (idea 172)', () => {
+-        const deferred = require('./deferred-events');
+-        const { defaultSession } = require('electron').session;
+-        deferred.bootstrapDeferredEvents();
 -
- describe('Electron profile bootstrap (Aurora)', () => {
-     const saved = {
-         data: process.env.IPTVNATOR_DATA_DIR,
-@@ -40,8 +26,6 @@ describe('Electron profile bootstrap (Aurora)', () => {
-     beforeEach(() => {
-         jest.resetModules();
-         jest.clearAllMocks();
--        mockHasSwitch.mockReturnValue(false);
--        mockStatfs.mockReturnValue(freeGiB(400));
-         delete process.env.IPTVNATOR_DATA_DIR;
-         delete process.env.IPTVNATOR_E2E_DATA_DIR;
-     });
-@@ -65,38 +49,4 @@ describe('Electron profile bootstrap (Aurora)', () => {
-         await import('./electron-profile-bootstrap');
-         expect(process.env.IPTVNATOR_DATA_DIR).toBe('/srv/aurora-data');
-     });
--
--    // Idea 169: « Les images déjà vues restent sur ton PC ».
--    it('keeps 1.5 GiB of seen images, in the profile of Aurora', async () => {
--        mockStatfs.mockReturnValue(freeGiB(15));
--        await import('./electron-profile-bootstrap');
--        expect(mockStatfs).toHaveBeenCalledTimes(1);
--        expect(mockStatfs.mock.calls[0][0]).toBe(mockSetPath.mock.calls[0][1]);
--        expect(mockAppendSwitch.mock.calls).toEqual([
--            ['disk-cache-size', '1610612736'],
+-        expect(defaultSession.on).toHaveBeenCalledTimes(1);
+-        const [event, wanted] = defaultSession.on.mock.calls[0];
+-        expect(event).toBe('preconnect');
+-        const page = { parent: null };
+-        wanted({}, 'http://x.example/', true, page);
+-        // What a trailer's frame hints at, a page gone since, a request
+-        // without credentials (no connection of ours would serve it).
+-        wanted({}, 'http://trailer.example/', true, { parent: page });
+-        wanted({}, 'http://gone.example/', true, null);
+-        wanted({}, 'http://channel.example/', false, page);
+-        expect(defaultSession.preconnect.mock.calls).toEqual([
+-            [{ url: 'http://x.example/' }],
 -        ]);
 -    });
 -
--    it.each<[string, () => unknown]>([
--        ['the disk is short of room', () => freeGiB(14.9)],
--        [
--            'nobody can say how much room is left',
--            () => {
--                throw new Error('ENOENT');
--            },
--        ],
--    ])('leaves the size to Chromium when %s', async (_when, disk) => {
--        mockStatfs.mockImplementation(disk);
--        await import('./electron-profile-bootstrap');
--        expect(mockSetPath).toHaveBeenCalledTimes(1);
--        expect(mockAppendSwitch).not.toHaveBeenCalled();
--    });
--
--    it('keeps the size given on the command line', async () => {
--        mockHasSwitch.mockImplementation(
--            (name: string) => name === 'disk-cache-size'
--        );
--        await import('./electron-profile-bootstrap');
--        expect(mockAppendSwitch).not.toHaveBeenCalled();
--    });
- });
-diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
-index c867e5c..2fe126e 100644
---- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
-+++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
-@@ -4,7 +4,6 @@ import {
-     IPTVNATOR_DATA_DIR_ENV,
- } from '@iptvnator/shared/database';
- import { resolveAuroraProfile } from './aurora-profile';
--import { keepSeenImages } from './seen-images-cache';
+     it('starts, stops and waits for no MPV or VLC: those players left Aurora (3R-LECTEURS-P18F-2-3)', () => {
+         // The startup's code, its comments taken out, names neither player,
+         // nor their sessions, their private sockets or their resume writer.
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.ts b/apps/electron-backend/src/app/startup/deferred-events.ts
+index dddcbad..e659397 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.ts
+@@ -62,7 +62,6 @@ import {
+     stopCastBeforeQuit,
+ } from '../events/cast.events';
+ import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
+-import { openConnectionsAhead } from '../services/connections-ahead';
+ import { traceStartupPhase } from '../services/debug-trace';
+ import { databaseWorkerClient } from '../services/database-worker-client';
+ import { settleHeldWrites } from '../services/held-writes';
+@@ -128,8 +127,6 @@ export function bootstrapDeferredEvents(): void {
+     registerM3uSourceProbe();
+     registerSourceProbeCancellation();
+     registerConnectivityGuardHandlers();
+-    // Idea 172: the connection a fiche's film starts on, open before its click.
+-    openConnectionsAhead();
+     // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).
+     registerFirebaseBackupEvents();
+     // 3R-FIREBASE-TOUT-PETIT: the ⚠ titles and the Home page's, for the backup.
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
+index 79006fe..b10db83 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
+@@ -30,7 +30,6 @@ import {
+ } from './account-full-check.service';
+ import { AccountFullSheetComponent } from './account-full-sheet.component';
+ import { ACCOUNT_AHEAD_FRESH_MS } from './account-place-ahead';
+-import { CONNECTION_AHEAD_FRESH_MS } from './connection-ahead';
+ import { PlaybackDownloadPauseService } from './playback-download-pause.service';
  
- // Aurora's own folders, before anything creates the data root.
- const profile = resolveAuroraProfile(app.getPath('appData'));
-@@ -13,4 +12,3 @@ if (!process.env[IPTVNATOR_DATA_DIR_ENV]?.trim())
- 
- getElectronUserDataPath(); // E2E: creates <dir>/user-data, as before
- app.setPath('userData', profile.userData);
--keepSeenImages(app.commandLine, profile.userData);
-diff --git a/apps/web/src/app/services/hidden-to-tray-pause.ts b/apps/web/src/app/services/hidden-to-tray-pause.ts
-index 41dd528..a7dce4e 100644
---- a/apps/web/src/app/services/hidden-to-tray-pause.ts
-+++ b/apps/web/src/app/services/hidden-to-tray-pause.ts
-@@ -23,8 +23,7 @@ export function pauseMediaElements(root: ParentNode = document): number {
-  * Aurora's close button hides the window in the notification area (Windows,
-  * main-process `close-to-tray.service.ts`). What was playing pauses with it:
-  * a film left running behind a hidden window kept its sound and the
-- * provider's connection (Hugo, D243 in the old Aurora). The same word comes
-- * when the PC locks or goes to sleep (idea 31).
-+ * provider's connection (Hugo, D243 in the old Aurora).
-  * Call from an injection context, like `startAppMenuActions`.
-  */
- export function startHiddenToTrayPause(): void {
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index e66467f..9f2cc4a 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -560,7 +560,7 @@
-         "PLAY_TRAILERS_IN_BACKGROUND": "Play trailers in details background",
-         "PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION": "A few seconds after opening a movie or series, its trailer plays muted behind the details. Off on metered connections and with reduced motion.",
-         "SERIES_AUTOPLAY": "Automatically play the next episode",
--        "SERIES_AUTOPLAY_DESCRIPTION": "Continue with the next episode of a series from your accounts, from one season to the next, in the built-in player.",
-+        "SERIES_AUTOPLAY_DESCRIPTION": "Continue with the next episode in the same season of a series from your accounts, in the built-in player.",
-         "PLAYER_UP_NEXT_RAIL": "Up Next episode rail",
-         "PLAYER_UP_NEXT_RAIL_DESCRIPTION": "On wide windows, dock the series player to the left and show the upcoming episodes beside it.",
-         "PLAYER_UP_NEXT_CARD": "\"Up next\" card",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 5a45920..d84a6fb 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -560,7 +560,7 @@
-         "PLAY_TRAILERS_IN_BACKGROUND": "Lire les bandes-annonces en fond des détails",
-         "PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION": "Quelques secondes après l’ouverture d’un film ou d’une série, sa bande-annonce est lue en sourdine derrière les détails. Désactivé sur connexion limitée et avec les animations réduites.",
-         "SERIES_AUTOPLAY": "Lire automatiquement l’épisode suivant",
--        "SERIES_AUTOPLAY_DESCRIPTION": "Enchaîner les épisodes des séries de tes comptes dans le lecteur intégré, d’une saison à la suivante.",
-+        "SERIES_AUTOPLAY_DESCRIPTION": "Enchaîner les épisodes de la même saison des séries de tes comptes dans le lecteur intégré.",
-         "PLAYER_UP_NEXT_RAIL": "Rail d'épisodes « À suivre »",
-         "PLAYER_UP_NEXT_RAIL_DESCRIPTION": "Sur les fenêtres larges, ancre le lecteur de séries à gauche et affiche les épisodes à venir à côté.",
-         "PLAYER_UP_NEXT_CARD": "Carte « À suivre »",
-diff --git a/libs/portal/shared/util/src/lib/series-next-up.ts b/libs/portal/shared/util/src/lib/series-next-up.ts
-index b90eda4..02f3e37 100644
---- a/libs/portal/shared/util/src/lib/series-next-up.ts
-+++ b/libs/portal/shared/util/src/lib/series-next-up.ts
-@@ -157,7 +157,7 @@ function getOrderedSeriesEpisodes(
-  */
- export function isExtrasSeason(
-     seasonKey: string,
--    episodes: readonly EpisodeSeason[] | null | undefined
-+    episodes: readonly XtreamSerieEpisode[] | null | undefined
- ): boolean {
-     return episodes && episodes.length > 0
-         ? episodes.every(
-@@ -166,13 +166,8 @@ export function isExtrasSeason(
-         : toSeasonNumber(seasonKey) === 0;
- }
- 
--/** All that says which season an episode is of. */
--interface EpisodeSeason {
--    readonly season?: string | number;
--}
--
- function episodeSeasonNumber(
--    episode: EpisodeSeason,
-+    episode: XtreamSerieEpisode,
-     seasonKey: string
- ): number | null {
-     return toSeasonNumber(episode.season) ?? toSeasonNumber(seasonKey);
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts
-index 362d6b0..3070fe7 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts
-@@ -4,10 +4,7 @@ import {
-     type StalkerMappedEpisode,
- } from '@iptvnator/portal/stalker/data-access';
- import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
--import {
--    episodesAround,
--    type SeriesPlaybackEpisodeState,
--} from '@iptvnator/ui/playback';
-+import type { SeriesPlaybackEpisodeState } from '@iptvnator/ui/playback';
- import {
-     STALKER_SERIES_DOWNLOAD_MODES,
-     type StalkerSeriesDownloadMode,
-@@ -192,9 +189,7 @@ export function resolveStalkerEpisodeStateByIdentity({
-                 state.seasonNumber === identity.seasonNumber &&
-                 state.episodeNumber === identity.episodeNumber
-             );
--        },
--        false,
--        episodesBySeason
-+        }
-     );
- }
- 
-@@ -209,23 +204,20 @@ export function resolveStalkerEpisodeStateByStructuralIdentity({
-         (_candidate, state) =>
-             state.seasonNumber === identity.seasonNumber &&
-             state.episodeNumber === identity.episodeNumber,
--        true,
--        episodesBySeason
-+        true
-     );
- }
- 
--/** Looks in `searched`; the episodes around may be in the other seasons. */
- function findStalkerEpisodeState(
--    searched: Record<string, readonly XtreamSerieEpisode[]>,
-+    episodesBySeason: Record<string, readonly XtreamSerieEpisode[]>,
-     matches: (
-         episode: XtreamSerieEpisode,
-         state: SeriesPlaybackEpisodeState<XtreamSerieEpisode>
-     ) => boolean,
--    requireUnique = false,
--    episodesBySeason = searched
-+    requireUnique = false
- ): SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null {
-     let match: SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null = null;
--    for (const [seasonKey, episodes] of Object.entries(searched)) {
-+    for (const [seasonKey, episodes] of Object.entries(episodesBySeason)) {
-         for (
-             let episodeIndex = 0;
-             episodeIndex < episodes.length;
-@@ -237,7 +229,8 @@ function findStalkerEpisodeState(
-                 seasonNumber: Number(episode.season) || Number(seasonKey) || 0,
-                 episodeNumber: Number(episode.episode_num) || episodeIndex + 1,
-                 episode,
--                ...episodesAround(episodesBySeason, seasonKey, episodeIndex),
-+                previous: episodes[episodeIndex - 1] ?? null,
-+                next: episodes[episodeIndex + 1] ?? null,
-             };
-             if (!matches(episode, state)) continue;
-             if (!requireUnique) return state;
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts
-index 492a68d..c6342c8 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts
-@@ -683,7 +683,7 @@ describe('StalkerSeriesViewComponent', () => {
-         );
-     });
- 
--    it('passes inline episode metadata and autoplays the loaded episodes, from a season to the next, for VOD is_series playback', async () => {
-+    it('passes inline episode metadata and autoplays only loaded current-season episodes for VOD is_series playback', async () => {
-         selectedContentType.set('vod');
-         selectedItem.set({
-             id: '50001',
-@@ -823,7 +823,7 @@ describe('StalkerSeriesViewComponent', () => {
-         });
-         expect(inlinePlayer.seriesNavigation()).toEqual({
-             canPrevious: true,
--            canNext: true,
-+            canNext: false,
-             autoplayEnabled: true,
-         });
-         expect(inlinePlayer.playbackSessionKey()).not.toBe(firstEpisodeKey);
-@@ -832,7 +832,7 @@ describe('StalkerSeriesViewComponent', () => {
-         await fixture.whenStable();
- 
-         expect(fetchVodSeriesEpisodes).not.toHaveBeenCalled();
--        expect(resolveVodPlayback).toHaveBeenLastCalledWith(
-+        expect(resolveVodPlayback).not.toHaveBeenCalledWith(
-             '/media/file_episode-3.mpg',
-             'VOD Flagged Series - Next Season',
-             'vod-series.jpg',
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
-index bc3d19c..a1cdae8 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts
-@@ -1064,7 +1064,7 @@ describe('SerialDetailsComponent', () => {
-         );
-     });
- 
--    it('passes inline episode metadata and autoplays to the end of the series, from a season to the next', async () => {
-+    it('passes inline episode metadata and autoplays only inside the current season', async () => {
-         fixture.detectChanges();
-         await fixture.whenStable();
- 
-@@ -1116,7 +1116,7 @@ describe('SerialDetailsComponent', () => {
-         );
-         expect(inlinePlayer.seriesNavigation()).toEqual({
-             canPrevious: true,
--            canNext: true,
-+            canNext: false,
-             autoplayEnabled: true,
-         });
-         expect(inlinePlayer.playbackSessionKey()).not.toBe(firstEpisodeKey);
-@@ -1124,22 +1124,14 @@ describe('SerialDetailsComponent', () => {
-         inlinePlayer.playbackEnded.emit();
-         fixture.detectChanges();
- 
--        // Idea 27: the season is over, the next one starts by itself.
-         expect(inlinePlayer.playback()).toEqual(
-             expect.objectContaining({
--                streamUrl: 'http://xtream.example/series/2001.mp4',
--                contentInfo: expect.objectContaining({
--                    contentXtreamId: 2001,
--                    seasonNumber: 2,
--                    episodeNumber: 1,
--                }),
-+                streamUrl: 'http://xtream.example/series/1002.mp4',
-             })
-         );
--        expect(inlinePlayer.seriesNavigation()).toEqual({
--            canPrevious: true,
--            canNext: false,
--            autoplayEnabled: true,
--        });
-+        expect(constructEpisodeStreamUrl).not.toHaveBeenCalledWith(
-+            expect.objectContaining({ id: '2001' })
-+        );
-     });
- 
-     it('owns the parent identity from the route and ignores replacement playback payloads', async () => {
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts
-index 23d8ff0..6bb3f4c 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts
-@@ -36,8 +36,8 @@ export interface SerialTvRun {
- /**
-  * What goes to the TV for « Sur la télé » on an episode (C228 d; Hugo, 30 Nov
-  * 2026 at 18:24: « jenvoie un episode et ca enchaine »): the series' episodes
-- * in order — the next season after the last episode of one, as the PC's
-- * player goes on —, `index` on the one sent: it plays, then
-+ * in order — the next season after the last episode of one, where the PC's
-+ * player stops at the season's end —, `index` on the one sent: it plays, then
-  * the next ones. The earlier ones go too, for the bar's « Épisodes » list
-  * (C272 a; Hugo, 1 Dec. 2026 at 13:49: « voir le nombre d'épisode et les
-  * saisons et choisir lequel je veux et voir l'avancement de la serie »), each
-diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-index b63750a..453fde9 100644
---- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
-+++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-@@ -995,9 +995,8 @@ export interface ElectronBridgeApi
-     ) => () => void;
-     /**
-      * Aurora: fires when the window's close button hid the app in the
--     * notification area instead of quitting (Windows), and when the PC locks
--     * or goes to sleep. Playback pauses — it does not stop — so the window
--     * comes back to the same moment.
-+     * notification area instead of quitting (Windows). Playback pauses —
-+     * it does not stop — so the window comes back to the same moment.
-      */
-     onWindowHiddenToTray?: (callback: () => void) => () => void;
-     /**
-diff --git a/libs/shared/interfaces/src/lib/ipc-commands.ts b/libs/shared/interfaces/src/lib/ipc-commands.ts
-index ae3627f..a7c15de 100644
---- a/libs/shared/interfaces/src/lib/ipc-commands.ts
-+++ b/libs/shared/interfaces/src/lib/ipc-commands.ts
-@@ -96,9 +96,8 @@ export const WINDOW_SET_CLOSE_GUARD = 'WINDOW:SET_CLOSE_GUARD';
- export const WINDOW_CONFIRM_CLOSE = 'WINDOW:CONFIRM_CLOSE';
- export const WINDOW_CANCEL_CLOSE = 'WINDOW:CANCEL_CLOSE';
- export const WINDOW_CLOSE_REQUESTED = 'WINDOW:CLOSE_REQUESTED';
--// Aurora: the close button hid the window in the notification area (Windows),
--// or the PC locked or went to sleep; the renderer pauses what was playing so
--// it resumes where it was left.
-+// Aurora: the close button hid the window in the notification area (Windows);
-+// the renderer pauses what was playing so it resumes where it was left.
- export const WINDOW_HIDDEN_TO_TRAY = 'WINDOW:HIDDEN_TO_TRAY';
- // Aurora (idea 15, 4-15-B): Windows' notification for the titles he was
- // waiting for, shown by the main process only when the window is not in
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-up-next.ts b/libs/ui/playback/src/lib/player-controls/controls-up-next.ts
-index fc6a807..3586e48 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-up-next.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-up-next.ts
-@@ -46,8 +46,8 @@ export function upNextOf(controls: UpNextControls): ControlsUpNextDeps {
- 
- /**
-  * When the "Up next" card shows: a series host supplied the next episode
-- * (possibly the first one after the extras, which the transport's
-- * `canNextEpisode` does not cover), the engine plays series,
-+ * (possibly the first of the following season, which the transport's
-+ * season-local `canNextEpisode` does not cover), the engine plays series,
-  * the episode has a known length, and its last 30 seconds are reached. Live
-  * streams and open-ended VOD never qualify because they have no remaining time
-  * to count down. The viewer can dismiss the card for the episode it points to,
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
-index 6483e5f..0df26a5 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
-@@ -488,9 +488,9 @@ export class PortalInlinePlayerComponent {
-     }
- 
-     onNextEpisodeRequested(): void {
--        // Nothing follows the extras (season 0) by itself; the Up next
--        // card can still offer the rail's next entry, which only the rail
--        // selection path knows how to play.
-+        // Season-local navigation ends at a season's last episode; the Up
-+        // next card can still offer the next season's first, which only
-+        // the rail selection path knows how to play.
-         const next = this.upNextRailNext();
-         if (this.seriesNavigation()?.canNext === false && next) {
-             this.upNextEpisodeSelected.emit(next);
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts b/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
-index fcea0d7..031b1ba 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts
-@@ -1,6 +1,4 @@
--import { isExtrasSeason } from '@iptvnator/portal/shared/util';
- import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
--
- export interface SeriesEpisodeMetadata {
-     label: string;
-     seasonNumber: number;
-@@ -40,52 +38,6 @@ export interface ResolveSeriesPlaybackEpisodeStateOptions<
-     fallbackEpisodeNumber?: number;
- }
- 
--/**
-- * The seasons in playback order: numbered ones first, by their number (object
-- * key order is not reliable for numeric strings mixed with names), then the
-- * named ones, as the provider lists them.
-- */
--export function seasonsInPlaybackOrder<TEpisode>(
--    episodesBySeason: Record<string, readonly TEpisode[]>
--): [seasonKey: string, episodes: readonly TEpisode[]][] {
--    // Array.sort is stable: two named seasons keep their order.
--    return Object.entries(episodesBySeason).sort(([a], [b]) => {
--        const [aNumeric, bNumeric] = [a, b].map((key) =>
--            Number.isFinite(Number(key))
--        );
--        if (aNumeric && bNumeric) {
--            return Number(a) - Number(b);
--        }
--        return Number(bNumeric) - Number(aNumeric);
--    });
--}
--
--/**
-- * The episodes before and after one. A season's last episode goes on to the
-- * first one of the next season that has any, and back (idea 27). Extras
-- * (season 0) stand apart: they neither follow a season nor lead to one.
-- */
--export function episodesAround<TEpisode extends SeriesPlaybackEpisodeLike>(
--    episodesBySeason: Record<string, readonly TEpisode[]>,
--    seasonKey: string,
--    episodeIndex: number
--): { previous: TEpisode | null; next: TEpisode | null } {
--    const episodes = episodesBySeason[seasonKey] ?? [];
--    let previous = episodes[episodeIndex - 1] ?? null;
--    let next = episodes[episodeIndex + 1] ?? null;
--    if ((previous && next) || isExtrasSeason(seasonKey, episodes)) {
--        return { previous, next };
--    }
--    const seasons = seasonsInPlaybackOrder(episodesBySeason).filter(
--        ([key, list]) => list.length > 0 && !isExtrasSeason(key, list)
--    );
--    const index = seasons.findIndex(([key]) => key === seasonKey);
--    const before = seasons[index - 1]?.[1];
--    previous ??= before?.[before.length - 1] ?? null;
--    next ??= seasons[index + 1]?.[1][0] ?? null;
--    return { previous, next };
--}
--
- export function formatSeriesEpisodeLabel(
-     seasonNumber: number,
-     episodeNumber: number,
-@@ -157,7 +109,8 @@ export function resolveSeriesPlaybackEpisodeState<
-             seasonNumber,
-             episodeNumber,
-             episode,
--            ...episodesAround(episodesBySeason, seasonKey, episodeIndex),
-+            previous: episodes[episodeIndex - 1] ?? null,
-+            next: episodes[episodeIndex + 1] ?? null,
-         };
-     }
- 
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts
-index f06e729..ce6b0cd 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts
-@@ -70,34 +70,6 @@ describe('buildUpNextRailItems', () => {
-             })
-         );
-     });
--    // Idea 27: « Quand une saison finit, la suivante s'enchaîne ».
--    it('goes on from a season to the next one that has episodes, and back, extras apart', () => {
--        const episodesBySeason = {
--            Bonus: [episode(91, 0, 1)],
--            '10': [episode(101, 10, 1)],
--            '3': [],
--            ...EPISODES_BY_SEASON,
--            '0': [episode(1, 0, 1), episode(2, 0, 2)],
--        };
--        const around = (currentEpisodeId: number) => {
--            const state = resolveSeriesPlaybackEpisodeState({
--                episodesBySeason,
--                currentEpisodeId,
--            });
--            return [state?.previous, state?.next].map((near) =>
--                near ? Number(near.id) : null
+ const ACCOUNT = {
+@@ -666,14 +665,6 @@ describe('AccountFullCheckService (compte plein)', () => {
+                 DownloadItem[]
+             >;
+         beforeEach(() => jest.useFakeTimers());
+-        /** Idea 172: the connections the page asks its browser to open ahead. */
+-        const hints = () =>
+-            Array.from(
+-                document.head.querySelectorAll<HTMLLinkElement>(
+-                    'link[rel="preconnect"]'
+-                )
 -            );
--        };
+-        afterEach(() => hints().forEach((hint) => hint.remove()));
+         /** A fiche looked at, its account's answer there. */
+         const looked = async (...args: Parameters<typeof setup>) => {
+             const app = setup(...args);
+@@ -769,39 +760,6 @@ describe('AccountFullCheckService (compte plein)', () => {
+             streams.begin(MY_FILM);
+             service.askAhead(PLAYLIST);
+             expect(getAccountInfo).not.toHaveBeenCalled();
+-            expect(hints()).toEqual([]);
+-        });
 -
--        expect(around(12)).toEqual([11, 13]);
--        expect(around(13)).toEqual([12, 21]);
--        expect(around(21)).toEqual([13, 22]);
--        expect(around(22)).toEqual([21, 101]);
--        expect(around(101)).toEqual([22, null]);
--        expect(around(11)).toEqual([null, 12]);
--        expect(around(2)).toEqual([1, null]);
--        expect(around(91)).toEqual([null, null]);
--    });
-     // S2-8 (Hugo, 28 Nov 2026 at 20:38: « quand je clique sur l'épisode 3,
-     // l'épisode 1 et 2 est masqué […] J'aimerais bien qu'on garde l'épisode 1
-     // ou 2, enfin tout ce qui est avant »).
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts
-index db7e6f5..0ef5f55 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts
-@@ -6,7 +6,6 @@ import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
- import { inlineEpisodeOwnName } from './inline-player-heading';
+-        it('opens the connection to the provider too, the account not named; again before it closes, or for another provider (idea 172)', () => {
+-            const { service } = setup(FREE);
+-            /** The connection asked for once a fiche of this provider is looked at. */
+-            const looksAt = (serverUrl: string) => {
+-                service.askAhead({ ...PLAYLIST, serverUrl });
+-                // One in the page: those before it ask nothing more.
+-                expect(hints()).toHaveLength(1);
+-                return hints()[0];
+-            };
+-            const mine = ' http://u:p@x.example:8080/get.php?username=u ';
+-            const first = looksAt(mine);
+-            expect(first.href).toBe('http://x.example:8080/');
+-
+-            jest.advanceTimersByTime(CONNECTION_AHEAD_FRESH_MS - 1);
+-            expect(looksAt(mine)).toBe(first);
+-            jest.advanceTimersByTime(1);
+-            const second = looksAt(mine);
+-            expect(second).not.toBe(first);
+-            expect(second.href).toBe(first.href);
+-
+-            const other = looksAt('https://y.example');
+-            expect(other.href).toBe('https://y.example/');
+-            // The PC's clock set back an hour: that one is not kept for it.
+-            jest.setSystemTime(Date.now() - 3_600_000);
+-            expect(looksAt('https://y.example')).not.toBe(other);
+-
+-            // Nothing to connect to: the last one stays.
+-            const last = hints()[0];
+-            expect(looksAt('file:///C:/film.mp4')).toBe(last);
+-            expect(looksAt('no address')).toBe(last);
+         });
+ 
+         it('pauses this app’s download as a start that asked does (C226 b)', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+index c6c74a5..4b27aaf 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+@@ -1,4 +1,3 @@
+-import { DOCUMENT } from '@angular/common';
+ import { inject, Injectable, untracked } from '@angular/core';
+ import { MatDialog } from '@angular/material/dialog';
  import {
-     formatSeriesEpisodeLabel,
--    seasonsInPlaybackOrder,
-     type SeriesPlaybackEpisodeLike,
- } from './series-playback-navigation';
+@@ -25,7 +24,6 @@ import {
+ } from './account-full-sheet.component';
+ import { AccountPlaceAhead } from './account-place-ahead';
+ import { readAccountUserInfo } from './account-user-info';
+-import { ConnectionAhead } from './connection-ahead';
+ import { PlaybackDownloadPauseService } from './playback-download-pause.service';
  
-@@ -185,15 +184,46 @@ interface FlattenedEpisode<TEpisode> {
-     episodeNumber: number;
- }
+ export { ACCOUNT_FULL_CHECK_TIMEOUT_MS } from './account-user-info';
+@@ -76,8 +74,6 @@ export class AccountFullCheckService {
+     private readonly pauses = inject(PlaybackDownloadPauseService);
+     /** The account read before the click (5-LECTEUR-F5). */
+     private readonly ahead = new AccountPlaceAhead();
+-    /** The connection its film starts on, opened then too (idea 172). */
+-    private readonly connection = new ConnectionAhead(inject(DOCUMENT));
  
--/** Flattens the season map into playback order. */
-+/**
-+ * Flattens the season map into playback order. Season keys are sorted
-+ * numerically when possible (object key order is not reliable for numeric
-+ * strings mixed with names); non-numeric keys keep their insertion order
-+ * after the numeric ones.
-+ */
- function flattenSeasons<TEpisode extends UpNextEpisodeLike>(
-     episodesBySeason: Record<string, readonly TEpisode[]>
- ): FlattenedEpisode<TEpisode>[] {
-+    interface SeasonEntry {
-+        seasonKey: string;
-+        episodes: readonly TEpisode[];
-+        entryIndex: number;
-+    }
-+
-+    const entries: SeasonEntry[] = Object.entries(episodesBySeason).map(
-+        ([seasonKey, episodes], entryIndex) => ({
-+            seasonKey,
-+            episodes,
-+            entryIndex,
-+        })
-+    );
-+
-+    entries.sort((a, b) => {
-+        const aNumber = Number(a.seasonKey);
-+        const bNumber = Number(b.seasonKey);
-+        const aNumeric = Number.isFinite(aNumber);
-+        const bNumeric = Number.isFinite(bNumber);
-+        if (aNumeric && bNumeric) {
-+            return aNumber - bNumber;
-+        }
-+        if (aNumeric !== bNumeric) {
-+            return aNumeric ? -1 : 1;
-+        }
-+        return a.entryIndex - b.entryIndex;
-+    });
-+
-     // No Array.flatMap: the e2e build config targets a lib without it.
-     const flattened: FlattenedEpisode<TEpisode>[] = [];
--    for (const [seasonKey, episodes] of seasonsInPlaybackOrder(
--        episodesBySeason
--    )) {
-+    for (const { seasonKey, episodes } of entries) {
-         episodes.forEach((episode: TEpisode, episodeIndex: number) => {
-             flattened.push({
-                 episode,
+     /**
+      * 5-LECTEUR-F5: reads the account of a fiche before its click, so that
+@@ -88,7 +84,6 @@ export class AccountFullCheckService {
+         if (!playlist) return;
+         const account = { ...playlist, _id: playlist.id };
+         if (this.holds(account)) return;
+-        this.connection.open(account.serverUrl);
+         this.ahead.ask(accountKey(account), this.heldKey(account), () =>
+             readAccountUserInfo(this.api, account)
+         );

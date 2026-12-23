@@ -1,0 +1,11 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts b/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts
+--- a/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts
+@@ -34,7 +34,6 @@ export class ConnectionAhead {
+         const age = now - this.at;
+         // A clock set back must not keep an old connection alive.
+         if (
+-            origin === this.origin &&
+             age >= 0 &&
+             age < CONNECTION_AHEAD_FRESH_MS
+         ) {

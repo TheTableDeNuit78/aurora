@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts b/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts
+--- a/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts
+@@ -55,7 +55,7 @@ export class ConnectionAhead {
+ function httpOrigin(serverUrl: string): string | null {
+     try {
+         const { origin, protocol } = new URL(serverUrl.trim());
+-        return protocol === 'http:' || protocol === 'https:' ? origin : null;
++        return protocol ? origin : null;
+     } catch {
+         return null;
+     }

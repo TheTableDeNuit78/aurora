@@ -7,7 +7,6 @@ import {
     linkedSignal,
     type Signal,
 } from '@angular/core';
-import { afterTheImage } from '@iptvnator/ui/components';
 import type { XtreamNewTitleCard } from './xtream-new-titles-load';
 
 type Titles = Signal<readonly XtreamNewTitleCard[]>;
@@ -91,6 +90,28 @@ function oneLotMore(
     return movies < all.movies
         ? { movies: Math.min(all.movies, movies + NEW_TITLES_LOT), series }
         : { movies, series: Math.min(all.series, series + NEW_TITLES_LOT) };
+}
+
+/**
+ * Runs `run` once the image under way is drawn and the page is idle: a frame's
+ * own callback runs before it is drawn, the task after it once it is.
+ */
+function afterTheImage(view: Window, run: () => void): () => void {
+    let timer = 0;
+    let idle = 0;
+    const frame = view.requestAnimationFrame(() => {
+        timer = view.setTimeout(() => {
+            // Safari has none.
+            if (typeof view.requestIdleCallback === 'function') {
+                idle = view.requestIdleCallback(run, { timeout: 200 });
+            } else run();
+        });
+    });
+    return () => {
+        view.cancelAnimationFrame(frame);
+        view.clearTimeout(timer);
+        if (idle) view.cancelIdleCallback(idle);
+    };
 }
 
 /**

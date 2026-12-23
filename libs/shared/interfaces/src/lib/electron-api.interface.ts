@@ -28,6 +28,7 @@ import { DownloadMetadataSnapshot } from './download-metadata.interface';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
 import { AutoUpdatePlaylistsResult } from './playlist-auto-update.interface';
 import {
@@ -995,9 +996,8 @@ export interface ElectronBridgeApi
     ) => () => void;
     /**
      * Aurora: fires when the window's close button hid the app in the
-     * notification area instead of quitting (Windows), and when the PC locks
-     * or goes to sleep. Playback pauses — it does not stop — so the window
-     * comes back to the same moment.
+     * notification area instead of quitting (Windows). Playback pauses —
+     * it does not stop — so the window comes back to the same moment.
      */
     onWindowHiddenToTray?: (callback: () => void) => () => void;
     /**
@@ -1021,6 +1021,8 @@ export interface ElectronBridgeApi
      * leave the display pinned awake.
      */
     setPlaybackKeepAwake: (active: boolean) => Promise<void>;
+    /** C647 B: a film its provider cut, kept on the PC without its address. */
+    notePlaybackCut?: (cut: PlaybackCut) => Promise<void>;
     fetchPlaylistByUrl: (
         url: string,
         title?: string,

@@ -1,131 +1,201 @@
 {
- "source": "3a17afb9b8cca31d9281b6e62b9ae6d4bc15db4d",
+ "source": "b8e26eb2dc672fdbd9581a7066e7857ec94fe5c5",
  "lots": [
-  "f7",
-  "verrouiller.cjs",
-  "images-vues.cjs"
+  "f4",
+  "connexion-172.json"
  ],
- "base": "c4209848284bb1f56b29aa70b7d2b16aa334eb0e",
- "copie": "f7",
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
+ "base": "3366f065b285a1f53bc8e743b646d6eefb8e9911",
+ "copie": "f4",
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
-   "apps/electron-backend/src/main.entry.spec.ts",
-   "apps/web/src/app/services/hidden-to-tray-pause.spec.ts"
+   "apps/electron-backend/src/app/startup/deferred-bootstrap.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-place-gate.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-on-arrival.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-external-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-position-state.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-retry.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-details-adapters.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-hero.state.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details-presentation.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "verrouiller-1",
+    "id": "connexion-172-00",
     "specs": [
-     "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "pauses playback when the PC locks or goes to sleep",
-    "dit": "le PC verrouillé, rien ne s’arrête"
+    "tombe": "opens the connection to the provider too, the account not named",
+    "dit": ""
    },
    {
-    "id": "verrouiller-2",
+    "id": "connexion-172-01",
     "specs": [
-     "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "pauses playback when the PC locks or goes to sleep",
-    "dit": "le PC qui s’endort, rien ne s’arrête"
+    "tombe": "asks nothing without an account, nor while a player of this app reads from it",
+    "dit": ""
    },
    {
-    "id": "verrouiller-3",
+    "id": "connexion-172-02",
     "specs": [
-     "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "pauses playback when the PC locks or goes to sleep",
-    "dit": "jamais branché au démarrage"
+    "tombe": "opens the connection to the provider too, the account not named",
+    "dit": ""
    },
    {
-    "id": "verrouiller-4",
+    "id": "connexion-172-03",
     "specs": [
-     "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "pauses playback when the PC locks or goes to sleep",
-    "dit": "le verrouillage cache aussi la fenêtre"
+    "tombe": "opens the connection to the provider too, the account not named",
+    "dit": ""
    },
    {
-    "id": "images-vues-1",
+    "id": "connexion-172-04",
     "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "keeps 1.5 GiB of seen images, in the profile of Aurora",
-    "dit": "le réglage jamais donné au démarrage"
+    "tombe": "opens the connection to the provider too, the account not named",
+    "dit": ""
    },
    {
-    "id": "images-vues-2",
+    "id": "connexion-172-05",
     "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "keeps 1.5 GiB of seen images, in the profile of Aurora",
-    "dit": "la place mesurée ailleurs que dans le profil"
+    "tombe": "opens the connection to the provider too, the account not named",
+    "dit": ""
    },
    {
-    "id": "images-vues-3",
+    "id": "connexion-172-06",
     "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "keeps 1.5 GiB of seen images, in the profile of Aurora",
-    "dit": "la réserve à la taille d’avant"
+    "tombe": "opens the connection to the provider too, the account not named",
+    "dit": ""
    },
    {
-    "id": "images-vues-4",
+    "id": "connexion-172-07",
     "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "leaves the size to Chromium when the disk is short of room",
-    "dit": "un disque presque plein se remplit encore"
+    "tombe": "opens the connection to the provider too, the account not named",
+    "dit": ""
    },
    {
-    "id": "images-vues-5",
+    "id": "connexion-172-08",
     "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
     ],
-    "tombe": "leaves the size to Chromium when nobody can say how much room is left",
-    "dit": "la place inconnue prise pour un disque vide"
+    "tombe": "opens the connection to the provider too, the account not named",
+    "dit": ""
    },
    {
-    "id": "images-vues-6",
+    "id": "connexion-172-09",
     "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
     ],
-    "tombe": "keeps the size given on the command line",
-    "dit": "la taille donnée au lancement écrasée"
+    "tombe": "opens on the PC the connection the app’s own page wants ahead of a film",
+    "dit": ""
+   },
+   {
+    "id": "connexion-172-10",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "opens on the PC the connection the app’s own page wants ahead of a film",
+    "dit": ""
+   },
+   {
+    "id": "connexion-172-11",
+    "specs": [
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+    ],
+    "tombe": "opens on the PC the connection the app’s own page wants ahead of a film",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
-   "apps/electron-backend/src/app/services/close-to-tray.service.spec.ts",
-   "apps/electron-backend/src/app/services/close-to-tray.service.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
-   "apps/electron-backend/src/app/services/seen-images-cache.ts",
-   "apps/web/src/app/services/hidden-to-tray-pause.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/shared/util/src/lib/series-next-up.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/ipc-commands.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-up-next.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/series-playback-navigation.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.ts"
+   "apps/electron-backend/src/app/services/connections-ahead.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/connection-ahead.ts"
   ]
  }
 }
