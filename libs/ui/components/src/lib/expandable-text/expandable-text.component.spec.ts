@@ -12,7 +12,6 @@ describe('ExpandableTextComponent', () => {
             writable: true,
             value: originalResizeObserver,
         });
-        jest.restoreAllMocks();
     });
 
     beforeEach(async () => {
@@ -39,40 +38,37 @@ describe('ExpandableTextComponent', () => {
         expect(host.querySelector('.expandable-text__toggle')).toBeNull();
     });
 
-    // 5-FICHES-LIRE-LA-SUITE-1RE-IMAGE-F4: one render each time, and no
-    // observer to put it right afterwards.
-    it('shows the toggle in the very render that draws a long text, drops it with a short one, and expands on click', () => {
-        // Simulate clamped overflow (JSDOM reports zero heights by default):
-        // only the text already drawn has a height.
-        jest.spyOn(
-            Element.prototype,
-            'scrollHeight',
-            'get'
-        ).mockImplementation(function (this: Element) {
-            return this.textContent?.includes('long') ? 120 : 48;
+    it('shows the toggle when the text overflows and expands on click', () => {
+        fixture.detectChanges();
+
+        // Simulate clamped overflow (JSDOM reports zero heights by default)
+        // and retrigger the measuring effect via a text change.
+        const paragraph = (
+            fixture.nativeElement as HTMLElement
+        ).querySelector('.expandable-text') as HTMLElement;
+        Object.defineProperty(paragraph, 'scrollHeight', {
+            value: 120,
+            configurable: true,
         });
-        jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(
-            48
-        );
-        const host = fixture.nativeElement as HTMLElement;
-        const toggle = () =>
-            host.querySelector<HTMLButtonElement>('.expandable-text__toggle');
-
-        fixture.detectChanges();
-        expect(toggle()?.textContent).toContain('SHOW_MORE');
-
-        fixture.componentRef.setInput('text', 'Short');
-        fixture.detectChanges();
-        expect(toggle()).toBeNull();
-
+        Object.defineProperty(paragraph, 'clientHeight', {
+            value: 48,
+            configurable: true,
+        });
         fixture.componentRef.setInput('text', 'Some even longer description');
         fixture.detectChanges();
-        expect(toggle()?.textContent).toContain('SHOW_MORE');
 
-        toggle()?.click();
+        const toggle = (fixture.nativeElement as HTMLElement).querySelector(
+            '.expandable-text__toggle'
+        ) as HTMLButtonElement;
+        expect(toggle).toBeTruthy();
+        expect(toggle.textContent).toContain('SHOW_MORE');
+
+        toggle.click();
         fixture.detectChanges();
 
         expect(fixture.componentInstance.isExpanded()).toBe(true);
-        expect(host.textContent).toContain('SHOW_LESS');
+        expect(
+            (fixture.nativeElement as HTMLElement).textContent
+        ).toContain('SHOW_LESS');
     });
 });

@@ -245,6 +245,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
+        operation: 'DB_GET_CATALOG_REVISION',
+        args: [],
+        payload: {},
+    },
+    {
         operation: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
         args: [playlistId],
         payload: { playlistId },
@@ -596,24 +601,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_FIND_TITLE_SOURCES',
         args: [vodSourceRequest],
         payload: { request: vodSourceRequest },
-    },
-    {
-        operation: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
-        args: ['old-account', 'new-account'],
-        payload: { from: 'old-account', to: 'new-account' },
-    },
-    {
-        operation: 'DB_APPLY_ACCOUNT_TAKEOVER',
-        args: [
-            'old-account',
-            'new-account',
-            [{ type: 'movie', from: 11, to: 501 }],
-        ],
-        payload: {
-            from: 'old-account',
-            to: 'new-account',
-            choices: [{ type: 'movie', from: 11, to: 501 }],
-        },
     },
     {
         operation: 'DB_GET_VOD_SOURCE_PIN',

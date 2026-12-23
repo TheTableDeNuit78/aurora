@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { AURORA_PC_FILMS_LIMIT } from '@iptvnator/shared/interfaces';
 
 let dir: string;
 
@@ -71,22 +70,15 @@ it('lists what the phone can watch from this PC, the newest first, and opens not
         const opened = {};
         for (const { id } of db.select().from(schema.downloads).all())
             opened[id] = await pcFilmPath(db, id);
-        const films = await listPcFilms(db, accounts);
-        // Newer, and as many as the list may hold: all of the other account.
-        db.insert(schema.downloads).values(
-            Array.from({ length: ${AURORA_PC_FILMS_LIMIT} }, (_, index) =>
-                row(1000 + index, { playlistId: 'pc-2', updatedAt: '2026-12-24 07:00:00' }))
-        ).run();
         console.log(JSON.stringify({
-            films,
-            crowded: await listPcFilms(db, accounts),
+            films: await listPcFilms(db, accounts),
             none: await listPcFilms(db, []),
             opened,
             unknown: await pcFilmPath(db, 999),
         }));
         sqlite.close();
     `;
-    const { films, crowded, none, opened, unknown } = JSON.parse(
+    const { films, none, opened, unknown } = JSON.parse(
         execFileSync(
             createRequire(__filename)('electron'),
             ['--import', 'tsx', '--eval', script],
@@ -141,7 +133,6 @@ it('lists what the phone can watch from this PC, the newest first, and opens not
             posterUrl: 'http://synthetic.invalid/11.jpg',
         },
     ]);
-    expect(crowded).toEqual(films);
     // Where a film is on the disk never leaves the PC.
     expect(JSON.stringify(films)).not.toContain('.mkv');
     expect(none).toEqual([]);

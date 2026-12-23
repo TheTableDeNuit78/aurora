@@ -9,7 +9,7 @@
             class="sources-poster"
             [account]="account"
             [others]="otherAccounts()"
-            [canPrepare]="canPrepareOpen() || phonePrepares()"
+            [canPrepare]="canPrepareOpen()"
             [busy]="openAccountBusy()"
             [catalogue]="openCatalogue()"
             [deleteStep]="openAccountDeleteStep()"
@@ -22,7 +22,6 @@
             (remove)="removeAccount($event)"
             (stopDelete)="stopAccountDelete($event)"
             (add)="onAddPlaylist('xtream')"
-            (takeOver)="takeOver($event)"
             (clean)="openCleanup()"
         />
         <!-- 4-19: from two accounts, folded at first. -->

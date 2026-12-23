@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { PortalStatusType } from '../../xtream-state';
 import {
     createContentTestProviders,
@@ -219,22 +220,10 @@ describe('withContent warm start reads the saved catalogs together', () => {
         );
     });
 
-    // Idea 111: the account has a catalog, so its pages stay free: the open
-    // one is read first, and the next turn follows him to another page.
-    it('keeps the reads one after the other when a catalog is not fully imported, the open page first', async () => {
+    it('keeps the reads one after the other when a catalog is not fully imported', async () => {
         databaseService.getXtreamImportStatus.mockImplementation(
             async (_playlistId: string, type: StreamType) =>
                 type === 'series' ? 'idle' : 'completed'
-        );
-        store.openPage('live');
-        const loading: boolean[] = [];
-        dataSource.getContent.mockImplementation(
-            (_playlistId: string, _credentials: unknown, type: StreamType) => {
-                loading.push(store.isLoadingContent());
-                return type === 'live'
-                    ? liveGate.promise
-                    : Promise.resolve(ROWS[type]);
-            }
         );
 
         const initialization = store.initializeContent();
@@ -245,20 +234,15 @@ describe('withContent warm start reads the saved catalogs together', () => {
         expect(typesOf(dataSource.getContent, 2)).toEqual(['live']);
         expect(dataSource.getCachedContent).not.toHaveBeenCalled();
 
-        store.openPage('series');
         liveGate.resolve(LIVE);
         await initialization;
 
         expect(typesOf(dataSource.getContent, 2)).toEqual([
             'live',
-            'series',
             'movie',
+            'series',
         ]);
         expect(store.serialStreams()).toEqual(SERIES);
-        expect(store.vodStreams()).toEqual(MOVIES);
-        // Loading until the last of them, whichever it is.
-        expect(loading).toEqual([true, true, true]);
-        expect(store.isLoadingContent()).toBe(false);
     });
 
     it('hands an empty saved read back to the provider path, in its turn', async () => {
@@ -588,14 +572,75 @@ describe('withContent warm start reads the saved catalogs together', () => {
             expect(store.isContentInitialized()).toBe(true);
         });
 
-        it('reads nothing ahead when a catalog is not fully imported', async () => {
+        it('drops what it read ahead when a catalog is not fully imported', async () => {
             databaseService.getXtreamImportStatus.mockImplementation(
                 async (_playlistId: string, type: StreamType) =>
                     type === 'live' ? 'idle' : 'completed'
             );
 
-            await store.prefetchWarmContent('search');
+            await store.prefetchWarmContent('vod');
+            await store.publishWarmContent();
 
+            expect(store.vodStreams()).toEqual([]);
+            expect(store.vodCategories()).toEqual([]);
+        });
+
+        it('asks for the rows without waiting to know that the catalog is whole; dropped meanwhile, they stay dropped', async () => {
+            const dropped = createDeferred<string>();
+            databaseService.getXtreamImportStatus.mockReturnValue(
+                dropped.promise
+            );
+            const first = store.prefetchWarmContent('vod');
+            await store.reloadCategories();
+            dropped.resolve('completed');
+            await first;
+            await store.publishWarmContent();
+            expect(store.vodStreams()).toEqual([]);
+
+            const late = createDeferred<string>();
+            databaseService.getXtreamImportStatus.mockReturnValue(late.promise);
+            const older = store.prefetchWarmContent('vod');
+            const marks = createDeferred<string>();
+            databaseService.getXtreamImportStatus.mockReturnValue(
+                marks.promise
+            );
+            dataSource.getCachedContent.mockClear();
+            const ahead = store.prefetchWarmContent('vod');
+            expect(typesOf(dataSource.getCachedContent, 1)).toEqual([
+                'movie',
+                'live',
+            ]);
+
+            // The answer of an older read drops that one only.
+            late.resolve('idle');
+            await older;
+            marks.resolve('completed');
+            await ahead;
+            await store.publishWarmContent();
+            expect(store.vodStreams()).toEqual(MOVIES);
+        });
+
+        it('reads nothing ahead where no database keeps the rows (the browser)', async () => {
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    createContentTestProviders(TestContentStore, {
+                        dataSource,
+                        databaseService,
+                        xtreamApiService: {},
+                        pendingRestoreService,
+                        dataService: {},
+                    }),
+                    {
+                        provide: RuntimeCapabilitiesService,
+                        useValue: { supportsXtreamSqliteDataSource: false },
+                    },
+                ],
+            });
+
+            await TestBed.inject(TestContentStore).prefetchWarmContent('vod');
+
+            expect(dataSource.getCachedCategories).not.toHaveBeenCalled();
             expect(dataSource.getCachedContent).not.toHaveBeenCalled();
         });
 

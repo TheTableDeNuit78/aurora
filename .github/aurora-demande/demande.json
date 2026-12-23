@@ -1,112 +1,123 @@
 {
- "source": "4f15b3729d9916ae8bc96e2061f76d1e995adfec",
+ "source": "edf9daa98f13017db4d6779b03eb6d3998c5a291",
  "lots": [
   "commit",
-  "lire-suite.json"
+  "lot-repos.json",
+  "barre-e2e-1332.json",
+  "repos-e2e.json"
  ],
- "base": "b776e06b88961b8d2f3b8a40576b8a927fe9ad1e",
+ "base": "a6393bfe375dace8bdf8b426dad27a72aeda576e",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  }
+ ],
+ "fausses": [
+  {
+   "id": "repos-hauteur-oubliee",
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "loads more Xtream catalog items on scroll and restores the spot after opening VOD and series details",
+   "patch": "repos-hauteur-oubliee.patch",
+   "lieu": null
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-episode-playback-session-key.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download-metadata.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download.adapter.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-episode-titles.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-hero.presenter.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-position-compatibility.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-quick-start.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-resume.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-tmdb-seasons.service.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.back-navigation.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.detail-loading.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.playback-session-key.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.position-compatibility.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.resume.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.season-watch.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.spillover-prefetch.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-facets.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.tmdb-season.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-watch-toggle.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/season-descriptions.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/season-posters.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback-position-state.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-resume-target.token.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-season-watch.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-watch-toggles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-download-metadata.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-own-selection.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/xtream-series-download.adapter.spec.ts",
-   "libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-info-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-item-look.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-meta-state.util.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-meta.util.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-search.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-skeleton.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-utils.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container-look.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.progress-colour.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-description.util.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-tabs.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-tabs.phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-watch-toggle.util.spec.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts"
   ],
   "fausses": [
    {
-    "id": "lire-suite-texte-code-d-avant",
+    "id": "repos-jamais-sautees",
     "specs": [
-     "libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
-    "tombe": "shows the toggle in the very render that draws a long text",
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
     "dit": ""
    },
    {
-    "id": "lire-suite-texte-pas-suivi",
+    "id": "repos-titre-change-garde",
     "specs": [
-     "libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
-    "tombe": "shows the toggle in the very render that draws a long text",
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "repos-autre-largeur-gardee",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "repos-page-cachee",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "repos-jamais-apres-la-page-cachee",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "repos-sans-image",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
+    ],
+    "tombe": "waits for the list to rest, then for the page to be idle",
+    "dit": ""
+   },
+   {
+    "id": "repos-gardees-jamais-au-repos",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "repos-gardees-rangee-lachee",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts",
-   "libs/ui/components/src/lib/expandable-text/expandable-text.component.ts"
+   "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts"
   ]
  }
 }

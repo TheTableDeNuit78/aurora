@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+@@ -136,7 +136,7 @@ export class MeasuredCards {
+         this.renew(cards, cells);
+         const seen = readGridRows(host, grid);
+         // In another look, a card skipped still has its height of before.
+-        const stale = seen && seen.layout.look !== look && this.renew(cards);
++        const stale = seen && seen.layout.look !== look && !cards;
+         return stale ? readGridRows(host, grid) : seen;
+     }
+ 

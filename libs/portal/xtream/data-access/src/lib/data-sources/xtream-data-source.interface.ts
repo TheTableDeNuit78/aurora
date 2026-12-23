@@ -367,6 +367,13 @@ export interface IXtreamDataSource {
         type: StreamType
     ): Promise<XtreamContentItem[]>;
 
+    /**
+     * 5-FILMS-F3: reads a type's saved lists now, for the next
+     * `getCachedCategories` and `getCachedContent` to give without a wait.
+     * Only where a read costs one (the PC's database).
+     */
+    readAhead?(playlistId: string, type: 'movie' | 'series'): Promise<void>;
+
     // =========================================================================
     // Search Operations
     // =========================================================================

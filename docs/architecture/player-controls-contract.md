@@ -1038,9 +1038,6 @@ block in the stylesheet sizes the compact dock (14px gutters, 32px buttons,
 (`COMPACT_LAYOUT_MAX_WIDTH`, a `ResizeObserver` on the host) drives the
 template branches CSS cannot express — the inline volume slider versus
 its popover. Without `ResizeObserver` (unit tests) the mode stays `wide`.
-The controls are built out of the page (their host sits in an `@if`), where
-no width exists: `ControlsLayout.measure()` reads it again at the first
-render, before the first image, so a small player never shows the wide dock.
 
 A second threshold, `ROOMY_LAYOUT_MIN_WIDTH` (960px, `ControlsLayout.roomy`),
 gates the wide dock's extras: the subtitle/speed chips and the settings

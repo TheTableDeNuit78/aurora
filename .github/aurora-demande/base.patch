@@ -1,126 +1,516 @@
-diff --git a/libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts b/libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts
-index 51869226..ec6440d3 100644
---- a/libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts
-+++ b/libs/ui/components/src/lib/expandable-text/expandable-text.component.spec.ts
-@@ -12,7 +12,6 @@ describe('ExpandableTextComponent', () => {
-             writable: true,
-             value: originalResizeObserver,
-         });
--        jest.restoreAllMocks();
-     });
- 
-     beforeEach(async () => {
-@@ -39,40 +38,37 @@ describe('ExpandableTextComponent', () => {
-         expect(host.querySelector('.expandable-text__toggle')).toBeNull();
-     });
- 
--    // 5-FICHES-LIRE-LA-SUITE-1RE-IMAGE-F4: one render each time, and no
--    // observer to put it right afterwards.
--    it('shows the toggle in the very render that draws a long text, drops it with a short one, and expands on click', () => {
--        // Simulate clamped overflow (JSDOM reports zero heights by default):
--        // only the text already drawn has a height.
--        jest.spyOn(
--            Element.prototype,
--            'scrollHeight',
--            'get'
--        ).mockImplementation(function (this: Element) {
--            return this.textContent?.includes('long') ? 120 : 48;
--        });
--        jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(
--            48
+diff --git a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+index f9371bfc..ed595808 100644
+--- a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
++++ b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+@@ -692,8 +692,6 @@ async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
+ /**
+  * The list left at rest halfway down: every card joins it, above and below,
+  * so that the wheel builds none, and what the screen shows does not move.
+- * Off the screen they are skipped again, as tall as they were laid out: only
+- * a browser remembers a card's size.
+  */
+ async function expectCardsJoinAtRest(page: Page): Promise<void> {
+     const grid = catalogGrid(page);
+@@ -738,31 +736,6 @@ async function expectCardsJoinAtRest(page: Page): Promise<void> {
+             { timeout: 20000 }
+         )
+         .toEqual({ spacers: 0, holes: 0 });
+-    await expect
+-        .poll(() =>
+-            grid.evaluate((host: HTMLElement) => {
+-                const cards = Array.from(host.querySelectorAll('mat-card'));
+-                return cards.filter(
+-                    (card) =>
+-                        getComputedStyle(card).contentVisibility !== 'auto'
+-                ).length;
+-            })
+-        )
+-        .toBe(0);
+-    const [skipped, laidOut] = await grid.evaluate((host: HTMLElement) => {
+-        const cards = Array.from(
+-            host.querySelectorAll<HTMLElement>('mat-card')
 -        );
--        const host = fixture.nativeElement as HTMLElement;
--        const toggle = () =>
--            host.querySelector<HTMLButtonElement>('.expandable-text__toggle');
--
--        fixture.detectChanges();
--        expect(toggle()?.textContent).toContain('SHOW_MORE');
--
--        fixture.componentRef.setInput('text', 'Short');
-+    it('shows the toggle when the text overflows and expands on click', () => {
-         fixture.detectChanges();
--        expect(toggle()).toBeNull();
+-        const layOut = (value: string) => {
+-            for (const card of cards) card.style.contentVisibility = value;
+-            return host.scrollHeight;
+-        };
+-        const before = host.scrollHeight;
+-        const whole = layOut('visible');
+-        layOut('');
+-        return [before, whole];
+-    });
+-    expect(Math.abs(skipped - laidOut)).toBeLessThanOrEqual(1);
+     await moveBy(-600);
+     expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
+         2
+diff --git a/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts b/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
+index a53c48cb..b0a25df2 100644
+--- a/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
++++ b/apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts
+@@ -15,8 +15,6 @@ test.use({ serviceWorkers: 'block', viewport: { width: 1600, height: 900 } });
+  * in the exe). The account's space now loads both sheets' code at idle once
+  * it has opened. The lock of the cause: a script fetched between the click on
+  * a card and the sheet's address fails this test, whatever the machine's load.
+- * The Settings the same way (5-PAGES-CODE-AU-REPOS-F3): their 436 kB are read
+- * once the first page has rendered, not by their first click.
+  */
+ const ACCOUNT = { username: 'marketing', password: 'marketing' };
  
-+        // Simulate clamped overflow (JSDOM reports zero heights by default)
-+        // and retrigger the measuring effect via a text change.
-+        const paragraph = (
-+            fixture.nativeElement as HTMLElement
-+        ).querySelector('.expandable-text') as HTMLElement;
-+        Object.defineProperty(paragraph, 'scrollHeight', {
-+            value: 120,
-+            configurable: true,
-+        });
-+        Object.defineProperty(paragraph, 'clientHeight', {
-+            value: 48,
-+            configurable: true,
-+        });
-         fixture.componentRef.setInput('text', 'Some even longer description');
-         fixture.detectChanges();
--        expect(toggle()?.textContent).toContain('SHOW_MORE');
- 
--        toggle()?.click();
-+        const toggle = (fixture.nativeElement as HTMLElement).querySelector(
-+            '.expandable-text__toggle'
-+        ) as HTMLButtonElement;
-+        expect(toggle).toBeTruthy();
-+        expect(toggle.textContent).toContain('SHOW_MORE');
-+
-+        toggle.click();
-         fixture.detectChanges();
- 
-         expect(fixture.componentInstance.isExpanded()).toBe(true);
--        expect(host.textContent).toContain('SHOW_LESS');
-+        expect(
-+            (fixture.nativeElement as HTMLElement).textContent
-+        ).toContain('SHOW_LESS');
+@@ -83,8 +81,15 @@ async function watchNavigation(page: Page) {
      });
+ }
+ 
+-/** The scripts the click fetched before its address; what each one holds. */
+-async function expectNoScriptBeforeAddress(page: Page) {
++test('@xtream the first film sheet fetches no script between the click and its address: the space loaded its code at idle (H26 4-7)', async ({
++    page,
++    request,
++}) => {
++    const card = await openFilms(page, request);
++    await settle(page);
++    await watchNavigation(page);
++
++    await card.click();
+     await expect
+         .poll(() =>
+             page.evaluate(
+@@ -94,6 +99,7 @@ async function expectNoScriptBeforeAddress(page: Page) {
+             )
+         )
+         .toBeGreaterThan(0);
++    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
+ 
+     const fetched = await page.evaluate(() => {
+         const { clickAt, addressAt } = (
+@@ -140,23 +146,4 @@ async function expectNoScriptBeforeAddress(page: Page) {
+         `SCRIPTS ENTRE LE CLIC ET L'ADRESSE ${JSON.stringify(fetched)} ${JSON.stringify(contents)}`
+     );
+     expect(fetched, JSON.stringify(contents)).toEqual([]);
+-}
+-
+-test('@xtream the first film sheet, then the first Settings, fetch no script between the click and their address: loaded at idle (H26 4-7)', async ({
+-    page,
+-    request,
+-}) => {
+-    const card = await openFilms(page, request);
+-    await settle(page);
+-    await watchNavigation(page);
+-    await card.click();
+-    await expect(page).toHaveURL(/\/vod\/[^/]+\/[^/?#]+/);
+-    await expectNoScriptBeforeAddress(page);
+-
+-    await settle(page);
+-    await watchNavigation(page);
+-    // The web config has no `testIdAttribute`: the attribute, spelt out.
+-    await page.locator('[data-test-id="bar-settings"]').click();
+-    await expect(page).toHaveURL(/\/settings\/overview/);
+-    await expectNoScriptBeforeAddress(page);
  });
-diff --git a/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts b/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts
-index b7800340..a18c7d96 100644
---- a/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts
-+++ b/libs/ui/components/src/lib/expandable-text/expandable-text.component.ts
-@@ -2,7 +2,7 @@ import {
-     Component,
-     DestroyRef,
-     ElementRef,
--    afterRenderEffect,
-+    effect,
-     inject,
-     input,
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+index 554e7d49..4b5802b0 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+@@ -1,9 +1,4 @@
+-import {
+-    gridCards,
+-    gridItemKey,
+-    NearRows,
+-    readGridRows,
+-} from './grid-near-rows';
++import { gridItemKey, NearRows } from './grid-near-rows';
+ 
+ /**
+  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3, on the PC: the near rows alone
+@@ -15,8 +10,6 @@ import {
+ 
+ /** Nothing joins the page this soon after the list moved. */
+ export const GRID_REST_MS = 150;
+-/** `grid-list.component.scss`: skipped off the screen. */
+-const MEASURED = 'grid-card--measured';
+ 
+ /**
+  * The near rows, and those already on the page (`held`) when they touch. Far
+@@ -95,76 +88,9 @@ export class HeldGridRows {
+ }
+ 
+ /**
+- * The cards already measured. To be measured a card has to be laid out, off
+- * the screen too; left so, the 300 kept were all painted at each frame: down
+- * Films the wheel lost 1 408 ms, 327 without them (23 Dec 2026). Once a frame
+- * has shown it, the browser remembers a card's size (`contain-intrinsic-size:
+- * auto`): it may skip it again, its row stays as tall.
+- */
+-export class MeasuredCards {
+-    /** The title each card was shown with. */
+-    private readonly titles = new WeakMap<Element, object>();
+-    private shown: Element[] = [];
+-
+-    /** A frame is about to show these `cards`, `cells` their titles. */
+-    show(cards: readonly HTMLElement[], cells: readonly object[]): void {
+-        // On a hidden page, a card has no size to remember.
+-        if (!(cards[0]?.offsetHeight > 0)) return;
+-        cards.forEach((card, at) => {
+-            if (this.titles.has(card) || !cells[at]) return;
+-            this.titles.set(card, cells[at]);
+-            this.shown.push(card);
+-        });
+-    }
+-
+-    /** That frame is over: off the screen, they are skipped again. */
+-    keep(): void {
+-        for (const card of this.shown) {
+-            if (this.titles.has(card)) card.classList.add(MEASURED);
+-        }
+-        this.shown = [];
+-    }
+-
+-    /** {@link readGridRows}, each card it has to measure laid out first. */
+-    read(
+-        host: HTMLElement,
+-        grid: HTMLElement,
+-        cells: readonly object[],
+-        look: string | undefined
+-    ): ReturnType<typeof readGridRows> {
+-        const cards = gridCards(grid);
+-        this.renew(cards, cells);
+-        const seen = readGridRows(host, grid);
+-        // In another look, a card skipped still has its height of before.
+-        const stale = seen && seen.layout.look !== look && this.renew(cards);
+-        return stale ? readGridRows(host, grid) : seen;
+-    }
+-
+-    /**
+-     * Those with another title in `cells` are laid out again, every one
+-     * without `cells`; true when one of them was skipped.
+-     */
+-    private renew(
+-        cards: readonly Element[],
+-        cells?: readonly object[]
+-    ): boolean {
+-        let skipped = false;
+-        cards.forEach((card, at) => {
+-            const title = this.titles.get(card);
+-            if (!title || title === cells?.[at]) return;
+-            this.titles.delete(card);
+-            skipped ||= card.classList.contains(MEASURED);
+-            card.classList.remove(MEASURED);
+-        });
+-        return skipped;
+-    }
+-}
+-
+-/**
+- * Runs `step` once the list rests and the page is idle, after a frame that
+- * `frame` was told of; asked again while one waits, it waits no more. Never
+- * without `requestIdleCallback` (Safari, jest): a row is then built when the
+- * wheel reaches it.
++ * Runs `step` once the list rests and the page is idle; asked again while
++ * one waits, it waits no more. Never without `requestIdleCallback` (Safari,
++ * jest): a row is then built when the wheel reaches it.
+  */
+ export class GridRest {
+     private movedAt = performance.now();
+@@ -173,7 +99,6 @@ export class GridRest {
+ 
+     constructor(
+         private readonly view: Window | null,
+-        private readonly frame: () => void,
+         private readonly step: () => void
+     ) {}
+ 
+@@ -188,13 +113,9 @@ export class GridRest {
+         }
+         this.waiting = true;
+         const left = this.movedAt + GRID_REST_MS - performance.now();
+-        const next = () =>
+-            view.requestAnimationFrame(() => {
+-                if (!this.stopped) this.frame();
+-                view.requestIdleCallback(() => this.run());
+-            });
+-        if (left > 0) view.setTimeout(next, left);
+-        else next();
++        const idle = () => view.requestIdleCallback(() => this.run());
++        if (left > 0) view.setTimeout(idle, left);
++        else idle();
+     }
+ 
+     stop(): void {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+index 92fe9e88..561e769a 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+@@ -256,10 +256,9 @@ mat-card {
+ }
+ 
+ // ─── The rows near the screen only (Films and Series, PC and phone) ──────────
+-// Each row drawn is measured, so a card skips its layout only once it was
+-// (`MeasuredCards`, `grid-held-rows.ts`); the containment `auto` gave them
+-// stays, and nothing paints past where it did.
+-:host.grid-list--near-rows .grid-list__grid mat-card:not(.grid-card--measured) {
++// Each row drawn is measured, so no card skips its layout; the containment
++// `auto` gave them stays, and nothing paints past where it did.
++:host.grid-list--near-rows .grid-list__grid mat-card {
+     content-visibility: visible;
+     contain: layout style paint;
+ }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index e8cc1876..e333591a 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -321,39 +321,18 @@ describe('GridListComponent, the rows near the screen', () => {
+         expect(last.isConnected).toBe(false);
+     });
+ 
+-    it('builds the rows missing while the list rests, one at a time, and skips the cards measured', async () => {
+-        const frames: FrameRequestCallback[] = [];
++    it('builds the rows missing while the list rests, one at a time', async () => {
+         const idle: (() => void)[] = [];
+-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) =>
+-            frames.push(run)
+-        );
+         Object.assign(window, {
+             requestIdleCallback: (run: () => void) => idle.push(run),
+         });
+-        /** A frame, then an idle moment, until none is asked for. */
+-        const rest = async (each: () => void = () => undefined) => {
+-            for (let turn = 0; turn < 40; turn++) {
+-                if (!frames.length && !idle.length) return;
+-                for (const run of frames.splice(0)) run(0);
+-                idle.shift()?.();
+-                await render();
+-                each();
+-            }
+-        };
+-        const laidOut = () =>
+-            cards().filter(
+-                (each) => !each.classList.contains('grid-card--measured')
+-            );
+         let now = 0;
+         const clock = jest.spyOn(performance, 'now');
+         clock.mockImplementation(() => (now += 1000));
+         try {
+-            const list = movies(100, 28_000);
+-            await openKnown(list);
++            await openKnown(movies(100, 28_000));
+             await scrollTo(OFFSET + 3000);
+             const shown = cards();
+-            // None has been through a frame at rest: all are laid out.
+-            expect(laidOut()).toEqual(shown);
+             // Rows are missing above the near ones, and below.
+             expect(places()[0]).toBeGreaterThan(0);
+             const place = places()[8];
+@@ -362,44 +341,18 @@ describe('GridListComponent, the rows near the screen', () => {
+ 
+             let count = shown.length;
+             expect(count).toBeLessThan(45);
+-            await rest(() => {
++            for (let turn = 0; idle.length && turn < 40; turn++) {
++                idle.shift()?.();
++                await render();
+                 expect(cards().length - count).toBeLessThanOrEqual(4);
+                 count = cards().length;
+-            });
++            }
+ 
+             // The wheel finds every card, as when all were drawn at once.
+             expect(places()).toEqual(Array.from({ length: 100 }, (_, i) => i));
+             expect(shown.every((each) => each.isConnected)).toBe(true);
+             expect(topOf(place)).toBe(top);
+             expect(spacers()).toBe(0);
+-            // The lock on the cause: 300 cards kept laid out were painted
+-            // at each frame of the wheel.
+-            expect(laidOut()).toEqual([]);
+-
+-            // Another title at that place: its card is measured again. On a
+-            // hidden page it has no size to remember, so it waits.
+-            const renamed = (at: number) => {
+-                list[at] = { ...list[at] };
+-                fixture.componentRef.setInput('items', [...list]);
+-                return render();
+-            };
+-            await renamed(place);
+-            expect(laidOut()).toEqual([card(place)]);
+-            await rest();
+-            expect(laidOut()).toEqual([]);
+-            layout.hidden = true;
+-            await renamed(place + 1);
+-            await rest();
+-            expect(laidOut()).toEqual([card(place + 1)]);
+-            layout.hidden = false;
+-            FakeResizeObserver.resized();
+-            await rest();
+-            expect(laidOut()).toEqual([]);
+-
+-            // Other columns: what they remember is another height.
+-            layout.columns = 5;
+-            FakeResizeObserver.resized();
+-            expect(laidOut()).toEqual(cards());
+         } finally {
+             Reflect.deleteProperty(window, 'requestIdleCallback');
+         }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index 3ffa0d30..e66933d7 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -10,11 +10,10 @@ import {
      signal,
-@@ -112,24 +112,18 @@ export class ExpandableTextComponent {
-     private resizeObserver?: ResizeObserver;
+     untracked,
+ } from '@angular/core';
+-import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
++import { GridRest, HeldGridRows } from './grid-held-rows';
+ import {
+     canKeepNearRows,
+     drawnGridRows,
+-    gridCards,
+     gridItemKey,
+     gridOffsetIn,
+     gridRowAt,
+@@ -26,6 +25,7 @@ import {
+     gridSpacers,
+     isTouchPage,
+     nearGridRows,
++    readGridRows,
+     sameGridRows,
+     sameGridRowsLayout,
+ } from './grid-near-rows';
+@@ -143,7 +143,6 @@ export function createGridRows<T extends object>(
+     const held = touch ? null : new HeldGridRows();
+     /** Counts the rows that joined it at rest: the range is read again. */
+     const joined = signal(0);
+-    const measured = new MeasuredCards();
  
-     constructor() {
--        // After the render, never a plain `effect`: that one runs before the
--        // template draws the new text, so it measured the one before (none,
--        // the first time) and the toggle came one image late, pushing what
--        // follows (5-FICHES-LIRE-LA-SUITE-1RE-IMAGE-F4).
--        afterRenderEffect({
--            read: () => {
--                this.text();
--                const el = this.textEl()?.nativeElement;
--                if (!el) return;
-+        effect(() => {
-+            this.text();
-+            const el = this.textEl()?.nativeElement;
-+            if (!el) return;
- 
--                // untracked: measureOverflow reads isExpanded(); tracking it
--                // would re-run this effect (and rebuild the ResizeObserver)
--                // on every toggle click.
--                untracked(() => {
--                    this.measureOverflow(el);
--                    this.observeOverflow(el);
--                });
--            },
-+            // untracked: measureOverflow reads isExpanded(); tracking it
-+            // would re-run this effect (and rebuild the ResizeObserver) on
-+            // every toggle click.
-+            untracked(() => {
-+                this.measureOverflow(el);
-+                this.observeOverflow(el);
-+            });
+     const tops = computed(() => {
+         const drawn = layout();
+@@ -225,7 +224,7 @@ export function createGridRows<T extends object>(
+         const grid = gridElement();
+         const { parts, spacers } = drawn.window;
+         if (!grid || suspended() || parts[0].end === 0) return null;
+-        const seen = measured.read(host, grid, drawn.cells, layout()?.look);
++        const seen = readGridRows(host, grid);
+         if (!seen) {
+             // Hidden before its first measure; hidden later, it stays as is.
+             if (!layout()) whole.set(true);
+@@ -237,7 +236,8 @@ export function createGridRows<T extends object>(
+         if (parts.length > 1 && layout()?.columns !== columns) {
+             // Drawn for other columns, two parts share a row: which height
+             // is a spacer's cannot be told. A card says how tall a row can be.
+-            const tall = gridCards(grid).map((card) => card.offsetHeight);
++            const cards = grid.querySelectorAll<HTMLElement>('mat-card');
++            const tall = Array.from(cards, (card) => card.offsetHeight);
+             news = heights.guess(look, Math.max(...tall));
+         } else {
+             const rows = parts.reduce(
+@@ -321,7 +321,6 @@ export function createGridRows<T extends object>(
+     const measure = (): void =>
+         untracked(() => {
+             if (destroyRef.destroyed || !near()) return;
+-            if (held) rest.ask();
+             const seen = read();
+             if (!seen) return;
+             const before = layout();
+@@ -355,12 +354,8 @@ export function createGridRows<T extends object>(
+             }
          });
  
-         this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
+-    const canRest = () => near() && !!layout() && !whole() && !suspended();
+-    const show = () =>
+-        measured.show(gridCards(canRest() ? gridElement() : null), drawn.cells);
+-    const rest = new GridRest(host.ownerDocument.defaultView, show, () => {
+-        if (!canRest()) return;
+-        measured.keep();
++    const rest = new GridRest(host.ownerDocument.defaultView, () => {
++        if (!near() || !layout() || whole() || suspended()) return;
+         const shown = range();
+         // A row the focus already keeps changes nothing: the next one.
+         while (held?.grow(tops().length - 1)) {
+@@ -387,7 +382,8 @@ export function createGridRows<T extends object>(
+ 
+     const cardPlace = (target: EventTarget | null): number | null => {
+         const card = (target as HTMLElement | null)?.closest?.('mat-card');
+-        const index = gridCards(gridElement()).indexOf(card as HTMLElement);
++        const all = gridElement()?.querySelectorAll(':scope > mat-card') ?? [];
++        const index = Array.from(all).findIndex((each) => each === card);
+         return drawn.cells[index]?.at ?? null;
+     };
+     // By touch, the card come back to from its sheet or its menu has the
+@@ -441,6 +437,7 @@ export function createGridRows<T extends object>(
+                 resizeObserver?.observe(grid);
+             }
+             measure();
++            if (held) rest.ask();
+         },
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+index ab9c4ca5..582dfb44 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+@@ -158,26 +158,19 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         const clock = jest.spyOn(performance, 'now');
+         clock.mockImplementation(() => now);
+         const later: [() => void, number][] = [];
+-        const frames: (() => void)[] = [];
+         const idle: (() => void)[] = [];
+         const view = {
+             setTimeout: (run: () => void, ms: number) => later.push([run, ms]),
+-            requestAnimationFrame: (run: () => void) => frames.push(run),
+             requestIdleCallback: (run: () => void) => idle.push(run),
+         } as unknown as Window;
+-        const frame = jest.fn();
+         const step = jest.fn();
+-        const rest = new GridRest(view, frame, step);
++        const rest = new GridRest(view, step);
+ 
+         rest.ask();
+         rest.ask();
+         expect(later).toEqual([[expect.any(Function), GRID_REST_MS]]);
+         now = GRID_REST_MS;
+         later.pop()?.[0]();
+-        // A frame first: the browser remembers the size of what it shows.
+-        expect(idle).toHaveLength(0);
+-        frames.pop()?.();
+-        expect(frame).toHaveBeenCalledTimes(1);
+         // The wheel turns before the page is idle: from there again.
+         now += 40;
+         rest.moved();
+@@ -185,7 +178,6 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         expect(step).not.toHaveBeenCalled();
+         now += GRID_REST_MS;
+         later.pop()?.[0]();
+-        frames.pop()?.();
+         idle.pop()?.();
+         expect(step).toHaveBeenCalledTimes(1);
+ 
+@@ -193,14 +185,12 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         rest.ask();
+         expect(later).toHaveLength(0);
+         rest.stop();
+-        frames.pop()?.();
+         idle.pop()?.();
+-        expect(frame).toHaveBeenCalledTimes(2);
+         expect(step).toHaveBeenCalledTimes(1);
+ 
+         // No window, or a browser without it: nothing is asked.
+-        new GridRest(null, frame, step).ask();
+-        new GridRest({} as Window, frame, step).ask();
++        new GridRest(null, step).ask();
++        new GridRest({} as Window, step).ask();
+         clock.mockRestore();
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 92324efc..389449b1 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -266,11 +266,6 @@ export function sameGridRows(a: GridRowsWindow, b: GridRowsWindow): boolean {
+     );
+ }
+ 
+-export function gridCards(grid: HTMLElement | null): HTMLElement[] {
+-    const cards = grid?.querySelectorAll<HTMLElement>(':scope > mat-card');
+-    return Array.from(cards ?? []);
+-}
+-
+ /** Top of the grid's first row within the scroll content. */
+ export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
+     const hostTop = host.getBoundingClientRect().top + host.clientTop;

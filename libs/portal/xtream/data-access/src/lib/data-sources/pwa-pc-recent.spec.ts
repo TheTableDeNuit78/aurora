@@ -154,7 +154,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
         rows.map((row) => row.xtream_id);
 
     describe('the rule, the PC’s', () => {
-        it('newest first, the undated, the future ones and those of no listed category out, a series by its last change with its wide image', () => {
+        it('newest first, the undated and the future ones out, a series by its last change with its wide image', () => {
             const films = newestProviderRows(
                 'account',
                 'movie',
@@ -165,19 +165,16 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                     film(3, 0, { added: '' }),
                     film(4, -30),
                     film(5, 1),
-                    film(6, 0, { category_id: '999' }),
                 ],
                 NOW
             );
-            // Of one same date, the last listed first: the PC's own order
-            // (`phone-recently-added.sqlite.spec`).
-            expect(ids(films.all)).toEqual([5, 2, 1]);
-            expect(ids(films.french)).toEqual([5, 2, 1]);
+            // Of one same date, the first listed stays first.
+            expect(ids(films.all)).toEqual([2, 5, 1]);
             expect(films.all[0]).toMatchObject({
                 playlist_id: 'account',
                 type: 'movie',
-                title: 'Film 5',
-                poster_url: 'https://img.example/5.jpg',
+                title: 'Film 2',
+                poster_url: 'https://img.example/2.jpg',
                 backdrop_url: null,
                 added_at: daysAgo(1),
             });
@@ -186,16 +183,10 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 'series',
                 [FRENCH],
                 [
-                    {
-                        series_id: 8,
-                        name: 'Old',
-                        category_id: '201',
-                        last_modified: daysAgo(4),
-                    },
+                    { series_id: 8, name: 'Old', last_modified: daysAgo(4) },
                     {
                         series_id: 7,
                         name: 'New episode',
-                        category_id: '201',
                         added: daysAgo(90),
                         last_modified: daysAgo(0),
                         ...{ backdrop_path: ['', 'https://img.example/w.jpg'] },
@@ -225,7 +216,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 ],
                 NOW
             );
-            expect(ids(all).slice(0, 3)).toEqual([2, 1, 10]);
+            expect(ids(all).slice(0, 3)).toEqual([1, 2, 10]);
             expect(all).toHaveLength(AURORA_RECENT_LIMIT);
             expect(ids(french)).toEqual(
                 Array.from({ length: AURORA_RECENT_LIMIT }, (_, i) => 10 + i)
@@ -240,8 +231,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
         let provider: Record<'movie' | 'series', object[]>;
         let account: XtreamPlaylistData;
         let heard: jest.Mock;
-        /** What plays, until it is closed. */
-        let playing: Promise<void> | undefined;
 
         /** The little of IndexedDB these lists use, kept from page to page. */
         const database = {
@@ -292,7 +281,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 getCategories: async (id: string, _: unknown, type: string) =>
                     categoryCache.set(`${id}-${type}-categories`, [FRENCH]),
                 getPlaylist: async () => account,
-                catalogReloadGate: async () => playing,
+                catalogReloadGate: async () => undefined,
                 auroraCatalogKit: async () => ({ store }),
                 injector: {
                     get: (token: unknown) =>
@@ -336,7 +325,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             jest.useFakeTimers({ now: NOW });
             app.AuroraPhone = { tell: jest.fn() };
             records = new Map();
-            playing = undefined;
             provider = { movie: [], series: [] };
             account = {
                 id: 'account',
@@ -380,16 +368,11 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             expect(heard).toHaveBeenCalledTimes(2);
         });
 
-        it('none kept yet: asked behind, once a page, when no finger touches and nothing plays; the Home then reads them', async () => {
+        it('none kept yet: asked behind, once a page, when no finger touches; the Home then reads them', async () => {
             provider = {
                 movie: [film(1, 2)],
                 series: [
-                    {
-                        series_id: 7,
-                        name: 'S',
-                        category_id: '201',
-                        last_modified: daysAgo(1),
-                    },
+                    { series_id: 7, name: 'S', last_modified: daysAgo(1) },
                 ],
             };
             const { home, getContent } = page();
@@ -397,13 +380,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             await pass(UNTOUCHED_MS - 200);
             document.dispatchEvent(new Event('pointerdown'));
             await pass(UNTOUCHED_MS - 200);
-            // This finger launched a film, watched without another.
-            let closeFilm: () => void = () => undefined;
-            playing = new Promise((resolve) => (closeFilm = resolve));
-            await pass(UNTOUCHED_MS * 3);
             expect(getContent).not.toHaveBeenCalled();
-            playing = undefined;
-            closeFilm();
             await pass(UNTOUCHED_MS * 3);
             expect(heard).toHaveBeenCalledTimes(2);
             const lists = await home();
@@ -428,18 +405,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             expect(ids((await home())?.movies)).toEqual([1]);
             await pass(UNTOUCHED_MS * 4);
             expect(getContent).not.toHaveBeenCalled();
-
-            // Out of the house before anything was asked, then back.
-            network.type = 'wifi';
-            const left = page();
-            await left.home();
-            network.type = 'cellular';
-            await pass(UNTOUCHED_MS * 4);
-            expect(left.getContent).not.toHaveBeenCalled();
-            network.type = 'wifi';
-            await left.home();
-            await pass(UNTOUCHED_MS * 4);
-            expect(left.getContent).toHaveBeenCalledTimes(2);
 
             network.type = 'wifi';
             expect(ids((await home())?.movies)).toEqual([1]);

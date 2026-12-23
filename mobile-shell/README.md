@@ -35,7 +35,6 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
   s'est fermée ;
 - `AppPage` : la page « L'app » des Réglages ;
 - `AppUpdate` : une version plus neuve, de la page ou de l'app ; `CalmMode` : la page calmée quand le téléphone chauffe ou se vide ;
-- `PhoneNetwork` : le réseau du téléphone, le seul endroit qui le connaît ;
 - `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
 - `TextSize` : la taille des caractères du téléphone, suivie jusqu'à 130 % (le texte seul, jamais les cadres ni les icônes) ;
 - `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink ») ; « openTrailer », une bande-annonce que YouTube
@@ -105,11 +104,6 @@ plein écran se couche d'elle-même. L'heure se voit partout sauf dans le grand 
 le lecteur couché (`_phone-notch.scss`) ; celle du bas et du clavier est à la page. Un moteur de page d'avant le 144 ne lui en dit
 rien : l'app garde alors tout elle-même.
 
-**Une liste du fournisseur est gardée une seule fois** (la plus grosse de Hugo : 106 623 films, 44 Mo) : dans les morceaux où
-elle est arrivée, vérifiée au passage (`JsonCheck`), servie à la page depuis eux. Chacune a droit au quart de la mémoire de
-l'app ; une liste M3U, lue comme un texte, au huitième. La page qui n'attend plus (« Arrêter la synchronisation ») ferme sa
-connexion : le téléchargement s'arrête aussi chez le fournisseur (`Caller`).
-
 **Le petit serveur ne répond qu'à sa page** : toute app du téléphone peut joindre `127.0.0.1`. Un code neuf à chaque
 lancement (`PageKey`) est posé en cookie juste avant d'ouvrir la page (`MainActivity.show()`) ; sans lui, tout est refusé (403),
 les fichiers de la page compris. Un essai qui parle au serveur passe donc par la page.
@@ -130,8 +124,6 @@ pas changé de forme : le jour où `libs/shared/interfaces/src/lib/indexed-db.co
 seconde. L'app en fait la carte d'Android : `PagePlayer` y tient la place de la vidéo, sans jamais demander le son à Android ; la
 page le tient déjà, et le film s'arrêterait et repartirait sans fin. En pause, la carte reste 10 minutes au plus. Cachée, l'app ne
 peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte n'a plus de bouton, la toucher ouvre l'app et relance le film.
-Des écouteurs débranchés, le téléphone qui sonne ou un appel qui commence : « pause ». L'appel fini, Android rend le son et le
-moteur de la page relancerait le film seul ; `phone.js` n'accepte alors que les départs demandés par la page (C643).
 La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
 la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app.
 
@@ -144,14 +136,6 @@ sa source et sa place.
 **Le mode calme** (`CalmMode`) : 10 % de batterie ou moins sans chargeur, « Économie d'énergie », ou le téléphone chaud. Une page
 n'en sait rien : l'app le lui dit (« calm ») quand ça change, et à chaque page neuve. La page le lit dans `PHONE_CALM`, ses
 feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, aucune fiche demandée d'avance. Rien ne disparaît.
-
-**Le réseau** (`PhoneNetwork`) : la page sait seulement qu'il y en a un. L'app lui dit (« network »), quand ça change et à chaque
-page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
-compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé, et si les gros envois attendent (`waits`). Un VPN
-sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()` et `savesData()` (`phone-network.ts`),
-jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; allumé d'origine) fait attendre les listes du
-catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
-demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
 
 Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
 
@@ -175,16 +159,14 @@ cd mobile-shell/android && ./gradlew :backend:check :app:assembleRelease -PtestK
 
 `-PtestKey` signe avec la clé d'essai publique (`app/debug.keystore`), et la version finit par « -essai ». Sans lui, il
 faut la vraie clé, par quatre variables : `TVSHELL_KEYSTORE_PATH`, `TVSHELL_KEYSTORE_PASSWORD`, `TVSHELL_KEY_ALIAS`,
-`TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app d'essai se ferme dès que son écran attend le réseau ou
-une base de données (`ScreenThread.java`) : un essai la voit alors tomber, et sa panne dit où. L'app vise Android 16, accepte Android 14 et plus, pour une
+`TVSHELL_KEY_PASSWORD` ; sinon la fabrication s'arrête. L'app vise Android 16, accepte Android 14 et plus, pour une
 seule puce (`arm64-v8a`).
 
-- `./gradlew :backend:check` : les suites du serveur.
+- `./gradlew :backend:check` : les quatorze suites du serveur.
 - `node mobile-shell/tests/release-key.mjs` : la fabrication refuse sans la clé.
 - `node mobile-shell/tools/check-apk.mjs <app.apk>` : lit l'app construite et la refuse si elle demande un accord ou
   porte un service qui n'est pas dans `tools/apk-rights.json`, si elle dit ou montre « IPTVnator », s'il manque une
-  licence, si elle cherche ses mises à jour ailleurs que chez nous, ou si un morceau natif (le décodeur) ne s'ouvrirait pas
-  sur un téléphone à pages de 16 Ko. `ANDROID_HOME` donné ; ses essais :
+  licence, ou si elle cherche ses mises à jour ailleurs que chez nous. `ANDROID_HOME` donné ; ses essais :
   `node --test mobile-shell/tools/*.test.mjs`.
 - `node --test mobile-shell/tests/*.test.mjs` : le manifeste, le serveur en Node et le faux fournisseur.
 - `node mobile-shell/tests/android-bridge.mjs emulator-5554` (et les autres `android-*.mjs`) : sur un téléphone

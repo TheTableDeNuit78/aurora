@@ -1,7 +1,5 @@
 package fr.aurora.telephone.backend;
 
-import java.util.Arrays;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -11,10 +9,6 @@ import java.util.Map;
  */
 public class ProviderException extends Exception {
     private static final long serialVersionUID = 1L;
-
-    /** Not a cut on the way nor a refused certificate: someone is there. The PC's HOST_LEVEL_FAILURE_CODES. */
-    private static final List<String> SILENCE =
-        Arrays.asList("ENOTFOUND", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ETIMEDOUT");
 
     /** HTTP status of the provider's answer, or 0 for network failures. */
     public final int status;
@@ -40,11 +34,6 @@ public class ProviderException extends Exception {
 
     public boolean hasHttpStatus() {
         return status > 0;
-    }
-
-    /** Nothing came from the provider's own address, not even an error or a way to another one. */
-    boolean isSilence() {
-        return !hasHttpStatus() && !initialResponded && SILENCE.contains(code);
     }
 
     /** {@code { message, status, code? }} as normalizeProviderError() builds it. */

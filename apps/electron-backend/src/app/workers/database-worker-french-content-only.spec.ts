@@ -395,4 +395,40 @@ describe('database worker French-only content', () => {
             [expect.objectContaining({ success: true, result: true })],
         ]);
     });
+
+    // 5-FILMS-F3: a list read ahead is shown only under the number it was
+    // read with; the rule turned on or off, or any write, gives another.
+    it('numbers the saved catalogs, anew after the rule or a write', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { handle, port } = await startWorker({});
+        let asked = 0;
+        const ask = async (operation: string, payload: object = {}) => {
+            const requestId = `number-${++asked}`;
+            await handle({
+                type: 'request',
+                requestId,
+                operation,
+                payload,
+            } as DbWorkerIncomingMessage);
+            return port.postMessage.mock.calls
+                .map(([message]) => message as { requestId?: string })
+                .find((message) => message.requestId === requestId) as {
+                result?: unknown;
+            };
+        };
+        const number = async () =>
+            (await ask('DB_GET_CATALOG_REVISION')).result;
+
+        const first = await number();
+        expect(first).toEqual(expect.any(Number));
+        expect(await number()).toBe(first);
+
+        await handle({ type: 'french-content-only', active: true });
+        const ruled = await number();
+        expect(ruled).not.toBe(first);
+
+        // Refused by this empty base: a failed write may have kept a part.
+        await ask('DB_SET_APP_STATE', { key: 'synthetic', value: '1' });
+        expect(await number()).not.toBe(ruled);
+    });
 });
