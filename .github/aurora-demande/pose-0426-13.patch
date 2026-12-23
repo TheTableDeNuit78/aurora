@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..3c07fb1 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -118,7 +118,6 @@ export class WebPlayerLiveReturn {
+         const { ticket } = this;
+         const place = await this.askAccount();
+         // Another channel since, or his own start: no longer its place.
+-        if (ticket !== this.ticket) return place;
+         this.engineFull = place === 'full';
+         return place === 'free' || place === 'unknown'
+             ? this.engineGoes(place)

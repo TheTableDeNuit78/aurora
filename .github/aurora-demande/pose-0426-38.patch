@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..8447ec7 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -162,8 +162,6 @@ export class WebPlayerLiveReturn {
+     /** The player took its failure back: a stuck channel that moves again. */
+     recovered(): void {
+         if (this.phaseState() !== 'waiting') return;
+-        this.giveBack();
+-        this.cancel();
+     }
+ 
+     /** The network is back: no need to wait for the next try. */

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..5492895 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -240,7 +240,7 @@ export class WebPlayerLiveReturn {
+         if (ticket !== this.ticket) return;
+         if (place === 'free' || place === 'unknown') return this.start();
+         // Its account does not answer either: the provider is still down.
+-        if (place === 'unreachable') return this.wait();
++        if (place === 'unreachable') return this.start();
+         const { issue } = this;
+         this.phaseState.set(null);
+         this.fullState.set(true);

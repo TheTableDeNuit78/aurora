@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..c54b691 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -113,7 +113,7 @@ export class WebPlayerLiveReturn {
+     async engineAsks(): Promise<PlaceAfterCut> {
+         // A cut film: `WebPlayerCutRestart` takes the failure that follows.
+         if (!this.deps.isLive()) return this.askAccount();
+-        if (!this.lost && !this.cutAgain()) return this.engineGoes('unknown');
++        if (!this.lost && this.backAt === 0) return this.engineGoes('unknown');
+         this.lose();
+         const { ticket } = this;
+         const place = await this.askAccount();

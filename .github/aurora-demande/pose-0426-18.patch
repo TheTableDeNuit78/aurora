@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..94bbdc6 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -273,7 +273,7 @@ export class WebPlayerLiveReturn {
+     private cutAgain(): boolean {
+         return (
+             typeof this.backAt === 'number' &&
+-            Date.now() - this.backAt < LIVE_CUT_AGAIN_MS
++            Date.now() - this.backAt < 0
+         );
+     }
+ 

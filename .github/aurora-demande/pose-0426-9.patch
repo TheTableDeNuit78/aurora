@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index af0d122..eaa2d8b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -60,7 +60,6 @@ export class HtmlVideoMpegTs {
+             },
+             secondsPlayed: () => secondsPlayed(this.config.video()),
+             onReconnecting: () => this.config.onReconnecting?.(),
+-            askPlace: this.config.askPlace?.(),
+         });
+         this.startEngine(url, beforeLoad);
+     }

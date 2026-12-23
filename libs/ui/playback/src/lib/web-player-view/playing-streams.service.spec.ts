@@ -121,12 +121,10 @@ describe('PlayingStreamsService (compte plein)', () => {
     });
 
     it('adds the streams the probes opened to the stops (R4-compte-plein-faux)', () => {
-        const openedSince = jest.fn(() => [
-            { url: 'http://x/live/u/p/7.ts', at: 5_500 },
-        ]);
+        const openedWithin = jest.fn(() => ['http://x/live/u/p/7.ts']);
         TestBed.configureTestingModule({
             providers: [
-                { provide: StreamProbeService, useValue: { openedSince } },
+                { provide: StreamProbeService, useValue: { openedWithin } },
             ],
         });
         const streams = TestBed.inject(PlayingStreamsService);
@@ -135,7 +133,7 @@ describe('PlayingStreamsService (compte plein)', () => {
             'http://x/movie/u/p/1.mp4',
             'http://x/live/u/p/7.ts',
         ]);
-        expect(openedSince).toHaveBeenCalledWith(60_000, 6_000);
+        expect(openedWithin).toHaveBeenCalledWith(60_000, 6_000);
         TestBed.resetTestingModule();
     });
 
@@ -348,62 +346,6 @@ describe('PlayingStreamsService (compte plein)', () => {
         expect(kept()).toContain('42.mkv');
         stopAgain();
         expect(streams.stoppedWithin(60_000, 4_000)).toEqual([film]);
-    });
-
-    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1: the provider keeps the newest
-    // connection, so what it counts after a cut is whoever took the place.
-    it('forgets what an account let go before a place was lost there, and nothing else', () => {
-        jest.useFakeTimers({ now: 100_000 });
-        const probed = 'http://x/live/u/p/7.ts';
-        TestBed.configureTestingModule({
-            providers: [
-                {
-                    provide: StreamProbeService,
-                    useValue: {
-                        openedSince: () => [
-                            { url: probed, at: 60_000 },
-                            { url: probed, at: 100_001 },
-                        ],
-                    },
-                },
-            ],
-        });
-        try {
-            const streams = TestBed.inject(PlayingStreamsService);
-            const closed = 'http://x/movie/u/p/1.mp4';
-            const elsewhere = 'http://x/live/a/b/2.ts';
-            streams.begin(closed, () => 50_000)();
-            streams.begin(elsewhere, () => 50_000)();
-            // The same account, from another of its servers.
-            const film = 'http://y/movie/u/p/42.mkv';
-            const close = streams.begin(film, () => 100_001);
-            expect(streams.stoppedWithin(600_000, 100_001)).toEqual([
-                closed,
-                elsewhere,
-                probed,
-                probed,
-            ]);
-
-            streams.placeLost(film);
-            expect(streams.stoppedWithin(600_000, 100_001)).toEqual([
-                elsewhere,
-                probed,
-            ]);
-            expect(streams.stopsWithin(600_000, 100_001)).toEqual([
-                { url: elsewhere, at: 50_000 },
-                { url: probed, at: 100_001 },
-            ]);
-            // Nor for the next run (C319 b).
-            expect(JSON.stringify({ ...localStorage })).not.toContain('1.mp4');
-
-            // His again, then closed: that stop counts.
-            streams.placeBack(film);
-            close();
-            expect(streams.stoppedWithin(600_000, 100_001)).toContain(film);
-        } finally {
-            TestBed.resetTestingModule();
-            jest.useRealTimers();
-        }
     });
 
     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
@@ -805,31 +747,6 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         expect(send).toHaveBeenCalledTimes(2);
     });
 
-    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1.
-    it('hears back the downloads the provider cut: its stops from before go, said again once', async () => {
-        const other = { url: 'http://x/live/a/b/2.ts', at: T - 2_000 };
-        const after = { url: FILM, at: T - 500 };
-        send.mockResolvedValue([
-            { url: 'http://x/movie/u/p/9.mkv', at: T - 1_000 },
-        ]);
-        const streams = start();
-        streams.begin(FILM, () => T - 2_000)();
-        streams.begin(other.url, () => other.at)();
-        streams.begin(after.url, () => after.at)();
-        TestBed.tick();
-        await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
-        expect(send.mock.calls[0][0]).toHaveLength(3);
-        expect(streams.stoppedWithin(60_000, T)).toEqual([other.url, FILM]);
-
-        // The phone's « Compte plein » and the next download hear it too.
-        for (let second = 0; second < 5; second++) {
-            TestBed.tick();
-            await jest.advanceTimersByTimeAsync(PC_STOPS_SEND_MS);
-        }
-        expect(send).toHaveBeenCalledTimes(2);
-        expect(send).toHaveBeenLastCalledWith([other, after]);
-    });
-
     it('sends the stops of the last six minutes, the 64 most recent', () => {
         const streams = start();
         const edge = T + PC_STOPS_SEND_MS - AURORA_PLAYING_STOPPED_MS;
@@ -1037,45 +954,6 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
         expect(anywhere.playingNow()).toEqual([PHONE, film]);
         tell([PHONE, film]);
         expect(anywhere.elsewhereHeldNow()).toEqual([PHONE, film]);
-    });
-
-    // 3R-PLACE-PERDUE-ARRETS-D-AVANT-F1.
-    it('a place lost on either device takes both devices’ stops from before away, once', () => {
-        const T = 10_000_000;
-        jest.useFakeTimers({ now: T });
-        try {
-            const here = 'http://x/movie/u/p/1.mp4';
-            const there = 'http://x/movie/u/p/2.mp4';
-            const film = 'http://x/movie/u/p/42.mkv';
-            const streams = TestBed.inject(PlayingStreamsService);
-            streams.begin(here, () => T - 2_000)();
-            (window as unknown as Record<string, unknown>)[
-                AURORA_ELSEWHERE_STOPPED_GLOBAL
-            ] = [
-                { url: there, at: T - 2_000 },
-                { url: there, at: T + 2_000 },
-            ];
-            // Cut on the phone before this service was made.
-            tell([film], [film]);
-            const anywhere = TestBed.inject(PlayingAnywhereService);
-            expect(streams.stoppedWithin(60_000, T)).toEqual([]);
-            expect(anywhere.elsewhereStoppedWithin(60_000, T)).toEqual([there]);
-
-            // Said again while its message stays up: the same loss.
-            streams.begin(here, () => T + 1_000)();
-            jest.setSystemTime(T + 5_000);
-            tell([film], [film]);
-            expect(streams.stoppedWithin(60_000, T + 5_000)).toEqual([here]);
-
-            // Another one cut there.
-            tell([PHONE], [PHONE]);
-            expect(streams.stoppedWithin(60_000, T + 5_000)).toEqual([]);
-            expect(anywhere.elsewhereStoppedWithin(60_000, T + 5_000)).toEqual(
-                []
-            );
-        } finally {
-            jest.useRealTimers();
-        }
     });
 
     it("keeps this app's stops only: the phone's are someone else's for a 407", () => {

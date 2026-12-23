@@ -873,7 +873,9 @@
             "RETRY_HINT": "Reprend à la même seconde, mais peut couper l’autre personne"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnexion…"
+            "RECONNECTING": "Reconnexion…",
+            "CHANNEL_DOWN": "La chaîne est coupée, je réessaie",
+            "STOP": "Arrêter"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Quelqu’un est déjà sur ce compte",

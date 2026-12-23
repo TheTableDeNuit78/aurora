@@ -873,7 +873,9 @@
             "RETRY_HINT": "Resumes at the same second, but may cut the other person off"
         },
         "CUT_RESTART": {
-            "RECONNECTING": "Reconnecting…"
+            "RECONNECTING": "Reconnecting…",
+            "CHANNEL_DOWN": "The channel is down, trying again",
+            "STOP": "Stop"
         },
         "ACCOUNT_IN_USE": {
             "TITLE": "Somebody is already on this account",

@@ -67,7 +67,10 @@ import {
 import { AccountFactsService } from './account-facts.service';
 import { CatalogueCountsMemory } from './catalogue-counts-memory';
 import { keepPosterAccountActive } from './poster-account-activation';
-import { keepPcCatalogueCounted, pcCatalogueUrl } from './pc-catalogue-counts';
+import {
+    isCatalogueAsked,
+    keepPcCatalogueCounted,
+} from './pc-catalogue-counts';
 import { isAccount, showsAccountPoster } from './account-poster';
 import {
     AccountCatalogue,
@@ -261,15 +264,15 @@ export class WorkspaceSourcesComponent {
      * T19d: the open account's catalogue, counted in the app's database; its
      * last count while it counts again, « … » the first time. On the phone, an
      * Xtream account's comes from the PC's server (T-TEL-COMPTES-CATALOGUE,
-     * `pc-catalogue-counts.ts`). Where nothing is stored to count (a plain web
-     * page, a Stalker portal, which IPTVnator reads on demand): `unknown`,
-     * « — ».
+     * `pc-catalogue-counts.ts`), or from the lists the phone app keeps. Where
+     * nothing is stored to count (a plain web page, a Stalker portal, which
+     * IPTVnator reads on demand): `unknown`, « — ».
      */
     readonly openCatalogue = computed<AccountCatalogue | 'unknown' | null>(
         () => {
             const open = this.openAccount();
             if (!open) return null;
-            if (!this.canPrepareOpen() && !pcCatalogueUrl(open))
+            if (!this.canPrepareOpen() && !isCatalogueAsked(open))
                 return 'unknown';
             const counted = this.counted();
             return counted?.id === open._id
@@ -302,7 +305,8 @@ export class WorkspaceSourcesComponent {
             this.allPlaylists,
             this.injector
         );
-        // On the phone, the PC's server gives the catalogue's counts.
+        // On the phone, the PC's server gives the catalogue's counts, or the
+        // app counts what it keeps.
         keepPcCatalogueCounted(this, this.counted, this.injector);
         effect(() => this.lastCounts.keep(this.counted()));
 

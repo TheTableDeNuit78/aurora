@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/place-before-restart.ts b/libs/ui/playback/src/lib/web-video-support/place-before-restart.ts
+index 495791d..c86ebf6 100644
+--- a/libs/ui/playback/src/lib/web-video-support/place-before-restart.ts
++++ b/libs/ui/playback/src/lib/web-video-support/place-before-restart.ts
+@@ -36,7 +36,7 @@ export class PlaceBeforeRestart {
+      * engine still says is part of the same cut.
+      */
+     get inCharge(): boolean {
+-        return this.asking || this.taken;
++        return this.taken;
+     }
+ 
+     before(steps: PlaceBeforeRestartSteps): void {

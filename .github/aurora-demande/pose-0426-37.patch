@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..bf1074f 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -13,7 +13,7 @@ import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.
+ import type { PlayingStreamsService } from './playing-streams.service';
+ 
+ /** How often a channel still down is asked for, once its engine gave up. */
+-export const LIVE_RETURN_EVERY_MS = 30_000;
++export const LIVE_RETURN_EVERY_MS = 8_000;
+ 
+ /** The channel opened again may stay this long without a picture. */
+ export const LIVE_RETURN_OPENING_MS = 20_000;

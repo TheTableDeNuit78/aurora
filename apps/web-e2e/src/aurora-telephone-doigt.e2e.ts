@@ -1,6 +1,8 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
+import { tropPetits } from './touch-target.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -24,110 +26,48 @@ import {
 const LANGUE = 'iptvnator:preferred-language';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const DEBOUT = { width: 390, height: 844 };
-const DOIGT = 48;
 const CHARGE = { timeout: 20_000 };
 
-/** Les boutons trop petits sous le doigt, dans toute la page ouverte. */
-async function tropPetits(page: Page): Promise<string[]> {
-    return page.evaluate(async (doigt) => {
-        const BOUTON =
-            'button, a[href], summary, select, [role="button"], [role="tab"], ' +
-            '[role="radio"], [role="switch"], [role="checkbox"], [role="menuitem"], ' +
-            '.grid-card-fav';
-        const deuxImages = () =>
-            new Promise((fini) =>
-                requestAnimationFrame(() => requestAnimationFrame(fini))
-            );
-        const nom = (e: Element) => {
-            const id = e.getAttribute('data-test-id') ?? e.id;
-            const classes = [...e.classList]
-                .filter((c) => !/^(ng|cdk|mat-(mdc|ripple|un))|--|^is-/.test(c))
-                .slice(0, 2);
-            const parent = e.parentElement?.classList[0];
-            return (
-                [e.tagName.toLowerCase(), ...classes].join('.') +
-                (id ? `#${id}` : classes.length ? '' : ` dans .${parent}`)
-            );
-        };
-        /** Où va l'appui : à lui, à un autre bouton, hors de l'écran, à rien. */
-        const appui = (e: Element, x: number, y: number) => {
-            const touche = document.elementFromPoint(x, y);
-            if (!touche) return 'bord';
-            if (e.contains(touche)) return 'lui';
-            const autre = touche.closest(BOUTON);
-            return autre && !autre.contains(e) ? 'voisin' : 'rien';
-        };
-        const vus = new Map<string, number>();
-        const petits = new Set<string>();
-        for (const e of document.querySelectorAll<HTMLElement>(BOUTON)) {
-            const cle = nom(e);
-            // Les trois premiers d'une rangée disent tout d'elle.
-            if ((vus.get(cle) ?? 0) >= 3) continue;
-            if (
-                e.matches(':disabled, [inert] *') ||
-                getComputedStyle(e).pointerEvents === 'none' ||
-                !e.checkVisibility({
-                    opacityProperty: true,
-                    visibilityProperty: true,
-                })
-            )
-                continue;
-            e.scrollIntoView({
-                block: 'center',
-                inline: 'center',
-                behavior: 'instant',
-            });
-            await deuxImages();
-            const b = e.getBoundingClientRect();
-            const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2];
-            if (!b.width || !b.height || appui(e, cx, cy) !== 'lui') continue;
-            vus.set(cle, (vus.get(cle) ?? 0) + 1);
-            const cote = (dx: number, dy: number) => {
-                for (let i = 1; i <= doigt; i++) {
-                    const ou = appui(e, cx + dx * i, cy + dy * i);
-                    if (ou !== 'lui') return { va: i - 0.5, ou };
-                }
-                return { va: doigt, ou: 'lui' };
-            };
-            const axes = [
-                [cote(-1, 0), cote(1, 0)],
-                [cote(0, -1), cote(0, 1)],
-            ];
-            const juste = axes.every(
-                ([un, deux]) =>
-                    un.va + deux.va >= doigt - 1 ||
-                    [un, deux].every(
-                        ({ va, ou }) =>
-                            va >= doigt / 2 - 1 ||
-                            ou === 'voisin' ||
-                            ou === 'bord'
-                    )
-            );
-            if (juste) continue;
-            const [large, haut] = axes.map(([un, deux]) =>
-                Math.round(un.va + deux.va)
-            );
-            petits.add(
-                `${cle} : dessiné ${Math.round(b.width)} × ${Math.round(b.height)}, touché ${large} × ${haut}`
-            );
-        }
-        return [...petits];
-    }, DOIGT);
-}
+/**
+ * La vidéo en pause : en lecture, ses commandes se cachent 2,5 s après le
+ * dernier geste, et la mesure les sauterait. Elle reprend à la fin, si les
+ * commandes sont encore là : le mini-lecteur part d'un film qui joue.
+ */
+const enPause = (page: Page) => ({
+    avant: () =>
+        page.evaluate(() =>
+            document.querySelectorAll('video').forEach((v) => v.pause())
+        ),
+    apres: async () => {
+        await expect(
+            page.locator('.player-controls__bar--visible'),
+            'les commandes mesurées'
+        ).toBeVisible({ timeout: 1_000 });
+        await page.evaluate(() =>
+            document.querySelectorAll('video').forEach((v) => void v.play())
+        );
+    },
+});
 
 /** Son nom, et comment il s'ouvre depuis l'écran d'avant. */
-type Ecran = [nom: string, ouvre: () => Promise<unknown>];
+type Ecran = [
+    nom: string,
+    ouvre: () => Promise<unknown>,
+    tenu?: ReturnType<typeof enPause>,
+];
 
 /** Chaque écran ouvert puis mesuré ; le premier qui manque n'arrête rien. */
 async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
     const dits: string[] = [];
-    for (const [nom, ouvre] of ecrans) {
+    for (const [nom, ouvre, tenu] of ecrans) {
         try {
             await ouvre();
+            await tenu?.avant();
             // Rien qui glisse encore.
             await page.waitForTimeout(1_000);
             for (const petit of await tropPetits(page))
                 dits.push(`${nom} — ${petit}`);
+            await tenu?.apres();
         } catch (erreur) {
             const [ligne] = String(erreur).split('\n');
             dits.push(`${nom} — PAS MESURÉ : ${ligne} (${page.url()})`);
@@ -250,6 +190,29 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
                         'lib-dashboard-hero-phone'
                     ),
             ],
+            [
+                'Films, la feuille du tri',
+                async () => {
+                    await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
+                    await page.getByTestId('catalog-sort-pill').click();
+                    await expect(
+                        page.getByTestId('catalog-choice-sheet')
+                    ).toBeVisible();
+                },
+            ],
+            [
+                "Films, le menu d'une carte",
+                async () => {
+                    await ouvrir(page, `${base}/vod`, 'app-grid-list mat-card');
+                    await page
+                        .locator('app-grid-list mat-card')
+                        .first()
+                        .click({ button: 'right' });
+                    await expect(
+                        page.getByTestId('catalog-card-hide')
+                    ).toBeVisible();
+                },
+            ],
             ...catalogue('Films', 'vod'),
             ...catalogue('Séries', 'series'),
         ]);
@@ -294,6 +257,15 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
                         '/workspace/sources',
                         'app-account-poster, .poster'
                     ),
+            ],
+            [
+                'Comptes, Modifier',
+                async () => {
+                    await page.getByTestId('account-edit').click();
+                    await expect(
+                        page.locator('app-playlist-info')
+                    ).toBeVisible();
+                },
             ],
         ]);
     });
@@ -363,6 +335,7 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
                         .click(CHARGE);
                     await expect(retour).toBeVisible(CHARGE);
                 },
+                enPause(page),
             ],
             [
                 'Le mini-lecteur',
@@ -378,6 +351,25 @@ test.describe('@telephone chaque bouton se touche sur 48 points', () => {
                         page.locator('[data-testid="mini-close"]')
                     ).toBeVisible();
                 },
+            ],
+            [
+                'Le lecteur du Direct',
+                async () => {
+                    await chainesQuiJouent(page);
+                    await ouvrir(
+                        page,
+                        `${base}/live`,
+                        'mat-card.grid-card--tile'
+                    );
+                    await page
+                        .locator('mat-card.grid-card--tile')
+                        .first()
+                        .click();
+                    await expect(
+                        page.locator('.live-player-phone__title')
+                    ).toBeVisible(CHARGE);
+                },
+                enPause(page),
             ],
         ]);
     });

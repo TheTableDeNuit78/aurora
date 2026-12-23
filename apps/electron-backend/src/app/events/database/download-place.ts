@@ -6,21 +6,10 @@ import {
     type StreamAccount,
 } from '@iptvnator/shared/interfaces';
 import * as schema from '../../database/schema';
-import {
-    noteDownloadCut,
-    placeLostLately,
-    streamsLetGo,
-} from '../../services/streams-let-go';
+import { streamsLetGo } from '../../services/streams-let-go';
 import { requestWithValidatedRedirects } from '../../util/validated-axios';
 import { broadcastDownloadUpdate } from './download-broadcast';
 import type { DownloadsDatabase, DownloadTask } from './download-task';
-import {
-    answeredStatus,
-    getNetworkErrorCode,
-    InterruptedTransferError,
-    isRetainableNetworkCode,
-    RefusedTransferError,
-} from './download-transfer-errors';
 
 /**
  * 3R-TELECHARGEMENT-COUPE-REPREND-LA-PLACE-F1: the provider keeps the newest
@@ -58,35 +47,14 @@ export async function waitUnlessStopped(
 }
 
 /**
- * Once this download failed with `error`, is the account's place somebody
- * else's? Cut while it was coming, or refused — unless the film is missing, or
- * the server broken: what the account counts next is then not this download,
- * and taking it for ours would cut whoever has it.
- */
-export function losesPlace(task: DownloadTask, error: unknown): boolean {
-    const status = answeredStatus(error);
-    if (status !== undefined) {
-        return status >= 400 && status < 500 && ![404, 410].includes(status);
-    }
-    if (error instanceof RefusedTransferError) return true;
-    return (
-        task.place === 'held' &&
-        (error instanceof InterruptedTransferError ||
-            isRetainableNetworkCode(getNetworkErrorCode(error)))
-    );
-}
-
-/**
  * Before the first request: the places this app's own streams left a moment
  * ago, which the provider still counts, are taken out — as before any start.
- * Without an answer it starts, as a film does, except when a download has just
- * lost its place on this account: whoever took it may still have it.
  */
 export function waitForPlaceToStart(
     db: DownloadsDatabase,
     task: DownloadTask
 ): Promise<Place> {
-    return waitWhileFull(db, task, streamsLetGo, placeLostLately);
+    return waitWhileFull(db, task, streamsLetGo);
 }
 
 /**
@@ -110,9 +78,7 @@ export function waitForPlaceAfterCut(
 async function waitWhileFull(
     db: DownloadsDatabase,
     task: DownloadTask,
-    ours: (account: StreamAccount) => number,
-    /** Without an answer, may somebody have the place? */
-    taken: (account: StreamAccount) => boolean = () => false
+    ours: (account: StreamAccount) => number
 ): Promise<Place> {
     const account = xtreamAccountOfStream({
         streamUrl: task.url,
@@ -121,32 +87,20 @@ async function waitWhileFull(
     if (!account) return 'unknown';
 
     let place = await askPlace(task, account, ours);
-    let wasFull = false;
-    // Once it was full, no answer since says nothing of the place.
-    while (
-        place === 'full' ||
-        (place === 'unreachable' && (wasFull || taken(account)))
-    ) {
-        if (isStopped(task)) return 'full';
-        const full = place === 'full';
-        if (!task.waitsForPlace || (full && !wasFull)) {
-            console.warn(
-                `[Downloads] ${task.fileName}: ${full ? 'the account is in use' : 'the account does not answer'}, waits`
-            );
-            task.waitsForPlace = true;
-            // Before the row says it: the page asks as soon as it reads it.
-            if (task.place === 'lost') noteDownloadCut(task.url);
-            await tellRow(db, task, 'queued', full ? WAITS_FOR_PLACE : null);
-        }
-        wasFull ||= full;
+    if (place !== 'full' || isStopped(task)) return place;
+
+    console.warn(`[Downloads] ${task.fileName}: the account is in use, waits`);
+    task.waitsForPlace = true;
+    await tellRow(db, task, 'queued', WAITS_FOR_PLACE);
+    // It was full: no answer since says nothing of the place.
+    while (place === 'full' || place === 'unreachable') {
         await waitUnlessStopped(task, PLACE_CHECK_EVERY_MS);
         if (isStopped(task)) return 'full';
         place = await askPlace(task, account, ours);
     }
-    if (task.waitsForPlace && !isStopped(task)) {
-        task.waitsForPlace = false;
-        await tellRow(db, task, 'downloading', null);
-    }
+    if (isStopped(task)) return 'full';
+    task.waitsForPlace = false;
+    await tellRow(db, task, 'downloading', null);
     return place;
 }
 

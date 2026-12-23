@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..c1925a9 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -102,7 +102,6 @@ export class WebPlayerLiveReturn {
+         if (this.noticeTimer !== null || this.noticeState()) return;
+         this.noticeTimer = setTimeout(() => {
+             this.noticeTimer = null;
+-            this.noticeState.set(true);
+         }, LIVE_RETURN_NOTICE_MS);
+     }
+ 

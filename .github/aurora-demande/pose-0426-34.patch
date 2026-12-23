@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index bedd1e7..a129344 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -152,7 +152,7 @@ export class WebPlayerLiveReturn {
+     /** A time report of the channel shown. */
+     heard(playing: boolean | undefined): void {
+         // Waiting, a dead engine may still play what it had buffered.
+-        if (!playing || this.lost) return;
++        if (!playing) return;
+         this.played = true;
+         if (this.backAt === null) this.backAt = Date.now();
+         this.dropNotice();
