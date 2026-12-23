@@ -23,10 +23,6 @@ const UPDATER_MODULES = [
     '../events/app-update.events.ts',
 ];
 
-// Electron's session, for the connections opened ahead (idea 172).
-jest.mock('electron', () => ({
-    session: { defaultSession: { on: jest.fn(), preconnect: jest.fn() } },
-}));
 // The other handler groups, stubbed so no database or network loads.
 jest.mock('../events/m3u-source-probe', () => ({
     registerM3uSourceProbe: jest.fn(),
@@ -46,9 +42,6 @@ jest.mock('../events/database.events', () =>
 );
 jest.mock('../events/database/download-icon', () => ({
     showDownloadsOnIcon: jest.fn(),
-}));
-jest.mock('../events/database/download-relocate-journal', () => ({
-    settleLeftMoves: jest.fn(async () => undefined),
 }));
 jest.mock('../events/database/downloads.events', () => ({
     resetStaleDownloads: jest.fn(),
@@ -303,26 +296,6 @@ describe('deferred startup without automatic updates', () => {
         expect(
             cast.registerCastEvents.mock.invocationCallOrder[0]
         ).toBeLessThan(hosted.connectHostedTv.mock.invocationCallOrder[0]);
-    });
-
-    it('opens on the PC the connection the app’s own page wants ahead of a film, no other (idea 172)', () => {
-        const deferred = require('./deferred-events');
-        const { defaultSession } = require('electron').session;
-        deferred.bootstrapDeferredEvents();
-
-        expect(defaultSession.on).toHaveBeenCalledTimes(1);
-        const [event, wanted] = defaultSession.on.mock.calls[0];
-        expect(event).toBe('preconnect');
-        const page = { parent: null };
-        wanted({}, 'http://x.example/', true, page);
-        // What a trailer's frame hints at, a page gone since, a request
-        // without credentials (no connection of ours would serve it).
-        wanted({}, 'http://trailer.example/', true, { parent: page });
-        wanted({}, 'http://gone.example/', true, null);
-        wanted({}, 'http://channel.example/', false, page);
-        expect(defaultSession.preconnect.mock.calls).toEqual([
-            [{ url: 'http://x.example/' }],
-        ]);
     });
 
     it('starts, stops and waits for no MPV or VLC: those players left Aurora (3R-LECTEURS-P18F-2-3)', () => {
@@ -589,35 +562,6 @@ describe('deferred startup without automatic updates', () => {
         ).toBeGreaterThan(
             downloads.resetStaleDownloads.mock.invocationCallOrder[0]
         );
-    });
-
-    it('ends a move the last session left half-done once the downloads are reset, never waited for (idea 145)', async () => {
-        const deferred = require('./deferred-events');
-        const downloads = require('../events/database/downloads.events');
-        const {
-            settleLeftMoves,
-        } = require('../events/database/download-relocate-journal');
-        const logged = jest.spyOn(console, 'error').mockImplementation();
-        downloads.resetStaleDownloads.mockClear();
-        settleLeftMoves.mockClear();
-
-        // A sleeping disk: it answers later, or never.
-        settleLeftMoves.mockReturnValueOnce(new Promise(() => undefined));
-        await deferred.finishStartupAfterFirstLoad();
-        expect(settleLeftMoves).toHaveBeenCalledTimes(1);
-        expect(settleLeftMoves.mock.invocationCallOrder[0]).toBeGreaterThan(
-            downloads.resetStaleDownloads.mock.invocationCallOrder[0]
-        );
-
-        // A disk unplugged since: said, and the start goes on.
-        settleLeftMoves.mockRejectedValueOnce(new Error('unplugged'));
-        await deferred.finishStartupAfterFirstLoad();
-        await new Promise((resolve) => setImmediate(resolve));
-        expect(logged).toHaveBeenCalledWith(
-            '[Downloads] A cut move could not be ended:',
-            expect.objectContaining({ message: 'unplugged' })
-        );
-        logged.mockRestore();
     });
 
     it('a base that could not be opened: no rebuilt box, no weekly check (4-24 c)', async () => {

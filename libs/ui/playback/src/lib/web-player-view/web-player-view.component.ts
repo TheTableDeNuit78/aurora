@@ -256,6 +256,8 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly reconnecting = this.cuts.reconnecting;
     readonly accountFull = this.cuts.accountFull;
     readonly cutFacts = this.cutRestart.facts;
+    /** No other address, version or source starts by itself meanwhile. */
+    readonly pausedByAurora = this.cuts.hushed;
     private readonly recovery = new WebPlayerRecoveryController({
         recoverySession: this.recoverySession,
         applicationHandoff: this.applicationHandoff,
@@ -272,6 +274,9 @@ export class WebPlayerViewComponent implements OnDestroy {
         offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
+            // A film's screen would start its next source. Direct, whose
+            // spinner this failure ends, asks `pausedByAurora` itself.
+            if (this.pausedByAurora() && !this.resolvedIsLive()) return;
             this.playbackFailed.emit(code);
         },
         tryCutRestart: (issue) => this.cuts.take(issue),
@@ -327,7 +332,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         // Idea 37: the network back restarts what the cut broke, at once.
         // Not under « Compte plein »: it would cut whoever took the place.
         whenOnline(() => {
-            if (this.liveReturn.online()) return;
+            if (this.cuts.online()) return;
             if (!this.accountFull()) this.retryFailedPlayback(true);
         });
         followFilmRedemands(
@@ -338,7 +343,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         // bubble, it is heard on its way down.
         this.fullscreenSurface.addEventListener(
             'play',
-            () => this.cutRestart.resumed(),
+            () => this.cuts.resumed(),
             true
         );
         this.fullscreenSurface.addEventListener(FILM_WANTED, (event) => {
@@ -403,7 +408,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.playbackReconnecting.emit();
     }
 
-    /** The phone app is hidden: the channel gave its connection back. */
+    /** The phone app hid, or a paused channel was cut: no connection left. */
     handleConnectionLetGo(binding: PlaybackBinding): void {
         if (this.ownsBinding(binding)) this.liveReturn.letGo();
     }

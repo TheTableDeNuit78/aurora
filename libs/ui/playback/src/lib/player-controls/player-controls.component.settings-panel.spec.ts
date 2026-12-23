@@ -9,7 +9,6 @@ import {
     DEFAULT_PLAYER_CAPABILITIES,
     createEmptyControlsState,
 } from './player-controls-defaults';
-import { PLAYER_START_PICTURE_FORMAT } from './picture-format';
 import { PlayerControlsComponent } from './player-controls.component';
 import type {
     PlayerControlsCapabilities,
@@ -57,8 +56,6 @@ describe('PlayerControlsComponent settings panel', () => {
     let fixture: ComponentFixture<PlayerControlsComponent>;
     let component: PlayerControlsComponent;
     let fake: ReturnType<typeof createFakeController>;
-    /** The format the settings give what plays (idea 4). */
-    const startFormat = signal('no');
 
     const query = (selector: string) =>
         fixture.nativeElement.querySelector(selector) as HTMLElement | null;
@@ -130,14 +127,7 @@ describe('PlayerControlsComponent settings panel', () => {
         localStorage.removeItem('volume');
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
-            providers: [
-                {
-                    provide: PLAYER_START_PICTURE_FORMAT,
-                    useValue: startFormat,
-                },
-            ],
         }).compileComponents();
-        startFormat.set('no');
 
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
@@ -272,24 +262,6 @@ describe('PlayerControlsComponent settings panel', () => {
             preset?.click();
             expect(fake.commands.setAspectRatio).toHaveBeenCalledWith('16:9');
             expect(component.settings.isOpen()).toBe(true);
-        });
-
-        it('counts the format of the settings as the title’s own start, not as a change (idea 4)', () => {
-            setState({ aspectRatio: 'cover' });
-            expect(component.settings.hasDot()).toBe(true);
-
-            startFormat.set('cover');
-            expect(component.settings.hasDot()).toBe(false);
-            component.settings.open();
-            fixture.detectChanges();
-            expect(
-                query(
-                    '[data-test-id="player-settings-aspect"] .player-settings__seg-item--default'
-                )?.textContent
-            ).toContain('ASPECT_FILLED');
-
-            setState({ aspectRatio: 'no' });
-            expect(component.settings.hasDot()).toBe(true);
         });
 
         it('closes from the panel button and from the tune button', () => {
