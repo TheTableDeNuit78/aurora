@@ -9,9 +9,11 @@ import {
     initDatabase,
     SCHEMA_GENERATION,
 } from '@iptvnator/shared/database';
-import type {
-    PhoneDatabaseMessage,
-    PhoneDatabaseQuestion,
+import {
+    databaseChannel,
+    PHONE_DATABASE_REQUESTS,
+    type PhoneDatabaseMessage,
+    type PhoneDatabaseQuestion,
 } from '@iptvnator/shared/interfaces';
 import { buildPhoneWorker } from '../../../../build-phone-worker';
 import type {
@@ -114,8 +116,16 @@ describe("the phone's database worker", () => {
         expect((result as { movie: number }).movie).toBeLessThan(4000);
 
         // What only the PC has is refused, never left without an answer.
-        for (const channel of ['DB_RECOVER_LEGACY_PLAYLISTS', 'DB_NOT_ONE'])
+        const pcOnly = [
+            'DB_RECOVER_LEGACY_PLAYLISTS',
+            'DB_SEARCH_PROGRAMMES',
+            'XTREAM_UPDATE_CATALOG',
+        ];
+        for (const channel of [...pcOnly, 'DB_NOT_ONE'])
             expect(await page.ask(channel)).toMatchObject({ success: false });
+        // The page is offered all the rest.
+        const offered = PHONE_DATABASE_REQUESTS.map(databaseChannel);
+        expect([...offered, ...pcOnly].sort()).toEqual(pc.channels.sort());
 
         const made = new Database(getDatabasePath(), { readonly: true });
         try {
@@ -356,7 +366,8 @@ async function pcApp() {
             answered,
             refused
         );
-    return { ask, told, close: closeWorkerDatabase };
+    const channels = [...handlers.keys()];
+    return { ask, told, channels, close: closeWorkerDatabase };
 }
 
 /** PhoneBase.java's part: one statement asked, one answer, all in JSON. */

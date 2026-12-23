@@ -1,4 +1,7 @@
-import type { ElectronBridgeDbOperationEvent } from './electron-api.interface';
+import type {
+    ElectronBridgeApi,
+    ElectronBridgeDbOperationEvent,
+} from './electron-api.interface';
 
 /**
  * What the page of the phone's app says to the worker of its database (4.12,
@@ -27,3 +30,72 @@ export type PhoneDatabaseMessage =
 export function databaseChannel(method: string): string {
     return method.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase();
 }
+
+/**
+ * All that this worker answers: what the PC's handlers in it do, but a repair
+ * of the PC app's past, and the programmes, kept in another file there
+ * (`phone-worker.spec.ts` holds the list to them).
+ */
+export const PHONE_DATABASE_REQUESTS = [
+    'dbAddFavorite',
+    'dbAddRecentItem',
+    'dbCancelOperation',
+    'dbCheckXtreamCatalogConnection',
+    'dbClearPlaybackPosition',
+    'dbClearPlaybackPositionsBatch',
+    'dbClearPlaylistRecentItems',
+    'dbClearRecentlyViewed',
+    'dbClearXtreamImportCache',
+    'dbCountContentByType',
+    'dbCreatePlaylist',
+    'dbDeleteAllPlaylists',
+    'dbDeletePlaylist',
+    'dbDeleteXtreamContent',
+    'dbGetAllCategories',
+    'dbGetAllGlobalFavorites',
+    'dbGetAllPlaybackPositions',
+    'dbGetAppPlaylist',
+    'dbGetAppPlaylistFavoriteChannels',
+    'dbGetAppPlaylistMetas',
+    'dbGetAppPlaylists',
+    'dbGetAppState',
+    'dbGetCategories',
+    'dbGetContent',
+    'dbGetContentByXtreamId',
+    'dbGetContentByXtreamIds',
+    'dbGetFavorites',
+    'dbGetFavoritesForBackup',
+    'dbGetGlobalRecentlyAdded',
+    'dbGetPlaybackPosition',
+    'dbGetPlaylist',
+    'dbGetRecentItems',
+    'dbGetRecentPlaybackPositions',
+    'dbGetRecentlyViewed',
+    'dbGetSeriesPlaybackPositions',
+    'dbGetXtreamDetailAnswers',
+    'dbHasCategories',
+    'dbHasContent',
+    'dbIsFavorite',
+    'dbKeepXtreamDetailAnswer',
+    'dbMigrateAppPlaylists',
+    'dbRemoveFavorite',
+    'dbRemoveRecentItem',
+    'dbRemoveRecentItemsBatch',
+    'dbReorderGlobalFavorites',
+    'dbReplaceAllPlaybackPositions',
+    'dbRestoreXtreamFavorites',
+    'dbRestoreXtreamUserData',
+    'dbSaveCategories',
+    'dbSaveContent',
+    'dbSavePlaybackPosition',
+    'dbSavePlaybackPositionsBatch',
+    'dbSearchContent',
+    'dbSetAppState',
+    'dbSetContentMetadataIfMissing',
+    'dbSetPlaylistServerTimezone',
+    'dbTitlesToldApartByCountry',
+    'dbUpdateCategoryVisibility',
+    'dbUpdatePlaylist',
+    'dbUpsertAppPlaylist',
+    'dbUpsertAppPlaylists',
+] as const satisfies readonly (keyof ElectronBridgeApi)[];

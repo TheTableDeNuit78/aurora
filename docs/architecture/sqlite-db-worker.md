@@ -900,7 +900,8 @@ process environment.
 
 ### The phone's worker
 
-`node apps/electron-backend/build-phone-worker.js` builds the same
+`node apps/electron-backend/build-phone-worker.js`, which
+`mobile-shell/scripts/bundle-pwa.sh` runs for the app, builds the same
 `database.worker.ts` for the page of the phone's app, into
 `dist/apps/phone-worker/phone-base.worker.js`, with the handlers of seven files
 of `events/database/` in front of it (`phone-worker.ts`). The page posts
@@ -928,7 +929,10 @@ take from the PC is given by `src/app/workers/phone/`:
 Any other module of Node reached from `database.worker.ts` stops this build,
 never the PC's: give its piece in `build-phone-worker.js`.
 `phone-worker.spec.ts` asks the built worker and the PC's the same things and
-compares the answers and the tables. Nothing loads the bundle yet.
+compares the answers and the tables, and holds `PHONE_DATABASE_REQUESTS` to what
+it answers. `openPhoneDatabase()` (`libs/services`, `phone-database.ts`) is the
+page's side: the names of the PC's bridge, a worker started by the first
+request, and another after one that fell. Nothing opens it yet.
 
 ### Worker path resolution
 

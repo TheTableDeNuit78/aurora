@@ -183,6 +183,27 @@ public class PhoneBaseTest {
         again.close();
     }
 
+    public void testTitlesThatLeaveGiveTheirRoomBack() throws IOException {
+        File file = file();
+        File beside = new File(file.getPath() + "-wal");
+        PhoneBase base = new PhoneBase(file.getPath());
+        says(base, "CREATE TABLE films (id INTEGER PRIMARY KEY, name TEXT)");
+        says(base, "WITH RECURSIVE n(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM n WHERE id < ?) "
+            + "INSERT INTO films SELECT id, hex(randomblob(500)) FROM n", 12000);
+        assertTrue("written beside first: " + beside.length(), beside.length() > 2 * PhoneBase.MAX_WAL_BYTES);
+        says(base, "UPDATE films SET name = 'Un' WHERE id = 1");
+        assertTrue("what was beside is gone: " + beside.length(), beside.length() <= PhoneBase.MAX_WAL_BYTES);
+        base.close();
+        // As a day later. Nothing asks for the room: it comes with this SQLite, and a next one must keep it.
+        base = new PhoneBase(file.getPath());
+        long full = file.length();
+        says(base, "DELETE FROM films WHERE id > 3000");
+        says(base, "PRAGMA wal_checkpoint(TRUNCATE)");
+        assertTrue("three quarters left: " + full + " then " + file.length(), file.length() < full * 0.3);
+        assertEquals("the others stay", "[[3000,\"Un\"]]", rows(base, "SELECT count(*), min(name) FILTER (WHERE id = 1) FROM films"));
+        base.close();
+    }
+
     public void testAFileThatDoesNotOpenIsSaidNotErased() throws IOException {
         File file = file();
         Files.write(file.toPath(), new byte[8192]);
