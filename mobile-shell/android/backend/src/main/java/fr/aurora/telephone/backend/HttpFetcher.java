@@ -144,21 +144,31 @@ public class HttpFetcher {
         boolean initialResponded;
     }
 
+    /** What the phone goes out by, another word as soon as it changes; one for good here. */
+    public String network() {
+        return "";
+    }
+
     public Result get(String url, Map<String, String> headers, int timeoutMs) throws ProviderException {
+        return get(url, headers, timeoutMs, null);
+    }
+
+    /** {@code onConnect} runs once the provider lets the request in, long before a slow one answers. */
+    public Result get(String url, Map<String, String> headers, int timeoutMs, Runnable onConnect) throws ProviderException {
         RequestProgress progress = new RequestProgress();
         try {
-            return fetch(url, headers, timeoutMs, progress);
+            return fetch(url, headers, timeoutMs, onConnect, progress);
         } catch (ProviderException failure) {
             failure.initialResponded |= progress.initialResponded;
             throw failure;
         }
     }
 
-    public Result testConnection(String url, Map<String, String> headers, int timeoutMs) throws ProviderException {
-        return get(url, headers, timeoutMs);
+    public Result testConnection(String url, Map<String, String> headers, int timeoutMs, Runnable onConnect) throws ProviderException {
+        return get(url, headers, timeoutMs, onConnect);
     }
 
-    private Result fetch(String url, Map<String, String> headers, int timeoutMs, RequestProgress progress) throws ProviderException {
+    private Result fetch(String url, Map<String, String> headers, int timeoutMs, Runnable onConnect, RequestProgress progress) throws ProviderException {
         Set<String> visited = new HashSet<String>();
         String current = url;
         for (int redirects = 0; ; redirects++) {
@@ -198,6 +208,8 @@ public class HttpFetcher {
 
                 int status;
                 try {
+                    connection.connect();
+                    if (redirects == 0 && onConnect != null) onConnect.run();
                     status = connection.getResponseCode();
                     if (status >= 100 && status <= 599) progress.initialResponded = true;
                 } catch (IOException e) {
@@ -349,6 +361,8 @@ public class HttpFetcher {
         String message = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
         if (message.contains("reset")) return "ECONNRESET";
         if (message.contains("unreachable")) return "ENETUNREACH";
+        // Android's transport drops the reason (« Failed to connect to /1.2.3.4:80 »): not to be called a refusal.
+        if (e instanceof ConnectException) return "EHOSTUNREACH";
         return "EIO";
     }
 

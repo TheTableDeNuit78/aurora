@@ -11,7 +11,7 @@
 # (refresh-speed.sh, window 5's R5-mesure, 30 Nov), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, liste, import, fond, actualiser, guide, gestes; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, liste, import, fond, actualiser, guide, gestes, direct, noms; a part not asked for counts as held. Without it: all of them, as before.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
 # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
 # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
@@ -21,7 +21,7 @@
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
 # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,liste,import,fond,actualiser,guide,gestes
+ALL_PARTS=ecrans,series,son,lecteur,liste,import,fond,actualiser,guide,gestes,direct,noms
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -47,7 +47,7 @@ OUT=$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-${2:-exe}
 mkdir -p "$OUT"
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
 failed=0
-code=0 premiere=0 son=0 liste=0 import=0 fond=0 actualiser=0 guide=0 gestes=0
+code=0 premiere=0 son=0 lecteur=0 liste=0 import=0 fond=0 actualiser=0 guide=0 gestes=0 direct=0 noms=0
 if wanted ecrans; then
     for n in 1 2 3; do
         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -71,6 +71,18 @@ fi
 if wanted son; then
     bash "$HERE/audio-relay-start.sh" "$OUT/son" | tee "$OUT/son.txt"
     son=${PIPESTATUS[0]}
+fi
+# The player's gestures (window 5's 5-LECTEUR-GESTES-F5, 22 Dec 2026): pause, ten seconds, volume, speed, picture, sound, full screen, the keys,
+# the small player — from the gesture to what it changes in the film and on the screen, in the exe, judged on lecteur-ceilings-f5.json. The film
+# is this PC's (lecteur-serveur.cjs): nothing is asked of Hugo's provider.
+# Without its ceilings (set on the first measure) the part says so and measures nothing.
+if wanted lecteur && [ ! -f "$HERE/lecteur-ceilings-f5.json" ]; then
+    echo "partie lecteur : pas encore de plafonds (lecteur-ceilings-f5.json) — rien mesuré"
+elif wanted lecteur; then
+    bash "$HERE/lecteur-passages.sh" "$OUT" "$EXE" || failed=1
+    node "$HERE/check-speed-locks.mjs" "$OUT/lecteur-normal" "$OUT/lecteur-reduit" "$HERE/lecteur-ceilings-f5.json" |
+        tee "$OUT/lecteur.txt"
+    lecteur=${PIPESTATUS[0]}
 fi
 if wanted liste; then
     bash "$HERE/live-list-speed.sh" "$OUT/liste" | tee "$OUT/liste.txt"
@@ -117,12 +129,38 @@ elif wanted gestes; then
         tee "$OUT/gestes.txt"
     gestes=${PIPESTATUS[0]}
 fi
+# Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
+# channel is chosen, its stream stopped before it leaves (direct-guide-flux.cjs): the provider has one place, it is Hugo's.
+# Without its ceilings (set on the first measure) the part says so and measures nothing, like the gestures above.
+if wanted direct && [ ! -f "$HERE/direct-guide-ceilings-f5.json" ]; then
+    echo "partie direct : pas encore de plafonds (direct-guide-ceilings-f5.json) — rien mesuré"
+elif wanted direct; then
+    for n in 1 2 3; do
+        SPEED_PROBE=measure-direct-guide.cjs bash "$HERE/pass.sh" $n "$OUT/direct-normal" "$EXE" || failed=1
+        SPEED_PROBE=measure-direct-guide.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/direct-reduit" "$EXE" || failed=1
+    done
+    node "$HERE/check-speed-locks.mjs" "$OUT/direct-normal" "$OUT/direct-reduit" "$HERE/direct-guide-ceilings-f5.json" |
+        tee "$OUT/direct.txt"
+    direct=${PIPESTATUS[0]}
+fi
+# The card names read first at every start (5-NOMS-DES-CARTES-PLAFOND-25, windows 8 and 5, 23 Dec 2026): this copy's Electron as
+# node on a database file in the temporary folder, a table the size of Hugo's, judged on his own ceiling, 25 ms. No window, no
+# network. Without its ceilings (its witness set on the first measure), the part says so and measures nothing.
+if wanted noms && [ ! -f "$HERE/card-titles-ceilings-f5.json" ]; then
+    echo "partie noms : pas encore de plafonds (card-titles-ceilings-f5.json) — rien mesuré"
+elif wanted noms; then
+    bash "$HERE/card-titles-speed.sh" "$OUT/noms" | tee "$OUT/noms-verrou.txt"
+    noms=${PIPESTATUS[0]}
+fi
 [ "$code" = 0 ] && code=$son
+[ "$code" = 0 ] && code=$lecteur
 [ "$code" = 0 ] && code=$liste
 [ "$code" = 0 ] && code=$import
 [ "$code" = 0 ] && code=$fond
 [ "$code" = 0 ] && code=$actualiser
 [ "$code" = 0 ] && code=$guide
 [ "$code" = 0 ] && code=$gestes
+[ "$code" = 0 ] && code=$direct
+[ "$code" = 0 ] && code=$noms
 [ $failed = 1 ] && { echo "UN PASSAGE A RATÉ : voir $OUT/*/passage-*.txt"; exit 4; }
 exit $code

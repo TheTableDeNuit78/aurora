@@ -80,8 +80,21 @@ export function comesFromInternet(address: string | undefined): boolean {
 }
 
 /** The measure is the line's, not the film's: every player shares it. */
-let measured: { readonly at: number; readonly speed: number | null } | null =
-    null;
+let measured: {
+    readonly at: number;
+    readonly speed: number | null;
+    /** What the film it was made for asked of it. */
+    readonly enough: number;
+} | null = null;
+
+/**
+ * It stopped as soon as a lighter film had enough: the line carries at least
+ * that, maybe far more. It says nothing of a film that needs more.
+ */
+function onlyAtLeast(enough: number): boolean {
+    if (!measured || measured.speed === null) return false;
+    return measured.speed >= measured.enough && measured.speed < enough;
+}
 
 /** The tests forget it between theirs. */
 export function forgetMeasuredSpeed(): void {
@@ -212,8 +225,13 @@ export class SlowPlaybackWatch {
 
     private async lineSpeed(enough: number): Promise<number | null> {
         const now = performance.now();
-        if (!measured || now - measured.at >= MEASURE_KEPT_MS) {
-            measured = { at: now, speed: await this.config.measure(enough) };
+        if (
+            !measured ||
+            now - measured.at >= MEASURE_KEPT_MS ||
+            onlyAtLeast(enough)
+        ) {
+            const speed = await this.config.measure(enough);
+            measured = { at: now, speed, enough };
         }
         return measured.speed;
     }

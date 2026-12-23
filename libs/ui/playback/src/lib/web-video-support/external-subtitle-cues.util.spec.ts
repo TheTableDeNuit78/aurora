@@ -49,6 +49,7 @@ describe('external-subtitle-cues.util', () => {
             // Small letters in parentheses: maybe an aside really said.
             'Il est parti (enfin, je crois).',
             '(rires)',
+            '(Enfin, Jean le croit.)',
             // An acronym inside a sentence, a number.
             'Le train (SNCF) est en retard.',
             'Il habite au (2) de la rue.',

@@ -54,6 +54,22 @@ describe('knownPlatformsOf', () => {
 describe('PlatformTitlesService', () => {
     const getPlatforms = jest.fn();
     const getPlatformTitles = jest.fn();
+    // The entry asks TMDB a path: read back into what was asked.
+    const request = async (
+        path: string,
+        asked: Record<string, string>,
+        key: string
+    ) => {
+        const kind = path.split('/').pop();
+        const { language, watch_region: region, page } = asked;
+        if (path.startsWith('/watch/providers/')) {
+            const results = await getPlatforms(kind, region, language, key);
+            return { results };
+        }
+        const providers = asked['with_watch_providers'].split('|').map(Number);
+        const wanted = { providers, region, page: Number(page) };
+        return getPlatformTitles(kind, wanted, language, key);
+    };
     const rows = new Map<string, TmdbCacheEntry>();
     let fresh = true;
     let service: PlatformTitlesService;
@@ -67,7 +83,7 @@ describe('PlatformTitlesService', () => {
             providers: [
                 {
                     provide: TmdbApiService,
-                    useValue: { getPlatforms, getPlatformTitles },
+                    useValue: { request },
                 },
                 {
                     provide: TmdbRuntimeService,

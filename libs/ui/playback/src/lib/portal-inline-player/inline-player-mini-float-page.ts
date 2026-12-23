@@ -166,7 +166,7 @@ button:focus-visible{outline:2px solid #957bff;outline-offset:2px}
 .lignes{position:absolute;left:14px;right:14px;bottom:72px;font-size:calc(max(13px,5cqh)*var(--taille,1));line-height:1.3;text-align:center;white-space:pre-line;pointer-events:none}
 .lignes>span{display:table;margin:0 auto 2px;padding:1px 6px;background:rgba(8,8,8,0.8);color:var(--couleur,#fff)}
 .lignes>img{display:block;width:calc(max(270px,min(100cqh,100cqw/var(--film)))*var(--part));max-width:100%;aspect-ratio:var(--forme);margin:0 auto 2px}
-.gestes{position:absolute;left:0;right:0;top:50%;display:flex;justify-content:center;gap:12px;transform:translateY(-50%);opacity:0;transition:opacity .2s}
+.gestes{position:absolute;left:0;right:0;top:50%;display:flex;justify-content:center;gap:12px;transform:translateY(-50%);opacity:0;transition:opacity .2s ease-out -16ms;}
 .${MINI_FLOAT_POINTER_CLASS} .gestes,body:hover .gestes,.gestes:focus-within{opacity:1}
 .gestes .rond{width:40px;height:40px;background:rgba(14,14,18,0.72)}
 .gestes .rond:hover,.gestes .rond:focus-visible{background:#1a1a22}

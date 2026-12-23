@@ -1,60 +1,20 @@
 {
- "source": "04c0958eb0f84a5efc498898e9058b2be3096eeb",
+ "source": "9bcf304da3f7805768ce7e564a1c3a69f974564e",
  "lots": [
   "commit",
-  "lot-guide.json"
+  "episode-phone.spec.ts"
  ],
- "base": "a597b1d5649f7a1e5b7d8ed7f299abeb2b0ae941",
+ "base": "8d4613816d885cc8afd9dc01eee72ec6d87e93ae",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue-invalidation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "guide-pas-montre",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
-    ],
-    "tombe": "shows every row before the first answer, then what the provider says",
-    "dit": ""
-   },
-   {
-    "id": "guide-garde-comme-reponse",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
-    ],
-    "tombe": "shows every row before the first answer, then what the provider says",
-    "dit": ""
-   },
-   {
-    "id": "guide-ligne-oubliee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
-    ],
-    "tombe": "still asks the provider for a row on screen its list no longer asks for",
-    "dit": ""
-   },
-   {
-    "id": "guide-repondu-redemande",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
-    ],
-    "tombe": "still asks the provider for a row on screen its list no longer asks for",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts"
+   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts"
   ]
  }
 }

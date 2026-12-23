@@ -82,6 +82,17 @@ const handPicked: Partial<Settings> = {
         'downloads',
         'history',
     ],
+    // Idea 195: the same for the rails of Home.
+    dashboardRailOrder: [
+        'liveFavorites',
+        'continueWatching',
+        'recentlyWatchedLive',
+        'upcomingEpisodes',
+        'favoriteMoviesAndSeries',
+        'xtreamRecentlyAdded',
+        'tmdbRecommendations',
+        'tmdbTrending',
+    ],
 };
 
 function sourcePcSettings(): Settings {

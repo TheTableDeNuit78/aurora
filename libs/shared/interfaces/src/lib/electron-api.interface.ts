@@ -82,6 +82,10 @@ import {
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from './tmdb.interface';
+import type {
+    AccountTakeoverChoice,
+    AccountTakeoverPreview,
+} from './account-takeover.interface';
 import { XtreamCategory } from './xtream-category.interface';
 
 export const ELECTRON_BRIDGE_CONTENT_TYPES = {
@@ -1504,6 +1508,12 @@ export interface ElectronBridgeApi
         identity?: ContentMetadataPatch,
         categoryId?: number
     ) => Promise<ElectronBridgeXtreamContent | null>;
+    /** Several titles of one kind, in the order asked: null for one that is gone. */
+    dbGetContentByXtreamIds?: (
+        xtreamIds: number[],
+        playlistId: string,
+        contentType: ElectronBridgePortalContentType
+    ) => Promise<(ElectronBridgeXtreamContent | null)[]>;
     dbSetContentMetadataIfMissing: (
         contentId: number,
         patch?: ContentMetadataPatch
@@ -1630,6 +1640,17 @@ export interface ElectronBridgeApi
          */
         currentContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
+    /** Idea 159: what `to` can take from `from`; writes nothing. */
+    dbPreviewAccountTakeover: (
+        from: string,
+        to: string
+    ) => Promise<AccountTakeoverPreview>;
+    /** Those found, and the ones he chose; `from` stays as it is. */
+    dbApplyAccountTakeover: (
+        from: string,
+        to: string,
+        choices: readonly AccountTakeoverChoice[]
+    ) => Promise<{ success: boolean }>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
     /** Every pin pointing at this playlist — used by playlist backup. */

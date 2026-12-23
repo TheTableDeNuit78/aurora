@@ -52,6 +52,7 @@ describe('EpisodeItemComponent', () => {
                     provide: SeasonDownloadPresenter,
                     useValue: {
                         presentationVisible: () => downloadsShown,
+                        pc: { of: () => null },
                         sizeText: (bytes: number | null) =>
                             bytes === null ? null : `about ${bytes}`,
                         rowFor: () => ({

@@ -1,199 +1,76 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts
-index 5b915dbe..96065088 100644
---- a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts
-@@ -356,92 +356,6 @@ describe('EpgQueueService', () => {
-         expect(cached?.[0].title).toBe('Tagesschau (XMLTV)');
-     });
- 
--    // The lock of the cause (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
--    describe('with a guide on this PC, the provider still first', () => {
--        let shown: [number, string][];
--
--        beforeEach(() => {
--            shown = [];
--            service.epgResult$.subscribe(({ streamId, items }) =>
--                shown.push([streamId, items[0]?.title])
--            );
--            fallback.getCurrentProgramsBatch.mockImplementation(
--                async (ids: string[]) =>
--                    Object.fromEntries(
--                        ids.map((id) => [id, makeEpgItem(id, `${id} on PC`)])
+diff --git a/libs/ui/components/src/lib/season-container/episode-phone.spec.ts b/libs/ui/components/src/lib/season-container/episode-phone.spec.ts
+index f3714b02..a9d50fd6 100644
+--- a/libs/ui/components/src/lib/season-container/episode-phone.spec.ts
++++ b/libs/ui/components/src/lib/season-container/episode-phone.spec.ts
+@@ -227,13 +227,7 @@ describe('a series’ episodes on a phone held upright', () => {
+         const pc = TestBed.inject(PcDownloadsService);
+         const start = jest
+             .spyOn(pc, 'start')
+-            // A PC answers after a while: until then its line is greyed.
+-            .mockImplementationOnce(
+-                () =>
+-                    new Promise((answer) =>
+-                        setTimeout(() => answer({ success: false }), 20)
 -                    )
--            );
--            // The provider answers half a second later.
--            xtreamApi.getShortEpg.mockImplementation(
--                (_account: unknown, streamId: number) =>
--                    new Promise((resolve) => {
--                        const item = makeEpgItem('x', `${streamId} provider`);
--                        setTimeout(() => resolve([item]), 500);
--                    })
--            );
--        });
--
--        const entries = (...ids: number[]) =>
--            ids.map((id) => ({ streamId: id, epgChannelId: `ch${id}` }));
--        const asked = () =>
--            xtreamApi.getShortEpg.mock.calls.map(([, streamId]) => streamId);
--
--        it('shows every row before the first answer, then what the provider says', async () => {
--            await service.enqueue(
--                entries(1, 2, 3),
--                new Set([1, 2, 3]),
--                credentials
--            );
--            expect(shown).toEqual([
--                [1, 'ch1 on PC'],
--                [2, 'ch2 on PC'],
--                [3, 'ch3 on PC'],
--            ]);
--            // Shown, not kept as the answer.
--            expect(service.getCached(1)).toBeNull();
--
--            shown.length = 0;
--            await runQueueFor(3000);
--            expect(asked()).toEqual([1, 2, 3]);
--            expect(shown).toEqual([
--                [1, '1 provider'],
--                [2, '2 provider'],
--                [3, '3 provider'],
--            ]);
--        });
--
--        it('still asks the provider for a row on screen its list no longer asks for', async () => {
--            await service.enqueue(
--                entries(1, 2, 3, 4),
--                new Set([1, 2, 3, 4]),
--                credentials
--            );
--            // One row further down: the list asks for the new row alone.
--            await service.enqueue(
--                entries(5),
--                new Set([2, 3, 4, 5]),
--                credentials
--            );
--            await runQueueFor(4000);
--            expect([...asked()].sort()).toEqual([1, 2, 3, 4, 5]);
--
--            // Answered, or gone from the screen: never asked again.
--            await service.enqueue(entries(6), new Set([5, 6]), credentials);
--            await runQueueFor(2000);
--            expect(asked().slice(5)).toEqual([6]);
--        });
--
--        it('keeps the programme of this PC when the provider fails', async () => {
--            xtreamApi.getShortEpg.mockRejectedValue(new Error('EPG failed'));
--
--            await service.enqueue(entries(1), new Set([1]), credentials);
--            await runQueueFor(1000);
--
--            expect(asked()).toEqual([1]);
--            expect(shown).toEqual([[1, 'ch1 on PC']]);
--        });
--    });
--
-     it('only the latest enqueue commits queue state when prefetches overlap', async () => {
-         // Defer batch resolutions so we can interleave them.
-         let resolveA!: (v: Record<string, EpgItem>) => void;
-diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
-index 9cd67e25..2a234fec 100644
---- a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
-@@ -39,10 +39,9 @@ export interface EpgQueueEntry {
-  *
-  * On each `enqueue()`, the service first batch-fetches the locally
-  * parsed XMLTV current-program for every entry that has an
-- * `epgChannelId` (one IPC, one SQL query). Hits are shown at once: as
-- * the answer when `preferUploadedEpgOverXtream` is on, otherwise until
-- * the per-stream Xtream API call answers — and for good when it returns
-- * no programs.
-+ * `epgChannelId` (one IPC, one SQL query). Hits are used immediately,
-+ * either as the answer (when `preferUploadedEpgOverXtream` is on) or as
-+ * a fallback when the per-stream Xtream API call returns no programs.
-  *
-  * Because the XMLTV pre-fetch is async, two overlapping `enqueue` calls
-  * (e.g. fast viewport scroll) could otherwise interleave and let an
-@@ -95,8 +94,6 @@ export class EpgQueueService implements OnDestroy {
-     private readonly invalidationEpoch = new Map<number, number>();
-     private readonly epgChannelByStreamId = new Map<number, string>();
-     private readonly xmltvPreviewByStreamId = new Map<number, EpgItem>();
--    /** Shown from this PC's guide, the provider's answer still to come. */
--    private readonly awaitingProvider = new Set<number>();
-     private visibleSet = new Set<number>();
-     private processing = false;
-     private enqueueGeneration = 0;
-@@ -144,7 +141,6 @@ export class EpgQueueService implements OnDestroy {
-         this.stateOffsetMinutes = current;
-         this.cache.clear();
-         this.failureTimestamps.clear();
--        this.awaitingProvider.clear();
-     }
- 
-     /**
-@@ -163,7 +159,6 @@ export class EpgQueueService implements OnDestroy {
-         this.failureTimestamps.delete(streamId);
-         this.epgChannelByStreamId.delete(streamId);
-         this.xmltvPreviewByStreamId.delete(streamId);
--        this.awaitingProvider.delete(streamId);
-         this.inFlight.delete(streamId);
-         this.invalidationEpoch.set(
-             streamId,
-@@ -267,39 +262,22 @@ export class EpgQueueService implements OnDestroy {
-         const preferUploaded =
-             this.settingsStore.preferUploadedEpgOverXtream?.() ?? false;
- 
--        const ids = new Set<number>();
--        const onThisPc: { streamId: number; items: EpgItem[] }[] = [];
--        for (const { streamId } of normalized) {
--            if (!this.shouldFetch(streamId)) continue;
-+        const ids: number[] = [];
-+        for (const entry of normalized) {
-+            if (!this.shouldFetch(entry.streamId)) continue;
- 
--            const xmltv = this.xmltvPreviewByStreamId.get(streamId);
--            if (xmltv && preferUploaded) {
--                this.recordSuccess(streamId, [xmltv]);
--                continue;
-+            if (preferUploaded) {
-+                const xmltv = this.xmltvPreviewByStreamId.get(entry.streamId);
-+                if (xmltv) {
-+                    this.recordSuccess(entry.streamId, [xmltv]);
-+                    continue;
-+                }
-             }
--            if (xmltv) onThisPc.push({ streamId, items: [xmltv] });
- 
--            ids.add(streamId);
--        }
--        // A row already showing this PC's guide looks answered to its list,
--        // which asks for the others only: still on screen, it stays queued.
--        for (const streamId of this.awaitingProvider) {
--            if (!this.visibleSet.has(streamId)) {
--                this.awaitingProvider.delete(streamId);
--            } else if (this.shouldFetch(streamId)) {
--                ids.add(streamId);
+-            )
++            .mockResolvedValueOnce({ success: false })
+             .mockResolvedValue({
+                 success: false,
+                 reason: 'already-in-progress',
+@@ -254,33 +248,25 @@ describe('a series’ episodes on a phone held upright', () => {
+                     percent: 43,
+                 },
+             ]);
+-        /** The menu closes and the PC answers on a later turn of the page. */
+-        const until = async (done: () => boolean) => {
+-            fixture.detectChanges();
+-            for (let turn = 0; turn < 200 && !done(); turn++) {
+-                await new Promise((next) => setTimeout(next));
+-                fixture.detectChanges();
 -            }
-+            ids.push(entry.streamId);
-         }
- 
--        this.queue = [...ids];
--
--        // The provider is asked two channels at a time, 0.2 s apart; what
--        // this PC's guide says for all of them is here now
--        // (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
--        for (const preview of onThisPc) {
--            this.awaitingProvider.add(preview.streamId);
--            this.epgResult$.next(preview);
--        }
-+        this.queue = ids;
- 
-         if (!this.processing) {
-             this.processQueue(credentials);
-@@ -557,7 +535,6 @@ export class EpgQueueService implements OnDestroy {
-         const previous = this.cache.get(streamId)?.data;
-         this.cache.set(streamId, { data: items, timestamp: Date.now() });
-         this.failureTimestamps.delete(streamId);
--        this.awaitingProvider.delete(streamId);
- 
-         if (previous && previous.length === 0 && items.length === 0) {
-             return;
+-            expect(done()).toBe(true);
+-        };
+-        const menu = () => document.querySelector('.mat-mdc-menu-panel');
+-        const line = () =>
+-            document.querySelector<HTMLButtonElement>(
+-                '[data-testid="episode-menu-to-pc"]'
+-            );
+         /** What the episode's « ⋯ » offers for the PC, pressed. */
+         const press = async (row = 0) => {
+             fixture.detectChanges();
+-            el.querySelectorAll<HTMLButtonElement>(
++            const more = el.querySelectorAll<HTMLButtonElement>(
+                 '[data-testid="episode-more-button"]'
+-            )[row].click();
+-            await until(() => !!menu() && !line()?.disabled);
+-            const said = line()?.textContent?.trim();
+-            const backdrops = document.querySelectorAll<HTMLElement>(
+-                '.cdk-overlay-backdrop'
++            )[row];
++            more.click();
++            fixture.detectChanges();
++            await fixture.whenStable();
++            const line = document.querySelector<HTMLButtonElement>(
++                '[data-testid="episode-menu-to-pc"]'
+             );
+-            (line() ?? backdrops[backdrops.length - 1]).click();
+-            await until(() => !menu());
++            const said = line?.textContent?.trim();
++            (
++                line ??
++                document.querySelector<HTMLElement>('.cdk-overlay-backdrop')
++            )?.click();
++            fixture.detectChanges();
++            await fixture.whenStable();
+             return said;
+         };
+         const written = () => {
+@@ -293,7 +279,7 @@ describe('a series’ episodes on a phone held upright', () => {
+         expect(written()).toEqual([]);
+         expect(await press()).toBe('DOWNLOADS.TO_PC');
+         // Already in the PC's queue: its row says it, it is no failure.
+-        expect(await press()).toBe('DOWNLOADS.TO_PC');
++        await press();
+         expect(start.mock.calls).toEqual([[order], [order]]);
+         comes('downloading');
+         expect(written()).toEqual(['DOWNLOADS.PC_DOWNLOADING']);
