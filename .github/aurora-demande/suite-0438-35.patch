@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index 6a295d6..88dbe2a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -26,7 +26,7 @@ export const SPEED_ENOUGH_BYTES = 500_000;
+ /** One picture's speed, or null: no answer, refused, or too small. */
+ async function pictureSpeed(url: string): Promise<number | null> {
+     const abort = new AbortController();
+-    let timer = setTimeout(() => abort.abort(), SPEED_ANSWER_MS);
++    let timer = setTimeout(() => undefined, SPEED_ANSWER_MS);
+     let bytes = 0;
+     let first: number | null = null;
+     let last = 0;

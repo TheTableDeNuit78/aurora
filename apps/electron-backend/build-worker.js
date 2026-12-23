@@ -154,11 +154,6 @@ async function buildWorker() {
                             __dirname,
                             '../../libs/shared/interfaces/src/lib/xtream-category-language-exceptions.ts'
                         ),
-                    // How a typed term finds a title (content-search.util.ts).
-                    '@iptvnator/shared/interfaces/title-search': path.join(
-                        __dirname,
-                        '../../libs/shared/interfaces/src/lib/title-search.util.ts'
-                    ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'

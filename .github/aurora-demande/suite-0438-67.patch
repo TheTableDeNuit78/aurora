@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..92dfd97 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -155,7 +155,6 @@ export class SlowPlaybackWatch {
+         ['waiting', this.onWaiting],
+         ['pause', this.onPause],
+         ['seeking', this.onSeeking],
+-        ['emptied', this.onChange],
+         ['ended', this.onChange],
+         ['error', this.onChange],
+     ];

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..a18d972 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -137,7 +137,6 @@ export class SlowPlaybackWatch {
+ 
+     /** A jump, another film, its end or its failure: what was seen is over. */
+     private readonly onChange = (): void => {
+-        this.settledFrom = null;
+         this.waits = [];
+         this.stop();
+     };

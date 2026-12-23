@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..3129caf 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -74,7 +74,7 @@ export function comesFromInternet(address: string | undefined): boolean {
+     }
+     return (
+         /^https?:$/.test(url.protocol) &&
+-        !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname) &&
++        !/^(10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname) &&
+         !url.hostname.endsWith('.local')
+     );
+ }

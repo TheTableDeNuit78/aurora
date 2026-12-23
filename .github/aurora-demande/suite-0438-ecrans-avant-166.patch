@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/firebase-stopped-notice.ts b/apps/web/src/app/firebase-stopped-notice.ts
+index a731824..8cf4b9b 100644
+--- a/apps/web/src/app/firebase-stopped-notice.ts
++++ b/apps/web/src/app/firebase-stopped-notice.ts
+@@ -89,7 +89,6 @@ export function followFirebaseStopped(deps: FirebaseStoppedDeps): () => void {
+             // Signed out by him; still configured, the app is closing.
+             if (!status.configured) over();
+         } else if (state === 'needs-sign-in' || state === 'needs-backup-key') {
+-            stop('sign-in');
+         } else if (lastError !== null) {
+             if (NETWORK_ERRORS.includes(lastError)) return;
+             if (now() - failingSince() >= FIREBASE_SILENT_MS) stop('silent');

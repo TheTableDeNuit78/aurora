@@ -310,6 +310,8 @@ export const playbackPositions = sqliteTable(
         positionSeconds: integer('position_seconds').notNull().default(0),
         // Total duration in seconds (for percentage calculation)
         durationSeconds: integer('duration_seconds'),
+        // The sound the relay read in the file (5-FILM-SON-RETENU)
+        audioCodec: text('audio_codec'),
         // Last updated timestamp
         updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
     },

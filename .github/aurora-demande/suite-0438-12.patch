@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+index 4dfdf49..cf47757 100644
+--- a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
++++ b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+@@ -48,7 +48,7 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+         return { forget: () => undefined };
+     }
+     // A player made once the app is hidden: a channel that comes back late.
+-    let hidden = document.visibilityState === 'hidden';
++    let hidden = false;
+     let cut = false;
+     let playedOn = false;
+     let question: PlaceBeforeRestart | null = null;

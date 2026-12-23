@@ -1060,7 +1060,7 @@ describe('PwaXtreamDataSource with the PC catalog (3R-TEL-CATALOGUE)', () => {
                 options
             );
         const parts = () =>
-            [...fake.records.keys()].flatMap((key) => key.split(HEAD).slice(1));
+            [...fake.records.keys()].map((key) => key.slice(HEAD.length));
 
         beforeEach(async () => {
             localStorage.removeItem(CONNECTION_KEY);

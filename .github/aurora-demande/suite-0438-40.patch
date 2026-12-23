@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index 6a295d6..44ebadb 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -48,7 +48,6 @@ async function pictureSpeed(url: string): Promise<number | null> {
+             // the distance to the site, not the line's speed.
+             if (first === null) {
+                 first = last;
+-                clearTimeout(timer);
+                 timer = setTimeout(() => {
+                     cut = true;
+                     abort.abort();

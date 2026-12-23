@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..f2949ee 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -144,7 +144,7 @@ export class SlowPlaybackWatch {
+ 
+     private readonly onSeeking = (): void => {
+         const moved = this.config.video.currentTime - (this.stoppedAt ?? NaN);
+-        if (!(Math.abs(moved) < NUDGE_SECONDS)) this.onChange();
++        this.onChange();
+     };
+ 
+     /** A pause waits for nothing; what was seen before it still counts. */

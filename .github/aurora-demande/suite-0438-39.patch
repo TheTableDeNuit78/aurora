@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index 6a295d6..b66572e 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -62,7 +62,6 @@ async function pictureSpeed(url: string): Promise<number | null> {
+         if (!cut) return null;
+         last = performance.now();
+     } finally {
+-        clearTimeout(timer);
+     }
+     if (first === null || (!cut && bytes < SPEED_ENOUGH_BYTES)) return null;
+     return (bytes * 8) / 1_000 / Math.max(1, last - first);

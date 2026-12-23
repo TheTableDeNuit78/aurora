@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..193e201 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -191,7 +191,7 @@ export class SlowPlaybackWatch {
+         if (need === null || this.judging) return;
+         const round = this.round;
+         this.judging = true;
+-        const speed = await this.lineSpeed(need * CLEAR_GAP);
++        const speed = await this.lineSpeed(need);
+         this.judging = false;
+         if (speed === null || round !== this.round) return;
+         const cause = this.causeOf(speed, need);

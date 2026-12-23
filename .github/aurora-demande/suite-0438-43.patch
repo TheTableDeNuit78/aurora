@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..4a6047d 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -61,7 +61,7 @@ export function neededSpeed(video: HTMLVideoElement): number | null {
+         seconds += video.played.end(i) - video.played.start(i);
+     }
+     if (seconds < NEED_PLAYED_SECONDS) return null;
+-    return ((picture + (sound ?? 0)) * 8) / 1_000_000 / seconds;
++    return (picture * 8) / 1_000_000 / seconds;
+ }
+ 
+ /** An address of the internet: neither a file nor another of his devices. */

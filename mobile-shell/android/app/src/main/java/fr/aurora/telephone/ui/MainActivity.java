@@ -80,8 +80,7 @@ public class MainActivity extends ComponentActivity {
     private final PhoneScreen screen = new PhoneScreen(this);
     private final List<PhonePart> parts = Arrays.asList(screen, new PhoneLock(this, screen), new PhoneBack(this),
         new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy,
-        crashScreen, new CalmMode(this), new PosterCache(this), webLinks, new Secrets(this), appPage,
-        new TextSize(this));
+        crashScreen, new CalmMode(this), new PosterCache(this), webLinks, new Secrets(this), appPage);
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -147,6 +146,7 @@ public class MainActivity extends ComponentActivity {
         errorPanel = findViewById(R.id.error_panel);
         errorText = findViewById(R.id.error_text);
         findViewById(R.id.error_retry).setOnClickListener(v -> load());
+        findViewById(R.id.error_settings).setOnClickListener(v -> openSettings());
         for (PhonePart part : parts) part.onCreate(saved);
 
         // The page is made once the waiting picture is on the screen and its engine has started beside
@@ -248,6 +248,7 @@ public class MainActivity extends ComponentActivity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUseWideViewPort(true); // the page's own <meta name="viewport"> counts
         s.setSupportZoom(false);
+        s.setTextZoom(100);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -332,7 +333,10 @@ public class MainActivity extends ComponentActivity {
         }
         if (!pageReady && !errorShown()) armWatchdog();
         for (PhonePart part : parts) part.onStart();
-        if (server != null && ShellApp.onFallbackPort()) {
+        if (SettingsActivity.dataCleared) {
+            SettingsActivity.dataCleared = false;
+            appPage.clear();
+        } else if (server != null && ShellApp.onFallbackPort()) {
             // The saved port may be free again: back to the address that holds the user's data.
             ((ShellApp) getApplication()).withServer(found -> {
                 if (found != null && found != server && !isDestroyed()) load();
@@ -483,6 +487,10 @@ public class MainActivity extends ComponentActivity {
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
+    void openSettings() {
+        startActivity(new Intent(this, SettingsActivity.class));
+    }
+
     void toast(String message) {
         if (message == null || message.isEmpty()) return; // Toast.show() throws on an empty text
         // The application's context: a toast may outlive this activity.
@@ -528,7 +536,6 @@ public class MainActivity extends ComponentActivity {
         }
         String message = getString(R.string.load_timeout);
         if (lastConsoleError != null) message += "\n" + lastConsoleError;
-        crashScreen.offerPageBefore();
         showError(message);
     }
 
@@ -569,8 +576,7 @@ public class MainActivity extends ComponentActivity {
         }
         String port = server == null ? "-" : String.valueOf(server.port());
         if (server != null && ShellApp.onFallbackPort()) port += " (temporary, saved data on " + prefs.serverPort() + ")";
-        String page = ShellApp.pages() == null ? "-" : String.valueOf(ShellApp.pages().shownVersion());
-        return getString(R.string.diagnostics, chrome, webViewPackage, Build.MODEL, Build.VERSION.RELEASE, port, screenInfo(this), page)
+        return getString(R.string.diagnostics, chrome, webViewPackage, Build.MODEL, Build.VERSION.RELEASE, port, screenInfo(this))
             + Crashes.summary(this);
     }
 

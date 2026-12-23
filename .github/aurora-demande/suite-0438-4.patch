@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index efe7af5..a814408 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -129,7 +129,6 @@ export class WebPlayerLiveReturn {
+         if (!this.lost && !this.cutAgain()) return this.engineGoes('unknown');
+         this.lose();
+         // Back in sight, with nothing on screen while the account is asked.
+-        if (this.ownStop) this.noticeSoon();
+         const { ticket } = this;
+         const place = await this.askAccount();
+         // Another channel since, or his own start: no longer its place.

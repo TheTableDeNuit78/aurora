@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+index 4dfdf49..12f3450 100644
+--- a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
++++ b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+@@ -107,7 +107,6 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+         // Said again to a page that was still opening: cut once.
+         if (!cut) letGo(playing);
+         // « Lecture » pressed, and the app hidden before the answer.
+-        else if (playing) playedOn = true;
+     };
+     const onApp = (event: Event) => {
+         if ((event as CustomEvent).detail?.order !== 'back') {

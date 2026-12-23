@@ -2,6 +2,7 @@ import { m3uChannels } from './m3u-channels.helpers';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { selectWebPlayer } from './xtream-series-playback.fixture';
@@ -15,6 +16,16 @@ import { openAddPlaylist } from './workspace-bar.helpers';
  * without the failure panel. hls.js forgives one refusal, not three in a
  * row: that is the fatal error the player used to turn into its panel. One
  * refused from the start still shows it.
+ *
+ * IDEE-46 (Hugo, 22 Dec 2026 at 17:40): down for longer than a few seconds,
+ * the channel says so instead of a black picture, and comes back by itself.
+ * jest holds its rules (`web-player-view.component.cut-restart.spec.ts`);
+ * here, the real engine, and what is on screen.
+ *
+ * IDEE-198 (the same message): a channel that waits says whether it is his
+ * internet or his provider. jest holds its rules
+ * (`html-video-element-session.stall.spec.ts`); here, the bytes the browser
+ * really counts, the picture really read, and the word on screen.
  */
 
 const origin = 'https://hls-live-recovery.fixture.invalid';
@@ -44,12 +55,14 @@ test.skip(
 /**
  * A live channel: a window of three segments that slides every six seconds,
  * each after a discontinuity (the same file replayed restarts its
- * timestamps). While `state.refuse` is above 0, playlist requests answer 403.
+ * timestamps). While `state.refuse` is above 0, playlist requests answer 403;
+ * while `state.down`, the provider does not answer at all.
  */
 async function routeLiveChannel(page: Page) {
-    const state = { refuse: 0, refused: 0 };
+    const state = { refuse: 0, refused: 0, down: false };
     const startedAt = Date.now();
     await page.route(`${origin}/**`, async (route) => {
+        if (state.down) return route.abort('connectionrefused');
         if (!new URL(route.request().url()).pathname.endsWith('.m3u8')) {
             return route.fulfill({ contentType: 'video/mp2t', body: segment });
         }
@@ -183,6 +196,100 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
             animations: 'disabled',
             path: testInfo.outputPath('hls-live-recovered.png'),
         });
+    });
+
+    await test.step('down for longer, it says so, and comes back by itself once the provider answers (IDEE-46)', async () => {
+        await page.evaluate(() =>
+            localStorage.setItem('iptvnator:preferred-language', 'fr')
+        );
+        await page.goto(listUrl);
+        await m3uChannels(page).first().click();
+        await expect
+            .poll(() => currentTime(video), { timeout: 30_000 })
+            .toBeGreaterThan(1);
+
+        const cut = page.locator('[data-test-id="player-reconnecting"]');
+        state.down = true;
+        // The picture first: the code before it shows a black one here.
+        const said = await cut.waitFor({ timeout: 45_000 }).then(
+            () => true,
+            () => false
+        );
+        await pictureForCase(page, 'IDEE-46-chaine-coupee');
+        expect(said, 'the channel says it is down').toBe(true);
+        await expect(cut).toContainText('La chaîne est coupée, je réessaie');
+
+        // Its engine's thirty tries last over 3 min: only for the pictures.
+        if (process.env['CAPTURE_DIR']) {
+            test.setTimeout(600_000);
+            const stop = page.locator(
+                '[data-test-id="player-reconnecting-stop"]'
+            );
+            await expect(stop).toBeVisible({ timeout: 360_000 });
+            await pictureForCase(page, 'IDEE-46-chaine-attendue');
+            const size = page.viewportSize();
+            await page.setViewportSize({ width: 390, height: 844 });
+            await pictureForCase(page, 'IDEE-46-chaine-attendue-telephone');
+            await expect(stop).toBeInViewport({ ratio: 1 });
+            if (size) await page.setViewportSize(size);
+        }
+
+        state.down = false;
+        // Asked again every 30 s once its engine gave up.
+        await expect(cut).toHaveCount(0, { timeout: 60_000 });
+        const resumedAt = await currentTime(video);
+        await expect
+            .poll(() => currentTime(video), { timeout: 15_000 })
+            .toBeGreaterThan(resumedAt + 1.5);
+        expect((await counters(page)).failurePanelSeen).toBe(false);
+    });
+
+    await test.step('waiting while his internet is fast, it says the provider is slow (IDEE-198)', async () => {
+        // The other site's picture, here at once: his internet is fine.
+        await page.route('https://image.tmdb.org/t/p/original/**', (route) =>
+            route.fulfill({
+                status: 200,
+                headers: {
+                    'access-control-allow-origin': '*',
+                    'content-type': 'image/jpeg',
+                },
+                body: Buffer.alloc(1_700_000),
+            })
+        );
+        // Its own need is known after ten seconds played.
+        const playedFrom = await currentTime(video);
+        await expect
+            .poll(() => currentTime(video), { timeout: 40_000 })
+            .toBeGreaterThan(playedFrom + 11);
+        await video.evaluate((element) => {
+            Object.defineProperty(element, 'readyState', {
+                configurable: true,
+                get: () => 2,
+            });
+            element.dispatchEvent(new Event('waiting'));
+        });
+        const word = page.getByText(
+            'Ton internet va bien : c’est ton fournisseur qui envoie trop lentement.'
+        );
+        // The picture first: the code before it only turns its round.
+        const said = await word.waitFor({ timeout: 10_000 }).then(
+            () => true,
+            () => false
+        );
+        await pictureForCase(page, 'IDEE-198-fournisseur-lent');
+        expect(said, 'the word says whose fault it is').toBe(true);
+        const size = page.viewportSize();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await pictureForCase(page, 'IDEE-198-fournisseur-lent-telephone');
+        await expect(word).toBeInViewport({ ratio: 1 });
+        if (size) await page.setViewportSize(size);
+
+        // Playing again, it leaves by itself.
+        await video.evaluate((element) => {
+            delete (element as unknown as { readyState?: number }).readyState;
+            element.dispatchEvent(new Event('playing'));
+        });
+        await expect(word).toHaveCount(0, { timeout: 10_000 });
     });
 
     await test.step('refused before it ever played, it still shows the failure panel', async () => {

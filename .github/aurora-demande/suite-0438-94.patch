@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html
+index 5a3f5a4..9d9e49d 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html
+@@ -35,7 +35,7 @@
+             (nextEpisodeRequested)="nextEpisodeRequested.emit()"
+         />
+     }
+-    @if (channel) {
++    @if (true) {
+         <app-slow-playback-notice
+             [video]="videoPlayer"
+             [address]="channel.url"

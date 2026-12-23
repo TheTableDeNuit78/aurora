@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..586ee60 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -212,7 +212,7 @@ export class SlowPlaybackWatch {
+ 
+     private async lineSpeed(enough: number): Promise<number | null> {
+         const now = performance.now();
+-        if (!measured || now - measured.at >= MEASURE_KEPT_MS) {
++        if (measured !== undefined) {
+             measured = { at: now, speed: await this.config.measure(enough) };
+         }
+         return measured.speed;

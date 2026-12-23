@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts
+index 27551af..231da01 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-notice.component.ts
+@@ -31,7 +31,7 @@ function onMobileNetwork(): boolean {
+ @Component({
+     selector: 'app-slow-playback-notice',
+     template: `
+-        @if (!quiet() && cause(); as cause) {
++        @if (cause(); as cause) {
+             <p class="slow-playback-notice__text">
+                 {{ words[cause] | translate }}
+             </p>

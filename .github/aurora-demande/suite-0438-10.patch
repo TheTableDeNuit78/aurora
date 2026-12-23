@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+index 4dfdf49..e79f95d 100644
+--- a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
++++ b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+@@ -99,7 +99,6 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+     };
+     const onLeave = (event: Event) => {
+         hidden = true;
+-        dropQuestion();
+         if (!deps.isLive()) return;
+         const playing = (
+             event as CustomEvent<{ playing: Element[] }>

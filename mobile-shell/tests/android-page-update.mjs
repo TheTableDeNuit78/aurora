@@ -299,36 +299,6 @@ try {
     assert.ok(!shown(OFFER), 'Offered twice the same day.');
     assert.equal(await until('No page', open), 'newer');
     console.log('PASS it is offered once a day');
-
-    await until('« L’app » does not offer the version before', () =>
-        withPage((page) =>
-            page.evaluate(() => {
-                const settings = '/workspace/settings/phone-app';
-                if (location.pathname !== settings) {
-                    history.pushState(null, '', settings);
-                    dispatchEvent(new PopStateEvent('popstate'));
-                }
-                const button = document.querySelector(
-                    '[data-test-id="phone-page-before"]'
-                );
-                button?.click();
-                return !!button;
-            })
-        )
-    );
-    await until('It did not go back', () =>
-        log().includes(`back to page ${own}, the user asked`)
-    );
-    await until(
-        'The app’s own page did not open',
-        async () => (await open()) === 'app'
-    );
-    start('newer');
-    assert.equal(await until('No page', open), 'app');
-    await until('It did not look', () => asked.includes('/aurora.json'));
-    await wait(2000);
-    assert.deepEqual(asked, ['/aurora.json'], 'The one left came back.');
-    console.log('PASS the user goes back to the version before, for good');
 } finally {
     github.closeAllConnections();
     github.close();

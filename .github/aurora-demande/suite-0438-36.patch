@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+index 6a295d6..48d5013 100644
+--- a/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
++++ b/libs/ui/playback/src/lib/html-video-player/internet-speed.ts
+@@ -33,7 +33,6 @@ async function pictureSpeed(url: string): Promise<number | null> {
+     let cut = false;
+     try {
+         const response = await fetch(url, {
+-            cache: 'no-store',
+             credentials: 'omit',
+             referrerPolicy: 'no-referrer',
+             signal: abort.signal,

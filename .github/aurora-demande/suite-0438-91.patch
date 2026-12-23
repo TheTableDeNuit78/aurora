@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..322a223 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -169,7 +169,6 @@ export class SlowPlaybackWatch {
+     destroy(): void {
+         this.onChange();
+         for (const [event, listener] of this.listeners) {
+-            this.config.video.removeEventListener(event, listener);
+         }
+     }
+ 

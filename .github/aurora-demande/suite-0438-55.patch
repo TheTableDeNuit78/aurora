@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..646f747 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -116,7 +116,6 @@ export class SlowPlaybackWatch {
+         const now = performance.now();
+         if (
+             this.settledFrom === null ||
+-            now - this.settledFrom < SETTLED_MS ||
+             video.paused ||
+             !comesFromInternet(address()) ||
+             // The PC draws its picture again: the slowness may be ours.

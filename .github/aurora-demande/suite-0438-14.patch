@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+index 4dfdf49..d5a09b0 100644
+--- a/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
++++ b/libs/ui/playback/src/lib/html-video-player/phone-live-connection.ts
+@@ -62,7 +62,7 @@ export function followPhoneLive(deps: PhoneLiveDeps): PhoneLive {
+     };
+     const forget = () => {
+         cut = false;
+-        dropQuestion();
++        question = null;
+     };
+ 
+     const letGo = (playing: boolean) => {

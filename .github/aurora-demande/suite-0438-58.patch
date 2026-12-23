@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+index e7b6e92..082e4df 100644
+--- a/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/slow-playback-watch.ts
+@@ -102,7 +102,6 @@ export class SlowPlaybackWatch {
+     private judging = false;
+ 
+     private readonly onPlaying = (): void => {
+-        clearTimeout(this.longWait);
+         this.stoppedAt = null;
+         this.settledFrom ??= performance.now();
+         if (this.shownAt === null) return;
