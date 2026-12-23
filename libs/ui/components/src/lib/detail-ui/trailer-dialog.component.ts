@@ -1,28 +1,10 @@
-import {
-    afterNextRender,
-    ChangeDetectionStrategy,
-    Component,
-    DestroyRef,
-    ElementRef,
-    inject,
-    viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
-import {
-    MAT_DIALOG_DATA,
-    MatDialogModule,
-    MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { DialogShellComponent } from '../dialog-shell/dialog-shell.component';
 import { DialogFooterDirective } from '../dialog-shell/dialog-shell.directives';
-import {
-    answeringEmbedUrl,
-    onTrailerRefused,
-    youtubeWatchUrl,
-} from './trailer-refusal';
 
 export interface TrailerDialogData {
     /** A `youtube-nocookie.com/embed/...` URL, see `youtubeEmbedUrl`. */
@@ -33,8 +15,7 @@ export interface TrailerDialogData {
 /**
  * The trailer, as a 16:9 YouTube embed in a modal over the details column,
  * in the dialog shell: the heading names it, the frame fills the body and
- * the footer keeps a Close beside the header's. In the phone app, a trailer
- * its owner keeps to YouTube closes the modal and opens there.
+ * the footer keeps a Close beside the header's.
  */
 @Component({
     selector: 'app-trailer-dialog',
@@ -53,7 +34,6 @@ export interface TrailerDialogData {
         >
             <div class="trailer__frame">
                 <iframe
-                    #frame
                     class="trailer__iframe"
                     [src]="embedUrl"
                     [title]="data.title"
@@ -102,39 +82,9 @@ export interface TrailerDialogData {
 })
 export class TrailerDialogComponent {
     readonly data = inject<TrailerDialogData>(MAT_DIALOG_DATA);
-    private readonly app = phoneApp();
     readonly embedUrl: SafeResourceUrl = inject(
         DomSanitizer
-    ).bypassSecurityTrustResourceUrl(
-        withAutoplay(
-            this.app
-                ? answeringEmbedUrl(this.data.embedUrl, window.location.origin)
-                : this.data.embedUrl
-        )
-    );
-    private readonly frame =
-        viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
-
-    constructor() {
-        const app = this.app;
-        if (!app) {
-            return;
-        }
-        const dialog = inject(MatDialogRef);
-        const destroyRef = inject(DestroyRef);
-        afterNextRender(() => {
-            const { embedUrl } = this.data;
-            const stop = onTrailerRefused(
-                this.frame().nativeElement,
-                embedUrl,
-                () => {
-                    dialog.close();
-                    app.tell('openLink', youtubeWatchUrl(embedUrl));
-                }
-            );
-            destroyRef.onDestroy(stop);
-        });
-    }
+    ).bypassSecurityTrustResourceUrl(withAutoplay(this.data.embedUrl));
 }
 
 function withAutoplay(embedUrl: string): string {

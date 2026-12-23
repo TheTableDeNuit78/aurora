@@ -1456,7 +1456,6 @@
         "EPISODES_ON_DISK_OF_ONE": "{{count}} épisode sur {{total}} est sur ton disque",
         "EPISODES_ON_DISK_OF_OTHER": "{{count}} épisodes sur {{total}} sont sur ton disque",
         "BACK_TO_PLAYING_EPISODE": "Retour à l'épisode en cours",
-        "GO_TO_EPISODE": "Aller à l'épisode {{number}}",
         "GRID_VIEW": "Vue en grille",
         "LIST_VIEW": "Vue en liste",
         "NO_EPISODES_AVAILABLE": "Aucun épisode disponible",

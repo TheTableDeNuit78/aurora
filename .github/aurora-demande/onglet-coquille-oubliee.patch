@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
+--- a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
++++ b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
+@@ -125,7 +125,7 @@ export class WorkspaceScrollMemoryService {
+         this.restoring?.stop();
+         const page = this.container();
+         if (!page) return;
+-        for (const box of [page, ...Array.from(page.querySelectorAll('*'))]) {
++        for (const box of Array.from(page.querySelectorAll('*'))) {
+             if (box.scrollTop > 0) box.scrollTop = 0;
+         }
+     }

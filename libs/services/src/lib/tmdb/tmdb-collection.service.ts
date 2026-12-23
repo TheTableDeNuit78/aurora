@@ -18,6 +18,11 @@ export class TmdbCollectionService {
         (message) => console.warn(message)
     );
 
+    /** A saga asked before the click; `getCollection` takes the answer. */
+    askAhead(ref: TmdbCollectionRef | null | undefined): void {
+        this.client.askAhead(ref);
+    }
+
     getCollection(
         ref: TmdbCollectionRef | null | undefined
     ): Promise<TmdbCollection | null> {

@@ -1456,7 +1456,6 @@
         "EPISODES_ON_DISK_OF_ONE": "{{count}} episode of {{total}} is on your disk",
         "EPISODES_ON_DISK_OF_OTHER": "{{count}} episodes of {{total}} are on your disk",
         "BACK_TO_PLAYING_EPISODE": "Back to playing episode",
-        "GO_TO_EPISODE": "Go to episode {{number}}",
         "GRID_VIEW": "Grid view",
         "LIST_VIEW": "List view",
         "NO_EPISODES_AVAILABLE": "No episodes available",

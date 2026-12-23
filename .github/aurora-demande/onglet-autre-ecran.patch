@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+@@ -282,7 +282,7 @@ export class WorkspaceBarService {
+             this.sourcesView.setType('all');
+         }
+ 
+-        if (key !== 'live' && this.showsPageOf(tab)) {
++        if (key !== 'live') {
+             this.scrollMemory.toTop();
+         }
+ 

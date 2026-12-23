@@ -85,54 +85,6 @@ describe('GroupManagementDialogComponent', () => {
         });
     });
 
-    // 5-CATEGORIES-F7: the box of the categories has the whole of it
-    // (`category-management-dialog.component.spec.ts`).
-    it('builds the rows its list shows first, the others after the image; « Rien » takes them all', async () => {
-        const height = window.innerHeight;
-        const setHeight = (value: number) =>
-            Object.defineProperty(window, 'innerHeight', {
-                configurable: true,
-                writable: true,
-                value,
-            });
-        const frames: FrameRequestCallback[] = [];
-        const frame = jest
-            .spyOn(window, 'requestAnimationFrame')
-            .mockImplementation((callback) => frames.push(callback));
-        setHeight(500);
-        try {
-            const keys = Array.from({ length: 30 }, (_, i) => `Groupe ${i}`);
-            const fixture = await create({
-                groups: keys.map((key) => ({ key, count: 1 })),
-                hiddenGroupTitles: [],
-            });
-            const box = fixture.nativeElement as HTMLElement;
-            const built = () =>
-                Array.from(box.querySelectorAll('.group-name'), (name) =>
-                    name.textContent?.trim()
-                );
-            const room = () =>
-                box.querySelector<HTMLElement>('.rows-to-come')?.style.height;
-            expect(built()).toEqual(keys.slice(0, 10));
-            expect(room()).toBe('590px');
-
-            fixture.componentInstance.deselectAll();
-            fixture.componentInstance.save();
-            expect(dialogRef.close).toHaveBeenCalledWith({
-                hiddenGroupTitles: keys,
-            });
-
-            frames.splice(0).forEach((callback) => callback(0));
-            await new Promise((done) => setTimeout(done, 0));
-            fixture.detectChanges();
-            expect(built()).toEqual(keys);
-            expect(room()).toBeUndefined();
-        } finally {
-            frame.mockRestore();
-            setHeight(height);
-        }
-    });
-
     it('asks for the field first, then the ticks, under no icon', async () => {
         const fixture = await create({ groups, hiddenGroupTitles: ['News'] });
         const box = fixture.nativeElement as HTMLElement;

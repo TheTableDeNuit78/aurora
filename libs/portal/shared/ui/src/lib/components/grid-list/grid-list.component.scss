@@ -255,7 +255,7 @@ mat-card {
     }
 }
 
-// ─── The rows near the screen only (Films and Series, PC and phone) ──────────
+// ─── The rows near the screen only (the PC's Films and Series) ───────────────
 // Each row drawn is measured, so no card skips its layout; the containment
 // `auto` gave them stays, and nothing paints past where it did.
 :host.grid-list--near-rows .grid-list__grid mat-card {

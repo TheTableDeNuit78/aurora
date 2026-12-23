@@ -59,24 +59,6 @@
                 (backToPlayingRequested)="scrollToPlayingEpisode()"
             />
         }
-        <!-- 3.35: a long season opens on its first episode; the one the
-             series goes on from is one tap away. Its place is kept while the
-             rows are still skeletons: nothing moves when they come. -->
-        @if (found ? null : farEpisode(); as far) {
-            <button
-                section-header-lead
-                type="button"
-                class="episodes-header__far"
-                data-testid="go-to-episode"
-                [style.visibility]="
-                    metaState() === 'loading' ? 'hidden' : null
-                "
-                (click)="scrollToEpisode(far.id)"
-            >
-                {{ 'PORTALS.GO_TO_EPISODE' | translate: { number: far.number } }}
-                <mat-icon aria-hidden="true" svgIcon="expand_more" />
-            </button>
-        }
         @if (!found && episodeCount && onDiskCount) {
             <span
                 class="episodes-header__disk"

@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+@@ -300,7 +300,7 @@ export class WorkspaceBarService {
+      */
+     private showsPageOf(tab: WorkspaceBarTab): boolean {
+         const back = this.backNavigation.target();
+-        if (back && !back.fromHistory) {
++        if (back && back.fromHistory === undefined) {
+             return false;
+         }
+         const address = this.router.createUrlTree([...tab.path], {

@@ -20,7 +20,6 @@ import {
     GridRowsLayout,
     gridRowTops,
     gridSpacers,
-    isTouchPage,
     nearGridRows,
     readGridRows,
     sameGridRowsLayout,
@@ -80,7 +79,7 @@ const NOTHING: GridWindow = { start: 0, end: 0, topPx: 0, bottomPx: 0 };
 
 /**
  * The grid's rows: the TV shell's window (`grid-window.controller.ts`), the
- * rows near the screen, PC or phone, when the page asks for them (`asked`,
+ * rows near the screen on the PC when the page asks for them (`asked`,
  * `grid-near-rows.ts`), every card otherwise. Built in the grid's injection
  * context; the grid's host is the scroller.
  */
@@ -109,9 +108,7 @@ export function createGridRows<T extends object>(
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const cdr = inject(ChangeDetectorRef);
     const destroyRef = inject(DestroyRef);
-    const page = inject(DOCUMENT);
-    const allowed = canKeepNearRows(page);
-    const touch = isTouchPage(page);
+    const allowed = canKeepNearRows(inject(DOCUMENT));
     const near = computed(() => allowed && asked());
 
     const layout = signal<GridRowsLayout | null>(null, {
@@ -144,8 +141,7 @@ export function createGridRows<T extends object>(
                 tops(),
                 scrollTop() - gridOffset,
                 viewportHeight,
-                place === null ? null : Math.floor(place / columns),
-                touch
+                place === null ? null : Math.floor(place / columns)
             );
             return {
                 start: rows.start * columns,
@@ -301,10 +297,8 @@ export function createGridRows<T extends object>(
         const index = Array.from(all).findIndex((each) => each === card);
         return index < 0 ? null : drawn.window.start + index;
     };
-    // By touch, the card come back to from its sheet or its menu has the
-    // focus, and no Tab follows: every card gone past since would stay.
     const onFocusIn = (event: Event) => {
-        if (near() && !touch) focused.set(cardPlace(event.target));
+        if (near()) focused.set(cardPlace(event.target));
     };
     // The window losing the front leaves the focus on its card.
     const onFocusOut = (event: Event) => {
