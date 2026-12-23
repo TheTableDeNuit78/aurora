@@ -549,17 +549,6 @@ Since 17 Nov 2026 Aurora has no parental lock and no `setParentalLockState`
 call: the chain above is the 2026-09-30 measurement, kept as recorded; the
 same chain without that link has not been measured again.
 
-Since 23 Dec 2026 the chain is shorter. Each of its answers waited for a page
-that was drawing its first screen: on five Windows traces, 20 to 58 ms passed
-between the page handling the first `dbGetAppState` answer and the accounts.
-`dbRecoverLegacyPlaylists` now answers for every startup migration (both flags
-and the recovery, in that order, in the main process), and the first
-`dbGetAppPlaylistMetas` leaves with it. The main process holds that read until
-the check has answered. Anything left to migrate drops it: the page runs the
-migrations as before, then reads again.
-`playlists.service.inventory-read.spec.ts` and `worker-ipc-contract.spec.ts`
-keep both halves.
-
 ### When the window is shown
 
 J1 on the CI runner was bimodal from the first runner measurements (#1717)
@@ -1538,7 +1527,13 @@ Since the title index (ab1b2a81b3, 23 Dec 2026) it goes from 9 to 13: three
 short statements per search (is the index whole, the titles it gives, those
 titles) where two read every title of the account, 51.2 ms before, 3.4 after.
 Since 23 Dec 2026 two letters search too (« M6 »: `short-search-term.util.ts`),
-so `sy` adds a fifth search.
+so `sy` adds a fifth search. Once the typing pauses
+(`ON_TV_PAUSE_MS`, 300 ms) and the titles have answered, the guide on the PC is
+asked once for the programmes of that name (« À la télé », `dbSearchProgrammes`,
+idea 57). Each search also runs three more statements, six in all: a film the
+provider lists twice is shown once (idea 118, `search-one-per-film.ts`), which
+takes the state of the title index, the categories of the titles found and what
+was played or kept of them. In all 7 calls and 32 statements (run 51327649308).
 
 ## `renderer.initialBytes`
 
@@ -1907,6 +1902,17 @@ to 7, `launch/renderer.domMutationsToFirstCard` down to 809,
 ring, drawn in some iterations only: 1,191 + 37 = 1,228), and
 `playback/renderer.layoutShiftScore` up to 0.321 (the guide ribbon under the
 player).
+
+Six entries moved again the same day (run 51357260141, commit 7b4791f1b0),
+each with its reason in its note.
+`launch/renderer.domMutationsToFirstCard` went up to 830 (the Home's rows can
+be ordered, 21 empty markers more),
+`open-source/renderer.domMutationsToFirstPage` up to 3,382, its slack down to
+10, and `playback/renderer.domMutationsToPlaying` up to 1,247 (a row's letters
+until its logo comes, the two « ±10 s » buttons).
+`open-source/renderer.cdTicksToFirstPage` went down to 5,
+`playback/renderer.httpRequestsToPlaying` to 2 and
+`playback/renderer.layoutShiftScore` to 0.319.
 
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it

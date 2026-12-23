@@ -239,8 +239,12 @@ const provider = createServer((req, res) => {
         const body = JSON.stringify(answer(action, searchParams));
         return send('application/json', Buffer.from(body));
     }
-    if (pathname.startsWith('/poster/') || pathname === OUTSIDE) {
-        if (pathname !== OUTSIDE) asked.push(pathname);
+    if (pathname === OUTSIDE) {
+        // Kept open, it would be closed five seconds later, among the bytes that must not be.
+        return send('image/png', POSTER, { headers: { Connection: 'close' } });
+    }
+    if (pathname.startsWith('/poster/')) {
+        asked.push(pathname);
         return send('image/png', POSTER, {
             headers: { 'Cache-Control': 'public, max-age=31536000' },
         });
@@ -546,7 +550,18 @@ try {
     await page.evaluate((place) => {
         new Image().src = `http://10.0.2.2:${place}`;
     }, `${provider.address().port}${OUTSIDE}`);
-    await until(bytes, (count) => count > 0, 'Android must count the bytes.');
+    let counted = await until(
+        bytes,
+        (count) => count > 0,
+        'Android must count the bytes.'
+    );
+    const more = async () => {
+        const last = counted;
+        await delay(1000);
+        counted = bytes();
+        return counted - last;
+    };
+    await until(more, (count) => count === 0, 'That picture must end.');
     await until(
         () => (Date.now() - Math.max(lastAsked, openedAt)) / 1000,
         (quietFor) =>

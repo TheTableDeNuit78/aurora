@@ -83,6 +83,7 @@ export * from './lib/search-text-fold.util';
 export * from './lib/short-search-term.util';
 export * from './lib/folded-text-filter.util';
 export * from './lib/near-title.util';
+export * from './lib/film-source-match.util';
 export * from './lib/title-normalization.util';
 export * from './lib/tmdb.interface';
 export * from './lib/vod-source.interface';
@@ -141,6 +142,7 @@ export * from './lib/hosted-server.interface';
 // the startup path (3R-OCTETS-DEMARRAGE-DEPASSE).
 export * from './lib/aurora-sync-keys';
 export * from './lib/aurora-list-keys';
+export * from './lib/aurora-pc-downloads';
 export * from './lib/aurora-pc-films';
 export * from './lib/aurora-playing';
 export * from './lib/playback-cut';

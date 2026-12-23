@@ -1,37 +1,63 @@
 {
- "source": "31ebddbcac805b069a5c841528b5722b5e3c31b3",
+ "source": "71233b67f6aa919f8f1a14d2c11c6f685ee315d3",
  "lots": [
   "commit",
-  "playlists.service.inventory-read.spec.ts",
-  "comptes-e2e.json"
+  "mpegts-loader-abort.test.mjs",
+  "mpegts-clock-restart.test.mjs",
+  "html-video-player.component.mpegts-recovery.spec.ts",
+  "mpegts-live-recovery.spec.ts",
+  "tampon-plein-e2e.json"
  ],
- "base": "d41e5c6a4ccfdf624fae391d11121a4330dbbf2a",
+ "base": "33eda3fedb3cf6332740b235ccc5a233bc71e2c1",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/startup-preparing-library.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "mpegts-live-full-buffer.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/favorites-legacy.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/add-account-opens.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "images": []
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "tampon-plein-muet",
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "nom": "le tampon plein pas dit à l’app (l’état d’avant) : « Lecture » use le reste, rien n’est redemandé",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+    "de": 364,
+    "a": 367
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/services/src/lib/playlists.service.inventory-read.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.spec.ts",
+   "tools/dependencies/mpegts-clock-restart.test.mjs",
+   "tools/dependencies/mpegts-loader-abort.test.mjs"
   ],
   "fausses": [],
   "formes": [
-   "libs/shared/interfaces/src/lib/phone-network.ts"
+   "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+   "tools/dependencies/mpegts-loader-abort.test.mjs"
   ]
  }
 }

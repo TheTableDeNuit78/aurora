@@ -5,6 +5,8 @@ import {
     output,
     signal,
     ChangeDetectionStrategy,
+    afterEveryRender,
+    Injector,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -69,7 +71,9 @@ class StubPortalInlinePlayerComponent {
     readonly sourcePinRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();
-    readonly timeUpdate = output<unknown>();
+    readonly hearTime = input<
+        ((event: { currentTime: number; duration: number }) => void) | null
+    >(null);
     readonly closed = output<void>();
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
@@ -471,11 +475,34 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(
             host.querySelector('app-portal-detail-shell')?.classList
         ).toContain('shell-host--watch');
+
+        // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
+        // its film, and is not checked for it.
+        const hears = jest.spyOn(
+            fixture.componentInstance['msUi'],
+            'handleInlineTimeUpdate'
+        );
+        const plays = async (currentTime: number) => {
+            inlinePlayer.hearTime()?.({ currentTime, duration: 5_400 });
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        };
+        await plays(8);
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        // The counter asks for a first check itself.
+        await plays(9);
+        checks = 0;
+        await plays(10);
+        expect(hears).toHaveBeenCalledTimes(3);
+        expect(checks).toBe(0);
     });
     // The old sheet's row (fiche-film.md « La rangée des boutons »): Lire ·
     // Télécharger · ☆ · ⋯ — IPTVnator's « watched » toggle kept before ⋯.
     // « Télécharger » is a text button; the favourite is the old star.
-    it('orders the row as the old sheet: Play, Download, star, watched, more', () => {
+    // 3.57: « Bande-annonce » after Play, whether the film has one or not.
+    it('orders the row as the old sheet: Play, trailer, Download, star, watched, more', () => {
         selectedItem.set(sparseItem());
         downloadsAvailable.set(true);
         fixture.detectChanges();
@@ -485,6 +512,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         ).map((element) => element.dataset['testid']);
         expect(order).toEqual([
             'vod-primary-action',
+            'vod-trailer',
             'vod-download-start',
             'vod-favorite-toggle',
             'vod-watched-toggle',

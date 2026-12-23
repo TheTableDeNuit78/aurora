@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -105,6 +105,8 @@ export class HtmlVideoMpegTs {
+             mpegts.Events.ERROR,
+             (type: string, details: string, info: unknown): void => {
+                 if (!current()) return;
++                if (String((info as { msg?: unknown })?.msg).startsWith('SourceBuffer is full'))
++                    return;
+                 const failNow = () => fail({ type, details, info });
+                 if (!this.recovery?.handleError(type, details, info, failNow))
+                     failNow();

@@ -6,17 +6,19 @@ interface BrowserConnection {
     readonly saveData?: boolean;
 }
 
-/** The PC's own server reads this library too: it has no `navigator` type. */
-interface BrowserNetwork {
-    readonly onLine?: boolean;
-    readonly connection?: BrowserConnection;
-}
-
-const browserNetwork = (): BrowserNetwork | undefined =>
-    (globalThis as { navigator?: BrowserNetwork }).navigator;
-
-const browserConnection = (): BrowserConnection | undefined =>
-    browserNetwork()?.connection;
+/**
+ * The page's browser. Typed by hand: the server (`apps/web-backend`) compiles
+ * this library too, without the browser's types.
+ */
+const browser = () =>
+    (
+        globalThis as {
+            navigator?: {
+                readonly onLine?: boolean;
+                readonly connection?: BrowserConnection;
+            };
+        }
+    ).navigator;
 
 /**
  * What is heavy and can wait does, never what he asks for himself. The phone
@@ -26,7 +28,7 @@ const browserConnection = (): BrowserConnection | undefined =>
 export function heavyWaits(): boolean {
     const network = phoneApp()?.network;
     if (network) return network.waits;
-    const connection = browserConnection();
+    const connection = browser()?.connection;
     return connection?.type === 'cellular' || connection?.saveData === true;
 }
 
@@ -36,8 +38,7 @@ export function heavyWaits(): boolean {
  */
 export function lacksInternet(): boolean {
     return (
-        browserNetwork()?.onLine === false ||
-        phoneApp()?.network?.state === 'signIn'
+        browser()?.onLine === false || phoneApp()?.network?.state === 'signIn'
     );
 }
 
@@ -52,5 +53,5 @@ export function internetWorks(): boolean {
 /** Data saved on purpose: nothing heavy plays by itself. */
 export function savesData(): boolean {
     const network = phoneApp()?.network;
-    return network ? network.saving : browserConnection()?.saveData === true;
+    return network ? network.saving : browser()?.connection?.saveData === true;
 }

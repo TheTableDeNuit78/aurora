@@ -301,7 +301,6 @@ describe('PlaylistsService', () => {
     it('loads Electron playlist summaries from the metadata-only bridge when available', async () => {
         const electron = {
             dbGetAppPlaylist: jest.fn(),
-            dbRecoverLegacyPlaylists: jest.fn(async () => true),
             dbGetAppPlaylistMetas: jest.fn(async () => [
                 {
                     _id: 'playlist-meta',

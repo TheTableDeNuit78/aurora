@@ -97,7 +97,7 @@ export class PlaylistsService {
     private readonly storageBackend = inject(PlaylistStorageBackend);
     private readonly playlistDeleteCleanups =
         inject(PLAYLIST_DELETE_CLEANUP, { optional: true }) ?? [];
-    private electronMigrationPromise: Promise<boolean> | null = null;
+    private electronMigrationPromise: Promise<void> | null = null;
     // Startup reads the inventory twice at once (the playlist effect and the
     // XMLTV source reconciliation); both share one worker round trip. Only the
     // first read is shared, while the startup screen still hides every action
@@ -125,11 +125,9 @@ export class PlaylistsService {
         return this.storageBackend.kind() === 'electron';
     }
 
-    private runOnSqlite<T>(operation: (upToDate: boolean) => Promise<T>) {
+    private runOnSqlite<T>(operation: () => Promise<T>) {
         return from(
-            this.ensureElectronPlaylistMigrations().then((upToDate) =>
-                operation(upToDate)
-            )
+            this.ensureElectronPlaylistMigrations().then(() => operation())
         );
     }
 
@@ -139,27 +137,20 @@ export class PlaylistsService {
         );
     }
 
-    /** True: the first check found nothing left to migrate. */
-    private async ensureElectronPlaylistMigrations(): Promise<boolean> {
+    private async ensureElectronPlaylistMigrations(): Promise<void> {
         if (!this.usesDocumentStore) {
-            return false;
+            return;
         }
 
         if (!this.electronMigrationPromise) {
             this.electronMigrationPromise = (async () => {
                 if (this.usesElectronStorage) {
-                    const recover = () =>
-                        this.documentStore?.dbRecoverLegacyPlaylists?.();
-                    // One answer for every startup migration: each round trip
-                    // waits for a page that is busy drawing its first screen.
-                    if ((await recover()) === true) return true;
                     await this.migrateIndexedDbPlaylistsToSqlite();
-                    await recover();
+                    await this.documentStore?.dbRecoverLegacyPlaylists?.();
                 }
                 // Server rows too, once per server: a desktop database
                 // copied to the server can predate this migration.
                 await this.migrateStalkerPlaylistMetadataInSqlite();
-                return false;
             })().catch((error) => {
                 this.electronMigrationPromise = null;
                 throw error;
@@ -544,13 +535,11 @@ export class PlaylistsService {
                         this.projectFavoriteMetas(structuredClone(p))
                     )
                 );
-            let ahead: Promise<Playlist[]> | undefined;
             const read = firstValueFrom(
-                this.runOnSqlite(async (upToDate) => {
+                this.runOnSqlite(async () => {
                     const store = this.documentStore;
                     const playlists = store
-                        ? await ((upToDate ? ahead : undefined) ??
-                              store.dbGetAppPlaylistMetas?.() ??
+                        ? await (store.dbGetAppPlaylistMetas?.() ??
                               store.dbGetAppPlaylists())
                         : [];
                     return (playlists as Playlist[]).map((playlist) =>
@@ -559,13 +548,6 @@ export class PlaylistsService {
                 })
             );
             if (shared === undefined) {
-                if (this.usesElectronStorage) {
-                    // Leaves right behind the check runOnSqlite just sent; the
-                    // main process answers that one first. Anything left to
-                    // migrate drops this answer for a fresh read.
-                    ahead = this.documentStore?.dbGetAppPlaylistMetas?.();
-                    ahead?.catch(() => undefined);
-                }
                 this.startupMetas = read;
                 const end = () => (this.startupMetas = null);
                 read.then(end, end);

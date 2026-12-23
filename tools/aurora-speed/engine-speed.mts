@@ -1,0 +1,500 @@
+// The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5; Hugo, 23 Dec 2026 at 12:10: « N'oublie pas de mettre des
+// verrous, surtout sur les chiffres. »). Six slownesses corrected in series 5 have no gesture of their own on a screen: their cause
+// is locked by a jest test, this is their ceiling, in ms, on the app's own code, without a window or the network:
+//   guide-entier     a channel's full guide decoded (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, the size of FRANCE 4's;
+//   connexion-gardee five requests in a row to a portal (requestWithValidatedRedirects), each new connection answered 30 ms late;
+//   nouveautes       600 titles read by their numbers (getContentByXtreamIds) among 106 522 movies;
+//   en-ce-moment     what 500 channels show now, read three times (EpgQueryService.getCurrentProgramsBatch), eight days of programmes each;
+//   recherche-telephone  the phone's search among 106 522 titles it already folded (searchTitles);
+//   catalogue-telephone  what the main process is held for when the phone's catalog reaches it, 106 522 films (phoneCatalogText).
+// The portal is this process's own, on 127.0.0.1; the database is a file in the temporary folder, removed at the end. One warm-up round
+// first. The witness runs none of the app's code: the guide written to JSON and read back; it only tells a loaded machine from a slower
+// app (engine-ceiling.mjs).
+// --avant also times, on the same rounds, each gesture the way it was before its correction, one function put back, and judges it on
+// the same ceilings: each must fall.
+// Usage: bash tools/aurora-speed/engine-speed.sh (Electron as node — better-sqlite3 is built for Electron —, refuses while Hugo
+// plays), or by hand from the copy's root:
+//   ELECTRON_RUN_AS_NODE=1 TSX_TSCONFIG_PATH=tsconfig.base.json node_modules/electron/dist/electron.exe
+//     --import ./node_modules/tsx/dist/loader.mjs tools/aurora-speed/engine-speed.mts [ceilings.json|-] [rounds] [out.json] [--avant]
+// Exit 0 passes, 1 falls, 3 the machine is loaded (run again); without a ceilings file (« - ») it only prints the times.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
+import { judgeEngine } from './engine-ceiling.mjs';
+import { median } from './import-ceiling.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const url = (file: string) => pathToFileURL(resolve(ROOT, file)).href;
+const backend = (file: string) => url(`apps/electron-backend/src/app/${file}`);
+const { and, sql } = await import(url('node_modules/drizzle-orm/index.js'));
+const { default: Database } = await import(
+    url('node_modules/better-sqlite3/lib/index.js')
+);
+const { XtreamEpgNormalizer } = await import(
+    url('libs/portal/xtream/data-access/src/lib/xtream-epg-normalizer.ts')
+);
+const { requestWithValidatedRedirects } = await import(
+    backend('util/validated-axios.ts')
+);
+const { getContentByXtreamId, getContentByXtreamIds } = await import(
+    backend('database/operations/content-identity-lookup.ts')
+);
+const { EpgQueryService } = await import(
+    backend('events/epg-query.service.ts')
+);
+const { handedOver, phoneCatalogText } = await import(
+    backend('database/operations/phone-catalog-text.ts')
+);
+const { searchTitles } = await import(
+    url(
+        'libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts'
+    )
+);
+const schema = await import(backend('database/schema.ts'));
+const { closeDatabase, getDatabasePath, initDatabase } = await import(
+    backend('database/connection.ts')
+);
+
+const args = process.argv.slice(2);
+const AVANT = args.includes('--avant');
+const [ceilingsFile, roundsArg = '15', outFile] = args.filter(
+    (a) => !a.startsWith('--')
+);
+const ROUNDS = Number(roundsArg);
+
+/** Runs `gesture` with one method of the app put back as it was, then gives the app its own again. */
+async function withBefore<T>(
+    prototype: Record<string, unknown>,
+    method: string,
+    before: unknown,
+    gesture: () => T | Promise<T>
+): Promise<T> {
+    const now = prototype[method];
+    if (typeof now !== 'function')
+        throw new Error(
+            `the app has no ${method} any more: nothing to put back`
+        );
+    prototype[method] = before;
+    try {
+        return await gesture();
+    } finally {
+        prototype[method] = now;
+    }
+}
+
+async function timed(gesture: () => unknown): Promise<number> {
+    const start = performance.now();
+    await gesture();
+    return performance.now() - start;
+}
+
+// 1. A channel's full guide: FRANCE 4's size as the provider sent it on 23 Dec 2026, 807 programmes in 442 434 bytes, invented texts.
+const PROGRAMMES = 807;
+const GUIDE_BYTES = 442_434;
+const base64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
+const SENTENCE =
+    'Un été à la campagne : l’équipe retrouve ses invités pour une soirée où chacun raconte, à sa façon, l’histoire du village. ';
+const DESCRIPTION = SENTENCE.repeat(4)
+    // A programme weighs what is left once its fixed fields (some 260 bytes of JSON) are out, three bytes for four letters.
+    .slice(0, Math.round(((GUIDE_BYTES / PROGRAMMES - 260) * 3) / 4))
+    .trim();
+const GUIDE_START = Date.parse('2026-12-16T00:00:00.000Z') / 1000;
+const guide = {
+    epg_listings: Array.from({ length: PROGRAMMES }, (_, at) => ({
+        id: String(at + 1),
+        epg_id: '4',
+        title: base64(`Émission n° ${at}`),
+        lang: 'fr',
+        start: '2026-12-16 00:00:00',
+        end: '2026-12-16 00:15:00',
+        description: base64(DESCRIPTION),
+        channel_id: 'France4.fr',
+        start_timestamp: String(GUIDE_START + at * 900),
+        stop_timestamp: String(GUIDE_START + (at + 1) * 900),
+    })),
+};
+const normalizer = new XtreamEpgNormalizer();
+
+function decodeGuide(): void {
+    const items = normalizer.normalizeFullEpgItems(guide);
+    const last = items[PROGRAMMES - 1];
+    if (
+        items.length !== PROGRAMMES ||
+        last.title !== `Émission n° ${PROGRAMMES - 1}` ||
+        last.description !== DESCRIPTION
+    )
+        throw new Error(`guide decoded: ${items.length} of ${PROGRAMMES}`);
+}
+
+/** Until 23 Dec 2026: every letter of every text escaped one by one. */
+function decodeEveryLetter(text: string): string {
+    try {
+        return decodeURIComponent(
+            Array.prototype.map
+                .call(
+                    atob(text),
+                    (letter: string) =>
+                        '%' +
+                        ('00' + letter.charCodeAt(0).toString(16)).slice(-2)
+                )
+                .join('')
+        );
+    } catch {
+        return text;
+    }
+}
+
+// 2. Five requests in a row: the portal makes the first answer of every new connection wait, as a far one does (the connection itself).
+const REQUESTS = 5;
+const CONNECTION_MS = 30;
+
+/** `closing`: the portal ends each connection after its answer, so that every request opens one — as the app did until 23 Dec 2026. */
+async function fiveRequests(closing: boolean): Promise<number> {
+    const known = new WeakSet<Socket>();
+    let connections = 0;
+    const portal = createServer((request, response) => {
+        const fresh = !known.has(request.socket);
+        known.add(request.socket);
+        if (closing) response.setHeader('Connection', 'close');
+        // A kept connection is answered at once: a timer of 0 ms would wait for the next tick of Windows' clock, some 15 ms.
+        if (fresh) setTimeout(() => response.end('{}'), CONNECTION_MS);
+        else response.end('{}');
+    });
+    portal.keepAliveTimeout = 60_000;
+    portal.on('connection', () => (connections += 1));
+    await new Promise<void>((ready) => portal.listen(0, '127.0.0.1', ready));
+    try {
+        const { port } = portal.address() as AddressInfo;
+        const took = await timed(async () => {
+            for (let at = 0; at < REQUESTS; at += 1) {
+                const answer = await requestWithValidatedRedirects(
+                    `http://127.0.0.1:${port}/player_api.php`,
+                    { method: 'GET', timeout: 5000 },
+                    { allowPrivateNetworks: true }
+                );
+                if (answer.status !== 200)
+                    throw new Error(`the portal answered ${answer.status}`);
+            }
+        });
+        if (closing && connections !== REQUESTS)
+            throw new Error(
+                `the old way opened ${connections} connections for ${REQUESTS} requests`
+            );
+        return took;
+    } finally {
+        portal.closeAllConnections();
+        await new Promise((closed) => portal.close(closed));
+    }
+}
+
+// 3 and 4. One database file, through the app's own connection.
+const MOVIES = 106_522;
+const CATEGORIES = 120;
+const TITLES = 600;
+const CHANNELS = 500;
+const DAYS = 8;
+const PROGRAMME_MINUTES = 40;
+const SOURCE = 'https://guide.invalid/xmltv.php';
+const NOW = Date.parse('2026-12-23T12:10:00.000Z');
+const asked = Array.from(
+    { length: TITLES },
+    (_, at) => 1 + ((at * 7919) % MOVIES)
+);
+const channels = Array.from({ length: CHANNELS }, (_, at) => `chaine-${at}.fr`);
+
+function fill(file: string): void {
+    const sqlite = new Database(file);
+    try {
+        // Neither gesture reads the search indexes: filling them would only make the bench longer.
+        const triggers = sqlite
+            .prepare(
+                "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('content', 'epg_programs')"
+            )
+            .all() as { name: string }[];
+        for (const { name } of triggers) sqlite.exec(`DROP TRIGGER "${name}"`);
+        const category = sqlite.prepare(
+            "INSERT INTO categories (id, playlist_id, name, type, xtream_id) VALUES (?, 'p', ?, 'movies', ?)"
+        );
+        const movie = sqlite.prepare(
+            "INSERT INTO content (category_id, title, xtream_id, type, poster_url, rating, added) VALUES (?, ?, ?, 'movie', ?, '7.1', '1766000000')"
+        );
+        const channel = sqlite.prepare(
+            'INSERT INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+        );
+        const programme = sqlite.prepare(
+            'INSERT INTO epg_programs (channel_id, start, stop, title, description, source_url) VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        sqlite.transaction(() => {
+            sqlite.exec(
+                "INSERT INTO playlists (id, name, type, serverUrl, username, password) VALUES ('p', 'p', 'xtream', 'http://x.invalid', 'u', 'p')"
+            );
+            for (let at = 1; at <= CATEGORIES; at += 1)
+                category.run(at, `FR - Catégorie ${at}`, at);
+            for (let at = 1; at <= MOVIES; at += 1)
+                movie.run(
+                    1 + (at % CATEGORIES),
+                    `FR - Film inventé ${at} (2024)`,
+                    at,
+                    `https://img.invalid/${at}.jpg`
+                );
+            const step = PROGRAMME_MINUTES * 60_000;
+            // Seven days behind now and one ahead, as the guide is kept.
+            const first = Date.parse('2026-12-16T12:00:00.000Z');
+            for (const id of channels) {
+                channel.run(id, id, SOURCE);
+                for (let at = 0; at < (DAYS * 86_400_000) / step; at += 1)
+                    programme.run(
+                        id,
+                        new Date(first + at * step).toISOString(),
+                        new Date(first + (at + 1) * step).toISOString(),
+                        `Émission ${at}`,
+                        DESCRIPTION,
+                        SOURCE
+                    );
+            }
+        })();
+    } finally {
+        sqlite.close();
+    }
+}
+
+const directory = mkdtempSync(join(tmpdir(), 'aurora-engine-'));
+process.env.IPTVNATOR_E2E_DATA_DIR = directory;
+
+/** The app's database, filled, then closed and opened again: what a start finds after the last one. */
+async function openFilled() {
+    const file: string = getDatabasePath();
+    if (!resolve(file).startsWith(resolve(directory)))
+        throw new Error(
+            `the bench would open ${file}, outside its own folder ${directory}`
+        );
+    await initDatabase();
+    closeDatabase();
+    fill(file);
+    await initDatabase();
+    closeDatabase();
+    return initDatabase();
+}
+
+function sameTitles(rows: ({ xtream_id: number } | null)[]): void {
+    const found = rows.filter((row, at) => row?.xtream_id === asked[at]);
+    if (rows.length !== TITLES || found.length !== TITLES)
+        throw new Error(`titles read: ${found.length} of ${TITLES}`);
+}
+
+// Read three times in a round (nothing is kept between two readings): the 20 ms a ceiling leaves at least would let the old way pass.
+const AIRING_READS = 3;
+const epg = new EpgQueryService('[engine speed]');
+async function airingNow(): Promise<void> {
+    for (let read = 0; read < AIRING_READS; read += 1) {
+        const programmes = await epg.getCurrentProgramsBatch(channels, {
+            sourceUrls: [SOURCE],
+            nowMs: NOW,
+        });
+        const found = channels.filter((id) => programmes[id]?.title);
+        if (found.length !== CHANNELS)
+            throw new Error(
+                `channels answered: ${found.length} of ${CHANNELS}`
+            );
+    }
+}
+
+/** Until 22 Dec 2026: the two exact hours alone, worked out for every programme a channel keeps. */
+function airingWithoutBounds(now: string) {
+    return and(
+        sql`datetime(${schema.epgPrograms.start}) <= datetime(${now})`,
+        sql`datetime(${schema.epgPrograms.stop}) >= datetime(${now})`
+    );
+}
+
+// 5. The phone's search. Its lists are folded once, ahead of the first term; the warm-up round does it here.
+const phoneTitles = Array.from({ length: MOVIES }, (_, at) => ({
+    name: `FR - Film inventé ${at + 1} (2024)`,
+}));
+const TERM = 'film invente 1042';
+
+async function phoneSearch(titles: { name: string }[]): Promise<number> {
+    let found: { name: string }[] = [];
+    const took = await timed(async () => {
+        found = await searchTitles(titles, TERM);
+    });
+    if (!found.some(({ name }) => name === 'FR - Film inventé 1042 (2024)'))
+        throw new Error(`« ${TERM} » not found among ${found.length} titles`);
+    return took;
+}
+
+// 6. The phone's catalog, as the message of the worker that read it reaches the main process.
+const phoneRows = phoneTitles.map(({ name }, at) => ({
+    id: at + 1,
+    category_id: 1 + (at % CATEGORIES),
+    title: name,
+    rating: '7.1',
+    added: '1766000000',
+    poster_url: `https://img.invalid/${at + 1}.jpg`,
+    epg_channel_id: null,
+    tv_archive: null,
+    tv_archive_duration: null,
+    direct_source: null,
+    xtream_id: at + 1,
+    type: 'movie',
+    fr: 1,
+}));
+const { port1: fromWorker, port2: toMain } = new MessageChannel();
+
+/** Text made by the worker, handed over; `rowByRow`: the rows themselves, put in text by the main process, until 22 Dec 2026. */
+async function catalogArrives(rowByRow: boolean): Promise<number> {
+    if (rowByRow) {
+        fromWorker.postMessage(phoneRows);
+    } else {
+        const text = phoneCatalogText('movie', [], phoneRows);
+        fromWorker.postMessage(text, handedOver(text));
+    }
+    let count = 0;
+    const took = await timed(() => {
+        const { message } = receiveMessageOnPort(toMain) as { message: never };
+        const text = rowByRow
+            ? phoneCatalogText('movie', [], message)
+            : (message as { count: number });
+        count = text.count;
+    });
+    if (count !== MOVIES)
+        throw new Error(`catalog received: ${count} of ${MOVIES}`);
+    return took;
+}
+
+function witness(): void {
+    for (let at = 0; at < 20; at += 1)
+        if (
+            JSON.parse(JSON.stringify(guide)).epg_listings.length !== PROGRAMMES
+        )
+            throw new Error('the witness lost programmes');
+}
+
+type Times = Record<string, number[]>;
+const temoin: number[] = [];
+const now: Times = {};
+const before: Times = {};
+const keep = (times: Times, name: string, ms: number, timing: boolean) => {
+    times[name] ??= [];
+    if (timing) times[name].push(ms);
+};
+try {
+    const db = await openFilled();
+    const gestures = [
+        {
+            name: 'guide-entier',
+            now: () => timed(decodeGuide),
+            before: () =>
+                withBefore(
+                    XtreamEpgNormalizer.prototype,
+                    'decodeBase64Unicode',
+                    decodeEveryLetter,
+                    () => timed(decodeGuide)
+                ),
+        },
+        {
+            name: 'connexion-gardee',
+            now: () => fiveRequests(false),
+            before: () => fiveRequests(true),
+        },
+        {
+            name: 'nouveautes',
+            now: () =>
+                timed(async () =>
+                    sameTitles(
+                        await getContentByXtreamIds(db, asked, 'p', 'movie')
+                    )
+                ),
+            // Until 23 Dec 2026: one request after the other.
+            before: () =>
+                timed(async () => {
+                    const rows = [];
+                    for (const id of asked)
+                        rows.push(
+                            await getContentByXtreamId(db, id, 'p', 'movie')
+                        );
+                    sameTitles(rows);
+                }),
+        },
+        {
+            name: 'en-ce-moment',
+            now: () => timed(airingNow),
+            before: () =>
+                withBefore(
+                    EpgQueryService.prototype,
+                    'isAiringAt',
+                    airingWithoutBounds,
+                    () => timed(airingNow)
+                ),
+        },
+        {
+            name: 'recherche-telephone',
+            now: () => phoneSearch(phoneTitles),
+            // Until 23 Dec 2026: every title folded again at each search, as in a list never seen.
+            before: () => phoneSearch([...phoneTitles]),
+        },
+        {
+            name: 'catalogue-telephone',
+            now: () => catalogArrives(false),
+            before: () => catalogArrives(true),
+        },
+    ];
+    for (let round = -1; round < ROUNDS; round += 1) {
+        const timing = round >= 0; // the first one warms up
+        const spent = await timed(witness);
+        if (timing) temoin.push(spent);
+        for (const gesture of gestures) {
+            const old = async () => {
+                if (AVANT)
+                    keep(before, gesture.name, await gesture.before(), timing);
+            };
+            if (round % 2 !== 0) await old();
+            keep(now, gesture.name, await gesture.now(), timing);
+            if (round % 2 === 0) await old();
+        }
+    }
+} finally {
+    fromWorker.close();
+    closeDatabase();
+    rmSync(directory, { recursive: true, force: true });
+}
+
+const list = (values: number[]) =>
+    `${values.map((t) => t.toFixed(1)).join(' ')} (median ${median(values)?.toFixed(1)})`;
+for (const [name, values] of Object.entries(now)) {
+    console.log(`${name}, ms: ${list(values)}`);
+    if (AVANT) console.log(`${name} as it was, ms: ${list(before[name])}`);
+}
+console.log(`witness, ms: ${list(temoin)}`);
+let code = 0;
+const verdicts: Record<string, unknown> = {};
+if (ceilingsFile && ceilingsFile !== '-') {
+    const ceilings = JSON.parse(readFileSync(resolve(ceilingsFile), 'utf8'));
+    const judged = judgeEngine({ temoin, gestes: now }, ceilings);
+    for (const line of judged.lignes) console.log(line);
+    verdicts.maintenant = judged;
+    code = judged.code;
+    if (AVANT) {
+        const old = judgeEngine({ temoin, gestes: before }, ceilings);
+        for (const line of old.lignes) console.log(`avant : ${line}`);
+        verdicts.avant = old;
+    }
+}
+if (outFile)
+    writeFileSync(
+        resolve(outFile),
+        JSON.stringify(
+            {
+                rounds: ROUNDS,
+                times: { temoin, maintenant: now, avant: before },
+                verdicts,
+            },
+            null,
+            2
+        )
+    );
+process.exit(code);

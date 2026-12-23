@@ -1,5 +1,7 @@
 import { m3uChannels } from './m3u-channels.helpers';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { pictureForCase } from './case-picture.helpers';
@@ -98,7 +100,7 @@ async function routeLiveChannel(page: Page) {
     return state;
 }
 
-async function startChannel(page: Page) {
+async function startChannel(page: Page, url = `${origin}/live.m3u8`) {
     await configureMockProviderBackend(page);
     await selectWebPlayer(page, 'HTML5 video player');
     // Whether the failure panel ever appeared, even for a moment, and the
@@ -135,7 +137,7 @@ async function startChannel(page: Page) {
     await dialog.getByRole('radio', { name: /Raw m3u text/ }).click();
     await dialog
         .locator('textarea')
-        .fill(`#EXTM3U\n#EXTINF:-1,Live recovery\n${origin}/live.m3u8`);
+        .fill(`#EXTM3U\n#EXTINF:-1,Live recovery\n${url}`);
     await dialog
         .getByRole('button', { name: 'Add playlist', exact: true })
         .click();
@@ -405,4 +407,107 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
 
         await expect(page.locator(banner)).toBeVisible({ timeout: 30_000 });
     });
+});
+
+/**
+ * 5-DIRECT-IMAGE-AVANT-LE-MORCEAU-ENTIER-F5: a channel whose first piece stops
+ * halfway until `sendTheRest` is called. Five pieces of six seconds, said to be
+ * of seven at most: hls.js would start 21 s before the end, inside piece 1; the
+ * nearest start is that of piece 2.
+ */
+async function serveHalvedChannel() {
+    const pieces: string[] = [];
+    let sendTheRest = (): void => undefined;
+    const rest = new Promise<void>((resolve) => (sendTheRest = resolve));
+    const cors = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': '*',
+    };
+    const list = [
+        '#EXTM3U',
+        '#EXT-X-VERSION:3',
+        `#EXT-X-TARGETDURATION:${SEGMENT_SECONDS + 1}`,
+        '#EXT-X-MEDIA-SEQUENCE:0',
+        ...[0, 1, 2, 3, 4].flatMap((index) => [
+            '#EXT-X-DISCONTINUITY',
+            `#EXTINF:${SEGMENT_SECONDS}.0,`,
+            `segment-${index}.ts`,
+        ]),
+    ];
+    const server = createServer((request, response) => {
+        const name = (request.url ?? '').split('/').pop() ?? '';
+        if (request.method === 'OPTIONS') {
+            response.writeHead(204, cors).end();
+        } else if (name.endsWith('.m3u8')) {
+            response
+                .writeHead(200, {
+                    ...cors,
+                    'Content-Type': 'application/vnd.apple.mpegurl',
+                    'Cache-Control': 'no-store',
+                })
+                .end(`${list.join('\n')}\n`);
+        } else {
+            pieces.push(name);
+            const half = Math.ceil(segment.length / 2);
+            response.writeHead(200, {
+                ...cors,
+                'Content-Type': 'video/mp2t',
+                'Content-Length': segment.length,
+            });
+            response.write(segment.subarray(0, half));
+            void rest.then(() => response.end(segment.subarray(half)));
+        }
+    });
+    await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve)
+    );
+    const { port } = server.address() as AddressInfo;
+    return {
+        pieces,
+        sendTheRest: () => sendTheRest(),
+        url: `http://127.0.0.1:${port}/live.m3u8`,
+        close: () => {
+            server.closeAllConnections();
+            server.close();
+        },
+    };
+}
+
+test('@web a channel shows its first picture before its first piece is all there, then plays on (5-DIRECT-IMAGE-AVANT-LE-MORCEAU-ENTIER-F5)', async ({
+    page,
+}) => {
+    test.setTimeout(120_000);
+    const channel = await serveHalvedChannel();
+    try {
+        const video = await startChannel(page, channel.url);
+        // Half a piece came, nothing more will: its pictures play already,
+        // from where the channel starts.
+        await expect
+            .poll(() => currentTime(video), { timeout: 30_000 })
+            .toBeGreaterThan(2 * SEGMENT_SECONDS + 0.5);
+        expect(
+            await video.evaluate(
+                (v: HTMLVideoElement) =>
+                    v.getVideoPlaybackQuality().totalVideoFrames
+            )
+        ).toBeGreaterThan(0);
+        expect(channel.pieces).toEqual(['segment-2.ts']);
+
+        // The rest of it, then the next piece: no jump back, no piece asked
+        // again, no failure panel.
+        channel.sendTheRest();
+        await expect
+            .poll(() => currentTime(video), { timeout: 30_000 })
+            .toBeGreaterThan(3 * SEGMENT_SECONDS + 1);
+        expect(channel.pieces.slice(0, 2)).toEqual([
+            'segment-2.ts',
+            'segment-3.ts',
+        ]);
+        expect(await counters(page)).toMatchObject({
+            failurePanelSeen: false,
+            emptied: 0,
+        });
+    } finally {
+        channel.close();
+    }
 });

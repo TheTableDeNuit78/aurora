@@ -48,6 +48,7 @@ const program = (title: string, stopIso?: string): EpgProgram =>
 describe('DashboardPortalLiveEpgService', () => {
     let service: DashboardPortalLiveEpgService;
     let loadEpgForItems: jest.Mock;
+    let loadEpgOnThisPc: jest.Mock;
     let deferred: Deferred[];
     let offsetMinutes: number;
     let sourceChanged: Subject<void>;
@@ -88,6 +89,7 @@ describe('DashboardPortalLiveEpgService', () => {
         sourceRevision = 0;
         supportsProviderEpg = true;
         sourceChanged = new Subject<void>();
+        loadEpgOnThisPc = jest.fn().mockResolvedValue(new Map());
         loadEpgForItems = jest.fn((items: UnifiedCollectionItem[]) => {
             const key = `xtream::p::${items[0].tvgId}`;
             return new Promise<Map<string, EpgProgram | null>>(
@@ -111,7 +113,7 @@ describe('DashboardPortalLiveEpgService', () => {
                 DashboardPortalLiveEpgService,
                 {
                     provide: StreamResolverService,
-                    useValue: { loadEpgForItems },
+                    useValue: { loadEpgForItems, loadEpgOnThisPc },
                 },
                 {
                     provide: SettingsStore,
@@ -161,6 +163,106 @@ describe('DashboardPortalLiveEpgService', () => {
         await settle('xtream::p::1', null);
         expect(service.programs().get('xtream::p::1')).toBeNull();
         expect(service.pending().size).toBe(0);
+    });
+
+    describe('with a guide on this PC', () => {
+        const titles = () =>
+            [...service.programs()].map(([key, shown]) => [
+                key.split('::')[2],
+                shown?.title ?? null,
+            ]);
+        /** What the guide says of the cards 1 and 2; it knows no other. */
+        const guide = (title: string) => (items: UnifiedCollectionItem[]) =>
+            Promise.resolve(
+                new Map(
+                    items
+                        .filter(({ xtreamId }) => Number(xtreamId) < 3)
+                        .map((item) => [
+                            collectionEpgKey(item) ?? '',
+                            program(`${title} ${item.xtreamId}`),
+                        ])
+                )
+            );
+
+        it('shows it on every card at once, then lets each portal answer correct its own', async () => {
+            loadEpgOnThisPc.mockImplementation(guide('PC'));
+            const cards = [entry(1), entry(2), entry(3)];
+            service.sync(cards);
+            await jest.advanceTimersByTimeAsync(0);
+
+            // Two cards readable in one question; one portal request is out.
+            expect(titles()).toEqual([
+                ['1', 'PC 1'],
+                ['2', 'PC 2'],
+            ]);
+            expect(loadEpgOnThisPc).toHaveBeenCalledTimes(1);
+            expect(loadEpgOnThisPc.mock.calls[0][0]).toEqual(
+                cards.map(({ item }) => item)
+            );
+            expect(loadEpgForItems).toHaveBeenCalledTimes(1);
+
+            await settle('xtream::p::1', program('Portal 1'));
+            await step();
+            const shown = service.programs();
+            // The same programme: nothing to draw again.
+            await settle('xtream::p::2', program('PC 2'));
+            expect(service.programs()).toBe(shown);
+            await step();
+            await settle('xtream::p::3', null);
+            expect(titles()).toEqual([
+                ['1', 'Portal 1'],
+                ['2', 'PC 2'],
+                ['3', null],
+            ]);
+
+            service.sync(cards);
+            await step();
+            expect(loadEpgOnThisPc).toHaveBeenCalledTimes(1);
+        });
+
+        it('never covers a portal that was faster, and asks once while it reads', async () => {
+            let answer: (known: Map<string, EpgProgram>) => void = () =>
+                undefined;
+            loadEpgOnThisPc.mockReturnValue(
+                new Promise((resolve) => (answer = resolve))
+            );
+            service.sync([entry(1)]);
+            service.sync([entry(1)]);
+            await settle('xtream::p::1', program('Portal 1'));
+            answer(await guide('PC')([entry(1).item]));
+            await jest.advanceTimersByTimeAsync(0);
+
+            expect(titles()).toEqual([['1', 'Portal 1']]);
+            expect(loadEpgOnThisPc).toHaveBeenCalledTimes(1);
+        });
+
+        it('drops what it read in the guide of before, and reads the new one', async () => {
+            const answers: ((known: Map<string, EpgProgram>) => void)[] = [];
+            loadEpgOnThisPc.mockImplementation(
+                () => new Promise((resolve) => answers.push(resolve))
+            );
+            service.sync([entry(1)]);
+            changeEpgSources();
+            expect(loadEpgOnThisPc).toHaveBeenCalledTimes(2);
+
+            answers[0](await guide('Old guide')([entry(1).item]));
+            await jest.advanceTimersByTimeAsync(0);
+            expect(titles()).toEqual([]);
+
+            answers[1](await guide('New guide')([entry(1).item]));
+            await jest.advanceTimersByTimeAsync(0);
+            expect(titles()).toEqual([['1', 'New guide 1']]);
+        });
+
+        it('leaves the card to its portal when the guide cannot be read', async () => {
+            loadEpgOnThisPc.mockRejectedValue(new Error('database closed'));
+            service.sync([entry(1)]);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(titles()).toEqual([]);
+
+            await settle('xtream::p::1', program('Portal 1'));
+            expect(titles()).toEqual([['1', 'Portal 1']]);
+        });
     });
 
     it('never has more than two requests in flight and spaces starts by the delay', async () => {
@@ -338,6 +440,7 @@ describe('DashboardPortalLiveEpgService', () => {
         await step(3);
 
         expect(loadEpgForItems).not.toHaveBeenCalled();
+        expect(loadEpgOnThisPc).not.toHaveBeenCalled();
         expect(service.pending().size).toBe(0);
         expect(service.programs().size).toBe(0);
     });

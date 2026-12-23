@@ -45,6 +45,13 @@ function xmltvWithCurrentProgramme(
 `;
 }
 
+/** One transparent pixel: letters left under this logo would show. */
+const PIXEL = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64'
+);
+const LATE_LOGO = 'https://example.com/late-logo.png';
+
 /** True when the now-line is painted inside the visible programme lane. */
 function nowLineInLane(page: Page): Promise<boolean> {
     return page.evaluate(() => {
@@ -103,6 +110,7 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
             {
                 name: 'Guide Silent',
                 tvgId: 'guide-silent',
+                logo: LATE_LOGO,
                 url: 'https://example.com/live/guide-silent.m3u8',
             },
         ]).replace('#EXTM3U', `#EXTM3U x-tvg-url="${epgServer.resourceUrl}"`),
@@ -139,6 +147,12 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
         await app.mainWindow.route('https://example.com/**', (route) =>
             route.abort()
         );
+        let sendLogo = (): void => undefined;
+        const logoSent = new Promise<void>((resolve) => (sendLogo = resolve));
+        await app.mainWindow.route(LATE_LOGO, async (route) => {
+            await logoSent;
+            await route.fulfill({ contentType: 'image/png', body: PIXEL });
+        });
 
         await watchGuideImports(app.mainWindow);
         await importM3uPlaylistFromUrl(
@@ -190,16 +204,30 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
             timeout: 20000,
         });
 
-        // 3R-GUIDE-CHAINE-SANS-LOGO-INITIALES-F1: the playlist gives no
-        // logo, so each channel shows its letters (`guide-tv.html`
-        // `.logo.l28`, the Direct list's rule), not the same TV icon.
-        for (const row of [rows.nth(0), rows.nth(1)]) {
-            const logo = row.locator('.epg-guide-row__logo');
-            await expect(logo).toHaveText('GU');
-            await expect(logo.locator('mat-icon')).toHaveCount(0);
-        }
+        // 3R-GUIDE-CHAINE-SANS-LOGO-INITIALES-F1: the playlist gives the
+        // first channel no logo, so it shows its letters (`guide-tv.html`
+        // `.logo.l28`, the Direct list's rule), not a TV icon.
+        const noLogo = rows.nth(0).locator('.epg-guide-row__logo');
+        await expect(noLogo).toHaveText('GU');
+        await expect(noLogo.locator('mat-icon')).toHaveCount(0);
+        // 5-GUIDE-LETTRES-AVANT-LOGO-F5: the second one's is on its way, its
+        // letters show until it has painted, then the logo alone.
+        const lateLogo = rows.nth(1).locator('.epg-guide-row__logo');
+        const letters = lateLogo.locator('.epg-guide-row__initials');
+        await expect(letters).toBeVisible();
+        expect(
+            await letters.evaluate(
+                (element) => getComputedStyle(element, '::before').content
+            )
+        ).toBe('"GU"');
         await app.mainWindow.screenshot({
-            path: test.info().outputPath('guide-sans-logo-initiales.png'),
+            path: test.info().outputPath('guide-logo-en-attente.png'),
+        });
+        sendLogo();
+        await expect(letters).toBeHidden();
+        await expect(lateLogo.locator('img')).toBeVisible();
+        await app.mainWindow.screenshot({
+            path: test.info().outputPath('guide-logo-arrive.png'),
         });
 
         // The guide opens on "now", and the Now button and N jump back to it

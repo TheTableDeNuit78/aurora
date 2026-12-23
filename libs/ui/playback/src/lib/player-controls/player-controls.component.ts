@@ -68,6 +68,7 @@ import { PlayerSettingsPanelComponent } from './player-settings-panel.component'
 import { PlayerTimelineComponent } from './player-timeline.component';
 import { PlayerUpNextCardComponent } from './player-up-next-card.component';
 import { PlayerContextMenuComponent } from './player-context-menu.component';
+import { QuietMoveDirective } from './quiet-move.directive';
 import { isTouchPhone } from './touch-phone';
 
 @Component({
@@ -91,6 +92,7 @@ import { isTouchPhone } from './touch-phone';
         PlayerTimelineComponent,
         PlayerUpNextCardComponent,
         PlayerContextMenuComponent,
+        QuietMoveDirective,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {

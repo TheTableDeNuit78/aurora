@@ -748,43 +748,6 @@ test('60 ms more on the hovered series first image (a longer wait, a slower shee
     assert.deepEqual(judged.rows[0].faults, ['sans animations 231 > 230']);
 });
 
-test('the C156 b lock of today reads the drawing alone: a later answer never moves it, a slower drawing makes it fall', () => {
-    const today = JSON.parse(
-        fs.readFileSync(path.join(HERE, 'ceilings-f4.json'), 'utf8')
-    ).verrous.find((v) => v.ecran === 'fiche-survol-serie');
-    // Its own ceiling goes down with the app: 80 ms here, only to see what it reads.
-    const lock = { ...today, normalMax: 80, reduitMax: 80 };
-    const ceilings80 = { ...ceilingsF4, verrous: [lock] };
-    const [n, r] = hover49('after');
-    const meds = (j) => [j.rows[0].normal.med, j.rows[0].reduced.med];
-    const seen = judge(n, r, ceilings80);
-    assert.deepEqual(meds(seen), [59, 54]);
-    const drawn = (passes, ms) => slower(passes, lock.ecran, 1, ms);
-    const answered = (passes, ms) =>
-        drawn(passes, ms).map((p) => ({
-            ...p,
-            etapes: p.etapes.map((e) =>
-                e.ecran === lock.ecran ? { ...e, adresse: e.adresse + ms } : e
-            ),
-        }));
-    const late = judge(answered(n, 100), answered(r, 100), ceilings80);
-    assert.deepEqual(meds(late), [59, 54]);
-    assert.equal(late.fell, false);
-    const slow = judge(drawn(n, 30), drawn(r, 30), ceilings80);
-    assert.deepEqual(slow.rows[0].faults, [
-        'sans animations 84 > 80',
-        'normal 89 > 80',
-    ]);
-    // No address read: nothing measured, and that is a fault.
-    const noAddress = n.map((p) => ({
-        ...p,
-        etapes: p.etapes.map((e) => ({ ...e, adresse: null })),
-    }));
-    assert.deepEqual(judge(noAddress, r, ceilings80).rows[0].faults, [
-        'rien mesuré',
-    ]);
-});
-
 test('every lock of the 4 passes on the exe of C156 b (16:00), witness quiet', () => {
     const r = judge(...hover49('after'), ceilingsF4);
     assert.equal(r.witness.loaded, false);

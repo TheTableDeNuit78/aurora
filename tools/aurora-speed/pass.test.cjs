@@ -40,7 +40,7 @@ if (process.env.STANDIN_GENERATION) {
     fs.writeSync(fd, b, 0, 4, 60);
     fs.closeSync(fd);
 }
-fs.writeFileSync(process.argv[3], JSON.stringify({ port: process.argv[2], etapes: [] }));
+fs.writeFileSync(process.argv[3], JSON.stringify({ port: process.argv[2], etapes: JSON.parse(process.env.STANDIN_ETAPES || '[]') }));
 `;
 // pass.sh refuses to measure beside a running Aurora.exe (exit 3). Read on the real machine, an app opened by Hugo skipped every test
 // here (green, nothing proved) or, opened halfway, made three of them fall (window 6, 23 Dec 2026 at 13:03).
@@ -98,6 +98,7 @@ function setup() {
         'hugo-joue.sh',
         'main-folder.sh',
         'mirror-profile.cjs',
+        'missing-steps.cjs',
         'schema-generation.cjs',
     ])
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
@@ -363,6 +364,36 @@ test('a game seen after a pass throws it away (6)', { skip }, () => {
         s.done();
     }
 });
+
+// 5-MESURE-ETAPE-MANQUANTE-ARRET-F2 (window 2, 23 Dec 2026): 12 of the 13 steps that failed in a first pass failed to the last.
+test(
+    'a step that failed in the first pass: the next ones do not start (8), and say it; PASS_MALGRE=1 measures the rest',
+    { skip },
+    () => {
+        const s = setup();
+        const etapes = (...e) => ({ STANDIN_ETAPES: JSON.stringify(e) });
+        const manque = { ecran: 'fiche', erreur: 'rien à cliquer' };
+        const second = path.join(s.t, 'out/passage-2.json');
+        try {
+            const p1 = s.pass(1, etapes({ ecran: 'accueil' }, manque));
+            assert.equal(p1.code, 0, p1.out);
+            const p2 = s.pass(2);
+            assert.equal(p2.code, 8, p2.out);
+            assert.match(p2.out, /il manque : fiche \(rien à cliquer\)\./);
+            assert.ok(!fs.existsSync(second));
+            const malgre = s.pass(2, { PASS_MALGRE: '1' });
+            assert.equal(malgre.code, 0, malgre.out);
+            assert.ok(fs.existsSync(second));
+            // the first pass again, whole this time — a step only absent from an older exe is not a failure
+            const refait = s.pass(1, etapes({ ...manque, absent: true }));
+            assert.equal(refait.code, 0, refait.out);
+            const suite = s.pass(2);
+            assert.equal(suite.code, 0, suite.out);
+        } finally {
+            s.done();
+        }
+    }
+);
 
 // 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the copy at generation 0 under a generation-3 exe — every pass
 // migrated it (start-up 3815 ms instead of 528), and nothing said so.

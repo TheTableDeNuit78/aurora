@@ -9,24 +9,16 @@ export function createTask(): DownloadTask {
     };
 }
 
-/**
- * By the clock, never by turns of the event loop: twenty of them are too short
- * on a busy machine, and a pause was judged missing (GitHub, 23 Dec 2026). It
- * gives up before Jest does (5 s): the caller's `expect` then says what is
- * missing.
- */
-async function poll(done: () => boolean): Promise<void> {
-    const giveUpAt = performance.now() + 4_000;
-    while (!done() && performance.now() < giveUpAt) {
-        await new Promise<void>((resolve) => setImmediate(resolve));
-    }
-}
-
 export async function waitForCallCount(
     mock: jest.Mock,
     expectedCallCount: number
 ): Promise<void> {
-    await poll(() => mock.mock.calls.length === expectedCallCount);
+    for (let attempt = 0; attempt < 20; attempt++) {
+        if (mock.mock.calls.length === expectedCallCount) {
+            return;
+        }
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    }
 
     expect(mock).toHaveBeenCalledTimes(expectedCallCount);
 }
@@ -35,9 +27,12 @@ export async function waitForStatus(
     set: jest.Mock,
     status: string
 ): Promise<void> {
-    await poll(() =>
-        set.mock.calls.some(([value]) => value?.status === status)
-    );
+    for (let attempt = 0; attempt < 20; attempt++) {
+        if (set.mock.calls.some(([value]) => value?.status === status)) {
+            return;
+        }
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    }
 
     expect(set).toHaveBeenCalledWith(expect.objectContaining({ status }));
 }
@@ -47,9 +42,17 @@ export async function waitForStatusCount(
     status: string,
     expectedCount: number
 ): Promise<void> {
-    const seen = () =>
-        set.mock.calls.filter(([value]) => value?.status === status);
-    await poll(() => seen().length >= expectedCount);
+    for (let attempt = 0; attempt < 20; attempt++) {
+        const statusCount = set.mock.calls.filter(
+            ([value]) => value?.status === status
+        ).length;
+        if (statusCount >= expectedCount) {
+            return;
+        }
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    }
 
-    expect(seen()).toHaveLength(expectedCount);
+    expect(
+        set.mock.calls.filter(([value]) => value?.status === status)
+    ).toHaveLength(expectedCount);
 }
