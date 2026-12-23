@@ -1,6 +1,5 @@
 package fr.aurora.telephone.decodertest;
 
-import androidx.annotation.Nullable;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -33,7 +32,7 @@ final class ShiftedLines extends ForwardingRenderer {
     }
 
     @Override
-    public void handleMessage(int type, @Nullable Object message) throws ExoPlaybackException {
+    public void handleMessage(int type, Object message) throws ExoPlaybackException {
         if (type == SHIFT && message != null) shiftUs = (Long) message;
         else super.handleMessage(type, message);
     }

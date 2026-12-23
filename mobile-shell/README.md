@@ -155,7 +155,9 @@ DTS ou TrueHD, une image qu'elle refuse. L'image d'Android est une fenêtre à p
 devient transparente là, et ses boutons, ses menus et ses sous-titres restent au-dessus. La page numérote ses films et ses ordres
 (« engine ») ; l'app répond par tout ce qu'elle sait. Media3 ne redemande jamais un film de lui-même : la page demande d'abord si
 la place est libre. Il lit par le moteur réseau d'Android (`HttpEngine`) : un film quitté rend sa connexion aussitôt, même quand
-son fournisseur ne dit plus rien.
+son fournisseur ne dit plus rien. Ses sous-titres, l'app les lit et la page les écrit (`phone-video-lines.ts`) : `lines`, les mots
+du moment, ou `pictures`, l'image d'un Blu-ray et sa place ; « delay » les décale. Le format d'image est celui de la page : quand
+les bords sont coupés pour remplir, « video » dit aussi où va l'image entière (`whole`), et Android la dessine là.
 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
