@@ -10,6 +10,7 @@ import {
 import {
     normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
+    phoneApp,
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -154,6 +155,11 @@ export class WorkspaceDashboardRailsComponent {
     private readonly snackBar = inject(MatSnackBar);
     /** 4-26: without a network, the showcase and the provider's strip go. */
     readonly network = inject(NetworkStatusService);
+    /**
+     * 4.41: the phone app keeps its showcase without a network. It has no
+     * downloads to head the page, and its titles and pictures are kept.
+     */
+    readonly inPhoneApp = phoneApp() !== null;
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);

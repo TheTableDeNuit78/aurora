@@ -80,6 +80,7 @@ class MockAccountPosterComponent {
     readonly account = input<PlaylistMeta>();
     readonly others = input<readonly PlaylistMeta[]>([]);
     readonly canPrepare = input(false);
+    readonly canTakeOver = input(false);
     readonly busy = input(false);
     readonly catalogue = input<unknown>(null);
     readonly deleteStep = input('');
@@ -566,6 +567,7 @@ describe('WorkspaceSourcesComponent', () => {
             expect(poster()?.account()?._id).toBe('playlist-2');
             expect(poster()?.others()).toEqual([]);
             expect(poster()?.canPrepare()).toBe(true);
+            expect(poster()?.canTakeOver()).toBe(true);
             expect(poster()?.busy()).toBe(false);
             for (const selector of [
                 '.sources-header',
@@ -660,6 +662,7 @@ describe('WorkspaceSourcesComponent', () => {
             ).toEqual(['playlist-2']);
             // A Stalker account is not re-imported by IPTVnator.
             expect(poster()?.canPrepare()).toBe(false);
+            expect(poster()?.canTakeOver()).toBe(false);
 
             poster()?.choose.emit(PLAYLISTS[1]);
             fixture.detectChanges();
@@ -1189,6 +1192,8 @@ describe('WorkspaceSourcesComponent', () => {
                 it('asks the provider itself, the button held meanwhile; says what is new, « Voir » opens it; counts again', async () => {
                     await openPage();
                     expect(poster()?.canPrepare()).toBe(true);
+                    // Taking over another account writes in the PC's base.
+                    expect(poster()?.canTakeOver()).toBe(false);
                     expect(poster()?.busy()).toBe(false);
 
                     let came: (lists: unknown) => void = () => undefined;

@@ -34,6 +34,7 @@ const CANDIDATES_SHOWN = 8;
 
 /** How close a title is: the whole name, then TMDB's number, then the name. */
 const enum Rank {
+    WholeNameAndTmdb,
     WholeName,
     Tmdb,
     NameYearLanguage,
@@ -91,7 +92,14 @@ export class TakeoverMatcher {
         const whole = this.byKey.get(
             `${row.type}|whole|${wholeTitleKey(row.title)}`
         );
-        for (const title of whole ?? []) this.keep(title, Rank.WholeName, row);
+        for (const title of whole ?? [])
+            this.keep(
+                title,
+                row.tmdbId && row.tmdbId === title.tmdbId
+                    ? Rank.WholeNameAndTmdb
+                    : Rank.WholeName,
+                row
+            );
         if (row.tmdbId)
             for (const title of this.byKey.get(
                 `${row.type}|tmdb|${row.tmdbId}`
@@ -137,7 +145,9 @@ export class TakeoverMatcher {
         const proven =
             best === Rank.WholeName
                 ? title.type !== 'movie' || namesItsYear(title.title)
-                : best === Rank.Tmdb || best === Rank.NameYearLanguage;
+                : best === Rank.WholeNameAndTmdb ||
+                  best === Rank.Tmdb ||
+                  best === Rank.NameYearLanguage;
         return {
             sure: alone && proven ? ranked[0][1] : null,
             candidates: ranked.slice(0, CANDIDATES_SHOWN).map(([, row]) => row),

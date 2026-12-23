@@ -141,6 +141,7 @@ export * from './lib/hosted-server.interface';
 // the startup path (3R-OCTETS-DEMARRAGE-DEPASSE).
 export * from './lib/aurora-sync-keys';
 export * from './lib/aurora-list-keys';
+export * from './lib/aurora-pc-downloads';
 export * from './lib/aurora-pc-films';
 export * from './lib/aurora-playing';
 export * from './lib/playback-cut';
@@ -154,6 +155,7 @@ export * from './lib/phone-app';
 export * from './lib/phone-app-back';
 export * from './lib/phone-app-film';
 export * from './lib/phone-app-place';
+export * from './lib/phone-network';
 
 export * from './lib/playlist-source-identity.util';
 

@@ -66,6 +66,16 @@ describe('seriesCatalogPreview (C141 a)', () => {
         );
     });
 
+    it.each([
+        ['one address alone', 'http://p/wide.jpg'],
+        ['a blank one first', ['', 'http://p/wide.jpg']],
+    ])('shows the backdrop of a list that sends %s', (_, sent) => {
+        const rows = [{ series_id: 9, name: 'Shown', backdrop_path: sent }];
+        expect(seriesCatalogPreview(rows, 9)?.info.backdrop_path).toEqual([
+            'http://p/wide.jpg',
+        ]);
+    });
+
     it('has no head without a row for this id, nor without a name', () => {
         const rows = [
             { xtream_id: 7, title: '   ' },
