@@ -1,0 +1,37 @@
+{
+ "source": "fcdc4437423e42a8fbeb487c11e5e9f99ffcabc9",
+ "lots": [
+  "commit",
+  "downloads.component.spec.ts",
+  "download-manager-actions.move.spec.ts",
+  "with-selection-name-sort.spec.ts",
+  "with-selection-search-folds-once.spec.ts",
+  "f2-compte-plein-e2e.json"
+ ],
+ "base": "baf2a6b7bde28b9407e127349df3e013e29eb0cc",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "telecharger-sur-le-pc.png",
+    "vers-ton-pc-fiche.png",
+    "vers-ton-pc-episode.png"
+   ],
+   "captures": "apres"
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.move.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}
