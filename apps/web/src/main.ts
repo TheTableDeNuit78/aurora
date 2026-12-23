@@ -3,7 +3,6 @@ import { resolveRestoredRendererRoute } from '@iptvnator/shared/interfaces';
 import { registerAppDateLocale } from './app/app-date-locales';
 import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
-import { requestHomeCode } from './app/app.routes';
 import { applyEarlyTheme } from './app/early-theme';
 import { shouldPlayStartupIntro } from './app/intro/intro-gate';
 import {
@@ -47,9 +46,6 @@ const rendererRecovery =
         : import('./renderer-reload').then(({ prepareRendererReload }) =>
               prepareRendererReload(window, restoredHref)
           );
-
-// The home page's code, asked for while Angular boots (`app.routes.ts`).
-requestHomeCode(restoredHref ?? window.location.href, document.baseURI);
 
 // Angular ships only English locale data; the preferred language's data is a
 // lazy chunk. It is awaited before bootstrapping because the first route

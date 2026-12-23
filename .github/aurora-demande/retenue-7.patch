@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/media-redemand-gate.ts b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+index 0c17982..b00897a 100644
+--- a/apps/electron-backend/src/app/services/media-redemand-gate.ts
++++ b/apps/electron-backend/src/app/services/media-redemand-gate.ts
+@@ -146,7 +146,7 @@ export class MediaRedemandGate {
+     private async mayGoOn(film: string, cut: boolean): Promise<boolean> {
+         let timer: ReturnType<typeof setTimeout> | undefined;
+         const silence = new Promise<boolean>((resolve) => {
+-            timer = setTimeout(() => resolve(false), REDEMAND_ANSWER_MS);
++            timer = setTimeout(() => resolve(true), REDEMAND_ANSWER_MS);
+         });
+         try {
+             return await Promise.race([this.deps.ask(film, cut), silence]);

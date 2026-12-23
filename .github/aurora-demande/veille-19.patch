@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 908cff9..9ef0dc8 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -302,7 +302,7 @@ export class WebPlayerCutRestart {
+      * the account is asked first. True: held; `go` runs once a place is left.
+      */
+     wanted(issue: PlaybackDiagnostic, go: () => void): boolean {
+-        if (this.phaseState() === 'waiting' || this.fullState()) return true;
++        if (this.phaseState() === 'waiting') return true;
+         if (!this.played || this.deps.isLive()) return false;
+         this.lose();
+         if (!this.blind) this.tries = 0;

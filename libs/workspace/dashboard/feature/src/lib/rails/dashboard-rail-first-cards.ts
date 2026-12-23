@@ -3,7 +3,6 @@ import {
     afterNextRender,
     computed,
     DestroyRef,
-    ElementRef,
     inject,
     Injectable,
     signal,
@@ -11,7 +10,6 @@ import {
 } from '@angular/core';
 import { SettingsStore } from '@iptvnator/services';
 import type { CoverSize } from '@iptvnator/shared/interfaces';
-import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
 import type {
     DashboardRailCard,
     DashboardRailLayout,
@@ -83,125 +81,25 @@ export function dashboardRailShownCards(
     return Math.ceil(width / step);
 }
 
-/** Where the rows stood, kept from one launch to the next. */
-export const DASHBOARD_RAIL_PLACES_STORAGE_KEY =
-    'workspace-dashboard-rail-places-v1';
-/** Kept once the page has settled, never while its rows still come in. */
-const KEEP_PLACES_AFTER_MS = 1000;
-
 /**
- * What the rows share: the window's size, read once and at each resize (a
+ * What the rows share: the window's width, read once and at each resize (a
  * phone's browser lays the page out to answer `innerWidth`: never in the
- * middle of the page's first render), the rows left scrolled sideways, and
- * where each row stood in its page at the last visit.
+ * middle of the page's first render), and the rows left scrolled sideways.
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardRailWindow {
     readonly view = inject(DOCUMENT).defaultView;
     readonly leftScrolled = new Set<string>();
     width = this.view?.innerWidth ?? 0;
-    private height = this.view?.innerHeight ?? 0;
-    private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
-    /** From the page's top to each row's, in CSS pixels, by `testId`. */
-    private readonly tops = keptPlaces();
-    private keeping = 0;
-    private readonly rows = new Map<
-        Element,
-        { readonly page: Element; readonly id: () => string | null }
-    >();
-    private observer?: IntersectionObserver;
 
     constructor() {
         const view = this.view;
         if (!view) return;
-        const read = () => {
-            this.width = view.innerWidth;
-            this.height = view.innerHeight;
-        };
+        const read = () => (this.width = view.innerWidth);
         view.addEventListener('resize', read, { passive: true });
-        inject(DestroyRef).onDestroy(() => {
-            view.removeEventListener('resize', read);
-            view.clearTimeout(this.keeping);
-            this.observer?.disconnect();
-        });
-    }
-
-    /**
-     * Notes where a row stands once the browser has laid it out, then each
-     * time it enters or leaves the window: nothing is read during a render.
-     */
-    watch(row: Element, id: () => string | null): () => void {
-        const page = row.closest('.rails-page');
-        if (!page || typeof IntersectionObserver === 'undefined')
-            return () => undefined;
-        this.observer ??= new IntersectionObserver((entries) =>
-            this.note(entries)
+        inject(DestroyRef).onDestroy(() =>
+            view.removeEventListener('resize', read)
         );
-        this.rows.set(row, { page, id });
-        this.observer.observe(row);
-        return () => {
-            this.rows.delete(row);
-            this.observer?.unobserve(row);
-        };
-    }
-
-    /**
-     * Whether the window will open above this row: its place at the last
-     * visit, or at the last launch, against the page's opening place, a
-     * Back's included. A row never seen laid out counts as shown.
-     */
-    opensAbove(id: string | null): boolean {
-        const top = id === null ? undefined : this.tops.get(id);
-        return (
-            top !== undefined &&
-            top >= this.scrollMemory.openingTop() + this.height
-        );
-    }
-
-    private note(entries: readonly IntersectionObserverEntry[]): void {
-        for (const { target, boundingClientRect } of entries) {
-            const row = this.rows.get(target);
-            const id = row?.id();
-            if (!row || !id) continue;
-            this.tops.set(
-                id,
-                Math.round(
-                    boundingClientRect.top -
-                        row.page.getBoundingClientRect().top
-                )
-            );
-        }
-        const view = this.view;
-        if (!view) return;
-        view.clearTimeout(this.keeping);
-        this.keeping = view.setTimeout(
-            () => keepPlaces(this.tops),
-            KEEP_PLACES_AFTER_MS
-        );
-    }
-}
-
-function keptPlaces(): Map<string, number> {
-    try {
-        return new Map<string, number>(
-            JSON.parse(
-                localStorage.getItem(DASHBOARD_RAIL_PLACES_STORAGE_KEY) ?? '[]'
-            )
-        );
-    } catch {
-        // Nothing kept, or not by us: every row counts as shown.
-        return new Map();
-    }
-}
-
-function keepPlaces(tops: ReadonlyMap<string, number>): void {
-    try {
-        localStorage.setItem(
-            DASHBOARD_RAIL_PLACES_STORAGE_KEY,
-            JSON.stringify([...tops])
-        );
-    } catch {
-        // Storage full or refused: the next launch builds what it shows.
     }
 }
 
@@ -213,15 +111,6 @@ function keepPlaces(tops: ReadonlyMap<string, number>): void {
  *
  * A row left scrolled sideways builds them all at once: a Back puts it where
  * it was (`WorkspaceScrollMemoryService`), among the cards that would wait.
- *
- * 5-ACCUEIL-RANGEES-SOUS-L-ECRAN-F4: a row under the window builds one card
- * first, which alone gives it its height. A Home opened again still built
- * 1,367 elements before its first image, most of them out of sight: 54 to
- * 61 ms of script and 22 to 28 ms of styles (traces of 23 Dec 2026).
- *
- * 5-LANCEMENT-RANGEES-SOUS-L-ECRAN-F4: at a launch too, from the places the
- * last one kept. The first poster of « Reprendre », received at 617 ms, was
- * drawn at 686: the page built the cards of the rows under it meanwhile.
  */
 export function dashboardRailFirstCards(
     rail: DashboardRailShown
@@ -230,16 +119,13 @@ export function dashboardRailFirstCards(
     const settings = inject(SettingsStore);
     const destroyRef = inject(DestroyRef);
     const view = shared.view;
-    const row = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const painted = signal(!view);
     if (view) {
         let frame = 0;
         let timer = 0;
-        let unwatch: (() => void) | undefined;
         // The frame's own callback runs before it is drawn; the task after
         // it, once it is.
         afterNextRender(() => {
-            unwatch = shared.watch(row, rail.testId);
             frame = view.requestAnimationFrame(() => {
                 timer = view.setTimeout(() => painted.set(true));
             });
@@ -247,7 +133,6 @@ export function dashboardRailFirstCards(
         destroyRef.onDestroy(() => {
             view.cancelAnimationFrame(frame);
             view.clearTimeout(timer);
-            unwatch?.();
         });
     }
     destroyRef.onDestroy(() => {
@@ -268,9 +153,7 @@ export function dashboardRailFirstCards(
             rail.resume(),
             settings.coverSize?.()
         );
-        // « Reprendre » on a PC has no height of its own: whole wherever it is.
-        const first = shown !== Infinity && shared.opensAbove(id) ? 1 : shown;
-        return all.length <= first ? all : all.slice(0, first);
+        return all.length <= shown ? all : all.slice(0, shown);
     });
     const waiting = computed(() => rail.items().length - built().length);
     return {

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 908cff9..7f60577 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -436,7 +436,6 @@ export class WebPlayerCutRestart {
+         issue: PlaybackDiagnostic,
+         end: PlaybackCut['end']
+     ): void {
+-        this.go = null;
+         this.phaseState.set(null);
+         // Before the panel, which says it.
+         this.finish(end);

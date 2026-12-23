@@ -149,19 +149,6 @@ export class DatabaseWorkerClient {
         }
     }
 
-    /**
-     * Whether the running worker has loaded: `true` once it posted `ready`,
-     * `false` when none runs or it failed first. Starts nothing, never
-     * rejects.
-     */
-    loaded(): Promise<boolean> {
-        if (!this.readyPromise) return Promise.resolve(false);
-        return this.readyPromise.then(
-            () => true,
-            () => false
-        );
-    }
-
     async shutdown(): Promise<void> {
         const currentWorker = this.worker;
         const error = new Error('Database worker shut down');

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index a38714d..d2d8bdb 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -83,7 +83,7 @@ export class HtmlVideoCutWatch {
+         const network = phoneNetwork();
+         // On the PC the request waits in Electron; elsewhere than on Android
+         // nothing says that the network changed.
+-        if (this.observer || window.electron || !network) return;
++        if (this.observer || !network) return;
+         if (typeof PerformanceObserver !== 'function') return;
+         this.observer = new PerformanceObserver((list) => {
+             for (const entry of list.getEntries())

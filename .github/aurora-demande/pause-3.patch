@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 908cff9..adc06db 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -228,7 +228,7 @@ export class WebPlayerCutRestart {
+      */
+     async mayGoOn(cut: boolean): Promise<boolean> {
+         // The try to come asks by itself, and so does his « Lecture ».
+-        if (this.phaseState() === 'waiting' || this.fullState() || this.held)
++        if (this.phaseState() === 'waiting' || this.fullState())
+             return false;
+         if (this.allowed) {
+             this.allowed = false;

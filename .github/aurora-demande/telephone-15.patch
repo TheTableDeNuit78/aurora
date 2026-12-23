@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 933ac1d..b50eb6d 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -380,7 +380,7 @@ export class HtmlVideoElementSession {
+             playsOn: () =>
+                 this.playsItself() &&
+                 !this.jumping &&
+-                config.isFilm?.() === true,
++                config.isFilm !== undefined,
+             letGo: () => this.letGoOfCutFilm(),
+         });
+     }

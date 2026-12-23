@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index 908cff9..08a90df 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -289,7 +289,6 @@ export class WebPlayerCutRestart {
+         const { held } = this;
+         if (!held) return;
+         this.held = null;
+-        if (Date.now() - held.at >= OWN_PLACE_COUNTED_MS) this.lose();
+         if (!this.blind) this.tries = 0;
+         this.playingSince = null;
+         if (!this.wait(held.issue, 0)) this.stopTrying(held.issue, 'failed');

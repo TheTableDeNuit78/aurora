@@ -17,6 +17,7 @@ import { registerPerformanceCountersHandler } from './app/services/performance-c
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
+import { registerMediaRedemandGate } from './app/services/media-redemand-gate';
 import { registerStaticHeaderShims } from './app/services/request-header-overrides.service';
 import WindowEvents from './app/events/window.events';
 import { bootstrapWindowCloseGuard } from './app/services/window-close-guard.service';
@@ -103,6 +104,7 @@ export default class Main {
             hideNativeMenuBar(window);
         });
         registerStaticHeaderShims();
+        registerMediaRedemandGate(() => App.mainWindow);
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
         registerHostedServerEvents(() => App.mainWindow);

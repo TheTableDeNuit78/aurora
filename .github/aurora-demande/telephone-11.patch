@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index a38714d..b7ec63e 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -174,7 +174,7 @@ export class HtmlVideoCutWatch {
+      * rest there: only the first request bears the film's own.
+      */
+     private isFilm({ name, initiatorType }: PerformanceResourceTiming) {
+-        return initiatorType === 'video' || name === this.config.filmUrl();
++        return !!initiatorType && name === this.config.filmUrl();
+     }
+ 
+     private mayBeCut(held: readonly Held[], endedAt: number): boolean {

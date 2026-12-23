@@ -34,12 +34,7 @@ export const WORKSPACE_SCROLL_HOLD_MS = 1000;
 const KEPT_ENTRIES = 50;
 
 /** What ends a restore at once: the user moving the page, or acting on it. */
-const USER_GESTURES = [
-    'wheel',
-    'touchstart',
-    'keydown',
-    'pointerdown',
-] as const;
+const USER_GESTURES = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
 
 export type WorkspaceScrollPosition = {
     top: number;
@@ -70,11 +65,6 @@ export class WorkspaceScrollMemoryService {
     private readonly router = inject(Router);
     private readonly positions = new Map<number, WorkspaceScrollPosition>();
     private lastId = 0;
-    /**
-     * Whether a navigation started since the shell listens. The one that ends
-     * before rendered the shell: its scroller is new, at its top already.
-     */
-    private startHeard = false;
     private popstate = false;
     private restoredId = 0;
     private restoring: Restore | null = null;
@@ -86,7 +76,6 @@ export class WorkspaceScrollMemoryService {
     attach(container: () => HTMLElement | null, destroyRef: DestroyRef): void {
         const subscription = this.router.events.subscribe((event) => {
             if (event instanceof NavigationStart) {
-                this.startHeard = true;
                 this.restoring?.stop();
                 const element = container();
                 if (element) this.remember(this.lastId, snapshot(element));
@@ -106,10 +95,8 @@ export class WorkspaceScrollMemoryService {
                 } else if (!this.popstate) {
                     // A new visit opens at the top, as the window's own
                     // restoration does: never where another page left the
-                    // shared scroller. Not a scroller just rendered: set, it
-                    // had the app laid out at once, then again with its page
-                    // (13 ms of a launch, traced on 23 Dec 2026).
-                    if (this.startHeard) element.scrollTop = 0;
+                    // shared scroller.
+                    element.scrollTop = 0;
                 }
             }
         });
@@ -129,17 +116,6 @@ export class WorkspaceScrollMemoryService {
         return key !== null && (this.restoring?.holdsRail(key) ?? false);
     }
 
-    /**
-     * How far down the page being opened will stand: where a Back puts it, or
-     * its top. Known from the navigation's start, so a page can tell what its
-     * window will show before anything is laid out.
-     */
-    openingTop(): number {
-        return this.popstate
-            ? (this.positions.get(this.restoredId)?.top ?? 0)
-            : 0;
-    }
-
     private remember(id: number, position: WorkspaceScrollPosition): void {
         this.positions.delete(id);
         this.positions.set(id, position);
@@ -150,8 +126,7 @@ export class WorkspaceScrollMemoryService {
     }
 
     private keepsScrollOnBack(): boolean {
-        let route: ActivatedRouteSnapshot =
-            this.router.routerState.snapshot.root;
+        let route: ActivatedRouteSnapshot = this.router.routerState.snapshot.root;
         while (route.firstChild) route = route.firstChild;
         return route.data[WORKSPACE_KEEP_SCROLL_ON_BACK] === true;
     }

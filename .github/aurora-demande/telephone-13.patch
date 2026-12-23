@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 933ac1d..7938edb 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -325,7 +325,6 @@ export class HtmlVideoElementSession {
+     };
+ 
+     private readonly handleTimeUpdate = (): void => {
+-        if (this.emptied) return;
+         const video = this.config.video;
+         this.config.emitTimeUpdate(
+             this.timeReport(!video.paused && !video.seeking && !this.restarting)

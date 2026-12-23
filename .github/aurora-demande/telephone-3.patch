@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+index a38714d..0fba482 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.ts
+@@ -155,7 +155,7 @@ export class HtmlVideoCutWatch {
+         const { held } = this;
+         this.quietSince = Date.now();
+         this.held = heldRanges(this.config.video.buffered);
+-        if (!armed || !this.mayBeCut(held, endedAt)) return;
++        if ((!armed && !held) || !this.mayBeCut(held, endedAt)) return;
+         this.forget();
+         // In a pause, once it holds enough, Chromium hears nothing until it
+         // reads on (`MojoURLLoaderClient::DeferredOnComplete`): it is as late
