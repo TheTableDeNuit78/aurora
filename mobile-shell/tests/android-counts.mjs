@@ -3,7 +3,7 @@
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-counts.mjs emulator-5554
  *
  * One path, as a user would take it, on a synthetic account of 320 films: Home, Films down to its end,
- * one film, back. An emulator tells counts, never times: requests, bytes, pictures drawn, cards kept in
+ * one film, back, then Home again in airplane mode (4.41). An emulator tells counts, never times: requests, bytes, pictures drawn, cards kept in
  * the page. One count that moves refuses the version. The memory is only said here: one reading lies,
  * tools/judge-memory.mjs judges twelve of them, at night.
  *
@@ -418,6 +418,56 @@ const keepAccount = (id) =>
             importDate: new Date().toISOString(),
         }
     );
+/** What Home shows once it no longer moves: its titles at the top, its rows, and whether the first
+ * picture of each is drawn (null: it has none). */
+async function homeShown() {
+    const read = () =>
+        page.evaluate(async () => {
+            const home = document.querySelector(
+                '[data-test-id="dashboard-page"]'
+            );
+            if (!home || document.querySelector('[data-test-id$="-skeleton"]'))
+                return null;
+            const drawn = async (box, picture) => {
+                box.scrollIntoView({ block: 'center', behavior: 'instant' });
+                for (let attempt = 0; attempt < 40; attempt++) {
+                    const image = box.querySelector(picture);
+                    if (image?.naturalWidth > 0) return true;
+                    await new Promise((done) => setTimeout(done, 100));
+                }
+                return box.querySelector(picture) ? false : null;
+            };
+            const shown = {
+                titles: home.querySelectorAll(
+                    '[data-test-id="dashboard-hero-dot"]'
+                ).length,
+            };
+            for (const row of home.querySelectorAll(
+                '[data-test-id^="dashboard-"][data-test-id$="-rail"]'
+            ))
+                shown[row.dataset.testId] = await drawn(row, '.rail__card img');
+            const top = home.querySelector('[data-test-id="dashboard-hero"]');
+            shown.top = top && (await drawn(top, 'img'));
+            return shown;
+        });
+    let last = null;
+    for (let attempt = 0; attempt < 20; attempt++) {
+        const now = await read();
+        if (now && JSON.stringify(now) === JSON.stringify(last)) return now;
+        last = now;
+        await delay(2000);
+    }
+    assert.fail(`Home still moves. Last read: ${JSON.stringify(last)}`);
+}
+const airplane = (on) =>
+    adb(
+        'shell',
+        'cmd',
+        'connectivity',
+        'airplane-mode',
+        on ? 'enable' : 'disable'
+    );
+
 /** The next test must find the phone as this one did. */
 const forgetAccount = (id) =>
     page.evaluate(async (account) => {
@@ -661,8 +711,36 @@ try {
     console.log(`SEEN after a film: ${videos} player(s) left in the page`);
     // One line, read by tools/judge-memory.mjs.
     console.log(`SEEN memory ${JSON.stringify(held)}`);
+
+    // ------------------------------------- the same Home, in airplane mode (4.41)
+    await go('/workspace/dashboard');
+    const connected = await homeShown();
+    const said = JSON.stringify(connected);
+    assert.ok(connected.titles > 0 && connected.top, `Its titles: ${said}`);
+    assert.equal(
+        connected['dashboard-xtream-recently-added-rail'],
+        true,
+        `Its new films, with their pictures: ${said}`
+    );
+    await closeApp();
+    adb('reverse', '--remove', `tcp:${reversed}`);
+    reversed = undefined;
+    airplane(true);
+    await openApp();
+    await until(
+        () => page.evaluate(() => navigator.onLine),
+        (online) => online === false,
+        'The page must know there is no network.'
+    );
+    assert.deepEqual(
+        await homeShown(),
+        connected,
+        'In airplane mode, Home must be the same.'
+    );
+    console.log(`PASS Home opened in airplane mode is the same: ${said}`);
 } finally {
     for (const back of [
+        () => airplane(false),
         async () => {
             if (!kept) return;
             await forgetAccount(id);

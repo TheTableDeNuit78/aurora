@@ -19,7 +19,6 @@ const BENCHES = {
     'pass.sh': 'passage',
     'audio-relay-start.sh': 'son',
     'live-list-speed.sh': 'liste',
-    'telephone-gestes.sh': 'telephone',
     'import-speed.sh': 'import',
     'backdrop-fill-speed.sh': 'fond',
     'refresh-speed.sh': 'actualiser',
@@ -64,7 +63,6 @@ function run(args, codes = {}, ceilings = ['gestes-ceilings-f1.json']) {
             fs.writeFileSync(
                 path.join(speed, file),
                 `nom=${name}\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
-                    `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = measure-m3u.cjssemer-m3u.cjs ] && nom=$nom-m3u-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}" = measure-gestes.cjs ] && nom=$nom-gestes\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
@@ -72,7 +70,7 @@ function run(args, codes = {}, ceilings = ['gestes-ceilings-f1.json']) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
@@ -132,40 +130,6 @@ test('the gestures without their ceilings say so, measure nothing and hold no ot
     assert.equal(r.code, 1);
     assert.match(r.out, /partie gestes : pas encore de plafonds/);
     assert.equal(run(['--parties=gestes'], {}, []).code, 0);
-});
-
-test('the M3U gestures: their own list, their own probe, their own ceilings; without them, nothing measured', () => {
-    const ceilings = ['m3u-ceilings-f8.json'];
-    const r = run(['--parties=m3u'], {}, ceilings);
-    const both = ['passage-m3u-0-m3u-normal', 'passage-m3u-1-m3u-reduit'];
-    assert.deepEqual(r.ran, [...both, ...both, ...both, 'juge-m3u'], r.out);
-    assert.equal(r.code, 0);
-    const fell = run(['--parties=import,m3u'], { 'juge-m3u': 1 }, ceilings);
-    assert.equal(fell.code, 1);
-    assert.equal(run(['--parties=m3u'], { passage: 4 }, ceilings).code, 4);
-    const mute = run(['--parties=import,m3u'], { import: 5 }, []);
-    assert.deepEqual(mute.ran, ['import'], mute.out);
-    assert.equal(mute.code, 5);
-    assert.match(mute.out, /partie m3u : pas encore de plafonds/);
-});
-
-test('the phone’s gestures: measured, then judged on their own ceilings; without them, nothing measured', () => {
-    const ceilings = ['telephone-ceilings-f8.json'];
-    const only = ['--parties=telephone'];
-    const r = run(only, {}, ceilings);
-    assert.deepEqual(r.ran, ['telephone', 'juge-telephone'], r.out);
-    assert.equal(r.code, 0);
-    assert.equal(run(only, { 'juge-telephone': 1 }, ceilings).code, 1);
-    // A measure that failed, or that he played through, is never judged
-    for (const code of [4, 6]) {
-        const none = run(only, { telephone: code }, ceilings);
-        assert.deepEqual(none.ran, ['telephone'], none.out);
-        assert.equal(none.code, code);
-    }
-    const mute = run(['--parties=guide,telephone'], { guide: 1 }, []);
-    assert.deepEqual(mute.ran, ['guide'], mute.out);
-    assert.equal(mute.code, 1);
-    assert.match(mute.out, /partie telephone : pas encore de plafonds/);
 });
 
 test('an unknown or an empty part runs nothing', () => {

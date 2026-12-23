@@ -1,0 +1,12 @@
+diff --git a/tools/packaging/electron-before-pack.cjs b/tools/packaging/electron-before-pack.cjs
+--- a/tools/packaging/electron-before-pack.cjs
++++ b/tools/packaging/electron-before-pack.cjs
+@@ -10,7 +10,7 @@
+ // dist/apps/web back as nx built it.
+ 
+ /** What the window loads from file://. */
+-const SCREEN_CODE = /^(main|chunk|polyfills)-[\w-]+\.js$/;
++const SCREEN_CODE = /^(main|chunk|polyfills|worker)-[\w-]+\.js$/;
+ const WEB_DIR = path.join(__dirname, '..', '..', 'dist', 'apps', 'web');
+ const STARTUP_FUNCTIONS = path.join(__dirname, 'startup-functions.txt');
+ /** Under it the code moved too far from the list: the launch gains less. */

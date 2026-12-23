@@ -1,0 +1,11 @@
+diff --git a/electron-builder.json b/electron-builder.json
+--- a/electron-builder.json
++++ b/electron-builder.json
+@@ -65,7 +65,6 @@
+             "filter": ["**/*", "!**/*.map"]
+         }
+     ],
+-    "beforePack": "./tools/packaging/electron-before-pack.cjs",
+     "afterPack": "./tools/packaging/electron-after-pack.cjs",
+     "win": {
+         "appId": "com.hugo.aurora",

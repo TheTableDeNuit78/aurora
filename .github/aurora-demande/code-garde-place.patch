@@ -1,0 +1,12 @@
+diff --git a/tools/packaging/startup-code-hints.cjs b/tools/packaging/startup-code-hints.cjs
+--- a/tools/packaging/startup-code-hints.cjs
++++ b/tools/packaging/startup-code-hints.cjs
+@@ -124,7 +124,7 @@
+ 
+ /** The comment line for functions at these positions of the code that follows it. */
+ function hintLine(positions) {
+-    let last = -1; // the line break, one character before the code
++    let last = 0; // the line break, one character before the code
+     let list = '';
+     for (const position of positions) {
+         list += encodeVlq(position - last);

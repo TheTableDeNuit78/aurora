@@ -1,161 +1,79 @@
 {
- "source": "e0884f28f102ba2c4e9ebb0521fcc0d851c266fc",
+ "source": "0a5ae98e69269a2a857fdf3ee49a97d7545522fd",
  "lots": [
   "commit",
-  "verrous.json"
+  "code-garde.json"
  ],
- "base": "462e1870c168c75eae21e560a1d31ecd2c58b4c5",
+ "base": "5fc8472d5a9e24dbda800378b0b6b615bce15da8",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/pass.test.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs",
-   "tools/aurora-speed/telephone-passages.test.cjs"
+   "apps/electron-backend/src/app/app.spec.ts",
+   "tools/packaging/electron-after-pack.test.mjs",
+   "tools/packaging/electron-package-identity.test.mjs",
+   "tools/packaging/startup-code-hints.test.mjs"
   ],
   "fausses": [
    {
-    "id": "verrous-01",
+    "id": "code-garde-place",
     "specs": [
-     "tools/aurora-speed/pass.test.cjs"
+     "tools/packaging/startup-code-hints.test.mjs"
     ],
-    "tombe": "SPEED_PROBE measures in the place of measure.cjs and its code comes out",
-    "dit": "une mesure regarde la copie d’un autre"
+    "tombe": "each function of the list is named where V8 looks for it",
+    "dit": ""
    },
    {
-    "id": "verrous-02",
+    "id": "code-garde-noms",
     "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
+     "tools/packaging/startup-code-hints.test.mjs"
     ],
-    "tombe": "a gesture that failed, is missing or has no time is said",
-    "dit": "un geste raté passe"
+    "tombe": "each function of the list is named where V8 looks for it",
+    "dit": ""
    },
    {
-    "id": "verrous-03",
+    "id": "code-garde-ouvrier",
     "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
+     "tools/packaging/startup-code-hints.test.mjs"
     ],
-    "tombe": "a gesture that failed, is missing or has no time is said",
-    "dit": "un geste absent passe"
+    "tombe": "the package names them, and dist/apps/web comes back",
+    "dit": ""
    },
    {
-    "id": "verrous-04",
+    "id": "code-garde-pas-rendu",
     "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
+     "tools/packaging/startup-code-hints.test.mjs"
     ],
-    "tombe": "a gesture that failed, is missing or has no time is said",
-    "dit": "un temps absent passe"
+    "tombe": "the package names them, and dist/apps/web comes back",
+    "dit": ""
    },
    {
-    "id": "verrous-05",
+    "id": "code-garde-pas-appele",
     "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
+     "tools/packaging/startup-code-hints.test.mjs"
     ],
-    "tombe": "three whole passes: every gesture twice",
-    "dit": "le témoin n’est plus la boucle"
+    "tombe": "electron-builder calls it, with a list of the launch",
+    "dit": ""
    },
    {
-    "id": "verrous-06",
+    "id": "code-garde-reglage",
     "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
+     "apps/electron-backend/src/app/app.spec.ts"
     ],
-    "tombe": "three whole passes: every gesture twice",
-    "dit": "un geste d’une fois n’a pas son 2e tour"
-   },
-   {
-    "id": "verrous-07",
-    "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
-    ],
-    "tombe": "none less, none more",
-    "dit": "un geste de l’essai n’est pas attendu"
-   },
-   {
-    "id": "verrous-08",
-    "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
-    ],
-    "tombe": "the launcher says why it measured nothing",
-    "dit": "il joue avant : la mesure part"
-   },
-   {
-    "id": "verrous-09",
-    "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
-    ],
-    "tombe": "the launcher says why it measured nothing",
-    "dit": "il joue pendant : la mesure est gardée"
-   },
-   {
-    "id": "verrous-10",
-    "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
-    ],
-    "tombe": "the launcher says why it measured nothing",
-    "dit": "une construction ratée passe"
-   },
-   {
-    "id": "verrous-11",
-    "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
-    ],
-    "tombe": "the launcher says why it measured nothing",
-    "dit": "un passage incomplet passe"
-   },
-   {
-    "id": "verrous-12",
-    "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
-    ],
-    "tombe": "the launcher says why it measured nothing",
-    "dit": "un essai tombé après ses gestes passe"
-   },
-   {
-    "id": "verrous-13",
-    "specs": [
-     "tools/aurora-speed/telephone-passages.test.cjs"
-    ],
-    "tombe": "then the essay on the built app",
-    "dit": "BASE_URL gagne sur l’app construite"
-   },
-   {
-    "id": "verrous-14",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "gestures: measured, then judged on their own ceilings",
-    "dit": "la partie mesure sans plafonds"
-   },
-   {
-    "id": "verrous-15",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "gestures: measured, then judged on their own ceilings",
-    "dit": "une mesure ratée est jugée"
-   },
-   {
-    "id": "verrous-16",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "gestures: measured, then judged on their own ceilings",
-    "dit": "un verrou tombé ne sort pas"
+    "tombe": "exposes video.audioTracks",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-   "tools/aurora-speed/measure-m3u.cjs",
-   "tools/aurora-speed/pass.sh",
-   "tools/aurora-speed/pass.test.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs",
-   "tools/aurora-speed/semer-m3u.cjs",
-   "tools/aurora-speed/telephone-dans-la-page.cjs",
-   "tools/aurora-speed/telephone-gestes.sh",
-   "tools/aurora-speed/telephone-passages.cjs",
-   "tools/aurora-speed/telephone-passages.test.cjs"
+   "apps/electron-backend/src/app/app.spec.ts",
+   "apps/electron-backend/src/app/app.ts",
+   "tools/packaging/electron-after-pack.cjs",
+   "tools/packaging/electron-before-pack.cjs",
+   "tools/packaging/project.json",
+   "tools/packaging/startup-code-hints.cjs",
+   "tools/packaging/startup-code-hints.test.mjs",
+   "tools/packaging/startup-functions.txt"
   ]
  }
 }

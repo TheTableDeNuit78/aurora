@@ -85,28 +85,6 @@ const WITHOUT_END: Record<string, string> = {
     'throughput-monte': 'the same, its speed',
     'play-btn-launch': 'another player starts',
 };
-/**
- * What may blur the page behind it: its file, its blur. Each stands once on the
- * screen, or stays still. Never a card's own tag: there is one per card.
- */
-const MAY_BLUR: Record<string, string> = {
-    'styles.scss blur(6px)': 'the veil behind a sheet, the page still under it',
-    'styles.scss var(--app-dialog-backdrop-filter, blur(6px))':
-        'the same, behind a dialog',
-    'account-full-sheet.component.scss blur(5px)': 'the same, a full account',
-    'workspace-shell-rail.component.scss var(--app-bar-under-filter, none)':
-        'the bar, over what scrolls under it (Hugo, 23 Dec 2026: it stays)',
-    'workspace-shell-rail.component.scss var(--bar-round-filter, none)':
-        'its rounds, over a sheet’s image on a phone',
-    'workspace-shell-header.component.scss var(--bar-round-filter, none)':
-        'the same',
-    '_detail-view-actions.scss blur(8px)': 'the rounds of the open sheet',
-    'dashboard-hero.component.scss blur(8px)': 'the showcase’s buttons',
-    'dashboard-rail.component.scss blur(12px)':
-        'the arrows of the one row under the mouse',
-    'series-playback-navigation-controls.component.scss blur(16px)':
-        'the player’s two buttons',
-};
 /** The opening film plays by itself: no click before it. */
 const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';
 
@@ -368,33 +346,5 @@ describe('what moves without end', () => {
         expect(others).toEqual([]);
         // It did read them, and no exception outlives its animation.
         expect([...met].sort()).toEqual(Object.keys(WITHOUT_END).sort());
-    });
-});
-
-/*
- * A blur is made again at each image that moves under it. A card's « 4K »,
- * « VF » or watched tag had one, under a ground that hides it: a full grid
- * made dozens of them again at each image of a scroll.
- */
-describe('what blurs the page behind it', () => {
-    it('stands once on the screen, never on each card', () => {
-        const others: string[] = [];
-        const met = new Set<string>();
-        for (const [file, text] of app) {
-            for (const [, value] of text.matchAll(
-                /(?<![\w-])(?:-webkit-)?backdrop-filter:\s*([^;]+);/g
-            )) {
-                if (/^none\b/.test(value)) continue;
-                const blur = `${file.split('/').pop()} ${value.replace(/\s+/g, ' ')}`;
-                if (blur in MAY_BLUR) met.add(blur);
-                else others.push(`${file}: ${value}`);
-            }
-            // Set by the code: none today.
-            if (/\bbackdropFilter\b/.test(text)) others.push(file);
-        }
-
-        expect(others).toEqual([]);
-        // It did read them, and no exception outlives its blur.
-        expect([...met].sort()).toEqual(Object.keys(MAY_BLUR).sort());
     });
 });

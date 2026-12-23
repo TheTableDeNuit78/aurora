@@ -1,0 +1,12 @@
+diff --git a/tools/packaging/electron-before-pack.cjs b/tools/packaging/electron-before-pack.cjs
+--- a/tools/packaging/electron-before-pack.cjs
++++ b/tools/packaging/electron-before-pack.cjs
+@@ -55,7 +55,7 @@
+ }
+ 
+ const restoreScreens = (webDir = WEB_DIR) =>
+-    rewriteScreens(webDir, removeHints);
++    rewriteScreens(webDir, (code) => code);
+ 
+ async function beforePackHook() {
+     const { files, functions, share } = hintScreens();

@@ -1,0 +1,12 @@
+diff --git a/tools/packaging/startup-code-hints.cjs b/tools/packaging/startup-code-hints.cjs
+--- a/tools/packaging/startup-code-hints.cjs
++++ b/tools/packaging/startup-code-hints.cjs
+@@ -90,7 +90,7 @@
+         const text = node.getText(file);
+         if (!text) return;
+         if (node.kind === K.Identifier)
+-            current.tokens.push(isStableName(node) ? text : '$');
++            current.tokens.push(text);
+         else if (node.kind === K.PrivateIdentifier) current.tokens.push('#');
+         else current.tokens.push(text.replace(HASHED_NAME, '$1.js'));
+     };
