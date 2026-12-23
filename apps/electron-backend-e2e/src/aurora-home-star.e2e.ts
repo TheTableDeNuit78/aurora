@@ -76,10 +76,11 @@ test.describe('Aurora home: the old star on the posters, the ⋮ kept', () => {
             const titles = await cards(FILMS)
                 .locator('.rail__card-title')
                 .allTextContents();
-            const [name, other] = titles
+            const [name, other, third, fourth, newest] = titles
                 .map((title) => title.trim())
                 .filter((title) => title !== started);
-            if (!name || !other) throw new Error('Two new films are missing');
+            if (!name || !other || !third || !fourth || !newest)
+                throw new Error('Five new films are missing');
             const target = card(FILMS, name);
             const art = target.locator('.rail__art');
 
@@ -150,6 +151,73 @@ test.describe('Aurora home: the old star on the posters, the ⋮ kept', () => {
                 'aria-pressed',
                 'true'
             );
+
+            // 5-ACCUEIL-RANGEE-DEBUT-1RE-IMAGE-F7: a favourite added comes
+            // first. Its row, left at its end, shows it there from the first
+            // image: it used to come in out of sight for two images, then the
+            // row jumped. And the row stays at its start: it snaps to its
+            // cards, never to the one that was first.
+            const addFavorite = async (film: string) => {
+                await card(FILMS, film).hover();
+                await star(FILMS, film).click();
+                await expect(card(FAVORITES, film)).toHaveCount(1, {
+                    timeout: 20_000,
+                });
+            };
+            await addFavorite(third);
+            await addFavorite(fourth);
+            const row = page.getByTestId(`${FAVORITES}-track`);
+            const scrolled = () => row.evaluate((track) => track.scrollLeft);
+            const setRowWidth = (width: string) =>
+                page.getByTestId(FAVORITES).evaluate((rail, value) => {
+                    rail.style.width = value;
+                }, width);
+            await setRowWidth('260px');
+            await row.evaluate((track) => {
+                track.scrollLeft = track.scrollWidth;
+            });
+            await expect.poll(scrolled).toBeGreaterThan(100);
+            // Where a new card is in each image painted, from its first one.
+            await row.evaluate((track) => {
+                const places: number[] = [];
+                const painted = new IntersectionObserver(
+                    (entries) =>
+                        entries.forEach(({ boundingClientRect, rootBounds }) =>
+                            places.push(
+                                boundingClientRect.left -
+                                    (rootBounds?.left ?? Infinity)
+                            )
+                        ),
+                    { root: track }
+                );
+                new MutationObserver((records) =>
+                    records.forEach(({ addedNodes }) =>
+                        addedNodes.forEach((node) => {
+                            if (node instanceof Element) painted.observe(node);
+                        })
+                    )
+                ).observe(track, { childList: true });
+                Object.assign(window, { newCardPlaces: places });
+            });
+            const newCardPlaces = () =>
+                page.evaluate(
+                    () =>
+                        (window as unknown as { newCardPlaces: number[] })
+                            .newCardPlaces
+                );
+            // Favourites are dated to the second: this one has its own.
+            await page.waitForTimeout(1_100);
+            await addFavorite(newest);
+            await expect(cards(FAVORITES).first()).toContainText(newest);
+            await expect
+                .poll(async () => (await newCardPlaces()).length)
+                .toBeGreaterThan(0);
+            expect(Math.min(...(await newCardPlaces()))).toBeGreaterThanOrEqual(
+                0
+            );
+            await page.waitForTimeout(300);
+            expect(await scrolled()).toBe(0);
+            await setRowWidth('');
 
             // Continue watching keeps its ⋮ and gets no star.
             const resume = cards(RESUME).first();

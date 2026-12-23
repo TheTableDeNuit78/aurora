@@ -50,42 +50,6 @@ describe('downloads events: file availability', () => {
         expect(mockLstatSync).not.toHaveBeenCalled();
     });
 
-    // Idea 138: a file no row names any more is erased, so the pass must know
-    // whether every download is in the list.
-    it('gives each row its pictures kept on this PC, the whole list alone free to erase', async () => {
-        const withKeptArtwork = jest.fn(
-            async (rows: Promise<object[]>, _whole: boolean) =>
-                (await rows).map((row) => ({ ...row, keptImages: {} }))
-        );
-        jest.doMock('./download-kept-artwork', () => ({ withKeptArtwork }));
-        try {
-            await setupDownloadsEventsHarness();
-            const orderBy = jest
-                .fn()
-                .mockResolvedValue([{ id: 1, status: 'queued' }]);
-            mockGetDatabase.mockResolvedValue({
-                select: jest.fn(() => ({
-                    from: jest.fn(() => ({
-                        orderBy,
-                        where: jest.fn(() => ({ orderBy })),
-                    })),
-                })),
-            });
-
-            await expect(
-                getHandler('DOWNLOADS_GET_LIST')(null)
-            ).resolves.toEqual([
-                expect.objectContaining({ id: 1, keptImages: {} }),
-            ]);
-            await getHandler('DOWNLOADS_GET_LIST')(null, 'playlist-a');
-            expect(
-                withKeptArtwork.mock.calls.map(([, whole]) => whole)
-            ).toEqual([true, false]);
-        } finally {
-            jest.dontMock('./download-kept-artwork');
-        }
-    });
-
     it('deduplicates concurrent probes for the same completed file', async () => {
         const rows = [1, 2].map((id) => ({
             filePath: '/downloads/shared/movie.mp4',

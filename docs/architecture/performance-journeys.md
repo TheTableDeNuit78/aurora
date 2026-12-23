@@ -1873,23 +1873,6 @@ had been over its old value of 3,302 for weeks, and its note says what is
 known of the difference. `open-source/renderer.cdTicksToFirstPage` stays at 8:
 most iterations read 7, one run of the day still read 8 twice.
 
-Two J1 and two J3 entries moved on 23 Dec 2026 (run 51248434780, Aurora's
-app on `windows-latest`); the numbers above are IPTVnator's.
-
-| Entry                                     | Before          | Now             | Why                                                                                                       |
-| ----------------------------------------- | --------------- | --------------- | --------------------------------------------------------------------------------------------------------- |
-| `launch/renderer.ipcCallsToFirstCard`     | 17              | 19              | Firebase's backup reads its settings and its lists at the start                                           |
-| `launch/renderer.domMutationsToFirstCard` | 967, slack 15   | 809, slack 15   | the home screen builds the cards the window shows first                                                   |
-| `playback/renderer.domMutationsToPlaying` | 1,068, slack 20 | 1,186, slack 45 | two waiting spinners (37 each), the guide strip's whole lines (31), the programme in the player's bar (9) |
-| `playback/renderer.layoutShiftScore`      | 0.317           | 0.321           | the same guide strip                                                                                      |
-
-The slack of `playback/renderer.domMutationsToPlaying` covers a third spinner
-that some iterations draw and others do not: 1,186 + 5 + 37 = 1,228.
-`launch/renderer.cdTicksToFirstCard` stays at 8, slack 1: this run read 7, one
-of the day before still read 8. `launch/renderer.cdTicksIdle30s` stays at 5
-although this run read 6 in four iterations out of five: that sixth tick is
-not explained yet, so the ratchet keeps failing on it until it is.
-
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it
 lowered the journey's wall-clock. None of these counters has that evidence

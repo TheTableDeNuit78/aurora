@@ -1,81 +1,58 @@
 {
- "source": "d6629bc5eb87a465163471d9f16f6cb62882b94b",
+ "source": "23287548fff52eaad617dda949a0f9d4dce28a9b",
  "lots": [
-  "f4",
-  "settings-form.utils.spec.ts"
+  "f8",
+  "doigt-0607.json",
+  "doigt-0607-ecrans.json"
  ],
- "base": "ec002ae2836820b3e5325ff39f3a50a683ffd521",
- "copie": "f4",
+ "base": "6da6923c2918b409b339550adf8bae94a04b2edf",
+ "copie": "f8",
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-track-languages.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "captures": "apres",
-   "images": [
-    "reglages-lecture-format-apres.png"
-   ]
+   "machine": 1
   }
  ],
  "fausses": [
   {
-   "id": "avant",
-   "e2e": "apps/web-e2e/src/aurora-track-languages.e2e.ts",
+   "id": "doigt-0607-ecrans-lecture",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "l'écran d'avant, pour ses images : l'essai y tombe exprès",
+   "machine": 1,
+   "nom": "le bouton Lecture à 40 points : la mesure doit voir les commandes, la vidéo en pause",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-track-languages.e2e.ts",
-    "de": 78,
-    "a": 80
-   },
-   "captures": "avant",
-   "images": [
-    "reglages-lecture-format-avant.png"
-   ]
+    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+    "de": 323,
+    "a": 324
+   }
+  },
+  {
+   "id": "doigt-0607-ecrans-direct",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "nom": "le bouton ‹ du Direct à 44 points : la chaîne doit être mesurée",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+    "de": 323,
+    "a": 324
+   }
   }
  ],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings-form.utils.spec.ts"
+   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-library-progress.e2e.ts",
-   "apps/web-e2e/src/aurora-track-languages.e2e.ts",
-   "apps/web/src/app/settings/settings-change-tracking.ts",
-   "apps/web/src/app/settings/settings-form.utils.spec.ts",
-   "apps/web/src/app/settings/settings-form.utils.ts",
-   "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.component.html",
-   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.component.ts",
-   "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
-   "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.html",
-   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss",
-   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.ts",
-   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.ts",
-   "libs/portal/downloads/feature/src/lib/library/download-library-list.progress.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
-   "libs/services/src/lib/settings-store.defaults.ts",
-   "libs/services/src/lib/settings-store.service.spec.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/settings.interface.ts",
-   "libs/shared/interfaces/src/lib/start-picture-format.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-settings.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-title-memory.ts",
-   "libs/ui/playback/src/lib/player-controls/picture-format.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.ts",
-   "libs/ui/playback/src/lib/player-controls/title-memory-keys.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-title-memory.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-playback.ts",
-   "tools/performance/journey-baselines.json"
+   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "apps/web-e2e/src/touch-target.fixture.ts"
   ]
  }
 }

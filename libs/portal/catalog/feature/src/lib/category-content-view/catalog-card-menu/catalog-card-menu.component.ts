@@ -225,6 +225,16 @@ export const CARD_MENU_EDGE_PX = 8;
             border-radius: 9px;
         }
 
+        /* Under a finger, 48px a row, as every other menu (3.31). */
+        @media (hover: none) and (pointer: coarse) {
+            ::ng-deep
+                .cdk-overlay-pane
+                .mat-mdc-menu-panel.catalog-card-menu-panel
+                .mat-mdc-menu-item {
+                min-height: 48px;
+            }
+        }
+
         ::ng-deep
             .cdk-overlay-pane
             .mat-mdc-menu-panel.catalog-card-menu-panel
@@ -250,7 +260,8 @@ export const CARD_MENU_EDGE_PX = 8;
 
         /*
          * In: the old fadeUp, 130ms on its ease. Material only follows its
-         * own animations, so this one never holds the panel's clicks.
+         * own animations, so this one never holds the panel's clicks. Out:
+         * at once, as every menu (styles.scss).
          */
         ::ng-deep
             .cdk-overlay-pane
@@ -259,17 +270,6 @@ export const CARD_MENU_EDGE_PX = 8;
             ):not(.mat-menu-panel-animations-disabled) {
             animation: catalog-card-menu-fade-up 130ms
                 cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-        }
-
-        /*
-         * Out: the old menu went at once. Material's own leaving, cut to
-         * 1ms, still tells it to take the panel away.
-         */
-        ::ng-deep
-            .cdk-overlay-pane
-            .mat-mdc-menu-panel.catalog-card-menu-panel.mat-menu-panel-exit-animation {
-            animation-duration: 1ms;
-            animation-delay: 0s;
         }
 
         @keyframes catalog-card-menu-fade-up {

@@ -117,7 +117,7 @@
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    (error)="markArtworkFailed(artwork, $event)"
+                    (error)="markArtworkFailed(entity, $event)"
                 />
             } @else {
                 <span
@@ -280,7 +280,7 @@
                         alt=""
                         loading="lazy"
                         decoding="async"
-                        (error)="markArtworkFailed(artwork, $event)"
+                        (error)="markArtworkFailed(entity, $event)"
                     />
                 } @else {
                     <span

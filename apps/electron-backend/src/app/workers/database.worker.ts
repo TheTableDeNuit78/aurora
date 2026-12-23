@@ -3,6 +3,10 @@ import {
     isDatabaseCheckOperation,
     runDatabaseCheckOperation,
 } from './database-check.worker-ops';
+import {
+    XTREAM_CONTENT_AS_COLUMNS,
+    xtreamContentToColumns,
+} from '@iptvnator/shared/interfaces';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
@@ -16,6 +20,8 @@ import {
     getWorkerDatabase,
 } from './database.worker-connection';
 import { parentPort, workerData } from 'worker_threads';
+import { readBackHeard } from '../services/firebase-backup/backup-heard-apart';
+import type { HeardReadBackRequest } from '../services/firebase-backup/backup-heard-apart';
 import {
     heardFrenchTitles,
     reloadHeardFrenchOnNextRead,
@@ -597,15 +603,19 @@ async function executeRequest(
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
+                form?: typeof XTREAM_CONTENT_AS_COLUMNS;
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
-            return getContent(
+            const rows = await getContent(
                 db,
                 payload.playlistId,
                 payload.type,
                 capturePhase
             );
+            return payload.form === XTREAM_CONTENT_AS_COLUMNS
+                ? xtreamContentToColumns(rows)
+                : rows;
         }
 
         case 'DB_GET_GLOBAL_RECENTLY_ADDED': {
@@ -1032,6 +1042,13 @@ async function executeRequest(
         case 'DB_RELOAD_HEARD_FRENCH':
             reloadHeardFrenchOnNextRead();
             return true;
+
+        // In a worker of its own (5-RELECTURE-TITRES-ECOUTES-F3).
+        case 'DB_READ_BACK_HEARD':
+            return readBackHeard(
+                getWorkerSqlite(),
+                message.payload as HeardReadBackRequest
+            );
 
         // The main process's fill of the series list backdrops (C158 a).
         case 'DB_SERIES_BACKDROP_FILL_ACCOUNTS':
@@ -1500,6 +1517,7 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
+                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'
@@ -1591,6 +1609,7 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
+                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'

@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import {
     isXtreamAccountStreamUrl,
     NOTHING_HELD,
+    RELEASED_STREAM_GRACE_MS,
     xtreamConnectionState,
     XtreamApiService,
 } from '@iptvnator/portal/xtream/data-access';
@@ -11,39 +12,14 @@ import {
     type PlaceAfterCut,
 } from '@iptvnator/services';
 import {
-    readAccountUserInfo,
-    type AccountPlanTarget,
-} from './account-user-info';
-
-/** What comes before the user name and the password in an Xtream address. */
-const STREAM_KINDS = new Set(['movie', 'series', 'timeshift', 'live']);
-
-/**
- * The account a film's, an episode's or a replay's address plays on:
- * `<server>/movie/<user>/<password>/<stream>`, a server under a path
- * included. Read from the address rather than from the page, so that a copy
- * from another account, a replay of Direct and an M3U film of an Xtream
- * server are asked about too. `null`: another kind of address.
- */
-export function xtreamAccountOfStream(
-    stream: CutStream
-): AccountPlanTarget | null {
-    try {
-        const { protocol, origin, pathname } = new URL(stream.streamUrl);
-        if (!/^https?:$/.test(protocol)) return null;
-        const segments = pathname.split('/').filter(Boolean);
-        const kind = segments.findIndex((part) => STREAM_KINDS.has(part));
-        if (kind < 0 || segments.length < kind + 4) return null;
-        return {
-            serverUrl: [origin, ...segments.slice(0, kind)].join('/'),
-            username: decodeURIComponent(segments[kind + 1]),
-            password: decodeURIComponent(segments[kind + 2]),
-            userAgent: stream.userAgent,
-        };
-    } catch {
-        return null;
-    }
-}
+    xtreamAccountOfStream,
+    type StreamAccount,
+} from '@iptvnator/shared/interfaces';
+import {
+    PlayingAnywhereService,
+    PlayingStreamsService,
+} from '@iptvnator/ui/playback';
+import { readAccountUserInfo } from './account-user-info';
 
 /**
  * 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B, Hugo, 22 Dec 2026 at 21:35): whether
@@ -56,11 +32,18 @@ export function xtreamAccountOfStream(
  * and after) — nor a stream stopped a moment ago. On a doubt the answer is
  * `full`: at worst he presses « Réessayer »; the other way would cut his
  * parents.
+ *
+ * A channel the phone app closed itself (`letGo`, APK-MOBILE.md 3.19) is
+ * weighed as a start of his is (`AccountFullCheckService`): this app's stops
+ * of the last minutes are taken out, those of his PC too before « full » is
+ * said — else each look at a phone put down would read « Compte plein ».
  */
 @Injectable({ providedIn: 'root' })
 export class PlaceAfterCutService {
     private readonly api = inject(XtreamApiService);
     private readonly downloads = inject(DownloadsService);
+    private readonly streams = inject(PlayingStreamsService);
+    private readonly anywhere = inject(PlayingAnywhereService);
 
     async ask(stream: CutStream): Promise<PlaceAfterCut> {
         const account = xtreamAccountOfStream(stream);
@@ -74,12 +57,31 @@ export class PlaceAfterCutService {
                     item.status === 'downloading' &&
                     isXtreamAccountStreamUrl(item.url, account)
             ).length;
-        const state = xtreamConnectionState(userInfo, {
-            ...NOTHING_HELD,
-            downloads: pulling,
-        });
+        const weigh = () =>
+            xtreamConnectionState(userInfo, {
+                ...NOTHING_HELD,
+                downloads: pulling,
+                recentlyReleased: stream.letGo ? this.ownStops(account) : 0,
+            });
+        let state = weigh();
+        if (stream.letGo && state?.full) {
+            await this.anywhere.refreshElsewhereStops();
+            state = weigh();
+        }
         // A plan that does not say its places, or how many are taken.
         if (!state?.max || userInfo.active_cons === undefined) return 'unknown';
         return state.full ? 'full' : 'free';
+    }
+
+    /** What this app, and his others, stopped there a moment ago. */
+    private ownStops(account: StreamAccount): number {
+        const nowMs = Date.now();
+        return [
+            ...this.streams.stoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs),
+            ...this.anywhere.elsewhereStoppedWithin(
+                RELEASED_STREAM_GRACE_MS,
+                nowMs
+            ),
+        ].filter((url) => isXtreamAccountStreamUrl(url, account)).length;
     }
 }

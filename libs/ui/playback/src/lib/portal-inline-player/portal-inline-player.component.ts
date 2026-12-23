@@ -31,6 +31,7 @@ import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import type { PlayerMediaTitle, PlayerUpNextItem } from '../player-controls';
+import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
     FULLSCREEN_CHANNEL_PANEL,
     type FullscreenChannelPanelContext,
@@ -65,6 +66,7 @@ import type { UpNextRailItem } from './up-next-rail.util';
 import { IdleControlsVisibility } from './idle-controls-visibility';
 import { InlinePlayerPhone } from './inline-player-phone';
 import { InlinePlayerLock } from './inline-player-lock';
+import { InlinePlayerPull } from './inline-player-pull';
 import { InlinePlayerFullscreen } from './inline-player-fullscreen';
 import { InlinePlayerMiniComponent } from './inline-player-mini.component';
 import { InlinePlayerMiniDesktopComponent } from './inline-player-mini-desktop.component';
@@ -197,6 +199,9 @@ export class PortalInlinePlayerComponent {
      * it falls in the mini, on close and on the error card. */
     protected readonly lock = new InlinePlayerLock(
         () => this.phone.active() && !this.miniLink.mini() && this.hasPlayback()
+    );
+    private readonly pull = new InlinePlayerPull(this.lock, () =>
+        this.onClose()
     );
     private readonly fullscreenLock =
         viewChild<TemplateRef<unknown>>('fullscreenLock');
@@ -350,10 +355,7 @@ export class PortalInlinePlayerComponent {
     /** The now-playing bar's Close button: back to browse, no navigation.
      * Leaving the page is the detail shell's sticky Back, not this bar's. */
     readonly closed = output<void>();
-    readonly timeUpdate = output<{
-        currentTime: number;
-        duration: number;
-    }>();
+    readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly streamUrlCopied = output<void>();
     /** A TV is reachable: « Sur la télé » in the bar (C228 d). */
     readonly castAvailable = input(false);
@@ -429,9 +431,11 @@ export class PortalInlinePlayerComponent {
             if (element && this.phone.active()) {
                 const stopPhone = this.phone.watch(element);
                 const stopLock = this.lock.watch(element);
+                const stopPull = this.pull.watch(element);
                 onCleanup(() => {
                     stopPhone();
                     stopLock();
+                    stopPull();
                 });
             }
         });
@@ -470,7 +474,7 @@ export class PortalInlinePlayerComponent {
         this.headerControls.notifyActivity();
     }
 
-    onTimeUpdate(event: { currentTime: number; duration: number }): void {
+    onTimeUpdate(event: PlayerTimeUpdate): void {
         this.timeUpdate.emit(event);
         this.miniLink.noteTime(event);
     }

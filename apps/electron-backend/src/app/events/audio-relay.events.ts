@@ -167,6 +167,9 @@ export async function openAudioRelay(
             ? { durationSeconds: duration }
             : {}),
         ...choiceOfSounds(inspection.audioTracks),
+        ...(inspection.audioCodecs?.length
+            ? { audioCodecs: [...inspection.audioCodecs] }
+            : {}),
         ...subtitles,
     };
 }

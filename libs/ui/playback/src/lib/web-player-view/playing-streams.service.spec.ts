@@ -348,6 +348,35 @@ describe('PlayingStreamsService (compte plein)', () => {
         expect(streams.stoppedWithin(60_000, 4_000)).toEqual([film]);
     });
 
+    // APK-MOBILE.md, 3.19: the phone app, hidden, closes the channel it shows.
+    it('counts the stop of a channel let go once, its player still there', () => {
+        const streams = TestBed.inject(PlayingStreamsService);
+        const channel = 'http://x/live/u/p/3.ts';
+        const stop = streams.begin(channel, () => 5_000);
+        streams.letGo(channel, 2_000);
+        streams.letGo(channel, 3_000);
+        expect(streams.placesHeld()).toEqual([]);
+        expect(streams.withoutPlaceNow()).toEqual([channel]);
+        expect(streams.playingUrls()).toEqual([channel]);
+        expect(streams.stoppedWithin(60_000, 4_000)).toEqual([channel]);
+
+        // Closed before it came back: the same stop.
+        stop();
+        expect(streams.stoppedWithin(60_000, 6_000)).toEqual([channel]);
+        expect(streams.stoppedWithin(60_000, 62_000)).toEqual([]);
+
+        // Opened again: his place, then its own stop.
+        const stopAgain = streams.begin(channel, () => 80_000);
+        streams.letGo(channel, 70_000);
+        streams.placeBack(channel);
+        expect(streams.placesHeld()).toEqual([channel]);
+        stopAgain();
+        expect(streams.stoppedWithin(60_000, 90_000)).toEqual([
+            channel,
+            channel,
+        ]);
+    });
+
     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
         const streams = TestBed.inject(PlayingStreamsService);
         const url = signal('http://x/live/u/p/2.m3u8');

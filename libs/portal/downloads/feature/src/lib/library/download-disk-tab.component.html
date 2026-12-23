@@ -95,44 +95,25 @@
     </header>
 
     @if (loaded() && entities().length > 0) {
-        <div class="downloads-disk__choices">
-            <nav
-                class="downloads-disk__kinds"
-                data-test-id="downloads-disk-kinds"
-                [attr.aria-label]="'DOWNLOADS.LIBRARY.KINDS_LABEL' | translate"
-            >
-                @for (pill of pills(); track pill.kind) {
-                    <button
-                        type="button"
-                        class="downloads-disk__pill"
-                        [class.is-on]="kind() === pill.kind"
-                        [attr.aria-pressed]="kind() === pill.kind"
-                        [attr.data-test-id]="'downloads-disk-kind-' + pill.kind"
-                        (click)="chooseKind(pill.kind)"
-                    >
-                        {{ pill.labelKey | translate }}
-                        <b class="downloads-disk__count">{{ pill.count }}</b>
-                    </button>
-                }
-            </nav>
-            <!-- Idea 140. Never a number on it: no count of what he watched. -->
-            @if (finished().length > 0) {
+        <nav
+            class="downloads-disk__kinds"
+            data-test-id="downloads-disk-kinds"
+            [attr.aria-label]="'DOWNLOADS.LIBRARY.KINDS_LABEL' | translate"
+        >
+            @for (pill of pills(); track pill.kind) {
                 <button
                     type="button"
-                    class="downloads-disk__pill downloads-disk__finished"
-                    data-test-id="downloads-disk-finished"
-                    [class.is-on]="finishedChosen()"
-                    [attr.aria-pressed]="finishedChosen()"
-                    [matTooltip]="
-                        'DOWNLOADS.LIBRARY.CHOOSE_FINISHED_HINT' | translate
-                    "
-                    (click)="toggleFinished()"
+                    class="downloads-disk__pill"
+                    [class.is-on]="kind() === pill.kind"
+                    [attr.aria-pressed]="kind() === pill.kind"
+                    [attr.data-test-id]="'downloads-disk-kind-' + pill.kind"
+                    (click)="chooseKind(pill.kind)"
                 >
-                    <mat-icon aria-hidden="true" svgIcon="done_all" />
-                    {{ 'DOWNLOADS.LIBRARY.CHOOSE_FINISHED' | translate }}
+                    {{ pill.labelKey | translate }}
+                    <b class="downloads-disk__count">{{ pill.count }}</b>
                 </button>
             }
-        </div>
+        </nav>
     }
 
     <div class="downloads-disk__content">
@@ -167,8 +148,6 @@
             <app-download-library-list
                 [entities]="visible()"
                 [pendingIds]="pendingIds()"
-                [positions]="positions()"
-                [(selected)]="chosen"
                 (itemAction)="itemAction.emit($event)"
                 (openRequested)="openRequested.emit($event)"
                 (episodesOpened)="episodesOpened.emit($event)"

@@ -24,11 +24,10 @@ import type {
     DownloadItemAction,
     DownloadItemActionType,
 } from './download-actions';
-import {
-    libraryArtwork,
-    type DownloadItemCardViewModel,
-    type DownloadLibraryEntity,
-    type DownloadSeriesCardViewModel,
+import type {
+    DownloadItemCardViewModel,
+    DownloadLibraryEntity,
+    DownloadSeriesCardViewModel,
 } from './download-library.viewmodel';
 import { DownloadSourceMenuHeaderComponent } from './download-source-menu-header.component';
 import {
@@ -74,7 +73,6 @@ export class DownloadLibraryComponent {
     readonly itemAction = output<DownloadItemAction>();
     readonly openRequested = output<DownloadItem>();
     readonly episodesOpened = output<DownloadSeriesCardViewModel>();
-    /** The addresses that failed: the next picture is tried. */
     readonly failedArtwork = signal<ReadonlySet<string>>(new Set());
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();
@@ -152,14 +150,25 @@ export class DownloadLibraryComponent {
     }
 
     protected artworkUrl(entity: DownloadLibraryEntity): string | undefined {
-        return libraryArtwork(entity, this.failedArtwork());
+        const raw =
+            entity.kind === 'series' ? entity.posterUrl : entity.item.posterUrl;
+        return raw?.trim() && !this.failedArtwork().has(entity.key)
+            ? raw
+            : undefined;
     }
 
-    protected markArtworkFailed(url: string, event: Event): void {
-        if (this.failedArtwork().has(url)) {
+    protected markArtworkFailed(
+        entity: DownloadLibraryEntity,
+        event: Event
+    ): void {
+        if (this.failedArtwork().has(entity.key)) {
             return;
         }
-        this.failedArtwork.update((failed) => new Set(failed).add(url));
+        this.failedArtwork.update((failed) => {
+            const next = new Set(failed);
+            next.add(entity.key);
+            return next;
+        });
         (event.target as HTMLImageElement | null)?.removeAttribute('src');
     }
 

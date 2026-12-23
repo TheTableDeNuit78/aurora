@@ -483,7 +483,8 @@
         vertical-align: 1px;
         border-radius: 999px;
         background: var(--app-live-color, #ff5d67);
-        animation: channel-live-dot 1.6s ease-in-out infinite;
+        // Three beats, then lit and still (as Direct's tiles).
+        animation: channel-live-dot 1.6s ease-in-out 3;
     }
 
     @media (prefers-reduced-motion: reduce) {

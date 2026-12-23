@@ -12,7 +12,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     DownloadItem,
     DownloadsService,
-    keptImage,
     NetworkStatusService,
 } from '@iptvnator/services';
 import {
@@ -68,13 +67,11 @@ export function dashboardOfflineCard(
         episode && snapshot?.mediaKind === 'series'
             ? snapshot.title?.trim()
             : '';
-    const posterUrl = item.posterUrl || snapshot?.posterUrl || undefined;
     return {
         id: `${CARD_PREFIX}${item.id}`,
         title: seriesTitle || item.title,
         subtitle: seriesTitle && seriesTitle !== item.title ? item.title : '',
-        // Kept on this PC (idea 138): this row is for when Internet is gone.
-        imageUrl: keptImage([item], posterUrl) ?? posterUrl,
+        imageUrl: item.posterUrl || snapshot?.posterUrl || undefined,
         icon: episode ? 'tv' : 'movie',
         link: ['/workspace/downloads', String(item.id)],
         episodeBadge:

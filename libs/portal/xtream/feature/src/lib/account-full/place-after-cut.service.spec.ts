@@ -3,9 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService } from '@iptvnator/services';
 import {
-    PlaceAfterCutService,
-    xtreamAccountOfStream,
-} from './place-after-cut.service';
+    PlayingAnywhereService,
+    PlayingStreamsService,
+} from '@iptvnator/ui/playback';
+import { PlaceAfterCutService } from './place-after-cut.service';
 
 const FILM = 'http://x.example:8080/movie/u/p%40ss/9.mkv';
 
@@ -13,23 +14,42 @@ const FILM = 'http://x.example:8080/movie/u/p%40ss/9.mkv';
 describe('PlaceAfterCutService', () => {
     const getAccountInfo = jest.fn();
     const downloads = signal<{ status: string; url: string }[]>([]);
+    /** What this app stopped, and what his PC did once asked. */
+    let stopped: string[];
+    let elsewhere: string[];
+    const refreshElsewhereStops = jest.fn();
 
     beforeEach(() => {
         downloads.set([]);
         getAccountInfo.mockReset();
+        stopped = [];
+        elsewhere = [];
+        refreshElsewhereStops.mockReset().mockResolvedValue(undefined);
         TestBed.configureTestingModule({
             providers: [
                 { provide: XtreamApiService, useValue: { getAccountInfo } },
                 { provide: DownloadsService, useValue: { downloads } },
+                {
+                    provide: PlayingStreamsService,
+                    useValue: { stoppedWithin: () => stopped },
+                },
+                {
+                    provide: PlayingAnywhereService,
+                    useValue: {
+                        elsewhereStoppedWithin: () => elsewhere,
+                        refreshElsewhereStops,
+                    },
+                },
             ],
         });
     });
 
-    const ask = (userInfo: unknown, streamUrl = FILM) => {
+    const ask = (userInfo: unknown, streamUrl = FILM, letGo?: boolean) => {
         getAccountInfo.mockResolvedValue({ user_info: userInfo });
         return TestBed.inject(PlaceAfterCutService).ask({
             streamUrl,
             userAgent: 'VLC',
+            letGo,
         });
     };
 
@@ -72,6 +92,34 @@ describe('PlaceAfterCutService', () => {
         await expect(ask(full)).resolves.toBe('free');
     });
 
+    // APK-MOBILE.md, 3.19: the provider counts a stream five minutes more.
+    it('takes this app’s own stops out for a channel it let go, never for a cut one', async () => {
+        const full = { active_cons: '1', max_connections: '1' };
+        const channel = 'http://x.example:8080/live/u/p%40ss/7.ts';
+        stopped = [channel];
+        await expect(ask(full, channel, true)).resolves.toBe('free');
+        expect(refreshElsewhereStops).not.toHaveBeenCalled();
+        await expect(ask(full, channel)).resolves.toBe('full');
+        expect(refreshElsewhereStops).not.toHaveBeenCalled();
+
+        // Somebody else as well: one more than ours.
+        const two = { active_cons: '2', max_connections: '1' };
+        await expect(ask(two, channel, true)).resolves.toBe('full');
+        // Another account's stop is nobody's place here.
+        stopped = ['http://y.example/live/a/b/7.ts'];
+        await expect(ask(full, channel, true)).resolves.toBe('full');
+    });
+
+    it('asks his PC for its stops before it says « full » of a channel let go', async () => {
+        refreshElsewhereStops.mockImplementation(async () => {
+            elsewhere = [FILM];
+        });
+        await expect(
+            ask({ active_cons: '1', max_connections: '1' }, FILM, true)
+        ).resolves.toBe('free');
+        expect(refreshElsewhereStops).toHaveBeenCalledTimes(1);
+    });
+
     it('says « unreachable » when the provider gives nothing', async () => {
         await expect(ask(undefined)).resolves.toBe('unreachable');
         getAccountInfo.mockRejectedValue(new Error('down'));
@@ -88,23 +136,5 @@ describe('PlaceAfterCutService', () => {
     ])('asks nothing for an address without an account: %s', async (url) => {
         await expect(ask({}, url)).resolves.toBe('unknown');
         expect(getAccountInfo).not.toHaveBeenCalled();
-    });
-
-    it('reads an episode, a replay and a server under a path', () => {
-        for (const [url, serverUrl] of [
-            ['http://x.example/series/u/p/3.mp4', 'http://x.example'],
-            [
-                'http://x.example/timeshift/u/p/60/2026-12-22:20-00/7.ts',
-                'http://x.example',
-            ],
-            ['https://x.example/tv/movie/u/p/3.mp4', 'https://x.example/tv'],
-        ])
-            expect(xtreamAccountOfStream({ streamUrl: url })).toEqual(
-                expect.objectContaining({
-                    serverUrl,
-                    username: 'u',
-                    password: 'p',
-                })
-            );
     });
 });

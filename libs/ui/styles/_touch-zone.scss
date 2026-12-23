@@ -1,0 +1,29 @@
+// A button drawn smaller than a fingertip answers over 48px, about 9mm (the
+// mobile app, 3.31): an unseen box centred on it, its drawing untouched.
+//
+// The button must be positioned, and cut nothing that sticks out of it. A row
+// that slides sideways does cut it: such a row takes 7px of padding above and
+// below its 34px pills, and gives them back in negative margins. Where a
+// neighbour or an edge is nearer, the sheet writes the box's sides itself, so
+// that two boxes never meet. Every screen is measured, point by point, by
+// `apps/web-e2e/src/aurora-telephone-doigt.e2e.ts`.
+@mixin zone($width: 48px, $height: 48px) {
+    &::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, #{$width});
+        height: max(100%, #{$height});
+        transform: translate(-50%, -50%);
+    }
+}
+
+// The same box, by its sides: measured from inside the button's own frame.
+@mixin sides($inset) {
+    &::after {
+        content: '';
+        position: absolute;
+        inset: $inset;
+    }
+}

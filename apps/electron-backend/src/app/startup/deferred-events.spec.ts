@@ -23,10 +23,6 @@ const UPDATER_MODULES = [
     '../events/app-update.events.ts',
 ];
 
-// Electron's session, for the connections opened ahead (idea 172).
-jest.mock('electron', () => ({
-    session: { defaultSession: { on: jest.fn(), preconnect: jest.fn() } },
-}));
 // The other handler groups, stubbed so no database or network loads.
 jest.mock('../events/m3u-source-probe', () => ({
     registerM3uSourceProbe: jest.fn(),
@@ -278,26 +274,6 @@ describe('deferred startup without automatic updates', () => {
         expect(
             cast.registerCastEvents.mock.invocationCallOrder[0]
         ).toBeLessThan(hosted.connectHostedTv.mock.invocationCallOrder[0]);
-    });
-
-    it('opens on the PC the connection the app’s own page wants ahead of a film, no other (idea 172)', () => {
-        const deferred = require('./deferred-events');
-        const { defaultSession } = require('electron').session;
-        deferred.bootstrapDeferredEvents();
-
-        expect(defaultSession.on).toHaveBeenCalledTimes(1);
-        const [event, wanted] = defaultSession.on.mock.calls[0];
-        expect(event).toBe('preconnect');
-        const page = { parent: null };
-        wanted({}, 'http://x.example/', true, page);
-        // What a trailer's frame hints at, a page gone since, a request
-        // without credentials (no connection of ours would serve it).
-        wanted({}, 'http://trailer.example/', true, { parent: page });
-        wanted({}, 'http://gone.example/', true, null);
-        wanted({}, 'http://channel.example/', false, page);
-        expect(defaultSession.preconnect.mock.calls).toEqual([
-            [{ url: 'http://x.example/' }],
-        ]);
     });
 
     it('starts, stops and waits for no MPV or VLC: those players left Aurora (3R-LECTEURS-P18F-2-3)', () => {

@@ -193,11 +193,15 @@ export class PlaybackDiagnosticPanelComponent {
 
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
+        // The phone app offers the video to another player (mobile-shell, phone.js):
+        // it opens this address, under this title.
         afterRenderEffect(() => {
+            const { code } = this.diagnostic();
+            const { streamUrl, title } = untracked(this.playback);
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
-                    detail: { code: this.diagnostic().code },
+                    detail: { code, url: streamUrl, title },
                 })
             );
         });
@@ -238,7 +242,8 @@ export class PlaybackDiagnosticPanelComponent {
     private readonly document = inject(DOCUMENT);
     private readonly copyResult = signal<{
         issue: PlaybackDiagnostic;
-        success: boolean;
+        /** What was copied, in its own words; null when it was not. */
+        copied: string | null;
     } | null>(null);
     /**
      * 3R-DIAG-SANS-CAUSE-F5 (Hugo, 10 Dec 2026 at 02:07: his copied
@@ -296,13 +301,14 @@ export class PlaybackDiagnosticPanelComponent {
     readonly copyStatusKey = computed(() => {
         const result = this.copyResult();
         if (!result || result.issue !== this.diagnostic()) return '';
-        return result.success
-            ? 'PLAYBACK_DIAGNOSTICS.REPORT_COPIED'
-            : 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
+        return result.copied ?? 'PLAYBACK_DIAGNOSTICS.COPY_FAILED';
     });
 
-    onReportCopied(success: boolean): void {
-        this.copyResult.set({ issue: this.diagnostic(), success });
+    onCopied(success: boolean, copied: string): void {
+        this.copyResult.set({
+            issue: this.diagnostic(),
+            copied: success ? copied : null,
+        });
     }
 
     readonly visibleAlternatives = computed(() =>
