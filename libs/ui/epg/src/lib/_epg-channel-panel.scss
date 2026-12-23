@@ -143,8 +143,7 @@ $lift-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
     height: 7px;
     border-radius: 50%;
     background: $accent-live;
-    // Three beats, then lit and still (as Direct's tiles).
-    animation: epg-live-pulse 1.6s ease-in-out 3;
+    animation: epg-live-pulse 1.6s ease-in-out infinite;
 
     @media (prefers-reduced-motion: reduce) {
         animation: none;

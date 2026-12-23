@@ -14,9 +14,7 @@
 //
 // The lock (3R-TEL-LECTEUR-DIRECT-CADENAS-F5): the fiches' looks, one copy
 // for both players (`_player-lock.scss`).
-@use '../player-controls/phone-notch' as notch;
 @use '../portal-inline-player/player-lock' as lock;
-@use '../../../../styles/touch-zone';
 
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
@@ -58,9 +56,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 
     // The whole screen, black, above the shell's bars (`styles.scss` lifts
     // `.workspace-content` while a `.player-shell--phone` is in it); the
-    // picture in the middle, at its own shape, above Android's own bar (the
-    // border, as the fiches'). Windows' reduced motion cuts the fade like
-    // every animation of the app (`styles.scss`, C162 c).
+    // picture in the middle, at its own shape. Windows' reduced motion cuts
+    // the fade like every animation of the app (`styles.scss`, C162 c).
     #{$big} {
         position: fixed;
         inset: 0;
@@ -69,7 +66,6 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         min-height: 0;
         margin: 0;
         overflow: hidden;
-        border-bottom: env(safe-area-inset-bottom, 0px) solid #000;
         background: #000;
         color: #eeeef2;
         animation: live-player-phone-in 220ms
@@ -123,11 +119,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         opacity: 0;
     }
 
-    // ‹: a 44 px round (lecteur.html:348), dark enough without the mock-up’s blur:
-    // over a film, it was blurred again at each image (the mobile app, 3.20).
+    // ‹: a 44 px glass round (lecteur.html:348).
     .live-player-phone__back {
-        @include touch-zone.zone;
-        position: relative;
         grid-area: back;
         justify-self: start;
         box-sizing: border-box;
@@ -140,7 +133,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 50%;
         color: #eeeef2;
-        background: rgba(20, 20, 28, 0.84);
+        background: rgba(20, 20, 28, 0.72);
+        backdrop-filter: blur(12px);
         cursor: pointer;
         pointer-events: auto;
     }
@@ -174,15 +168,10 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         font-size: 24px;
     }
 
-    // The channel's name, then its programmes; no tap stops there.
-    .live-player-phone__name {
-        grid-area: title;
-        min-width: 0;
-        pointer-events: none;
-    }
-
     // The channel's name, as the fiches' title (lecteur.html:709).
     .live-player-phone__title {
+        grid-area: title;
+        min-width: 0;
         overflow: hidden;
         color: #eeeef2;
         font-size: 17px;
@@ -191,29 +180,7 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         text-overflow: ellipsis;
         white-space: nowrap;
         text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
-    }
-
-    // 3.35: what is on, then « Ensuite 20:55 · Météo », each cut by « … ».
-    .live-player-phone__guide {
-        display: flex;
-        gap: 1px 14px;
-        margin-top: 2px;
-        color: #eeeef2;
-        font-size: 13px;
-        line-height: 1.35;
-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
-    }
-
-    .live-player-phone__now,
-    .live-player-phone__next {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .live-player-phone__next {
-        color: rgba(238, 238, 242, 0.72);
+        pointer-events: none;
     }
 
     // Under the name, what the host adds (Direct: the channel's other
@@ -290,13 +257,9 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
             'extra extra';
     }
 
-    .live-player-phone__name,
+    .live-player-phone__title,
     .live-player-phone__extra {
         margin-top: 8px;
-    }
-
-    .live-player-phone__guide {
-        flex-direction: column;
     }
 }
 
@@ -305,27 +268,14 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 // the upright block: a small phone matching both keeps one line.
 @media #{$phone-turned} {
     .live-player-phone__top {
-        padding: notch.clear(top, 16px) notch.clear(right, 20px) 0
-            notch.clear(left, 20px);
+        padding: 16px 20px 0;
         grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas:
             'back title corner'
             'extra extra extra';
     }
 
-    // The programmes after the name, on its line: it stays level with ‹,
-    // and is cut only once they have their 40 %.
-    .live-player-phone__name {
-        display: flex;
-        align-items: baseline;
-        gap: 14px;
-        margin-top: 0;
-    }
-
-    .live-player-phone__guide {
-        flex: 1 1 0;
-        flex-direction: row;
-        min-width: 40%;
+    .live-player-phone__title {
         margin-top: 0;
     }
 }

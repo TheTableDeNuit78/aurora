@@ -186,6 +186,13 @@ describe("WebVideoSourceControlsBridge — a loaded subtitle file follows the re
         expect(cues.map((cue) => [cue.startTime, cue.endTime])).toEqual([
             [2, 4],
         ]);
+
+        // Idea 19: made for 23.976, on a film at 25 — each second of the
+        // file × 23.976 / 25, then the relay's start.
+        expect(given.opts?.getSubtitleFrameRate?.()).toBe('film');
+        given.opts?.setSubtitleFrameRate?.('23.976');
+        expect(given.opts?.getSubtitleFrameRate?.()).toBe('23.976');
+        expect(cues[0].startTime).toBeCloseTo(1510 / (25025 / 24000) - 1508, 9);
         bridge.destroy();
     });
 });

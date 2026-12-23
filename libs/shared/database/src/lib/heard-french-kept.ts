@@ -7,7 +7,6 @@ import {
     HEARD_FRENCH_TABLE,
     refreshShownHeardFrench,
 } from './heard-french-store';
-import { preparedOnce } from './prepared-once';
 
 /**
  * C335 c (Hugo, 3 Dec 2026 at 23:51: « Le but c'est que même si je supprime
@@ -172,6 +171,26 @@ const TO_KEPT_SQL =
     `ON CONFLICT (provider, type, xtream_id) ${newerSql(HEARD_FRENCH_KEPT_TABLE)}`;
 const TAKEN_SQL = `INSERT OR IGNORE INTO ${HEARD_FRENCH_TAKEN_TABLE} (playlist_id) VALUES (?)`;
 
+/** Each base's statements, prepared once: a read-back brings 40,000 titles. */
+const prepared = new WeakMap<object, Map<string, Database.Statement>>();
+
+function statement(
+    db: Pick<Database.Database, 'prepare'>,
+    sql: string
+): Database.Statement {
+    let mine = prepared.get(db);
+    if (mine === undefined) {
+        mine = new Map<string, Database.Statement>();
+        prepared.set(db, mine);
+    }
+    let found = mine.get(sql);
+    if (found === undefined) {
+        found = db.prepare(sql);
+        mine.set(sql, found);
+    }
+    return found;
+}
+
 /**
  * C347 b: a title read back under an account this PC does not have. Its link
  * known (the account was deleted, on any PC): each account of its provider
@@ -185,7 +204,7 @@ export function takeHeardThroughLink(
     accountId: string,
     title: HeardTitleBack
 ): 'applied' | 'unchanged' | 'waiting' {
-    const link = preparedOnce(db, LINK_SQL).get(accountId) as
+    const link = statement(db, LINK_SQL).get(accountId) as
         { provider: string } | undefined;
     if (link === undefined) return 'waiting';
     const values = [
@@ -196,21 +215,18 @@ export function takeHeardThroughLink(
         title.n,
         title.t,
     ];
-    const accounts = preparedOnce(db, ACCOUNTS_SQL).all(link.provider) as {
+    const accounts = statement(db, ACCOUNTS_SQL).all(link.provider) as {
         id: string;
     }[];
     if (accounts.length === 0) {
-        const kept = preparedOnce(db, TO_KEPT_SQL).run(
-            link.provider,
-            ...values
-        );
+        const kept = statement(db, TO_KEPT_SQL).run(link.provider, ...values);
         return kept.changes > 0 ? 'applied' : 'unchanged';
     }
     let wrote = false;
     for (const { id } of accounts) {
-        if (preparedOnce(db, TO_ACCOUNT_SQL).run(id, ...values).changes === 0)
+        if (statement(db, TO_ACCOUNT_SQL).run(id, ...values).changes === 0)
             continue;
-        preparedOnce(db, TAKEN_SQL).run(id);
+        statement(db, TAKEN_SQL).run(id);
         wrote = true;
     }
     return wrote ? 'applied' : 'unchanged';

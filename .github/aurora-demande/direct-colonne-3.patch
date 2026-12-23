@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
+index 5c17dc2..1ca3ce0 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
+@@ -70,7 +70,7 @@
+ // Windows turns its animations off, and the column would land a frame late.
+ @property --catalog-lead-height {
+     syntax: '*';
+-    inherits: false;
++    inherits: true;
+ }
+ 
+ @property --catalog-lift {

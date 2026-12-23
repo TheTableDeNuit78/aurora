@@ -7,7 +7,6 @@ import {
     type AuroraElsewhereStop,
     type HostedServerParentMessage,
 } from '@iptvnator/shared/interfaces';
-import { noteStops } from './streams-let-go';
 
 interface PcStopsWorker {
     postMessage(message: HostedServerParentMessage): void;
@@ -38,7 +37,6 @@ export function createHostedPcStops() {
         /** From the PC page: its stops now, oldest first, and what it reads. */
         set(value: unknown, reading?: unknown): void {
             stops = parseAuroraElsewhereStops(value);
-            noteStops('pc', stops);
             playing = parseAuroraPlayingUrls(reading).slice(
                 0,
                 AURORA_PLAYING_MAX_STOPPED

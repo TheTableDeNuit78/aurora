@@ -47,7 +47,6 @@ import {
     ResolvedPortalPlayback,
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
-    phoneSaysCopied,
     pickSeasonMarkedTitle,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -1068,7 +1067,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     }
 
     showCopyNotification(): void {
-        if (phoneSaysCopied()) return;
         this.snackBar.open(
             this.translateService.instant('PORTALS.STREAM_URL_COPIED'),
             undefined,

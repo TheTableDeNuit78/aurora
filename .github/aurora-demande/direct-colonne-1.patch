@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 873d740..2aaebdd 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -284,8 +284,7 @@ export class WorkspaceShellComponent {
+         // waits for the next detection under a showcase already drawn
+         // (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4).
+         effect((onCleanup) => {
+-            const column = this.contextSidebar()?.nativeElement as
+-                HTMLElement | undefined;
++            const column = (this.contextSidebar()?.nativeElement as HTMLElement | undefined)?.closest('.workspace-shell') as HTMLElement | null;
+             if (column) {
+                 onCleanup(
+                     untracked(() => this.catalogLayout.attachColumn(column))

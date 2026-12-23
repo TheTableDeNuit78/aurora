@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { Component, input, output, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -404,28 +402,6 @@ describe('GlobalCollectionRouteComponent', () => {
             true,
             false,
         ]);
-    });
-
-    // The mobile app, 3.31: 33px drawn, 8 more above and below. Read in the
-    // source: jest drops a component's own styles.
-    it('gives each segment 48px under the finger, on the phone only', () => {
-        const source = readFileSync(
-            resolve(
-                process.cwd(),
-                'apps/web/src/app/global-collection-route.component.ts'
-            ),
-            'utf8'
-        );
-        const [pc, phone] = source.split(
-            '@media (hover: none) and (pointer: coarse) and (max-width: 699px) {'
-        );
-        expect(phone).toMatch(
-            /\.collection-switch__segment \{\s*position: relative;/
-        );
-        expect(phone).toMatch(
-            /\.collection-switch__segment::after \{[^}]*position: absolute;\s*inset: -8px 0;/
-        );
-        expect(pc).not.toContain('.collection-switch__segment::after');
     });
 
     it('draws no switch without an account', async () => {

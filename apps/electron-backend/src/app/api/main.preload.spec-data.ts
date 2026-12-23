@@ -230,12 +230,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, 'movie'],
     },
     {
-        method: 'dbGetContent',
-        args: [playlistId, 'movie', 'columns'],
-        channel: 'DB_GET_CONTENT',
-        forwardedArgs: [playlistId, 'movie', 'columns'],
-    },
-    {
         method: 'dbSaveContent',
         args: [playlistId, streams, 'movie', operationId],
         channel: 'DB_SAVE_CONTENT',

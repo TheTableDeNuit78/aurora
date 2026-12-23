@@ -1,0 +1,15 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 873d740..c2d8fbe 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -315,9 +315,7 @@ export class WorkspaceShellComponent {
+                       HTMLElement | undefined)
+                 : undefined;
+             if (!column || typeof ResizeObserver === 'undefined') {
+-                if (this.outageBannerShown()) {
+-                    untracked(() => this.catalogColumnWidth.set(null));
+-                }
++                
+                 return;
+             }
+             const observer = new ResizeObserver(() =>

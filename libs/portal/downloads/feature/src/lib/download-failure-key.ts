@@ -27,8 +27,6 @@ const FAILURE_KEYS: readonly (readonly [RegExp, string])[] = [
         'DOWNLOADS.FAILURE.REFUSED',
     ],
     [/^DOWNLOAD_UNREACHABLE\b/, 'DOWNLOADS.FAILURE.UNREACHABLE'],
-    // Not a failure: a queued row that says what it waits for.
-    [/^DOWNLOAD_WAITS_FOR_PLACE\b/, 'DOWNLOADS.FAILURE.ACCOUNT_IN_USE'],
     [/^Archive download failed:/, 'DOWNLOADS.FAILURE.ARCHIVE'],
 ];
 

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/util/src/lib/catalog-showcase.ts b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+index 54262a3..d53491c 100644
+--- a/libs/portal/shared/util/src/lib/catalog-showcase.ts
++++ b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+@@ -157,7 +157,6 @@ export class CatalogShowcaseLayoutService {
+      */
+     measureLead(height: number): void {
+         this.leadHeight.set(height);
+-        this.column?.style.setProperty('--catalog-lead-height', `${height}px`);
+     }
+     /**
+      * True when the page itself never scrolls, only its grid — the old

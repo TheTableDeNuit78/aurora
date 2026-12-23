@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+index 07614b3..e744e81 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+@@ -10,6 +10,7 @@
+     [class.catalog-showcase]="catalogShowcase()"
+     [class.catalog-showcase--fixed]="catalogShowcase() && catalogFixedLead()"
+     [class.sheet-under-bar]="sheetUnderBar()"
++    [style.--catalog-lead-height]="catalogShowcase() ? catalogLeadHeight() : null"
+     [style.--catalog-column-width]="catalogColumnWidth()"
+     appPlaylistDropZone
+     #dropZone="playlistDropZone"
