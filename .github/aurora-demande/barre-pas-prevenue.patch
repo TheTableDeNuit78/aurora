@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+--- a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
++++ b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+@@ -64,7 +64,6 @@ export class SeenFilmPictures {
+             this.thin();
+         }
+         this.keep(this.pictures, this.slot(seconds), picture);
+-        this.changed.update((count) => count + 1);
+     }
+ 
+     /** The picture of that moment, if it was seen. */

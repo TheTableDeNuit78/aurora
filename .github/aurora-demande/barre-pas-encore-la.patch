@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts b/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts
+@@ -54,7 +54,7 @@ export class ControlsTimelinePicture {
+             ? (this.deps.timelineLabel.pointerSeconds() ??
+               this.deps.timeline.scrubPosition())
+             : null;
+-        const arrived = this.coming?.rest()?.arrived ?? 1;
++        const arrived = 1;
+         return seconds !== null &&
+             seconds <= arrived * this.deps.timeline.duration()
+             ? seconds

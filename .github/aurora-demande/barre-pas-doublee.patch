@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+--- a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
++++ b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+@@ -110,7 +110,6 @@ export class SeenFilmPictures {
+ 
+     /** Twice the step: of two neighbours, one stays. */
+     private thin(): void {
+-        this.step *= 2;
+         const wider = new Map<number, FilmPicture>();
+         this.pictures.forEach((picture, slot) =>
+             this.keep(wider, Math.floor(slot / 2), picture)

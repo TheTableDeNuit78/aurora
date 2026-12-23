@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+--- a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
++++ b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+@@ -47,9 +47,6 @@ export class SeenFilmPictures {
+             this.key = key;
+             this.sourceBefore = before;
+         }
+-        if (this.pictures.has(this.slot(seconds))) {
+-            return;
+-        }
+         const from = video();
+         // The title changes a moment before the film in the player does.
+         if (!from || from.currentSrc === this.sourceBefore) {

@@ -1,1996 +1,341 @@
-diff --git a/apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts b/apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts
-index 48db1425..852378ad 100644
---- a/apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts
-+++ b/apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts
-@@ -77,28 +77,6 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
-             .getByTestId('portal-connectivity-toggle')
-             .getByRole('switch');
-         await expect(checkbox).toBeChecked();
--        // Idea 148: only Windows says that he plays; on unless he says no.
--        const games = () => app.mainWindow.getByTestId('games-setting');
--        const onWindows = process.platform === 'win32';
--        await expect(games()).toHaveCount(onWindows ? 1 : 0);
--        if (onWindows) {
--            await expect(games().getByRole('switch')).toBeChecked();
--            await games().scrollIntoViewIfNeeded();
--            await app.mainWindow.screenshot({
--                path: test.info().outputPath('pendant-un-jeu-apres.png'),
--            });
--            // The page as it was: the same one, without its card.
--            await games().evaluate((card) => {
--                card.style.display = 'none';
--            });
--            await app.mainWindow.screenshot({
--                path: test.info().outputPath('pendant-un-jeu-avant.png'),
--            });
--            await games().evaluate((card) => {
--                card.style.removeProperty('display');
--            });
--            await setSwitch(games().getByRole('switch'), false);
--        }
-         await requestFailure(app.mainWindow, origin);
-         await requestFailure(app.mainWindow, origin);
-         expect(await requestFailure(app.mainWindow, origin, true)).toContain(
-@@ -145,8 +123,6 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
-             .getByTestId('portal-connectivity-toggle')
-             .getByRole('switch');
-         await expect(checkbox).not.toBeChecked();
--        if (onWindows)
--            await expect(games().getByRole('switch')).not.toBeChecked();
-         await setSwitch(checkbox, true);
-         await saveSettings(app.mainWindow);
-         expect(await requestFailure(app.mainWindow, origin)).toContain(
-diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
-index 6c62e137..cbdd8a16 100644
---- a/apps/electron-backend/src/app/api/main.preload.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.ts
-@@ -33,7 +33,6 @@ import {
-     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
-     OPEN_FILE,
-     DATABASE_CHECK_RUNNING,
--    GAME_WHEN_OVER,
-     WINDOW_BACK_REQUESTED,
-     WINDOW_FOCUS_APP,
-     WINDOW_MINI_FLOAT_ON_TOP,
-@@ -507,7 +506,6 @@ const electronApi: ElectronBridgeApi = {
-         ipcRenderer.invoke(WINDOW_MINI_FLOAT_ON_TOP, onTop === true),
-     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
-     databaseCheckRunning: () => ipcRenderer.invoke(DATABASE_CHECK_RUNNING),
--    whenGameOver: () => ipcRenderer.invoke(GAME_WHEN_OVER),
-     onWindowBackRequested: (
-         callback: (source: ElectronBridgeBackGestureSource) => void
-     ) => {
-diff --git a/apps/electron-backend/src/app/events/database/download-move-request.spec.ts b/apps/electron-backend/src/app/events/database/download-move-request.spec.ts
-index d0e40440..e7f776c8 100644
---- a/apps/electron-backend/src/app/events/database/download-move-request.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-move-request.spec.ts
-@@ -1,4 +1,3 @@
--import { startDuringGame } from './download-game';
- import { moveDownloadRequest } from './download-move-request';
- import { readWaitingDownloads, writeQueueOrder } from './download-queue-order';
- import { resumeDownloadRequest } from './download-resume-requests';
-@@ -10,7 +9,6 @@ import {
- jest.mock('../../database/connection', () => ({
-     getDatabase: jest.fn(async () => ({ synthetic: true })),
- }));
--jest.mock('./download-game', () => ({ startDuringGame: jest.fn() }));
- jest.mock('./download-queue-order', () => ({
-     ...jest.requireActual('./download-queue-order'),
-     readWaitingDownloads: jest.fn(),
-@@ -29,7 +27,6 @@ const writeOrder = jest.mocked(writeQueueOrder);
- const resume = jest.mocked(resumeDownloadRequest);
- const yieldActive = jest.mocked(yieldActiveDownloadTo);
- const broadcast = jest.mocked(broadcastDownloadUpdate);
--const duringGame = jest.mocked(startDuringGame);
- const authorizer = {} as never;
- 
- // 4-22, monter ou descendre un téléchargement (Hugo, 9 Dec 2026 at 20:29:
-@@ -104,7 +101,6 @@ describe('moveDownloadRequest', () => {
- 
-         expect(yieldActive).not.toHaveBeenCalled();
-         expect(resume).not.toHaveBeenCalled();
--        expect(duringGame).not.toHaveBeenCalled();
-         expect(broadcast).toHaveBeenCalledTimes(2);
-     });
- 
-@@ -131,12 +127,6 @@ describe('moveDownloadRequest', () => {
-         );
- 
-         expect(resume).toHaveBeenCalledWith(20, '/downloads', authorizer);
--        // Idea 148: known before it is queued again, or it would wait for
--        // the end of his game.
--        expect(duringGame.mock.calls).toEqual([[20]]);
--        expect(duringGame.mock.invocationCallOrder[0]).toBeLessThan(
--            resume.mock.invocationCallOrder[0]
--        );
-         expect(resume.mock.invocationCallOrder[0]).toBeLessThan(
-             yieldActive.mock.invocationCallOrder[0]
-         );
-diff --git a/apps/electron-backend/src/app/events/database/download-move-request.ts b/apps/electron-backend/src/app/events/database/download-move-request.ts
-index 4e23314d..fb579b86 100644
---- a/apps/electron-backend/src/app/events/database/download-move-request.ts
-+++ b/apps/electron-backend/src/app/events/database/download-move-request.ts
-@@ -1,7 +1,6 @@
- import type { ElectronDownloadMoveResult } from '@iptvnator/shared/interfaces';
- import { getDatabase } from '../../database/connection';
- import type { DownloadDirectoryAuthorizer } from './download-directory-authorization';
--import { startDuringGame } from './download-game';
+diff --git a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
+index bc7dea86..73a67d9d 100644
+--- a/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-films-download.e2e.ts
+@@ -1,6 +1,6 @@
+ import { mkdirSync } from 'fs';
+ import { join } from 'path';
+-import type { Locator, Page } from '@playwright/test';
++import type { Page } from '@playwright/test';
  import {
-     isMovePlacement,
-     placeInQueue,
-@@ -38,8 +37,6 @@ export async function moveDownloadRequest(
-         return { error: 'Invalid download move', success: false };
-     }
-     const id = downloadId as number;
--    // Idea 148: he wants it now, even while he plays.
--    if (placement.position === 'first') await startDuringGame(id);
-     const db = await getDatabase();
-     const waiting = await readWaitingDownloads(db);
-     const order = placeInQueue(
-diff --git a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
-index 941f5303..5f1705de 100644
---- a/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts
-@@ -1,9 +1,6 @@
- jest.setTimeout(20_000);
+     addXtreamPortal,
+     closeElectronApp,
+@@ -22,8 +22,7 @@ import { openDownloads } from './workspace-bar.helpers';
+ // through the Downloads page as a user would — never the machine's Downloads.
+ //
+ // Idea 131: « Lecture », while the film downloads, plays it from the disk. Its
+-// provider holds the rest back until the test lets it come. Idea 36: so does
+-// the picture above the bar, for any moment of the film.
++// provider holds the rest back until the test lets it come.
+ // ---------------------------------------------------------------------------
  
- import { PassThrough } from 'node:stream';
--import type { SQL } from 'drizzle-orm';
--import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
--import { FILM_LET_GO_MS } from '../../services/local-film/film-watched';
- import {
-     canDownloadYield,
-     requestDownloadPause,
-@@ -84,14 +81,15 @@ async function loadRuntime(options: {
-     taken?: () => number | null;
-     /** The status that refuses a film's file. */
-     refuses?: (url: string) => number | null;
--    /** Downloads are written; `rows` finds which. */
--    writes?: (row: Record<string, unknown>, rows: SQL) => void;
-+    /** A download's row is written. */
-+    writes?: (row: Record<string, unknown>) => void;
- }) {
-     jest.resetModules();
-     const set = jest.fn<{ where: jest.Mock }, [Record<string, unknown>]>(
--        (row) => ({
--            where: jest.fn(async (rows: SQL) => options.writes?.(row, rows)),
--        })
-+        (row) => {
-+            options.writes?.(row);
-+            return { where: jest.fn().mockResolvedValue(undefined) };
-+        }
+ /** What the app asks before the index of a film (`download-film-end.ts`). */
+@@ -37,15 +36,6 @@ async function vodDownloads(page: Page) {
      );
-     const db = { update: jest.fn(() => ({ set })) };
-     const partialSizes = new Map<string, number>();
-@@ -743,228 +741,6 @@ describe('a download waits while somebody has its account’s place', () => {
-     });
- });
- 
--// Idea 148, « Pendant un jeu, Aurora se fait oublier ».
--describe('the downloads wait while he plays a game', () => {
--    let quiet: jest.SpyInstance[];
--    beforeEach(() => {
--        quiet = (['error', 'warn'] as const).map((level) =>
--            jest.spyOn(console, level).mockImplementation(() => undefined)
--        );
--    });
--    // Nothing a case started outlives it (see stopEverythingLeft).
--    afterEach(async () => {
--        const after = await stopEverythingLeft();
--        quiet.forEach((spy) => spy.mockRestore());
--        expect(after).toEqual({ armedWatchdogs: 0, leftInRuntime: [] });
--    });
--
--    async function withGames(
--        options: Partial<Parameters<typeof loadRuntime>[0]> = {}
--    ) {
--        /** The rows' word, written alone, and what finds them. */
--        const words: { word: unknown; rows: unknown[] }[] = [];
--        const dialect = new SQLiteSyncDialect();
--        const loaded = await loadRuntime({
--            headers: RESUMABLE,
--            queueOrder: async () => [],
--            writes: (row, rows) => {
--                if (Object.keys(row).sort().join() !== 'errorMessage,updatedAt')
--                    return;
--                words.push({
--                    word: row['errorMessage'],
--                    rows: dialect.sqlToQuery(rows).params,
--                });
--            },
--            ...options,
--        });
--        const game = await import('./download-game');
--        const { noteFilmWatched } =
--            await import('../../services/local-film/film-watched');
--        let runs = false;
--        game.askGameBeforeStarting(async () => runs);
--        /** As `game-mode.ts` tells it: at each look, then at the end. */
--        const look = (now: boolean) => {
--            runs = now;
--            loaded.runtime.holdDownloads(now);
--        };
--        return { ...loaded, ...game, look, noteFilmWatched, words };
--    }
--
--    it('starts none, says why on each row, then goes on in the queue’s order', async () => {
--        const { look, runtime, statuses, urls, WAITS_FOR_GAME, words } =
--            await withGames({ queueOrder: async () => [44, 43] });
--        look(true);
--        runtime.enqueueDownload(task(43, 'arrived-first'));
--        runtime.enqueueDownload(task(44, 'put-before'));
--        await waitUntil(() => words.length > 0);
--        await settle();
--        expect(urls()).toEqual([]);
--        // They stay queued; one paused meanwhile keeps its own word.
--        expect(statuses()).toEqual([]);
--        expect(words[0]).toEqual({
--            word: WAITS_FOR_GAME,
--            rows: [43, 44, 'queued'],
--        });
--
--        words.length = 0;
--        look(false);
--        await waitUntil(() => urls().length === 1);
--        expect(urls()).toEqual(['https://example.test/put-before.mp4']);
--        expect(words).toEqual([{ word: null, rows: [WAITS_FOR_GAME] }]);
--    });
--
--    it('the running one steps aside, says why, then resumes with Range', async () => {
--        const {
--            look,
--            partialSizes,
--            requestWithValidatedRedirects,
--            runtime,
--            statuses,
--            urls,
--            WAITS_FOR_GAME,
--            words,
--        } = await withGames();
--        runtime.enqueueDownload(task(42, 'running'));
--        await waitUntil(() => urls().length === 1);
--        partialSizes.set('/downloads/running.mp4', 25);
--
--        look(true);
--        await waitUntil(() => words.length > 0);
--        await settle();
--        expect(statuses()).toContain('queued');
--        expect(statuses()).not.toContain('paused');
--        expect(words[0]).toEqual({
--            word: WAITS_FOR_GAME,
--            rows: [42, 'queued'],
--        });
--        expect(urls()).toHaveLength(1);
--
--        look(false);
--        await waitUntil(() => urls().length === 2);
--        expect(requestWithValidatedRedirects.mock.calls[1][1]).toEqual(
--            expect.objectContaining({
--                headers: expect.objectContaining({ Range: 'bytes=25-' }),
--            })
--        );
--    });
--
--    it('one whose server had not answered steps aside at the next look', async () => {
--        const { look, requestWithValidatedRedirects, runtime, statuses, urls } =
--            await withGames();
--        let answer: () => void = () => undefined;
--        requestWithValidatedRedirects.mockImplementationOnce(
--            async (_url, { signal }) => {
--                await new Promise<void>((resolve) => (answer = resolve));
--                const stream = new PassThrough();
--                signal?.addEventListener('abort', () => {
--                    stream.destroy(new Error('aborted'));
--                });
--                return { data: stream, headers: RESUMABLE, status: 200 };
--            }
--        );
--        runtime.enqueueDownload(task(42, 'running'));
--        await waitUntil(() => urls().length === 1);
--        look(true);
--        answer();
--        await settle();
--        expect(statuses()).not.toContain('queued');
--
--        look(true);
--        await waitUntil(() => statuses().includes('queued'));
--    });
--
--    it('one that would start over goes on to its end, and the next one waits', async () => {
--        const { look, runtime, statuses, streams, urls } = await withGames({
--            headers: { 'content-length': '100' },
--        });
--        runtime.enqueueDownload(task(42, 'running'));
--        await waitUntil(() => urls().length === 1);
--        runtime.enqueueDownload(task(43, 'next'));
--        look(true);
--        await settle();
--        expect(streams[0].destroyed).toBe(false);
--        expect(statuses()).not.toContain('queued');
--
--        await runtime.pauseDownload(42);
--        await settle();
--        expect(urls()).toHaveLength(1);
--    });
--
--    it('the one he puts first starts and goes on, for this game only', async () => {
--        const { look, runtime, startDuringGame, statuses, urls } =
--            await withGames();
--        look(true);
--        runtime.enqueueDownload(task(42, 'waits'));
--        runtime.enqueueDownload(task(43, 'put-first'));
--        await settle();
--        expect(urls()).toEqual([]);
--
--        await startDuringGame(43);
--        expect(runtime.yieldActiveDownloadTo(43)).toEqual({
--            activeId: null,
--            yielded: false,
--        });
--        await waitUntil(() => urls().length === 1);
--        expect(urls()).toEqual(['https://example.test/put-first.mp4']);
--        look(true);
--        await settle();
--        expect(statuses()).not.toContain('queued');
--
--        // Put first without a game: nothing to remember for the next one.
--        look(false);
--        await settle();
--        await startDuringGame(43);
--        look(true);
--        await waitUntil(() => statuses().includes('queued'));
--        await settle();
--        expect(urls()).toHaveLength(1);
--    });
--
--    it('the film he watches meanwhile goes on; let go for thirty seconds, it steps aside; watched again, it comes back', async () => {
--        const { look, noteFilmWatched, runtime, statuses, urls } =
--            await withGames();
--        runtime.enqueueDownload(task(42, 'running'));
--        await waitUntil(() => urls().length === 1);
--        const letGo = noteFilmWatched('/downloads/running.mp4');
--        look(true);
--        // A jump: its answer closes, another one opens.
--        letGo();
--        look(true);
--        await settle();
--        expect(statuses()).not.toContain('queued');
--
--        const now = jest.spyOn(Date, 'now');
--        try {
--            now.mockReturnValue(Date.now() + FILM_LET_GO_MS);
--            look(true);
--            await waitUntil(() => statuses().includes('queued'));
--            await settle();
--            look(true);
--            await settle();
--            expect(urls()).toHaveLength(1);
--
--            noteFilmWatched('/downloads/running.mp4');
--            look(true);
--            await waitUntil(() => urls().length === 2);
--        } finally {
--            now.mockRestore();
--        }
--    });
--
--    it('a pause asked while it waits wins: it does not start at the end', async () => {
--        const { look, runtime, statuses, urls, words } = await withGames();
--        look(true);
--        runtime.enqueueDownload(task(42, 'waits'));
--        await waitUntil(() => words.length > 0);
--        await expect(runtime.pauseDownload(42)).resolves.toBe(true);
--
--        look(false);
--        await settle();
--        expect(urls()).toEqual([]);
--        expect(statuses()).toEqual(['paused']);
--    });
--});
--
- describe('canDownloadYield (4-22)', () => {
-     const resumable = (): DownloadTask => ({
-         ...createTask(),
-diff --git a/apps/electron-backend/src/app/events/database/download-runtime.ts b/apps/electron-backend/src/app/events/database/download-runtime.ts
-index 154e4ecd..bc9b24d1 100644
---- a/apps/electron-backend/src/app/events/database/download-runtime.ts
-+++ b/apps/electron-backend/src/app/events/database/download-runtime.ts
-@@ -22,12 +22,6 @@ import {
-     handleDownloadFailure,
-     removePartialFile,
- } from './download-finalize';
--import {
--    forgetGame,
--    isGameUnderWay,
--    runsDuringGame,
--    tellWaitsForGame,
--} from './download-game';
- import { leavePlace, waitForPlaceToStart } from './download-place';
- import { transferWithReconnects } from './download-reconnect';
- import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
-@@ -47,8 +41,6 @@ const downloadQueue: DownloadTask[] = [];
- let activeDownload: DownloadTask | null = null;
- /** 4-22: the next start is being read from the database's order. */
- let choosingNext = false;
--/** Idea 148: asked meanwhile, what it found may have changed. */
--let chooseAgain = false;
- const settlementWaiters = new Map<number, Array<() => void>>();
- 
- export function enqueueDownload(task: DownloadTask): void {
-@@ -221,8 +213,6 @@ export function yieldActiveDownloadTo(downloadId: number): {
-     yielded: boolean;
- } {
-     if (!activeDownload || activeDownload.id === downloadId) {
--        // Idea 148: all of them may be waiting for the end of a game.
--        void processQueue();
-         return { activeId: null, yielded: false };
-     }
-     return {
-@@ -231,27 +221,9 @@ export function yieldActiveDownloadTo(downloadId: number): {
-     };
  }
  
--/**
-- * Idea 148: told at each look while he plays, then once he is done. A server
-- * that has not answered yet does not say whether it resumes: asked again at
-- * the next look. A replay, which would start over, goes on to its end.
-- */
--export function holdDownloads(gameRuns: boolean): void {
--    if (!gameRuns) {
--        void forgetGame().then(processQueue);
--    } else if (activeDownload) {
--        if (!runsDuringGame(activeDownload))
--            requestDownloadYield(activeDownload);
--    } else if (downloadQueue.some(runsDuringGame)) {
--        // The film he watches waits for its next bytes.
--        void processQueue();
--    }
+-/** The pointer over the bar, at that share of the film. */
+-async function pointAt(bar: Locator, share: number): Promise<void> {
+-    const place = await bar.boundingBox();
+-    if (!place) throw new Error('the bar is not on the screen');
+-    await bar.hover({
+-        position: { x: place.width * share, y: place.height / 2 },
+-    });
 -}
 -
- /**
-  * 4-22: the queued task first in the database's order — the list's order —,
-  * instead of the first arrived. Without a readable order, the first arrived.
-- * None while he plays (idea 148), but those `runsDuringGame` lets go on.
-  */
- async function takeNextQueued(): Promise<DownloadTask | undefined> {
-     let order: number[];
-@@ -263,41 +235,33 @@ async function takeNextQueued(): Promise<DownloadTask | undefined> {
-     } catch {
-         order = [];
-     }
--    const gameRuns = await isGameUnderWay();
--    // Read after the waits: a pause or a cancel may have taken one meanwhile.
--    const ready = gameRuns
--        ? downloadQueue.filter(runsDuringGame)
--        : downloadQueue;
--    const nextId = order.find((id) => ready.some((task) => task.id === id));
--    const next = ready.find((task) => task.id === nextId) ?? ready[0];
--    if (next) downloadQueue.splice(downloadQueue.indexOf(next), 1);
--    // Not waited for: until it is active, a pause would not find `next`.
--    if (gameRuns && downloadQueue.length > 0)
--        void tellWaitsForGame(downloadQueue.map((task) => task.id));
--    return next;
-+    // Read after the wait: a pause or a cancel may have taken one meanwhile.
-+    const nextId = order.find((id) =>
-+        downloadQueue.some((task) => task.id === id)
-+    );
-+    const index =
-+        nextId === undefined
-+            ? 0
-+            : downloadQueue.findIndex((task) => task.id === nextId);
-+    return downloadQueue.splice(index, 1)[0];
- }
+ test.describe("Films' showcase download round", () => {
+     test('downloads the featured film once, from its own page, and only on Films; plays it while it downloads, by the one connection', async ({
+         dataDir,
+@@ -193,37 +183,13 @@ test.describe("Films' showcase download round", () => {
+                 expect.objectContaining({ status: 'downloading' }),
+             ]);
  
- async function processQueue(): Promise<void> {
--    if (activeDownload || downloadQueue.length === 0) {
--        return;
--    }
--    if (choosingNext) {
--        chooseAgain = true;
-+    if (activeDownload || choosingNext || downloadQueue.length === 0) {
-         return;
-     }
- 
-     choosingNext = true;
-     let task: DownloadTask | undefined;
-     try {
--        do {
--            chooseAgain = false;
--            task = await takeNextQueued();
--        } while (!task && chooseAgain);
-+        task = await takeNextQueued();
-     } finally {
-         choosingNext = false;
-     }
--    // Empty, or waiting for the end of a game (`holdDownloads`).
--    if (!task) return;
-+    if (!task) {
-+        if (downloadQueue.length > 0) void processQueue();
-+        return;
-+    }
- 
-     activeDownload = task;
-     try {
-diff --git a/apps/electron-backend/src/app/events/settings.events.spec.ts b/apps/electron-backend/src/app/events/settings.events.spec.ts
-index b9bc0bb9..3cd7baf8 100644
---- a/apps/electron-backend/src/app/events/settings.events.spec.ts
-+++ b/apps/electron-backend/src/app/events/settings.events.spec.ts
-@@ -23,7 +23,6 @@ const STORE_KEYS = {
-     FRENCH_CONTENT_ONLY: 'FRENCH_CONTENT_ONLY',
-     STARTUP_WINDOW_MODE: 'STARTUP_WINDOW_MODE',
-     PORTAL_CONNECTIVITY_GUARD: 'PORTAL_CONNECTIVITY_GUARD',
--    WAIT_DURING_GAMES: 'WAIT_DURING_GAMES',
- } as const;
- 
- const handlers = new Map<string, SettingsUpdateHandler>();
-@@ -31,7 +30,6 @@ const mockStoreGet = jest.fn();
- const mockStoreSet = jest.fn();
- const mockStoreHas = jest.fn<boolean, [key: string]>(() => false);
- const mockStoreDelete = jest.fn<void, [key: string]>();
--const mockSetWaitDuringGames = jest.fn<void, [wait: boolean]>();
- const mockIpcHandle = jest.fn(
-     (channel: string, handler: SettingsUpdateHandler): void => {
-         handlers.set(channel, handler);
-@@ -44,15 +42,10 @@ jest.mock('electron', () => ({
-     },
- }));
- 
--jest.mock('../services/game/game-mode', () => ({
--    setWaitDuringGames: mockSetWaitDuringGames,
--}));
--
- jest.mock('../services/store.service', () => ({
-     FRENCH_CONTENT_ONLY: STORE_KEYS.FRENCH_CONTENT_ONLY,
-     STARTUP_WINDOW_MODE: STORE_KEYS.STARTUP_WINDOW_MODE,
-     PORTAL_CONNECTIVITY_GUARD: STORE_KEYS.PORTAL_CONNECTIVITY_GUARD,
--    WAIT_DURING_GAMES: STORE_KEYS.WAIT_DURING_GAMES,
-     store: {
-         get: mockStoreGet,
-         set: mockStoreSet,
-@@ -73,7 +66,6 @@ describe('SETTINGS_UPDATE', () => {
-         mockStoreSet.mockReset();
-         mockStoreHas.mockClear();
-         mockStoreDelete.mockClear();
--        mockSetWaitDuringGames.mockClear();
-         mockStoreGet.mockImplementation(
-             (_key: string, fallbackValue: unknown): unknown => fallbackValue
-         );
-@@ -126,30 +118,6 @@ describe('SETTINGS_UPDATE', () => {
-         );
-     });
- 
--    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
--    it('restores his choice to wait during games, on by default, and applies a change at once', async () => {
--        const settingsEvents = (await import('./settings.events')).default;
--        settingsEvents.bootstrapSettingsEvents();
--        expect(mockSetWaitDuringGames).toHaveBeenLastCalledWith(true);
--        mockStoreGet.mockImplementation((key: string, fallback: unknown) =>
--            key === STORE_KEYS.WAIT_DURING_GAMES ? false : fallback
--        );
--        settingsEvents.bootstrapSettingsEvents();
--        expect(mockSetWaitDuringGames).toHaveBeenLastCalledWith(false);
--
--        mockSetWaitDuringGames.mockClear();
--        settingsUpdateHandler({}, { showCaptions: true });
--        expect(mockSetWaitDuringGames).not.toHaveBeenCalled();
--        for (const wait of [true, false]) {
--            settingsUpdateHandler({}, { waitDuringGames: wait });
--            expect(mockStoreSet).toHaveBeenLastCalledWith(
--                STORE_KEYS.WAIT_DURING_GAMES,
--                wait
+-            // Idea 36: the film under the pointer, read from the disk too —
+-            // of what is there; the time alone for the rest.
+-            const bar = page.locator('.player-controls__timeline-bar');
+-            const label = page.getByTestId('player-controls-timeline-label');
+-            const picture = page.getByTestId(
+-                'player-controls-timeline-picture'
 -            );
--            expect(mockSetWaitDuringGames).toHaveBeenLastCalledWith(wait);
--        }
--    });
+-            await pointAt(bar, 0.09);
+-            await expect(label).toContainText('0:02');
+-            await expect(picture).toBeVisible();
+-            await pointAt(bar, 0.52);
+-            await expect(label).toContainText('0:15');
+-            await expect(picture).toHaveCount(0);
 -
-     // "Show French content only" (Hugo, 17 Nov 2026 at 03:51): on by
-     // default, restored before the worker starts, and applied at once.
-     it('restores and mirrors the French-only setting for the database worker', async () => {
-diff --git a/apps/electron-backend/src/app/events/settings.events.ts b/apps/electron-backend/src/app/events/settings.events.ts
-index c0af6146..b797841a 100644
---- a/apps/electron-backend/src/app/events/settings.events.ts
-+++ b/apps/electron-backend/src/app/events/settings.events.ts
-@@ -5,12 +5,10 @@ import {
-     FRENCH_CONTENT_ONLY,
-     STARTUP_WINDOW_MODE,
-     PORTAL_CONNECTIVITY_GUARD,
--    WAIT_DURING_GAMES,
-     store,
- } from '../services/store.service';
- import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
- import { setFrenchContentOnlySetting } from '../services/french-content-only-setting';
--import { setWaitDuringGames } from '../services/game/game-mode';
- import { forgetRetiredStoreKeys } from '../services/retired-store-keys';
- 
- export default class SettingsEvents {
-@@ -25,7 +23,6 @@ export default class SettingsEvents {
-         setFrenchContentOnlySetting(
-             store.get(FRENCH_CONTENT_ONLY, true) !== false
-         );
--        setWaitDuringGames(store.get(WAIT_DURING_GAMES, true) !== false);
-         return ipcMain;
-     }
- }
-@@ -42,13 +39,6 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
-         setHostConnectivityGuardEnabled(enabled);
-     }
- 
--    // Applied at once: turned off during a game, what waited goes on.
--    if (arg.waitDuringGames !== undefined) {
--        const wait = arg.waitDuringGames !== false;
--        store.set(WAIT_DURING_GAMES, wait);
--        setWaitDuringGames(wait);
--    }
+             portal.release();
+             await expect.poll(at, { timeout: 30_000 }).toBeGreaterThan(20);
+-            await video.evaluate((el: HTMLVideoElement) => el.pause());
+             await expect(coming).toHaveCount(0);
+             await expect
+                 .poll(() => vodDownloads(page), { timeout: 20_000 })
+                 .toEqual([expect.objectContaining({ status: 'completed' })]);
+             await expect(keep).toHaveAttribute('aria-label', 'Downloaded');
+-            // The film went over 0:15 without playing it.
+-            await pointAt(bar, 0.09);
+-            await expect(label).toContainText('0:02');
+-            await pointAt(bar, 0.52);
+-            await expect(label).toContainText('0:15');
+-            await expect(picture).toBeVisible();
+-            await page.screenshot({
+-                path: test.info().outputPath('image-au-dessus-de-la-barre.png'),
+-            });
+             expect(portal.mediaRanges).toEqual(asked);
+         } finally {
+             portal.release();
+diff --git a/apps/web-e2e/src/inline-player-image-fit.e2e.ts b/apps/web-e2e/src/inline-player-image-fit.e2e.ts
+index 3d8e6550..0eee9b45 100644
+--- a/apps/web-e2e/src/inline-player-image-fit.e2e.ts
++++ b/apps/web-e2e/src/inline-player-image-fit.e2e.ts
+@@ -1,7 +1,6 @@
+ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+ import type { Locator, Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+ import { createPwaMockIdentity, resetPwaMockServers } from './pwa-mock-state';
+ import {
+@@ -143,35 +142,15 @@ async function fullscreen(page: Page, player: Locator): Promise<void> {
+  * The brightest channel (0 to 255) drawn near the top of the screen, in the
+  * middle, the controls left out: a black bar, or the film.
+  */
+-function lightAtTheTop(page: Page): Promise<number> {
+-    return lightAt(
+-        page,
+-        { x: SCREEN.width / 2, y: SCREEN.height * 0.05 },
+-        'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }'
+-    );
+-}
 -
-     // Applied at once: the next catalog read of the worker is filtered.
-     if (arg.showFrenchContentOnly !== undefined) {
-         const enabled = arg.showFrenchContentOnly !== false;
-diff --git a/apps/electron-backend/src/app/services/database-damage-check.spec.ts b/apps/electron-backend/src/app/services/database-damage-check.spec.ts
-index 85eda264..a989507d 100644
---- a/apps/electron-backend/src/app/services/database-damage-check.spec.ts
-+++ b/apps/electron-backend/src/app/services/database-damage-check.spec.ts
-@@ -13,7 +13,6 @@ const mockSetHook = jest.fn();
- const mockHandle = jest.fn();
- const mockRequest = jest.fn();
- const mockShutdown = jest.fn();
--const mockGameOver = jest.fn();
- const mockClients: unknown[] = [];
- let mockBase = '';
- 
-@@ -27,7 +26,6 @@ jest.mock('@iptvnator/shared/database', () => ({
-     markDatabaseForCheck: (...args: unknown[]) => mockMark(...args),
-     setDatabaseCheckBeforeOpen: (hook: unknown) => mockSetHook(hook),
- }));
--jest.mock('./game/game-mode', () => ({ whenGameOver: () => mockGameOver() }));
- jest.mock('./database-worker-client', () => ({
-     DatabaseWorkerClient: class {
-         constructor() {
-@@ -268,23 +266,14 @@ describe('the check of a damaged base, main side (4-24 c)', () => {
-         expect(mockMark).not.toHaveBeenCalled();
+-/** Where it is on the screen, which has to show it. */
+-async function placeOf(shown: Locator) {
+-    const place = await shown.boundingBox();
+-    if (!place) throw new Error('not on the screen');
+-    return place;
+-}
+-
+-/** The pointer over the bar, at that share of the film. */
+-async function pointAt(bar: Locator, share: number): Promise<void> {
+-    const { width, height } = await placeOf(bar);
+-    await bar.hover({ position: { x: width * share, y: height / 2 } });
+-}
+-
+-async function lightAt(
+-    page: Page,
+-    point: { x: number; y: number },
+-    style?: string
+-): Promise<number> {
++async function lightAtTheTop(page: Page): Promise<number> {
+     const shot = await page.screenshot({
+-        clip: { ...point, width: 1, height: 1 },
+-        style,
++        clip: {
++            x: SCREEN.width / 2,
++            y: SCREEN.height * 0.05,
++            width: 1,
++            height: 1,
++        },
++        style: 'app-player-controls, .cdk-overlay-container { opacity: 0 !important; }',
      });
+     return page.evaluate(
+         async (bytes) => {
+@@ -254,7 +233,7 @@ function effectsOnThePicture(video: Locator): Promise<string[]> {
+ }
  
--    it('the weekly check waits well after the start, then for the end of a game (idea 148)', async () => {
-+    it('the weekly check waits well after the start', async () => {
-         jest.useFakeTimers();
-         mockMarked.mockReturnValue(false);
-         mockRequest.mockResolvedValue([]);
--        let over: (waited: boolean) => void = () => undefined;
--        mockGameOver.mockReturnValue(
--            new Promise<boolean>((resolve) => (over = resolve))
--        );
-         scheduleWeeklyDatabaseCheck();
--        await jest.advanceTimersByTimeAsync(WEEKLY_CHECK_DELAY_MS - 1);
--        expect(mockGameOver).not.toHaveBeenCalled();
--        await jest.advanceTimersByTimeAsync(1);
--        expect(mockGameOver).toHaveBeenCalledTimes(1);
-+        jest.advanceTimersByTime(WEEKLY_CHECK_DELAY_MS - 1);
-         expect(mockClients).toHaveLength(0);
+ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)', () => {
+-    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away and the bar shows what was seen', async ({
++    test('@xtream a 2.39:1 episode fills its stage, centred, beside « À suivre » or alone; in fullscreen, the picture button takes the black bars away', async ({
+         page,
+         request,
+     }, testInfo) => {
+@@ -450,30 +429,5 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
+         await format.click();
+         await expect(format).toHaveAccessibleName('Picture format: Whole');
+         await expect.poll(() => lightAtTheTop(page)).toBeLessThan(40);
 -
--        over(true);
--        await jest.advanceTimersByTimeAsync(0);
-+        jest.advanceTimersByTime(1);
-         expect(mockClients).toHaveLength(1);
+-        // 5. Idea 36: over the bar, the film at the moment under the pointer
+-        // where it was already seen — its first seconds; elsewhere, the time.
+-        const bar = page.locator('.player-controls__timeline-bar');
+-        const label = page.getByTestId('player-controls-timeline-label');
+-        await pointAt(bar, 0.09);
+-        await expect(label).toHaveText('0:02');
+-        await pictureForCase(page, 'IDEE-36-image-au-dessus-de-la-barre');
+-        const picture = page.getByTestId('player-controls-timeline-picture');
+-        await expect(picture).toBeVisible();
+-        const seen = await placeOf(picture);
+-        expect(seen).toMatchObject({ width: 192, height: 108 });
+-        const middle = seen.x + seen.width / 2;
+-        // Red between the bars drawn in the file: the film, whole.
+-        await expect
+-            .poll(() =>
+-                lightAt(page, { x: middle, y: seen.y + seen.height / 2 })
+-            )
+-            .toBeGreaterThan(100);
+-        await expect
+-            .poll(() => lightAt(page, { x: middle, y: seen.y + 4 }))
+-            .toBeLessThan(40);
+-        await pointAt(bar, 0.915);
+-        await expect(label).toHaveText('0:27');
+-        await expect(picture).toHaveCount(0);
      });
  });
-diff --git a/apps/electron-backend/src/app/services/database-damage-check.ts b/apps/electron-backend/src/app/services/database-damage-check.ts
-index b00e6aa7..e9181aa9 100644
---- a/apps/electron-backend/src/app/services/database-damage-check.ts
-+++ b/apps/electron-backend/src/app/services/database-damage-check.ts
-@@ -9,7 +9,6 @@ import {
- } from '@iptvnator/shared/database';
- import { DATABASE_CHECK_RUNNING } from '@iptvnator/shared/interfaces/ipc-commands';
- import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
--import { whenGameOver } from './game/game-mode';
- import { nativeStrings, type NativeStrings } from './native-strings';
- 
- /**
-@@ -146,8 +145,7 @@ export async function runWeeklyDatabaseCheck(now = Date.now()): Promise<void> {
- 
- export function scheduleWeeklyDatabaseCheck(): void {
-     setTimeout(
--        // Idea 148: a base read whole, never during a game.
--        () => void whenGameOver().then(() => runWeeklyDatabaseCheck()),
-+        () => void runWeeklyDatabaseCheck(),
-         WEEKLY_CHECK_DELAY_MS
-     ).unref?.();
- }
-diff --git a/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts b/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts
-index 066d3495..26300642 100644
---- a/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts
-+++ b/apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts
-@@ -27,7 +27,6 @@ jest.mock('../util/validated-axios', () => ({
- jest.mock('./tmdb-original-language', () => ({
-     tmdbOriginalLanguage: jest.fn(),
- }));
--jest.mock('./game/game-mode', () => ({ whenGameOver: jest.fn() }));
- 
- import App from '../app';
- import { requestWithValidatedRedirects } from '../util/validated-axios';
-@@ -43,12 +42,10 @@ import {
-     startFrenchAudioListening,
-     stopFrenchAudioListening,
- } from './french-audio-listening.instance';
--import { whenGameOver } from './game/game-mode';
- import { tmdbOriginalLanguage } from './tmdb-original-language';
- 
- const request = databaseWorkerClient.request as jest.Mock;
- const fetchSheet = requestWithValidatedRedirects as jest.Mock;
--const gameOver = jest.mocked(whenGameOver);
- 
- const ACCOUNT = {
-     playlistId: 'pl-1',
-@@ -86,7 +83,6 @@ describe('the French-sound listening of the app (C142 a)', () => {
-         mockOwn.request.mockReset().mockResolvedValue([]);
-         mockOwn.shutdown.mockReset().mockResolvedValue(undefined);
-         fetchSheet.mockReset();
--        gameOver.mockReset().mockResolvedValue(false);
-         mockSend.mockReset();
-         (App as { mainWindow: unknown }).mainWindow = mockWindow;
-         delete process.env['IPTVNATOR_E2E_DATA_DIR'];
-@@ -206,41 +202,6 @@ describe('the French-sound listening of the app (C142 a)', () => {
-         ).toBe(false);
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index 953a92ba..30e9e6ab 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -184,7 +184,6 @@
+         <app-player-timeline
+             [timeline]="timeline"
+             [label]="timelineLabel"
+-            [picture]="timelinePicture.picture()"
+             [seekable]="capabilities().seek"
+             [canSeek]="state().canSeek"
+             [isLive]="state().isLive"
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+index 8c709792..4ef975d6 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.ts
+@@ -32,7 +32,6 @@ import { ControlsShortcuts } from './controls-shortcuts';
+ import { ControlsSurface } from './controls-surface';
+ import { ControlsTimeline } from './controls-timeline';
+ import { ControlsTimelineLabel } from './controls-timeline-label';
+-import { ControlsTimelinePicture } from './controls-timeline-picture';
+ import { ControlsPauseScreen, pauseScreenOf } from './controls-pause-screen';
+ import { ControlsFingerJumps } from './controls-picture-taps';
+ import { ControlsJumps, jumpsOf } from './controls-jumps';
+@@ -228,8 +227,6 @@ export class PlayerControlsComponent implements OnDestroy {
+         value: this.timeline.value,
+         scrubbing: computed(() => this.scrubPosition() !== null),
      });
- 
--    it('waits for the end of a game, before a pass and between two titles (idea 148)', async () => {
--        const waiting: ((waited: boolean) => void)[] = [];
--        gameOver.mockImplementation(
--            () => new Promise((resolve) => waiting.push(resolve))
--        );
--        const endGame = () =>
--            waiting.splice(0).forEach((resolve) => resolve(true));
--        answer([
--            {
--                ...ACCOUNT,
--                candidates: [12, 13, 14, 15].map((xtreamId) => ({
--                    type: 'movie',
--                    xtreamId,
--                    title: `NL - ${xtreamId}`,
--                    step: 2,
--                })),
--            },
--        ]);
--        fetchSheet.mockResolvedValue({ status: 200, data: { info: {} } });
--
--        startFrenchAudioListening();
--        await jest.advanceTimersByTimeAsync(5 * 60_000);
--        expect(candidateCalls()).toHaveLength(0);
--
--        endGame();
--        await jest.advanceTimersByTimeAsync(5 * 60_000);
--        expect(candidateCalls()).toHaveLength(1);
--        // Another game: each of the two lanes ends its own sheet.
--        expect(fetchSheet).toHaveBeenCalledTimes(2);
--
--        endGame();
--        await jest.advanceTimersByTimeAsync(5 * 60_000);
--        expect(fetchSheet).toHaveBeenCalledTimes(4);
--    });
--
-     it('starts nothing in an e2e run', async () => {
-         process.env['IPTVNATOR_E2E_DATA_DIR'] = 'C:/e2e';
-         startFrenchAudioListening();
-diff --git a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
-index f1a79100..9be947a0 100644
---- a/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
-+++ b/apps/electron-backend/src/app/services/french-audio-listening.instance.ts
-@@ -13,7 +13,6 @@ import {
-     onFrenchContentOnlySettingChange,
- } from './french-content-only-setting';
- import { FrenchAudioListening } from './french-audio-listening.service';
--import { whenGameOver } from './game/game-mode';
- import { tmdbOriginalLanguage } from './tmdb-original-language';
- 
- /** The app's French-sound listening (C142 a): its timers, worker, network and window. */
-@@ -105,16 +104,12 @@ export function startFrenchAudioListening(): void {
-                 window.webContents.send(HEARD_FRENCH_CHANGED_EVENT);
-         },
-         now: () => Date.now(),
--        sleep: async (ms) => {
--            await new Promise((resolve) => setTimeout(resolve, ms));
--            // Idea 148: between two titles, the end of his game.
--            await whenGameOver();
--        },
-+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-     });
-     listening = current;
-     const run = () =>
--        void whenGameOver()
--            .then(() => current.run())
-+        void current
-+            .run()
-             .catch((error) =>
-                 console.error('[French audio] Listening pass failed:', error)
-             );
-diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts
-index 15ff5c91..54a1362c 100644
---- a/apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts
-+++ b/apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts
-@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
- import { join } from 'node:path';
- import { setTimeout as wait } from 'node:timers/promises';
- import { isLocalFilmUrl } from '@iptvnator/shared/interfaces';
--import { FILM_LET_GO_MS, isFilmWatched } from './film-watched';
- import { LocalFilmServer, type FilmEnd } from './local-film.server';
- 
- describe('LocalFilmServer (idea 130)', () => {
-@@ -169,30 +168,6 @@ describe('LocalFilmServer (idea 130)', () => {
-             );
-         });
- 
--        // Idea 148: a game holds the downloads, not the one he watches.
--        it('is watched while the player reads it, and a little after', async () => {
--            const watched = () => isFilmWatched(join(dir, 'next.mp4'));
--            expect(watched()).toBe(false);
--            const rest = await started();
--            expect(watched()).toBe(true);
--            await appendFile(partial, '56789');
--            await finish();
--            await rest();
--
--            let clock = Date.now();
--            const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
--            try {
--                // The server lets it go just after its last byte.
--                for (let tries = 0; watched() && tries < 100; tries++) {
--                    await wait(20);
--                    clock += FILM_LET_GO_MS;
+-    /** The film at the moment under the pointer, above the bar (idea 36). */
+-    readonly timelinePicture = new ControlsTimelinePicture(this);
+     /** `−7:03` while a finite duration is known; the dock prefers it to the total. */
+     readonly remainingTimeText = computed(() =>
+         formatRemainingTime(this.timeline.value(), this.timeline.duration())
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+index b7afd457..10ccaca3 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+@@ -129,29 +129,18 @@
+                 data-test-id="player-controls-timeline-label"
+                 aria-hidden="true"
+             >
+-                @if (picture(); as picture) {
+-                    <div
+-                        #pictureFrame
+-                        class="player-controls__timeline-picture"
+-                        [style.width.px]="picture.width"
+-                        [style.height.px]="picture.height"
+-                        data-test-id="player-controls-timeline-picture"
+-                    ></div>
 -                }
--                expect(watched()).toBe(false);
--            } finally {
--                now.mockRestore();
+-                <div class="player-controls__timeline-label-text">
+-                    @if (text.title) {
+-                        <span
+-                            class="player-controls__timeline-label-title"
+-                            data-test-id="player-controls-timeline-label-title"
+-                            >{{ text.title }}</span
+-                        >
+-                    }
++                @if (text.title) {
+                     <span
+-                        class="player-controls__timeline-label-time"
+-                        data-test-id="player-controls-timeline-label-time"
+-                        >{{ text.time }}</span
++                        class="player-controls__timeline-label-title"
++                        data-test-id="player-controls-timeline-label-title"
++                        >{{ text.title }}</span
+                     >
+-                </div>
++                }
++                <span
++                    class="player-controls__timeline-label-time"
++                    data-test-id="player-controls-timeline-label-time"
++                    >{{ text.time }}</span
++                >
+             </div>
+         }
+         <input
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
+index ee4df344..020ff88d 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
+@@ -158,8 +158,7 @@
+     left: clamp(28px, var(--anchor-x), calc(100% - 28px));
+     transform: translateX(-50%);
+     display: flex;
+-    flex-direction: column;
+-    align-items: center;
++    align-items: baseline;
+     box-sizing: border-box;
+     width: max-content;
+     // The player's width less `TIMELINE_LABEL_EDGE_PX` on each side.
+@@ -175,21 +174,6 @@
+     pointer-events: none;
+ }
+ 
+-// Idea 36: the film at that moment, above its time.
+-.player-controls__timeline-picture {
+-    flex: none;
+-    margin: 0 -3px 5px;
+-    overflow: hidden;
+-    background: #000000;
+-    border-radius: 4px;
+-}
+-
+-.player-controls__timeline-label-text {
+-    display: flex;
+-    align-items: baseline;
+-    max-width: 100%;
+-}
+-
+ .player-controls__timeline-label-title {
+     min-width: 0;
+     max-width: min(320px, 60cqw);
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+index 808ae823..441d3b85 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+@@ -25,7 +25,6 @@ import {
+     segmentFillPercent,
+     type TimelineSegmentView,
+ } from './controls-timeline-segments';
+-import type { FilmPicture } from './film-picture';
+ import { PLAYER_COMING_FILM } from './player-coming-film.component';
+ import { PLAYER_LIVE_PROGRAMME } from './player-live-programme';
+ 
+@@ -54,8 +53,6 @@ export class PlayerTimelineComponent {
+     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
+     readonly timeline = input.required<ControlsTimeline>();
+     readonly label = input.required<ControlsTimelineLabel>();
+-    /** The film at the moment the label points to (idea 36); null hides it. */
+-    readonly picture = input<FilmPicture | null>(null);
+     /** The engine can seek at all; without it the track is not drawn. */
+     readonly seekable = input(false);
+     /** Seeking is possible right now. */
+@@ -107,8 +104,6 @@ export class PlayerTimelineComponent {
+     private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+     private readonly labelElement =
+         viewChild<ElementRef<HTMLElement>>('labelElement');
+-    private readonly pictureFrame =
+-        viewChild<ElementRef<HTMLElement>>('pictureFrame');
+     /**
+      * Bumped when the bar or the player resizes: the label's pixel `left`
+      * is stale then, even with its anchor and text unchanged (a paused
+@@ -132,23 +127,15 @@ export class PlayerTimelineComponent {
+             }
+             onCleanup(() => observer.disconnect());
+         });
+-        effect(() => {
+-            const canvas = this.picture()?.canvas;
+-            const frame = this.pictureFrame()?.nativeElement;
+-            if (canvas && frame) {
+-                frame.replaceChildren(canvas);
 -            }
 -        });
--
-         it('says its whole size at once, and waits where the player jumps', async () => {
-             const jump = await fetch(coming, {
-                 headers: { Range: 'bytes=7-' },
-diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
-index 9a8e8191..36305f92 100644
---- a/apps/electron-backend/src/app/services/local-film/local-film.server.ts
-+++ b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
-@@ -12,7 +12,6 @@ import { extname } from 'node:path';
- import { pipeline } from 'node:stream/promises';
- import { setTimeout as wait } from 'node:timers/promises';
- import { getPartialDownloadPath } from '../../events/database/download-file-path';
--import { noteFilmWatched } from './film-watched';
- 
- const HOST = '127.0.0.1';
- const PATH_PREFIX = '/film/';
-@@ -189,15 +188,10 @@ export class LocalFilmServer {
-             // Its size is said at once, even where nothing has come yet.
-             response.flushHeaders();
-             const read = () => !response.destroyed;
--            const letGo = noteFilmWatched(filePath);
--            try {
--                await pipeline(
--                    bytesAsTheyCome(filePath, coming, { start, end }, read),
--                    response
--                );
--            } finally {
--                letGo();
--            }
-+            await pipeline(
-+                bytesAsTheyCome(filePath, coming, { start, end }, read),
-+                response
-+            );
-             return;
-         }
-         // A jump closes the answer: the file is let go with it.
-diff --git a/apps/electron-backend/src/app/services/series-backdrop-fill.instance.spec.ts b/apps/electron-backend/src/app/services/series-backdrop-fill.instance.spec.ts
-index d4a67729..36777b19 100644
---- a/apps/electron-backend/src/app/services/series-backdrop-fill.instance.spec.ts
-+++ b/apps/electron-backend/src/app/services/series-backdrop-fill.instance.spec.ts
-@@ -6,11 +6,9 @@ jest.mock('./database-worker-client', () => ({
- jest.mock('../util/validated-axios', () => ({
-     requestWithValidatedRedirects: jest.fn(),
- }));
--jest.mock('./game/game-mode', () => ({ whenGameOver: jest.fn() }));
- 
- import { requestWithValidatedRedirects } from '../util/validated-axios';
- import { databaseWorkerClient } from './database-worker-client';
--import { whenGameOver } from './game/game-mode';
- import {
-     fillStartDelayMs,
-     startSeriesBackdropFill,
-@@ -20,7 +18,6 @@ import { seriesListUrl } from './series-backdrop-fill.service';
- 
- const request = databaseWorkerClient.request as jest.Mock;
- const fetchList = requestWithValidatedRedirects as jest.Mock;
--const gameOver = jest.mocked(whenGameOver);
- 
- const ACCOUNT = {
-     playlistId: 'pl-1',
-@@ -45,7 +42,6 @@ describe('the fill of the series list backdrops (C158 a)', () => {
-         jest.useFakeTimers();
-         request.mockReset();
-         fetchList.mockReset();
--        gameOver.mockReset().mockResolvedValue(false);
-         delete process.env['IPTVNATOR_E2E_DATA_DIR'];
-         delete process.env['AURORA_SERIES_BACKDROP_FILL_START_MS'];
-         request.mockImplementation(async (operation: string) =>
-@@ -122,20 +118,6 @@ describe('the fill of the series list backdrops (C158 a)', () => {
-         expect(calls('DB_SERIES_BACKDROP_FILL_ACCOUNTS')).toHaveLength(1);
-     });
- 
--    it('waits for the end of a game (idea 148)', async () => {
--        let over: (waited: boolean) => void = () => undefined;
--        gameOver.mockReturnValue(
--            new Promise<boolean>((resolve) => (over = resolve))
--        );
--        startSeriesBackdropFill();
--        await jest.advanceTimersByTimeAsync(10 * 60_000);
--        expect(request).not.toHaveBeenCalled();
--
--        over(true);
--        await jest.advanceTimersByTimeAsync(0);
--        expect(calls('DB_SERIES_BACKDROP_FILL_ACCOUNTS')).toHaveLength(1);
--    });
--
-     it('a failing account is left for the next start and does not stop the next one', async () => {
-         fetchList
-             .mockRejectedValueOnce(new Error('timeout of 120000ms exceeded'))
-diff --git a/apps/electron-backend/src/app/services/series-backdrop-fill.instance.ts b/apps/electron-backend/src/app/services/series-backdrop-fill.instance.ts
-index 552f6852..80c5a39d 100644
---- a/apps/electron-backend/src/app/services/series-backdrop-fill.instance.ts
-+++ b/apps/electron-backend/src/app/services/series-backdrop-fill.instance.ts
-@@ -4,7 +4,6 @@ import type {
- } from '../database/operations/xtream-series-backdrop-fill';
- import { requestWithValidatedRedirects } from '../util/validated-axios';
- import { databaseWorkerClient } from './database-worker-client';
--import { whenGameOver } from './game/game-mode';
- import { SeriesBackdropFill } from './series-backdrop-fill.service';
- 
- /** The app's fill of the series' list backdrops (C158 a): its timer, worker and network. */
-@@ -70,8 +69,8 @@ export function startSeriesBackdropFill(): void {
-     filling = current;
-     startTimer = setTimeout(() => {
-         startTimer = null;
--        void whenGameOver()
--            .then(() => current.run())
-+        void current
-+            .run()
-             .catch((error) =>
-                 console.error('[Series backdrops] Fill failed:', error)
-             );
-diff --git a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts
-index 99ab6dac..e2f7df25 100644
---- a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts
-+++ b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts
-@@ -5,8 +5,6 @@ const mockSend = jest.fn();
- /** The database worker of its own the choice is asked to, and its end. */
- const mockOwn = { request: jest.fn(), shutdown: jest.fn() };
- let mockDownloads = false;
--let mockGame = false;
--const mockGameFollowers: ((gameRuns: boolean) => void)[] = [];
- let mockFfmpeg: string | null = 'C:/synthetic/ffmpeg.exe';
- jest.mock('electron', () => ({
-     ipcMain: {
-@@ -39,11 +37,6 @@ jest.mock('./sound-tracks-file', () => ({
-     remoteSoundTracksFile: jest.fn((...file: unknown[]) => file),
-     readSoundTracks: jest.fn(),
- }));
--jest.mock('./game/game-mode', () => ({
--    followGames: (follower: (gameRuns: boolean) => void) =>
--        mockGameFollowers.push(follower),
--    gameSeen: () => mockGame,
--}));
- jest.mock('./audio-relay/audio-relay-binary', () => ({
-     resolveBundledFfmpeg: () => mockFfmpeg,
- }));
-@@ -64,7 +57,6 @@ describe('the reading of the sound tracks, in the app', () => {
-     async function start(frenchOnly: boolean) {
-         jest.resetModules();
-         mockHandlers.clear();
--        mockGameFollowers.length = 0;
-         mockSend.mockReset();
-         const { databaseWorkerClient } =
-             await import('./database-worker-client');
-@@ -94,7 +86,6 @@ describe('the reading of the sound tracks, in the app', () => {
- 
-     beforeEach(() => {
-         mockDownloads = false;
--        mockGame = false;
-         mockFfmpeg = 'C:/synthetic/ffmpeg.exe';
-     });
- 
-@@ -131,7 +122,7 @@ describe('the reading of the sound tracks, in the app', () => {
-         expect(mockSend.mock.calls).toEqual([[HEARD_FRENCH_CHANGED_EVENT]]);
-     });
- 
--    it('asks nothing with the option off, a download under way, a game, or no ffmpeg', async () => {
-+    it('asks nothing with the option off, a download under way, or no ffmpeg', async () => {
-         const off = await start(false);
-         expect(await off.pass()).toBeNull();
-         expect(off.request).not.toHaveBeenCalled();
-@@ -143,22 +134,15 @@ describe('the reading of the sound tracks, in the app', () => {
-         expect(busy.request).not.toHaveBeenCalled();
- 
-         mockDownloads = false;
--        mockGame = true;
--        const plays = await start(true);
--        expect(await plays.pass()).toBeNull();
--        expect(plays.request).not.toHaveBeenCalled();
--
--        mockGame = false;
-         mockFfmpeg = null;
-         const none = await start(true);
-         expect(await none.pass()).toBeNull();
-         expect(none.request).not.toHaveBeenCalled();
-     });
- 
--    it.each(['the page', 'the quit', 'a game'])('is cut by %s', async (who) => {
-+    it.each(['the page', 'the quit'])('is cut by %s', async (who) => {
-         const { instance, read, pass } = await start(true);
-         let cut = false;
--        let cutByAnEnd = false;
-         read.mockImplementation(
-             (_file: unknown, signal: AbortSignal) =>
-                 new Promise((_resolve, reject) => {
-@@ -168,16 +152,11 @@ describe('the reading of the sound tracks, in the app', () => {
-                     });
-                     if (who === 'the page')
-                         mockHandlers.get('SOUND_TRACKS_STOP')?.();
--                    else if (who === 'a game') {
--                        mockGameFollowers[0](false);
--                        cutByAnEnd = cut;
--                        mockGameFollowers[0](true);
--                    } else instance.stopSoundTracksReading();
-+                    else instance.stopSoundTracksReading();
-                 })
-         );
-         await pass();
-         expect(cut).toBe(true);
--        expect(cutByAnEnd).toBe(false);
-         expect(mockSend).not.toHaveBeenCalled();
-     });
- });
-diff --git a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
-index fe3da4d0..6a616b30 100644
---- a/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
-+++ b/apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts
-@@ -8,7 +8,6 @@ import { databaseWorkerClient } from './database-worker-client';
- import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
- import { readSheet } from './french-audio-listening.instance';
- import { getFrenchContentOnlySetting } from './french-content-only-setting';
--import { followGames, gameSeen } from './game/game-mode';
- import { readSoundTracks, remoteSoundTracksFile } from './sound-tracks-file';
- import { SoundTracksReading } from './sound-tracks-reading.service';
- 
-@@ -39,8 +38,7 @@ function soundTracksReading(): SoundTracksReading {
-         mayRead: () =>
-             ffmpeg !== null &&
-             getFrenchContentOnlySetting() &&
--            !hasDownloadsUnderWay() &&
--            !gameSeen(),
-+            !hasDownloadsUnderWay(),
-         notifyChanged: () => {
-             const window = App.mainWindow;
-             if (window && !window.isDestroyed())
-@@ -55,10 +53,6 @@ function soundTracksReading(): SoundTracksReading {
- export function registerSoundTracksReading(): void {
-     ipcMain.handle('SOUND_TRACKS_READ', () => soundTracksReading().run());
-     ipcMain.handle('SOUND_TRACKS_STOP', () => stopSoundTracksReading());
--    // Idea 148: a game starts, the file being read is let go.
--    followGames((gameRuns) => {
--        if (gameRuns) stopSoundTracksReading();
--    });
- }
- 
- export function stopSoundTracksReading(): void {
-diff --git a/apps/electron-backend/src/app/services/store.service.ts b/apps/electron-backend/src/app/services/store.service.ts
-index c6bbc5d4..0ce3409a 100644
---- a/apps/electron-backend/src/app/services/store.service.ts
-+++ b/apps/electron-backend/src/app/services/store.service.ts
-@@ -16,9 +16,6 @@ export const STARTUP_WINDOW_MODE = 'STARTUP_WINDOW_MODE';
- /** Desktop portal request cooldown; absent means enabled. */
- export const PORTAL_CONNECTIVITY_GUARD = 'PORTAL_CONNECTIVITY_GUARD';
- 
--/** Idea 148: downloads and updates wait while he plays; absent means on. */
--export const WAIT_DURING_GAMES = 'WAIT_DURING_GAMES';
--
- /**
-  * "Show French content only"; absent means on (Hugo, 17 Nov 2026: « coché
-  * d'office »). Mirrored from the renderer's settings because the database
-@@ -85,7 +82,6 @@ export type StoreType = {
-     [WINDOW_BOUNDS]: Electron.Rectangle;
-     [STARTUP_WINDOW_MODE]: StartupWindowMode;
-     [PORTAL_CONNECTIVITY_GUARD]: boolean;
--    [WAIT_DURING_GAMES]: boolean;
-     [FRENCH_CONTENT_ONLY]: boolean;
-     [NATIVE_THEME_MODE]: NativeThemeMode;
-     [TRUSTED_LOCAL_EPG_SOURCES]: string[];
-diff --git a/apps/electron-backend/src/app/startup/deferred-events.spec.ts b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
-index c3c5ad80..7c16d934 100644
---- a/apps/electron-backend/src/app/startup/deferred-events.spec.ts
-+++ b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
-@@ -40,15 +40,9 @@ jest.mock('../database/connection', () => ({
- jest.mock('../events/database.events', () =>
-     mockEvents('bootstrapDatabaseEvents')
- );
--jest.mock('../events/database/download-game', () => ({
--    askGameBeforeStarting: jest.fn(),
--}));
- jest.mock('../events/database/download-icon', () => ({
-     showDownloadsOnIcon: jest.fn(),
- }));
--jest.mock('../events/database/download-runtime', () => ({
--    holdDownloads: jest.fn(),
--}));
- jest.mock('../events/database/downloads.events', () => ({
-     resetStaleDownloads: jest.fn(),
-     setMainWindow: jest.fn(),
-@@ -93,12 +87,6 @@ jest.mock('../services/database-worker-client', () => ({
-         shutdown: jest.fn(),
-     },
- }));
--jest.mock('../services/game/game-mode', () => ({
--    followGames: jest.fn(),
--    isGameRunning: jest.fn(),
--    registerGameMode: jest.fn(),
--    stopGameMode: jest.fn(),
--}));
- jest.mock('../services/held-writes', () => ({
-     settleHeldWrites: jest.fn(() => null),
- }));
-@@ -248,36 +236,6 @@ describe('deferred startup without automatic updates', () => {
-         expect(initDatabase).toHaveBeenCalledTimes(1);
-     });
- 
--    it('makes the downloads wait for the end of a game (idea 148) before the first can start, and lets none go as Aurora closes', () => {
--        const deferred = require('./deferred-events');
--        const databaseEvents = require('../events/database.events').default;
--        const downloads = require('../events/database/download-game');
--        const {
--            holdDownloads,
--        } = require('../events/database/download-runtime');
--        const game = require('../services/game/game-mode');
--        const relay = require('../events/audio-relay.events');
--
--        deferred.bootstrapDeferredEvents();
--        expect(game.registerGameMode).toHaveBeenCalledTimes(1);
--        expect(downloads.askGameBeforeStarting.mock.calls).toEqual([
--            [game.isGameRunning],
--        ]);
--        expect(game.followGames.mock.calls).toEqual([[holdDownloads]]);
--        expect(
--            downloads.askGameBeforeStarting.mock.invocationCallOrder[0]
--        ).toBeLessThan(
--            databaseEvents.bootstrapDatabaseEvents.mock.invocationCallOrder[0]
--        );
--        expect(game.stopGameMode).not.toHaveBeenCalled();
--
--        // First: what it held would start as the rest stops.
--        deferred.shutdownDeferredServices();
--        expect(game.stopGameMode.mock.invocationCallOrder[0]).toBeLessThan(
--            relay.shutdownAudioRelay.mock.invocationCallOrder[0]
--        );
--    });
--
-     it('registers the audio relay, and stops its ffmpeg with the other services', () => {
-         const deferred = require('./deferred-events');
-         const relay = require('../events/audio-relay.events');
-diff --git a/apps/electron-backend/src/app/startup/deferred-events.ts b/apps/electron-backend/src/app/startup/deferred-events.ts
-index 2bd41cbf..7c619fd8 100644
---- a/apps/electron-backend/src/app/startup/deferred-events.ts
-+++ b/apps/electron-backend/src/app/startup/deferred-events.ts
-@@ -33,9 +33,7 @@ import {
-     scheduleWeeklyDatabaseCheck,
- } from '../services/database-damage-check';
- import DatabaseEvents from '../events/database.events';
--import { askGameBeforeStarting } from '../events/database/download-game';
- import { showDownloadsOnIcon } from '../events/database/download-icon';
--import { holdDownloads } from '../events/database/download-runtime';
- import {
-     resetStaleDownloads,
-     setMainWindow as setDownloadsMainWindow,
-@@ -63,12 +61,6 @@ import {
- import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
- import { traceStartupPhase } from '../services/debug-trace';
- import { databaseWorkerClient } from '../services/database-worker-client';
--import {
--    followGames,
--    isGameRunning,
--    registerGameMode,
--    stopGameMode,
--} from '../services/game/game-mode';
- import { settleHeldWrites } from '../services/held-writes';
- import {
-     connectHostedTv,
-@@ -142,11 +134,6 @@ export function bootstrapDeferredEvents(): void {
-     registerFirebaseBackupListsEvents();
-     // 4-15-B: Windows says the titles he was waiting for, Aurora not in front.
-     registerWaitedArrivalNotices(() => App.mainWindow);
--    // Idea 148: while he plays, the downloads wait. Windows is first asked by
--    // the first of them, never at the start.
--    registerGameMode();
--    askGameBeforeStarting(isGameRunning);
--    followGames(holdDownloads);
-     DatabaseEvents.bootstrapDatabaseEvents();
-     EpgEvents.bootstrapEpgEvents();
- 
-@@ -210,8 +197,6 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
- 
- /** Tears down sessions and the DB worker; safe when nothing was started. */
- export function shutdownDeferredServices(): void {
--    // First: nothing that waits for the end of a game starts now.
--    stopGameMode();
-     // A running ffmpeg would outlive Aurora on Windows.
-     shutdownAudioRelay();
-     // The TV's relays too; its last second was written before (will-quit).
-diff --git a/apps/web/src/app/download-notices.spec.ts b/apps/web/src/app/download-notices.spec.ts
-index f2c70329..fd562beb 100644
---- a/apps/web/src/app/download-notices.spec.ts
-+++ b/apps/web/src/app/download-notices.spec.ts
-@@ -75,7 +75,7 @@ function start(first: DownloadItem[]) {
-             [key, ...Object.values(params ?? {})].join('|'),
-     };
-     /** In front of him, Windows is told nothing. */
--    const pc = { inFront: false, gameOver: Promise.resolve(false) };
-+    const pc = { inFront: false };
-     const shown: DownloadNotice[] = [];
-     let clicked: ((action: number | null) => void) | undefined;
-     const stop = jest.fn();
-@@ -91,7 +91,6 @@ function start(first: DownloadItem[]) {
-             if (!pc.inFront) shown.push(notice);
-             return !pc.inFront;
-         },
--        whenGameOver: () => pc.gameOver,
-         onDownloadNoticeClicked: (callback) => {
-             clicked = callback;
-             return stop;
-@@ -412,23 +411,6 @@ describe('startDownloadNotices', () => {
-         expect(page.said()).toEqual([`${NOTICE}.FILM / Film 1`]);
-     });
- 
--    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
--    it('says nothing over a game, then all of it once, at its end', async () => {
--        const page = start([row(1, 'downloading')]);
--        await page.ready;
--        let over: (waited: boolean) => void = () => undefined;
--        page.pc.gameOver = new Promise((resolve) => (over = resolve));
--
--        await page.list(row(1, 'completed'));
--        await page.list(row(1, 'completed'), row(2, 'downloading'));
--        await page.list(row(1, 'completed'), row(2, 'completed'));
--        expect(page.shown).toEqual([]);
--
--        over(true);
--        await page.pass(0);
--        expect(page.said()).toEqual([`${NOTICE}.MANY|2 / Film 1, Film 2`]);
--    });
--
-     it('stops with the app, and does nothing without the PC', async () => {
-         const page = start([row(1, 'downloading')]);
-         await page.ready;
-diff --git a/apps/web/src/app/download-notices.ts b/apps/web/src/app/download-notices.ts
-index 6e7173e2..70ef7d04 100644
---- a/apps/web/src/app/download-notices.ts
-+++ b/apps/web/src/app/download-notices.ts
-@@ -199,7 +199,7 @@ export function startDownloadNotices(
-     electron:
-         | Pick<
-               ElectronBridgeApi,
--              'showDownloadNotice' | 'onDownloadNoticeClicked' | 'whenGameOver'
-+              'showDownloadNotice' | 'onDownloadNoticeClicked'
-           >
-         | undefined = window.electron
- ): void {
-@@ -214,8 +214,6 @@ export function startDownloadNotices(
-     let shown: (EndedDownloads & { buttons: readonly Button[] }) | null = null;
- 
-     const say = async () => {
--        // Idea 148: nothing over his game.
--        await electron?.whenGameOver?.();
-         const list = downloads.downloads();
-         if (!queueAtRest(list)) return;
-         const ended = endings.take(list, downloads.retryTimes());
-diff --git a/apps/web/src/app/services/guide-age-checks.ts b/apps/web/src/app/services/guide-age-checks.ts
-index ebff0df2..7fa9f456 100644
---- a/apps/web/src/app/services/guide-age-checks.ts
-+++ b/apps/web/src/app/services/guide-age-checks.ts
-@@ -8,26 +8,14 @@ const CLOCK_LOOK_MS = 5 * 60 * 1000;
-  * Closed, Aurora stays in the notification area, open for days, while a guide
-  * covers about one: looked at only at the launch, its age left every programme
-  * on air empty the next day. Asks again every hour, until destroyed.
-- * During a game (idea 148), it asks once, at the end of it.
-  * Call from an injection context.
-  */
- export function startGuideAgeChecks(check: () => void): void {
-     let checkedAt = Date.now();
--    let waits = false;
--    let destroyed = false;
-     const timer = setInterval(() => {
--        if (waits || Date.now() - checkedAt < GUIDE_AGE_CHECK_MS) return;
--        waits = true;
--        void Promise.resolve(window.electron?.whenGameOver?.())
--            .catch(() => undefined)
--            .then(() => {
--                waits = false;
--                checkedAt = Date.now();
--                if (!destroyed) check();
--            });
-+        if (Date.now() - checkedAt < GUIDE_AGE_CHECK_MS) return;
-+        checkedAt = Date.now();
-+        check();
-     }, CLOCK_LOOK_MS);
--    inject(DestroyRef).onDestroy(() => {
--        destroyed = true;
--        clearInterval(timer);
--    });
-+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
- }
-diff --git a/apps/web/src/app/settings/settings-change-tracking.ts b/apps/web/src/app/settings/settings-change-tracking.ts
-index 00da3910..9ee19c82 100644
---- a/apps/web/src/app/settings/settings-change-tracking.ts
-+++ b/apps/web/src/app/settings/settings-change-tracking.ts
-@@ -15,7 +15,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
-     showFrenchContentOnly: 'general',
-     xtreamUpdatePeriod: 'general',
-     portalConnectivityGuard: 'general',
--    waitDuringGames: 'general',
-     player: 'playback',
-     streamFormat: 'playback',
-     showCaptions: 'playback',
-diff --git a/apps/web/src/app/settings/settings-form.utils.spec.ts b/apps/web/src/app/settings/settings-form.utils.spec.ts
-index 2de01a28..43edad07 100644
---- a/apps/web/src/app/settings/settings-form.utils.spec.ts
-+++ b/apps/web/src/app/settings/settings-form.utils.spec.ts
-@@ -20,16 +20,6 @@ describe('settings form utils — strip country prefix', () => {
-         ).toBe(false);
-     });
- 
--    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
--    it('defaults the wait during games on and preserves an explicit opt-out', () => {
--        const form = createSettingsForm(new FormBuilder(), true);
--        const saved = () =>
--            createSettingsFromFormValue(form, {} as Settings).waitDuringGames;
--        expect(saved()).toBe(true);
--        form.patchValue({ waitDuringGames: false });
--        expect(saved()).toBe(false);
--    });
--
-     // 4-20 (idea 4): the top bar in its order of origin, then as chosen; a
-     // broken value is saved as the nearest whole order.
-     it('defaults the top bar order to the one of origin and saves a chosen one', () => {
-diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
-index 0927ab27..a17a6c3e 100644
---- a/apps/web/src/app/settings/settings-form.utils.ts
-+++ b/apps/web/src/app/settings/settings-form.utils.ts
-@@ -84,7 +84,6 @@ export function createSettingsForm(
-         showLiveSectionTitles: false,
-         showStalkerPortals: false,
-         portalConnectivityGuard: true,
--        waitDuringGames: true,
-         showFrenchContentOnly: true,
-         coverSize: 'medium' as CoverSize,
-         showCoverTitles: true,
-@@ -189,7 +188,6 @@ export function createSettingsFromFormValue(
-         showLiveSectionTitles: value.showLiveSectionTitles === true,
-         showStalkerPortals: value.showStalkerPortals === true,
-         portalConnectivityGuard: value.portalConnectivityGuard !== false,
--        waitDuringGames: value.waitDuringGames !== false,
-         showFrenchContentOnly: value.showFrenchContentOnly !== false,
-         coverSize: value.coverSize ?? 'medium',
-         showCoverTitles: value.showCoverTitles !== false,
-diff --git a/apps/web/src/app/settings/settings-general-section.component.html b/apps/web/src/app/settings/settings-general-section.component.html
-index b8ffaab3..d2254eec 100644
---- a/apps/web/src/app/settings/settings-general-section.component.html
-+++ b/apps/web/src/app/settings/settings-general-section.component.html
-@@ -325,37 +325,6 @@
-         </div>
-     </section>
- 
--    @if (supportsWaitDuringGames()) {
--        <section class="settings-section" data-test-id="games-setting">
--            <div class="settings-section__header">
--                <h3>{{ 'SETTINGS.CARD_GAMES' | translate }}</h3>
--            </div>
--            <div class="settings-card">
--                <div class="setting-item" data-setting-id="wait-during-games">
--                    <div class="setting-item__meta">
--                        <h4 id="wait-during-games-label">
--                            {{ 'SETTINGS.WAIT_DURING_GAMES' | translate }}
--                        </h4>
--                        <p id="wait-during-games-description">
--                            {{
--                                'SETTINGS.WAIT_DURING_GAMES_DESCRIPTION'
--                                    | translate
--                            }}
--                        </p>
--                    </div>
--                    <div class="setting-item__control setting-item__toggle">
--                        <mat-slide-toggle
--                            formControlName="waitDuringGames"
--                            aria-labelledby="wait-during-games-label"
--                            aria-describedby="wait-during-games-description"
--                            data-test-id="wait-during-games-toggle"
--                        ></mat-slide-toggle>
--                    </div>
--                </div>
--            </div>
--        </section>
--    }
--
-     @if (supportsPortalConnectivityGuard()) {
-         <section
-             class="settings-section"
-diff --git a/apps/web/src/app/settings/settings-general-section.component.spec.ts b/apps/web/src/app/settings/settings-general-section.component.spec.ts
-index a96f60b8..1ba339b5 100644
---- a/apps/web/src/app/settings/settings-general-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-general-section.component.spec.ts
-@@ -34,7 +34,6 @@ describe('SettingsGeneralSectionComponent language select', () => {
-             startupBehavior: new FormControl('first-view'),
-             startupWindowMode: new FormControl('normal'),
-             portalConnectivityGuard: new FormControl(true),
--            waitDuringGames: new FormControl(true),
-             stripCountryPrefix: new FormControl(false),
-             showFrenchContentOnly: new FormControl(true),
-             showLiveSectionTitles: new FormControl(false),
-@@ -156,37 +155,6 @@ describe('SettingsGeneralSectionComponent language select', () => {
-         expect(form.value.showStalkerPortals).toBe(true);
-     });
- 
--    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
--    it('shows the games switch on where Windows can tell, under its search anchor, and turns it off in the form', async () => {
--        const { fixture, form } = await render(Language.FRENCH);
--        const card = () =>
--            (fixture.nativeElement as HTMLElement).querySelector(
--                '[data-test-id="games-setting"]'
--            );
--        expect(card()).toBeNull();
--
--        fixture.componentRef.setInput('supportsWaitDuringGames', true);
--        fixture.detectChanges();
--        const toggle = await TestbedHarnessEnvironment.loader(
--            fixture
--        ).getHarness(
--            MatSlideToggleHarness.with({
--                selector: '[data-test-id="wait-during-games-toggle"]',
--            })
--        );
--        expect(card()?.querySelector('h3')?.textContent?.trim()).toBe(
--            'SETTINGS.CARD_GAMES'
--        );
--        expect(
--            card()?.querySelector(
--                '[data-setting-id="wait-during-games"] [data-test-id="wait-during-games-toggle"]'
--            )
--        ).not.toBeNull();
--        expect(await toggle.isChecked()).toBe(true);
--        await toggle.toggle();
--        expect(form.value.waitDuringGames).toBe(false);
--    });
--
-     // C73 B 3/3: the list of the titles hidden one by one closes the section,
-     // where the toast's « Réglages ▸ Général » sends.
-     it('ends with the « Titres masqués » group, its list under its search anchor', async () => {
-diff --git a/apps/web/src/app/settings/settings-general-section.component.ts b/apps/web/src/app/settings/settings-general-section.component.ts
-index eed195dc..4dbbd113 100644
---- a/apps/web/src/app/settings/settings-general-section.component.ts
-+++ b/apps/web/src/app/settings/settings-general-section.component.ts
-@@ -106,7 +106,6 @@ export class SettingsGeneralSectionComponent {
-     /** Desktop only: the window-mode select needs the main-process mirror and F11 */
-     readonly supportsStartupWindowMode = input(false);
-     readonly supportsPortalConnectivityGuard = input(false);
--    readonly supportsWaitDuringGames = input(false);
-     /**
-      * The app on the PC only: the update runs in Electron alone
-      * (`xtream-daily-update-runtime.ts`); in a browser « Nouveautés » would
-diff --git a/apps/web/src/app/settings/settings-search-hint.spec.ts b/apps/web/src/app/settings/settings-search-hint.spec.ts
-index 469c1d00..0c158207 100644
---- a/apps/web/src/app/settings/settings-search-hint.spec.ts
-+++ b/apps/web/src/app/settings/settings-search-hint.spec.ts
-@@ -71,7 +71,6 @@ function searchService(
-                     supportsProviderEpg: isElectron,
-                     supportsStartupWindowMode: isElectron,
-                     supportsPortalConnectivityGuard: isElectron,
--                    supportsWaitDuringGames: isElectron,
-                 } satisfies Pick<
-                     RuntimeCapabilitiesService,
-                     | 'isElectron'
-@@ -81,7 +80,6 @@ function searchService(
-                     | 'supportsProviderEpg'
-                     | 'supportsStartupWindowMode'
-                     | 'supportsPortalConnectivityGuard'
--                    | 'supportsWaitDuringGames'
-                 >,
-             },
-             {
-diff --git a/apps/web/src/app/settings/settings.component.html b/apps/web/src/app/settings/settings.component.html
-index d5ad3efb..5d64f97d 100644
---- a/apps/web/src/app/settings/settings.component.html
-+++ b/apps/web/src/app/settings/settings.component.html
-@@ -188,7 +188,6 @@
-                             [supportsPortalConnectivityGuard]="
-                                 supportsPortalConnectivityGuard
-                             "
--                            [supportsWaitDuringGames]="supportsWaitDuringGames"
-                             [supportsStartupWindowMode]="
-                                 supportsStartupWindowMode
-                             "
-diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
-index 066c1904..b0965062 100644
---- a/apps/web/src/app/settings/settings.component.ts
-+++ b/apps/web/src/app/settings/settings.component.ts
-@@ -217,7 +217,6 @@ export class SettingsComponent
-     readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
-     readonly supportsPortalConnectivityGuard =
-         this.runtime.supportsPortalConnectivityGuard;
--    readonly supportsWaitDuringGames = this.runtime.supportsWaitDuringGames;
- 
-     /** Settings form object */
-     readonly settingsForm = this.form.form;
-diff --git a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
-index e8f14d00..7b6aa378 100644
---- a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
-+++ b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
-@@ -106,7 +106,6 @@ export const DEFAULT_SETTINGS = {
-     epgEnabled: true,
-     epgUrl: [] as string[],
-     portalConnectivityGuard: true,
--    waitDuringGames: true,
-     showFrenchContentOnly: true,
-     xtreamUpdatePeriod: '1h',
-     coverSize: 'medium',
-diff --git a/apps/web/src/app/xtream-daily-update-runtime.spec.ts b/apps/web/src/app/xtream-daily-update-runtime.spec.ts
-index 03475614..67b54468 100644
---- a/apps/web/src/app/xtream-daily-update-runtime.spec.ts
-+++ b/apps/web/src/app/xtream-daily-update-runtime.spec.ts
-@@ -915,35 +915,6 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
-                 expect(ids()).toEqual(['a', 'b']);
-             });
- 
--            it('nothing starts during a game (idea 148), nor over the film that plays at its end', async () => {
--                setUp(true);
--                refresh.updateAccount.mockResolvedValue(done(5));
--                let over: (waited: boolean) => void = () => undefined;
--                const whenGameOver = jest.fn(
--                    () => new Promise<boolean>((resolve) => (over = resolve))
--                );
--                host.electron = {
--                    xtreamUpdateCatalog: jest.fn(),
--                    whenGameOver,
--                };
--
--                startXtreamDailyUpdate(TestBed.inject(EnvironmentInjector));
--                await pass(10 * 60 * 1000);
--                expect(refresh.updateAccount).not.toHaveBeenCalled();
--
--                playing.playingNow.set([film]);
--                tick();
--                whenGameOver.mockResolvedValue(false);
--                over(true);
--                await pass(10 * 60 * 1000);
--                expect(refresh.updateAccount).not.toHaveBeenCalled();
--
--                playing.playingNow.set([]);
--                tick();
--                await pass(XTREAM_UPDATE_IDLE_SETTLE_MS);
--                expect(ids()).toEqual(['a', 'b']);
--            });
--
-             it('a channel started during an update: the day follows at once, the lists and the toast wait for its end', async () => {
-                 setUp(true);
-                 let finishA: (value: unknown) => void = () => undefined;
-diff --git a/apps/web/src/app/xtream-daily-update-runtime.ts b/apps/web/src/app/xtream-daily-update-runtime.ts
-index da085e17..0d059f09 100644
---- a/apps/web/src/app/xtream-daily-update-runtime.ts
-+++ b/apps/web/src/app/xtream-daily-update-runtime.ts
-@@ -451,13 +451,10 @@ export async function runXtreamDailyUpdate(
- /**
-  * Resolves once nothing has played for {@link XTREAM_UPDATE_IDLE_SETTLE_MS} —
-  * at once when nothing has played since —; a playback that starts meanwhile
-- * starts the wait again. Never, once the injector is destroyed. Nor while he
-- * plays a game (idea 148): a film may start before its end.
-+ * starts the wait again. Never, once the injector is destroyed.
-  */
--export async function whenNothingPlays(injector: Injector): Promise<void> {
--    const follower = await followPlayback(injector);
--    do await follower.whenQuiet();
--    while (await window.electron?.whenGameOver?.());
-+export function whenNothingPlays(injector: Injector): Promise<void> {
-+    return followPlayback(injector).then((follower) => follower.whenQuiet());
- }
- 
- /** Resolves once something plays — at once if something does. */
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 34617541..44b09d7c 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -410,9 +410,6 @@
-             "ERROR_PASSWORD_TIMEOUT": "Firebase does not answer: nothing changed, your current password still works.",
-             "ERROR_UNKNOWN": "That did not work: try again."
-         },
--        "CARD_GAMES": "While you play",
--        "WAIT_DURING_GAMES": "Wait until your games are over",
--        "WAIT_DURING_GAMES_DESCRIPTION": "While you play, your downloads pause, then go on by themselves once the game is over; the update of your accounts and of your guide waits too.",
-         "PORTAL_CONNECTIONS": "Portal connections",
-         "PORTAL_CONNECTIVITY_GUARD": "Pause requests to unavailable portals",
-         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "After repeated connection failures, pause new account requests for 30 seconds. Try disabling this if a portal becomes unavailable intermittently. Applies after saving, without restarting.",
-@@ -2016,7 +2013,6 @@
-             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
-             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
-             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
--            "GAME_RUNNING": "You are playing: it will start once your game is over.",
-             "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
-             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
-         },
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 3d6da14d..db0b21fb 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -410,9 +410,6 @@
-             "ERROR_PASSWORD_TIMEOUT": "Firebase ne répond pas : rien n'a changé, ton mot de passe actuel reste le bon.",
-             "ERROR_UNKNOWN": "Ça n'a pas marché : réessaie."
-         },
--        "CARD_GAMES": "Pendant un jeu",
--        "WAIT_DURING_GAMES": "Attendre la fin de tes parties",
--        "WAIT_DURING_GAMES_DESCRIPTION": "Quand tu joues, tes téléchargements se mettent en pause, puis repartent seuls à la fin de la partie ; la mise à jour de tes comptes et de ton guide attend aussi.",
-         "PORTAL_CONNECTIONS": "Connexions aux portails",
-         "PORTAL_CONNECTIVITY_GUARD": "Suspendre les requêtes aux portails indisponibles",
-         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Après plusieurs échecs de connexion, suspendre les nouvelles requêtes de tes comptes pendant 30 secondes. Essaie de désactiver cette option si un portail devient indisponible par intermittence. Prend effet après enregistrement, sans redémarrage.",
-@@ -2016,7 +2013,6 @@
-             "NOT_FOUND": "Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.",
-             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
-             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
--            "GAME_RUNNING": "Tu joues : il partira à la fin de ta partie.",
-             "ACCOUNT_IN_USE": "Ton compte est occupé, ou il compte encore ta dernière lecture (environ 5 min). Il partira tout seul.",
-             "ARCHIVE": "L’archive n’est pas arrivée en entier : connexion coupée, émission plus disponible ou disque plein. Réessaie."
-         },
-diff --git a/libs/portal/downloads/feature/src/lib/download-failure-key.ts b/libs/portal/downloads/feature/src/lib/download-failure-key.ts
-index 20f89119..6761ba34 100644
---- a/libs/portal/downloads/feature/src/lib/download-failure-key.ts
-+++ b/libs/portal/downloads/feature/src/lib/download-failure-key.ts
-@@ -31,7 +31,6 @@ const FAILURE_KEYS: readonly (readonly [RegExp, string])[] = [
-     [/^DOWNLOAD_UNREACHABLE\b/, 'DOWNLOADS.FAILURE.UNREACHABLE'],
-     // Not a failure: a queued row that says what it waits for.
-     [/^DOWNLOAD_WAITS_FOR_PLACE\b/, 'DOWNLOADS.FAILURE.ACCOUNT_IN_USE'],
--    [/^DOWNLOAD_WAITS_FOR_GAME\b/, 'DOWNLOADS.FAILURE.GAME_RUNNING'],
-     [/^Archive download failed:/, 'DOWNLOADS.FAILURE.ARCHIVE'],
- ];
- 
-diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
-index 522a0c5f..9b218817 100644
---- a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
-+++ b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
-@@ -65,7 +65,6 @@ const TEST_TRANSLATIONS = {
-             NOT_A_FILM: 'Your provider sent a page',
-             UNREACHABLE: 'Your provider does not answer',
-             ACCOUNT_IN_USE: 'Your account is in use',
--            GAME_RUNNING: 'You are playing',
-             ARCHIVE: 'The archive came incomplete',
-         },
-         STATUS: {
-@@ -913,10 +912,6 @@ describe('DownloadQueueComponent', () => {
-         expect(
-             shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
-         ).toEqual({ text: 'Your account is in use', waiting: true });
--        // Idea 148.
--        expect(
--            shown('queued', 'DOWNLOAD_WAITS_FOR_GAME: A game is running')
--        ).toEqual({ text: 'You are playing', waiting: true });
-         expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
-             text: 'Your provider refuses it',
-             waiting: false,
-diff --git a/libs/services/src/lib/runtime-capabilities.service.spec.ts b/libs/services/src/lib/runtime-capabilities.service.spec.ts
-index ebb11395..59e8dd3b 100644
---- a/libs/services/src/lib/runtime-capabilities.service.spec.ts
-+++ b/libs/services/src/lib/runtime-capabilities.service.spec.ts
-@@ -20,26 +20,6 @@ describe('RuntimeCapabilitiesService', () => {
-         expect(service.supportsPortalConnectivityGuard).toBe(false);
-     });
- 
--    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
--    it('offers to wait during games on Windows only, with both bridge methods', () => {
--        const service = new RuntimeCapabilitiesService();
--        const bridge = {
--            platform: 'win32',
--            updateSettings: jest.fn(),
--            whenGameOver: jest.fn(),
--        };
--        testWindow.electron = bridge;
--        expect(service.supportsWaitDuringGames).toBe(true);
--        for (const without of [
--            { platform: 'linux' },
--            { updateSettings: undefined },
--            { whenGameOver: undefined },
--        ]) {
--            testWindow.electron = { ...bridge, ...without };
--            expect(service.supportsWaitDuringGames).toBe(false);
--        }
--    });
--
-     // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19).
-     it('has no parental lock worker filter capability any more', () => {
-         const service = new RuntimeCapabilitiesService();
-diff --git a/libs/services/src/lib/runtime-capabilities.service.ts b/libs/services/src/lib/runtime-capabilities.service.ts
-index 05e50287..f33c092e 100644
---- a/libs/services/src/lib/runtime-capabilities.service.ts
-+++ b/libs/services/src/lib/runtime-capabilities.service.ts
-@@ -86,15 +86,6 @@ export class RuntimeCapabilitiesService {
-         );
-     }
- 
--    /** Idea 148: only Windows says which program is in front of him. */
--    get supportsWaitDuringGames(): boolean {
--        return (
--            this.isWindows &&
--            this.hasElectronMethod('updateSettings') &&
--            this.hasElectronMethod('whenGameOver')
--        );
--    }
--
-     /**
-      * Desktop window mode at launch (normal / maximized / fullscreen) plus
-      * the F11 toggle. The mode reaches the main process through
-diff --git a/libs/services/src/lib/settings-opt-out.util.spec.ts b/libs/services/src/lib/settings-opt-out.util.spec.ts
-index 791c7f2c..ddcbc7ed 100644
---- a/libs/services/src/lib/settings-opt-out.util.spec.ts
-+++ b/libs/services/src/lib/settings-opt-out.util.spec.ts
-@@ -14,7 +14,6 @@ describe('default-on settings coercion', () => {
-             epgEnabled: true,
-             webPlayerSharedControls: false,
-             portalConnectivityGuard: true,
--            waitDuringGames: true,
-             seriesAutoplay: true,
-             showCoverTitles: true,
-             showFrenchContentOnly: true,
-diff --git a/libs/services/src/lib/settings-opt-out.util.ts b/libs/services/src/lib/settings-opt-out.util.ts
-index db80db59..1f46eb57 100644
---- a/libs/services/src/lib/settings-opt-out.util.ts
-+++ b/libs/services/src/lib/settings-opt-out.util.ts
-@@ -11,7 +11,6 @@ export const DEFAULT_ON_SETTINGS = [
-     'epgEnabled',
-     'webPlayerSharedControls',
-     'portalConnectivityGuard',
--    'waitDuringGames',
-     'seriesAutoplay',
-     'showCoverTitles',
-     'showFrenchContentOnly',
-diff --git a/libs/services/src/lib/settings-store.defaults.ts b/libs/services/src/lib/settings-store.defaults.ts
-index af4b3195..cc67f369 100644
---- a/libs/services/src/lib/settings-store.defaults.ts
-+++ b/libs/services/src/lib/settings-store.defaults.ts
-@@ -50,7 +50,6 @@ export const DEFAULT_SETTINGS = {
-     epgUrl: [],
-     downloadFolder: '',
-     portalConnectivityGuard: true,
--    waitDuringGames: true,
-     showFrenchContentOnly: true,
-     // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
-     xtreamUpdatePeriod: '1h',
-diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-index 060095aa..9f64b54b 100644
---- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
-+++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-@@ -978,11 +978,6 @@ export interface ElectronBridgeApi
-      * if it must, while every database call waits for it.
-      */
-     databaseCheckRunning?: () => Promise<boolean>;
--    /**
--     * Idea 148 — resolves once he plays no game, at once when he does not;
--     * `true` when it had to wait.
--     */
--    whenGameOver?: () => Promise<boolean>;
-     /**
-      * 4b-1 b — the pin of the mini out of the app: its little window kept
-      * over the other windows (`true`) or let go behind them. Resolves with
-diff --git a/libs/shared/interfaces/src/lib/ipc-commands.ts b/libs/shared/interfaces/src/lib/ipc-commands.ts
-index d4f8343a..6c0d675a 100644
---- a/libs/shared/interfaces/src/lib/ipc-commands.ts
-+++ b/libs/shared/interfaces/src/lib/ipc-commands.ts
-@@ -169,6 +169,3 @@ export const FIREBASE_BACKUP_READ_LISTS = 'FIREBASE_BACKUP:READ_LISTS';
- // checked (and rebuilt if it must), asked by the startup screen that waits
- // for it; answered without the base.
- export const DATABASE_CHECK_RUNNING = 'DATABASE:CHECK_RUNNING';
--
--// Idea 148: answered once no game runs (`game-mode.ts`).
--export const GAME_WHEN_OVER = 'GAME:WHEN_OVER';
-diff --git a/libs/shared/interfaces/src/lib/settings.interface.ts b/libs/shared/interfaces/src/lib/settings.interface.ts
-index 72ececfb..856f602e 100644
---- a/libs/shared/interfaces/src/lib/settings.interface.ts
-+++ b/libs/shared/interfaces/src/lib/settings.interface.ts
-@@ -295,8 +295,6 @@ export interface Settings {
-     downloadFolder?: string;
-     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
-     portalConnectivityGuard?: boolean;
--    /** Idea 148, Windows only: downloads and updates wait while he plays. Default on. */
--    waitDuringGames?: boolean;
-     /**
-      * Hide the categories and titles of another language from the catalog
-      * lists, the dashboard, the search and the recently added rails (Hugo,
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
-index 142e7b36..869b90ee 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
-@@ -1,4 +1,3 @@
--import { EPG_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-epg';
- import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
- import { SETTINGS_SERVER_PHONE_LABEL_KEY } from './settings-search-sections';
- import { SettingsSearchEntry } from './settings-search.types';
-@@ -127,24 +126,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
-             'compte',
-         ],
-     },
--    {
--        // Idea 148.
--        id: 'wait-during-games',
--        section: 'general',
--        labelKey: 'SETTINGS.WAIT_DURING_GAMES',
--        descriptionKey: 'SETTINGS.WAIT_DURING_GAMES_DESCRIPTION',
--        keywords: [
--            'game',
--            'play',
--            'download',
--            'pause',
--            'jeu',
--            'partie',
--            'jouer',
--            'téléchargement',
--        ],
--        requires: ['wait-during-games'],
--    },
-     {
-         id: 'portal-connectivity-guard',
-         section: 'general',
-@@ -212,7 +193,59 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
-         requires: ['pc-layout'],
-     },
-     ...PLAYBACK_SETTINGS_SEARCH_ENTRIES,
--    ...EPG_SETTINGS_SEARCH_ENTRIES,
-+    {
-+        id: 'epg-enabled',
-+        section: 'epg',
-+        labelKey: 'SETTINGS.EPG_ENABLED',
-+        descriptionKey: 'SETTINGS.EPG_ENABLED_DESCRIPTION',
-+        keywords: ['epg', 'tv guide', 'disable', 'enable', 'programme'],
-+        requires: ['epg-display'],
-+    },
-+    {
-+        id: 'epg-view-mode',
-+        fallbackId: 'epg-enabled',
-+        section: 'epg',
-+        labelKey: 'SETTINGS.EPG_VIEW_MODE',
-+        descriptionKey: 'SETTINGS.EPG_VIEW_MODE_DESCRIPTION',
-+        keywords: ['epg', 'tv guide', 'timeline', 'grid', 'programme'],
-+        requires: ['epg-display'],
-+    },
-+    {
-+        id: 'epg-offset',
-+        fallbackId: 'epg-enabled',
-+        section: 'epg',
-+        labelKey: 'SETTINGS.EPG_OFFSET_TITLE',
-+        descriptionKey: 'SETTINGS.EPG_OFFSET_HINT',
-+        keywords: ['epg', 'timezone', 'time shift', 'offset', 'hours'],
-+        requires: ['epg-display'],
-+    },
-+    {
-+        id: 'epg-sources',
-+        fallbackId: 'epg-enabled',
-+        section: 'epg',
-+        labelKey: 'SETTINGS.EPG_SOURCE_LIST_TITLE',
-+        descriptionKey: 'SETTINGS.EPG_SOURCE_FORMATS_HINT',
-+        keywords: ['epg', 'xmltv', 'tv guide', 'url', 'refresh', 'add'],
-+        requires: ['epg'],
-+    },
-+    {
-+        id: 'prefer-uploaded-epg',
-+        fallbackId: 'epg-enabled',
-+        section: 'epg',
-+        labelKey: 'SETTINGS.PREFER_UPLOADED_EPG_TITLE',
-+        descriptionKey: 'SETTINGS.PREFER_UPLOADED_EPG_HINT',
-+        keywords: ['epg', 'xmltv', 'priority', 'provider'],
-+        requires: ['epg'],
-+    },
-+    {
-+        id: 'epg-clear-data',
-+        fallbackId: 'epg-enabled',
-+        section: 'epg',
-+        labelKey: 'SETTINGS.CLEAR_EPG_DATA',
-+        descriptionKey: 'SETTINGS.CLEAR_EPG_DATA_DESCRIPTION',
-+        keywords: ['epg', 'clear', 'delete', 'programme', 'cache', 'reset'],
-+        requires: ['epg'],
-+    },
-     {
-         id: 'show-dashboard',
-         section: 'dashboard',
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts
-index 6f0bbf75..d8732f4e 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts
-@@ -50,7 +50,6 @@ function searchSettings(query: string): SettingsSearchEntry[] {
-                     supportsProviderEpg: true,
-                     supportsStartupWindowMode: true,
-                     supportsPortalConnectivityGuard: true,
--                    supportsWaitDuringGames: true,
-                 } satisfies Pick<
-                     RuntimeCapabilitiesService,
-                     | 'isElectron'
-@@ -60,7 +59,6 @@ function searchSettings(query: string): SettingsSearchEntry[] {
-                     | 'supportsProviderEpg'
-                     | 'supportsStartupWindowMode'
-                     | 'supportsPortalConnectivityGuard'
--                    | 'supportsWaitDuringGames'
-                 >,
-             },
-             {
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
-index ac0a20c1..069422a4 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
-@@ -28,7 +28,6 @@ type RuntimeStub = Pick<
-     | 'supportsProviderEpg'
-     | 'supportsStartupWindowMode'
-     | 'supportsPortalConnectivityGuard'
--    | 'supportsWaitDuringGames'
- >;
- 
- function setup(
-@@ -55,7 +54,6 @@ function setup(
-                     supportsProviderEpg: false,
-                     supportsStartupWindowMode: false,
-                     supportsPortalConnectivityGuard: false,
--                    supportsWaitDuringGames: false,
-                     ...runtime,
-                 } satisfies RuntimeStub,
-             },
-@@ -85,7 +83,6 @@ const DESKTOP: Partial<RuntimeStub> = {
-     supportsEpgDataManagement: true,
-     supportsStartupWindowMode: true,
-     supportsPortalConnectivityGuard: true,
--    supportsWaitDuringGames: true,
- };
- 
- describe('SettingsSearchService', () => {
-@@ -441,7 +438,6 @@ describe('SettingsSearchService', () => {
-         expect(entries).not.toContain('epg-view-mode');
-         expect(entries).not.toContain('recording-folder');
-         expect(entries).not.toContain('startup-window-mode');
--        expect(entries).not.toContain('wait-during-games');
-         expect(entries).toContain('cover-size');
-         expect(service.search('guide')).toEqual([]);
-     });
-@@ -468,7 +464,6 @@ describe('SettingsSearchService', () => {
- 
-         expect(entries).toContain('epg-view-mode');
-         expect(entries).toContain('startup-window-mode');
--        expect(entries).toContain('wait-during-games');
-         expect(entries).not.toContain('vod-auto-failover');
-         // The PC shares its library, it never joins another server (C572 A).
-         expect(entries).toContain('hosted-server');
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
-index ba66687d..a743ee79 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
-@@ -59,7 +59,6 @@ export class SettingsSearchService {
-             'startup-window-mode': runtime.supportsStartupWindowMode,
-             'portal-connectivity-guard':
-                 runtime.supportsPortalConnectivityGuard,
--            'wait-during-games': runtime.supportsWaitDuringGames,
-             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
-             'pc-layout': !this.phone(),
-             'hover-pointer': !this.fingerPhone(),
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
-index aa450d4a..406d55c6 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
-@@ -13,7 +13,6 @@ export type SettingsSearchRequirement =
-     | 'epg-display'
-     | 'startup-window-mode'
-     | 'portal-connectivity-guard'
--    | 'wait-during-games'
-     | 'vod-multi-source'
-     /**
-      * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,
-diff --git a/tools/packaging/electron-package-identity.test.mjs b/tools/packaging/electron-package-identity.test.mjs
-index b1f6920a..f62620c3 100644
---- a/tools/packaging/electron-package-identity.test.mjs
-+++ b/tools/packaging/electron-package-identity.test.mjs
-@@ -461,7 +461,6 @@ const LOADED_BY_NODE = [
-     'electron-conf',
-     'ffmpeg-static',
-     'iptv-playlist-parser',
--    'koffi',
-     'ms',
-     'proxy-from-env',
- ];
+         // The stylesheet centres the label on its anchor; once laid out, it
+         // is moved by its measured width to stay inside the player, which a
+         // long programme title would otherwise overflow.
+         afterRenderEffect({
+             earlyRead: () => {
+                 const percent = this.label().percent();
+-                // A new title, time or picture changes the width to clamp,
+-                // and a resize the room it is clamped into.
++                // A new title or time changes the width to clamp, and a
++                // resize the room it is clamped into.
+                 this.label().text();
+-                this.picture();
+                 this.resized();
+                 const label = this.labelElement()?.nativeElement;
+                 const bar = this.bar()?.nativeElement;

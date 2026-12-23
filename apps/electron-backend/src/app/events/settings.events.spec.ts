@@ -23,7 +23,6 @@ const STORE_KEYS = {
     FRENCH_CONTENT_ONLY: 'FRENCH_CONTENT_ONLY',
     STARTUP_WINDOW_MODE: 'STARTUP_WINDOW_MODE',
     PORTAL_CONNECTIVITY_GUARD: 'PORTAL_CONNECTIVITY_GUARD',
-    WAIT_DURING_GAMES: 'WAIT_DURING_GAMES',
 } as const;
 
 const handlers = new Map<string, SettingsUpdateHandler>();
@@ -31,7 +30,6 @@ const mockStoreGet = jest.fn();
 const mockStoreSet = jest.fn();
 const mockStoreHas = jest.fn<boolean, [key: string]>(() => false);
 const mockStoreDelete = jest.fn<void, [key: string]>();
-const mockSetWaitDuringGames = jest.fn<void, [wait: boolean]>();
 const mockIpcHandle = jest.fn(
     (channel: string, handler: SettingsUpdateHandler): void => {
         handlers.set(channel, handler);
@@ -44,15 +42,10 @@ jest.mock('electron', () => ({
     },
 }));
 
-jest.mock('../services/game/game-mode', () => ({
-    setWaitDuringGames: mockSetWaitDuringGames,
-}));
-
 jest.mock('../services/store.service', () => ({
     FRENCH_CONTENT_ONLY: STORE_KEYS.FRENCH_CONTENT_ONLY,
     STARTUP_WINDOW_MODE: STORE_KEYS.STARTUP_WINDOW_MODE,
     PORTAL_CONNECTIVITY_GUARD: STORE_KEYS.PORTAL_CONNECTIVITY_GUARD,
-    WAIT_DURING_GAMES: STORE_KEYS.WAIT_DURING_GAMES,
     store: {
         get: mockStoreGet,
         set: mockStoreSet,
@@ -73,7 +66,6 @@ describe('SETTINGS_UPDATE', () => {
         mockStoreSet.mockReset();
         mockStoreHas.mockClear();
         mockStoreDelete.mockClear();
-        mockSetWaitDuringGames.mockClear();
         mockStoreGet.mockImplementation(
             (_key: string, fallbackValue: unknown): unknown => fallbackValue
         );
@@ -124,30 +116,6 @@ describe('SETTINGS_UPDATE', () => {
             STORE_KEYS.PORTAL_CONNECTIVITY_GUARD,
             false
         );
-    });
-
-    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
-    it('restores his choice to wait during games, on by default, and applies a change at once', async () => {
-        const settingsEvents = (await import('./settings.events')).default;
-        settingsEvents.bootstrapSettingsEvents();
-        expect(mockSetWaitDuringGames).toHaveBeenLastCalledWith(true);
-        mockStoreGet.mockImplementation((key: string, fallback: unknown) =>
-            key === STORE_KEYS.WAIT_DURING_GAMES ? false : fallback
-        );
-        settingsEvents.bootstrapSettingsEvents();
-        expect(mockSetWaitDuringGames).toHaveBeenLastCalledWith(false);
-
-        mockSetWaitDuringGames.mockClear();
-        settingsUpdateHandler({}, { showCaptions: true });
-        expect(mockSetWaitDuringGames).not.toHaveBeenCalled();
-        for (const wait of [true, false]) {
-            settingsUpdateHandler({}, { waitDuringGames: wait });
-            expect(mockStoreSet).toHaveBeenLastCalledWith(
-                STORE_KEYS.WAIT_DURING_GAMES,
-                wait
-            );
-            expect(mockSetWaitDuringGames).toHaveBeenLastCalledWith(wait);
-        }
     });
 
     // "Show French content only" (Hugo, 17 Nov 2026 at 03:51): on by

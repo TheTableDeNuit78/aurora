@@ -8,6 +8,7 @@ import {
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
     WINDOW_BACK_REQUESTED,
+    WINDOW_MINI_FLOAT_POINTER,
 } from '@iptvnator/shared/interfaces';
 import type {
     DownloadMetadataSnapshot,
@@ -373,6 +374,28 @@ describe('main preload DB IPC contract', () => {
         expect(callback.mock.calls).toEqual([['app-command']]);
         expect(mockIpcRenderer.off).toHaveBeenCalledWith(
             WINDOW_BACK_REQUESTED,
+            handler
+        );
+    });
+
+    it('tells whether the mouse is over the little window, and only that (idea 2)', () => {
+        const callback = jest.fn();
+
+        const unsubscribe = getExposedApi().onMiniFloatPointer?.(callback);
+        const handler = mockIpcRenderer.on.mock.calls.at(-1)?.[1];
+
+        handler({}, true);
+        handler({}, { over: true });
+        handler({}, false);
+        unsubscribe?.();
+
+        expect(mockIpcRenderer.on).toHaveBeenCalledWith(
+            WINDOW_MINI_FLOAT_POINTER,
+            expect.any(Function)
+        );
+        expect(callback.mock.calls).toEqual([[true], [false], [false]]);
+        expect(mockIpcRenderer.off).toHaveBeenCalledWith(
+            WINDOW_MINI_FLOAT_POINTER,
             handler
         );
     });

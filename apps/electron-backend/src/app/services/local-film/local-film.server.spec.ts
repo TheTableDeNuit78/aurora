@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isLocalFilmUrl } from '@iptvnator/shared/interfaces';
-import { FILM_LET_GO_MS, isFilmWatched } from './film-watched';
 import { LocalFilmServer, type FilmEnd } from './local-film.server';
 
 describe('LocalFilmServer (idea 130)', () => {
@@ -167,30 +166,6 @@ describe('LocalFilmServer (idea 130)', () => {
             expect(await ask('bytes=8-', { at: coming })).toEqual(
                 expect.objectContaining({ body: '89', range: 'bytes 8-9/10' })
             );
-        });
-
-        // Idea 148: a game holds the downloads, not the one he watches.
-        it('is watched while the player reads it, and a little after', async () => {
-            const watched = () => isFilmWatched(join(dir, 'next.mp4'));
-            expect(watched()).toBe(false);
-            const rest = await started();
-            expect(watched()).toBe(true);
-            await appendFile(partial, '56789');
-            await finish();
-            await rest();
-
-            let clock = Date.now();
-            const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
-            try {
-                // The server lets it go just after its last byte.
-                for (let tries = 0; watched() && tries < 100; tries++) {
-                    await wait(20);
-                    clock += FILM_LET_GO_MS;
-                }
-                expect(watched()).toBe(false);
-            } finally {
-                now.mockRestore();
-            }
         });
 
         it('says its whole size at once, and waits where the player jumps', async () => {

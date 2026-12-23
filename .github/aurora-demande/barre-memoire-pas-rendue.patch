@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+--- a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
++++ b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+@@ -119,7 +119,6 @@ export class SeenFilmPictures {
+     }
+ 
+     private forget(): void {
+-        this.pictures.forEach(dropFilmPicture);
+         this.pictures = new Map();
+         this.step = SEEN_PICTURE_STEP_SECONDS;
+         this.key = '';

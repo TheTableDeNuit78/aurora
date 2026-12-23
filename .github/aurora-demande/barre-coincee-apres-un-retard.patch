@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/local-film-frames.ts b/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
+--- a/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
++++ b/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
+@@ -54,7 +54,7 @@ export class LocalFilmFrames {
+             return;
+         }
+         this.wanted = wanted;
+-        if (this.asked === null || this.late) {
++        if (this.asked === null) {
+             this.ask();
+         }
+     }

@@ -22,12 +22,6 @@ import {
     handleDownloadFailure,
     removePartialFile,
 } from './download-finalize';
-import {
-    forgetGame,
-    isGameUnderWay,
-    runsDuringGame,
-    tellWaitsForGame,
-} from './download-game';
 import { leavePlace, waitForPlaceToStart } from './download-place';
 import { transferWithReconnects } from './download-reconnect';
 import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
@@ -47,8 +41,6 @@ const downloadQueue: DownloadTask[] = [];
 let activeDownload: DownloadTask | null = null;
 /** 4-22: the next start is being read from the database's order. */
 let choosingNext = false;
-/** Idea 148: asked meanwhile, what it found may have changed. */
-let chooseAgain = false;
 const settlementWaiters = new Map<number, Array<() => void>>();
 
 export function enqueueDownload(task: DownloadTask): void {
@@ -221,8 +213,6 @@ export function yieldActiveDownloadTo(downloadId: number): {
     yielded: boolean;
 } {
     if (!activeDownload || activeDownload.id === downloadId) {
-        // Idea 148: all of them may be waiting for the end of a game.
-        void processQueue();
         return { activeId: null, yielded: false };
     }
     return {
@@ -232,26 +222,8 @@ export function yieldActiveDownloadTo(downloadId: number): {
 }
 
 /**
- * Idea 148: told at each look while he plays, then once he is done. A server
- * that has not answered yet does not say whether it resumes: asked again at
- * the next look. A replay, which would start over, goes on to its end.
- */
-export function holdDownloads(gameRuns: boolean): void {
-    if (!gameRuns) {
-        void forgetGame().then(processQueue);
-    } else if (activeDownload) {
-        if (!runsDuringGame(activeDownload))
-            requestDownloadYield(activeDownload);
-    } else if (downloadQueue.some(runsDuringGame)) {
-        // The film he watches waits for its next bytes.
-        void processQueue();
-    }
-}
-
-/**
  * 4-22: the queued task first in the database's order — the list's order —,
  * instead of the first arrived. Without a readable order, the first arrived.
- * None while he plays (idea 148), but those `runsDuringGame` lets go on.
  */
 async function takeNextQueued(): Promise<DownloadTask | undefined> {
     let order: number[];
@@ -263,41 +235,33 @@ async function takeNextQueued(): Promise<DownloadTask | undefined> {
     } catch {
         order = [];
     }
-    const gameRuns = await isGameUnderWay();
-    // Read after the waits: a pause or a cancel may have taken one meanwhile.
-    const ready = gameRuns
-        ? downloadQueue.filter(runsDuringGame)
-        : downloadQueue;
-    const nextId = order.find((id) => ready.some((task) => task.id === id));
-    const next = ready.find((task) => task.id === nextId) ?? ready[0];
-    if (next) downloadQueue.splice(downloadQueue.indexOf(next), 1);
-    // Not waited for: until it is active, a pause would not find `next`.
-    if (gameRuns && downloadQueue.length > 0)
-        void tellWaitsForGame(downloadQueue.map((task) => task.id));
-    return next;
+    // Read after the wait: a pause or a cancel may have taken one meanwhile.
+    const nextId = order.find((id) =>
+        downloadQueue.some((task) => task.id === id)
+    );
+    const index =
+        nextId === undefined
+            ? 0
+            : downloadQueue.findIndex((task) => task.id === nextId);
+    return downloadQueue.splice(index, 1)[0];
 }
 
 async function processQueue(): Promise<void> {
-    if (activeDownload || downloadQueue.length === 0) {
-        return;
-    }
-    if (choosingNext) {
-        chooseAgain = true;
+    if (activeDownload || choosingNext || downloadQueue.length === 0) {
         return;
     }
 
     choosingNext = true;
     let task: DownloadTask | undefined;
     try {
-        do {
-            chooseAgain = false;
-            task = await takeNextQueued();
-        } while (!task && chooseAgain);
+        task = await takeNextQueued();
     } finally {
         choosingNext = false;
     }
-    // Empty, or waiting for the end of a game (`holdDownloads`).
-    if (!task) return;
+    if (!task) {
+        if (downloadQueue.length > 0) void processQueue();
+        return;
+    }
 
     activeDownload = task;
     try {

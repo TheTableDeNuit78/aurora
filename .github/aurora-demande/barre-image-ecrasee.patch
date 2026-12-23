@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/film-picture.ts b/libs/ui/playback/src/lib/player-controls/film-picture.ts
+--- a/libs/ui/playback/src/lib/player-controls/film-picture.ts
++++ b/libs/ui/playback/src/lib/player-controls/film-picture.ts
+@@ -36,7 +36,7 @@ export function drawFilmPicture(
+         BOX_HEIGHT / video.videoHeight
+     );
+     const width = Math.round(video.videoWidth * fit);
+-    const height = Math.round(video.videoHeight * fit);
++    const height = BOX_HEIGHT;
+     const canvas = document.createElement('canvas');
+     canvas.width = Math.round(width * scale);
+     canvas.height = Math.round(height * scale);

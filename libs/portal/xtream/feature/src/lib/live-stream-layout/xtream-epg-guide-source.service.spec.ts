@@ -1100,6 +1100,16 @@ describe('XtreamEpgGuideSourceService', () => {
             }),
         ]);
         expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
+
+        // Idea 57: the guide on this PC, asked at the provider's clock.
+        const asked = jest.fn().mockResolvedValue([]);
+        Object.assign(window, { electron: { dbSearchProgrammes: asked } });
+        epgOffsetMinutes.set(60);
+        await service.searchPrograms('elsewhere');
+        Reflect.deleteProperty(window, 'electron');
+        const [{ ahead, nowMs }] = asked.mock.calls[0];
+        expect(ahead).toEqual([101]);
+        expect(Math.round((Date.now() - nowMs) / 60_000)).toBe(60);
     });
 
     it('reads what this PC knows before asking the provider, in a search and in the coverage check', async () => {

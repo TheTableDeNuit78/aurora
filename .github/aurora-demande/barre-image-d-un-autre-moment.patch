@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/local-film-frames.ts b/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
+--- a/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
++++ b/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
+@@ -121,7 +121,6 @@ export class LocalFilmFrames {
+         this.stopWaiting();
+         this.lateTimer = setTimeout(() => {
+             this.late = true;
+-            this.setPicture(null);
+             // The pointer went on meanwhile: that picture is no longer its.
+             if (this.asked !== null && this.asked !== this.wanted) {
+                 this.ask();

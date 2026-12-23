@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/local-film-frames.ts b/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
+--- a/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
++++ b/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
+@@ -137,9 +137,6 @@ export class LocalFilmFrames {
+ 
+     private arrived(video: HTMLVideoElement): void {
+         // The end of a seek another one replaced: its own is still to come.
+-        if (video.seeking) {
+-            return;
+-        }
+         const asked = this.asked;
+         this.stopWaiting();
+         this.asked = null;

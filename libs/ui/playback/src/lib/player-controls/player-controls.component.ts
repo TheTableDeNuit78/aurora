@@ -32,6 +32,7 @@ import { ControlsShortcuts } from './controls-shortcuts';
 import { ControlsSurface } from './controls-surface';
 import { ControlsTimeline } from './controls-timeline';
 import { ControlsTimelineLabel } from './controls-timeline-label';
+import { ControlsTimelinePicture } from './controls-timeline-picture';
 import { ControlsPauseScreen, pauseScreenOf } from './controls-pause-screen';
 import { ControlsFingerJumps } from './controls-picture-taps';
 import { ControlsJumps, jumpsOf } from './controls-jumps';
@@ -39,7 +40,7 @@ import { ControlsResume, resumeOf } from './controls-resume';
 import { ControlsUpNext, upNextOf } from './controls-up-next';
 import { ControlsVisibility } from './controls-visibility';
 import { createControlsViewModel } from './controls-view-model';
-import { ControlsVolume } from './controls-volume';
+import { ControlsVolume, followControllerVolume } from './controls-volume';
 import { ControlsVolumeInteractions } from './controls-volume-interactions';
 import { waitingRoundOf } from './controls-waiting-round';
 import { ControlsSubtitleSettings } from './controls-subtitle-settings';
@@ -48,6 +49,7 @@ import { ControlsEndTime, endTimeOf } from './controls-end-time';
 import { ControlsMediaKeys, mediaKeysOf } from './controls-media-keys';
 import { pictureFormatOf } from './controls-picture-format';
 import { PLAYER_CHANNEL_ZAP } from './player-channel-zap';
+import { lendRemote } from './player-remote';
 import { tellSoundsHeard } from './controls-sounds-heard';
 import { followPhoneApp } from './controls-phone-app';
 import { ControlsTitleMemory } from './controls-title-memory';
@@ -64,6 +66,7 @@ import { ControlsDownload, PLAYER_DISK_PARTS } from './player-download';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import { PlayerTimelineComponent } from './player-timeline.component';
 import { PlayerUpNextCardComponent } from './player-up-next-card.component';
+import { PlayerContextMenuComponent } from './player-context-menu.component';
 import { isTouchPhone } from './touch-phone';
 
 @Component({
@@ -86,6 +89,7 @@ import { isTouchPhone } from './touch-phone';
         PlayerSettingsPanelComponent,
         PlayerTimelineComponent,
         PlayerUpNextCardComponent,
+        PlayerContextMenuComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -224,6 +228,8 @@ export class PlayerControlsComponent implements OnDestroy {
         value: this.timeline.value,
         scrubbing: computed(() => this.scrubPosition() !== null),
     });
+    /** The film at the moment under the pointer, above the bar (idea 36). */
+    readonly timelinePicture = new ControlsTimelinePicture(this);
     /** `−7:03` while a finite duration is known; the dock prefers it to the total. */
     readonly remainingTimeText = computed(() =>
         formatRemainingTime(this.timeline.value(), this.timeline.duration())
@@ -306,31 +312,11 @@ export class PlayerControlsComponent implements OnDestroy {
             this.fullscreen.sync();
             onCleanup(this.surface.attachSurface(surface));
         });
-        effect(() => {
-            const controller = this.controller();
-            if (
-                !this.volume.beginCapabilityEpoch(
-                    controller,
-                    this.capabilities().volume
-                )
-            ) {
-                return;
-            }
-            const volume = this.controllerVolume();
-            untracked(() =>
-                this.volume.initializeController(controller, volume)
-            );
-        });
-        effect(() => {
-            const controller = this.controller();
-            const volume = this.controllerVolume();
-            untracked(() =>
-                this.volume.reconcileController(controller, volume)
-            );
-        });
+        followControllerVolume(this.volume, this, this.controllerVolume);
         hideCursorOnSurface(this);
         liftCaptionsAboveDock(this);
         tellSoundsHeard(this.controller);
+        lendRemote(this, this.host);
         followPhoneApp(this, () => this.closePopovers());
         effect(() => {
             const state = this.state();

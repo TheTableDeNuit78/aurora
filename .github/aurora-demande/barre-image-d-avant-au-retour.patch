@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/local-film-frames.ts b/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
+--- a/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
++++ b/libs/ui/playback/src/lib/player-controls/local-film-frames.ts
+@@ -65,7 +65,6 @@ export class LocalFilmFrames {
+             return;
+         }
+         this.wanted = null;
+-        this.setPicture(null);
+         this.restTimer = setTimeout(() => this.close(), LOCAL_FRAMES_REST_MS);
+     }
+ 

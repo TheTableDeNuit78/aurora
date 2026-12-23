@@ -1,0 +1,11 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+@@ -133,7 +133,6 @@
+                     <div
+                         #pictureFrame
+                         class="player-controls__timeline-picture"
+-                        [style.width.px]="picture.width"
+                         [style.height.px]="picture.height"
+                         data-test-id="player-controls-timeline-picture"
+                     ></div>

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+--- a/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
++++ b/libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts
+@@ -60,7 +60,7 @@ export class SeenFilmPictures {
+             return;
+         }
+         this.source = from.currentSrc;
+-        if (this.pictures.size >= SEEN_PICTURES_LIMIT) {
++        if (this.pictures.size > SEEN_PICTURES_LIMIT * 2) {
+             this.thin();
+         }
+         this.keep(this.pictures, this.slot(seconds), picture);

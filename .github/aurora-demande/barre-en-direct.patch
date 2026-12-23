@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts b/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts
+@@ -42,7 +42,7 @@ export class ControlsTimelinePicture {
+ 
+     /** The bar is the film's own. */
+     private readonly onFilm = computed(
+-        () => !this.phone && this.deps.canSeek() && !this.deps.state().isLive
++        () => !this.phone && this.deps.canSeek()
+     );
+ 
+     /**

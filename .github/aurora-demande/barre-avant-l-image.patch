@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/film-picture.ts b/libs/ui/playback/src/lib/player-controls/film-picture.ts
+--- a/libs/ui/playback/src/lib/player-controls/film-picture.ts
++++ b/libs/ui/playback/src/lib/player-controls/film-picture.ts
+@@ -12,7 +12,7 @@ export interface FilmPicture {
+ /** Whether the video holds a frame of where it says it is. */
+ function hasFrame(video: HTMLVideoElement): boolean {
+     return (
+-        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
++        video.readyState >= HTMLMediaElement.HAVE_METADATA &&
+         !video.seeking &&
+         video.videoWidth > 0 &&
+         video.videoHeight > 0

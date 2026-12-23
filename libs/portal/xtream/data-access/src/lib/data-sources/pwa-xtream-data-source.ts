@@ -753,7 +753,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden?: boolean
+        excludeHidden?: boolean,
+        nearly?: boolean
     ): Promise<XtreamContentItem[]> {
         void excludeHidden;
         const { searchTitles } = await import('./pwa-title-search');
@@ -769,7 +770,20 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 await this.contentUnderBox(playlistId, type, held)
             );
         }
-        return found as XtreamContentItem[];
+        if (found.length > 0 || !nearly) {
+            return found as XtreamContentItem[];
+        }
+        // Idea 115, its rule loaded by the first search that finds nothing.
+        const { findNearTitles } = await import('./pwa-near-titles');
+        return (await findNearTitles<XtreamCachedContentItem>(
+            types.map((type) => ({
+                rows:
+                    this.contentCache.get(`${playlistId}-${type}-content`) ??
+                    [],
+                listed: (rows) => this.contentUnderBox(playlistId, type, rows),
+            })),
+            searchTerm
+        )) as XtreamContentItem[];
     }
 
     /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */

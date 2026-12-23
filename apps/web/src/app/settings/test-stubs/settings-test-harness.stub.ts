@@ -106,7 +106,6 @@ export const DEFAULT_SETTINGS = {
     epgEnabled: true,
     epgUrl: [] as string[],
     portalConnectivityGuard: true,
-    waitDuringGames: true,
     showFrenchContentOnly: true,
     xtreamUpdatePeriod: '1h',
     coverSize: 'medium',

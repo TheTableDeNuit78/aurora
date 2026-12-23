@@ -1,1066 +1,470 @@
 {
- "source": "a4cb30b0d6ae384b0833a50f87a740b5be7a77c9",
+ "source": "0b5d7f8390f1f8c169aa42dc608185b99638ec99",
  "lots": [
-  "f7",
-  "pendant-un-jeu.cjs",
-  "download-catchup-cleanup.spec.ts",
-  "download-catchup-finalize.spec.ts",
-  "download-catchup-journal.spec.ts",
-  "download-catchup-limits.spec.ts",
-  "download-catchup-recovery.spec.ts",
-  "download-catchup-removal.spec.ts",
-  "download-catchup-reservation.spec.ts",
-  "download-catchup-runtime.spec.ts",
-  "download-catchup-stats.spec.ts",
-  "download-catchup-transfer.spec.ts",
-  "download-catchup.spec.ts",
-  "download-directory-authorization.spec.ts",
-  "download-file-availability.spec.ts",
-  "download-file-deletion.spec.ts",
-  "download-file-deletion.subtitles.spec.ts",
-  "download-file-path.spec.ts",
-  "download-file-sheet.spec.ts",
-  "download-finalize.spec.ts",
-  "download-finalize.subtitles.spec.ts",
-  "download-folder-exists.spec.ts",
-  "download-icon.spec.ts",
-  "download-idle-timeout.spec.ts",
-  "download-media-boundary.spec.ts",
-  "download-metadata-snapshot.spec.ts",
-  "download-metadata.events.spec.ts",
-  "download-move-request.spec.ts",
-  "download-overlap-resume.spec.ts",
-  "download-partial-cleanup.spec.ts",
-  "download-queue-order.spec.ts",
-  "download-queue-order.sqlite.spec.ts",
-  "download-queue-yield.spec.ts",
-  "download-reconnect.spec.ts",
-  "download-recovery.spec.ts",
-  "download-redownload.spec.ts",
-  "download-removal-requests.spec.ts",
-  "download-request-headers.spec.ts",
-  "download-request-identity.spec.ts",
-  "download-request-options.spec.ts",
-  "download-requests.spec.ts",
-  "download-requests.subtitles.spec.ts",
-  "download-reserve.spec.ts",
-  "download-resume.spec.ts",
-  "download-retained-partial.spec.ts",
-  "download-runtime.spec.ts",
-  "download-slow-relaunch.spec.ts",
-  "download-speed-test.spec.ts",
-  "download-speed-test.sqlite.spec.ts",
-  "download-startup-resume.spec.ts",
-  "download-subtitles-record.spec.ts",
-  "download-subtitles-store.spec.ts",
-  "download-subtitles.spec.ts",
-  "download-transfer-errors.spec.ts",
-  "download-transfer-idle.spec.ts",
-  "download-transfer-slow.spec.ts",
-  "french-no-break-spaces.spec.ts",
-  "french-tu.spec.ts",
-  "backup-download-folder.spec.ts",
-  "backup-file-import.spec.ts",
-  "epg-import-display-url.spec.ts",
-  "epg-import-error.spec.ts",
-  "epg-import-failures.component.spec.ts",
-  "french-only-switch-phone.spec.ts",
-  "french-only-switch.spec.ts",
-  "phone-code.spec.ts",
-  "setting-changed.directive.spec.ts",
-  "settings-activity-section.component.spec.ts",
-  "settings-appearance-section.bar-order.spec.ts",
-  "settings-backup-download-folder.spec.ts",
-  "settings-backup-section.component.spec.ts",
-  "settings-backup.facade.spec.ts",
-  "settings-cards-height.spec.ts",
-  "settings-change-tracking.spec.ts",
-  "settings-delete-all-playlists-dialog.component.spec.ts",
-  "settings-epg-section.component.spec.ts",
-  "settings-epg.facade.spec.ts",
-  "settings-favorites-conflicts.spec.ts",
-  "settings-favorites-section.component.spec.ts",
-  "settings-fields.look.spec.ts",
-  "settings-firebase-backup.cancel.spec.ts",
-  "settings-firebase-backup.component.spec.ts",
-  "settings-firebase-backup.import-offer.spec.ts",
-  "settings-firebase-backup.key-changed.spec.ts",
-  "settings-firebase-backup.password.spec.ts",
-  "settings-firebase-password.component.spec.ts",
-  "settings-form.utils.spec.ts",
-  "settings-french-switch-phone.spec.ts",
-  "settings-french-switch.spec.ts",
-  "settings-general-section.component.spec.ts",
-  "settings-hidden-titles.component.spec.ts",
-  "settings-history-section.component.spec.ts",
-  "settings-hosted-phone-code.component.spec.ts",
-  "settings-hosted-server.component.spec.ts",
-  "settings-options.spec.ts",
-  "settings-overview-cards.component.spec.ts",
-  "settings-overview.spec.ts",
-  "settings-page-head-phone.spec.ts",
-  "settings-page-head.component.spec.ts",
-  "settings-phone-app-section.component.spec.ts",
-  "settings-playback-section.auto-failover.spec.ts",
-  "settings-playback-section.component.spec.ts",
-  "settings-playback-section.track-languages.spec.ts",
-  "settings-playlist-reset.facade.spec.ts",
-  "settings-search-hint.spec.ts",
-  "settings-search-registry.spec.ts",
-  "settings-search-results.component.spec.ts",
-  "settings-search.facade.spec.ts",
-  "settings-server-section.code.spec.ts",
-  "settings-server-section.component.spec.ts",
-  "settings-server-section.phone.spec.ts",
-  "settings-switch.look.spec.ts",
-  "settings-sync-blocks.spec.ts",
-  "settings-sync-status.component.spec.ts",
-  "settings-tmdb-section.component.spec.ts",
-  "settings-track-languages.spec.ts",
-  "settings-trial-panel.component.spec.ts",
-  "settings-unload-guard.service.spec.ts",
-  "settings-unsaved-changes-dialog.component.spec.ts",
-  "settings-unsaved-changes.guard.spec.ts",
-  "settings.component.form.spec.ts",
-  "settings.component.search.spec.ts",
-  "settings.component.spec.ts",
-  "settings.component.storage-failure.spec.ts",
-  "xtream-daily-update.spec.ts",
-  "settings-search-rank.spec.ts",
-  "settings-search-tmdb-mention.spec.ts",
-  "settings-search.service.spec.ts",
-  "electron-package-identity.test.mjs",
-  "aurora-without-tmdb-transfer.test.mjs",
-  "pendant-un-jeu-e2e.json"
+  "f3",
+  "lot-barre.json",
+  "e2e.json"
  ],
- "base": "a14cfe3fe8f7df1fa54b7faeca2614425254db4f",
- "copie": "f7",
+ "base": "a98686e33576f4ab948193d311f194e4ecae96ca",
+ "copie": "f3",
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": [
-    "pendant-un-jeu-avant.png",
-    "pendant-un-jeu-apres.png"
-   ]
+    "IDEE-36-image-au-dessus-de-la-barre-apres.png"
+   ],
+   "captures": "apres"
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "barre-avant",
+   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "l'écran d'avant : la barre sans l'image du film",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+    "de": 462,
+    "a": 463
+   },
+   "images": [
+    "IDEE-36-image-au-dessus-de-la-barre-avant.png"
+   ],
+   "captures": "avant"
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/database/download-catchup-cleanup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-finalize.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-journal.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-limits.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-recovery.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-removal.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-reservation.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-stats.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-directory-authorization.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-availability.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-deletion.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-deletion.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-path.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-sheet.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-finalize.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-finalize.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-folder-exists.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-icon.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-idle-timeout.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-media-boundary.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-metadata-snapshot.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-metadata.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-move-request.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-partial-cleanup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-order.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-recovery.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-redownload.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-removal-requests.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-headers.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-identity.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-options.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reserve.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-speed-test.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-speed-test.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-startup-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles-record.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles-store.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-errors.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-idle.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
-   "apps/electron-backend/src/app/events/settings.events.spec.ts",
-   "apps/electron-backend/src/app/services/database-damage-check.spec.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts",
-   "apps/electron-backend/src/app/services/game/game-mode.spec.ts",
-   "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts",
-   "apps/electron-backend/src/app/services/series-backdrop-fill.instance.spec.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
-   "apps/web/src/app/download-notices.spec.ts",
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/services/guide-age-checks.spec.ts",
-   "apps/web/src/app/settings/backup-download-folder.spec.ts",
-   "apps/web/src/app/settings/backup-file-import.spec.ts",
-   "apps/web/src/app/settings/epg-import-display-url.spec.ts",
-   "apps/web/src/app/settings/epg-import-error.spec.ts",
-   "apps/web/src/app/settings/epg-import-failures.component.spec.ts",
-   "apps/web/src/app/settings/french-only-switch-phone.spec.ts",
-   "apps/web/src/app/settings/french-only-switch.spec.ts",
-   "apps/web/src/app/settings/phone-code.spec.ts",
-   "apps/web/src/app/settings/setting-changed.directive.spec.ts",
-   "apps/web/src/app/settings/settings-activity-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-appearance-section.bar-order.spec.ts",
-   "apps/web/src/app/settings/settings-backup-download-folder.spec.ts",
-   "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-backup.facade.spec.ts",
-   "apps/web/src/app/settings/settings-cards-height.spec.ts",
-   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
-   "apps/web/src/app/settings/settings-delete-all-playlists-dialog.component.spec.ts",
-   "apps/web/src/app/settings/settings-epg-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-epg.facade.spec.ts",
-   "apps/web/src/app/settings/settings-favorites-conflicts.spec.ts",
-   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-fields.look.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.cancel.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.component.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.import-offer.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.key-changed.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-backup.password.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-password.component.spec.ts",
-   "apps/web/src/app/settings/settings-form.utils.spec.ts",
-   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
-   "apps/web/src/app/settings/settings-french-switch.spec.ts",
-   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts",
-   "apps/web/src/app/settings/settings-history-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-phone-code.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
-   "apps/web/src/app/settings/settings-options.spec.ts",
-   "apps/web/src/app/settings/settings-overview-cards.component.spec.ts",
-   "apps/web/src/app/settings/settings-overview.spec.ts",
-   "apps/web/src/app/settings/settings-page-head-phone.spec.ts",
-   "apps/web/src/app/settings/settings-page-head.component.spec.ts",
-   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
-   "apps/web/src/app/settings/settings-playlist-reset.facade.spec.ts",
-   "apps/web/src/app/settings/settings-search-hint.spec.ts",
-   "apps/web/src/app/settings/settings-search-registry.spec.ts",
-   "apps/web/src/app/settings/settings-search-results.component.spec.ts",
-   "apps/web/src/app/settings/settings-search.facade.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.code.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.phone.spec.ts",
-   "apps/web/src/app/settings/settings-switch.look.spec.ts",
-   "apps/web/src/app/settings/settings-sync-blocks.spec.ts",
-   "apps/web/src/app/settings/settings-sync-status.component.spec.ts",
-   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-track-languages.spec.ts",
-   "apps/web/src/app/settings/settings-trial-panel.component.spec.ts",
-   "apps/web/src/app/settings/settings-unload-guard.service.spec.ts",
-   "apps/web/src/app/settings/settings-unsaved-changes-dialog.component.spec.ts",
-   "apps/web/src/app/settings/settings-unsaved-changes.guard.spec.ts",
-   "apps/web/src/app/settings/settings.component.form.spec.ts",
-   "apps/web/src/app/settings/settings.component.search.spec.ts",
-   "apps/web/src/app/settings/settings.component.spec.ts",
-   "apps/web/src/app/settings/settings.component.storage-failure.spec.ts",
-   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
-   "apps/web/src/app/xtream-daily-update.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/services/src/lib/runtime-capabilities.service.spec.ts",
-   "libs/services/src/lib/settings-opt-out.util.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
-   "tools/packaging/electron-package-identity.test.mjs",
-   "tools/testing/aurora-without-tmdb-transfer.test.mjs"
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/catchup-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-chrome-interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-context-menu.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-end-time.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-format.utils.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.orientation.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-layout.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-selection.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-menu-state.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-pause-screen.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-label.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-segments.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-up-next.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-volume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/legacy-player-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/picture-format.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-context-menu.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-defaults.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone-chips.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-phone-above-dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-progress.palette.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.a11y.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-up-next-card.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/pointer-focus-release.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/preferred-language.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-style.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/subtitle-track-names.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-player-controls.flag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.events.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.live-edge.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.quality.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.track-commands.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-picture-in-picture-lifecycle.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/app-away.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/history.spec-helpers.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/idle-controls-visibility.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-fullscreen.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-heading.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop-box.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-desktop.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-aspect.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-pause.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-sources.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.util.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts"
   ],
   "fausses": [
    {
-    "id": "pendant-un-jeu-1",
+    "id": "barre-image-ecrasee",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "one Windows knows, in a window",
-    "dit": "un jeu connu ne compte plus en fenêtre"
+    "tombe": "shows what was already seen, one picture every ten seconds, and nothing elsewhere",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-2",
+    "id": "barre-pendant-un-saut",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "one from a store, filling the screen",
-    "dit": "un jeu d’une boutique pas reconnu"
+    "tombe": "takes nothing from a video that shows another moment, or no film",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-3",
+    "id": "barre-avant-l-image",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "whatever has the screen for itself",
-    "dit": "le plein écran exclusif pas reconnu"
+    "tombe": "takes nothing from a video that shows another moment, or no film",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-4",
+    "id": "barre-image-a-chaque-instant",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "the same, its program kept secret",
-    "dit": "un jeu au programme caché pas reconnu"
+    "tombe": "shows what was already seen, one picture every ten seconds, and nothing elsewhere",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-5",
+    "id": "barre-pas-prevenue",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "never a store’s launcher, in a window",
-    "dit": "le lanceur d’une boutique pris pour un jeu"
+    "tombe": "shows what was already seen, one picture every ten seconds, and nothing elsewhere",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-6",
+    "id": "barre-film-d-avant",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "never a film in a browser",
-    "dit": "un film du navigateur pris pour un jeu"
+    "tombe": "forgets the film at the next one, or five minutes after its player closed",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-7",
+    "id": "barre-film-d-avant-sous-le-nouveau-titre",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "never a secret program that fills it",
-    "dit": "un programme caché plein écran pris pour un jeu"
+    "tombe": "forgets the film at the next one, or five minutes after its player closed",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-8",
+    "id": "barre-memoire-pas-rendue",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "never Aurora",
-    "dit": "Aurora se prend pour un jeu"
+    "tombe": "forgets the film at the next one, or five minutes after its player closed",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-9",
+    "id": "barre-oublie-en-jouant",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "never an animated desktop",
-    "dit": "un fond d’écran animé pris pour un jeu"
+    "tombe": "forgets the film at the next one, or five minutes after its player closed",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-10",
+    "id": "barre-jamais-pleine",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "lasts while its program runs, whatever he looks at",
-    "dit": "un regard ailleurs finit la partie"
+    "tombe": "holds a bounded number of them: full, one of two goes and each lasts twice as long",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-11",
+    "id": "barre-pas-doublee",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "lasts while its program runs, whatever he looks at",
-    "dit": "le jeu fermé, la partie dure encore"
+    "tombe": "holds a bounded number of them: full, one of two goes and each lasts twice as long",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-12",
+    "id": "barre-son-du-disque",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "left for five minutes, is over until he comes back to it",
-    "dit": "un jeu oublié ouvert retient toute la nuit"
+    "tombe": "shows any moment: a second video, muted and off the page, goes there",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-13",
+    "id": "barre-redemande-en-bougeant",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "left for five minutes, is over until he comes back to it",
-    "dit": "passé en fenêtre, compté comme quitté"
+    "tombe": "shows any moment: a second video, muted and off the page, goes there",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-14",
+    "id": "barre-derniere-place-perdue",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "finds a game played for the first time, asking its list once a minute at most",
-    "dit": "la liste de Windows relue à chaque regard"
+    "tombe": "shows any moment: a second video, muted and off the page, goes there",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-15",
+    "id": "barre-meme-seconde",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "finds a game played for the first time, asking its list once a minute at most",
-    "dit": "la liste de Windows jamais relue"
+    "tombe": "shows any moment: a second video, muted and off the page, goes there",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-16",
+    "id": "barre-image-d-un-autre-moment",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "asks Windows nothing before the first question, then looks every five seconds",
-    "dit": "Windows regardé dès le départ"
+    "tombe": "leaves the time alone when the picture is late, and still goes to the next place",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-17",
+    "id": "barre-coincee-apres-un-retard",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "asks Windows nothing before the first question, then looks every five seconds",
-    "dit": "le réglage coupé, Windows demandé quand même"
+    "tombe": "leaves the time alone when the picture is late, and still goes to the next place",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-18",
+    "id": "barre-image-en-face-d-une-autre-heure",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "asks Windows nothing before the first question, then looks every five seconds",
-    "dit": "koffi chargé à chaque question"
+    "tombe": "leaves the time alone when the picture is late, and still goes to the next place",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-19",
+    "id": "barre-fin-d-un-saut-remplace",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "asks Windows nothing before the first question, then looks every five seconds",
-    "dit": "plus un regard après la première question"
+    "tombe": "leaves the time alone when the picture is late, and still goes to the next place",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-20",
+    "id": "barre-fichier-jamais-ferme",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "never waits on another system",
-    "dit": "un autre système attend"
+    "tombe": "closes the file ten seconds after the pointer left, or with the player",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-21",
+    "id": "barre-image-d-avant-au-retour",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "never waits in an e2e run",
-    "dit": "un essai d’écran attend"
+    "tombe": "closes the file ten seconds after the pointer left, or with the player",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-22",
+    "id": "barre-insiste",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "never waits when Windows does not answer",
-    "dit": "koffi en panne fait tomber ce qui demande"
+    "tombe": "does not insist on a file it cannot read",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-23",
+    "id": "barre-au-telephone",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "goes on when a look fails during a game",
-    "dit": "un regard raté retient tout"
+    "tombe": "shows nothing on a phone",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-24",
+    "id": "barre-en-direct",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "tells each look of the game, then its end once, and answers the page then",
-    "dit": "la page jamais prévenue de la fin"
+    "tombe": "takes nothing from a video that shows another moment, or no film",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-25",
+    "id": "barre-pas-tiree",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "tells each look of the game, then its end once, and answers the page then",
-    "dit": "un seul regard dit par partie"
+    "tombe": "follows a drag, and not the keyboard: the film itself is there",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-26",
+    "id": "barre-disque-deux-fois",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "tells each look of the game, then its end once, and answers the page then",
-    "dit": "la fin dite à chaque regard"
+    "tombe": "shows any moment: a second video, muted and off the page, goes there",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-27",
+    "id": "barre-pas-encore-la",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "a game run as administrator still runs behind another window",
-    "dit": "un jeu lancé en administrateur cru fermé"
+    "tombe": "stays with the part already there while the film still downloads",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-28",
+    "id": "barre-lecteur-ferme",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "a game run as administrator still runs behind another window",
-    "dit": "un jeu fermé cru en administrateur"
+    "tombe": "closes the file ten seconds after the pointer left, or with the player",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-29",
+    "id": "barre-oubliee-jamais",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "turned off during a game, lets everything go at once; on again, looks again",
-    "dit": "coupé pendant une partie, tout attend encore"
+    "tombe": "forgets the film at the next one, or five minutes after its player closed",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-30",
+    "id": "barre-image-pas-posee",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "turned off during a game, lets everything go at once; on again, looks again",
-    "dit": "coupé, les regards retiennent encore"
+    "tombe": "sits above the time, and the label moves by its width to stay inside the player",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-31",
+    "id": "barre-pas-recalee",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "stopped as Aurora closes, tells nobody: nothing starts then",
-    "dit": "Aurora se ferme, ce qui attendait part"
+    "tombe": "sits above the time, and the label moves by its width to stay inside the player",
+    "dit": ""
    },
    {
-    "id": "pendant-un-jeu-32",
+    "id": "barre-image-sans-taille",
     "specs": [
-     "apps/electron-backend/src/app/services/game/game-mode.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts"
     ],
-    "tombe": "stopped as Aurora closes, tells nobody: nothing starts then",
-    "dit": "Aurora fermée, Windows encore regardé"
-   },
-   {
-    "id": "pendant-un-jeu-33",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "starts none, says why on each row, then goes on in the queue’s order",
-    "dit": "la file part pendant une partie"
-   },
-   {
-    "id": "pendant-un-jeu-34",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "starts none, says why on each row, then goes on in the queue’s order",
-    "dit": "l’ordre de la file oublié à la fin"
-   },
-   {
-    "id": "pendant-un-jeu-35",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "starts none, says why on each row, then goes on in the queue’s order",
-    "dit": "la ligne ne dit pas pourquoi elle attend"
-   },
-   {
-    "id": "pendant-un-jeu-36",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "starts none, says why on each row, then goes on in the queue’s order",
-    "dit": "rien ne repart à la fin de la partie"
-   },
-   {
-    "id": "pendant-un-jeu-37",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "starts none, says why on each row, then goes on in the queue’s order",
-    "dit": "le mot écrit sur une ligne arrêtée entre-temps"
-   },
-   {
-    "id": "pendant-un-jeu-38",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "starts none, says why on each row, then goes on in the queue’s order",
-    "dit": "le mot reste après la partie"
-   },
-   {
-    "id": "pendant-un-jeu-39",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the running one steps aside, says why, then resumes with Range",
-    "dit": "celui en cours ne cède pas"
-   },
-   {
-    "id": "pendant-un-jeu-40",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the running one steps aside, says why, then resumes with Range",
-    "dit": "celui en cours s’arrête au lieu de céder"
-   },
-   {
-    "id": "pendant-un-jeu-41",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "one whose server had not answered steps aside at the next look",
-    "dit": "demandé une seule fois, un serveur lent ne cède jamais"
-   },
-   {
-    "id": "pendant-un-jeu-42",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "one that would start over goes on to its end, and the next one waits",
-    "dit": "celui qui recommencerait à zéro est arrêté"
-   },
-   {
-    "id": "pendant-un-jeu-43",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the one he puts first starts and goes on, for this game only",
-    "dit": "« en premier » attend comme les autres"
-   },
-   {
-    "id": "pendant-un-jeu-44",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the one he puts first starts and goes on, for this game only",
-    "dit": "« en premier », seul dans la file, ne part pas"
-   },
-   {
-    "id": "pendant-un-jeu-45",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the one he puts first starts and goes on, for this game only",
-    "dit": "« en premier » hors d’une partie vaut pour la suivante"
-   },
-   {
-    "id": "pendant-un-jeu-46",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the one he puts first starts and goes on, for this game only",
-    "dit": "« en premier » pas oublié à la fin"
-   },
-   {
-    "id": "pendant-un-jeu-47",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the film he watches meanwhile goes on; let go for thirty seconds, it steps aside; watched again, it comes back",
-    "dit": "le film qu’il regarde s’arrête"
-   },
-   {
-    "id": "pendant-un-jeu-48",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the film he watches meanwhile goes on; let go for thirty seconds, it steps aside; watched again, it comes back",
-    "dit": "un saut dans le film le fait céder"
-   },
-   {
-    "id": "pendant-un-jeu-49",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the film he watches meanwhile goes on; let go for thirty seconds, it steps aside; watched again, it comes back",
-    "dit": "un film lâché compte toujours"
-   },
-   {
-    "id": "pendant-un-jeu-50",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts"
-    ],
-    "tombe": "the film he watches meanwhile goes on; let go for thirty seconds, it steps aside; watched again, it comes back",
-    "dit": "regardé de nouveau, il ne revient pas"
-   },
-   {
-    "id": "pendant-un-jeu-51",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-move-request.spec.ts"
-    ],
-    "tombe": "puts a paused one first: it resumes, with the folder, then the running one steps aside",
-    "dit": "« en premier » pas dit avant la reprise"
-   },
-   {
-    "id": "pendant-un-jeu-52",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-move-request.spec.ts"
-    ],
-    "tombe": "moves up or down among the waiting ones, the running one untouched",
-    "dit": "monter d’une place part pendant la partie"
-   },
-   {
-    "id": "pendant-un-jeu-53",
-    "specs": [
-     "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts"
-    ],
-    "tombe": "is watched while the player reads it, and a little after",
-    "dit": "le film lu pas noté"
-   },
-   {
-    "id": "pendant-un-jeu-54",
-    "specs": [
-     "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts"
-    ],
-    "tombe": "is watched while the player reads it, and a little after",
-    "dit": "le film jamais lâché"
-   },
-   {
-    "id": "pendant-un-jeu-55",
-    "specs": [
-     "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts"
-    ],
-    "tombe": "asks nothing with the option off, a download under way, a game, or no ffmpeg",
-    "dit": "les pistes de son lues pendant une partie"
-   },
-   {
-    "id": "pendant-un-jeu-56",
-    "specs": [
-     "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts"
-    ],
-    "tombe": "is cut by a game",
-    "dit": "la lecture en cours continue pendant la partie"
-   },
-   {
-    "id": "pendant-un-jeu-57",
-    "specs": [
-     "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts"
-    ],
-    "tombe": "is cut by a game",
-    "dit": "la fin d’une partie coupe la lecture"
-   },
-   {
-    "id": "pendant-un-jeu-58",
-    "specs": [
-     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
-    ],
-    "tombe": "waits for the end of a game, before a pass and between two titles (idea 148)",
-    "dit": "l’écoute du son part pendant une partie"
-   },
-   {
-    "id": "pendant-un-jeu-59",
-    "specs": [
-     "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts"
-    ],
-    "tombe": "waits for the end of a game, before a pass and between two titles (idea 148)",
-    "dit": "l’écoute du son continue pendant une partie"
-   },
-   {
-    "id": "pendant-un-jeu-60",
-    "specs": [
-     "apps/electron-backend/src/app/services/series-backdrop-fill.instance.spec.ts"
-    ],
-    "tombe": "waits for the end of a game (idea 148)",
-    "dit": "les fonds de séries demandés pendant une partie"
-   },
-   {
-    "id": "pendant-un-jeu-61",
-    "specs": [
-     "apps/electron-backend/src/app/services/database-damage-check.spec.ts"
-    ],
-    "tombe": "the weekly check waits well after the start, then for the end of a game (idea 148)",
-    "dit": "la base relue pendant une partie"
-   },
-   {
-    "id": "pendant-un-jeu-62",
-    "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
-    ],
-    "tombe": "makes the downloads wait for the end of a game (idea 148) before the first can start, and lets none go as Aurora closes",
-    "dit": "Windows jamais regardé"
-   },
-   {
-    "id": "pendant-un-jeu-63",
-    "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
-    ],
-    "tombe": "makes the downloads wait for the end of a game (idea 148) before the first can start, and lets none go as Aurora closes",
-    "dit": "la file ne demande pas avant de partir"
-   },
-   {
-    "id": "pendant-un-jeu-64",
-    "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
-    ],
-    "tombe": "makes the downloads wait for the end of a game (idea 148) before the first can start, and lets none go as Aurora closes",
-    "dit": "la file pas prévenue de la partie"
-   },
-   {
-    "id": "pendant-un-jeu-65",
-    "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
-    ],
-    "tombe": "makes the downloads wait for the end of a game (idea 148) before the first can start, and lets none go as Aurora closes",
-    "dit": "un téléchargement part avant la question"
-   },
-   {
-    "id": "pendant-un-jeu-66",
-    "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
-    ],
-    "tombe": "makes the downloads wait for the end of a game (idea 148) before the first can start, and lets none go as Aurora closes",
-    "dit": "Aurora se ferme sans lâcher la partie"
-   },
-   {
-    "id": "pendant-un-jeu-67",
-    "specs": [
-     "apps/electron-backend/src/app/events/settings.events.spec.ts"
-    ],
-    "tombe": "restores his choice to wait during games, on by default, and applies a change at once",
-    "dit": "son choix oublié au départ"
-   },
-   {
-    "id": "pendant-un-jeu-68",
-    "specs": [
-     "apps/electron-backend/src/app/events/settings.events.spec.ts"
-    ],
-    "tombe": "restores his choice to wait during games, on by default, and applies a change at once",
-    "dit": "éteint tant qu’il n’a rien dit"
-   },
-   {
-    "id": "pendant-un-jeu-69",
-    "specs": [
-     "apps/electron-backend/src/app/events/settings.events.spec.ts"
-    ],
-    "tombe": "restores his choice to wait during games, on by default, and applies a change at once",
-    "dit": "un changement ne vaut qu’au lancement suivant"
-   },
-   {
-    "id": "pendant-un-jeu-70",
-    "specs": [
-     "apps/electron-backend/src/app/events/settings.events.spec.ts"
-    ],
-    "tombe": "restores his choice to wait during games, on by default, and applies a change at once",
-    "dit": "un changement oublié au lancement suivant"
-   },
-   {
-    "id": "pendant-un-jeu-71",
-    "specs": [
-     "apps/web/src/app/xtream-daily-update-runtime.spec.ts"
-    ],
-    "tombe": "nothing starts during a game (idea 148), nor over the film that plays at its end",
-    "dit": "la mise à jour part pendant une partie"
-   },
-   {
-    "id": "pendant-un-jeu-72",
-    "specs": [
-     "apps/web/src/app/xtream-daily-update-runtime.spec.ts"
-    ],
-    "tombe": "nothing starts during a game (idea 148), nor over the film that plays at its end",
-    "dit": "elle part sur le film lancé pendant la partie"
-   },
-   {
-    "id": "pendant-un-jeu-73",
-    "specs": [
-     "apps/web/src/app/services/guide-age-checks.spec.ts"
-    ],
-    "tombe": "during a game, asks once, at the end of it, then an hour later",
-    "dit": "le guide relu pendant une partie"
-   },
-   {
-    "id": "pendant-un-jeu-74",
-    "specs": [
-     "apps/web/src/app/services/guide-age-checks.spec.ts"
-    ],
-    "tombe": "during a game, asks once, at the end of it, then an hour later",
-    "dit": "une question de plus à chaque tour"
-   },
-   {
-    "id": "pendant-un-jeu-75",
-    "specs": [
-     "apps/web/src/app/services/guide-age-checks.spec.ts"
-    ],
-    "tombe": "during a game, asks once, at the end of it, then an hour later",
-    "dit": "le guide relu deux fois de suite après la partie"
-   },
-   {
-    "id": "pendant-un-jeu-76",
-    "specs": [
-     "apps/web/src/app/services/guide-age-checks.spec.ts"
-    ],
-    "tombe": "destroyed during a game, asks nothing at its end",
-    "dit": "la page partie, le guide relu quand même"
-   },
-   {
-    "id": "pendant-un-jeu-77",
-    "specs": [
-     "apps/web/src/app/download-notices.spec.ts"
-    ],
-    "tombe": "says nothing over a game, then all of it once, at its end",
-    "dit": "une notification sort par-dessus le jeu"
-   },
-   {
-    "id": "pendant-un-jeu-78",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
-    ],
-    "tombe": "says a queued film waits for the account’s place, not that it failed",
-    "dit": "la ligne dit une panne"
-   },
-   {
-    "id": "pendant-un-jeu-79",
-    "specs": [
-     "libs/services/src/lib/settings-opt-out.util.spec.ts"
-    ],
-    "tombe": "resolves every default-on flag, treating only explicit false as an opt-out",
-    "dit": "pas allumé d’office"
-   },
-   {
-    "id": "pendant-un-jeu-80",
-    "specs": [
-     "libs/services/src/lib/runtime-capabilities.service.spec.ts"
-    ],
-    "tombe": "offers to wait during games on Windows only, with both bridge methods",
-    "dit": "offert hors de Windows"
-   },
-   {
-    "id": "pendant-un-jeu-81",
-    "specs": [
-     "libs/services/src/lib/runtime-capabilities.service.spec.ts"
-    ],
-    "tombe": "offers to wait during games on Windows only, with both bridge methods",
-    "dit": "offert par un vieux PC qui ne sait pas"
-   },
-   {
-    "id": "pendant-un-jeu-82",
-    "specs": [
-     "apps/web/src/app/settings/settings-form.utils.spec.ts"
-    ],
-    "tombe": "defaults the wait during games on and preserves an explicit opt-out",
-    "dit": "éteint dans un formulaire neuf"
-   },
-   {
-    "id": "pendant-un-jeu-83",
-    "specs": [
-     "apps/web/src/app/settings/settings-form.utils.spec.ts"
-    ],
-    "tombe": "defaults the wait during games on and preserves an explicit opt-out",
-    "dit": "son refus perdu à l’enregistrement"
-   },
-   {
-    "id": "pendant-un-jeu-84",
-    "specs": [
-     "apps/web/src/app/settings/settings-general-section.component.spec.ts"
-    ],
-    "tombe": "shows the games switch on where Windows can tell, under its search anchor, and turns it off in the form",
-    "dit": "la carte montrée partout"
-   },
-   {
-    "id": "pendant-un-jeu-85",
-    "specs": [
-     "apps/web/src/app/settings/settings-general-section.component.spec.ts"
-    ],
-    "tombe": "shows the games switch on where Windows can tell, under its search anchor, and turns it off in the form",
-    "dit": "la recherche ne trouve plus sa ligne"
-   },
-   {
-    "id": "pendant-un-jeu-86",
-    "specs": [
-     "apps/web/src/app/settings/settings-general-section.component.spec.ts"
-    ],
-    "tombe": "shows the games switch on where Windows can tell, under its search anchor, and turns it off in the form",
-    "dit": "l’interrupteur en règle un autre"
-   },
-   {
-    "id": "pendant-un-jeu-87",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
-    ],
-    "tombe": "hides sections and rows the runtime cannot render",
-    "dit": "trouvé là où il n’est pas montré"
-   },
-   {
-    "id": "pendant-un-jeu-88",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
-    ],
-    "tombe": "offers the desktop rows that need no probe on a capable runtime",
-    "dit": "introuvable sur le PC"
+    "tombe": "sits above the time, and the label moves by its width to stay inside the player",
+    "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/events/database/download-game.ts",
-   "apps/electron-backend/src/app/events/database/download-move-request.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-move-request.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.ts",
-   "apps/electron-backend/src/app/events/settings.events.spec.ts",
-   "apps/electron-backend/src/app/events/settings.events.ts",
-   "apps/electron-backend/src/app/services/database-damage-check.spec.ts",
-   "apps/electron-backend/src/app/services/database-damage-check.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.instance.spec.ts",
-   "apps/electron-backend/src/app/services/french-audio-listening.instance.ts",
-   "apps/electron-backend/src/app/services/game/game-mode.spec.ts",
-   "apps/electron-backend/src/app/services/game/game-mode.ts",
-   "apps/electron-backend/src/app/services/game/game-watch.ts",
-   "apps/electron-backend/src/app/services/game/windows-screen.ts",
-   "apps/electron-backend/src/app/services/local-film/film-watched.ts",
-   "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts",
-   "apps/electron-backend/src/app/services/local-film/local-film.server.ts",
-   "apps/electron-backend/src/app/services/series-backdrop-fill.instance.spec.ts",
-   "apps/electron-backend/src/app/services/series-backdrop-fill.instance.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.spec.ts",
-   "apps/electron-backend/src/app/services/sound-tracks-reading.instance.ts",
-   "apps/electron-backend/src/app/services/store.service.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.ts",
-   "apps/web/src/app/download-notices.spec.ts",
-   "apps/web/src/app/download-notices.ts",
-   "apps/web/src/app/services/guide-age-checks.spec.ts",
-   "apps/web/src/app/services/guide-age-checks.ts",
-   "apps/web/src/app/settings/settings-change-tracking.ts",
-   "apps/web/src/app/settings/settings-form.utils.spec.ts",
-   "apps/web/src/app/settings/settings-form.utils.ts",
-   "apps/web/src/app/settings/settings-general-section.component.html",
-   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-general-section.component.ts",
-   "apps/web/src/app/settings/settings-search-hint.spec.ts",
-   "apps/web/src/app/settings/settings.component.html",
-   "apps/web/src/app/settings/settings.component.ts",
-   "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts",
-   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
-   "apps/web/src/app/xtream-daily-update-runtime.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/downloads/feature/src/lib/download-failure-key.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/services/src/lib/runtime-capabilities.service.spec.ts",
-   "libs/services/src/lib/runtime-capabilities.service.ts",
-   "libs/services/src/lib/settings-opt-out.util.spec.ts",
-   "libs/services/src/lib/settings-opt-out.util.ts",
-   "libs/services/src/lib/settings-store.defaults.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/ipc-commands.ts",
-   "libs/shared/interfaces/src/lib/settings.interface.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-epg.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts",
-   "tools/packaging/electron-package-identity.test.mjs"
+   "apps/electron-backend-e2e/src/aurora-films-download.e2e.ts",
+   "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.ts",
+   "libs/ui/playback/src/lib/player-controls/film-picture.ts",
+   "libs/ui/playback/src/lib/player-controls/local-film-frames.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.scss",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.ts",
+   "libs/ui/playback/src/lib/player-controls/seen-film-pictures.ts"
   ]
  }
 }

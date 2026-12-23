@@ -66,12 +66,6 @@ export function provideXtreamDailyUpdate(): EnvironmentProviders {
                 (runtime) => runtime.startXtreamFirstImport(injector),
                 () => undefined
             );
-            // Idea 150: Windows says the downloads that ended while Aurora
-            // was not in front of him.
-            void import('./download-notices').then(
-                (notices) => notices.startDownloadNotices(injector),
-                () => undefined
-            );
             // Hugo, 20 Dec 2026 at 01:25: the sound tracks of the titles of
             // another language kept for their French, checked in their files.
             void import('./sound-tracks-reading-runtime').then(
