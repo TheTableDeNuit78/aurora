@@ -49,11 +49,17 @@ export function direParcours(id, parcours, references) {
 /** Le détail d'un passage : chaque appel par son nom, et ce qui a bougé à chaque saut (la 2, 22 déc. 2026, 15:09, pour 5-LANCEMENT-COMPTEURS-REMONTES-F2). */
 export function direDetail(parcours) {
     const lignes = [];
+    // Les appels se redisent dès qu'ils ne sont plus ceux du passage d'avant (la 4, 23 déc. 2026, 5-PARCOURS-COMPTEURS-PILE-F2 : 17, 12, 12, 17, 17).
+    let dits = '';
+    let elements = false;
     for (const p of parcours.iterations.filter((i) => !i.warmup)) {
         const e = p.evidence ?? {};
-        const appels = Object.entries(e.ipcCallsByMethod ?? {});
-        if (!lignes.length && appels.length) lignes.push(`appels : ${appels.map(([n, v]) => (v > 1 ? `${n} x${v}` : n)).join(', ')}`);
-        if (lignes.length === 1 && e.domMutationSlices) {
+        const noms = Object.entries(e.ipcCallsByMethod ?? {}).map(([n, v]) => (v > 1 ? `${n} x${v}` : n));
+        const cle = [...noms].sort().join(', ');
+        if (cle && cle !== dits) lignes.push(`${dits ? `passage ${p.index}, appels` : 'appels'} : ${noms.join(', ')}`);
+        if (cle) dits = cle;
+        if (!elements && e.domMutationSlices) {
+            elements = true;
             const par = {};
             for (const t of Object.values(e.domMutationSlices)) for (const [n, v] of Object.entries(t)) par[n] = (par[n] ?? 0) + v;
             lignes.push(`changements, par élément : ${Object.entries(par).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([n, v]) => `${n} ${v}`).join(' | ')}`);
@@ -108,7 +114,7 @@ function lire(fichier) {
     for (const [id, parcours] of Object.entries(resume.journeys)) {
         console.log(annotation('notice', `Parcours ${id} (${resume.harness.platform})`, direParcours(id, parcours, references)));
     }
-    for (const [id, nom] of [['launch', 'Lancement'], ['playback', 'Lecture']]) {
+    for (const [id, nom] of [['launch', 'Lancement'], ['playback', 'Lecture'], ['open-source', "Ouverture d'une source"]]) {
         if (resume.journeys[id]) console.log(annotation('notice', `${nom}, le détail`, direDetail(resume.journeys[id]) || 'aucun détail'));
     }
     const repos = resume.journeys.launch && direRepos(resume.journeys.launch);

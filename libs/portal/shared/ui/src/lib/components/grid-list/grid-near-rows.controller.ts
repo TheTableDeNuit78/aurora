@@ -10,6 +10,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { GridRest, HeldGridRows } from './grid-held-rows';
 import {
     canKeepNearRows,
     drawnGridRows,
@@ -138,6 +139,10 @@ export function createGridRows<T extends object>(
     const whole = signal(false);
     /** The place of the card that has the focus. */
     const focused = signal<number | null>(null);
+    /** The rows that stay on the page; a phone keeps the near ones only. */
+    const held = touch ? null : new HeldGridRows();
+    /** Counts the rows that joined it at rest: the range is read again. */
+    const joined = signal(0);
 
     const tops = computed(() => {
         const drawn = layout();
@@ -151,16 +156,21 @@ export function createGridRows<T extends object>(
             if (whole()) return firstCards(count);
             // One card says the columns: the rows it is drawn for are not
             // known yet, and a list given back is drawn at its place only.
-            if (!drawn) return firstCards(Math.min(1, count));
-            const { columns, gap, gridOffset, viewportHeight } = drawn;
+            if (!drawn) {
+                held?.clear();
+                return firstCards(Math.min(1, count));
+            }
+            const { look, columns, gap, gridOffset, viewportHeight } = drawn;
             const place = focused();
+            joined();
+            const nearest = nearGridRows(
+                tops(),
+                scrollTop() - gridOffset,
+                viewportHeight,
+                touch
+            );
             const rows = drawnGridRows(
-                nearGridRows(
-                    tops(),
-                    scrollTop() - gridOffset,
-                    viewportHeight,
-                    touch
-                ),
+                held?.hold(nearest, items(), look) ?? nearest,
                 place === null ? null : Math.floor(place / columns),
                 tops().length - 1
             );
@@ -344,6 +354,16 @@ export function createGridRows<T extends object>(
             }
         });
 
+    const rest = new GridRest(host.ownerDocument.defaultView, () => {
+        if (!near() || !layout() || whole() || suspended()) return;
+        const shown = range();
+        // A row the focus already keeps changes nothing: the next one.
+        while (held?.grow(tops().length - 1)) {
+            joined.update((count) => count + 1);
+            if (!sameGridRows(shown, range())) return;
+        }
+    });
+
     /** Where the list stands: its lead may have grown above it since. */
     const follow = (): void => {
         const now = layout();
@@ -378,6 +398,7 @@ export function createGridRows<T extends object>(
         }
     };
     const onScroll = () => {
+        rest.moved();
         if (near() && layout()) follow();
         // Every card drawn: kept for the day the near rows are asked for.
         else scrollTop.set(host.scrollTop);
@@ -390,6 +411,7 @@ export function createGridRows<T extends object>(
     host.addEventListener('focusin', onFocusIn);
     host.addEventListener('focusout', onFocusOut);
     destroyRef.onDestroy(() => {
+        rest.stop();
         resizeObserver?.disconnect();
         host.removeEventListener('scroll', onScroll);
         host.removeEventListener('focusin', onFocusIn);
@@ -415,6 +437,7 @@ export function createGridRows<T extends object>(
                 resizeObserver?.observe(grid);
             }
             measure();
+            if (held) rest.ask();
         },
     });
 

@@ -1,4 +1,10 @@
 import {
+    GRID_REST_MS,
+    GridRest,
+    HeldGridRows,
+    oneMoreRow,
+} from './grid-held-rows';
+import {
     canKeepNearRows,
     drawnGridRows,
     gridItemKey,
@@ -8,6 +14,7 @@ import {
     gridRowTops,
     gridSpacers,
     nearGridRows,
+    NearRows,
     readGridRows,
 } from './grid-near-rows';
 
@@ -107,6 +114,84 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
         expect(drawn(21)).toEqual([near]);
         // The list got shorter: that row is gone.
         expect(drawn(50)).toEqual([near]);
+    });
+
+    it('keeps the rows drawn before on the page, when the near ones touch them', () => {
+        const rows = new HeldGridRows();
+        const list = titles(4);
+        const other = titles(4).reverse();
+        const hold = (start: number, end: number, items = list, look = 'a') =>
+            rows.hold({ start, end }, items, look);
+
+        expect(rows.grow(50)).toBe(false);
+        expect(hold(10, 19)).toEqual({ start: 10, end: 19 });
+        expect(hold(12, 21)).toEqual({ start: 10, end: 21 });
+        expect(hold(5, 10)).toEqual({ start: 5, end: 21 });
+        // Rows not drawn part them.
+        expect(hold(22, 30)).toEqual({ start: 22, end: 30 });
+        // The same list grown longer keeps them; any other starts anew.
+        expect(hold(24, 32, titles(5))).toEqual({ start: 22, end: 32 });
+        expect(hold(24, 33)).toEqual({ start: 24, end: 33 });
+        expect(hold(25, 34, other).start).toBe(25);
+        // So does another look.
+        expect(hold(26, 35, other, 'b').start).toBe(26);
+        rows.clear();
+        expect(hold(27, 36, other, 'b').start).toBe(27);
+        expect(hold(28, 37, []).start).toBe(28);
+        expect(hold(29, 38, titles(1)).start).toBe(29);
+    });
+
+    it('adds one row at a time, the nearest first, until every row is there', () => {
+        const near = { start: 3, end: 6 };
+        const seen: string[] = [];
+        let rows: NearRows | null = near;
+        while (rows) {
+            seen.push(`${rows.start}-${rows.end}`);
+            rows = oneMoreRow(rows, near, 8);
+        }
+        expect(seen).toEqual(['3-6', '2-6', '2-7', '1-7', '1-8', '0-8']);
+        expect(oneMoreRow({ start: 0, end: 6 }, near, 8)?.end).toBe(7);
+    });
+
+    it('waits for the list to rest, then for the page to be idle', () => {
+        let now = 0;
+        const clock = jest.spyOn(performance, 'now');
+        clock.mockImplementation(() => now);
+        const later: [() => void, number][] = [];
+        const idle: (() => void)[] = [];
+        const view = {
+            setTimeout: (run: () => void, ms: number) => later.push([run, ms]),
+            requestIdleCallback: (run: () => void) => idle.push(run),
+        } as unknown as Window;
+        const step = jest.fn();
+        const rest = new GridRest(view, step);
+
+        rest.ask();
+        rest.ask();
+        expect(later).toEqual([[expect.any(Function), GRID_REST_MS]]);
+        now = GRID_REST_MS;
+        later.pop()?.[0]();
+        // The wheel turns before the page is idle: from there again.
+        now += 40;
+        rest.moved();
+        idle.pop()?.();
+        expect(step).not.toHaveBeenCalled();
+        now += GRID_REST_MS;
+        later.pop()?.[0]();
+        idle.pop()?.();
+        expect(step).toHaveBeenCalledTimes(1);
+
+        // At rest already: as soon as the page is idle. The page left: never.
+        rest.ask();
+        expect(later).toHaveLength(0);
+        rest.stop();
+        idle.pop()?.();
+        expect(step).toHaveBeenCalledTimes(1);
+
+        // No window, or a browser without it: nothing is asked.
+        new GridRest(null, step).ask();
+        new GridRest({} as Window, step).ask();
+        clock.mockRestore();
     });
 
     it('puts spacers as tall as the rows not drawn, whatever their heights', () => {

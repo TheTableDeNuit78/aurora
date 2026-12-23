@@ -3,9 +3,10 @@ import { countColumns, GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
 
 /**
  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3 (Hugo, 22 Dec 2026: every answer of the
- * app as short as it can be): on the PC, Films and Series keep in the page
- * only the rows near the screen. Leaving a sheet built every card again, the
- * ones far above included: 300 of them after five screens.
+ * app as short as it can be): on the PC, Films and Series come back with only
+ * the rows near the screen. Leaving a sheet built every card again, the ones
+ * far above included: 300 of them after five screens. The others join them
+ * while the list rests (`grid-held-rows.ts`).
  *
  * The TV shell has its own (`grid-window.ts`): one height for every row, so
  * every title there takes two lines. Here nothing may look different: a row

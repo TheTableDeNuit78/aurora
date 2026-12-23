@@ -1,8 +1,8 @@
 {
- "source": "64b06d747c0000d146d0369d1a3bfd895094f0f3",
+ "source": "3bad8791ca8f8263f22a97166bf31d5c4e8c9502",
  "lots": [
   "commit",
-  "lot-tele.json"
+  "lot-gardees-2.json"
  ],
  "base": "b8c73c3bf3b62171fd46d249ef735f0a37ea325a",
  "copie": null,
@@ -10,39 +10,34 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
   ],
   "fausses": [
    {
-    "id": "tele-premier-mot-aussitot",
+    "id": "gardees-jamais-au-repos",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
-    "tombe": "says its channel and its hour under everything once the typing pauses",
+    "tombe": "builds the rows missing while the list rests, one at a time",
     "dit": ""
    },
    {
-    "id": "tele-jamais-aussitot",
+    "id": "gardees-rangee-lachee",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
-    "tombe": "reads the guide at once when the page opens on what was found before",
-    "dit": ""
-   },
-   {
-    "id": "tele-aussitot-a-chaque-fois",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "reads the guide at once when the page opens on what was found before",
+    "tombe": "builds the rows missing while the list rests, one at a time",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+   "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts"
   ]
  }
 }

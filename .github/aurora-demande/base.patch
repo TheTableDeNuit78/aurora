@@ -1,119 +1,455 @@
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
-index b3f2b1db..75912143 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
-@@ -100,14 +100,12 @@ export function injectSearchOnTv(
-         injector.get(SettingsStore).resolvedEpgOffsetMinutes();
-     const isSearched = () => page.live() && page.term().length >= MIN_LETTERS;
+diff --git a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+index ed595808..b3c7561e 100644
+--- a/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
++++ b/apps/electron-backend-e2e/src/catalog-sorting.e2e.ts
+@@ -260,13 +260,11 @@ test.describe('Electron Catalog Sorting', () => {
+                 .toBeLessThan(2);
+             await clearCatalogSearch(app.mainWindow, 'list');
  
--    // Back from the channel: the page opens on titles found before, and finds
--    // the group where it was at once. Never a term being typed: read at its
--    // third letter, the guide was read twice.
--    let foundBefore: string | null | undefined;
-+    // The page's first term is read at once: Back from the channel finds the
-+    // group where it was.
-+    let pause = 0;
-     effect((onCleanup) => {
-         languageChanges();
-         const term = page.term();
--        if (foundBefore === undefined) foundBefore = page.answeredTerm();
-         const playlistId = page.playlistId();
-         const excludeHidden = page.excludeHidden();
-         const search = window.electron?.dbSearchProgrammes;
-@@ -115,9 +113,8 @@ export function injectSearchOnTv(
-         if (page.answeredTerm() !== term) return;
-         if (!injector.get(EpgPreferencesService).enabled()) return;
-         let current = true;
--        const pause = term === foundBefore ? 0 : ON_TV_PAUSE_MS;
-         const timer = setTimeout(async () => {
--            foundBefore = null;
-+            pause = ON_TV_PAUSE_MS;
-             try {
-                 const hits = await search({
-                     playlistId,
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-index 88aace1e..e14d436f 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-@@ -95,7 +95,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-         epgOffset.set(0);
+-            await setPageNeverIdle(app.mainWindow, true);
+             await expectDetailRoundTripRestoresScroll(
+                 app.mainWindow,
+                 /\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/
+             );
+-            await expectBarUpDrawsFewCards(app.mainWindow);
+-            await expectCardsJoinAtRest(app.mainWindow);
++            await expectWheelUpDrawsFewCards(app.mainWindow);
+ 
+             await openWorkspaceSection(app.mainWindow, 'Series');
+             await clickCategoryByNameExact(
+@@ -640,7 +638,6 @@ function readCatalogRows(page: Page) {
+             cards: cards.length,
+             columns: cards.filter((card) => card.offsetTop === tops[0]).length,
+             holes: holes.length,
+-            spacers: all.length - cards.length,
+             keepsFocus: cards.includes(focused),
+             parted:
+                 !!middle &&
+@@ -650,25 +647,23 @@ function readCatalogRows(page: Page) {
+     });
+ }
+ 
+-/** A page never idle builds no row at rest: the near ones can be looked at. */
+-function setPageNeverIdle(page: Page, never: boolean): Promise<void> {
+-    return page.evaluate((busy) => {
+-        const view = window as unknown as Record<string, unknown>;
+-        if (busy) view['idleKept'] = window.requestIdleCallback;
+-        view['requestIdleCallback'] = busy ? undefined : view['idleKept'];
+-    }, never);
+-}
+-
+ /**
+- * Back from a sheet, the focus on its card far down the list, the bar dragged
+- * to the top: that card's row and one on each side stay with the screen's, a
++ * Back from a sheet, the focus on its card far down the list, the wheel up to
++ * the top: that card's row and one on each side stay with the screen's, a
+  * spacer between the two (5-FICHE-QUITTEE-LISTE-REVIENT-F3). Only a browser
+  * says where a grid puts it.
+  */
+-async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
+-    await catalogGrid(page).evaluate((host: HTMLElement) => {
+-        host.scrollTop = 0;
+-    });
++async function expectWheelUpDrawsFewCards(page: Page): Promise<void> {
++    await catalogGrid(page).hover();
++    await expect
++        .poll(
++            async () => {
++                await page.mouse.wheel(0, -600);
++                return getCatalogGridScrollTop(page);
++            },
++            { intervals: [50], timeout: 20000 }
++        )
++        .toBeLessThan(2);
+     await expect
+         .poll(async () => {
+             const { keepsFocus, parted, holes } = await readCatalogRows(page);
+@@ -689,59 +684,6 @@ async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
+     expect(Math.abs(kept.height - alone.height)).toBeLessThanOrEqual(1);
+ }
+ 
+-/**
+- * The list left at rest halfway down: every card joins it, above and below,
+- * so that the wheel builds none, and what the screen shows does not move.
+- */
+-async function expectCardsJoinAtRest(page: Page): Promise<void> {
+-    const grid = catalogGrid(page);
+-    const topOfShown = () =>
+-        grid.evaluate(
+-            (host: HTMLElement) =>
+-                host.querySelector('#shown-card')?.getBoundingClientRect().top
+-        );
+-    await grid.evaluate((host: HTMLElement) => {
+-        host.scrollTop = host.scrollHeight / 2;
+-    });
+-    await expect
+-        .poll(() =>
+-            grid.evaluate((host: HTMLElement) => {
+-                const { top, bottom } = host.getBoundingClientRect();
+-                const cards = Array.from(host.querySelectorAll('mat-card'));
+-                const shown = cards.find((card) => {
+-                    const box = card.getBoundingClientRect();
+-                    return box.top > top && box.top < bottom;
+-                });
+-                if (shown) shown.id = 'shown-card';
+-                return !!shown;
+-            })
+-        )
+-        .toBe(true);
+-    const before = await topOfShown();
+-    expect((await readCatalogRows(page)).spacers).toBeGreaterThan(0);
+-
+-    // Idle again, it is asked for once other rows are due: two, lower down.
+-    const moveBy = (px: number) =>
+-        grid.evaluate((host: HTMLElement, by) => {
+-            host.scrollTop += by;
+-        }, px);
+-    await setPageNeverIdle(page, false);
+-    await moveBy(600);
+-    await expect
+-        .poll(
+-            async () => {
+-                const { spacers, holes } = await readCatalogRows(page);
+-                return { spacers, holes };
+-            },
+-            { timeout: 20000 }
+-        )
+-        .toEqual({ spacers: 0, holes: 0 });
+-    await moveBy(-600);
+-    expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
+-        2
+-    );
+-}
+-
+ /**
+  * Proves the Stalker grid accumulates portal pages: either the measured
+  * auto-fill already fetched past page one, or scrolling to the bottom does.
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index e333591a..441fd372 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -150,13 +150,6 @@ describe('GridListComponent, the rows near the screen', () => {
+             await scrollTo(top);
+         }
+     };
+-    /** A page made anew: every height is known, its near rows alone drawn. */
+-    const openKnown = async (items: object[]) => {
+-        await open(items);
+-        await readAll();
+-        await comeBack(items, () => undefined);
+-        await render();
+-    };
+     /** Where every row of `count` titles is, drawn all together. */
+     const trueTop = (place: number) => {
+         let top = 0;
+@@ -278,13 +271,14 @@ describe('GridListComponent, the rows near the screen', () => {
      });
  
--    function render(foundBefore: string | null = null): HTMLElement {
-+    function render(): HTMLElement {
-         const params = convertToParamMap({ q: TERM });
-         TestBed.configureTestingModule({
-             imports: [TranslateModule.forRoot(), MatIconTestingModule],
-@@ -152,8 +152,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-                 schemas: [NO_ERRORS_SCHEMA],
-             },
-         });
--        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
--        store.searchResultsTerm.set(foundBefore);
-         fixture = TestBed.createComponent(SearchResultsComponent);
-         fixture.detectChanges();
-         return fixture.nativeElement as HTMLElement;
-@@ -481,8 +479,8 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-                 Reflect.deleteProperty(window, 'electron');
-             });
+     it('draws the rows near the screen only, the page as tall as with every card', async () => {
+-        await openKnown(movies(300, 10_000));
++        await open(movies(300, 10_000));
  
--            function open(foundBefore?: string): HTMLElement {
--                const page = render(foundBefore);
-+            function open(): HTMLElement {
-+                const page = render();
-                 const translate = TestBed.inject(TranslateService);
-                 translate.setTranslation('fr', {
-                     PORTALS: {
-@@ -524,15 +522,14 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-                 const page = open();
-                 type(page, 'koh');
-                 answer(page, []);
--                await pause(page, ON_TV_PAUSE_MS - 1);
--                expect(dbSearchProgrammes).not.toHaveBeenCalled();
--                expect(await pause(page, 1)).toEqual(KOH_LANTA);
-+                // The page's first term: Back from the channel finds it there.
-+                expect(await pause(page, 0)).toEqual(KOH_LANTA);
-                 expect(dbSearchProgrammes.mock.calls).toEqual([
-                     [
-                         {
-                             playlistId: 'p1',
-                             term: 'koh',
--                            nowMs: NOW + ON_TV_PAUSE_MS,
-+                            nowMs: NOW,
-                             excludeHidden: false,
-                         },
-                     ],
-@@ -585,22 +582,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-                 ).toBe('PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO');
-             });
+         // The showcase over the top of the screen: rows 0 to 3.
+         expect(places()).toEqual(Array.from({ length: 16 }, (_, i) => i));
+         expect(host.classList).toContain('grid-list--near-rows');
+         expect(host.classList).not.toContain('grid-list--windowed');
  
--            it('reads the guide at once when the page opens on what was found before: Back from the channel finds the group there', async () => {
--                const page = open(TERM);
--                await pause(page, 0);
--                expect(dbSearchProgrammes.mock.calls).toEqual([
--                    [expect.objectContaining({ term: TERM })],
--                ]);
--                // Once: the same term typed again waits as any other.
--                type(page, 'koh');
--                type(page, TERM);
--                answer(page, []);
--                await pause(page, ON_TV_PAUSE_MS - 1);
--                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
--                await pause(page, 1);
--                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
--            });
++        await readAll();
+         await scrollTo(OFFSET + trueTop(120) - LINE);
+ 
+         // The lock on the cause: never the whole list in the page.
+@@ -299,63 +293,14 @@ describe('GridListComponent, the rows near the screen', () => {
+     it('keeps the cards still there as the rows change', async () => {
+         await open(movies(300, 11_000));
+         await scrollTo(OFFSET + 3000);
+-        const before = cards();
+-        const [last] = before.slice(-1);
++        const [last] = cards().slice(-1);
+         const place = places().at(-1);
+ 
+         await scrollTo(OFFSET + 3300);
+ 
+         expect(places()[0]).toBeGreaterThan(0);
++        expect(cards()).toContain(last);
+         expect(last.getAttribute('aria-label')).toContain(` ${place}`);
+-        // The lock on the cause: a row gone past stays, and the wheel back
+-        // over it builds nothing.
+-        const after = cards();
+-        expect(after.length).toBeGreaterThan(before.length);
+-        expect(after.slice(0, before.length)).toEqual(before);
+-        await scrollTo(OFFSET + 3000);
+-        expect(cards()).toEqual(after);
 -
-             it('keeps from letter to letter what still holds the term, and asks again without what he hid', async () => {
-                 const page = open();
-                 type(page, 'koh');
-@@ -703,9 +684,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-                     'Koh C: TF1, vendredi 25 décembre à 00:30',
-                 ]);
-                 expect(dbSearchProgrammes).toHaveBeenCalledWith(
--                    expect.objectContaining({
--                        nowMs: NOW + ON_TV_PAUSE_MS - 3_600_000,
--                    })
-+                    expect.objectContaining({ nowMs: NOW - 3_600_000 })
-                 );
-             });
+-        // The bar dragged far below: the rows near the screen alone.
+-        await scrollTo(OFFSET + 12_000);
+-        expect(cards().length).toBeLessThan(45);
+-        expect(last.isConnected).toBe(false);
+-    });
+-
+-    it('builds the rows missing while the list rests, one at a time', async () => {
+-        const idle: (() => void)[] = [];
+-        Object.assign(window, {
+-            requestIdleCallback: (run: () => void) => idle.push(run),
+-        });
+-        let now = 0;
+-        const clock = jest.spyOn(performance, 'now');
+-        clock.mockImplementation(() => (now += 1000));
+-        try {
+-            await openKnown(movies(100, 28_000));
+-            await scrollTo(OFFSET + 3000);
+-            const shown = cards();
+-            // Rows are missing above the near ones, and below.
+-            expect(places()[0]).toBeGreaterThan(0);
+-            const place = places()[8];
+-            const top = topOf(place);
+-            card(place).focus();
+-
+-            let count = shown.length;
+-            expect(count).toBeLessThan(45);
+-            for (let turn = 0; idle.length && turn < 40; turn++) {
+-                idle.shift()?.();
+-                await render();
+-                expect(cards().length - count).toBeLessThanOrEqual(4);
+-                count = cards().length;
+-            }
+-
+-            // The wheel finds every card, as when all were drawn at once.
+-            expect(places()).toEqual(Array.from({ length: 100 }, (_, i) => i));
+-            expect(shown.every((each) => each.isConnected)).toBe(true);
+-            expect(topOf(place)).toBe(top);
+-            expect(spacers()).toBe(0);
+-        } finally {
+-            Reflect.deleteProperty(window, 'requestIdleCallback');
+-        }
+     });
  
+     it('writes a new order into the cards already there', async () => {
+@@ -376,7 +321,8 @@ describe('GridListComponent, the rows near the screen', () => {
+     });
+ 
+     it('keeps the focused card until it loses the focus, never all that parts it from the screen', async () => {
+-        await openKnown(movies(300, 13_000));
++        await open(movies(300, 13_000));
++        await readAll();
+         await scrollTo(OFFSET + 3000);
+         const above = card(40);
+         above.focus();
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index e66933d7..47d0521f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -10,7 +10,6 @@ import {
+     signal,
+     untracked,
+ } from '@angular/core';
+-import { GridRest, HeldGridRows } from './grid-held-rows';
+ import {
+     canKeepNearRows,
+     drawnGridRows,
+@@ -139,10 +138,6 @@ export function createGridRows<T extends object>(
+     const whole = signal(false);
+     /** The place of the card that has the focus. */
+     const focused = signal<number | null>(null);
+-    /** The rows that stay on the page; a phone keeps the near ones only. */
+-    const held = touch ? null : new HeldGridRows();
+-    /** Counts the rows that joined it at rest: the range is read again. */
+-    const joined = signal(0);
+ 
+     const tops = computed(() => {
+         const drawn = layout();
+@@ -156,21 +151,16 @@ export function createGridRows<T extends object>(
+             if (whole()) return firstCards(count);
+             // One card says the columns: the rows it is drawn for are not
+             // known yet, and a list given back is drawn at its place only.
+-            if (!drawn) {
+-                held?.clear();
+-                return firstCards(Math.min(1, count));
+-            }
+-            const { look, columns, gap, gridOffset, viewportHeight } = drawn;
++            if (!drawn) return firstCards(Math.min(1, count));
++            const { columns, gap, gridOffset, viewportHeight } = drawn;
+             const place = focused();
+-            joined();
+-            const nearest = nearGridRows(
+-                tops(),
+-                scrollTop() - gridOffset,
+-                viewportHeight,
+-                touch
+-            );
+             const rows = drawnGridRows(
+-                held?.hold(nearest, items(), look) ?? nearest,
++                nearGridRows(
++                    tops(),
++                    scrollTop() - gridOffset,
++                    viewportHeight,
++                    touch
++                ),
+                 place === null ? null : Math.floor(place / columns),
+                 tops().length - 1
+             );
+@@ -354,16 +344,6 @@ export function createGridRows<T extends object>(
+             }
+         });
+ 
+-    const rest = new GridRest(host.ownerDocument.defaultView, () => {
+-        if (!near() || !layout() || whole() || suspended()) return;
+-        const shown = range();
+-        // A row the focus already keeps changes nothing: the next one.
+-        while (held?.grow(tops().length - 1)) {
+-            joined.update((count) => count + 1);
+-            if (!sameGridRows(shown, range())) return;
+-        }
+-    });
+-
+     /** Where the list stands: its lead may have grown above it since. */
+     const follow = (): void => {
+         const now = layout();
+@@ -398,7 +378,6 @@ export function createGridRows<T extends object>(
+         }
+     };
+     const onScroll = () => {
+-        rest.moved();
+         if (near() && layout()) follow();
+         // Every card drawn: kept for the day the near rows are asked for.
+         else scrollTop.set(host.scrollTop);
+@@ -411,7 +390,6 @@ export function createGridRows<T extends object>(
+     host.addEventListener('focusin', onFocusIn);
+     host.addEventListener('focusout', onFocusOut);
+     destroyRef.onDestroy(() => {
+-        rest.stop();
+         resizeObserver?.disconnect();
+         host.removeEventListener('scroll', onScroll);
+         host.removeEventListener('focusin', onFocusIn);
+@@ -437,7 +415,6 @@ export function createGridRows<T extends object>(
+                 resizeObserver?.observe(grid);
+             }
+             measure();
+-            if (held) rest.ask();
+         },
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+index 582dfb44..04a72e96 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+@@ -1,9 +1,3 @@
+-import {
+-    GRID_REST_MS,
+-    GridRest,
+-    HeldGridRows,
+-    oneMoreRow,
+-} from './grid-held-rows';
+ import {
+     canKeepNearRows,
+     drawnGridRows,
+@@ -14,7 +8,6 @@ import {
+     gridRowTops,
+     gridSpacers,
+     nearGridRows,
+-    NearRows,
+     readGridRows,
+ } from './grid-near-rows';
+ 
+@@ -116,84 +109,6 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         expect(drawn(50)).toEqual([near]);
+     });
+ 
+-    it('keeps the rows drawn before on the page, when the near ones touch them', () => {
+-        const rows = new HeldGridRows();
+-        const list = titles(4);
+-        const other = titles(4).reverse();
+-        const hold = (start: number, end: number, items = list, look = 'a') =>
+-            rows.hold({ start, end }, items, look);
+-
+-        expect(rows.grow(50)).toBe(false);
+-        expect(hold(10, 19)).toEqual({ start: 10, end: 19 });
+-        expect(hold(12, 21)).toEqual({ start: 10, end: 21 });
+-        expect(hold(5, 10)).toEqual({ start: 5, end: 21 });
+-        // Rows not drawn part them.
+-        expect(hold(22, 30)).toEqual({ start: 22, end: 30 });
+-        // The same list grown longer keeps them; any other starts anew.
+-        expect(hold(24, 32, titles(5))).toEqual({ start: 22, end: 32 });
+-        expect(hold(24, 33)).toEqual({ start: 24, end: 33 });
+-        expect(hold(25, 34, other).start).toBe(25);
+-        // So does another look.
+-        expect(hold(26, 35, other, 'b').start).toBe(26);
+-        rows.clear();
+-        expect(hold(27, 36, other, 'b').start).toBe(27);
+-        expect(hold(28, 37, []).start).toBe(28);
+-        expect(hold(29, 38, titles(1)).start).toBe(29);
+-    });
+-
+-    it('adds one row at a time, the nearest first, until every row is there', () => {
+-        const near = { start: 3, end: 6 };
+-        const seen: string[] = [];
+-        let rows: NearRows | null = near;
+-        while (rows) {
+-            seen.push(`${rows.start}-${rows.end}`);
+-            rows = oneMoreRow(rows, near, 8);
+-        }
+-        expect(seen).toEqual(['3-6', '2-6', '2-7', '1-7', '1-8', '0-8']);
+-        expect(oneMoreRow({ start: 0, end: 6 }, near, 8)?.end).toBe(7);
+-    });
+-
+-    it('waits for the list to rest, then for the page to be idle', () => {
+-        let now = 0;
+-        const clock = jest.spyOn(performance, 'now');
+-        clock.mockImplementation(() => now);
+-        const later: [() => void, number][] = [];
+-        const idle: (() => void)[] = [];
+-        const view = {
+-            setTimeout: (run: () => void, ms: number) => later.push([run, ms]),
+-            requestIdleCallback: (run: () => void) => idle.push(run),
+-        } as unknown as Window;
+-        const step = jest.fn();
+-        const rest = new GridRest(view, step);
+-
+-        rest.ask();
+-        rest.ask();
+-        expect(later).toEqual([[expect.any(Function), GRID_REST_MS]]);
+-        now = GRID_REST_MS;
+-        later.pop()?.[0]();
+-        // The wheel turns before the page is idle: from there again.
+-        now += 40;
+-        rest.moved();
+-        idle.pop()?.();
+-        expect(step).not.toHaveBeenCalled();
+-        now += GRID_REST_MS;
+-        later.pop()?.[0]();
+-        idle.pop()?.();
+-        expect(step).toHaveBeenCalledTimes(1);
+-
+-        // At rest already: as soon as the page is idle. The page left: never.
+-        rest.ask();
+-        expect(later).toHaveLength(0);
+-        rest.stop();
+-        idle.pop()?.();
+-        expect(step).toHaveBeenCalledTimes(1);
+-
+-        // No window, or a browser without it: nothing is asked.
+-        new GridRest(null, step).ask();
+-        new GridRest({} as Window, step).ask();
+-        clock.mockRestore();
+-    });
+-
+     it('puts spacers as tall as the rows not drawn, whatever their heights', () => {
+         // Heights 284, 266, 284, 266, 284, their gaps 16.
+         const tops = [0, 300, 582, 882, 1164, 1464];
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 389449b1..151fad44 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -3,10 +3,9 @@ import { countColumns, GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
+ 
+ /**
+  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3 (Hugo, 22 Dec 2026: every answer of the
+- * app as short as it can be): on the PC, Films and Series come back with only
+- * the rows near the screen. Leaving a sheet built every card again, the ones
+- * far above included: 300 of them after five screens. The others join them
+- * while the list rests (`grid-held-rows.ts`).
++ * app as short as it can be): on the PC, Films and Series keep in the page
++ * only the rows near the screen. Leaving a sheet built every card again, the
++ * ones far above included: 300 of them after five screens.
+  *
+  * The TV shell has its own (`grid-window.ts`): one height for every row, so
+  * every title there takes two lines. Here nothing may look different: a row
